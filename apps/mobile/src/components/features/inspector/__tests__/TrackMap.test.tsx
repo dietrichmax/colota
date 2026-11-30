@@ -190,7 +190,7 @@ describe("TrackMap track drawing", () => {
     ])
   })
 
-  it("marks every trip's start with a solid disc and its end with a ring, the mark's own two terminals", () => {
+  it("marks every trip's start with a solid disc and its end with a ring", () => {
     const { getByTestId } = renderMap(twoTrips)
 
     const features = getByTestId("trip-terminals").props.data.features
