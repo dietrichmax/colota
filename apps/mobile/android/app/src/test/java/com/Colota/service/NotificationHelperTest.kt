@@ -156,7 +156,7 @@ class NotificationHelperTest {
         }
 
         @Test
-        fun `the icon color is the teal of the launcher ring`() {
+        fun `the icon color is the teal of a launcher layer`() {
             helper.update(input(hasFix = true))
 
             assertEquals(0xFF0B7D73.toInt(), posted().color)

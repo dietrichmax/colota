@@ -65,7 +65,7 @@ class NotificationHelper(
         const val STOPPED_CHANNEL_ID = "tracking_stopped_channel"
         const val NOTIFICATION_ID = 1
         const val STOPPED_NOTIFICATION_ID = 2
-        /** Ring color of ic_launcher_foreground. */
+        /** A layer of ic_launcher_foreground. */
         const val ICON_COLOR = 0xFF0B7D73.toInt()
     }
 
