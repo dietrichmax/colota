@@ -1,0 +1,88 @@
+/**
+ * Copyright (C) 2026 Max Dietrich
+ * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
+ */
+
+import { createHash } from "node:crypto"
+import { isIP } from "node:net"
+import ipaddr from "ipaddr.js"
+import type { Pool } from "pg"
+import { failure } from "./errors.ts"
+
+const PER_NETWORK = 30
+const PER_ACCOUNT_AND_NETWORK = 10
+const PER_ACCOUNT = 100
+const CLEANUP_BATCH = 1000
+
+/** One home or server often has a whole IPv6 /64, so all its addresses count as one. */
+export function networkOf(ip: string): string {
+  // Some proxies add a port, and each connection would count on its own.
+  if (!isIP(ip)) throw failure(400, "The client address is not valid")
+  // ipaddr.js refuses some zone names that Node accepts.
+  const address = ipaddr.process(ip.split("%")[0])
+  return address instanceof ipaddr.IPv6 ? address.parts.slice(0, 4).join(":") : address.toString()
+}
+
+const keyOf = (...parts: string[]) => createHash("sha256").update(parts.join(" ")).digest()
+const networkKey = (ip: string) => keyOf("network", networkOf(ip))
+const accountKey = (email: string) => keyOf("account", email.toLowerCase())
+const pairKey = (email: string, ip: string) => keyOf("account", email.toLowerCase(), "network", networkOf(ip))
+
+// Counts before the attempt, so attempts sent at the same time can't get past the limit.
+async function count(pool: Pool, key: Buffer, limit: number): Promise<void> {
+  const { rows } = await pool.query<{ count: number; retry_after: number }>(
+    `insert into attempts as a (key, count, ends_at) values ($1, 1, now() + interval '15 minutes')
+     on conflict (key) do update set
+       count = case when a.ends_at <= now() then 1 else a.count + 1 end,
+       ends_at = case when a.ends_at <= now() then excluded.ends_at else a.ends_at end
+     returning count, ceil(extract(epoch from ends_at - now()))::int as retry_after`,
+    [key]
+  )
+  if (rows[0].count > limit) throw failure(429, "Too many attempts. Try again later", rows[0].retry_after)
+}
+
+async function giveBack(pool: Pool, key: Buffer): Promise<void> {
+  await pool.query("update attempts set count = count - 1 where key = $1 and count > 0", [key])
+}
+
+export function countNetworkAttempt(pool: Pool, ip: string): Promise<void> {
+  return count(pool, networkKey(ip), PER_NETWORK)
+}
+
+export async function countAccountAttempt(pool: Pool, email: string, ip: string): Promise<void> {
+  // The pair comes first, so a blocked network can't use up the attempts of the whole account.
+  await count(pool, pairKey(email, ip), PER_ACCOUNT_AND_NETWORK)
+  try {
+    await count(pool, accountKey(email), PER_ACCOUNT)
+  } catch (error) {
+    // Otherwise the pair could stay blocked after the account no longer is.
+    await giveBack(pool, pairKey(email, ip))
+    throw error
+  }
+}
+
+export function giveBackNetworkAttempt(pool: Pool, ip: string): Promise<void> {
+  return giveBack(pool, networkKey(ip))
+}
+
+/**
+ * Only gives the network this login back, so nobody can clear its limit by logging in to their own account.
+ * The login still counts for the account, or it could create sessions without a limit.
+ */
+export async function loginSucceeded(pool: Pool, email: string, ip: string): Promise<void> {
+  await pool.query("delete from attempts where key = $1", [pairKey(email, ip)])
+  await giveBackNetworkAttempt(pool, ip)
+}
+
+export async function deleteEndedAttempts(pool: Pool): Promise<void> {
+  let deleted: number | null
+  do {
+    // Waiting for locked rows could end in a deadlock with another server.
+    const result = await pool.query(
+      `delete from attempts where key = any(array(
+         select key from attempts where ends_at <= now() order by ends_at limit $1 for update skip locked))`,
+      [CLEANUP_BATCH]
+    )
+    deleted = result.rowCount
+  } while (deleted === CLEANUP_BATCH)
+}

@@ -51,5 +51,13 @@ export const migrations = [
     using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
   create policy session on sessions for select
     using (token_hash = decode(current_setting('app.session_hash', true), 'hex'));
+  `,
+  `
+  create unlogged table attempts (
+    key bytea primary key,
+    count int not null,
+    ends_at timestamptz not null
+  );
+  create index on attempts (ends_at);
   `
 ]

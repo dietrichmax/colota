@@ -5,6 +5,7 @@
 
 import { buildApp } from "./app.ts"
 import { connect, migrate } from "./database.ts"
+import { deleteEndedAttempts } from "./limits.ts"
 
 async function start() {
   const url = process.env.DATABASE_URL
@@ -13,8 +14,13 @@ async function start() {
   const pool = connect(url)
   await migrate(pool)
 
+  const cleanUp = () =>
+    deleteEndedAttempts(pool).catch((error: Error) => console.error(`Cleanup failed: ${error.message}`))
+  void cleanUp()
+  setInterval(cleanUp, 15 * 60 * 1000).unref()
+
   const port = Number(process.env.PORT) || 3000
-  const app = buildApp(pool)
+  const app = buildApp(pool, process.env)
 
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.once(signal, () => void app.close().then(() => pool.end()))
