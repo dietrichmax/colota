@@ -39,6 +39,7 @@ import com.Colota.export.ExportFilenames
 import com.Colota.export.TripConverters
 import com.Colota.export.TripExport
 import com.Colota.util.AppFileLogger
+import com.Colota.util.CrashReport
 import com.Colota.util.FileOperations
 import com.Colota.util.LogExportMerger
 import com.Colota.util.AppLogger
@@ -1062,6 +1063,7 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun clearFileLog(promise: Promise) = executeAsync(promise) {
         AppFileLogger.clear()
+        CrashReport.clear()
         // The window described bytes that no longer exist.
         dbHelper.saveSetting(
             SETTING_LOG_STARTED_AT,
@@ -1075,6 +1077,12 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
         AppFileLogger.currentSizeBytes().toDouble()
     }
 
+    /** Epoch milliseconds of the saved crash, 0 without one. */
+    @ReactMethod
+    fun getLastCrashTime(promise: Promise) = executeAsync(promise) {
+        CrashReport.savedAt().toDouble()
+    }
+
     @ReactMethod
     fun exportFileLogToUri(
         treeUriString: String,
@@ -1085,7 +1093,8 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
         AppFileLogger.flushNow()
         // Oldest segment first so the exported file reads chronologically.
         val sources = AppFileLogger.logFiles()
-        if (sources.isEmpty()) return@executeAsync null
+        val crash = CrashReport.file()
+        if (sources.isEmpty() && crash == null) return@executeAsync null
 
         val treeUri = android.net.Uri.parse(treeUriString)
         val tree = androidx.documentfile.provider.DocumentFile.fromTreeUri(reactApplicationContext, treeUri)
@@ -1100,7 +1109,9 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
         reactApplicationContext.contentResolver.openOutputStream(doc.uri)?.use { output ->
             output.write(header.toByteArray())
             output.bufferedWriter().let { writer ->
-                LogExportMerger.merge(sources, appLog, writer)
+                crash?.let { writer.appendLine().append(it.readText()).appendLine() }
+                // Without a recording, the app log only covers the session after the crash.
+                if (sources.isNotEmpty()) LogExportMerger.merge(sources, appLog, writer)
                 writer.flush()
             }
         } ?: throw Exception("Could not open output stream")

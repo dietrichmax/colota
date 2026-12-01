@@ -12,13 +12,17 @@ import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.location.Location
+import android.net.Uri
+import androidx.documentfile.provider.DocumentFile
 import com.Colota.data.DatabaseHelper
 import com.Colota.data.GeofenceHelper
 import com.Colota.data.ProfileHelper
 import com.Colota.data.getDailyStats
 import com.Colota.service.LocationForegroundService
 import com.Colota.service.TrackingWatchdogScheduler
+import com.Colota.util.AppFileLogger
 import com.Colota.util.AppLogger
+import com.Colota.util.CrashReport
 import com.Colota.util.SecureStorageHelper
 import com.Colota.util.DeviceInfoHelper
 import com.facebook.react.bridge.Arguments
@@ -32,7 +36,11 @@ import io.mockk.*
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.lang.ref.WeakReference
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -46,6 +54,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * - CRUD side effects (cache invalidation + recheck triggers)
  */
 class LocationServiceModuleTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
 
     private lateinit var mockContext: ReactApplicationContext
     private lateinit var mockEmitter: DeviceEventManagerModule.RCTDeviceEventEmitter
@@ -1059,6 +1070,100 @@ class LocationServiceModuleTest {
 
         verify(exactly = 1) { db.deleteLocations(listOf(7L)) }
         assertNoVacuum(db)
+    }
+
+    // ========================================================================
+    // The saved crash
+    // ========================================================================
+
+    private fun exportLog(logFiles: List<File>): Pair<String, Any?> {
+        val output = ByteArrayOutputStream()
+        val document = mockk<DocumentFile> { every { uri } returns mockk<Uri>(relaxed = true) }
+        val folder = mockk<DocumentFile> { every { createFile(any(), any()) } returns document }
+        mockkObject(AppFileLogger.Companion)
+        mockkStatic(Uri::class, DocumentFile::class)
+        try {
+            every { AppFileLogger.flushNow() } just Runs
+            every { AppFileLogger.logFiles() } returns logFiles
+            every { Uri.parse(any()) } returns mockk(relaxed = true)
+            every { DocumentFile.fromTreeUri(any(), any()) } returns folder
+            every { mockContext.contentResolver.openOutputStream(any()) } returns output
+            val settled = CountDownLatch(1)
+            var resolved: Any? = null
+            val promise = mockk<Promise>(relaxed = true)
+            every { promise.resolve(any()) } answers { resolved = firstArg(); settled.countDown() }
+
+            LocationServiceModule(mockContext).exportFileLogToUri("content://tree", "HEADER\n", "APPLOG\n", promise)
+
+            assertTrue("the export never resolved", settled.await(5, TimeUnit.SECONDS))
+            return output.toString() to resolved
+        } finally {
+            unmockkStatic(Uri::class, DocumentFile::class)
+            unmockkObject(AppFileLogger.Companion)
+        }
+    }
+
+    @Test
+    fun `a crash can be exported while nothing was recorded`() {
+        CrashReport.init(tempFolder.newFolder("crash"))
+        CrashReport.save(Thread.currentThread(), IllegalStateException("parent missing"))
+
+        val (text, uri) = exportLog(emptyList())
+
+        assertNotNull(uri)
+        assertTrue(text.startsWith("HEADER\n\n=== Last crash ===\n"))
+        assertTrue(text.contains("java.lang.IllegalStateException: parent missing"))
+        assertFalse("the app log is from after the crash", text.contains("APPLOG"))
+    }
+
+    @Test
+    fun `an export puts the crash before the whole recorded log`() {
+        CrashReport.init(tempFolder.newFolder("crash"))
+        CrashReport.save(Thread.currentThread(), IllegalStateException("parent missing"))
+        val log = tempFolder.newFile("colota.log").apply { writeText("2026-12-01 10:00:00.000 INFO/A: recorded\n") }
+
+        val (text, _) = exportLog(listOf(log))
+
+        val parts = listOf("HEADER", "parent missing", "INFO/A: recorded", "APPLOG").map { text.indexOf(it) }
+        assertTrue("$parts", parts.all { it >= 0 })
+        assertEquals(parts.sorted(), parts)
+    }
+
+    @Test
+    fun `an export without a crash or a recording writes nothing`() {
+        CrashReport.init(tempFolder.newFolder("crash"))
+
+        assertEquals("" to null, exportLog(emptyList()))
+    }
+
+    @Test
+    fun `deleting the log deletes the crash too`() {
+        stubDatabase()
+        CrashReport.init(tempFolder.newFolder("crash"))
+        CrashReport.save(Thread.currentThread(), IllegalStateException("parent missing"))
+
+        assertTrue(CrashReport.savedAt() > 0L)
+        awaitPromise { promise -> LocationServiceModule(mockContext).clearFileLog(promise) }
+
+        assertNull(CrashReport.file())
+    }
+
+    @Test
+    fun `getLastCrashTime returns the time of the saved crash and 0 without one`() {
+        CrashReport.init(tempFolder.newFolder("crash"))
+        fun crashTime(): Any? {
+            var value: Any? = null
+            val settled = CountDownLatch(1)
+            val promise = mockk<Promise>(relaxed = true)
+            every { promise.resolve(any()) } answers { value = firstArg(); settled.countDown() }
+            LocationServiceModule(mockContext).getLastCrashTime(promise)
+            assertTrue(settled.await(5, TimeUnit.SECONDS))
+            return value
+        }
+
+        assertEquals(0.0, crashTime())
+        CrashReport.save(Thread.currentThread(), IllegalStateException())
+        assertEquals(CrashReport.savedAt().toDouble(), crashTime())
     }
 
     // Each scan holds a pooled connection, and the recording service needs one for every fix.

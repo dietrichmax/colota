@@ -85,15 +85,23 @@ Step 2 is the one people skip. A log saved without reproducing the problem conta
 
 The saved file is one timeline: your app version, flavor and device at the top, then the native and app log lines interleaved by the time they happened. A marker says where the app log's own coverage begins, because it only spans the current app session while the recorded file spans restarts.
 
+### After a crash
+
+When the app crashes, Colota keeps the details of the last crash on your device, even while **Record a log file** is off. Reopen Colota, go to **Settings > Logging** and tap **Save log file**. The crash details come first in the file.
+
+They hold the time, the app and Android version, the thread, the error and where in the code it happened. Colota hides full web addresses, email addresses, login details and coordinates it recognises. Server names, IP addresses and some coordinates can remain, so read the file before you attach it.
+
+**Read the log** does not show the crash details. Open the saved file to read them. The next crash after you reopen the app replaces the saved one. When the app stops responding, or crashes in native code such as the graphics driver, nothing is saved. If the app crashes every time it opens, you cannot reach the saved details.
+
 ### Reading it first
 
 **Read the log** opens a preview of the most recent lines. Search filters on the message, and the chips set the lowest level shown, each carrying its own count so you can see there are four errors without selecting Errors.
 
 The preview shows the recorded file while recording is on, and the system log's last few minutes while it is off. It shows the most recent lines only, so a long capture holds far more than you can read here.
 
-**Heads up:** the file names your geofences, your tracking profiles and your server host. Colota writes no coordinates into it, but a rejected upload can carry your server's reply, which may. Read it before you attach it.
+**Heads up:** a recorded log names your geofences, your tracking profiles and your server host. Colota writes no coordinates into it, but a rejected upload can carry your server's reply and a crash can carry an error message. Both can contain coordinates or login details. Read the file before you attach it.
 
-The file grows the whole time recording is on. **Delete the log file** clears it and, if recording is still on, starts a fresh one.
+The file grows the whole time recording is on. **Delete the log file** clears it and the saved crash details. If recording is still on, it starts a fresh file.
 
 ## Debugging with adb logcat
 

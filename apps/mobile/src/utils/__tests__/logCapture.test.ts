@@ -1,8 +1,10 @@
 import type { MergedLogEntry } from "../logExport"
 import {
   captureHint,
+  crashTime,
   countByFloor,
   DEFAULT_LOG_FLOOR,
+  deleteConfirmMessage,
   deleteSub,
   describeCapture,
   floorOptions,
@@ -30,7 +32,7 @@ describe("describeCapture", () => {
   it("separates a device with a capture running from one with an old file lying around", () => {
     expect(describeCapture(true, 2_500_000, 1_757_400_000_000).label).toBe("Recording")
     expect(describeCapture(false, 2_500_000, 0).caption).toBe("2.4 MB kept from an earlier capture")
-    expect(describeCapture(false, 0, 0).caption).toBe("No log file on this device")
+    expect(describeCapture(false, 0, 0).caption).toBe("Nothing recorded")
   })
 
   // A reporter who has just armed it needs to see that it took, before anything is written.
@@ -53,8 +55,11 @@ describe("describeCapture", () => {
 describe("the wording a reporter acts on", () => {
   // The step missing from every bug report: leave it on while you reproduce the problem.
   it("names the next step, and which step it is", () => {
-    expect(nextStepLine(false)).toContain("Switch on Record a log file")
-    expect(nextStepLine(true)).toContain("Leave this on while you reproduce")
+    expect(nextStepLine(false, false)).toContain("Switch on Record a log file")
+    expect(nextStepLine(false, true)).toContain("To report a different problem, switch on Record a log file")
+    for (const hasCrash of [false, true]) {
+      expect(nextStepLine(true, hasCrash)).toContain("Leave this on while you reproduce")
+    }
   })
 
   // The bridge swaps the reader's source on the toggle and nothing has ever said so on screen.
@@ -74,16 +79,33 @@ describe("the wording a reporter acts on", () => {
    * echoes the payload it refused puts them in the file anyway.
    */
   it("names what leaves the device, and stops short of promising an absence", () => {
-    expect(logContentsLine()).toContain("geofences")
-    expect(logContentsLine()).toContain("tracking profiles")
-    expect(logContentsLine()).toContain("server host")
-    expect(logContentsLine()).toContain("Colota writes no coordinates")
-    expect(logContentsLine()).toMatch(/rejected upload can carry your server/)
+    expect(logContentsLine()).toContain("can include the names of your geofences and profiles")
+    expect(logContentsLine()).toContain("your server address")
+    expect(logContentsLine()).toMatch(/Error messages and server replies can contain coordinates or login details/)
+    expect(logContentsLine()).toContain("Read the file before you share it")
   })
 
   it("says the capture continues after a delete, only when it does", () => {
-    expect(deleteSub(2_500_000, true)).toContain("carries on")
-    expect(deleteSub(2_500_000, false)).not.toContain("carries on")
+    expect(deleteSub(true)).toContain("carries on")
+    expect(deleteSub(false)).not.toContain("carries on")
+  })
+
+  it("names the crash in every delete text, because a delete takes them too", () => {
+    for (const line of [deleteSub(true), deleteSub(false), deleteConfirmMessage()]) {
+      expect(line).toContain("any crash")
+    }
+  })
+})
+
+describe("crashTime", () => {
+  const at = (y: number, m: number, d: number) => new Date(y, m, d, 18, 58).getTime()
+
+  it("gives the time alone today, and the date with its year otherwise", () => {
+    const now = new Date(2026, 11, 1, 20, 0)
+
+    expect(crashTime(at(2026, 11, 1), now)).not.toContain("2026")
+    expect(crashTime(at(2026, 10, 30), now)).toMatch(/2026 · /)
+    expect(crashTime(at(2025, 11, 1), now)).toMatch(/2025 · /)
   })
 })
 
