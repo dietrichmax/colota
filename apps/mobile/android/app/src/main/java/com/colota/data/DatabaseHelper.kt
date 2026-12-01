@@ -424,7 +424,7 @@ class DatabaseHelper private constructor(context: Context) :
                     if (idx != -1) {
                         put(col, when (getType(idx)) {
                             Cursor.FIELD_TYPE_INTEGER -> getLong(idx)
-                            Cursor.FIELD_TYPE_FLOAT -> getDouble(idx)
+                            Cursor.FIELD_TYPE_FLOAT -> getDouble(idx).takeIf { it.isFinite() }
                             Cursor.FIELD_TYPE_STRING -> getString(idx)
                             else -> null
                         })

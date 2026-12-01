@@ -1010,6 +1010,18 @@ class DatabaseHelperSQLiteTest {
         assertEquals(listOf(1000L, 2000L), screenRows(1000L, 2000L).map { it["timestamp"] })
     }
 
+    // The trip chart cannot draw an infinite value, and JSON has no way to write one.
+    @Test
+    fun `an infinite speed already in the database is read as no speed, and the point stays`() {
+        db.saveLocation(latitude = 52.0, longitude = 13.0, speed = Double.POSITIVE_INFINITY, timestamp = 1000L)
+        db.saveLocation(latitude = 53.0, longitude = 14.0, speed = 4.5, timestamp = 2000L)
+
+        for (rows in listOf(screenRows(0L, 9999L), db.getLocationsByDateRange(0L, 9999L))) {
+            assertEquals(listOf(null, 4.5), rows.map { it["speed"] })
+            assertEquals(listOf(52.0, 53.0), rows.map { (it["latitude"] as Number).toDouble() })
+        }
+    }
+
     // The server URL is stored on every row and no screen reads it.
     @Test
     fun `forEachLocationInRange carries what a screen shows and leaves the endpoint behind`() {

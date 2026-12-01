@@ -1040,6 +1040,9 @@ class LocationForegroundService : Service() {
         // a GNSS spoofer moving the phone to another continent while it lies at home.
         if (prev != null && isImpossibleTravel(prev, location)) return
 
+        // An infinite or NaN speed counts as not reported, so the fallback below can derive one.
+        if (location.hasSpeed() && !location.speed.isFinite()) location.removeSpeed()
+
         // Position-jump filter: chip-reported and implied speed are independent signals; large disagreement means the chip hallucinated position.
         // Kept active while paused too: a real departure passes it anyway (implied speed agrees with
         // chip, or is below the floor), but one hallucinated jump must not fake a departure.
