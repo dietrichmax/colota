@@ -35,7 +35,7 @@ class CrashReportTest {
 
     private fun report() = CrashReport.file()!!.readText()
 
-    /** Init runs once per process, so a second call stands for the next launch. */
+    /** The app calls init once per process. */
     private fun nextLaunch() = CrashReport.init(dir)
 
     @Test
@@ -54,7 +54,6 @@ class CrashReportTest {
         assertTrue(CrashReport.savedAt() > 0L)
     }
 
-    // The export must hold nothing secret, and a message can quote whatever the failing call was given.
     @Test
     fun `save hides secrets, addresses and coordinates in every message`() {
         val secrets = listOf(
@@ -96,7 +95,7 @@ class CrashReportTest {
         assertFalse(report().contains("my.server"))
     }
 
-    // React Native puts the JS stack into the message, so a rule must not take the lines after it.
+    // React Native puts the JS stack into the message.
     @Test
     fun `redact keeps the JS stack below a hidden value`() {
         val redacted = CrashReport.redact("Error: Invalid value: hunter2, stack:\nrender@1:2345\nopenTrip@1:6789")
@@ -148,7 +147,7 @@ class CrashReportTest {
         assertEquals(emptyList<String>(), dir.list()!!.toList())
     }
 
-    // Other threads keep running while Android handles the first crash, and their crashes are often its result.
+    // Other threads keep running while Android handles the first crash.
     @Test
     fun `a second crash in the same process does not replace the first`() {
         CrashReport.save(Thread.currentThread(), RuntimeException("cause"))
@@ -182,7 +181,7 @@ class CrashReportTest {
         assertTrue(report().contains("first"))
     }
 
-    // Android's handler ends the process, so the report has to be on disk before it runs.
+    // Android's handler ends the process.
     @Test
     fun `the crash handler saves the report before the previous handler runs`() {
         var reportWhenCalled: String? = null
@@ -195,7 +194,6 @@ class CrashReportTest {
         assertTrue("no report yet when Android's handler ran", reportWhenCalled?.contains("saved first") == true)
     }
 
-    // Without the previous handler a crashed app would hang.
     @Test
     fun `the previous handler runs even if saving the report and flushing the log fail`() {
         val passedOn = mutableListOf<Throwable>()

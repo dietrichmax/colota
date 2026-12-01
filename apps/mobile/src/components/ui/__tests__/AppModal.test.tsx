@@ -1,6 +1,6 @@
 import React from "react"
-import { render, act, fireEvent } from "@testing-library/react-native"
-import { StyleSheet } from "react-native"
+import { render, act, fireEvent, within } from "@testing-library/react-native"
+import { ScrollView, StyleSheet } from "react-native"
 import { lightColors } from "@colota/shared"
 
 jest.mock("react-native-safe-area-context", () => ({
@@ -39,6 +39,42 @@ describe("AppModal", () => {
 
     const style = StyleSheet.flatten(getByRole("button", { name: "Delete" }).props.style)
     expect(style.backgroundColor).toBe(lightColors.error)
+  })
+
+  it("lets two buttons wrap, with the confirming one on top as Material stacks them", async () => {
+    const { getByTestId } = render(<AppModal />)
+
+    await act(async () => {
+      showConfirm({ title: "Save the log file?", message: "Read it first.", confirmText: "Choose folder" })
+    })
+
+    const row = getByTestId("modal-buttons")
+    const labels = within(row)
+      .getAllByRole("button")
+      .map((b) => within(b).getByText(/.+/).props.children)
+    expect(labels).toEqual(["Cancel", "Choose folder"])
+    expect(StyleSheet.flatten(row.props.style)).toMatchObject({
+      flexDirection: "row",
+      flexWrap: "wrap-reverse",
+      justifyContent: "flex-end"
+    })
+  })
+
+  it("scrolls a long message and keeps the buttons outside it, so they stay reachable", async () => {
+    const { UNSAFE_getByType, getByTestId } = render(<AppModal />)
+
+    await act(async () => {
+      showConfirm({ title: "Save the log file?", message: "Read it first.", confirmText: "Choose folder" })
+    })
+
+    const scroll = UNSAFE_getByType(ScrollView)
+    expect(scroll.props.persistentScrollbar).toBe(true)
+    // Otherwise the card's Pressable keeps the swipe.
+    expect(within(scroll).getByTestId("modal-content").props.onStartShouldSetResponder()).toBe(true)
+    const message = within(scroll)
+    expect(message.getByText("Read it first.")).toBeTruthy()
+    expect(message.queryByRole("button")).toBeNull()
+    expect(StyleSheet.flatten(getByTestId("dialog-card").props.style).flexShrink).toBe(1)
   })
 
   it("asks for text through a field seeded with the current value and resolves the trimmed answer on confirm", async () => {

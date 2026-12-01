@@ -105,4 +105,13 @@ describe("DialogShell", () => {
     UNSAFE_getByType(Modal).props.onRequestClose()
     expect(onRequestClose).not.toHaveBeenCalled()
   })
+
+  it("shrinks to the screen only when asked, because the content has to scroll then", () => {
+    const { getByTestId, rerender } = render(<DialogShell visible onRequestClose={() => {}} children={null} />)
+    expect(StyleSheet.flatten(getByTestId("dialog-card").props.style).flexShrink).toBeUndefined()
+
+    rerender(<DialogShell visible fitScreen onRequestClose={() => {}} children={null} />)
+    expect(StyleSheet.flatten(getByTestId("dialog-card").props.style).flexShrink).toBe(1)
+    expect(StyleSheet.flatten(getByTestId("dialog-scrim").props.style).paddingVertical).toBe(space.xxl)
+  })
 })

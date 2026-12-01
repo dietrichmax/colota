@@ -121,7 +121,9 @@ const styles = StyleSheet.create({
   },
   text: {
     fontSize: fontSizes.label,
-    ...fonts.semiBold
+    ...fonts.semiBold,
+    flexShrink: 1,
+    textAlign: "center"
   },
   icon: {
     marginEnd: 0

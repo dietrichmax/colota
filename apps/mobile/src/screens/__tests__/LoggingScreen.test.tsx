@@ -277,7 +277,6 @@ describe("the actions", () => {
 })
 
 describe("a saved crash", () => {
-  // A crash is rarely planned, so most reporters never had the recording on.
   it("can be saved while nothing was recorded", async () => {
     settings("false", "")
     mockGetFileLogSize.mockResolvedValue(0)
@@ -286,7 +285,6 @@ describe("a saved crash", () => {
     await waitFor(() => expect(api.getByTestId("crash-state")).toBeTruthy())
 
     expect(api.getByText("Crash saved")).toBeTruthy()
-    // An old crash is no help with a new problem, so the way to record one stays.
     expect(api.getByText(/To report a different problem, switch on Record a log file/)).toBeTruthy()
     expect(api.getByText("Save to read or share the crash")).toBeTruthy()
     await act(async () => {

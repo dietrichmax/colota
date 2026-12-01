@@ -14,7 +14,7 @@ import java.util.Date
 import java.util.IdentityHashMap
 import java.util.Locale
 
-/** Keeps the last uncaught exception in app storage, also while file logging is off. Never sent anywhere. */
+/** Saves the last crash on the device, even while file logging is off. */
 object CrashReport {
 
     private const val FILE_NAME = "last-crash.txt"
@@ -23,18 +23,18 @@ object CrashReport {
     private const val MAX_CAUSES = 10
     private const val HIDDEN = "[hidden]"
 
-    // The order matters: a whole address or header value goes before the shorter patterns inside it.
+    // Addresses and header values come first, because later patterns can match inside them.
     private val redactions = listOf(
-        // Every scheme, because a colota://setup link carries credentials.
+        // Includes colota://setup links, which can contain login details.
         Regex("[A-Za-z][A-Za-z0-9+.-]*://\\S+") to HIDDEN,
         Regex("([?&][\\w.-]+=)[^\\s&]+") to "$1$HIDDEN",
-        // A rejected header value can hold a line break, so this one runs to the end of the message.
+        // The rejected value can contain line breaks.
         Regex("(?is)\\b(Unexpected char .{0,200}?value:).*") to "$1 $HIDDEN",
         Regex("(?i)\\bvalue:.*") to "value: $HIDDEN",
         Regex("(?i)(authorization|password|passwd|secret|token|api[-_]?key)\\b[\"']?\\s*[:=].*") to "$1: $HIDDEN",
         Regex("(?i)\\b(bearer|basic)\\s+\\S+") to "$1 $HIDDEN",
         Regex("[\\w.+-]+@[\\w-]+\\.[\\w.-]+") to HIDDEN,
-        // Letters and digits mixed, so class names such as IllegalStateException stay readable.
+        // Needs a digit, so most class names stay readable.
         Regex("\\b(?=[\\w+/=-]*\\d)(?=[\\w+/=-]*[A-Za-z])[\\w+/=-]{16,}") to HIDDEN,
         Regex("-?\\b\\d{1,3}\\.\\d{4,}") to HIDDEN
     )
@@ -50,10 +50,7 @@ object CrashReport {
         saved = false
     }
 
-    /**
-     * Called while the process is dying, so it never throws. Other threads run on until Android ends
-     * the process, and only the first saved crash counts.
-     */
+    /** Must not throw. Other threads can crash too before the process ends, so the first saved crash stays. */
     @Synchronized
     fun save(thread: Thread, error: Throwable) {
         if (saved) return
@@ -61,7 +58,7 @@ object CrashReport {
             val target = File(dir ?: return, FILE_NAME)
             val temp = File(target.path + ".tmp")
             temp.bufferedWriter().use { write(it, thread, error) }
-            // A failed write leaves the previous report whole.
+            // Reached only after a complete write, so a failed one keeps the old report.
             saved = temp.renameTo(target)
         } catch (_: Throwable) {
         }

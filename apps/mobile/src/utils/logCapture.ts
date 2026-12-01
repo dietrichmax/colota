@@ -24,11 +24,7 @@ export type LogFloor = "all" | "info" | "warn" | "error"
 
 export const DEFAULT_LOG_FLOOR: LogFloor = "all"
 
-/**
- * Names the contents rather than promising an absence. No log call writes a coordinate, but a
- * rejected upload's reply or a crash message can carry one. Every "can" also has to hold for a
- * file with only a crash in it.
- */
+/** Also shown for a file with only a crash in it, so it says what the file can include. */
 export const logContentsLine = () => t("log.contents")
 
 export const captureHint = () => t("log.captureHint")
@@ -87,7 +83,7 @@ export function deleteSub(enabled: boolean): string {
 
 export const deleteConfirmMessage = () => t("log.delete.confirm")
 
-/** The year stays on an older crash, because a report is kept until the next crash or a delete. */
+/** Older crashes need a year, because they stay until replaced or deleted. */
 export function crashTime(crashedAtMs: number, now: Date = new Date()): string {
   const seconds = Math.floor(crashedAtMs / 1000)
   const today = startOfDaySec(new Date(crashedAtMs)) === startOfDaySec(now)

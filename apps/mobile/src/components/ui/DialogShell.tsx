@@ -19,6 +19,8 @@ interface DialogShellProps {
   gutter?: "default" | "picker"
   /** False for a dialog the caller must answer: no scrim tap, hardware back does nothing. */
   dismissible?: boolean
+  /** Shrinks the card to fit the screen. Its content has to scroll. */
+  fitScreen?: boolean
 }
 
 export function DialogShell({
@@ -28,7 +30,8 @@ export function DialogShell({
   children,
   footer,
   gutter = "default",
-  dismissible = true
+  dismissible = true,
+  fitScreen = false
 }: DialogShellProps) {
   const { colors } = useTheme()
   const picker = gutter === "picker"
@@ -39,7 +42,12 @@ export function DialogShell({
       <Pressable
         accessibilityRole="none"
         testID="dialog-scrim"
-        style={[styles.scrim, picker ? styles.scrimPicker : styles.scrimDefault, { backgroundColor: colors.overlay }]}
+        style={[
+          styles.scrim,
+          picker ? styles.scrimPicker : styles.scrimDefault,
+          fitScreen && styles.scrimFitScreen,
+          { backgroundColor: colors.overlay }
+        ]}
         onPress={dismiss}
       >
         <Pressable
@@ -49,6 +57,7 @@ export function DialogShell({
           style={[
             styles.card,
             picker ? styles.cardPicker : styles.cardDefault,
+            fitScreen && styles.cardFitScreen,
             { backgroundColor: colors.surfaceRaised }
           ]}
         >
@@ -77,6 +86,9 @@ const styles = StyleSheet.create({
   scrimPicker: {
     paddingHorizontal: space.lg
   },
+  scrimFitScreen: {
+    paddingVertical: space.xxl
+  },
   card: {
     width: "100%",
     borderRadius: radius.lg,
@@ -87,6 +99,9 @@ const styles = StyleSheet.create({
   },
   cardPicker: {
     padding: space.md
+  },
+  cardFitScreen: {
+    flexShrink: 1
   },
   title: {
     ...type.title,
