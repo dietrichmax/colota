@@ -504,6 +504,48 @@ class LocationForegroundServiceTest {
         verify(exactly = 0) { location.setSpeed(any()) }
     }
 
+    private fun mockSpeedReport(reported: Float, time: Long): Location {
+        var current: Float? = reported
+        return mockLocation(time = time).also {
+            every { it.hasSpeed() } answers { current != null }
+            every { it.speed } answers { current ?: 0f }
+            every { it.removeSpeed() } answers { current = null }
+            every { it.setSpeed(any()) } answers { current = firstArg() }
+        }
+    }
+
+    @Test
+    fun `an infinite or NaN speed is replaced by the speed between the two fixes`() = testScope.runTest {
+        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
+        val now = System.currentTimeMillis()
+
+        for (reported in listOf(Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NaN)) {
+            clearMocks(dbHelper, answers = false)
+            setField("lastKnownLocation", mockLocation(time = now - 10_000, distanceTo = 300f))
+
+            invokeHandleLocationUpdate(mockSpeedReport(reported, now))
+
+            verify(exactly = 1) { dbHelper.saveLocation(
+                any(), any(), any(), any(),
+                speed = 30.0,
+                any(), any(), any(), any(), any()
+            ) }
+        }
+    }
+
+    @Test
+    fun `an infinite speed on the first fix is saved as no speed`() = testScope.runTest {
+        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
+
+        invokeHandleLocationUpdate(mockSpeedReport(Float.POSITIVE_INFINITY, System.currentTimeMillis()))
+
+        verify(exactly = 1) { dbHelper.saveLocation(
+            any(), any(), any(), any(),
+            speed = null,
+            any(), any(), any(), any(), any()
+        ) }
+    }
+
     // =========================================================================
     // Position-jump filter (#382) - implied-speed vs chip-Doppler-speed disagreement
     // =========================================================================
