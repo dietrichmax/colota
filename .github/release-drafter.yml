@@ -4,6 +4,7 @@ tag-template: 'v$RESOLVED_VERSION'
 exclude-labels:
   - skip-changelog
   - forwarder
+  - server
 
 version-resolver:
   major:

@@ -1,0 +1,27 @@
+{
+  "name": "colota-server",
+  "private": true,
+  "scripts": {
+    "dev": "node --watch src/server.ts",
+    "build": "esbuild src/server.ts --bundle --platform=node --target=node26 --outfile=dist/server.cjs",
+    "start": "node dist/server.cjs",
+    "typecheck": "tsc",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "format": "prettier --write src test package.json tsconfig.json",
+    "format:check": "prettier --check src test package.json tsconfig.json"
+  },
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "engines": {
+    "node": ">=26"
+  },
+  "dependencies": {
+    "fastify": "^5.12.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "esbuild": "0.28.2",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3"
+  }
+}
