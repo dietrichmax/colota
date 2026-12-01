@@ -1,0 +1,4 @@
+paths:
+  - apps/server
+paths-ignore:
+  - apps/server/test/**

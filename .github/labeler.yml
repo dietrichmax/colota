@@ -84,3 +84,4 @@ server:
       - any-glob-to-any-file:
           - 'apps/server/**'
           - '.github/workflows/server-*.yml'
+          - '.github/server-codeql-config.yml'

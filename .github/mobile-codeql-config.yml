@@ -5,6 +5,7 @@ paths-ignore:
   - '**/*.test.tsx'
   - '**/src/test/**'
   - 'apps/forwarder/**'
+  - 'apps/server/**'
 
 query-filters:
   - exclude:
