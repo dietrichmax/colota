@@ -16,5 +16,40 @@ export const migrations = [
   alter table households force row level security;
   create policy household on households
     using (id = nullif(current_setting('app.household_id', true), '')::uuid);
+  `,
+  `
+  create table setup (done boolean primary key default true check (done));
+
+  create table users (
+    id uuid primary key,
+    household_id uuid not null references households,
+    name text not null,
+    email text not null unique check (email = lower(email)),
+    password_hash text not null,
+    role text not null check (role in ('admin', 'user')),
+    created_at timestamptz not null default now(),
+    unique (household_id, id)
+  );
+  alter table users enable row level security;
+  alter table users force row level security;
+  create policy household on users
+    using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
+  create policy login on users for select
+    using (email = current_setting('app.login_email', true));
+
+  create table sessions (
+    token_hash bytea primary key,
+    household_id uuid not null,
+    user_id uuid not null,
+    expires_at timestamptz not null,
+    foreign key (household_id, user_id) references users (household_id, id) on delete cascade
+  );
+  create index on sessions (household_id, user_id);
+  alter table sessions enable row level security;
+  alter table sessions force row level security;
+  create policy household on sessions
+    using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
+  create policy session on sessions for select
+    using (token_hash = decode(current_setting('app.session_hash', true), 'hex'));
   `
 ]
