@@ -1,40 +1,15 @@
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { after, before, test } from "node:test"
-import pg, { type Pool } from "pg"
-import { connect, inHousehold, migrate } from "../src/database.ts"
+import pg from "pg"
+import { inHousehold, migrate } from "../src/database.ts"
 import { migrations } from "../src/migrations.ts"
+import { createDatabase } from "./database.ts"
 
-const adminUrl = process.env.TEST_DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/postgres"
-const name = `colota_test_${randomUUID().replaceAll("-", "")}`
-const admin = new pg.Pool({ connectionString: adminUrl })
-
-function databaseUrl(user?: string): string {
-  const url = new URL(adminUrl)
-  if (user) {
-    url.username = user
-    url.password = user
-  }
-  url.pathname = name
-  return url.href
-}
-
-let pool: Pool
-
-before(async () => {
-  await admin.query(`create role ${name} login password '${name}'`)
-  await admin.query(`create database ${name} owner ${name}`)
-  pool = connect(databaseUrl(name))
-  // Like two servers starting at once.
-  await Promise.all([migrate(pool), migrate(pool)])
-})
-
-after(async () => {
-  await pool?.end()
-  await admin.query(`drop database if exists ${name} with (force)`)
-  await admin.query(`drop role if exists ${name}`)
-  await admin.end()
-})
+const { name, pool, superuser, url, drop } = await createDatabase()
+// Like two servers starting at once.
+before(() => Promise.all([migrate(pool), migrate(pool)]))
+after(drop)
 
 async function createHousehold(householdName: string): Promise<string> {
   const id = randomUUID()
@@ -79,7 +54,7 @@ test("a household cannot add a row to another household", async () => {
 })
 
 test("no household is visible outside its transaction, even on a connection that was used for one", async (t) => {
-  const single = new pg.Pool({ connectionString: databaseUrl(name), max: 1 })
+  const single = new pg.Pool({ connectionString: url, max: 1 })
   t.after(() => single.end())
   const a = await createHousehold("A")
 
@@ -111,7 +86,7 @@ test("the server keeps working after it loses a connection in the middle of a tr
   await assert.rejects(
     inHousehold(pool, id, async (client) => {
       const { rows } = await client.query("select pg_backend_pid() as pid")
-      await admin.query("select pg_terminate_backend($1)", [rows[0].pid])
+      await superuser.query("select pg_terminate_backend($1)", [rows[0].pid])
       await client.query("select 1")
     })
   )
@@ -121,13 +96,10 @@ test("the server keeps working after it loses a connection in the middle of a tr
 })
 
 test("the server refuses a role that skips row-level security", async (t) => {
-  const superuser = connect(databaseUrl())
-  t.after(() => superuser.end())
-
   await assert.rejects(migrate(superuser), /must not be a superuser/)
 
-  await admin.query(`alter role ${name} bypassrls`)
-  t.after(() => admin.query(`alter role ${name} nobypassrls`))
+  await superuser.query(`alter role ${name} bypassrls`)
+  t.after(() => superuser.query(`alter role ${name} nobypassrls`))
   await assert.rejects(migrate(pool), /BYPASSRLS/)
 })
 

@@ -34,11 +34,26 @@ async function transaction<T>(pool: Pool, work: (client: PoolClient) => Promise<
   }
 }
 
-export function inHousehold<T>(pool: Pool, householdId: string, work: (client: PoolClient) => Promise<T>): Promise<T> {
+type Scope = "household_id" | "login_email" | "session_hash"
+
+export async function setScope(client: PoolClient, scope: Scope, value: string): Promise<void> {
+  await client.query("select set_config($1, $2, true)", [`app.${scope}`, value])
+}
+
+export function inScope<T>(
+  pool: Pool,
+  scope: Scope,
+  value: string,
+  work: (client: PoolClient) => Promise<T>
+): Promise<T> {
   return transaction(pool, async (client) => {
-    await client.query("select set_config('app.household_id', $1, true)", [householdId])
+    await setScope(client, scope, value)
     return work(client)
   })
+}
+
+export function inHousehold<T>(pool: Pool, householdId: string, work: (client: PoolClient) => Promise<T>): Promise<T> {
+  return inScope(pool, "household_id", householdId, work)
 }
 
 export async function migrate(pool: Pool): Promise<void> {

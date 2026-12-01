@@ -14,7 +14,7 @@ async function start() {
   await migrate(pool)
 
   const port = Number(process.env.PORT) || 3000
-  const app = buildApp()
+  const app = buildApp(pool)
 
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.once(signal, () => void app.close().then(() => pool.end()))
