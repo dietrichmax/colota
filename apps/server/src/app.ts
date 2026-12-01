@@ -3,10 +3,15 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
+import { createHash, timingSafeEqual } from "node:crypto"
 import { STATUS_CODES } from "node:http"
+import { isIP } from "node:net"
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify"
 import type { Pool } from "pg"
 import { findSession, logIn, logOut, SESSION_DAYS, setUp, type User } from "./accounts.ts"
+import { type Failure, failure } from "./errors.ts"
+import { countAccountAttempt, countNetworkAttempt, giveBackNetworkAttempt, loginSucceeded } from "./limits.ts"
+import { createQueue } from "./queue.ts"
 
 declare module "fastify" {
   interface FastifyContextConfig {
@@ -21,8 +26,11 @@ const SESSION_COOKIE = "__Host-session"
 
 const email = { type: "string", format: "email", maxLength: 254 }
 const password = { type: "string", minLength: 12, maxLength: 256 }
+const SETUP_TOKEN_MAX = 256
 
-const failure = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode })
+// For everything that hashes a password. Two at once leave Node's four threads room for other work,
+// such as new database connections.
+const passwordQueue = createQueue(2, 20)
 
 // Don't trim: other apps on the domain can set "\xa0__Host-session", and trimming removes the \xa0.
 function readSessionCookie({ headers }: FastifyRequest): string | undefined {
@@ -40,24 +48,59 @@ function isFromOtherSite({ method, headers }: FastifyRequest): boolean {
   return headers.origin !== undefined && URL.parse(headers.origin)?.host !== headers.host
 }
 
-export function buildApp(pool: Pool) {
+function sameSecret(a: string, b: string): boolean {
+  const [hashA, hashB] = [a, b].map((value) => createHash("sha256").update(value).digest())
+  return timingSafeEqual(hashA, hashB)
+}
+
+function checkProxies(trustProxy: string) {
+  for (const entry of trustProxy.split(",").map((value) => value.trim())) {
+    // Fastify would read 1 as 0.0.0.1 and 10.1 as 10.0.0.1.
+    if (!isIP(entry.split("/")[0]) && !["loopback", "linklocal", "uniquelocal"].includes(entry)) {
+      throw new Error(`TRUST_PROXY needs full addresses, ranges, loopback, linklocal or uniquelocal, not "${entry}"`)
+    }
+  }
+}
+
+type Settings = {
+  /** Addresses or ranges of the reverse proxies, separated by commas. */
+  TRUST_PROXY?: string
+  COLOTA_SETUP_TOKEN?: string
+}
+
+export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN }: Settings = {}) {
+  if (TRUST_PROXY) checkProxies(TRUST_PROXY)
+  if (COLOTA_SETUP_TOKEN && COLOTA_SETUP_TOKEN.length > SETUP_TOKEN_MAX) {
+    throw new Error(`COLOTA_SETUP_TOKEN can have at most ${SETUP_TOKEN_MAX} characters`)
+  }
+
   // Fastify's request log would write URLs and client addresses.
-  const app = Fastify({ logger: false })
+  const app = Fastify({ logger: false, trustProxy: TRUST_PROXY || false })
   app.decorateRequest("user")
 
-  app.setErrorHandler((error: Error & { statusCode?: number }, _request, reply) => {
+  app.setErrorHandler((error: Failure, _request, reply) => {
     const status = error.statusCode ?? 500
     // Other fields of a PostgreSQL error can hold row values.
     if (status >= 500) console.error(error.stack)
     const detail = status < 500 ? error.message : undefined
+    if (error.retryAfter) reply.header("retry-after", error.retryAfter)
     return reply.code(status).type("application/problem+json").send({ title: STATUS_CODES[status], status, detail })
   })
   app.setNotFoundHandler(async () => {
     throw failure(404, "Not found")
   })
 
+  let warned = false
   app.addHook("onRequest", async (request, reply) => {
     reply.header("cache-control", "no-store")
+    // With a trusted proxy, Fastify lists the proxy and the client.
+    if (!warned && request.headers["x-forwarded-for"] && (request.ips?.length ?? 1) === 1) {
+      warned = true
+      console.warn(
+        "X-Forwarded-For came from an address that is not in TRUST_PROXY. A client can send it, " +
+          "but if it was your reverse proxy, everyone behind it shares one login limit"
+      )
+    }
     if (isFromOtherSite(request)) throw failure(403, "Requests from other sites are not allowed")
     if (request.routeOptions.config?.public) return
 
@@ -68,9 +111,24 @@ export function buildApp(pool: Pool) {
     if (session.renewed) setSessionCookie(reply, token)
   })
 
+  /** Counting the network comes before this, so a blocked one can't fill the queue. */
+  async function inPasswordQueue<T>(ip: string, task: () => Promise<T>): Promise<T> {
+    let started = false
+    try {
+      return await passwordQueue(() => {
+        started = true
+        return task()
+      })
+    } catch (error) {
+      // Nothing was checked if the queue was full.
+      if (!started) await giveBackNetworkAttempt(pool, ip)
+      throw error
+    }
+  }
+
   app.get("/health", { config: { public: true } }, async () => ({ status: "ok" }))
 
-  app.post<{ Body: { name: string; email: string; password: string } }>(
+  app.post<{ Body: { name: string; email: string; password: string; token?: string } }>(
     "/api/setup",
     {
       config: { public: true },
@@ -79,12 +137,20 @@ export function buildApp(pool: Pool) {
           type: "object",
           required: ["name", "email", "password"],
           additionalProperties: false,
-          properties: { name: { type: "string", minLength: 1, maxLength: 100, pattern: "^\\P{Cc}*$" }, email, password }
+          properties: {
+            name: { type: "string", minLength: 1, maxLength: 100, pattern: "^\\P{Cc}*$" },
+            email,
+            password,
+            token: { type: "string", maxLength: SETUP_TOKEN_MAX }
+          }
         }
       }
     },
-    async ({ body }, reply) => {
-      const token = await setUp(pool, body.name, body.email, body.password)
+    async ({ body, ip }, reply) => {
+      await countNetworkAttempt(pool, ip)
+      if (COLOTA_SETUP_TOKEN && !sameSecret(body.token ?? "", COLOTA_SETUP_TOKEN))
+        throw failure(403, "Wrong setup token")
+      const token = await inPasswordQueue(ip, () => setUp(pool, body.name, body.email, body.password))
       if (!token) throw failure(409, "This server is already set up")
       setSessionCookie(reply, token)
       return reply.code(204).send()
@@ -104,9 +170,15 @@ export function buildApp(pool: Pool) {
         }
       }
     },
-    async ({ body }, reply) => {
-      const token = await logIn(pool, body.email, body.password)
+    async ({ body, ip }, reply) => {
+      await countNetworkAttempt(pool, ip)
+      const token = await inPasswordQueue(ip, async () => {
+        // Inside the queue, so a login it refuses doesn't use up an attempt.
+        await countAccountAttempt(pool, body.email, ip)
+        return logIn(pool, body.email, body.password)
+      })
       if (!token) throw failure(401, "Wrong email or password")
+      await loginSucceeded(pool, body.email, ip)
       setSessionCookie(reply, token)
       return reply.code(204).send()
     }

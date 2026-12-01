@@ -312,7 +312,7 @@ test("errors are problem details, and neither the answer nor the log holds what 
 
   const short = await post("/api/setup", { ...anna, password: "too short" })
   // PostgreSQL puts row values in `detail`.
-  t.mock.method(pool, "connect", async () => {
+  t.mock.method(pool, "query", async () => {
     throw Object.assign(new Error("broken"), { detail: `Key (email)=(${anna.email}) already exists.` })
   })
   const failed = await post("/api/login", anna)
