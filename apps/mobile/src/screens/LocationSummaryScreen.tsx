@@ -38,12 +38,13 @@ export function LocationSummaryScreen({ navigation }: { navigation: any }) {
   // history is read only when All asks for it.
   const [cache, setCache] = useState<Record<string, DailyStat[]>>({})
   const [focusCount, setFocusCount] = useState(0)
-  const requestRef = useRef(0)
+  const focusRef = useRef(0)
+  const [reading, setReading] = useState(false)
 
   useFocusEffect(
     useCallback(() => {
       setCache({})
-      setFocusCount((n) => n + 1)
+      setFocusCount(++focusRef.current)
     }, [])
   )
 
@@ -53,19 +54,23 @@ export function LocationSummaryScreen({ navigation }: { navigation: any }) {
   const range = periodRange(period, offset, now)
 
   useEffect(() => {
-    if (focusCount === 0 || cache[key]) return
-    const request = ++requestRef.current
+    // Native runs these reads one at a time, so a queued read for a period left behind would delay this one.
+    if (focusCount === 0 || cache[key] || reading) return
+    setReading(true)
+    const store = (rows: DailyStat[]) => {
+      if (focusCount === focusRef.current) setCache((c) => ({ ...c, [key]: rows }))
+    }
     const { start, end } = rangeBounds(range, new Date())
     NativeLocationService.getDailyStats(start, end)
-      .then((rows) => {
-        if (request === requestRef.current) setCache((c) => ({ ...c, [key]: rows }))
-      })
+      .then(store)
       .catch((err) => {
         logger.error("[LocationSummary] Failed to fetch stats:", err)
-        if (request === requestRef.current) setCache((c) => ({ ...c, [key]: [] }))
+        store([])
       })
-    // The range follows the key, and focusCount forces a fresh read after the cache is cleared.
-  }, [key, focusCount]) // eslint-disable-line react-hooks/exhaustive-deps
+      .finally(() => setReading(false))
+    // The range follows the key, focusCount forces a fresh read after the cache is cleared, and the end of
+    // a read starts the next one.
+  }, [key, focusCount, reading]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const days = daysInRange(stats ?? [], range)
   const totals = periodTotals(days)
