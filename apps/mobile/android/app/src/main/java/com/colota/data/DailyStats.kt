@@ -14,9 +14,15 @@ private const val TAG = "LocationDB"
 private const val TRIP_GAP_SECONDS = 900L // 15 min, matches JS segmentTrips
 private const val MIN_TRIP_EXTENT_METERS = 100.0 // bbox diagonal, matches JS segmentTrips
 
-/** Per-day stats for a date range from one query; distance and trips come from the same pass, so no nested cursors. */
-fun DatabaseHelper.getDailyStats(startTimestamp: Long, endTimestamp: Long): List<Map<String, Any>> {
-    val stats = mutableListOf<Map<String, Any>>()
+// Has to fit one CursorWindow (2 MB): Android runs the query again from its first row for every further window.
+private const val ROWS_PER_QUERY = 5_000
+
+/** Per-day stats for a date range from one pass; distance and trips come from the same rows. */
+fun DatabaseHelper.getDailyStats(
+    startTimestamp: Long,
+    endTimestamp: Long,
+    rowsPerQuery: Int = ROWS_PER_QUERY
+): List<Map<String, Any>> {
     // Outside the try below: an unreadable override table falls back to automatic segmentation, not an empty month.
     val overrides = try {
         getBoundaryOverrides().associate { (before, after, action) -> (before to after) to action }
@@ -24,124 +30,127 @@ fun DatabaseHelper.getDailyStats(startTimestamp: Long, endTimestamp: Long): List
         AppLogger.e(TAG, "Error loading trip boundary overrides", e)
         emptyMap()
     }
+    // Keyed by day: a clock set back across midnight returns to the day before.
+    val days = sortedMapOf<String, DayStats>()
+    var lastTs = startTimestamp
+    var lastId = -1L
     try {
-        readableDatabase.rawQuery(
-            """
-            SELECT
-                strftime('%Y-%m-%d', timestamp, 'unixepoch', 'localtime') as day,
-                latitude, longitude, timestamp
-            FROM $TABLE_LOCATIONS
-            WHERE timestamp >= ? AND timestamp <= ?
-            ORDER BY day ASC, timestamp ASC, id ASC
-            """.trimIndent(),
-            arrayOf(startTimestamp.toString(), endTimestamp.toString())
-        ).use { cursor ->
-            var currentDay: String? = null
-            var count = 0
-            var startTime = 0L
-            var endTime = 0L
-            var distance = 0.0
-            var tripCount = 0
-            var prevLat = 0.0
-            var prevLon = 0.0
-            var prevTs = 0L
-
-            // Distance is buffered until the segment qualifies as a trip
-            var segMinLat = 0.0
-            var segMaxLat = 0.0
-            var segMinLon = 0.0
-            var segMaxLon = 0.0
-            var segDistance = 0.0
-            var segCounted = false
-            var segForced = false
-            var segPoints = 0
-
-            fun countSegment() {
-                tripCount++
-                segCounted = true
-                distance += segDistance
-                segDistance = 0.0
-            }
-
-            fun startSegment(lat: Double, lon: Double, forced: Boolean = false) {
-                segMinLat = lat
-                segMaxLat = lat
-                segMinLon = lon
-                segMaxLon = lon
-                segDistance = 0.0
-                segCounted = false
-                segForced = forced
-                segPoints = 1
-            }
-
-            fun emitDay() {
-                if (currentDay != null) {
-                    stats.add(mapOf(
-                        "day" to currentDay!!,
-                        "count" to count,
-                        "startTime" to startTime,
-                        "endTime" to endTime,
-                        "distanceMeters" to distance,
-                        "tripCount" to tripCount
-                    ))
+        do {
+            var rows = 0
+            readableDatabase.rawQuery(
+                """
+                SELECT
+                    strftime('%Y-%m-%d', timestamp, 'unixepoch', 'localtime') as day,
+                    latitude, longitude, timestamp, id
+                FROM $TABLE_LOCATIONS
+                WHERE timestamp >= ? AND timestamp <= ? AND (timestamp > ? OR id > ?)
+                ORDER BY timestamp ASC, id ASC
+                LIMIT ?
+                """.trimIndent(),
+                arrayOf(
+                    lastTs.toString(), endTimestamp.toString(), lastTs.toString(), lastId.toString(),
+                    rowsPerQuery.toString()
+                )
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    rows++
+                    lastTs = cursor.getLong(3)
+                    lastId = cursor.getLong(4)
+                    days.getOrPut(cursor.getString(0)) { DayStats(overrides) }
+                        .add(cursor.getDouble(1), cursor.getDouble(2), lastTs)
                 }
             }
-
-            while (cursor.moveToNext()) {
-                val day = cursor.getString(0)
-                val lat = cursor.getDouble(1)
-                val lon = cursor.getDouble(2)
-                val ts = cursor.getLong(3)
-
-                if (day != currentDay) {
-                    emitDay()
-                    currentDay = day
-                    count = 1
-                    startTime = ts
-                    endTime = ts
-                    distance = 0.0
-                    tripCount = 0
-                    startSegment(lat, lon)
-                    prevLat = lat
-                    prevLon = lon
-                    prevTs = ts
-                } else {
-                    count++
-                    endTime = ts
-                    val override = overrides[prevTs to ts]
-                    val forcedSplit = override == BOUNDARY_ACTION_SPLIT
-                    if (forcedSplit || (override == null && ts - prevTs >= TRIP_GAP_SECONDS)) {
-                        // The segment before a manual split skips the extent filter; a lone point is still no trip.
-                        if (forcedSplit && !segCounted && segPoints >= 2) countSegment()
-                        startSegment(lat, lon, forcedSplit)
-                    } else {
-                        segPoints++
-                        segDistance += haversineDistance(prevLat, prevLon, lat, lon)
-                        if (lat < segMinLat) segMinLat = lat
-                        if (lat > segMaxLat) segMaxLat = lat
-                        if (lon < segMinLon) segMinLon = lon
-                        if (lon > segMaxLon) segMaxLon = lon
-                        // A forced segment counts on its second point, so a split left dangling by a delete is no trip.
-                        if (!segCounted &&
-                            (segForced ||
-                                haversineDistance(segMinLat, segMinLon, segMaxLat, segMaxLon) >= MIN_TRIP_EXTENT_METERS)
-                        ) {
-                            countSegment()
-                        }
-                        if (segCounted) {
-                            distance += segDistance
-                            segDistance = 0.0
-                        }
-                    }
-                }
-                prevLat = lat
-                prevLon = lon
-                prevTs = ts
-            }
-            emitDay()
-        }
+        } while (rows == rowsPerQuery)
     } catch (e: Exception) {
         AppLogger.e(TAG, "Error getting daily stats", e)
+        return emptyList()
     }
-    return stats
+    return days.map { (day, stats) -> stats.toMap(day) }
+}
+
+private class DayStats(private val overrides: Map<Pair<Long, Long>, Int>) {
+    private var count = 0
+    private var startTime = 0L
+    private var distance = 0.0
+    private var tripCount = 0
+    private var prevLat = 0.0
+    private var prevLon = 0.0
+    private var prevTs = 0L
+
+    // Distance is buffered until the segment qualifies as a trip
+    private var segMinLat = 0.0
+    private var segMaxLat = 0.0
+    private var segMinLon = 0.0
+    private var segMaxLon = 0.0
+    private var segDistance = 0.0
+    private var segCounted = false
+    private var segForced = false
+    private var segPoints = 0
+
+    fun add(lat: Double, lon: Double, ts: Long) {
+        if (count == 0) {
+            startTime = ts
+            startSegment(lat, lon)
+        } else {
+            extend(lat, lon, ts)
+        }
+        count++
+        prevLat = lat
+        prevLon = lon
+        prevTs = ts
+    }
+
+    fun toMap(day: String): Map<String, Any> = mapOf(
+        "day" to day,
+        "count" to count,
+        "startTime" to startTime,
+        "endTime" to prevTs,
+        "distanceMeters" to distance,
+        "tripCount" to tripCount
+    )
+
+    private fun extend(lat: Double, lon: Double, ts: Long) {
+        val override = overrides[prevTs to ts]
+        val forcedSplit = override == BOUNDARY_ACTION_SPLIT
+        if (forcedSplit || (override == null && ts - prevTs >= TRIP_GAP_SECONDS)) {
+            // The segment before a manual split skips the extent filter; a lone point is still no trip.
+            if (forcedSplit && !segCounted && segPoints >= 2) countSegment()
+            startSegment(lat, lon, forcedSplit)
+            return
+        }
+        segPoints++
+        segDistance += haversineDistance(prevLat, prevLon, lat, lon)
+        if (lat < segMinLat) segMinLat = lat
+        if (lat > segMaxLat) segMaxLat = lat
+        if (lon < segMinLon) segMinLon = lon
+        if (lon > segMaxLon) segMaxLon = lon
+        // A forced segment counts on its second point, so a split left dangling by a delete is no trip.
+        if (!segCounted &&
+            (segForced || haversineDistance(segMinLat, segMinLon, segMaxLat, segMaxLon) >= MIN_TRIP_EXTENT_METERS)
+        ) {
+            countSegment()
+        }
+        if (segCounted) {
+            distance += segDistance
+            segDistance = 0.0
+        }
+    }
+
+    private fun countSegment() {
+        tripCount++
+        segCounted = true
+        distance += segDistance
+        segDistance = 0.0
+    }
+
+    private fun startSegment(lat: Double, lon: Double, forced: Boolean = false) {
+        segMinLat = lat
+        segMaxLat = lat
+        segMinLon = lon
+        segMaxLon = lon
+        segDistance = 0.0
+        segCounted = false
+        segForced = forced
+        segPoints = 1
+    }
 }

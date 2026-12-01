@@ -197,7 +197,7 @@ SQLite database singleton with seven tables:
 
 Uses WAL (Write-Ahead Logging) mode and prepared statements for performance.
 
-Schema migrations live in `DatabaseMigrations.migrate`, which `onUpgrade` calls. Per-day stats for the calendar and summary (`getDailyStats`) live in `DailyStats.kt`.
+Schema migrations live in `DatabaseMigrations.migrate`, which `onUpgrade` calls. Per-day stats for the calendar and summary (`getDailyStats`) live in `DailyStats.kt`, which reads locations in timestamp order, 5,000 rows per query. `LocationServiceModule` runs `getDailyStats` and `getDaysWithData` one at a time, so slow month scans leave database connections free for the tracking service.
 
 Three additional methods support the backup pipeline:
 

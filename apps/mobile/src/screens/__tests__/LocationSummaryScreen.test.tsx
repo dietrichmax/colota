@@ -1,6 +1,7 @@
 import React from "react"
-import { render, waitFor, fireEvent } from "@testing-library/react-native"
+import { render, waitFor, fireEvent, act } from "@testing-library/react-native"
 
+let mockFocusCount = 0
 const mockGetDailyStats = jest.fn()
 jest.mock("../../services/NativeLocationService", () => ({
   __esModule: true,
@@ -19,7 +20,7 @@ jest.mock("@react-navigation/native", () => ({
     R.useEffect(() => {
       const cleanup = cb()
       return typeof cleanup === "function" ? cleanup : undefined
-    }, [cb])
+    }, [cb, mockFocusCount])
   }
 }))
 
@@ -105,6 +106,7 @@ describe("LocationSummaryScreen", () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
+    mockFocusCount = 0
     jest.useFakeTimers({ now, advanceTimers: true })
     mockGetDailyStats.mockImplementation(async (start: number) => {
       if (start === sec(2026, 8, 7)) return [day("2026-09-08", 8200, 3), day("2026-09-07", 4000, 1)]
@@ -167,6 +169,68 @@ describe("LocationSummaryScreen", () => {
     fireEvent.press(getByLabelText("Next week"))
     expect(getByText("This week")).toBeTruthy()
     expect(mockGetDailyStats).toHaveBeenCalledTimes(3)
+  })
+
+  describe("while a read is running", () => {
+    type Read = { start: number; resolve: (rows: unknown[]) => void; reject: (error: Error) => void }
+    let reads: Read[]
+
+    beforeEach(() => {
+      reads = []
+      mockGetDailyStats.mockImplementation(
+        (start: number) => new Promise((resolve, reject) => reads.push({ start, resolve, reject }))
+      )
+    })
+
+    it("waits for it, then reads only the period on screen", async () => {
+      const { getByLabelText, getByText } = renderScreen()
+      fireEvent.press(getByLabelText("Previous week"))
+      fireEvent.press(getByLabelText("Previous week"))
+      expect(reads.map((r) => r.start)).toEqual([sec(2026, 8, 7)])
+
+      await act(async () => reads[0].resolve([]))
+      expect(reads.map((r) => r.start)).toEqual([sec(2026, 8, 7), sec(2026, 7, 24)])
+
+      await act(async () => reads[1].resolve([day("2026-08-26", 12_400, 2)]))
+      expect(getByText(/12\.4 km · 2 trips/)).toBeTruthy()
+      expect(reads).toHaveLength(2)
+    })
+
+    it("uses its result after a return to its period", async () => {
+      const { getByLabelText, getByText } = renderScreen()
+      fireEvent.press(getByLabelText("Previous week"))
+      fireEvent.press(getByLabelText("Next week"))
+
+      await act(async () => reads[0].resolve([day("2026-09-08", 8200, 3)]))
+
+      expect(getByText(/8\.2 km · 3 trips/)).toBeTruthy()
+      expect(reads).toHaveLength(1)
+    })
+
+    it("drops its result after a return to the screen and reads again", async () => {
+      const { queryByText, getByText, rerender } = renderScreen()
+      mockFocusCount++
+      rerender(<LocationSummaryScreen navigation={{ navigate } as any} />)
+      expect(reads).toHaveLength(1)
+
+      await act(async () => reads[0].resolve([day("2026-09-08", 8200, 3)]))
+      expect(queryByText(/8\.2 km/)).toBeNull()
+      expect(reads).toHaveLength(2)
+
+      await act(async () => reads[1].resolve([day("2026-09-08", 9100, 4)]))
+      expect(getByText(/9\.1 km · 4 trips/)).toBeTruthy()
+    })
+
+    it("still reads the period on screen when it fails", async () => {
+      const { getByLabelText, getByText } = renderScreen()
+      fireEvent.press(getByLabelText("Previous week"))
+
+      await act(async () => reads[0].reject(new Error("db")))
+      expect(reads.map((r) => r.start)).toEqual([sec(2026, 8, 7), sec(2026, 7, 31)])
+
+      await act(async () => reads[1].resolve([day("2026-09-02", 5000, 1)]))
+      expect(getByText(/5\.0 km · 1 trip/)).toBeTruthy()
+    })
   })
 
   it("reads a month as one window and lists its days", async () => {

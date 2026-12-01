@@ -108,6 +108,7 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
   const [daysWithData, setDaysWithData] = useState(() => new Set<string>())
   const [monthStats, setMonthStats] = useState<ReadonlyMap<string, DailyStat>>(EMPTY_MONTH.stats)
   const monthCache = useRef<Map<string, MonthData>>(new Map())
+  const monthReads = useRef<Map<string, Promise<MonthData>>>(new Map())
 
   const trips = useMemo(
     () => segmentTrips(trackLocations, undefined, boundaryOverrides),
@@ -123,6 +124,7 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
   const selecting = selected.size > 0
 
   const fetchTrackIdRef = useRef(0)
+  const fetchMonthIdRef = useRef(0)
   const deletingPointRef = useRef(false)
   const editingTripsRef = useRef(false)
   const wasSelectingRef = useRef(false)
@@ -137,10 +139,7 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
     startSpinnerTimer(() => setShowSpinner(true), LOADING_INDICATOR_DELAY_MS)
   }, [loading, startSpinnerTimer, clearSpinnerTimer])
 
-  const prefetchMonth = useCallback(async (year: number, month: number): Promise<MonthData> => {
-    const key = monthKey(year, month)
-    const cached = monthCache.current.get(key)
-    if (cached) return cached
+  const readMonth = useCallback(async (year: number, month: number): Promise<MonthData> => {
     try {
       const start = new Date(year, month, 1)
       const end = new Date(year, month + 1, 0, 23, 59, 59)
@@ -150,27 +149,43 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
         NativeLocationService.getDaysWithData(startTs, endTs),
         NativeLocationService.getDailyStats(startTs, endTs)
       ])
-      const data: MonthData = { days: new Set(days), stats: new Map(stats.map((s) => [s.day, s] as const)) }
-      monthCache.current.set(key, data)
-      return data
+      return { days: new Set(days), stats: new Map(stats.map((s) => [s.day, s] as const)) }
     } catch (err) {
       logger.error("[LocationHistory] Failed to fetch days with data:", err)
       return EMPTY_MONTH
     }
   }, [])
 
+  const prefetchMonth = useCallback(
+    async (year: number, month: number): Promise<MonthData> => {
+      const key = monthKey(year, month)
+      const cached = monthCache.current.get(key)
+      if (cached) return cached
+      const running = monthReads.current.get(key)
+      if (running) return running
+      const read = readMonth(year, month)
+      monthReads.current.set(key, read)
+      const data = await read
+      // An edit or a return to the screen drops the read, so its result is not cached.
+      if (monthReads.current.get(key) === read) {
+        monthReads.current.delete(key)
+        if (data !== EMPTY_MONTH) monthCache.current.set(key, data)
+      }
+      return data
+    },
+    [readMonth]
+  )
+
   const fetchDaysWithData = useCallback(
     async (year: number, month: number) => {
+      const id = ++fetchMonthIdRef.current
       const data = await prefetchMonth(year, month)
+      if (id !== fetchMonthIdRef.current) return
       setDaysWithData(new Set(data.days))
       setMonthStats(data.stats)
     },
     [prefetchMonth]
   )
-
-  useEffect(() => {
-    fetchDaysWithData(mapDate.getFullYear(), mapDate.getMonth())
-  }, [mapDate, fetchDaysWithData])
 
   const fetchTrackData = useCallback(async () => {
     const id = ++fetchTrackIdRef.current
@@ -207,13 +222,16 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
     }
   }, [mapDate, prefetchMonth])
 
-  useEffect(() => {
-    fetchTrackData()
-  }, [fetchTrackData])
-
   const invalidateMonth = useCallback(() => {
     monthCache.current.delete(monthKey(mapDate.getFullYear(), mapDate.getMonth()))
   }, [mapDate])
+
+  // Must stay above the fetch: a running read may predate an edit on another screen.
+  useFocusEffect(
+    useCallback(() => {
+      monthReads.current.clear()
+    }, [])
+  )
 
   useFocusEffect(
     useCallback(() => {
@@ -225,6 +243,7 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
 
   const refreshAfterEdit = useCallback(async () => {
     invalidateMonth()
+    monthReads.current.clear()
     await fetchTrackData()
     await fetchDaysWithData(mapDate.getFullYear(), mapDate.getMonth())
   }, [invalidateMonth, mapDate, fetchTrackData, fetchDaysWithData])
