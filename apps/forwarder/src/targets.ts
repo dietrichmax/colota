@@ -18,7 +18,7 @@ export interface Target {
 
 export function loadTargets(): Target[] {
   const targets: Target[] = []
-  for (let i = 1; i <= 20; i++) {
+  for (let i = 1; ; i++) {
     const url = process.env[`TARGET_${i}_URL`]
     if (!url) break
     try {

@@ -17,6 +17,14 @@ test("loads consecutive targets and stops at the first gap", () => {
   assert.equal(t[0].type, "owntracks")
 })
 
+test("loads every consecutive target, however many there are", () => {
+  for (let i = 1; i <= 50; i++) process.env[`TARGET_${i}_URL`] = `http://host-${i}`
+  process.env.TARGET_52_URL = "http://host-52" // no TARGET_51 -> this must be ignored
+  const t = loadTargets()
+  assert.equal(t.length, 50)
+  assert.equal(t[49].url, "http://host-50")
+})
+
 test("invalid type falls back to raw", () => {
   process.env.TARGET_1_URL = "http://a"
   process.env.TARGET_1_TYPE = "bogus"
