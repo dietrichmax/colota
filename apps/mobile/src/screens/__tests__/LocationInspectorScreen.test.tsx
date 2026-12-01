@@ -8,6 +8,7 @@ import { dayKey } from "../../utils/inspectorDay"
 const mockMapLocationsSeen: any[] = []
 let mockSettings: Settings = { ...DEFAULT_SETTINGS, endpoint: "" }
 let mockTracking = false
+let mockFocusCount = 0
 
 jest.mock("../../services/NativeLocationService", () => ({
   __esModule: true,
@@ -50,7 +51,7 @@ jest.mock("react-native-safe-area-context", () => ({
 }))
 
 jest.mock("@react-navigation/native", () => ({
-  useFocusEffect: jest.fn()
+  useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect, mockFocusCount])
 }))
 
 jest.mock("../../contexts/TrackingProvider", () => ({
@@ -121,7 +122,7 @@ jest.mock("../../components", () => {
       props.visible
         ? R.createElement(
             View,
-            { testID: "DayPickerModal" },
+            { testID: "DayPickerModal", daysWithData: props.daysWithData },
             R.createElement(Pressable, {
               testID: "picker-select",
               onPress: () => {
@@ -321,6 +322,7 @@ beforeEach(() => {
   mockMapLocationsSeen.length = 0
   mockSettings = { ...DEFAULT_SETTINGS, endpoint: "" }
   mockTracking = false
+  mockFocusCount = 0
   ;(NativeLocationService.getLocationsByDateRange as jest.Mock).mockResolvedValue([])
   ;(NativeLocationService.getDaysWithData as jest.Mock).mockResolvedValue([])
   ;(NativeLocationService.getDailyStats as jest.Mock).mockResolvedValue([])
@@ -931,6 +933,99 @@ describe("loading", () => {
     expect(getByTestId("day-header-date").props.children).toBe(dayKey(daysAgo(1)))
     expect(getByTestId("dock-kind").props.children).toBe("empty")
     expect(queryByTestId("spinner")).toBeNull()
+  })
+})
+
+describe("month reads", () => {
+  const MID_MONTH = new Date(2026, 0, 15).getTime()
+
+  it("reads the day once and shares one running month read across day steps", async () => {
+    withDay()
+    ;(NativeLocationService.getDailyStats as jest.Mock).mockReturnValue(new Promise(() => {}))
+    const { getByTestId } = render(<LocationHistoryScreen {...createProps({ initialDate: MID_MONTH })} />)
+    await settled(getByTestId)
+    expect(NativeLocationService.getLocationsByDateRange).toHaveBeenCalledTimes(1)
+
+    fireEvent.press(getByTestId("day-previous"))
+    await settled(getByTestId)
+    fireEvent.press(getByTestId("day-previous"))
+    await settled(getByTestId)
+
+    expect(getByTestId("day-header-date").props.children).toBe("2026-01-13")
+    expect(NativeLocationService.getLocationsByDateRange).toHaveBeenCalledTimes(3)
+    expect(NativeLocationService.getDailyStats).toHaveBeenCalledTimes(1)
+    expect(NativeLocationService.getDaysWithData).toHaveBeenCalledTimes(1)
+  })
+
+  // The bridge wrapper answers a failed read with an empty list, so it looks like a month without data.
+  it("reads a finished month again on a day change, for new points and after a failed read", async () => {
+    withDay()
+    const { getByTestId } = render(<LocationHistoryScreen {...createProps({ initialDate: MID_MONTH })} />)
+    await settled(getByTestId)
+    ;(NativeLocationService.getDaysWithData as jest.Mock).mockResolvedValue(["2026-01-14"])
+
+    fireEvent.press(getByTestId("day-previous"))
+    await settled(getByTestId)
+    fireEvent.press(getByTestId("day-title"))
+
+    expect(getByTestId("DayPickerModal").props.daysWithData).toEqual(new Set(["2026-01-14"]))
+  })
+
+  it("keeps the shown month in the calendar when another month's read finishes later", async () => {
+    withDay()
+    let finishJanuary: (days: string[]) => void = () => {}
+    ;(NativeLocationService.getDaysWithData as jest.Mock).mockImplementation((start: number) =>
+      new Date(start * 1000).getMonth() === 0
+        ? new Promise((resolve) => (finishJanuary = resolve))
+        : Promise.resolve(["2026-02-01"])
+    )
+    const props = createProps({ initialDate: new Date(2026, 1, 1).getTime() })
+    const { getByTestId } = render(<LocationHistoryScreen {...props} />)
+    await settled(getByTestId)
+
+    fireEvent.press(getByTestId("day-previous"))
+    await settled(getByTestId)
+    fireEvent.press(getByTestId("day-next"))
+    await settled(getByTestId)
+    await act(async () => finishJanuary(["2026-01-31"]))
+    fireEvent.press(getByTestId("day-title"))
+
+    expect(getByTestId("DayPickerModal").props.daysWithData).toEqual(new Set(["2026-02-01"]))
+  })
+
+  it("does not reuse a read from before a return to the screen, because another screen may have edited", async () => {
+    withDay()
+    ;(NativeLocationService.getDailyStats as jest.Mock).mockReturnValue(new Promise(() => {}))
+    const props = createProps({ initialDate: MID_MONTH })
+    const { getByTestId, rerender } = render(<LocationHistoryScreen {...props} />)
+    await settled(getByTestId)
+
+    mockFocusCount++
+    rerender(<LocationHistoryScreen {...props} />)
+    await settled(getByTestId)
+
+    expect(NativeLocationService.getDailyStats).toHaveBeenCalledTimes(2)
+  })
+
+  it("does not reuse or keep a read from before a delete", async () => {
+    withDay()
+    ;(showConfirm as jest.Mock).mockResolvedValue(true)
+    let finishOld: (days: string[]) => void = () => {}
+    ;(NativeLocationService.getDaysWithData as jest.Mock)
+      .mockReturnValueOnce(new Promise((resolve) => (finishOld = resolve)))
+      .mockResolvedValue(["2026-01-14"])
+    const props = createProps({ initialDate: MID_MONTH })
+    const { getByTestId } = render(<LocationHistoryScreen {...props} />)
+    await settled(getByTestId)
+
+    fireEvent.press(getByTestId("map-select-point"))
+    fireEvent.press(getByTestId("point-delete"))
+    await waitFor(() => expect(NativeLocationService.getDaysWithData).toHaveBeenCalledTimes(2))
+    await settled(getByTestId)
+    await act(async () => finishOld(["2026-01-15"]))
+    fireEvent.press(getByTestId("day-title"))
+
+    expect(getByTestId("DayPickerModal").props.daysWithData).toEqual(new Set(["2026-01-14"]))
   })
 })
 

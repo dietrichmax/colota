@@ -1307,6 +1307,30 @@ class DatabaseHelperSQLiteTest {
         assertTrue(stats.isEmpty())
     }
 
+    // Two fixes can share a second, so a chunk can end between rows with the same timestamp.
+    @Test
+    fun `getDailyStats counts every point once wherever a chunk ends`() {
+        val start = 1708344000L
+        val seconds = listOf(0L, 60L, 60L, 60L, 120L, 1200L, 1260L, 1260L, 1320L, 86400L, 86460L, 86460L, 86520L)
+        seconds.forEachIndexed { i, offset ->
+            db.saveLocation(latitude = 52.0 + i * 0.01, longitude = 13.0, timestamp = start + offset)
+        }
+        // Imported history gets higher ids than newer points.
+        db.saveLocation(latitude = 52.005, longitude = 13.0, timestamp = start + 30)
+        db.addBoundaryOverrides(listOf(
+            Triple(start + 60, start + 120, DatabaseHelper.BOUNDARY_ACTION_SPLIT),
+            Triple(start + 120, start + 1200, DatabaseHelper.BOUNDARY_ACTION_MERGE)
+        ))
+        val end = start + 2 * 86400L
+        val whole = db.getDailyStats(start, end)
+
+        assertEquals(listOf(10, 4), whole.map { it["count"] })
+        assertEquals(listOf(2, 1), whole.map { it["tripCount"] })
+        for (rows in 1..seconds.size + 2) {
+            assertEquals("$rows rows per query", whole, db.getDailyStats(start, end, rows))
+        }
+    }
+
     @Test
     fun `getDailyStats computes distance via haversine`() {
         // Two points roughly 11 km apart (Berlin to Potsdam)

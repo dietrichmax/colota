@@ -59,6 +59,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import android.os.Build
 import android.os.Environment
@@ -84,6 +86,9 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
     private val networkMonitor = NetworkMonitor(reactContext)
 
     private val moduleScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+
+    // Parallel month scans can take every pooled connection, the writer's included.
+    private val monthScanMutex = Mutex()
 
     // @ReactMethod writes, onActivityResult reads on the main thread - CAS prevents double-pick races.
     private val safPickerPromise = java.util.concurrent.atomic.AtomicReference<Promise?>(null)
@@ -413,7 +418,9 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun getDaysWithData(startTimestamp: Double, endTimestamp: Double, promise: Promise) =
         executeAsync(promise) {
-            val days = dbHelper.getDaysWithData(startTimestamp.toLong(), endTimestamp.toLong())
+            val days = monthScanMutex.withLock {
+                dbHelper.getDaysWithData(startTimestamp.toLong(), endTimestamp.toLong())
+            }
             Arguments.createArray().apply {
                 days.forEach { pushString(it) }
             }
@@ -431,7 +438,9 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun getDailyStats(startTimestamp: Double, endTimestamp: Double, promise: Promise) =
         executeAsync(promise) {
-            val stats = dbHelper.getDailyStats(startTimestamp.toLong(), endTimestamp.toLong())
+            val stats = monthScanMutex.withLock {
+                dbHelper.getDailyStats(startTimestamp.toLong(), endTimestamp.toLong())
+            }
             Arguments.createArray().apply {
                 stats.forEach { row -> pushMap(Arguments.makeNativeMap(row)) }
             }

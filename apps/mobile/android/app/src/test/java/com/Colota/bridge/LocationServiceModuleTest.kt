@@ -15,6 +15,7 @@ import android.location.Location
 import com.Colota.data.DatabaseHelper
 import com.Colota.data.GeofenceHelper
 import com.Colota.data.ProfileHelper
+import com.Colota.data.getDailyStats
 import com.Colota.service.LocationForegroundService
 import com.Colota.service.TrackingWatchdogScheduler
 import com.Colota.util.AppLogger
@@ -35,6 +36,7 @@ import org.junit.Test
 import java.lang.ref.WeakReference
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Tests for LocationServiceModule:
@@ -1057,6 +1059,40 @@ class LocationServiceModuleTest {
 
         verify(exactly = 1) { db.deleteLocations(listOf(7L)) }
         assertNoVacuum(db)
+    }
+
+    // Each scan holds a pooled connection, and the recording service needs one for every fix.
+    @Test
+    fun `month scans run one at a time`() {
+        val db = stubDatabase()
+        every { Arguments.createArray() } answers { JavaOnlyArray() }
+        mockkStatic("com.Colota.data.DailyStatsKt")
+        try {
+            val running = AtomicInteger()
+            val mostAtOnce = AtomicInteger()
+            fun <T> scan(result: T): T {
+                mostAtOnce.accumulateAndGet(running.incrementAndGet()) { a, b -> maxOf(a, b) }
+                Thread.sleep(50)
+                running.decrementAndGet()
+                return result
+            }
+            every { db.getDailyStats(any(), any()) } answers { scan(emptyList()) }
+            every { db.getDaysWithData(any(), any()) } answers { scan(emptyList()) }
+            val settled = CountDownLatch(6)
+            val promise = mockk<Promise>(relaxed = true)
+            every { promise.resolve(any()) } answers { settled.countDown() }
+            val module = LocationServiceModule(mockContext)
+
+            repeat(3) {
+                module.getDailyStats(1000.0, 2000.0, promise)
+                module.getDaysWithData(1000.0, 2000.0, promise)
+            }
+
+            assertTrue("the bridge never resolved every scan", settled.await(5, TimeUnit.SECONDS))
+            assertEquals(1, mostAtOnce.get())
+        } finally {
+            unmockkStatic("com.Colota.data.DailyStatsKt")
+        }
     }
 
     // A dense day held as one list is tens of MB on the Java heap.
