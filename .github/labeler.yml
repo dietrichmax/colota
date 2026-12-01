@@ -75,3 +75,12 @@ forwarder:
           - 'apps/docs/docs/integrations/forwarder*.md'
           - '.github/workflows/forwarder-*.yml'
           - '.github/forwarder-codeql-config.yml'
+
+# ============================
+# Server (Docker image)
+# ============================
+server:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'apps/server/**'
+          - '.github/workflows/server-*.yml'
