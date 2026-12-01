@@ -3,7 +3,7 @@ title: "Privacy Policy"
 search: false
 ---
 
-**Last updated: August 19, 2026**
+**Last updated: December 1, 2026**
 
 Colota ("the App") is a self-hosted GPS tracking application for Android, developed by Max Dietrich. This privacy policy explains what data the App collects, how it is used, and your rights regarding that data.
 
@@ -43,7 +43,7 @@ When motionless pause is enabled for a geofence zone or a stationary tracking pr
 
 When WiFi pause is enabled for a geofence zone, the App monitors whether the device is connected to an unmetered network (WiFi or Ethernet). That check looks only at the connection type - no network names or IP addresses are collected or stored by it. If you configure a tracking profile for a named Wi-Fi network, the network name you enter is stored in the local profile database and used to match the current connection; it is shared only if you share that profile.
 
-All data is stored **locally on your device** and is never sent anywhere unless you configure a server. The App does not collect personal identifiers, advertising IDs, device identifiers (IMEI, serial number), usage analytics, telemetry, or crash reports.
+All data is stored **locally on your device** and is never sent anywhere unless you configure a server. The App does not collect personal identifiers, advertising IDs, device identifiers (IMEI, serial number), usage analytics, or telemetry. It never sends crash reports automatically.
 
 ## Data Storage
 
@@ -56,6 +56,8 @@ To enforce the file-retention limit you configure, the App also deletes export f
 The export file name is configurable and may include a `{device}` placeholder, which inserts your device model (for example `Pixel7`). If you use it and the directory is cloud-synced, your device model is visible to that provider and to anyone with access to the folder. It is not included unless you add the placeholder.
 
 If you enable persistent file logging in Logging -> File, the App writes diagnostic log entries (which may include location coordinates and other sensitive information) to a private file in app storage. The file is removed when the App is uninstalled. Logs are never sent automatically; sharing them requires explicit user action via the "Export log file..." flow.
+
+If the App crashes, it saves the details of the last crash to a private file in app storage, even when file logging is off. The file contains the time, the app and Android version, the thread name, the error message and the code location. The App hides full web addresses, email addresses, login details and coordinates it recognises before saving. Some sensitive information may remain, such as server names, IP addresses or coordinates. A new crash replaces the file. You can delete it with "Delete the log file" under Settings > Logging, and it is removed when the App is uninstalled. It is never sent automatically. It is included only when you save the log file yourself.
 
 Authentication credentials (if configured) are encrypted.
 

@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useRef, useEffect, useCallback } from "react"
-import { View, Text, StyleSheet } from "react-native"
+import { ScrollView, View, Text, StyleSheet } from "react-native"
 import { Info, CircleAlert, TriangleAlert, CircleCheckBig } from "lucide-react-native"
 import { useTheme } from "../../hooks/useTheme"
 import { fontSizes, fonts, lineHeights, type } from "../../styles/typography"
@@ -74,35 +74,50 @@ export function AppModal() {
     <DialogShell
       visible
       dismissible={false}
+      fitScreen
       onRequestClose={() => {}}
       footer={
-        <View style={[styles.buttons, stacked && styles.buttonsStacked]}>
+        <View style={[styles.buttons, stacked ? styles.buttonsStacked : styles.buttonsWrap]} testID="modal-buttons">
           {current.buttons.map((btn, i) => (
-            <Button key={i} title={btn.text} variant={BUTTON_VARIANTS[btn.style]} onPress={() => handlePress(i)} />
+            <Button
+              key={i}
+              title={btn.text}
+              variant={BUTTON_VARIANTS[btn.style]}
+              onPress={() => handlePress(i)}
+              style={!stacked && styles.wrappingButton}
+            />
           ))}
         </View>
       }
     >
-      <View style={[styles.iconContainer, { backgroundColor: iconColor + "15" }]}>
-        <Icon size={size.icon.lg} color={iconColor} />
-      </View>
+      {/* A cut between two lines looks like the end, so the scrollbar stays visible. */}
+      <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled" persistentScrollbar>
+        {/* Needed for scrolling: the card's Pressable otherwise keeps the swipe. */}
+        <View onStartShouldSetResponder={() => true} testID="modal-content">
+          <View style={[styles.iconContainer, { backgroundColor: iconColor + "15" }]}>
+            <Icon size={size.icon.lg} color={iconColor} />
+          </View>
 
-      <Text style={[styles.title, { color: colors.text }]}>{current.title}</Text>
-      {current.message ? <Text style={[styles.body, { color: colors.textSecondary }]}>{current.message}</Text> : null}
+          <Text style={[styles.title, { color: colors.text }]}>{current.title}</Text>
+          {current.message ? (
+            <Text style={[styles.body, { color: colors.textSecondary }]}>{current.message}</Text>
+          ) : null}
 
-      {current.input && (
-        <View style={styles.input}>
-          <TextField
-            accessibilityLabel={current.title}
-            multiline={current.input.multiline}
-            autoFocus
-            value={draft}
-            onChangeText={setDraft}
-            placeholder={current.input.placeholder}
-            testID="prompt-input"
-          />
+          {current.input && (
+            <View style={styles.input}>
+              <TextField
+                accessibilityLabel={current.title}
+                multiline={current.input.multiline}
+                autoFocus
+                value={draft}
+                onChangeText={setDraft}
+                placeholder={current.input.placeholder}
+                testID="prompt-input"
+              />
+            </View>
+          )}
         </View>
-      )}
+      </ScrollView>
     </DialogShell>
   )
 }
@@ -144,12 +159,23 @@ const styles = StyleSheet.create({
   input: {
     marginTop: space.lg
   },
+  scroll: {
+    flexGrow: 0
+  },
   buttons: {
-    flexDirection: "row",
+    flex: 1,
     gap: space.sm
   },
+  // Puts the last button, which confirms, on top when they wrap.
+  buttonsWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap-reverse",
+    justifyContent: "flex-end"
+  },
+  wrappingButton: {
+    maxWidth: "100%"
+  },
   buttonsStacked: {
-    flex: 1,
     flexDirection: "column",
     alignItems: "stretch"
   }

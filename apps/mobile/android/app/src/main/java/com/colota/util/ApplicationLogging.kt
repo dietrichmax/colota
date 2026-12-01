@@ -10,10 +10,12 @@ import android.util.Log
 import com.Colota.data.DatabaseHelper
 
 /** Reads file-logging settings from the DB into [AppFileLogger] and installs the
- *  uncaught-exception flush hook. Called once from MainApplication.onCreate. */
+ *  uncaught-exception hook. Called once from MainApplication.onCreate. */
 object FileLoggerInitializer {
 
     fun start(app: Application) {
+        CrashReport.init(app.filesDir)
+        installCrashHandler()
         AppFileLogger.init(app)
 
         Thread({
@@ -25,10 +27,13 @@ object FileLoggerInitializer {
                 Log.w("Colota.FileLoggerInit", "Could not load file-logger settings from DB", e)
             }
         }, "FileLoggerInit").apply { isDaemon = true }.start()
+    }
 
+    internal fun installCrashHandler() {
         val prev = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, ex ->
             try {
+                CrashReport.save(thread, ex)
                 AppFileLogger.flushNow()
             } finally {
                 prev?.uncaughtException(thread, ex)

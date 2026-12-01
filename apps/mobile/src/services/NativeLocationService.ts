@@ -867,6 +867,12 @@ class NativeLocationService {
     return LocationServiceModule.getFileLogSize()
   }
 
+  /** Epoch milliseconds of the saved crash, 0 without one. */
+  static async getLastCrashTime(): Promise<number> {
+    this.ensureModule()
+    return LocationServiceModule.getLastCrashTime()
+  }
+
   /** Returns null if there are no entries to export. */
   static async exportFileLogToUri(treeUri: string, header: string, appLog: string): Promise<string | null> {
     this.ensureModule()

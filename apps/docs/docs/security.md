@@ -54,7 +54,7 @@ The persistent notification shows whether tracking is recording, paused or searc
 
 ## What Colota Does Not Do
 
-- No analytics, telemetry or crash reporting
+- No analytics, telemetry or automatic crash reporting. Details of the last crash stay on your device unless you save and share them
 - No advertising SDKs or tracking pixels
 - No data shared with the developer or third parties
 - No personal identifiers, device IDs or advertising IDs collected

@@ -6,7 +6,7 @@
 import React, { useCallback, useRef, useState } from "react"
 import { ScrollView, StyleSheet, View } from "react-native"
 import { useFocusEffect } from "@react-navigation/native"
-import { FileSearch, FileText, FileX, Trash2, Upload } from "lucide-react-native"
+import { FileSearch, FileText, FileX, Trash2, TriangleAlert, Upload } from "lucide-react-native"
 import {
   Card,
   Container,
@@ -27,6 +27,7 @@ import { logger } from "../utils/logger"
 import { buildAppLog, buildExportHeader } from "../utils/logExport"
 import {
   captureHint,
+  crashTime,
   deleteConfirmMessage,
   deleteSub,
   describeCapture,
@@ -50,21 +51,26 @@ export function LoggingScreen({ navigation }: ScreenProps) {
   const [enabled, setEnabled] = useState(false)
   const [bytes, setBytes] = useState(0)
   const [startedAt, setStartedAt] = useState(0)
+  const [crashedAt, setCrashedAt] = useState(0)
   const [loaded, setLoaded] = useState(false)
   const [busy, setBusy] = useState<Busy>(null)
+
+  const hasCrash = crashedAt > 0
 
   // A ref, not the state, because two presses inside one render both read the same state value.
   const busyRef = useRef(false)
 
   const read = useCallback(async () => {
-    const [enabledResult, sizeResult, startedResult] = await Promise.allSettled([
+    const [enabledResult, sizeResult, startedResult, crashResult] = await Promise.allSettled([
       NativeLocationService.getSetting("debugFileLoggingEnabled", "false"),
       NativeLocationService.getFileLogSize(),
-      NativeLocationService.getSetting("debugFileLoggingStartedAt", "")
+      NativeLocationService.getSetting("debugFileLoggingStartedAt", ""),
+      NativeLocationService.getLastCrashTime()
     ])
     if (enabledResult.status === "fulfilled") setEnabled(enabledResult.value === "true")
     if (sizeResult.status === "fulfilled") setBytes(sizeResult.value)
     if (startedResult.status === "fulfilled") setStartedAt(Number(startedResult.value ?? 0) || 0)
+    if (crashResult.status === "fulfilled") setCrashedAt(crashResult.value)
     setLoaded(true)
   }, [])
 
@@ -143,7 +149,7 @@ export function LoggingScreen({ navigation }: ScreenProps) {
     if (
       !(await showConfirm({
         title: translate("logging.delete.title"),
-        message: deleteConfirmMessage(bytes),
+        message: deleteConfirmMessage(),
         confirmText: translate("common.delete"),
         destructive: true
       }))
@@ -162,7 +168,7 @@ export function LoggingScreen({ navigation }: ScreenProps) {
       busyRef.current = false
       setBusy(null)
     }
-  }, [bytes, read])
+  }, [read])
 
   const state = describeCapture(enabled, bytes, startedAt)
 
@@ -199,19 +205,36 @@ export function LoggingScreen({ navigation }: ScreenProps) {
                   testID="nav-log-preview"
                 />
               </Card>
-              {bytes === 0 ? <FieldMessage>{nextStepLine(enabled)}</FieldMessage> : null}
+              {bytes === 0 ? <FieldMessage>{nextStepLine(enabled, hasCrash)}</FieldMessage> : null}
             </View>
 
-            {bytes > 0 ? (
+            {bytes > 0 || hasCrash ? (
               <View style={styles.section}>
                 <SectionTitle>{t("logging.section.file")}</SectionTitle>
                 <Card rows>
+                  {hasCrash ? (
+                    <>
+                      <StateLine
+                        icon={TriangleAlert}
+                        iconColor={colors.textSecondary}
+                        label={t("log.crash.label")}
+                        caption={crashTime(crashedAt)}
+                        testID="crash-state"
+                      />
+                      <Divider tight />
+                    </>
+                  ) : null}
                   <ListItem
                     testID="save-log-row"
                     icon={FileText}
                     trailingIcon={busy === "save" ? SpinningLoader : Upload}
                     label={t("logging.saveRow")}
-                    sub={busy === "save" ? t("logging.saving") : t("logging.saveRow.sub")}
+                    sub={
+                      busy === "save"
+                        ? t("logging.saving")
+                        : t(hasCrash ? "logging.saveRow.subCrash" : "logging.saveRow.sub")
+                    }
+                    subLines={2}
                     accessibilityHint={t("logging.saveRow.hint")}
                     disabled={busy === "save" ? false : busy !== null}
                     onPress={handleSave}
@@ -222,7 +245,7 @@ export function LoggingScreen({ navigation }: ScreenProps) {
                     icon={FileX}
                     trailingIcon={busy === "delete" ? SpinningLoader : Trash2}
                     label={t("logging.deleteRow")}
-                    sub={busy === "delete" ? t("logging.deleting") : deleteSub(bytes, enabled)}
+                    sub={busy === "delete" ? t("logging.deleting") : deleteSub(enabled)}
                     subLines={2}
                     accessibilityHint={t("data.confirmThenDelete")}
                     disabled={busy === "delete" ? false : busy !== null}

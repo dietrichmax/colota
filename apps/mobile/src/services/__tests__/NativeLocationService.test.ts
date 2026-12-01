@@ -47,6 +47,7 @@ jest.mock("react-native", () => ({
       setFileLoggingEnabled: jest.fn().mockResolvedValue(undefined),
       clearFileLog: jest.fn().mockResolvedValue(undefined),
       getFileLogSize: jest.fn().mockResolvedValue(2516582),
+      getLastCrashTime: jest.fn().mockResolvedValue(1757400000000),
       getNativeLogs: jest.fn().mockResolvedValue(["2026-09-09 09:00:00.000 INFO/Service: started"]),
       exportFileLogToUri: jest.fn().mockResolvedValue("content://tree/logs/colota-log.txt"),
       shareFile: jest.fn().mockResolvedValue(true),
@@ -793,6 +794,10 @@ describe("NativeLocationService", () => {
 
     it("getFileLogSize returns the byte count", async () => {
       await expect(NativeLocationService.getFileLogSize()).resolves.toBe(2516582)
+    })
+
+    it("getLastCrashTime returns the time of the saved crash", async () => {
+      await expect(NativeLocationService.getLastCrashTime()).resolves.toBe(1757400000000)
     })
 
     it("getNativeLogs returns the lines the bridge answered with", async () => {

@@ -17,6 +17,7 @@ jest.mock("../../hooks/useTheme", () => ({
 
 const mockGetSetting = jest.fn()
 const mockGetFileLogSize = jest.fn()
+const mockGetLastCrashTime = jest.fn()
 const mockSetFileLoggingEnabled = jest.fn()
 const mockClearFileLog = jest.fn()
 const mockPickExportDirectory = jest.fn()
@@ -35,6 +36,7 @@ jest.mock("../../services/NativeLocationService", () => {
   Object.assign(service, {
     getSetting: onReceiver((...a) => mockGetSetting(...a)),
     getFileLogSize: onReceiver((...a) => mockGetFileLogSize(...a)),
+    getLastCrashTime: onReceiver((...a) => mockGetLastCrashTime(...a)),
     setFileLoggingEnabled: onReceiver((...a) => mockSetFileLoggingEnabled(...a)),
     clearFileLog: onReceiver((...a) => mockClearFileLog(...a)),
     pickExportDirectory: onReceiver((...a) => mockPickExportDirectory(...a)),
@@ -110,6 +112,7 @@ beforeEach(() => {
   jest.useFakeTimers()
   settings("true", "1757400000000")
   mockGetFileLogSize.mockResolvedValue(2_516_582)
+  mockGetLastCrashTime.mockResolvedValue(0)
   mockSetFileLoggingEnabled.mockResolvedValue(undefined)
   mockClearFileLog.mockResolvedValue(undefined)
   mockPickExportDirectory.mockResolvedValue("content://tree/logs")
@@ -131,7 +134,7 @@ describe("what the screen says on arrival", () => {
     expect(api.getByText(/^2\.4 MB since /)).toBeTruthy()
   })
 
-  // Printing "No log file on this device" over 8 MB would be false, and the subtree only mounts to
+  // Printing "Nothing recorded" over 8 MB would be false, and the subtree only mounts to
   // be torn down.
   it("renders nothing about the capture until the first read lands", () => {
     settings("true", "0")
@@ -246,7 +249,7 @@ describe("the actions", () => {
     expect(mockShowAlert).toHaveBeenCalledWith("Could not save the log", "Could not create document", "error")
   })
 
-  it("names the size it is about to delete, and asks first", async () => {
+  it("names what it is about to delete, and asks first", async () => {
     const api = renderScreen()
     await waitFor(() => expect(api.getByTestId("delete-log-row")).toBeTruthy())
 
@@ -255,7 +258,7 @@ describe("the actions", () => {
     })
 
     expect(mockShowConfirm).toHaveBeenCalledWith(
-      expect.objectContaining({ message: expect.stringContaining("2.4 MB"), destructive: true })
+      expect.objectContaining({ message: expect.stringContaining("the log and any crash details"), destructive: true })
     )
     expect(mockClearFileLog).toHaveBeenCalled()
   })
@@ -270,6 +273,56 @@ describe("the actions", () => {
     })
 
     expect(mockClearFileLog).not.toHaveBeenCalled()
+  })
+})
+
+describe("a saved crash", () => {
+  it("can be saved while nothing was recorded", async () => {
+    settings("false", "")
+    mockGetFileLogSize.mockResolvedValue(0)
+    mockGetLastCrashTime.mockResolvedValue(1_757_400_000_000)
+    const api = renderScreen()
+    await waitFor(() => expect(api.getByTestId("crash-state")).toBeTruthy())
+
+    expect(api.getByText("Crash saved")).toBeTruthy()
+    expect(api.getByText(/To report a different problem, switch on Record a log file/)).toBeTruthy()
+    expect(api.getByText("Save to read or share the crash")).toBeTruthy()
+    await act(async () => {
+      fireEvent.press(api.getByTestId("save-log-row"))
+    })
+
+    expect(mockShowConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringContaining("Read the file before you share it") })
+    )
+    expect(mockExportFileLogToUri).toHaveBeenCalledTimes(1)
+  })
+
+  it("is named in the delete confirmation and gone from the screen afterwards", async () => {
+    settings("false", "")
+    mockGetFileLogSize.mockResolvedValue(0)
+    mockGetLastCrashTime.mockResolvedValueOnce(1_757_400_000_000)
+    const api = renderScreen()
+    await waitFor(() => expect(api.getByTestId("delete-log-row")).toBeTruthy())
+    expect(api.getByText("Removes the log and any crash.")).toBeTruthy()
+
+    await act(async () => {
+      fireEvent.press(api.getByTestId("delete-log-row"))
+    })
+
+    expect(mockShowConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringContaining("crash details"), destructive: true })
+    )
+    expect(mockClearFileLog).toHaveBeenCalledTimes(1)
+    expect(api.queryByTestId("crash-state")).toBeNull()
+    expect(api.queryByTestId("save-log-row")).toBeNull()
+  })
+
+  it("is not shown when there is none, and a failed read hides nothing else", async () => {
+    mockGetLastCrashTime.mockRejectedValue(new Error("bridge"))
+    const api = renderScreen()
+    await waitFor(() => expect(api.getByTestId("save-log-row")).toBeTruthy())
+
+    expect(api.queryByTestId("crash-state")).toBeNull()
   })
 })
 

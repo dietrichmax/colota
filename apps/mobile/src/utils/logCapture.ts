@@ -8,7 +8,7 @@ import { FileClock, FileText, FileX } from "lucide-react-native"
 import type { LogLevel } from "./logger"
 import type { MergedLogEntry } from "./logExport"
 import { formatBytes } from "./format"
-import { formatTimeIn } from "./geo"
+import { formatDateWithYear, formatTime, formatTimeIn, startOfDaySec } from "./geo"
 import { t } from "../i18n/t"
 
 /**
@@ -24,12 +24,7 @@ export type LogFloor = "all" | "info" | "warn" | "error"
 
 export const DEFAULT_LOG_FLOOR: LogFloor = "all"
 
-/**
- * Names the contents rather than promising an absence. No log call in either tree writes a
- * latitude or longitude, but `NetworkManager` logs a rejected upload's response body, so a server
- * that echoes the payload it refused puts coordinates in the file through the back door. An
- * absolute "holds no coordinates" would be false exactly when it mattered.
- */
+/** Also shown for a file with only a crash in it, so it says what the file can include. */
 export const logContentsLine = () => t("log.contents")
 
 export const captureHint = () => t("log.captureHint")
@@ -77,16 +72,22 @@ export function previewRowSub(enabled: boolean): string {
 }
 
 /** The step that is missing from every bug report: leave it on while you reproduce the problem. */
-export function nextStepLine(enabled: boolean): string {
-  return enabled ? t("log.next.on") : t("log.next.off")
+export function nextStepLine(enabled: boolean, hasCrash: boolean): string {
+  if (enabled) return t("log.next.on")
+  return t(hasCrash ? "log.next.offWithCrash" : "log.next.off")
 }
 
-export function deleteSub(bytes: number, enabled: boolean): string {
-  return t(enabled ? "log.delete.subCarries" : "log.delete.sub", { size: formatBytes(bytes) })
+export function deleteSub(enabled: boolean): string {
+  return t(enabled ? "log.delete.subCarries" : "log.delete.sub")
 }
 
-export function deleteConfirmMessage(bytes: number): string {
-  return t("log.delete.confirm", { size: formatBytes(bytes) })
+export const deleteConfirmMessage = () => t("log.delete.confirm")
+
+/** Older crashes need a year, because they stay until replaced or deleted. */
+export function crashTime(crashedAtMs: number, now: Date = new Date()): string {
+  const seconds = Math.floor(crashedAtMs / 1000)
+  const today = startOfDaySec(new Date(crashedAtMs)) === startOfDaySec(now)
+  return today ? formatTime(seconds) : `${formatDateWithYear(seconds)} · ${formatTime(seconds)}`
 }
 
 /**

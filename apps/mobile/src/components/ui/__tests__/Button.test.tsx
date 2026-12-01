@@ -95,4 +95,13 @@ describe("Button variants", () => {
 
     expect(flat(getByTestId("save-btn")).elevation).toBeUndefined()
   })
+
+  it("wraps a label that is wider than the button instead of cutting it off", () => {
+    const { getByText } = render(<Button title="Configuración de ubicación" onPress={() => {}} />)
+
+    expect(StyleSheet.flatten(getByText("Configuración de ubicación").props.style)).toMatchObject({
+      flexShrink: 1,
+      textAlign: "center"
+    })
+  })
 })
