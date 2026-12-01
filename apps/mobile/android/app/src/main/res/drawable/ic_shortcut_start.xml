@@ -10,5 +10,5 @@
     <!-- Play triangle pointing right -->
     <path
         android:pathData="M14,14L14,34L34,24Z"
-        android:fillColor="#0D9387"/>
+        android:fillColor="#0B7D73"/>
 </vector>
