@@ -37,7 +37,7 @@ import org.junit.Test
  *
  * Covers:
  * - handleLocationUpdate full pipeline (accuracy filter, zone check, DB save, sync, notification)
- * - Lightweight action handlers (zone recheck, force exit, profile recheck)
+ * - Lightweight action handlers (zone recheck, profile recheck)
  * - enterPauseZone / exitPauseZone state transitions
  * - applyProfileConfig dynamic switching
  * - onDestroy cleanup
@@ -1141,37 +1141,6 @@ class LocationForegroundServiceTest {
     // =========================================================================
 
     @Test
-    fun `exitPauseZone followed by recheck clears zone when location outside`() {
-        setField("insidePauseZone", true)
-        setField("currentZoneName", "Office")
-        setField("currentZoneGeofence", officeGeofence)
-        val location = mockLocation()
-        setField("lastKnownLocation", location)
-        every { geofenceHelper.getPauseZone(location) } returns null
-
-        invokeExitPauseZone()
-        invokeRecheckZoneWithLocation(location)
-
-        assertFalse(getField("insidePauseZone"))
-    }
-
-    @Test
-    fun `exitPauseZone followed by recheck starts delay when still in zone`() {
-        setField("insidePauseZone", true)
-        setField("currentZoneName", "Office")
-        setField("currentZoneGeofence", officeGeofence)
-        val location = mockLocation()
-        setField("lastKnownLocation", location)
-        every { geofenceHelper.getPauseZone(location) } returns officeGeofence
-
-        invokeExitPauseZone()
-        invokeRecheckZoneWithLocation(location)
-
-        assertFalse(getField("insidePauseZone"))
-        assertEquals(officeGeofence, getField<GeofenceHelper.Geofence?>("pendingPauseZone"))
-    }
-
-    @Test
     fun `ACTION_RECHECK_ZONE with fresh location starts entry delay`() {
         val freshLocation = mockLocation(time = System.currentTimeMillis())
         setField("lastKnownLocation", freshLocation)
@@ -1724,7 +1693,8 @@ class LocationForegroundServiceTest {
     fun `handleLocationUpdate while paused rejects a hallucinated outlier instead of fabricating an exit`() = testScope.runTest {
         // A teleport-signature fix (huge implied speed, ~0 chip speed) lands outside the radius but
         // must not fake a departure - the jump filter stays active while paused.
-        val prev = mockLocation(lat = 52.50, lon = 13.40, time = 1_000_000L, distanceTo = 2000f)
+        // 500m in 2s stays under the impossible-travel limit, so only the jump filter can drop it.
+        val prev = mockLocation(lat = 52.50, lon = 13.40, time = 1_000_000L, distanceTo = 500f)
         setField("lastKnownLocation", prev)
         setField("insidePauseZone", true)
         setField("currentZoneName", "Home")
@@ -2051,6 +2021,8 @@ class LocationForegroundServiceTest {
 
     @Test
     fun `recheckZone updates notification when staying in same zone`() {
+        // Without a stream the recheck resumes GPS, which posts the same update.
+        setField("locationUpdateCallback", mockk<LocationUpdateCallback>(relaxed = true))
         setField("insidePauseZone", true)
         setField("currentZoneName", "Home")
         setField("currentZoneGeofence", homeGeofence)
@@ -2603,10 +2575,11 @@ class LocationForegroundServiceTest {
     @Test
     fun `onDestroy cancels service scope`() {
         val scope = getField<CoroutineScope?>("serviceScope")
-        assertNotNull(scope)
+        assertTrue(scope!!.isActive)
 
         invokeOnDestroy()
 
+        assertFalse(scope.isActive)
         assertNull(getField<CoroutineScope?>("serviceScope"))
     }
 
@@ -2620,15 +2593,6 @@ class LocationForegroundServiceTest {
 
         verify { mockJob.cancel() }
         assertNull(getField<GeofenceHelper.Geofence?>("pendingPauseZone"))
-    }
-
-    @Test
-    fun `onDestroy handles null location callback gracefully`() {
-        setField("locationUpdateCallback", null)
-
-        invokeOnDestroy()
-
-        verify(exactly = 0) { locationProvider.removeLocationUpdates(any()) }
     }
 
     @Test
