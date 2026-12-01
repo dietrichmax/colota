@@ -4,12 +4,27 @@
  */
 
 import { buildApp } from "./app.ts"
+import { connect, migrate } from "./database.ts"
 
-const port = Number(process.env.PORT) || 3000
-const app = buildApp()
+async function start() {
+  const url = process.env.DATABASE_URL
+  if (!url) throw new Error("DATABASE_URL is not set")
 
-for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.once(signal, () => void app.close())
+  const pool = connect(url)
+  await migrate(pool)
+
+  const port = Number(process.env.PORT) || 3000
+  const app = buildApp()
+
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.once(signal, () => void app.close().then(() => pool.end()))
+  }
+
+  await app.listen({ port, host: "0.0.0.0" })
+  console.log(`Server running on port ${port}`)
 }
 
-void app.listen({ port, host: "0.0.0.0" }).then(() => console.log(`Server running on port ${port}`))
+start().catch((error: Error) => {
+  console.error(`Server could not start: ${error.message}`)
+  process.exit(1)
+})
