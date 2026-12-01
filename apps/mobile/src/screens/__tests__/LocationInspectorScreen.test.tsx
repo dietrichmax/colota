@@ -301,7 +301,7 @@ const TRIP_3 = {
 
 const createProps = (params: Record<string, unknown> = {}) =>
   ({
-    navigation: { navigate: jest.fn(), setOptions: jest.fn() },
+    navigation: { navigate: jest.fn(), popTo: jest.fn(), setOptions: jest.fn() },
     route: { params }
   }) as any
 
@@ -870,7 +870,7 @@ describe("empty day", () => {
 
     expect(getByText("No locations today")).toBeTruthy()
     fireEvent.press(getByTestId("dock-empty-action"))
-    expect(props.navigation.navigate).toHaveBeenCalledWith("Dashboard")
+    expect(props.navigation.popTo).toHaveBeenCalledWith("Dashboard")
   })
 
   it("a fresh install reads as such in every lens", async () => {
@@ -883,7 +883,7 @@ describe("empty day", () => {
     expect(getByTestId("EmptyState")).toBeTruthy()
     expect(getAllByText("Nothing recorded yet")).toHaveLength(1)
     fireEvent.press(getByLabelText("Open Dashboard"))
-    expect(props.navigation.navigate).toHaveBeenCalledWith("Dashboard")
+    expect(props.navigation.popTo).toHaveBeenCalledWith("Dashboard")
 
     fireEvent.press(getByText("Data"))
     expect(getByTestId("EmptyState")).toBeTruthy()

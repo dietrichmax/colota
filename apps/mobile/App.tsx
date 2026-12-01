@@ -12,6 +12,7 @@ import { ThemeProvider, useTheme } from "./src/hooks/useTheme"
 import { fonts } from "./src/styles/typography"
 import { TrackingProvider } from "./src/contexts/TrackingProvider"
 import { ErrorBoundary } from "./src/components/ui/ErrorBoundary"
+import { switchTab } from "./src/utils/tabNavigation"
 import type { RootStackParamList, RootStackRoute } from "./src/types/navigation"
 
 import "./src/i18n"
@@ -286,12 +287,12 @@ function AppNavigator() {
     if (route) setCurrentRoute(route.name)
   }, [])
 
-  const handleTabNavigate = useCallback((route: string) => {
+  const handleTabNavigate = useCallback((route: RootStackRoute) => {
     const nav = navigationRef.current
     if (!nav) return
     const current = nav.getCurrentRoute()?.name
     if (current === route) return
-    nav.navigate(route as never)
+    nav.dispatch(switchTab(route))
   }, [])
 
   return (

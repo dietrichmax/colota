@@ -1,3 +1,4 @@
 - New app icon
 - Fixed a setup link that switches the server template keeping the old field names, custom fields and HTTP method
 - Fixed the app freezing when Location history or Location summary loads months with many points
+- Fixed memory use growing with every switch between tabs

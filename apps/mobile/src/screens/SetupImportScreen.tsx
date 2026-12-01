@@ -138,7 +138,7 @@ export function SetupImportScreen({ route, navigation }: any) {
       await restartTracking(merged)
 
       showAlert(translate("setup.applied.title"), translate("setup.applied.message"), "success")
-      navigation.navigate("Dashboard")
+      navigation.popTo("Dashboard")
     } catch (e) {
       logger.error("[SetupImport] Failed to apply config:", e)
       showAlert(translate("common.error"), translate("setup.applyFailed"), "error")
@@ -188,7 +188,7 @@ export function SetupImportScreen({ route, navigation }: any) {
         : t("setup.replace.zones")
 
   const handleCancel = () => {
-    navigation.navigate("Dashboard")
+    navigation.popTo("Dashboard")
   }
 
   // --- Error state ---
