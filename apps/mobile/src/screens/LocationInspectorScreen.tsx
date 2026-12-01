@@ -646,7 +646,7 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
             icon: CirclePause,
             label: t("history.openDashboard"),
             sub: t("history.trackingOff"),
-            onPress: () => navigation.navigate("Dashboard")
+            onPress: () => navigation.popTo("Dashboard")
           }
         : undefined
   const emptyAction = dockEmptyAction && { label: dockEmptyAction.label, onPress: dockEmptyAction.onPress }

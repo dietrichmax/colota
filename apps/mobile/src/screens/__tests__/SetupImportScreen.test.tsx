@@ -15,7 +15,7 @@ const mockDeleteGeofence = jest.fn().mockResolvedValue(true)
 const mockCreateProfile = jest.fn().mockResolvedValue(1)
 const mockGetProfiles = jest.fn().mockResolvedValue([])
 const mockDeleteProfile = jest.fn().mockResolvedValue(true)
-const mockNavigate = jest.fn()
+const mockPopTo = jest.fn()
 const mockShowAlert = jest.fn()
 let mockCurrentEndpoint = ""
 let mockCurrentApi: Record<string, unknown> = {}
@@ -121,7 +121,7 @@ function renderScreen(configParam?: string) {
   return render(
     <SetupImportScreen
       route={{ params: configParam !== undefined ? { config: configParam } : {} }}
-      navigation={{ navigate: mockNavigate }}
+      navigation={{ popTo: mockPopTo }}
     />
   )
 }
@@ -307,7 +307,7 @@ describe("SetupImportScreen", () => {
         )
       })
 
-      expect(mockNavigate).toHaveBeenCalledWith("Dashboard")
+      expect(mockPopTo).toHaveBeenCalledWith("Dashboard")
       expect(mockSetSettings).toHaveBeenCalledWith(
         expect.objectContaining({ endpoint: "https://test.com", interval: 15, hasCompletedSetup: true })
       )
@@ -432,13 +432,13 @@ describe("SetupImportScreen", () => {
     it("navigates to Dashboard on cancel", () => {
       const { getByText } = renderScreen(encode({ endpoint: "https://test.com" }))
       fireEvent.press(getByText("Cancel"))
-      expect(mockNavigate).toHaveBeenCalledWith("Dashboard")
+      expect(mockPopTo).toHaveBeenCalledWith("Dashboard")
     })
 
     it("navigates to Dashboard on Go Back (error state)", () => {
       const { getByText } = renderScreen()
       fireEvent.press(getByText("Go back"))
-      expect(mockNavigate).toHaveBeenCalledWith("Dashboard")
+      expect(mockPopTo).toHaveBeenCalledWith("Dashboard")
     })
   })
 
@@ -981,7 +981,7 @@ describe("SetupImportScreen", () => {
 
       expect(mockSetSettings).not.toHaveBeenCalled()
       expect(mockSaveAuthConfig).not.toHaveBeenCalled()
-      expect(mockNavigate).toHaveBeenCalledWith("Dashboard")
+      expect(mockPopTo).toHaveBeenCalledWith("Dashboard")
     })
   })
 })
