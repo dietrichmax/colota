@@ -36,7 +36,7 @@ The API key is accepted as an `Authorization: Bearer` header, an `x-api-key` hea
 | `MAX_QUEUED_POINTS` | `50000` | Points still being forwarded before `/overland` answers `503` with `Retry-After` |
 | `SPLIT_CONCURRENCY` | `1` | Requests in flight per target while splitting a batch |
 | `SPLIT_DELAY_MS` | `0` | Delay between requests per target while splitting a batch |
-| `TARGET_n_URL` | - | Destination. `n` runs from 1 to 20 without gaps |
+| `TARGET_n_URL` | - | Destination. `n` starts at 1, without gaps |
 | `TARGET_n_TYPE` | `raw` | `owntracks`, `geopulse`, `traccar`, `colota`, `overland` or `raw` |
 | `TARGET_n_METHOD` | per type | `GET` or `POST` |
 | `TARGET_n_AUTH` | - | Full `Authorization` header value, such as `Bearer your-token` or `Basic <base64>`. A target that reads `?api_key=` takes it in the URL instead |
