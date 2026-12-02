@@ -1,4 +1,3 @@
-- New app icon
 - Fixed a setup link that switches the server template keeping the old field names, custom fields and HTTP method
 - Fixed a crash when opening trips with invalid speed data
 - Fixed the app freezing when Location history or Location summary loads months with many points

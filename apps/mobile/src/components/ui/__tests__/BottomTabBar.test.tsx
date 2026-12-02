@@ -62,7 +62,7 @@ describe("BottomTabBar", () => {
     expect(TAB_ROUTES).toEqual(new Set(["Dashboard", "Location History", "Geofences", "Settings"]))
   })
 
-  it("draws the History tab with the app's own mark", () => {
+  it("draws the History tab with the app's own mark, the track between a disc and a ring", () => {
     const { getByLabelText } = renderBar("Dashboard")
     const { TrackMark } = require("../TrackMark")
 

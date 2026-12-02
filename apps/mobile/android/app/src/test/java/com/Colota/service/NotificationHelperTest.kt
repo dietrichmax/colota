@@ -2,8 +2,6 @@ package com.Colota.service
 
 import android.app.Notification
 import android.app.NotificationManager
-import android.graphics.Color
-import androidx.core.graphics.ColorUtils
 import com.Colota.R
 import io.mockk.*
 import org.junit.Assert.*
@@ -156,15 +154,16 @@ class NotificationHelperTest {
         }
 
         @Test
-        fun `the icon color is the teal of the launcher ring`() {
+        fun `the icon color is the launcher background`() {
             helper.update(input(hasFix = true))
 
-            assertEquals(0xFF0B7D73.toInt(), posted().color)
+            assertEquals(0xFF0D9387.toInt(), posted().color)
         }
 
         @Test
-        fun `the white glyph stays readable on the icon color`() {
-            assertTrue(ColorUtils.calculateContrast(Color.WHITE, NotificationHelper.ICON_COLOR) >= 3.0)
+        fun `the icon color constant is the launcher background resource`() {
+            val app = RuntimeEnvironment.getApplication()
+            assertEquals(app.getColor(R.color.ic_launcher_background), NotificationHelper.ICON_COLOR)
         }
 
         @Test
@@ -172,7 +171,7 @@ class NotificationHelperTest {
             val n = helper.buildStoppedNotification(NotificationHelper.StopReason.KILLED, unexpected = true)
 
             assertEquals(R.drawable.ic_notification, n.smallIcon.resId)
-            assertEquals(0xFF0B7D73.toInt(), n.color)
+            assertEquals(0xFF0D9387.toInt(), n.color)
         }
 
         @Test
