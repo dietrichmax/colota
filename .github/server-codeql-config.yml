@@ -2,3 +2,9 @@ paths:
   - apps/server
 paths-ignore:
   - apps/server/test/**
+
+query-filters:
+  # The rule only knows rate-limit packages. src/limits.ts counts attempts in PostgreSQL instead, and tests check each limit.
+  - exclude:
+      id:
+        - js/missing-rate-limiting
