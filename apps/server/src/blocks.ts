@@ -172,8 +172,9 @@ async function storeKeyCopy(client: PoolClient, device: Device, copy: KeyCopy, u
     return "over_quota"
   }
   await client.query(
-    "insert into key_copies (user_id, household_id, key_id, reader, day, copy) values ($1, $2, $3, $4, $5, $6)",
-    [device.userId, device.householdId, key, reader, copy.header.day, copy.bytes]
+    `insert into key_copies (user_id, household_id, key_id, reader, day, generation, copy)
+     values ($1, $2, $3, $4, $5, $6, $7)`,
+    [device.userId, device.householdId, key, reader, copy.header.day, copy.header.generation, copy.bytes]
   )
   return "stored"
 }
@@ -215,8 +216,9 @@ async function storeBlock(
 
   const readers = [recording.card.kem, recording.card.recovery].map((reader) => Buffer.from(reader, "base64"))
   const copies = await client.query(
-    "select 1 from key_copies where user_id = $1 and key_id = $2 and day = $3 and reader = any($4::bytea[])",
-    [user, Buffer.from(header.key, "base64"), header.day, readers]
+    `select 1 from key_copies
+     where user_id = $1 and key_id = $2 and day = $3 and generation = $4 and reader = any($5::bytea[])`,
+    [user, Buffer.from(header.key, "base64"), header.day, header.generation, readers]
   )
   if (copies.rowCount !== 2) return "missing_key_copy"
 

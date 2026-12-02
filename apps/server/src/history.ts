@@ -1,0 +1,193 @@
+/**
+ * Copyright (C) 2026 Max Dietrich
+ * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
+ */
+
+import type { Pool, PoolClient } from "pg"
+import { inHousehold, inHouseholdSnapshot } from "./database.ts"
+import type { Device } from "./devices.ts"
+import { failure } from "./errors.ts"
+import { readExact, storedCard, verifySigned } from "./keys.ts"
+
+// About 15 to 30 ordinary days with their blocks; a bigger day still goes alone.
+const PAGE_BYTES = 2 * 1024 * 1024
+// What one inventory entry or key copy roughly adds to a page.
+const ENTRY_BYTES = 200
+const MAX_READ_SECONDS = 60 * 60
+
+type Reader = { accountId: Buffer; generation: number; reader: Buffer }
+
+/**
+ * Only the recording phone reads, with its own key, and a new phone that showed a root-signed request reads for a
+ * switch, with the recovery key. The password alone reveals nothing, not even when data arrives.
+ */
+async function readerOf(client: PoolClient, device: Device): Promise<Reader> {
+  const { rows } = await client.query<{
+    account_id: Buffer
+    generation: number
+    card: Buffer
+    recording: boolean
+    recovery: boolean
+  }>(
+    `select a.account_id, a.generation, c.card, d.identity = c.device_identity as recording,
+       coalesce(d.read_until > now(), false) as recovery
+     from account_keys a
+     join cards c on c.user_id = a.user_id and c.generation = a.generation
+     join devices d on d.id = $2
+     where a.user_id = $1`,
+    [device.userId, device.id]
+  )
+  const row = rows[0]
+  // The app tells "set up a new account" from "restore with the recovery key" by this.
+  if (!row) throw failure(404, "This account has no keys yet")
+  if (!(row.recording || row.recovery)) throw failure(403, "This device may not read the history")
+  const card = storedCard(row.card)
+  const reader = Buffer.from(row.recording ? card.kem : card.recovery, "base64")
+  return { accountId: row.account_id, generation: row.generation, reader }
+}
+
+type ReadRequest = { v: 1; account: string; device: string; until: number }
+const READ_ORDER = ["v", "account", "device", "until"] as const
+
+/** A new phone proves it holds the recovery key, and may then read for at most an hour to prepare a switch. */
+export function allowReading(pool: Pool, device: Device, bytes: Buffer): Promise<void> {
+  return inHousehold(pool, device.householdId, async (client) => {
+    const { rows } = await client.query<{ account_id: Buffer; card: Buffer }>(
+      `select a.account_id, c.card from account_keys a
+       join cards c on c.user_id = a.user_id and c.generation = a.generation
+       where a.user_id = $1`,
+      [device.userId]
+    )
+    if (!rows.length) throw failure(404, "This account has no keys yet")
+    const root = Buffer.from(storedCard(rows[0].card).root, "base64")
+    const [json] = verifySigned(root, "colota/read/v1", bytes, 1) ?? []
+    const request = json && readExact<ReadRequest>(json, READ_ORDER)
+    const now = Date.now() / 1000
+    const valid =
+      request &&
+      request.v === 1 &&
+      request.account === rows[0].account_id.toString("base64") &&
+      request.device === device.id &&
+      Number.isInteger(request.until) &&
+      request.until > now &&
+      request.until <= now + MAX_READ_SECONDS
+    if (!valid) throw failure(400, "This request is not valid")
+    // Only a newly paired phone: an old recording phone that kept the root key must not read again after a switch.
+    const { rowCount } = await client.query(
+      "update devices set read_until = to_timestamp($2) where id = $1 and identity is null",
+      [device.id, request.until]
+    )
+    if (!rowCount) throw failure(403, "This device can't ask to read")
+  })
+}
+
+export function readAccount(
+  pool: Pool,
+  device: Device
+): Promise<{ account: string; generation: number; cards: string[]; firstDay: number | null; lastDay: number | null }> {
+  return inHouseholdSnapshot(pool, device.householdId, async (client) => {
+    const { accountId, generation } = await readerOf(client, device)
+    const { rows } = await client.query<{ card: Buffer }>(
+      "select card from cards where user_id = $1 order by generation",
+      [device.userId]
+    )
+    const { rows: span } = await client.query<{ first: number | null; last: number | null }>(
+      "select min(day) as first, max(day) as last from blocks where user_id = $1",
+      [device.userId]
+    )
+    return {
+      account: accountId.toString("base64"),
+      generation,
+      cards: rows.map((row) => row.card.toString("base64")),
+      firstDay: span[0].first,
+      lastDay: span[0].last
+    }
+  })
+}
+
+type Stored = {
+  hash: string
+  generation: number
+  series: string
+  first: number
+  last: number
+  key: string
+  block?: string
+}
+type Day = { day: number; inventory: Stored[]; keyCopies: string[] }
+
+/**
+ * Whole UTC days from one snapshot, so a combine during the read can't make points disappear. A page stops before the
+ * day that would take it past `PAGE_BYTES`, and `next` names that day; only the days of the page are loaded.
+ */
+export function readDays(
+  pool: Pool,
+  device: Device,
+  from: number,
+  to: number,
+  withBlocks: boolean
+): Promise<{ days: Day[]; next: number | null }> {
+  return inHouseholdSnapshot(pool, device.householdId, async (client) => {
+    const { reader } = await readerOf(client, device)
+    const user = device.userId
+    const { rows: costs } = await client.query<{ day: number; bytes: string }>(
+      `select day, sum(bytes) as bytes from (
+         select day, $5 + case when $6 then octet_length(block) else 0 end as bytes
+         from blocks where user_id = $1 and day between $3 and $4
+         union all
+         select day, $5 from key_copies where user_id = $1 and reader = $2 and day between $3 and $4
+       ) as items group by day order by day`,
+      [user, reader, from, to, ENTRY_BYTES, withBlocks]
+    )
+    let total = 0
+    let last = to
+    let next: number | null = null
+    for (const [i, row] of costs.entries()) {
+      const bytes = Number(row.bytes)
+      if (i > 0 && total + bytes > PAGE_BYTES) {
+        last = costs[i - 1].day
+        next = row.day
+        break
+      }
+      total += bytes
+    }
+
+    const { rows: stored } = await client.query<{
+      day: number
+      hash: Buffer
+      generation: number
+      series: Buffer
+      first: number
+      last: number
+      key_id: Buffer
+      block: Buffer | null
+    }>(
+      `select day, hash, generation, series, first, last, key_id, case when $4 then block end as block from blocks
+       where user_id = $1 and day between $2 and $3 order by day, device_identity, generation, series, first`,
+      [user, from, last, withBlocks]
+    )
+    const { rows: copies } = await client.query<{ day: number; copy: Buffer }>(
+      "select day, copy from key_copies where user_id = $1 and reader = $2 and day between $3 and $4 order by key_id",
+      [user, reader, from, last]
+    )
+
+    const byDay = new Map<number, Day>()
+    const dayOf = (day: number) => {
+      if (!byDay.has(day)) byDay.set(day, { day, inventory: [], keyCopies: [] })
+      return byDay.get(day)!
+    }
+    for (const row of stored) {
+      dayOf(row.day).inventory.push({
+        hash: row.hash.toString("base64"),
+        generation: row.generation,
+        series: row.series.toString("base64"),
+        first: row.first,
+        last: row.last,
+        key: row.key_id.toString("base64"),
+        ...(row.block && { block: row.block.toString("base64") })
+      })
+    }
+    for (const row of copies) dayOf(row.day).keyCopies.push(row.copy.toString("base64"))
+    return { days: [...byDay.values()].sort((a, b) => a.day - b.day), next }
+  })
+}

@@ -18,10 +18,10 @@ export function connect(url: string): Pool {
   return pool
 }
 
-async function transaction<T>(pool: Pool, work: (client: PoolClient) => Promise<T>): Promise<T> {
+async function transaction<T>(pool: Pool, work: (client: PoolClient) => Promise<T>, begin = "begin"): Promise<T> {
   const client = await pool.connect()
   try {
-    await client.query("begin")
+    await client.query(begin)
     const result = await work(client)
     await client.query("commit")
     return result
@@ -55,6 +55,22 @@ export function inScope<T>(
 
 export function inHousehold<T>(pool: Pool, householdId: string, work: (client: PoolClient) => Promise<T>): Promise<T> {
   return inScope(pool, "household_id", householdId, work)
+}
+
+/** One snapshot for several reads, so a write in between can't show up in some of them and not in others. */
+export function inHouseholdSnapshot<T>(
+  pool: Pool,
+  householdId: string,
+  work: (client: PoolClient) => Promise<T>
+): Promise<T> {
+  return transaction(
+    pool,
+    async (client) => {
+      await setScope(client, "household_id", householdId)
+      return work(client)
+    },
+    "begin isolation level repeatable read read only"
+  )
 }
 
 export async function migrate(pool: Pool): Promise<void> {
