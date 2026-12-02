@@ -70,7 +70,10 @@ const COPY_ORDER = ["v", "account", "device", "generation", "key", "day", "reade
 
 type Recording = { accountId: Buffer; generation: number; card: Card }
 
-/** Locks the account for the whole upload, and the device, so neither a phone switch nor a block slips past. */
+/**
+ * Locks the account for the whole upload, and the device, so neither a phone switch nor a removal slips past. A key
+ * share still lets the device's last use be updated.
+ */
 async function lockRecording(client: PoolClient, device: Device): Promise<Recording | undefined> {
   const { rows } = await client.query<{ account_id: Buffer; generation: number; card: Buffer }>(
     `select a.account_id, a.generation, c.card
@@ -78,7 +81,7 @@ async function lockRecording(client: PoolClient, device: Device): Promise<Record
      join cards c on c.user_id = a.user_id and c.generation = a.generation
      join devices d on d.id = $2 and d.identity = c.device_identity
      where a.user_id = $1
-     for update of a for share of d`,
+     for update of a for key share of d`,
     [device.userId, device.id]
   )
   return rows[0] && { accountId: rows[0].account_id, generation: rows[0].generation, card: storedCard(rows[0].card) }

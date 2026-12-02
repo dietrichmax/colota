@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { createHash, generateKeyPairSync, type KeyObject, randomBytes, randomUUID, sign } from "node:crypto"
 import { test, type TestContext } from "node:test"
+import type { Pool } from "pg"
 import { buildApp } from "../src/app.ts"
 import { inHousehold, migrate } from "../src/database.ts"
 import { frame } from "../src/keys.ts"
@@ -145,7 +146,16 @@ async function start(t: TestContext, options?: Parameters<typeof buildApp>[1]) {
     makeCopy(phone, phone.card.kem, { key, day }),
     makeCopy(phone, phone.card.recovery, { key, day })
   ]
-  return { ...db, app, phone, token, pairPhone, upload, send, results, copies }
+  const remove = async () => {
+    const { rows } = await db.superuser.query("select id from devices where name = 'Pixel 7'")
+    return app.inject({
+      method: "DELETE",
+      url: `/api/devices/${rows[0].id}`,
+      payload: { password: anna.password },
+      cookies: { "__Host-session": session }
+    })
+  }
+  return { ...db, app, phone, token, session, pairPhone, upload, send, results, copies, remove }
 }
 
 test("a block is stored once both readers hold a copy of its key, and sending it again is safe", async (t) => {
@@ -550,4 +560,88 @@ test("blocks stay when their device is removed, and only their household sees th
     [...outside, other].map((result) => result.rowCount),
     [0, 0, 0, 0, 0]
   )
+})
+
+/** Waits until a query matching `pattern` waits for a lock, so a test can line requests up in a known order. */
+async function waitingFor(superuser: Pool, pattern: string) {
+  for (let i = 0; i < 250; i++) {
+    const { rowCount } = await superuser.query(
+      "select 1 from pg_stat_activity where wait_event_type = 'Lock' and query like $1",
+      [pattern]
+    )
+    if (rowCount) return
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+  throw new Error(`Nothing waits for a lock on ${pattern}`)
+}
+
+test("removing the recording phone keeps its history and stops its uploads", async (t) => {
+  const { phone, send, results, copies, upload, remove, superuser } = await start(t)
+  await send({ keyCopies: copies() })
+  await results([makeBlock(phone)])
+
+  assert.equal((await remove()).statusCode, 204)
+
+  assert.equal((await upload({ blocks: [makeBlock(phone, { first: 2 }).toString("base64")] })).statusCode, 401)
+  assert.equal((await superuser.query("select 1 from blocks")).rowCount, 1)
+  assert.equal((await superuser.query("select 1 from key_copies")).rowCount, 2)
+  assert.equal((await superuser.query("select 1 from cards")).rowCount, 1)
+})
+
+test("a removal that comes first stops an upload that waits behind it", async (t) => {
+  const { phone, send, copies, upload, remove, superuser } = await start(t)
+  await send({ keyCopies: copies() })
+  const lock = await superuser.connect()
+  await lock.query("begin")
+  await lock.query("select 1 from devices for update")
+
+  const removing = remove()
+  await waitingFor(superuser, "delete from devices%")
+  const uploading = upload({ blocks: [makeBlock(phone).toString("base64")] })
+  await waitingFor(superuser, "%for key share of d%")
+  await lock.query("commit")
+  lock.release()
+
+  assert.equal((await removing).statusCode, 204)
+  assert.equal((await uploading).statusCode, 403)
+  assert.equal((await superuser.query("select 1 from blocks")).rowCount, 0)
+})
+
+test("a removal waits for an upload that already holds the phone, so the upload finishes whole", async (t) => {
+  const { phone, send, copies, upload, remove, superuser } = await start(t)
+  await send({ keyCopies: copies() })
+  const block = makeBlock(phone)
+  // An unfinished row with the block's hash makes the upload wait after it locked the account and the phone.
+  const lock = await superuser.connect()
+  await lock.query("begin")
+  await lock.query(
+    `insert into blocks (user_id, household_id, day, device_identity, generation, series, first, last, key_id, hash, block)
+     select user_id, household_id, 0, '\\x00', 1, '\\x00', 1, 1, '\\x00', $1, '\\x00' from account_keys`,
+    [hashOf(block)]
+  )
+
+  const uploading = upload({ blocks: [block.toString("base64")] })
+  await waitingFor(superuser, "%insert into blocks%")
+  const removing = remove()
+  await waitingFor(superuser, "delete from devices%")
+  await lock.query("rollback")
+  lock.release()
+
+  assert.equal((await uploading).json().blocks[0].result, "stored")
+  assert.equal((await removing).statusCode, 204)
+})
+
+test("a removed phone can't come back, even with its own card, until the phone switch exists", async (t) => {
+  const { app, phone, pairPhone, remove } = await start(t)
+  await remove()
+  const found = await pairPhone("Found again")
+
+  const again = await app.inject({
+    method: "POST",
+    url: "/v1/account",
+    headers: { authorization: `Bearer ${found}` },
+    payload: { card: phone.cardBytes.toString("base64") }
+  })
+
+  assert.equal(again.statusCode, 409)
 })

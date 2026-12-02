@@ -87,3 +87,14 @@ export async function listDevices(
   )
   return rows
 }
+
+/**
+ * Its token stops working at once, and a running upload finishes first, because it holds the device row. The device's
+ * card and blocks stay: they belong to the account's history.
+ */
+export async function removeDevice(pool: Pool, user: User, id: string): Promise<boolean> {
+  const { rowCount } = await inHousehold(pool, user.householdId, (client) =>
+    client.query("delete from devices where id = $1 and user_id = $2", [id, user.id])
+  )
+  return rowCount === 1
+}
