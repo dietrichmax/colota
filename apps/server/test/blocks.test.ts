@@ -1,9 +1,8 @@
 import assert from "node:assert/strict"
-import { randomBytes, randomUUID } from "node:crypto"
+import { randomBytes } from "node:crypto"
 import { test } from "node:test"
 import type { Pool } from "pg"
 import { buildApp } from "../src/app.ts"
-import { inHousehold } from "../src/database.ts"
 import { countRead, countUpload } from "../src/limits.ts"
 import {
   anna,
@@ -408,29 +407,14 @@ test("replaced hashes older than 30 days are removed during the user's uploads",
   assert.equal((await superuser.query("select 1 from replaced_hashes")).rowCount, 1)
 })
 
-test("blocks stay when their device is removed, and only their household sees them", async (t) => {
-  const { phone, send, results, copies, pool, superuser } = await start(t)
+test("blocks stay when their device is removed", async (t) => {
+  const { phone, send, results, copies, superuser } = await start(t)
   await send({ keyCopies: copies() })
   await results([makeBlock(phone)])
 
   await superuser.query("delete from devices")
-  await superuser.query(
-    `insert into replaced_hashes (user_id, household_id, hash, day) select user_id, household_id, '\\x01', day from blocks;
-     insert into deletions select user_id, household_id, day - 1, now() from blocks;
-     insert into adoptions select user_id, household_id, day, '\\x00' from blocks`
-  )
-  const outside = await Promise.all(
-    ["blocks", "key_copies", "replaced_hashes", "deletions", "adoptions"].map((table) =>
-      pool.query(`select 1 from ${table}`)
-    )
-  )
-  const other = await inHousehold(pool, randomUUID(), (client) => client.query("update blocks set block = '\\x00'"))
 
   assert.equal((await superuser.query("select 1 from blocks")).rowCount, 1)
-  assert.deepEqual(
-    [...outside, other].map((result) => result.rowCount),
-    [0, 0, 0, 0, 0, 0]
-  )
 })
 
 test("removing the recording phone keeps its history and stops its uploads", async (t) => {

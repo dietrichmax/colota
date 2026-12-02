@@ -110,3 +110,18 @@ test("an older server refuses a database that a newer one has changed", async (t
 
   await assert.rejects(migrate(pool), /only knows/)
 })
+
+test("every table with household data has forced row-level security and a household policy", async () => {
+  const { rows } = await superuser.query<{ name: string }>(
+    `select c.relname as name from pg_class c join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relkind = 'r' and not (c.relrowsecurity and c.relforcerowsecurity
+       and exists (select 1 from pg_policy p where p.polrelid = c.oid and p.polname = 'household'))
+     order by 1`
+  )
+
+  // Attempts are counted before anyone is known, by hashed keys; the others hold no household data.
+  assert.deepEqual(
+    rows.map((row) => row.name),
+    ["attempts", "migrations", "setup"]
+  )
+})

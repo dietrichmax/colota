@@ -121,6 +121,19 @@ export function makeCopy(phone: Phone, reader: string, fields: { key?: string; d
   )
 }
 
+/** What a new phone holding the recovery key signs to read for a switch. */
+export function readRequest(phone: Phone, device: string, changes: object = {}, key = phone.rootKey) {
+  const request = { v: 1, account: phone.card.account, device, until: Math.floor(Date.now() / 1000) + 600, ...changes }
+  return signed("colota/read/v1", [Buffer.from(JSON.stringify(request))], key).toString("base64")
+}
+
+/** What the recording phone signs to delete a range of UTC days. */
+export function deleteRequest(phone: Phone, from: number, to: number, changes: object = {}, key = phone.signKey) {
+  const until = Math.floor(Date.now() / 1000) + 600
+  const request = { v: 1, account: phone.card.account, device: phone.card.device, from, to, until }
+  return signed("colota/delete/v1", [Buffer.from(JSON.stringify({ ...request, ...changes }))], key).toString("base64")
+}
+
 export const SERIES = randomBytes(16).toString("base64")
 export const KEY = randomBytes(16).toString("base64")
 export const hashOf = (bytes: Buffer) => createHash("sha256").update(bytes).digest()
@@ -135,6 +148,7 @@ export async function start(t: TestContext, options?: Parameters<typeof buildApp
 
   const setup = await app.inject({ method: "POST", url: "/api/setup", payload: anna })
   const session = setup.cookies.find((cookie) => cookie.name === "__Host-session")!.value
+  const browser = setup.cookies.find((cookie) => cookie.name.startsWith("__Host-browser-"))!.value
   const pairPhone = async (name = "Pixel 7") => {
     const { code } = (
       await app.inject({
@@ -183,7 +197,7 @@ export async function start(t: TestContext, options?: Parameters<typeof buildApp
       cookies: { "__Host-session": session }
     })
   }
-  return { ...db, app, phone, token, session, pairPhone, upload, send, results, copies, remove }
+  return { ...db, app, phone, token, session, browser, pairPhone, upload, send, results, copies, remove }
 }
 
 /**

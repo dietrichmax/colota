@@ -2,19 +2,13 @@ import assert from "node:assert/strict"
 import { randomBytes, randomUUID } from "node:crypto"
 import { test } from "node:test"
 import { countUpload } from "../src/limits.ts"
-import { keyPair, makeBlock, type Phone, signed, start, TODAY, waitingFor } from "./phone.ts"
+import { deleteRequest, keyPair, makeBlock, signed, start, TODAY, waitingFor } from "./phone.ts"
 
 type Server = Awaited<ReturnType<typeof start>>
 
 const as = (token: string) => ({ authorization: `Bearer ${token}` })
 const FIRST_DAY = Date.UTC(2000, 0, 1) / 86_400_000
 const now = () => Math.floor(Date.now() / 1000)
-
-/** What the recording phone signs to delete a range of UTC days. */
-function deleteRequest(phone: Phone, from: number, to: number, changes: object = {}, key = phone.signKey) {
-  const request = { v: 1, account: phone.card.account, device: phone.card.device, from, to, until: now() + 600 }
-  return signed("colota/delete/v1", [Buffer.from(JSON.stringify({ ...request, ...changes }))], key).toString("base64")
-}
 
 const send = (server: Server, request: string, token = server.token) =>
   server.app.inject({ method: "POST", url: "/v1/deletions", headers: as(token), payload: { request } })

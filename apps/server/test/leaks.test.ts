@@ -1,0 +1,137 @@
+import assert from "node:assert/strict"
+import { randomBytes, randomUUID } from "node:crypto"
+import { test } from "node:test"
+import type { Pool } from "pg"
+import { inHousehold } from "../src/database.ts"
+import {
+  anna,
+  deleteRequest,
+  hashOf,
+  makeAdoption,
+  makeBlock,
+  makeCopy,
+  nextPhone,
+  readRequest,
+  start,
+  TODAY
+} from "./phone.ts"
+
+type Server = Awaited<ReturnType<typeof start>>
+
+const as = (token: string) => ({ authorization: `Bearer ${token}` })
+const base64 = (bytes: Buffer) => bytes.toString("base64")
+
+const post = (server: Server, url: string, payload: object, token = server.token) =>
+  server.app.inject({ method: "POST", url, headers: as(token), payload })
+
+/** Every value of every table as bytes, by table, and the columns that hold no value in any row. */
+async function everythingStored(superuser: Pool) {
+  const { rows: tables } = await superuser.query<{ name: string }>(
+    "select tablename as name from pg_tables where schemaname = 'public' order by 1"
+  )
+  const asBytes = (value: unknown) =>
+    Buffer.isBuffer(value)
+      ? value
+      : Buffer.from(
+          value instanceof Date
+            ? value.toISOString()
+            : typeof value === "object"
+              ? JSON.stringify(value)
+              : String(value)
+        )
+  const stored = new Map<string, Buffer>()
+  const unset: string[] = []
+  for (const { name } of tables) {
+    const { rows, fields } = await superuser.query(`select * from "${name}"`)
+    const empty = fields.filter((field) => rows.every((row) => row[field.name] === null))
+    unset.push(...empty.map((field) => `${name}.${field.name}`))
+    stored.set(name, Buffer.concat(rows.flatMap((row) => Object.values(row).map(asBytes))))
+  }
+  return { stored, unset }
+}
+
+test("the server stores no password, token or code in any column and shows no row to another household", async (t) => {
+  const server = await start(t)
+  const { phone } = server
+  const asAnna = (url: string, payload?: object) =>
+    server.app.inject({ method: "POST", url, payload, cookies: { "__Host-session": server.session } })
+  const days = [TODAY - 2, TODAY - 1, TODAY]
+  const keys = days.map(() => randomBytes(16).toString("base64"))
+
+  await server.send({ keyCopies: days.flatMap((day, i) => server.copies(keys[i], day)) })
+  const blocks = days.map((day, i) => makeBlock(phone, { day, key: keys[i] }))
+  assert.deepEqual(await server.results(blocks), ["stored", "stored", "stored"])
+  const deleted = await post(server, "/v1/deletions", { request: deleteRequest(phone, days[0], days[0]) })
+  assert.equal(deleted.statusCode, 200)
+
+  const next = nextPhone(phone)
+  const nextToken = await server.pairPhone("New phone")
+  const { id } = (await server.app.inject({ url: "/v1/device", headers: as(nextToken) })).json()
+  assert.equal((await post(server, "/v1/account/read", { request: readRequest(phone, id) }, nextToken)).statusCode, 204)
+  const adoptions = [1, 2].map((i) => makeAdoption(next, days[i], [base64(hashOf(blocks[i]))]))
+  const switched = await post(
+    server,
+    "/v1/account/switch",
+    { card: base64(next.cardBytes), adoptions: adoptions.map(base64) },
+    nextToken
+  )
+  assert.equal(switched.statusCode, 201)
+  const ownCopies = [1, 2].map((i) => makeCopy(next, next.card.kem, { key: keys[i], day: days[i] }))
+  const own = await server.send({ keyCopies: ownCopies }, nextToken)
+  assert.deepEqual(
+    own.keyCopies.map((copy) => copy.result),
+    ["stored", "stored"]
+  )
+
+  const ben = { name: "Ben", email: "ben@example.com", password: "staple battery horse correct" }
+  const accepted = await server.app.inject({
+    method: "POST",
+    url: "/api/invites/accept",
+    payload: { token: (await asAnna("/api/invites")).json().token, ...ben }
+  })
+  assert.equal(accepted.statusCode, 204)
+  // Open links and codes, so their tables hold data too.
+  const invite = (await asAnna("/api/invites")).json()
+  const pairing = (await asAnna("/api/pairings", { password: anna.password })).json()
+
+  const { stored, unset } = await everythingStored(server.superuser)
+  assert.deepEqual(unset, [], "every column holds a value, so the search covers all of them")
+  // What is meant to be there is found, as text and as bytes, so the search can find a leak.
+  assert.ok(stored.get("cards")!.includes(Buffer.from(phone.card.account)))
+  assert.ok(stored.get("sessions")!.includes(hashOf(Buffer.from(server.session))))
+
+  // Tokens are 32 random bytes as base64url, so a missing hash would store them as text, as bytes or as their hex.
+  const tokenForms = (token: string) => {
+    const bytes = Buffer.from(token, "base64url")
+    return [Buffer.from(token), bytes, Buffer.from(bytes.toString("hex"))]
+  }
+  const bensSession = accepted.cookies.find((cookie) => cookie.name === "__Host-session")!.value
+  const secrets = new Map<string, Buffer[]>([
+    ["password", [Buffer.from(anna.password)]],
+    ["invited person's password", [Buffer.from(ben.password)]],
+    ["device token", tokenForms(server.token)],
+    ["new device token", tokenForms(nextToken)],
+    ["invite token", tokenForms(invite.token)],
+    ["pairing code", tokenForms(pairing.code)],
+    ["session cookie", tokenForms(server.session)],
+    ["browser cookie", tokenForms(server.browser)],
+    ["invited person's session cookie", tokenForms(bensSession)]
+  ])
+  for (const [name, forms] of secrets) {
+    for (const form of forms) {
+      for (const [table, bytes] of stored) assert.ok(!bytes.includes(form), `${table} holds the ${name}`)
+    }
+  }
+
+  // Only one household can be created through the API, so this asks the database directly.
+  const { rows: scoped } = await server.superuser.query<{ name: string }>(
+    "select polrelid::regclass::text as name from pg_policy where polname = 'household' order by 1"
+  )
+  for (const { name } of scoped) {
+    const seen = await inHousehold(server.pool, randomUUID(), (client) => client.query(`select 1 from ${name}`))
+    assert.equal(seen.rowCount, 0, `another household sees ${name}`)
+    const gone = await inHousehold(server.pool, randomUUID(), (client) => client.query(`delete from ${name}`))
+    assert.equal(gone.rowCount, 0, `another household deletes from ${name}`)
+    assert.equal((await server.pool.query(`select 1 from ${name}`)).rowCount, 0, `no household sees ${name}`)
+  }
+})
