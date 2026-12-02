@@ -4,7 +4,7 @@ import { test } from "node:test"
 import type { Pool } from "pg"
 import { buildApp } from "../src/app.ts"
 import { inHousehold } from "../src/database.ts"
-import { countUpload } from "../src/limits.ts"
+import { countRead, countUpload } from "../src/limits.ts"
 import {
   anna,
   hashOf,
@@ -354,12 +354,18 @@ test("unknown fields are refused, uploads are limited per device, and a body ove
   // Above Fastify's default of 1 MiB, below this route's 4 MiB.
   assert.equal((await upload({ blocks: ["A".repeat(2 * 1024 * 1024)] })).json().blocks[0].result, "invalid")
   assert.equal((await upload({ blocks: ["A".repeat(4 * 1024 * 1024)] })).statusCode, 413)
+  // A full read limit leaves uploads alone.
+  await assert.rejects(async () => {
+    for (;;) await countRead(pool, rows[0].id)
+  })
+  assert.equal((await upload({ blocks: [], status: {} })).statusCode, 400)
   await assert.rejects(async () => {
     for (;;) await countUpload(pool, rows[0].id)
   })
   assert.equal((await upload({ blocks: [] })).statusCode, 429)
-  // Counted before the body is read, so a refused body counts too.
+  // Counted before the body is read, so a refused body counts too, even one too large to read.
   assert.equal((await upload({ blocks: [], status: {} })).statusCode, 429)
+  assert.equal((await upload({ blocks: ["A".repeat(4 * 1024 * 1024)] })).statusCode, 429)
 })
 
 test("each device has its own upload limit", async (t) => {

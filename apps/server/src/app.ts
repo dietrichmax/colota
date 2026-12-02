@@ -42,8 +42,8 @@ import { createQueue } from "./queue.ts"
 declare module "fastify" {
   interface FastifyContextConfig {
     public?: boolean
-    /** Needs a device token instead of a login. */
-    device?: boolean
+    /** Needs a device token instead of a login, and counts against that device's upload or read limit. */
+    device?: "upload" | "read"
   }
   interface FastifyRequest {
     user: User
@@ -153,11 +153,14 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_U
       )
     }
     if (isFromOtherSite(request)) throw failure(403, "Requests from other sites are not allowed")
-    if (request.routeOptions.config?.device) {
+    const limit = request.routeOptions.config?.device
+    if (limit) {
       const token = request.headers.authorization?.match(/^Bearer ([\w-]{1,64})$/i)?.[1]
       const device = token ? await findDevice(pool, token) : undefined
       if (!device) throw failure(401, "Unknown device")
       request.device = device
+      // Before the body is read, so refused bodies count too.
+      await (limit === "upload" ? countUpload : countRead)(pool, device.id)
       return
     }
     if (request.routeOptions.config?.public) return
@@ -385,15 +388,10 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_U
     }
   )
 
-  // Counted before the body is read, so refused bodies count too.
-  const countUploads = async ({ device }: FastifyRequest) => countUpload(pool, device.id)
-  const countReads = async ({ device }: FastifyRequest) => countRead(pool, device.id)
-
   app.post<{ Body: { card: string } }>(
     "/v1/account",
     {
-      config: { device: true },
-      onRequest: countUploads,
+      config: { device: "upload" },
       schema: {
         body: {
           type: "object",
@@ -418,9 +416,8 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_U
   app.post<{ Body: { keyCopies?: string[]; blocks?: string[] } }>(
     "/v1/batches",
     {
-      config: { device: true },
+      config: { device: "upload" },
       bodyLimit: 4 * 1024 * 1024,
-      onRequest: countUploads,
       schema: {
         body: {
           type: "object",
@@ -441,8 +438,7 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_U
   app.post<{ Body: { request: string } }>(
     "/v1/deletions",
     {
-      config: { device: true },
-      onRequest: countUploads,
+      config: { device: "upload" },
       schema: {
         body: {
           type: "object",
@@ -458,9 +454,8 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_U
   app.post<{ Body: { card: string; adoptions: string[] } }>(
     "/v1/account/switch",
     {
-      config: { device: true },
+      config: { device: "upload" },
       bodyLimit: 4 * 1024 * 1024,
-      onRequest: countUploads,
       schema: {
         body: {
           type: "object",
@@ -483,8 +478,7 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_U
   app.post<{ Body: { request: string } }>(
     "/v1/account/read",
     {
-      config: { device: true },
-      onRequest: countReads,
+      config: { device: "read" },
       schema: {
         body: {
           type: "object",
@@ -500,13 +494,12 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_U
     }
   )
 
-  app.get("/v1/account", { config: { device: true }, onRequest: countReads }, ({ device }) => readAccount(pool, device))
+  app.get("/v1/account", { config: { device: "read" } }, ({ device }) => readAccount(pool, device))
 
   app.get<{ Querystring: { from: number; to: number; blocks?: boolean } }>(
     "/v1/days",
     {
-      config: { device: true },
-      onRequest: countReads,
+      config: { device: "read" },
       schema: {
         querystring: {
           type: "object",
@@ -526,7 +519,7 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_U
     }
   )
 
-  app.get("/v1/device", { config: { device: true }, onRequest: countReads }, async ({ device: { id, name } }) => ({
+  app.get("/v1/device", { config: { device: "read" } }, async ({ device: { id, name } }) => ({
     id,
     name
   }))
