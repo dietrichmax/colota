@@ -75,5 +75,19 @@ export const migrations = [
     using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
   create policy browser on browsers for select
     using (token_hash = decode(current_setting('app.browser_hash', true), 'hex'));
+  `,
+  `
+  create table invites (
+    id uuid primary key,
+    token_hash bytea not null unique,
+    household_id uuid not null references households,
+    expires_at timestamptz not null
+  );
+  alter table invites enable row level security;
+  alter table invites force row level security;
+  create policy household on invites
+    using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
+  create policy invite on invites for select
+    using (token_hash = decode(current_setting('app.invite_hash', true), 'hex'));
   `
 ]

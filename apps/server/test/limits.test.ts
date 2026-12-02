@@ -33,7 +33,7 @@ async function start(t: TestContext, options?: Parameters<typeof buildApp>[1]) {
   const setUp = async () => browserCookie(anna.email, browserOf(await post("/api/setup", anna, "192.0.2.200"))!)
   const loginWith = (cookie: string, password = anna.password, email = anna.email, remoteAddress = "203.0.113.5") =>
     post("/api/login", { email, password }, remoteAddress, { cookie })
-  return { ...db, post, login, setUp, loginWith }
+  return { ...db, app, post, login, setUp, loginWith }
 }
 
 const browserOf = (res: { cookies: { name: string; value: string }[] }) =>
@@ -402,6 +402,78 @@ test("a full queue doesn't use up a remembered browser's attempts, and a blocked
   // The refused logins weren't given back to the network, so it is still blocked.
   assert.equal((await server.login("203.0.113.5", "ben@example.com")).statusCode, 429)
   assert.equal((await server.loginWith(cookie)).statusCode, 204)
+})
+
+/** Anna sets up the server and creates invite links. */
+async function withInvites(server: Awaited<ReturnType<typeof start>>) {
+  const setup = await server.post("/api/setup", anna, "192.0.2.200")
+  const cookies = { "__Host-session": setup.cookies.find((cookie) => cookie.name === "__Host-session")!.value }
+  const invite = async () => (await server.app.inject({ method: "POST", url: "/api/invites", cookies })).json()
+  const cancel = (id: string) => server.app.inject({ method: "DELETE", url: `/api/invites/${id}`, cookies })
+  const accept = (token: string, address = "192.0.2.1") =>
+    server.post(
+      "/api/invites/accept",
+      { token, name: "Ben", email: "ben@example.com", password: anna.password },
+      address
+    )
+  return { invite, cancel, accept }
+}
+
+test("invite links count for the network, and a wrong, expired or cancelled one costs no password hash", async (t) => {
+  const server = await start(t)
+  const { invite, cancel, accept } = await withInvites(server)
+  const [expired, cancelled] = [await invite(), await invite()]
+  // After both are created, because creating an invite deletes expired ones.
+  await server.superuser.query("update invites set expires_at = now() where id = $1", [expired.id])
+  await cancel(cancelled.id)
+  const checks = holdPasswordChecks(t)
+  checks.finish()
+
+  for (const token of [expired.token, cancelled.token])
+    assert.equal((await accept(token, "203.0.113.5")).statusCode, 404)
+  for (let i = 0; i < 28; i++) assert.equal((await accept(`guess ${i}`, "203.0.113.5")).statusCode, 404)
+  const blocked = await accept("guess 30", "203.0.113.5")
+
+  assert.equal(checks.most(), 0)
+  assert.equal(blocked.statusCode, 429)
+  assert.equal((await accept("guess 31", "203.0.113.6")).statusCode, 404)
+})
+
+test("a link that expires or is cancelled while its accept waits for the password check creates no account", async (t) => {
+  const server = await start(t)
+  const { invite, cancel, accept } = await withInvites(server)
+  const [expiring, cancelled] = [await invite(), await invite()]
+  const checks = holdPasswordChecks(t)
+
+  const waiting = [accept(expiring.token), accept(cancelled.token, "192.0.2.2")]
+  for (let i = 0; i < 1000 && checks.most() < 2; i++) await sleep(10)
+  assert.equal(checks.most(), 2)
+  await server.superuser.query("update invites set expires_at = now() where id = $1", [expiring.id])
+  await cancel(cancelled.id)
+  checks.finish()
+
+  assert.deepEqual(
+    (await Promise.all(waiting)).map((res) => res.statusCode),
+    [404, 404]
+  )
+  assert.equal((await server.superuser.query("select 1 from users")).rowCount, 1)
+})
+
+test("accepting an invite uses the password queue, and a refused one gives back its attempt and keeps the link", async (t) => {
+  const server = await start(t)
+  const { invite, accept } = await withInvites(server)
+  const { token } = await invite()
+  // One attempt left, so a refusal that used it up would block the network.
+  for (let i = 0; i < 29; i++) await countNetworkAttempt(server.pool, "192.0.2.1")
+  const checks = holdPasswordChecks(t)
+
+  const { results } = await fillQueue(server)
+  const full = await accept(token)
+  checks.finish()
+  await results
+
+  assert.equal(full.json().detail, "Too many requests at once")
+  assert.equal((await accept(token)).statusCode, 204)
 })
 
 test("setup uses the same password queue, and refused setups don't use up attempts", async (t) => {

@@ -17,8 +17,8 @@ export type User = { id: string; householdId: string; name: string; email: strin
 /** Tokens for two cookies. `browser` only gives this browser its own login limit. */
 export type Login = { session: string; browser: string }
 
-const createToken = () => randomBytes(32).toString("base64url")
-const hashToken = (token: string) => createHash("sha256").update(token).digest("hex")
+export const createToken = () => randomBytes(32).toString("base64url")
+export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex")
 
 async function createSession(client: PoolClient, householdId: string, userId: string): Promise<string> {
   const token = createToken()
@@ -60,7 +60,7 @@ async function rememberBrowser(
   return token
 }
 
-async function createLogin(
+export async function createLogin(
   client: PoolClient,
   householdId: string,
   userId: string,
