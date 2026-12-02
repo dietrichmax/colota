@@ -10,6 +10,7 @@ import Fastify, { type FastifyReply, type FastifyRequest } from "fastify"
 import type { Pool } from "pg"
 import {
   BROWSER_DAYS,
+  checkPassword,
   findSession,
   isKnownBrowser,
   logIn,
@@ -170,6 +171,30 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN }: Settin
     }
   }
 
+  /** Login's limits around a password check: a remembered browser has its own, and a right password clears them. */
+  async function withLoginLimits<T>(
+    request: FastifyRequest,
+    email: string,
+    check: (knownBrowser?: string) => Promise<T>
+  ): Promise<T> {
+    const browser = readCookie(request, browserCookie(email))
+    const known = browser !== undefined && (await isKnownBrowser(pool, browser, email)) ? browser : undefined
+
+    // Comes before the queue, so a blocked browser or network can't fill it.
+    if (known) await countBrowserAttempt(pool, known)
+    else await countNetworkAttempt(pool, request.ip)
+    const result = await inPasswordQueue(
+      async () => {
+        // Inside the queue, so a check it refuses doesn't use up an attempt.
+        if (!known) await countAccountAttempt(pool, email, request.ip)
+        return check(known)
+      },
+      () => (known ? giveBackBrowserAttempt(pool, known) : giveBackNetworkAttempt(pool, request.ip))
+    )
+    if (result && !known) await loginSucceeded(pool, email, request.ip)
+    return result
+  }
+
   app.get("/health", { config: { public: true } }, async () => ({ status: "ok" }))
 
   app.post<{ Body: { name: string; email: string; password: string; token?: string } }>(
@@ -218,23 +243,9 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN }: Settin
       }
     },
     async (request, reply) => {
-      const { body, ip } = request
-      const browser = readCookie(request, browserCookie(body.email))
-      const known = browser !== undefined && (await isKnownBrowser(pool, browser, body.email))
-
-      // Comes before the queue, so a blocked browser or network can't fill it.
-      if (known) await countBrowserAttempt(pool, browser)
-      else await countNetworkAttempt(pool, ip)
-      const login = await inPasswordQueue(
-        async () => {
-          // Inside the queue, so a login it refuses doesn't use up an attempt.
-          if (!known) await countAccountAttempt(pool, body.email, ip)
-          return logIn(pool, body.email, body.password, known ? browser : undefined)
-        },
-        () => (known ? giveBackBrowserAttempt(pool, browser) : giveBackNetworkAttempt(pool, ip))
-      )
+      const { body } = request
+      const login = await withLoginLimits(request, body.email, (known) => logIn(pool, body.email, body.password, known))
       if (!login) throw failure(401, "Wrong email or password")
-      if (!known) await loginSucceeded(pool, body.email, ip)
       setLoginCookies(reply, body.email, login)
       return reply.code(204).send()
     }
@@ -293,7 +304,27 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN }: Settin
     }
   )
 
-  app.post("/api/pairings", async ({ user }, reply) => reply.code(201).send(await createPairing(pool, user)))
+  app.post<{ Body: { password: string } }>(
+    "/api/pairings",
+    {
+      schema: {
+        body: {
+          type: "object",
+          required: ["password"],
+          additionalProperties: false,
+          properties: { password: { type: "string", maxLength: password.maxLength } }
+        }
+      }
+    },
+    async (request, reply) => {
+      const { user, body } = request
+      // A device survives a password change, so a session alone must not add one.
+      if (!(await withLoginLimits(request, user.email, () => checkPassword(pool, user, body.password)))) {
+        throw failure(403, "Wrong password")
+      }
+      return reply.code(201).send(await createPairing(pool, user))
+    }
+  )
 
   app.get("/api/devices", async ({ user }) => listDevices(pool, user))
 

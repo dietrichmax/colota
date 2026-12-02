@@ -113,6 +113,13 @@ export async function logIn(
   return inHousehold(pool, user.household_id, (client) => createLogin(client, user.household_id, user.id, knownBrowser))
 }
 
+export async function checkPassword(pool: Pool, user: User, password: string): Promise<boolean> {
+  const { rows } = await inHousehold(pool, user.householdId, (client) =>
+    client.query<{ password_hash: string }>("select password_hash from users where id = $1", [user.id])
+  )
+  return verifyPassword(password, rows[0]?.password_hash)
+}
+
 /** Whether this browser has logged in to this account before. */
 export function isKnownBrowser(pool: Pool, token: string, email: string): Promise<boolean> {
   const hash = hashToken(token)
