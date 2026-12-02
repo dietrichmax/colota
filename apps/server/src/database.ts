@@ -34,7 +34,7 @@ async function transaction<T>(pool: Pool, work: (client: PoolClient) => Promise<
   }
 }
 
-type Scope = "household_id" | "login_email" | "session_hash"
+type Scope = "household_id" | "login_email" | "session_hash" | "browser_hash"
 
 export async function setScope(client: PoolClient, scope: Scope, value: string): Promise<void> {
   await client.query("select set_config($1, $2, true)", [`app.${scope}`, value])

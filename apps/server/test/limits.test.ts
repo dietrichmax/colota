@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import crypto from "node:crypto"
+import crypto, { createHash, randomUUID } from "node:crypto"
 import { syncBuiltinESMExports } from "node:module"
 import { test, type TestContext } from "node:test"
 import { setTimeout as sleep } from "node:timers/promises"
@@ -7,6 +7,7 @@ import { buildApp } from "../src/app.ts"
 import { migrate } from "../src/database.ts"
 import {
   countAccountAttempt,
+  countBrowserAttempt,
   countNetworkAttempt,
   deleteEndedAttempts,
   loginSucceeded,
@@ -28,8 +29,17 @@ async function start(t: TestContext, options?: Parameters<typeof buildApp>[1]) {
     app.inject({ method: "POST", url, payload, remoteAddress, headers })
   const login = (remoteAddress: string, email = anna.email, password = "wrong password") =>
     post("/api/login", { email, password }, remoteAddress)
-  return { ...db, post, login }
+  /** Sets up Anna's account and returns the cookie that remembers this browser. */
+  const setUp = async () => browserCookie(anna.email, browserOf(await post("/api/setup", anna, "192.0.2.200"))!)
+  const loginWith = (cookie: string, password = anna.password, email = anna.email, remoteAddress = "203.0.113.5") =>
+    post("/api/login", { email, password }, remoteAddress, { cookie })
+  return { ...db, post, login, setUp, loginWith }
 }
+
+const browserOf = (res: { cookies: { name: string; value: string }[] }) =>
+  res.cookies.find((cookie) => cookie.name.startsWith("__Host-browser-"))?.value
+const browserCookie = (email: string, token: string) =>
+  `__Host-browser-${createHash("sha256").update(email).digest("hex").slice(0, 16)}=${token}`
 
 const statuses = (results: { statusCode: number }[], status: number) =>
   results.filter((res) => res.statusCode === status).length
@@ -187,6 +197,117 @@ test("giving back an attempt never allows more than the limit", async (t) => {
   assert.equal(await allowed(Array.from({ length: 40 }, () => countNetworkAttempt(pool, "203.0.113.5"))), 30)
 })
 
+test("a remembered browser can log in while its network and the whole account are blocked", async (t) => {
+  const { setUp, login, loginWith, pool, superuser } = await start(t)
+  const cookie = await setUp()
+  for (let i = 0; i < 10; i++) await countAccountAttempt(pool, anna.email, "203.0.113.5")
+  for (let host = 0; host < 90; host++) await countAccountAttempt(pool, anna.email, `198.51.100.${host}`)
+  for (let i = 0; i < 30; i++) await countNetworkAttempt(pool, "203.0.113.5")
+  const counts = async () =>
+    new Map(
+      (await superuser.query("select encode(key, 'hex') as key, count from attempts")).rows.map((row) => [
+        row.key,
+        row.count
+      ])
+    )
+  const before = await counts()
+
+  assert.equal((await loginWith(cookie, "wrong password")).statusCode, 401)
+  assert.equal((await loginWith(cookie)).statusCode, 204)
+  assert.equal((await loginWith(cookie, anna.password, "ANNA@example.com", "203.0.113.6")).statusCode, 204)
+
+  // Only its own three attempts are new, so it doesn't lift the limits for anyone else either.
+  const after = await counts()
+  for (const [key, count] of before) assert.equal(after.get(key), count)
+  const added = [...after].filter(([key]) => !before.has(key)).map(([, count]) => count)
+  assert.deepEqual(added, [3])
+  assert.equal((await login("203.0.113.5", anna.email, anna.password)).statusCode, 429)
+  assert.equal((await login("203.0.113.6", anna.email, anna.password)).statusCode, 429)
+})
+
+test("a remembered browser gets 10 attempts from all its networks, and right logins count too", async (t) => {
+  const { setUp, login, loginWith, superuser } = await start(t)
+  const cookie = await setUp()
+  const other = browserCookie(anna.email, browserOf(await login("198.51.100.1", anna.email, anna.password))!)
+
+  for (let i = 0; i < 3; i++) assert.equal((await loginWith(cookie)).statusCode, 204)
+  const results = await Promise.all(
+    Array.from({ length: 12 }, (_, host) => loginWith(cookie, "wrong password", anna.email, `198.51.100.${host}`))
+  )
+  const sessions = await superuser.query("select 1 from sessions")
+  const blocked = await loginWith(cookie)
+
+  assert.equal(statuses(results, 401), 7)
+  assert.equal(statuses(results, 429), 5)
+  assert.equal(blocked.statusCode, 429)
+  assert.deepEqual(blocked.cookies, [])
+  const wait = Number(blocked.headers["retry-after"])
+  assert.ok(wait > 840 && wait <= 900, `${wait} s`)
+  assert.equal((await superuser.query("select 1 from sessions")).rowCount, sessions.rowCount)
+  // Only this browser is blocked.
+  assert.equal((await loginWith(other)).statusCode, 204)
+  assert.equal((await login("203.0.113.5", anna.email, anna.password)).statusCode, 204)
+
+  await superuser.query("update attempts set ends_at = now() - interval '1 second'")
+  assert.equal((await loginWith(cookie)).statusCode, 204)
+})
+
+test("only a valid token gets around the other limits, and only for the account it was made for", async (t) => {
+  const { setUp, loginWith, pool, superuser } = await start(t)
+  const cookie = await setUp()
+  // In the same household, so row-level security doesn't keep them apart.
+  await superuser.query(
+    "insert into users select $1, household_id, 'Ben', 'ben@example.com', password_hash, 'user' from users",
+    [randomUUID()]
+  )
+  await superuser.query(
+    `insert into browsers
+     select sha256(token::bytea), household_id, id, ends_at
+     from users, (values ('bens-browser', now() + interval '1 day'), ('expired', now())) as t (token, ends_at)
+     where email = 'ben@example.com'`
+  )
+  for (let i = 0; i < 30; i++) await countNetworkAttempt(pool, "203.0.113.5")
+  const token = cookie.split("=")[1]
+  const statusWith = async (value: string, email: string) => (await loginWith(value, "wrong", email)).statusCode
+  const status = (value: string, email: string) => statusWith(browserCookie(email, value), email)
+
+  assert.equal(await status(token, anna.email), 401)
+  assert.equal(await status("bens-browser", "ben@example.com"), 401)
+
+  assert.equal(await status("bens-browser", anna.email), 429)
+  assert.equal(await status(token, "ben@example.com"), 429)
+  assert.equal(await status(token, "nobody@example.com"), 429)
+  assert.equal(await status("expired", "ben@example.com"), 429)
+  assert.equal(await status("made-up", anna.email), 429)
+  assert.equal(await status("", anna.email), 429)
+  assert.equal(await statusWith(`__Host-session=${token}`, anna.email), 429)
+  // Another app on the domain could set this name.
+  assert.equal(await statusWith(`\xa0${cookie}`, anna.email), 429)
+
+  await superuser.query("delete from browsers")
+  assert.equal(await status(token, anna.email), 429)
+})
+
+test("a login whose browser is forgotten in the meantime doesn't get a new token", async (t) => {
+  const { setUp, loginWith, superuser } = await start(t)
+  const cookie = await setUp()
+  const checks = holdPasswordChecks(t)
+
+  // As if other logins had pushed it out of the 20.
+  const login = loginWith(cookie)
+  for (let i = 0; i < 1000 && checks.most() < 1; i++) await sleep(10)
+  assert.equal(checks.most(), 1)
+  await superuser.query("delete from browsers")
+  checks.finish()
+  const res = await login
+
+  // It only counted for the old token. A new one would bring 10 more attempts, again and again.
+  assert.equal(res.statusCode, 204)
+  assert.equal(browserOf(res), cookie.split("=")[1])
+  assert.equal((await superuser.query("select 1 from browsers")).rowCount, 0)
+  assert.notEqual(browserOf(await loginWith(cookie)), browserOf(res))
+})
+
 /** Password checks wait until `finish` is called. */
 function holdPasswordChecks(t: TestContext) {
   const argon2 = crypto.argon2
@@ -258,6 +379,29 @@ test("2 password checks run at once, 20 wait, and refused logins don't use up at
   // A blocked network is refused before the queue, so it can't fill it.
   assert.equal(blocked.json().detail, "Too many attempts. Try again later")
   assert.equal(after.statusCode, 204)
+})
+
+test("a full queue doesn't use up a remembered browser's attempts, and a blocked browser can't fill it", async (t) => {
+  const server = await start(t)
+  const cookie = await server.setUp()
+  const other = browserCookie(anna.email, browserOf(await server.login("192.0.2.9", anna.email, anna.password))!)
+  for (let i = 0; i < 10; i++) await countBrowserAttempt(server.pool, other.split("=")[1])
+  for (let i = 0; i < 30; i++) await countNetworkAttempt(server.pool, "203.0.113.5")
+  const checks = holdPasswordChecks(t)
+
+  const { results, refused } = await fillQueue(server)
+  assert.equal(refused, 8)
+  const full = []
+  for (let i = 0; i < 11; i++) full.push(await server.loginWith(cookie))
+  const blocked = await server.loginWith(other)
+  checks.finish()
+  await results
+
+  for (const res of full) assert.equal(res.json().detail, "Too many requests at once")
+  assert.equal(blocked.json().detail, "Too many attempts. Try again later")
+  // The refused logins weren't given back to the network, so it is still blocked.
+  assert.equal((await server.login("203.0.113.5", "ben@example.com")).statusCode, 429)
+  assert.equal((await server.loginWith(cookie)).statusCode, 204)
 })
 
 test("setup uses the same password queue, and refused setups don't use up attempts", async (t) => {
@@ -386,15 +530,18 @@ test("the cleanup deletes every ended attempt, skips locked ones and keeps the o
 })
 
 test("attempts are stored as hashes, in a table that skips the write-ahead log", async (t) => {
-  const { login, superuser } = await start(t)
+  const { setUp, login, loginWith, superuser } = await start(t)
+  const cookie = await setUp()
   await login("203.0.113.77")
+  await loginWith(cookie)
 
   const { rows } = await superuser.query("select a::text as row, encode(key, 'escape') as key from attempts a")
   const table = await superuser.query("select relpersistence from pg_class where relname = 'attempts'")
 
-  assert.equal(rows.length, 3)
+  // Two networks, the account, its pair and the browser.
+  assert.equal(rows.length, 5)
   const stored = JSON.stringify(rows)
-  for (const value of [anna.email, "203.0.113.77"]) {
+  for (const value of [anna.email, "203.0.113.77", cookie.split("=")[1]]) {
     assert.ok(!stored.includes(value) && !stored.includes(Buffer.from(value).toString("hex")))
   }
   assert.equal(table.rows[0].relpersistence, "u")
