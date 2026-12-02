@@ -20,6 +20,7 @@ import {
   type User
 } from "./accounts.ts"
 import { type Failure, failure } from "./errors.ts"
+import { acceptInvite, cancelInvite, createInvite, isOpenInvite, listInvites } from "./invites.ts"
 import {
   countAccountAttempt,
   countBrowserAttempt,
@@ -41,6 +42,7 @@ declare module "fastify" {
 
 const SESSION_COOKIE = "__Host-session"
 
+const name = { type: "string", minLength: 1, maxLength: 100, pattern: "^\\P{Cc}*$" }
 const email = { type: "string", format: "email", maxLength: 254 }
 const password = { type: "string", minLength: 12, maxLength: 256 }
 const SETUP_TOKEN_MAX = 256
@@ -66,6 +68,10 @@ const browserCookie = (email: string) =>
 function setLoginCookies(reply: FastifyReply, email: string, { session, browser }: Login) {
   setCookie(reply, SESSION_COOKIE, session, SESSION_DAYS)
   setCookie(reply, browserCookie(email), browser, BROWSER_DAYS)
+}
+
+function requireAdmin(user: User) {
+  if (user.role !== "admin") throw failure(403, "Only admins can do this")
 }
 
 // SameSite cookies don't stop other apps on the same domain.
@@ -164,7 +170,7 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN }: Settin
           required: ["name", "email", "password"],
           additionalProperties: false,
           properties: {
-            name: { type: "string", minLength: 1, maxLength: 100, pattern: "^\\P{Cc}*$" },
+            name,
             email,
             password,
             token: { type: "string", maxLength: SETUP_TOKEN_MAX }
@@ -227,6 +233,53 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN }: Settin
     setCookie(reply, SESSION_COOKIE, "", 0)
     return reply.code(204).send()
   })
+
+  app.post("/api/invites", async ({ user }, reply) => {
+    requireAdmin(user)
+    return reply.code(201).send(await createInvite(pool, user))
+  })
+
+  app.get("/api/invites", async ({ user }) => {
+    requireAdmin(user)
+    return listInvites(pool, user)
+  })
+
+  app.delete<{ Params: { id: string } }>(
+    "/api/invites/:id",
+    { schema: { params: { type: "object", properties: { id: { type: "string", format: "uuid" } } } } },
+    async ({ user, params }, reply) => {
+      requireAdmin(user)
+      if (!(await cancelInvite(pool, user, params.id))) throw failure(404, "Not found")
+      return reply.code(204).send()
+    }
+  )
+
+  app.post<{ Body: { token: string; name: string; email: string; password: string } }>(
+    "/api/invites/accept",
+    {
+      config: { public: true },
+      schema: {
+        body: {
+          type: "object",
+          required: ["token", "name", "email", "password"],
+          additionalProperties: false,
+          properties: { token: { type: "string", maxLength: 64 }, name, email, password }
+        }
+      }
+    },
+    async ({ body, ip }, reply) => {
+      await countNetworkAttempt(pool, ip)
+      const gone = () => failure(404, "This invite doesn't exist or has expired")
+      if (!(await isOpenInvite(pool, body.token))) throw gone()
+      const login = await inPasswordQueue(
+        () => acceptInvite(pool, body.token, body.name, body.email, body.password),
+        () => giveBackNetworkAttempt(pool, ip)
+      )
+      if (!login) throw gone()
+      setLoginCookies(reply, body.email, login)
+      return reply.code(204).send()
+    }
+  )
 
   app.get("/api/me", async ({ user: { name, email, role } }) => ({ name, email, role }))
 
