@@ -1,0 +1,207 @@
+import assert from "node:assert/strict"
+import { createHash } from "node:crypto"
+import { test, type TestContext } from "node:test"
+import { buildApp } from "../src/app.ts"
+import { inScope, migrate } from "../src/database.ts"
+import { createDatabase } from "./database.ts"
+
+const anna = { name: "Anna", email: "anna@example.com", password: "correct horse battery" }
+const ben = { name: "Ben", email: "ben@example.com", password: "another long password" }
+
+type Response = { cookies: { name: string; value: string }[] }
+const sessionOf = (res: Response) => res.cookies.find((cookie) => cookie.name === "__Host-session")!.value
+
+/** Anna sets up the server and invites Ben into her household. */
+async function start(t: TestContext) {
+  const db = await createDatabase()
+  t.after(db.drop)
+  await migrate(db.pool)
+  const app = buildApp(db.pool)
+  t.after(() => app.close())
+
+  const as = (session: string | undefined, method: "GET" | "POST", url: string) =>
+    app.inject({ method, url, cookies: session ? { "__Host-session": session } : undefined })
+  const annaSession = sessionOf(await app.inject({ method: "POST", url: "/api/setup", payload: anna }))
+  const { token } = (await as(annaSession, "POST", "/api/invites")).json()
+  const benSession = sessionOf(
+    await app.inject({ method: "POST", url: "/api/invites/accept", payload: { token, ...ben } })
+  )
+  const code = async (session = annaSession) => (await as(session, "POST", "/api/pairings")).json()
+  const pair = (value: string, name = "Pixel 7") =>
+    app.inject({ method: "POST", url: "/v1/pair", payload: { code: value, name } })
+  const device = (authorization?: string) =>
+    app.inject({ url: "/v1/device", headers: authorization ? { authorization } : {} })
+  return { ...db, app, as, annaSession, benSession, code, pair, device }
+}
+
+test("a phone trades a pairing code for a device token that identifies it", async (t) => {
+  const { as, annaSession, code, pair, device } = await start(t)
+
+  const { code: value } = await code()
+  const paired = await pair(value)
+
+  assert.equal(paired.statusCode, 201)
+  const { id, token } = paired.json()
+  assert.ok(token.length >= 43)
+  const [listed] = (await as(annaSession, "GET", "/api/devices")).json()
+  // Nothing else goes to the browser, above all not the token hash.
+  assert.deepEqual(Object.keys(listed).sort(), ["createdAt", "id", "lastUsedAt", "name"])
+  assert.deepEqual({ ...listed, createdAt: undefined }, { id, name: "Pixel 7", createdAt: undefined, lastUsedAt: null })
+  assert.deepEqual((await device(`Bearer ${token}`)).json(), { id, name: "Pixel 7" })
+  assert.notEqual((await as(annaSession, "GET", "/api/devices")).json()[0].lastUsedAt, null)
+  // Every code works once.
+  assert.equal((await pair(value, "Other phone")).statusCode, 404)
+})
+
+test("a code works for 10 minutes, and a new one replaces the old one", async (t) => {
+  const { code, pair, superuser } = await start(t)
+
+  const first = await code()
+  const minutes = (Date.parse(first.expiresAt) - Date.now()) / 60_000
+  assert.ok(minutes > 9.9 && minutes <= 10, `${minutes} minutes`)
+  const second = await code()
+  assert.equal((await pair(first.code)).statusCode, 404)
+
+  await superuser.query("update pairings set expires_at = now()")
+  assert.equal((await pair(second.code)).statusCode, 404)
+  assert.equal((await pair("made-up")).statusCode, 404)
+})
+
+test("codes created at the same time still leave only one that works", async (t) => {
+  const { code, pair, superuser } = await start(t)
+
+  const codes = await Promise.all([code(), code(), code(), code()])
+  const results = await Promise.all(codes.map(({ code: value }, i) => pair(value, `phone ${i}`)))
+
+  assert.equal((await superuser.query("select 1 from devices")).rowCount, 1)
+  assert.deepEqual(results.map((res) => res.statusCode).sort(), [201, 404, 404, 404])
+})
+
+test("each person pairs their own phones and only sees those", async (t) => {
+  const { as, annaSession, benSession, code, pair } = await start(t)
+  const annaCode = await code()
+  const benCode = await code(benSession)
+
+  // Ben's code doesn't replace Anna's.
+  assert.equal((await pair(annaCode.code, "Anna's phone")).statusCode, 201)
+  assert.equal((await pair(benCode.code, "Ben's phone")).statusCode, 201)
+
+  const names = async (session: string) =>
+    (await as(session, "GET", "/api/devices")).json().map((device: { name: string }) => device.name)
+  assert.deepEqual(await names(annaSession), ["Anna's phone"])
+  assert.deepEqual(await names(benSession), ["Ben's phone"])
+})
+
+test("only a valid device token gets in, and a device token is not a login", async (t) => {
+  const { app, annaSession, code, pair, device } = await start(t)
+  const { token } = (await pair((await code()).code)).json()
+
+  for (const header of [undefined, "Bearer made-up", `Bearer ${token} `, `Bearer  ${token}`, token, `Basic ${token}`]) {
+    assert.equal((await device(header)).statusCode, 401, String(header))
+  }
+  // The scheme ignores case, as in HTTP.
+  assert.equal((await device(`bearer ${token}`)).statusCode, 200)
+  const withCookie = await app.inject({ url: "/v1/device", cookies: { "__Host-session": annaSession } })
+  assert.equal(withCookie.statusCode, 401)
+  const meWithToken = await app.inject({ url: "/api/me", headers: { authorization: `Bearer ${token}` } })
+  assert.equal(meWithToken.statusCode, 401)
+})
+
+test("only logged-in people can create codes and see devices, and a name can't hold control characters", async (t) => {
+  const { as, code, pair } = await start(t)
+
+  assert.equal((await as(undefined, "POST", "/api/pairings")).statusCode, 401)
+  assert.equal((await as(undefined, "GET", "/api/devices")).statusCode, 401)
+  const { code: value } = await code()
+  assert.equal((await pair(value, "Pixel\u0000")).statusCode, 400)
+  assert.equal((await pair(value, "")).statusCode, 400)
+  assert.equal((await pair(value, "Pixel 7")).statusCode, 201)
+})
+
+test("two phones with the same code can't both pair", async (t) => {
+  const { code, pair, superuser } = await start(t)
+  const { code: value } = await code()
+  // Holding the code's row makes all three find it before any of them can use it.
+  const lock = await superuser.connect()
+  await lock.query("begin")
+  await lock.query("select 1 from pairings for update")
+
+  const pending = Promise.all(["a", "b", "c"].map((name) => pair(value, name)))
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  await lock.query("commit")
+  lock.release()
+  const results = await pending
+
+  assert.deepEqual(results.map((res) => res.statusCode).sort(), [201, 404, 404])
+  assert.equal((await superuser.query("select 1 from devices")).rowCount, 1)
+})
+
+test("a device's last use is updated at most once a minute", async (t) => {
+  const { code, pair, device, superuser } = await start(t)
+  const { token } = (await pair((await code()).code)).json()
+  const lastUsed = async () =>
+    (await superuser.query("select extract(epoch from now() - last_used_at)::float as ago from devices")).rows[0].ago
+
+  await superuser.query("update devices set last_used_at = now() - interval '30 seconds'")
+  await device(`Bearer ${token}`)
+  assert.ok((await lastUsed()) >= 30)
+
+  await superuser.query("update devices set last_used_at = now() - interval '2 minutes'")
+  await device(`Bearer ${token}`)
+  assert.ok((await lastUsed()) < 10)
+})
+
+test("codes and device tokens are stored as hashes, and a check only opens its own row", async (t) => {
+  const { benSession, code, pair, pool, superuser } = await start(t)
+  const { token } = (await pair((await code()).code)).json()
+  const bensToken = (await pair((await code(benSession)).code, "Ben's phone")).json().token
+  const open = await code()
+  const bens = await code(benSession)
+  const hash = (value: string) => createHash("sha256").update(value).digest("hex")
+
+  const stored = await superuser.query(
+    `select encode(token_hash, 'hex') as hash from devices
+     union all select encode(code_hash, 'hex') from pairings`
+  )
+  assert.deepEqual(stored.rows.map((row) => row.hash).sort(), [token, bensToken, open.code, bens.code].map(hash).sort())
+
+  const seen = await inScope(pool, "device_hash", hash(token), async (client) => ({
+    devices: (await client.query("select name from devices")).rows,
+    changed: (await client.query("update devices set name = 'x'")).rowCount,
+    deleted: (await client.query("delete from devices")).rowCount,
+    users: (await client.query("select 1 from users")).rowCount
+  }))
+  assert.deepEqual(seen, { devices: [{ name: "Pixel 7" }], changed: 0, deleted: 0, users: 0 })
+  const pairing = await inScope(pool, "pairing_hash", hash(open.code), async (client) => ({
+    pairings: (await client.query("select 1 from pairings")).rowCount,
+    changed: (await client.query("update pairings set expires_at = now()")).rowCount,
+    deleted: (await client.query("delete from pairings")).rowCount,
+    devices: (await client.query("select 1 from devices")).rowCount
+  }))
+  assert.deepEqual(pairing, { pairings: 1, changed: 0, deleted: 0, devices: 0 })
+  assert.equal((await pool.query("select 1 from devices")).rowCount, 0)
+  assert.equal((await pool.query("select 1 from pairings")).rowCount, 0)
+})
+
+test("wrong codes count for the network login limit", async (t) => {
+  const { app, code } = await start(t)
+  const pair = (value: string, remoteAddress: string) =>
+    app.inject({ method: "POST", url: "/v1/pair", payload: { code: value, name: "Pixel 7" }, remoteAddress })
+  const { code: value } = await code()
+
+  for (let i = 0; i < 30; i++) assert.equal((await pair(`guess ${i}`, "203.0.113.5")).statusCode, 404)
+
+  assert.equal((await pair(value, "203.0.113.5")).statusCode, 429)
+  assert.equal((await pair(value, "203.0.113.6")).statusCode, 201)
+})
+
+test("deleting a user also deletes their devices and open codes", async (t) => {
+  const { code, pair, superuser } = await start(t)
+  await pair((await code()).code)
+  await code()
+
+  await superuser.query("delete from users where email = $1", [anna.email])
+
+  assert.equal((await superuser.query("select 1 from devices")).rowCount, 0)
+  assert.equal((await superuser.query("select 1 from pairings")).rowCount, 0)
+})
