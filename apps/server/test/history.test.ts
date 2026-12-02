@@ -171,23 +171,28 @@ test("ranges are checked, unknown query fields refused, and reads have their own
   // Beyond PostgreSQL's integers, which would otherwise be a 500.
   assert.equal(await status("from=99999999999&to=99999999999"), 400)
   assert.equal(await status(`from=-1&to=${TODAY}`), 400)
-  // A full upload limit leaves reading alone, and the other way round.
+  const allow = async () =>
+    (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/account/read",
+        headers: { authorization: `Bearer ${server.token}` },
+        payload: { request: "" }
+      })
+    ).statusCode
+  // A full upload limit leaves reading alone.
   await assert.rejects(async () => {
     for (;;) await countUpload(server.pool, rows[0].id)
   })
   assert.equal(await status(`from=${TODAY}&to=${TODAY}`), 200)
+  assert.equal((await get(server, "/v1/account")).statusCode, 200)
+  assert.equal(await allow(), 400)
   await assert.rejects(async () => {
     for (;;) await countRead(server.pool, rows[0].id)
   })
   assert.equal(await status(`from=${TODAY}&to=${TODAY}`), 429)
   assert.equal((await get(server, "/v1/account")).statusCode, 429)
-  const allow = await server.app.inject({
-    method: "POST",
-    url: "/v1/account/read",
-    headers: { authorization: `Bearer ${server.token}` },
-    payload: { request: "" }
-  })
-  assert.equal(allow.statusCode, 429)
+  assert.equal(await allow(), 429)
 })
 
 test("a phone of an account without keys is told so, so the app can set one up instead of restoring", async (t) => {
