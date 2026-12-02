@@ -1,0 +1,89 @@
+/**
+ * Copyright (C) 2026 Max Dietrich
+ * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
+ */
+
+import { randomUUIDv7 } from "node:crypto"
+import type { Pool } from "pg"
+import { createToken, hashToken, type User } from "./accounts.ts"
+import { inHousehold, inScope, setScope } from "./database.ts"
+
+const PAIRING_MINUTES = 10
+
+export type Device = { id: string; householdId: string; userId: string; name: string }
+
+/** Replaces the user's open code, so only the newest QR code works, also when two are created at once. */
+export function createPairing(pool: Pool, user: User): Promise<{ code: string; expiresAt: Date }> {
+  const code = createToken()
+  return inHousehold(pool, user.householdId, async (client) => {
+    await client.query("delete from pairings where expires_at <= now()")
+    const { rows } = await client.query<{ expiresAt: Date }>(
+      `insert into pairings (code_hash, household_id, user_id, expires_at)
+       values (decode($1, 'hex'), $2, $3, now() + make_interval(mins => $4))
+       on conflict (user_id) do update set code_hash = excluded.code_hash, expires_at = excluded.expires_at
+       returning expires_at as "expiresAt"`,
+      [hashToken(code), user.householdId, user.id, PAIRING_MINUTES]
+    )
+    return { code, expiresAt: rows[0].expiresAt }
+  })
+}
+
+/** Trades a pairing code for a device token. Undefined if the code is wrong, used or has expired. */
+export function pair(pool: Pool, code: string, name: string): Promise<{ id: string; token: string } | undefined> {
+  const hash = hashToken(code)
+  return inScope(pool, "pairing_hash", hash, async (client) => {
+    const { rows } = await client.query<{ household_id: string; user_id: string }>(
+      "select household_id, user_id from pairings where code_hash = decode($1, 'hex') and expires_at > now()",
+      [hash]
+    )
+    if (!rows.length) return undefined
+    const [{ household_id, user_id }] = rows
+    await setScope(client, "household_id", household_id)
+
+    // A second phone with the same code waits here and then finds nothing.
+    const used = await client.query("delete from pairings where code_hash = decode($1, 'hex')", [hash])
+    if (!used.rowCount) return undefined
+    const id = randomUUIDv7()
+    const token = createToken()
+    await client.query(
+      `insert into devices (id, token_hash, household_id, user_id, name)
+       values ($1, decode($2, 'hex'), $3, $4, $5)`,
+      [id, hashToken(token), household_id, user_id, name]
+    )
+    return { id, token }
+  })
+}
+
+export function findDevice(pool: Pool, token: string): Promise<Device | undefined> {
+  const hash = hashToken(token)
+  return inScope(pool, "device_hash", hash, async (client) => {
+    const { rows } = await client.query<Device>(
+      `select id, household_id as "householdId", user_id as "userId", name
+       from devices where token_hash = decode($1, 'hex')`,
+      [hash]
+    )
+    if (!rows.length) return undefined
+    await setScope(client, "household_id", rows[0].householdId)
+    // At most once a minute.
+    await client.query(
+      `update devices set last_used_at = now()
+       where id = $1 and (last_used_at is null or last_used_at < now() - interval '1 minute')`,
+      [rows[0].id]
+    )
+    return rows[0]
+  })
+}
+
+export async function listDevices(
+  pool: Pool,
+  user: User
+): Promise<{ id: string; name: string; createdAt: Date; lastUsedAt: Date | null }[]> {
+  const { rows } = await inHousehold(pool, user.householdId, (client) =>
+    client.query(
+      `select id, name, created_at as "createdAt", last_used_at as "lastUsedAt"
+       from devices where user_id = $1 order by created_at`,
+      [user.id]
+    )
+  )
+  return rows
+}

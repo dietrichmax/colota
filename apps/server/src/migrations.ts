@@ -89,5 +89,38 @@ export const migrations = [
     using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
   create policy invite on invites for select
     using (token_hash = decode(current_setting('app.invite_hash', true), 'hex'));
+  `,
+  `
+  create table pairings (
+    code_hash bytea primary key,
+    household_id uuid not null,
+    user_id uuid not null unique,
+    expires_at timestamptz not null,
+    foreign key (household_id, user_id) references users (household_id, id) on delete cascade
+  );
+  alter table pairings enable row level security;
+  alter table pairings force row level security;
+  create policy household on pairings
+    using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
+  create policy pairing on pairings for select
+    using (code_hash = decode(current_setting('app.pairing_hash', true), 'hex'));
+
+  create table devices (
+    id uuid primary key,
+    token_hash bytea not null unique,
+    household_id uuid not null,
+    user_id uuid not null,
+    name text not null,
+    created_at timestamptz not null default now(),
+    last_used_at timestamptz,
+    foreign key (household_id, user_id) references users (household_id, id) on delete cascade
+  );
+  create index on devices (household_id, user_id);
+  alter table devices enable row level security;
+  alter table devices force row level security;
+  create policy household on devices
+    using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
+  create policy device on devices for select
+    using (token_hash = decode(current_setting('app.device_hash', true), 'hex'));
   `
 ]

@@ -19,6 +19,7 @@ import {
   setUp,
   type User
 } from "./accounts.ts"
+import { createPairing, type Device, findDevice, listDevices, pair } from "./devices.ts"
 import { type Failure, failure } from "./errors.ts"
 import { acceptInvite, cancelInvite, createInvite, isOpenInvite, listInvites } from "./invites.ts"
 import {
@@ -34,9 +35,12 @@ import { createQueue } from "./queue.ts"
 declare module "fastify" {
   interface FastifyContextConfig {
     public?: boolean
+    /** Needs a device token instead of a login. */
+    device?: boolean
   }
   interface FastifyRequest {
     user: User
+    device: Device
   }
 }
 
@@ -110,6 +114,7 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN }: Settin
   // Fastify's request log would write URLs and client addresses.
   const app = Fastify({ logger: false, trustProxy: TRUST_PROXY || false })
   app.decorateRequest("user")
+  app.decorateRequest("device")
 
   app.setErrorHandler((error: Failure, _request, reply) => {
     const status = error.statusCode ?? 500
@@ -135,6 +140,13 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN }: Settin
       )
     }
     if (isFromOtherSite(request)) throw failure(403, "Requests from other sites are not allowed")
+    if (request.routeOptions.config?.device) {
+      const token = request.headers.authorization?.match(/^Bearer ([\w-]{1,64})$/i)?.[1]
+      const device = token ? await findDevice(pool, token) : undefined
+      if (!device) throw failure(401, "Unknown device")
+      request.device = device
+      return
+    }
     if (request.routeOptions.config?.public) return
 
     const token = readCookie(request, SESSION_COOKIE)
@@ -280,6 +292,33 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN }: Settin
       return reply.code(204).send()
     }
   )
+
+  app.post("/api/pairings", async ({ user }, reply) => reply.code(201).send(await createPairing(pool, user)))
+
+  app.get("/api/devices", async ({ user }) => listDevices(pool, user))
+
+  app.post<{ Body: { code: string; name: string } }>(
+    "/v1/pair",
+    {
+      config: { public: true },
+      schema: {
+        body: {
+          type: "object",
+          required: ["code", "name"],
+          additionalProperties: false,
+          properties: { code: { type: "string", maxLength: 64 }, name }
+        }
+      }
+    },
+    async ({ body, ip }, reply) => {
+      await countNetworkAttempt(pool, ip)
+      const device = await pair(pool, body.code, body.name)
+      if (!device) throw failure(404, "This code doesn't exist or has expired")
+      return reply.code(201).send(device)
+    }
+  )
+
+  app.get("/v1/device", { config: { device: true } }, async ({ device: { id, name } }) => ({ id, name }))
 
   app.get("/api/me", async ({ user: { name, email, role } }) => ({ name, email, role }))
 
