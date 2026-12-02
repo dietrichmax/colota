@@ -3,7 +3,8 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-// Only append: a migration's position is its version.
+// One step, changed in place, until the first server release. From then on only append: a migration's position is
+// its version.
 // Row-level security hides all rows here, so switch `force` off and back on to change data.
 export const migrations = [
   `
@@ -16,8 +17,7 @@ export const migrations = [
   alter table households force row level security;
   create policy household on households
     using (id = nullif(current_setting('app.household_id', true), '')::uuid);
-  `,
-  `
+
   create table setup (done boolean primary key default true check (done));
 
   create table users (
@@ -51,16 +51,14 @@ export const migrations = [
     using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
   create policy session on sessions for select
     using (token_hash = decode(current_setting('app.session_hash', true), 'hex'));
-  `,
-  `
+
   create unlogged table attempts (
     key bytea primary key,
     count int not null,
     ends_at timestamptz not null
   );
   create index on attempts (ends_at);
-  `,
-  `
+
   create table browsers (
     token_hash bytea primary key,
     household_id uuid not null,
@@ -75,8 +73,7 @@ export const migrations = [
     using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
   create policy browser on browsers for select
     using (token_hash = decode(current_setting('app.browser_hash', true), 'hex'));
-  `,
-  `
+
   create table invites (
     id uuid primary key,
     token_hash bytea not null unique,
@@ -89,8 +86,7 @@ export const migrations = [
     using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
   create policy invite on invites for select
     using (token_hash = decode(current_setting('app.invite_hash', true), 'hex'));
-  `,
-  `
+
   create table pairings (
     code_hash bytea primary key,
     household_id uuid not null,
