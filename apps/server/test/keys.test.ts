@@ -158,6 +158,8 @@ test("every field of a card must hold exactly what it should", () => {
     { kem: randomBytes(31).toString("base64") },
     { sign: randomBytes(33).toString("base64") },
     { device: randomBytes(15).toString("base64") },
+    // Two equal keys would leave the phone unable to send two key copies.
+    { recovery: card.kem },
     // The same 16 bytes as AAAAAAAAAAAAAAAAAAAAAA==, written another way.
     { account: "AAAAAAAAAAAAAAAAAAAAAB==" }
   ]) {
