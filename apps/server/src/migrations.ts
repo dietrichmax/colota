@@ -189,6 +189,20 @@ export const migrations = [
   create policy household on blocks
     using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
 
+  -- The blocks of one day that the recording phone vouched for at its switch, by generation, signed by it.
+  create table adoptions (
+    user_id uuid not null,
+    household_id uuid not null,
+    day int not null,
+    adoption bytea not null,
+    primary key (user_id, day),
+    foreign key (household_id, user_id) references users (household_id, id) on delete cascade
+  );
+  alter table adoptions enable row level security;
+  alter table adoptions force row level security;
+  create policy household on adoptions
+    using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
+
   -- Blocks of a deleted day that were sealed before the delete are answered "deleted".
   create table deletions (
     user_id uuid not null,
