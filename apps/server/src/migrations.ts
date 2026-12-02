@@ -110,6 +110,8 @@ export const migrations = [
     created_at timestamptz not null default now(),
     last_used_at timestamptz,
     identity bytea unique check (length(identity) = 16),
+    -- Until then a new phone that showed a root-signed request may read the history, to prepare a switch.
+    read_until timestamptz,
     foreign key (household_id, user_id) references users (household_id, id) on delete cascade
   );
   create index on devices (household_id, user_id);
@@ -156,6 +158,7 @@ export const migrations = [
     key_id bytea not null,
     reader bytea not null,
     day int not null,
+    generation int not null,
     copy bytea not null,
     primary key (user_id, key_id, reader),
     foreign key (household_id, user_id) references users (household_id, id) on delete cascade

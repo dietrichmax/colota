@@ -23,12 +23,14 @@ import {
 import { storeBatch } from "./blocks.ts"
 import { createPairing, type Device, findDevice, listDevices, pair, removeDevice } from "./devices.ts"
 import { type Failure, failure } from "./errors.ts"
+import { allowReading, readAccount, readDays } from "./history.ts"
 import { readCard, registerAccount } from "./keys.ts"
 import { acceptInvite, cancelInvite, createInvite, isOpenInvite, listInvites } from "./invites.ts"
 import {
   countAccountAttempt,
   countBrowserAttempt,
   countNetworkAttempt,
+  countRead,
   countUpload,
   giveBackBrowserAttempt,
   giveBackNetworkAttempt,
@@ -427,6 +429,55 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_U
     async ({ device, body }) => {
       const decode = (items: string[] = []) => items.map((item) => Buffer.from(item, "base64"))
       return storeBatch(pool, device, decode(body.keyCopies), decode(body.blocks), userLimit)
+    }
+  )
+
+  // Counted before any work, like uploads.
+  const countReads = async ({ device }: FastifyRequest) => countRead(pool, device.id)
+
+  app.post<{ Body: { request: string } }>(
+    "/v1/account/read",
+    {
+      config: { device: true },
+      onRequest: countReads,
+      schema: {
+        body: {
+          type: "object",
+          required: ["request"],
+          additionalProperties: { not: {} },
+          properties: { request: { ...base64, maxLength: 1024 } }
+        }
+      }
+    },
+    async ({ device, body }, reply) => {
+      await allowReading(pool, device, Buffer.from(body.request, "base64"))
+      return reply.code(204).send()
+    }
+  )
+
+  app.get("/v1/account", { config: { device: true }, onRequest: countReads }, ({ device }) => readAccount(pool, device))
+
+  app.get<{ Querystring: { from: number; to: number; blocks?: boolean } }>(
+    "/v1/days",
+    {
+      config: { device: true },
+      onRequest: countReads,
+      schema: {
+        querystring: {
+          type: "object",
+          required: ["from", "to"],
+          additionalProperties: { not: {} },
+          properties: {
+            from: { type: "integer", minimum: 0, maximum: 2147483647 },
+            to: { type: "integer", minimum: 0, maximum: 2147483647 },
+            blocks: { type: "boolean" }
+          }
+        }
+      }
+    },
+    async ({ device, query }) => {
+      if (query.from > query.to) throw failure(400, "This range of days is not valid")
+      return readDays(pool, device, query.from, query.to, query.blocks ?? false)
     }
   )
 
