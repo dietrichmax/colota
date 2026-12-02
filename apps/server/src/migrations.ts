@@ -124,7 +124,7 @@ export const migrations = [
     user_id uuid primary key,
     household_id uuid not null,
     account_id bytea not null unique check (length(account_id) = 16),
-    -- The current card, and so the recording phone. Every change of this account's keys locks this row.
+    -- The current card, and so the recording phone. Every change of this account's keys, blocks or deletions locks this row.
     generation int not null check (generation >= 1),
     foreign key (household_id, user_id) references users (household_id, id) on delete cascade
   );
@@ -147,6 +147,73 @@ export const migrations = [
   alter table cards enable row level security;
   alter table cards force row level security;
   create policy household on cards
+    using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
+
+  -- A day key sealed for one reader. Never overwritten.
+  create table key_copies (
+    user_id uuid not null,
+    household_id uuid not null,
+    key_id bytea not null,
+    reader bytea not null,
+    day int not null,
+    copy bytea not null,
+    primary key (user_id, key_id, reader),
+    foreign key (household_id, user_id) references users (household_id, id) on delete cascade
+  );
+  alter table key_copies enable row level security;
+  alter table key_copies force row level security;
+  create policy household on key_copies
+    using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
+
+  create table blocks (
+    user_id uuid not null,
+    household_id uuid not null,
+    day int not null,
+    device_identity bytea not null,
+    generation int not null,
+    series bytea not null,
+    first int not null,
+    last int not null check (first between 1 and last),
+    key_id bytea not null,
+    hash bytea not null,
+    block bytea not null,
+    primary key (user_id, day, device_identity, generation, series, first),
+    unique (user_id, hash),
+    foreign key (household_id, user_id) references users (household_id, id) on delete cascade
+  );
+  alter table blocks enable row level security;
+  alter table blocks force row level security;
+  create policy household on blocks
+    using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
+
+  -- Blocks of a deleted day that were sealed before the delete are answered "deleted".
+  create table deletions (
+    user_id uuid not null,
+    household_id uuid not null,
+    day int not null,
+    deleted_at timestamptz not null,
+    primary key (user_id, day),
+    foreign key (household_id, user_id) references users (household_id, id) on delete cascade
+  );
+  alter table deletions enable row level security;
+  alter table deletions force row level security;
+  create policy household on deletions
+    using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
+
+  -- Answers late retries of replaced blocks for 30 days.
+  create table replaced_hashes (
+    user_id uuid not null,
+    household_id uuid not null,
+    hash bytea not null,
+    day int not null,
+    replaced_at timestamptz not null default now(),
+    primary key (user_id, hash),
+    foreign key (household_id, user_id) references users (household_id, id) on delete cascade
+  );
+  create index on replaced_hashes (user_id, replaced_at);
+  alter table replaced_hashes enable row level security;
+  alter table replaced_hashes force row level security;
+  create policy household on replaced_hashes
     using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
   `
 ]

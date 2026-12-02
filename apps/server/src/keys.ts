@@ -33,7 +33,7 @@ function unframe(bytes: Buffer, expected: number): Buffer[] | undefined {
 }
 
 /** The signed parts, or undefined unless `publicKey` signed them under `label`. */
-function verifySigned(publicKey: Buffer, label: string, bytes: Buffer, expected: number): Buffer[] | undefined {
+export function verifySigned(publicKey: Buffer, label: string, bytes: Buffer, expected: number): Buffer[] | undefined {
   const [body, signature] = unframe(bytes, 2) ?? []
   if (!body) return undefined
   const key = createPublicKey({
@@ -57,34 +57,41 @@ export type Card = {
 }
 
 const CARD_ORDER = ["v", "account", "device", "generation", "root", "recovery", "kem", "sign", "signer"] as const
-const isKey = (value: unknown, length: number) =>
+/**
+ * The parsed object, or undefined unless `json` is its one exact form: these fields in this order, no spaces, plain
+ * numbers. Readers keep signed bytes forever, so no two parsers may read them differently.
+ */
+export function readExact<T>(json: Buffer, order: readonly string[]): T | undefined {
+  let value: Record<string, unknown>
+  try {
+    value = JSON.parse(json.toString())
+  } catch {
+    return undefined
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined
+  const exact = Buffer.from(JSON.stringify(Object.fromEntries(order.map((field) => [field, value[field]]))))
+  return json.equals(exact) ? (value as T) : undefined
+}
+
+export const isKey = (value: unknown, length: number) =>
   typeof value === "string" &&
   Buffer.from(value, "base64").length === length &&
   Buffer.from(value, "base64").toString("base64") === value
 
-/**
- * Undefined unless the root key signed it and its bytes are the one exact form: these fields in this order, no spaces,
- * plain numbers. Readers keep the bytes forever, so no two parsers may read them differently.
- */
+/** Undefined unless the card is in its exact form and the root key signed it. */
 export function readCard(bytes: Buffer): Card | undefined {
   const [body] = unframe(bytes, 2) ?? []
   const [json] = (body && unframe(body, 1)) ?? []
-  if (!json) return undefined
-  let card: Card
-  try {
-    card = JSON.parse(json.toString())
-  } catch {
-    return undefined
-  }
-  if (typeof card !== "object" || card === null) return undefined
-  const exact = Buffer.from(JSON.stringify(Object.fromEntries(CARD_ORDER.map((field) => [field, card[field]]))))
+  const card = json && readExact<Card>(json, CARD_ORDER)
+  if (!card) return undefined
   const valid =
-    json.equals(exact) &&
     card.v === 1 &&
     isKey(card.account, 16) &&
     isKey(card.device, 16) &&
     card.generation === 1 &&
     ["root", "recovery", "kem", "sign"].every((field) => isKey(card[field as keyof Card], 32)) &&
+    // With two equal keys, the phone could never hand over two distinct key copies.
+    new Set([card.root, card.recovery, card.kem, card.sign]).size === 4 &&
     card.signer === "root"
   if (!valid) return undefined
   return verifySigned(Buffer.from(card.root, "base64"), "colota/phone/v1", bytes, 1) ? card : undefined
@@ -128,4 +135,10 @@ export function registerAccount(
     }
     return "registered"
   })
+}
+
+/** The keys of a card that was checked when it was stored. */
+export function storedCard(bytes: Buffer): Card {
+  const [body] = unframe(bytes, 2)!
+  return JSON.parse(unframe(body, 1)![0].toString())
 }

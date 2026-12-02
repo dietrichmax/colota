@@ -13,6 +13,8 @@ const PER_NETWORK = 30
 const PER_ACCOUNT_AND_NETWORK = 10
 const PER_ACCOUNT = 100
 const PER_BROWSER = 10
+// Twice what one upload every 10 seconds needs.
+const UPLOADS_PER_DEVICE = 180
 const CLEANUP_BATCH = 1000
 
 /** One home or server often has a whole IPv6 /64, so all its addresses count as one. */
@@ -66,6 +68,10 @@ export async function countAccountAttempt(pool: Pool, email: string, ip: string)
 /** For a browser that has logged in to the account before. Only someone with its cookie can use up its attempts. */
 export function countBrowserAttempt(pool: Pool, token: string): Promise<void> {
   return count(pool, browserKey(token), PER_BROWSER)
+}
+
+export function countUpload(pool: Pool, deviceId: string): Promise<void> {
+  return count(pool, keyOf("upload", deviceId), UPLOADS_PER_DEVICE)
 }
 
 export function giveBackBrowserAttempt(pool: Pool, token: string): Promise<void> {

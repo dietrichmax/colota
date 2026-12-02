@@ -20,6 +20,7 @@ import {
   setUp,
   type User
 } from "./accounts.ts"
+import { storeBatch } from "./blocks.ts"
 import { createPairing, type Device, findDevice, listDevices, pair } from "./devices.ts"
 import { type Failure, failure } from "./errors.ts"
 import { readCard, registerAccount } from "./keys.ts"
@@ -28,6 +29,7 @@ import {
   countAccountAttempt,
   countBrowserAttempt,
   countNetworkAttempt,
+  countUpload,
   giveBackBrowserAttempt,
   giveBackNetworkAttempt,
   loginSucceeded
@@ -105,10 +107,16 @@ type Settings = {
   /** Addresses or ranges of the reverse proxies, separated by commas. */
   TRUST_PROXY?: string
   COLOTA_SETUP_TOKEN?: string
+  /** Most a user may store, blocks and key copies together. No limit when unset. */
+  COLOTA_USER_STORAGE_MB?: string
 }
 
-export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN }: Settings = {}) {
+export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_USER_STORAGE_MB }: Settings = {}) {
   if (TRUST_PROXY) checkProxies(TRUST_PROXY)
+  if (COLOTA_USER_STORAGE_MB && !/^[1-9][0-9]{0,6}$/.test(COLOTA_USER_STORAGE_MB)) {
+    throw new Error("COLOTA_USER_STORAGE_MB needs a whole number of megabytes")
+  }
+  const userLimit = COLOTA_USER_STORAGE_MB ? Number(COLOTA_USER_STORAGE_MB) * 1024 * 1024 : undefined
   if (COLOTA_SETUP_TOKEN && COLOTA_SETUP_TOKEN.length > SETUP_TOKEN_MAX) {
     throw new Error(`COLOTA_SETUP_TOKEN can have at most ${SETUP_TOKEN_MAX} characters`)
   }
@@ -370,6 +378,31 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN }: Settin
       if (!card) throw failure(400, "This card is not valid")
       const result = await registerAccount(pool, device, bytes, card)
       return reply.code(result === "registered" ? 201 : 200).send()
+    }
+  )
+
+  const base64 = { type: "string", pattern: "^[A-Za-z0-9+/]*={0,2}$" }
+  app.post<{ Body: { keyCopies?: string[]; blocks?: string[] } }>(
+    "/v1/batches",
+    {
+      config: { device: true },
+      bodyLimit: 4 * 1024 * 1024,
+      // Counted before the body is read, so refused bodies count too.
+      onRequest: async ({ device }) => countUpload(pool, device.id),
+      schema: {
+        body: {
+          type: "object",
+          additionalProperties: { not: {} },
+          properties: {
+            keyCopies: { type: "array", maxItems: 200, items: { ...base64, maxLength: 4096 } },
+            blocks: { type: "array", maxItems: 100, items: base64 }
+          }
+        }
+      }
+    },
+    async ({ device, body }) => {
+      const decode = (items: string[] = []) => items.map((item) => Buffer.from(item, "base64"))
+      return storeBatch(pool, device, decode(body.keyCopies), decode(body.blocks), userLimit)
     }
   )
 
