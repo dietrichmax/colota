@@ -22,6 +22,7 @@ import {
 } from "./accounts.ts"
 import { createPairing, type Device, findDevice, listDevices, pair } from "./devices.ts"
 import { type Failure, failure } from "./errors.ts"
+import { readCard, registerAccount } from "./keys.ts"
 import { acceptInvite, cancelInvite, createInvite, isOpenInvite, listInvites } from "./invites.ts"
 import {
   countAccountAttempt,
@@ -346,6 +347,29 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN }: Settin
       const device = await pair(pool, body.code, body.name)
       if (!device) throw failure(404, "This code doesn't exist or has expired")
       return reply.code(201).send(device)
+    }
+  )
+
+  app.post<{ Body: { card: string } }>(
+    "/v1/account",
+    {
+      config: { device: true },
+      schema: {
+        body: {
+          type: "object",
+          required: ["card"],
+          // Refuses unknown fields instead of dropping them, so a newer app can't lose data silently.
+          additionalProperties: { not: {} },
+          properties: { card: { type: "string", maxLength: 4096, pattern: "^[A-Za-z0-9+/]*={0,2}$" } }
+        }
+      }
+    },
+    async ({ device, body }, reply) => {
+      const bytes = Buffer.from(body.card, "base64")
+      const card = readCard(bytes)
+      if (!card) throw failure(400, "This card is not valid")
+      const result = await registerAccount(pool, device, bytes, card)
+      return reply.code(result === "registered" ? 201 : 200).send()
     }
   )
 
