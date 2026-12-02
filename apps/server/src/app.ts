@@ -20,7 +20,7 @@ import {
   setUp,
   type User
 } from "./accounts.ts"
-import { storeBatch } from "./blocks.ts"
+import { deleteDays, storeBatch } from "./blocks.ts"
 import { createPairing, type Device, findDevice, listDevices, pair, removeDevice } from "./devices.ts"
 import { type Failure, failure } from "./errors.ts"
 import { allowReading, readAccount, readDays } from "./history.ts"
@@ -433,6 +433,23 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_U
       const decode = (items: string[] = []) => items.map((item) => Buffer.from(item, "base64"))
       return storeBatch(pool, device, decode(body.keyCopies), decode(body.blocks), userLimit)
     }
+  )
+
+  app.post<{ Body: { request: string } }>(
+    "/v1/deletions",
+    {
+      config: { device: true },
+      onRequest: countUploads,
+      schema: {
+        body: {
+          type: "object",
+          required: ["request"],
+          additionalProperties: { not: {} },
+          properties: { request: { ...base64, maxLength: 1024 } }
+        }
+      }
+    },
+    ({ device, body }) => deleteDays(pool, device, Buffer.from(body.request, "base64"))
   )
 
   app.post<{ Body: { card: string; adoptions: string[] } }>(
