@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"
 import { test, type TestContext } from "node:test"
 import { buildApp } from "../src/app.ts"
 import { inScope, migrate } from "../src/database.ts"
-import { countAccountAttempt } from "../src/limits.ts"
+import { countAccountAttempt, countRead } from "../src/limits.ts"
 import { createDatabase } from "./database.ts"
 
 const anna = { name: "Anna", email: "anna@example.com", password: "correct horse battery" }
@@ -305,4 +305,14 @@ test("wrong passwords for removing a phone count like wrong logins", async (t) =
   for (let i = 0; i < 10; i++) assert.equal((await remove(annaSession, id, `guess ${i}`)).statusCode, 403)
 
   assert.equal((await remove(annaSession, id)).statusCode, 429)
+})
+
+test("a device asking who it is counts against its read limit, so a token alone can't call the server without limit", async (t) => {
+  const { pool, code, pair, device } = await start(t)
+  const { id, token } = (await pair((await code()).code)).json()
+  await assert.rejects(async () => {
+    for (;;) await countRead(pool, id)
+  })
+
+  assert.equal((await device(`Bearer ${token}`)).statusCode, 429)
 })
