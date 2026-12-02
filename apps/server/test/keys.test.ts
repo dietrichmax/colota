@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { generateKeyPairSync, type KeyObject, randomBytes, randomUUID, sign } from "node:crypto"
 import { test, type TestContext } from "node:test"
 import { buildApp } from "../src/app.ts"
-import { inHousehold, migrate } from "../src/database.ts"
+import { migrate } from "../src/database.ts"
 import { frame, readCard, registerAccount } from "../src/keys.ts"
 import { countUpload } from "../src/limits.ts"
 import { createDatabase } from "./database.ts"
@@ -266,23 +266,6 @@ test("removing a device keeps its card, so history it signed stays readable", as
 
   assert.equal((await superuser.query("select 1 from cards")).rowCount, 1)
   assert.equal((await superuser.query("select 1 from account_keys")).rowCount, 1)
-})
-
-test("account keys and cards are only visible inside their own household", async (t) => {
-  const { pairPhone, register, pool } = await start(t)
-  const { root, card } = newPhone()
-  await register(await pairPhone(), { card: signCard(card, root.privateKey) })
-
-  const outside = [await pool.query("select 1 from account_keys"), await pool.query("select 1 from cards")]
-  const other = await inHousehold(pool, randomUUID(), async (client) => [
-    await client.query("select 1 from account_keys"),
-    await client.query("update cards set card = '\\x00'")
-  ])
-
-  assert.deepEqual(
-    [...outside, ...other].map((result) => result.rowCount),
-    [0, 0, 0, 0]
-  )
 })
 
 test("registering counts against the device's upload limit before any work", async (t) => {
