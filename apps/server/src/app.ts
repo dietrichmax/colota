@@ -25,6 +25,7 @@ import { createPairing, type Device, findDevice, listDevices, pair, removeDevice
 import { type Failure, failure } from "./errors.ts"
 import { allowReading, readAccount, readDays } from "./history.ts"
 import { readCard, registerAccount } from "./keys.ts"
+import { switchPhone } from "./switch.ts"
 import { acceptInvite, cancelInvite, createInvite, isOpenInvite, listInvites } from "./invites.ts"
 import {
   countAccountAttempt,
@@ -401,20 +402,22 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_U
     async ({ device, body }, reply) => {
       const bytes = Buffer.from(body.card, "base64")
       const card = readCard(bytes)
-      if (!card) throw failure(400, "This card is not valid")
+      // Later generations come with a phone switch.
+      if (!card || card.generation !== 1) throw failure(400, "This card is not valid")
       const result = await registerAccount(pool, device, bytes, card)
       return reply.code(result === "registered" ? 201 : 200).send()
     }
   )
 
   const base64 = { type: "string", pattern: "^[A-Za-z0-9+/]*={0,2}$" }
+  // Counted before the body is read, so refused bodies count too.
+  const countUploads = async ({ device }: FastifyRequest) => countUpload(pool, device.id)
   app.post<{ Body: { keyCopies?: string[]; blocks?: string[] } }>(
     "/v1/batches",
     {
       config: { device: true },
       bodyLimit: 4 * 1024 * 1024,
-      // Counted before the body is read, so refused bodies count too.
-      onRequest: async ({ device }) => countUpload(pool, device.id),
+      onRequest: countUploads,
       schema: {
         body: {
           type: "object",
@@ -429,6 +432,31 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_U
     async ({ device, body }) => {
       const decode = (items: string[] = []) => items.map((item) => Buffer.from(item, "base64"))
       return storeBatch(pool, device, decode(body.keyCopies), decode(body.blocks), userLimit)
+    }
+  )
+
+  app.post<{ Body: { card: string; adoptions: string[] } }>(
+    "/v1/account/switch",
+    {
+      config: { device: true },
+      bodyLimit: 4 * 1024 * 1024,
+      onRequest: countUploads,
+      schema: {
+        body: {
+          type: "object",
+          required: ["card", "adoptions"],
+          additionalProperties: { not: {} },
+          properties: { card: { ...base64, maxLength: 4096 }, adoptions: { type: "array", items: base64 } }
+        }
+      }
+    },
+    async ({ device, body }, reply) => {
+      const bytes = Buffer.from(body.card, "base64")
+      const card = readCard(bytes)
+      if (!card) throw failure(400, "This card is not valid")
+      const adoptions = body.adoptions.map((adoption) => Buffer.from(adoption, "base64"))
+      const result = await switchPhone(pool, device, bytes, card, adoptions)
+      return reply.code(result === "switched" ? 201 : 200).send()
     }
   )
 

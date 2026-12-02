@@ -42,18 +42,22 @@ async function readerOf(client: PoolClient, device: Device): Promise<Reader> {
   if (!row) throw failure(404, "This account has no keys yet")
   if (!(row.recording || row.recovery)) throw failure(403, "This device may not read the history")
   const card = storedCard(row.card)
-  const reader = Buffer.from(row.recording ? card.kem : card.recovery, "base64")
+  // A grant wins, so a phone that crashed right after its switch still gets the recovery copies.
+  const reader = Buffer.from(row.recovery ? card.recovery : card.kem, "base64")
   return { accountId: row.account_id, generation: row.generation, reader }
 }
 
 type ReadRequest = { v: 1; account: string; device: string; until: number }
 const READ_ORDER = ["v", "account", "device", "until"] as const
 
-/** A new phone proves it holds the recovery key, and may then read for at most an hour to prepare a switch. */
+/**
+ * A phone proves it holds the recovery key, and may then read the recovery copies for at most an hour: a new phone to
+ * prepare a switch, the recording phone to get its day keys back after a crash.
+ */
 export function allowReading(pool: Pool, device: Device, bytes: Buffer): Promise<void> {
   return inHousehold(pool, device.householdId, async (client) => {
-    const { rows } = await client.query<{ account_id: Buffer; card: Buffer }>(
-      `select a.account_id, c.card from account_keys a
+    const { rows } = await client.query<{ account_id: Buffer; card: Buffer; device_identity: Buffer }>(
+      `select a.account_id, c.card, c.device_identity from account_keys a
        join cards c on c.user_id = a.user_id and c.generation = a.generation
        where a.user_id = $1`,
       [device.userId]
@@ -72,10 +76,10 @@ export function allowReading(pool: Pool, device: Device, bytes: Buffer): Promise
       request.until > now &&
       request.until <= now + MAX_READ_SECONDS
     if (!valid) throw failure(400, "This request is not valid")
-    // Only a newly paired phone: an old recording phone that kept the root key must not read again after a switch.
+    // Not an old recording phone that kept the root key: it must not read again after a switch.
     const { rowCount } = await client.query(
-      "update devices set read_until = to_timestamp($2) where id = $1 and identity is null",
-      [device.id, request.until]
+      "update devices set read_until = to_timestamp($2) where id = $1 and (identity is null or identity = $3)",
+      [device.id, request.until, rows[0].device_identity]
     )
     if (!rowCount) throw failure(403, "This device can't ask to read")
   })
@@ -114,7 +118,7 @@ type Stored = {
   key: string
   block?: string
 }
-type Day = { day: number; inventory: Stored[]; keyCopies: string[] }
+type Day = { day: number; inventory: Stored[]; adoption: string | null; keyCopies: string[] }
 
 /**
  * Whole UTC days from one snapshot, so a combine during the read can't make points disappear. A page stops before the
@@ -136,6 +140,8 @@ export function readDays(
          from blocks where user_id = $1 and day between $3 and $4
          union all
          select day, $5 from key_copies where user_id = $1 and reader = $2 and day between $3 and $4
+         union all
+         select day, octet_length(adoption) from adoptions where user_id = $1 and day between $3 and $4
        ) as items group by day order by day`,
       [user, reader, from, to, ENTRY_BYTES, withBlocks]
     )
@@ -171,9 +177,14 @@ export function readDays(
       [user, reader, from, last]
     )
 
+    const { rows: adoptions } = await client.query<{ day: number; adoption: Buffer }>(
+      "select day, adoption from adoptions where user_id = $1 and day between $2 and $3",
+      [user, from, last]
+    )
+
     const byDay = new Map<number, Day>()
     const dayOf = (day: number) => {
-      if (!byDay.has(day)) byDay.set(day, { day, inventory: [], keyCopies: [] })
+      if (!byDay.has(day)) byDay.set(day, { day, inventory: [], adoption: null, keyCopies: [] })
       return byDay.get(day)!
     }
     for (const row of stored) {
@@ -188,6 +199,7 @@ export function readDays(
       })
     }
     for (const row of copies) dayOf(row.day).keyCopies.push(row.copy.toString("base64"))
+    for (const row of adoptions) dayOf(row.day).adoption = row.adoption.toString("base64")
     return { days: [...byDay.values()].sort((a, b) => a.day - b.day), next }
   })
 }

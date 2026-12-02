@@ -5,7 +5,20 @@ import type { Pool } from "pg"
 import { buildApp } from "../src/app.ts"
 import { inHousehold } from "../src/database.ts"
 import { countUpload } from "../src/limits.ts"
-import { anna, hashOf, KEY, keyPair, makeBlock, makeCopy, newPhone, SERIES, signed, start, TODAY } from "./phone.ts"
+import {
+  anna,
+  hashOf,
+  KEY,
+  keyPair,
+  makeBlock,
+  makeCopy,
+  newPhone,
+  SERIES,
+  signed,
+  start,
+  TODAY,
+  waitingFor
+} from "./phone.ts"
 
 test("a block is stored once both readers hold a copy of its key, and sending it again is safe", async (t) => {
   const { phone, send, results, copies, superuser } = await start(t)
@@ -397,32 +410,22 @@ test("blocks stay when their device is removed, and only their household sees th
   await superuser.query("delete from devices")
   await superuser.query(
     `insert into replaced_hashes (user_id, household_id, hash, day) select user_id, household_id, '\\x01', day from blocks;
-     insert into deletions select user_id, household_id, day - 1, now() from blocks`
+     insert into deletions select user_id, household_id, day - 1, now() from blocks;
+     insert into adoptions select user_id, household_id, day, '\\x00' from blocks`
   )
   const outside = await Promise.all(
-    ["blocks", "key_copies", "replaced_hashes", "deletions"].map((table) => pool.query(`select 1 from ${table}`))
+    ["blocks", "key_copies", "replaced_hashes", "deletions", "adoptions"].map((table) =>
+      pool.query(`select 1 from ${table}`)
+    )
   )
   const other = await inHousehold(pool, randomUUID(), (client) => client.query("update blocks set block = '\\x00'"))
 
   assert.equal((await superuser.query("select 1 from blocks")).rowCount, 1)
   assert.deepEqual(
     [...outside, other].map((result) => result.rowCount),
-    [0, 0, 0, 0, 0]
+    [0, 0, 0, 0, 0, 0]
   )
 })
-
-/** Waits until a query matching `pattern` waits for a lock, so a test can line requests up in a known order. */
-async function waitingFor(superuser: Pool, pattern: string) {
-  for (let i = 0; i < 250; i++) {
-    const { rowCount } = await superuser.query(
-      "select 1 from pg_stat_activity where wait_event_type = 'Lock' and query like $1",
-      [pattern]
-    )
-    if (rowCount) return
-    await new Promise((resolve) => setTimeout(resolve, 20))
-  }
-  throw new Error(`Nothing waits for a lock on ${pattern}`)
-}
 
 test("removing the recording phone keeps its history and stops its uploads", async (t) => {
   const { phone, send, results, copies, upload, remove, superuser } = await start(t)

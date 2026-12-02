@@ -88,7 +88,9 @@ export function readCard(bytes: Buffer): Card | undefined {
     card.v === 1 &&
     isKey(card.account, 16) &&
     isKey(card.device, 16) &&
-    card.generation === 1 &&
+    Number.isInteger(card.generation) &&
+    card.generation >= 1 &&
+    card.generation <= 2 ** 31 - 1 &&
     ["root", "recovery", "kem", "sign"].every((field) => isKey(card[field as keyof Card], 32)) &&
     // With two equal keys, the phone could never hand over two distinct key copies.
     new Set([card.root, card.recovery, card.kem, card.sign]).size === 4 &&

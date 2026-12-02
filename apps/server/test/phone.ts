@@ -2,6 +2,7 @@
 import assert from "node:assert/strict"
 import { createHash, generateKeyPairSync, type KeyObject, randomBytes, sign } from "node:crypto"
 import type { TestContext } from "node:test"
+import type { Pool } from "pg"
 import { buildApp } from "../src/app.ts"
 import { migrate } from "../src/database.ts"
 import { frame } from "../src/keys.ts"
@@ -40,6 +41,34 @@ export function newPhone(kem = keyPair("x25519").raw) {
 }
 export type Phone = ReturnType<typeof newPhone>
 
+/** The phone that takes over with the recovery key: the next generation, with the same account, root and recovery. */
+export function nextPhone(phone: Phone, changes: Partial<Phone["card"]> = {}): Phone {
+  const signer = keyPair("ed25519")
+  const card = {
+    ...phone.card,
+    device: randomBytes(16).toString("base64"),
+    generation: phone.card.generation + 1,
+    kem: keyPair("x25519").raw,
+    sign: signer.raw,
+    ...changes
+  }
+  const cardBytes = signed("colota/phone/v1", [Buffer.from(JSON.stringify(card))], phone.rootKey)
+  return { card, cardBytes, signKey: signer.privateKey, rootKey: phone.rootKey }
+}
+
+/** What the new phone signs for one day: the hashes of the blocks it found, sorted. */
+export function makeAdoption(phone: Phone, day: number, blocks: string[], key = phone.signKey): Buffer {
+  const adoption = {
+    v: 1,
+    account: phone.card.account,
+    device: phone.card.device,
+    generation: phone.card.generation,
+    day,
+    blocks
+  }
+  return signed("colota/adoption/v1", [Buffer.from(JSON.stringify(adoption))], key)
+}
+
 type BlockFields = {
   series?: string
   day?: number
@@ -58,7 +87,7 @@ export function makeBlock(phone: Phone, fields: BlockFields = {}, key = phone.si
     v: 1,
     account: phone.card.account,
     device: phone.card.device,
-    generation: 1,
+    generation: phone.card.generation,
     series: fields.series ?? SERIES,
     day: fields.day ?? TODAY,
     first: fields.first ?? 1,
@@ -80,7 +109,7 @@ export function makeCopy(phone: Phone, reader: string, fields: { key?: string; d
     v: 1,
     account: phone.card.account,
     device: phone.card.device,
-    generation: 1,
+    generation: phone.card.generation,
     key: fields.key ?? KEY,
     day: fields.day ?? TODAY,
     reader
@@ -155,4 +184,21 @@ export async function start(t: TestContext, options?: Parameters<typeof buildApp
     })
   }
   return { ...db, app, phone, token, session, pairPhone, upload, send, results, copies, remove }
+}
+
+/**
+ * Waits until `count` queries matching `pattern` wait for a lock in this test's database, so a test can line requests
+ * up in a known order.
+ */
+export async function waitingFor(superuser: Pool, pattern: string, count = 1) {
+  for (let i = 0; i < 250; i++) {
+    const { rowCount } = await superuser.query(
+      `select 1 from pg_stat_activity
+       where wait_event_type = 'Lock' and datname = current_database() and query like $1`,
+      [pattern]
+    )
+    if (rowCount! >= count) return
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+  throw new Error(`Nothing waits for a lock on ${pattern}`)
 }
