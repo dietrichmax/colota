@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { createHash, randomUUID } from "node:crypto"
 import { test, type TestContext } from "node:test"
 import { format } from "node:util"
+import type { Pool } from "pg"
 import { buildApp } from "../src/app.ts"
 import { inHousehold, inScope, migrate } from "../src/database.ts"
 import { createDatabase } from "./database.ts"
@@ -21,8 +22,30 @@ async function start(t: TestContext) {
   return { ...db, app, post, me }
 }
 
-const sessionOf = (res: { cookies: { name: string; value: string }[] }) =>
-  res.cookies.find((cookie) => cookie.name === "__Host-session")?.value
+type Response = { cookies: { name: string; value: string }[] }
+const cookieOf = (res: Response, name: string) => res.cookies.find((cookie) => cookie.name === name)?.value
+const sessionOf = (res: Response) => cookieOf(res, "__Host-session")
+const browserOf = (res: Response) => res.cookies.find((cookie) => cookie.name.startsWith("__Host-browser-"))?.value
+const browserCookie = (email: string, token: string) =>
+  `__Host-browser-${createHash("sha256").update(email).digest("hex").slice(0, 16)}=${token}`
+
+/** Ben is in Anna's household, so row-level security doesn't keep them apart. */
+async function addBen(superuser: Pool) {
+  const ben = randomUUID()
+  const benBrowser = "bens-browser".padEnd(43, "-")
+  const { rows } = await superuser.query(
+    `insert into users select $1, household_id, 'Ben', 'ben@example.com', password_hash, 'user'
+     from users returning household_id`,
+    [ben]
+  )
+  const household = rows[0].household_id
+  await superuser.query("insert into browsers values (sha256($1::bytea), $2, $3, now() + interval '90 days')", [
+    benBrowser,
+    household,
+    ben
+  ])
+  return { ben, benBrowser, household }
+}
 
 test("GET /health tells a container check that the server is up without a login", async (t) => {
   const { app } = await start(t)
@@ -87,34 +110,38 @@ test("a wrong password and an unknown email look the same, also in the time they
       const { user, system } = process.cpuUsage(started)
       times.push((user + system) / 1000)
     }
-    return { status: res!.statusCode, body: res!.body, session: sessionOf(res!), fastest: Math.min(...times) }
+    return { status: res!.statusCode, body: res!.body, cookies: res!.cookies, fastest: Math.min(...times) }
   }
 
   const { fastest: wrongTime, ...wrong } = await attempt(anna.email)
   const { fastest: unknownTime, ...unknown } = await attempt("nobody@example.com")
 
   assert.equal(wrong.status, 401)
-  assert.equal(wrong.session, undefined)
+  assert.deepEqual(wrong.cookies, [])
   assert.deepEqual(unknown, wrong)
   assert.ok(unknownTime > wrongTime / 2, `${unknownTime} ms of CPU time against ${wrongTime} ms`)
 })
 
-test("scripts and plain HTTP can't read the session cookie, and the database only holds hashes", async (t) => {
+test("scripts and plain HTTP can't read the cookies, and the database only holds hashes", async (t) => {
   const { post, superuser } = await start(t)
 
   const res = await post("/api/setup", anna)
 
   const session = sessionOf(res)!
-  assert.equal(
-    res.headers["set-cookie"],
-    `__Host-session=${session}; Max-Age=2592000; Path=/; HttpOnly; Secure; SameSite=Lax`
-  )
-  assert.ok(session.length >= 43)
+  const browser = browserOf(res)!
+  assert.deepEqual(res.headers["set-cookie"], [
+    `__Host-session=${session}; Max-Age=2592000; Path=/; HttpOnly; Secure; SameSite=Lax`,
+    `${browserCookie(anna.email, browser)}; Max-Age=15552000; Path=/; HttpOnly; Secure; SameSite=Lax`
+  ])
+  assert.ok(session.length >= 43 && browser.length >= 43)
+  assert.notEqual(session, browser)
   const { rows } = await superuser.query(
-    "select password_hash, encode(token_hash, 'hex') as token_hash from users, sessions"
+    `select password_hash, encode(sessions.token_hash, 'hex') as session, encode(browsers.token_hash, 'hex') as browser
+     from users, sessions, browsers`
   )
   assert.equal(rows.length, 1)
-  assert.equal(rows[0].token_hash, createHash("sha256").update(session).digest("hex"))
+  assert.equal(rows[0].session, createHash("sha256").update(session).digest("hex"))
+  assert.equal(rows[0].browser, createHash("sha256").update(browser).digest("hex"))
   assert.match(rows[0].password_hash, /^\$argon2id\$v=19\$m=19456,t=2,p=1\$[\w+/]{22}\$[\w+/]{43}$/)
 })
 
@@ -146,7 +173,10 @@ test("a session in use is extended once a day, and one that has expired no longe
   const left = await superuser.query("select 1 from sessions")
 
   assert.equal(sessionOf(fresh), undefined)
-  assert.equal(sessionOf(older), session)
+  assert.equal(
+    older.headers["set-cookie"],
+    `__Host-session=${session}; Max-Age=2592000; Path=/; HttpOnly; Secure; SameSite=Lax`
+  )
   assert.equal(rows[0].extended, true)
   assert.equal(expired.statusCode, 401)
   // Only the new session, because the login deleted the expired one.
@@ -164,13 +194,121 @@ test("a session stops working when its user is deleted", async (t) => {
   assert.equal((await me(session)).statusCode, 401)
 })
 
-test("deleting a user also deletes their sessions", async (t) => {
+test("deleting a user also deletes their sessions and remembered browsers", async (t) => {
   const { post, superuser } = await start(t)
   await post("/api/setup", anna)
 
   await superuser.query("delete from users")
 
   assert.equal((await superuser.query("select 1 from sessions")).rowCount, 0)
+  assert.equal((await superuser.query("select 1 from browsers")).rowCount, 0)
+})
+
+test("a browser is remembered for 180 days after its last login, also after logging out", async (t) => {
+  const { app, post, superuser } = await start(t)
+  const first = await post("/api/setup", anna)
+  const browser = browserOf(first)!
+  const login = async () => browserOf(await post("/api/login", anna, { cookie: browserCookie(anna.email, browser) }))
+  const days = async () =>
+    (
+      await superuser.query(
+        "select round(extract(epoch from expires_at - now()) / 86400)::int as days from browsers order by 1"
+      )
+    ).rows
+  await addBen(superuser)
+
+  await superuser.query("update browsers set expires_at = now() + interval '1 day'")
+  const headers = { cookie: `__Host-session=${sessionOf(first)}; ${browserCookie(anna.email, browser)}` }
+  assert.equal((await app.inject({ method: "POST", url: "/api/logout", headers })).statusCode, 204)
+  assert.equal(await login(), browser)
+  // Only this browser, not Ben's.
+  assert.deepEqual(await days(), [{ days: 1 }, { days: 180 }])
+
+  await superuser.query("update browsers set expires_at = now()")
+  assert.notEqual(await login(), browser)
+})
+
+test("the browser cookie doesn't log anyone in", async (t) => {
+  const { app, post, me } = await start(t)
+  const browser = browserOf(await post("/api/setup", anna))!
+
+  const headers = { cookie: browserCookie(anna.email, browser) }
+  assert.equal((await app.inject({ url: "/api/me", headers })).statusCode, 401)
+  assert.equal((await me(browser)).statusCode, 401)
+  const wrong = { email: anna.email, password: "wrong password" }
+  const res = await post("/api/login", wrong, { cookie: browserCookie(anna.email, browser) })
+  assert.equal(res.statusCode, 401)
+  assert.deepEqual(res.cookies, [])
+})
+
+test("the server makes the browser token itself, and never takes one from another account", async (t) => {
+  const { post, superuser } = await start(t)
+  await post("/api/setup", anna)
+  const { ben, benBrowser } = await addBen(superuser)
+
+  for (const token of ["made-up", "", benBrowser]) {
+    const res = await post("/api/login", anna, { cookie: browserCookie(anna.email, token) })
+    assert.equal(res.statusCode, 204)
+    assert.ok(browserOf(res)!.length >= 43)
+    assert.notEqual(browserOf(res), token)
+  }
+
+  const { rows } = await superuser.query("select encode(token_hash, 'hex') as hash from browsers where user_id = $1", [
+    ben
+  ])
+  assert.deepEqual(rows, [{ hash: createHash("sha256").update(benBrowser).digest("hex") }])
+})
+
+test("people who take turns in one browser both stay remembered, and don't push out their other devices", async (t) => {
+  const { post, superuser } = await start(t)
+  await post("/api/setup", anna)
+  await addBen(superuser)
+  const jar = new Map<string, string>()
+  const login = async (email: string) => {
+    const cookie = [...jar].map(([name, value]) => `${name}=${value}`).join("; ")
+    const res = await post("/api/login", { ...anna, name: undefined, email }, { cookie })
+    assert.equal(res.statusCode, 204)
+    for (const { name, value } of res.cookies) jar.set(name, value)
+  }
+
+  for (let i = 0; i < 3; i++) {
+    await login(anna.email)
+    await login("ben@example.com")
+  }
+
+  // For each of them, this browser and the one from before.
+  const { rows } = await superuser.query("select count(*)::int from browsers group by user_id")
+  assert.deepEqual(rows, [{ count: 2 }, { count: 2 }])
+})
+
+test("each user has at most 20 remembered browsers, and the one that logged in longest ago goes first", async (t) => {
+  const { post, superuser } = await start(t)
+  await post("/api/setup", anna)
+  const { ben, household } = await addBen(superuser)
+  await superuser.query("delete from browsers")
+  const addBrowsers = (user: string) =>
+    superuser.query(
+      `insert into browsers select sha256(($1 || i)::bytea), $2, $1::uuid, now() + make_interval(days => i)
+       from generate_series(1, 20) i`,
+      [user, household]
+    )
+  const { rows } = await superuser.query("select id from users where email = $1", [anna.email])
+  await addBrowsers(rows[0].id)
+  await addBrowsers(ben)
+
+  assert.equal((await post("/api/login", anna)).statusCode, 204)
+
+  const left = async (user: string) =>
+    (
+      await superuser.query(
+        `select round(extract(epoch from expires_at - now()) / 86400)::int as days
+         from browsers where user_id = $1 order by 1`,
+        [user]
+      )
+    ).rows.map((row) => row.days)
+  const days = (from: number) => Array.from({ length: 21 - from }, (_, i) => from + i)
+  assert.deepEqual(await left(rows[0].id), [...days(2), 180])
+  assert.deepEqual(await left(ben), days(1))
 })
 
 test("the session is found among other cookies, and similar names don't count", async (t) => {
@@ -242,7 +380,7 @@ test("the user's own browser can send changes, and links from other sites still 
   assert.equal(logout.statusCode, 204)
 })
 
-test("a login or session check only opens its own row, and can't change it", async (t) => {
+test("a login, session or browser check only opens its own row, and can't change it", async (t) => {
   const { post, pool } = await start(t)
   await post("/api/setup", anna)
   const household = randomUUID()
@@ -256,6 +394,7 @@ test("a login or session check only opens its own row, and can't change it", asy
       household,
       ben
     ])
+    await client.query("insert into browsers select * from sessions")
   })
 
   const login = await inScope(pool, "login_email", "ben@example.com", async (client) => ({
@@ -268,17 +407,29 @@ test("a login or session check only opens its own row, and can't change it", asy
     sessions: (await client.query("select user_id from sessions")).rows,
     deleted: (await client.query("delete from sessions")).rowCount
   }))
-  const outside = [await pool.query("select 1 from users"), await pool.query("select 1 from sessions")]
+  const browser = await inScope(pool, "browser_hash", hash, async (client) => ({
+    users: (await client.query("select 1 from users")).rowCount,
+    sessions: (await client.query("select 1 from sessions")).rowCount,
+    browsers: (await client.query("select user_id from browsers")).rows,
+    changed: (await client.query("update browsers set expires_at = now()")).rowCount,
+    deleted: (await client.query("delete from browsers")).rowCount
+  }))
+  const outside = [
+    await pool.query("select 1 from users"),
+    await pool.query("select 1 from sessions"),
+    await pool.query("select 1 from browsers")
+  ]
 
   assert.deepEqual(login, { users: [{ email: "ben@example.com" }], sessions: 0, changed: 0 })
   assert.deepEqual(session, { users: 0, sessions: [{ user_id: ben }], deleted: 0 })
+  assert.deepEqual(browser, { users: 0, sessions: 0, browsers: [{ user_id: ben }], changed: 0, deleted: 0 })
   assert.deepEqual(
     outside.map((result) => result.rowCount),
-    [0, 0]
+    [0, 0, 0]
   )
 })
 
-test("an email belongs to one account, and a session to its user's household", async (t) => {
+test("an email belongs to one account, and a session or browser to its user's household", async (t) => {
   const { post, superuser } = await start(t)
   await post("/api/setup", anna)
   const household = randomUUID()
@@ -288,10 +439,12 @@ test("an email belongs to one account, and a session to its user's household", a
 
   await assert.rejects(addUser(anna.email), /users_email_key/)
   await assert.rejects(addUser("Anna@example.com"), /users_email_check/)
-  await assert.rejects(
-    superuser.query("insert into sessions select '\\x00', $1, id, now() from users", [household]),
-    /foreign key/
-  )
+  for (const table of ["sessions", "browsers"]) {
+    await assert.rejects(
+      superuser.query(`insert into ${table} select '\\x00', $1, id, now() from users`, [household]),
+      /foreign key/
+    )
+  }
 })
 
 test("setup accepts 12 to 256 characters as a password and any name without control characters", async (t) => {

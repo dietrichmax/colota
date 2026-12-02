@@ -9,13 +9,19 @@ import { inHousehold, inScope, setScope } from "./database.ts"
 import { hashPassword, verifyPassword } from "./passwords.ts"
 
 export const SESSION_DAYS = 30
+export const BROWSER_DAYS = 180
+const BROWSERS_PER_USER = 20
 
 export type User = { id: string; householdId: string; name: string; email: string; role: "admin" | "user" }
 
+/** Tokens for two cookies. `browser` only gives this browser its own login limit. */
+export type Login = { session: string; browser: string }
+
+const createToken = () => randomBytes(32).toString("base64url")
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex")
 
 async function createSession(client: PoolClient, householdId: string, userId: string): Promise<string> {
-  const token = randomBytes(32).toString("base64url")
+  const token = createToken()
   await client.query("delete from sessions where expires_at <= now()")
   await client.query(
     `insert into sessions (token_hash, household_id, user_id, expires_at)
@@ -25,7 +31,48 @@ async function createSession(client: PoolClient, householdId: string, userId: st
   return token
 }
 
-export async function setUp(pool: Pool, name: string, email: string, password: string): Promise<string | undefined> {
+async function rememberBrowser(
+  client: PoolClient,
+  householdId: string,
+  userId: string,
+  knownBrowser?: string
+): Promise<string> {
+  if (knownBrowser) {
+    await client.query(
+      "update browsers set expires_at = now() + make_interval(days => $2) where token_hash = decode($1, 'hex')",
+      [hashToken(knownBrowser), BROWSER_DAYS]
+    )
+    // Never a new token, even if this one was deleted just now: this login didn't count for the account.
+    return knownBrowser
+  }
+  const token = createToken()
+  await client.query(
+    `insert into browsers (token_hash, household_id, user_id, expires_at)
+     values (decode($1, 'hex'), $2, $3, now() + make_interval(days => $4))`,
+    [hashToken(token), householdId, userId, BROWSER_DAYS]
+  )
+  // Limits how many tokens work at once.
+  await client.query(
+    `delete from browsers where token_hash in (
+       select token_hash from browsers where user_id = $1 order by expires_at desc offset $2)`,
+    [userId, BROWSERS_PER_USER]
+  )
+  return token
+}
+
+async function createLogin(
+  client: PoolClient,
+  householdId: string,
+  userId: string,
+  knownBrowser?: string
+): Promise<Login> {
+  return {
+    session: await createSession(client, householdId, userId),
+    browser: await rememberBrowser(client, householdId, userId, knownBrowser)
+  }
+}
+
+export async function setUp(pool: Pool, name: string, email: string, password: string): Promise<Login | undefined> {
   const done = await pool.query("select 1 from setup")
   if (done.rowCount) return undefined
 
@@ -43,11 +90,16 @@ export async function setUp(pool: Pool, name: string, email: string, password: s
        values ($1, $2, $3, $4, $5, 'admin')`,
       [userId, householdId, name, email.toLowerCase(), passwordHash]
     )
-    return createSession(client, householdId, userId)
+    return createLogin(client, householdId, userId)
   })
 }
 
-export async function logIn(pool: Pool, email: string, password: string): Promise<string | undefined> {
+export async function logIn(
+  pool: Pool,
+  email: string,
+  password: string,
+  knownBrowser?: string
+): Promise<Login | undefined> {
   const address = email.toLowerCase()
   const user = await inScope(pool, "login_email", address, async (client) => {
     const { rows } = await client.query<{ id: string; household_id: string; password_hash: string }>(
@@ -58,7 +110,22 @@ export async function logIn(pool: Pool, email: string, password: string): Promis
   })
   const correct = await verifyPassword(password, user?.password_hash)
   if (!user || !correct) return undefined
-  return inHousehold(pool, user.household_id, (client) => createSession(client, user.household_id, user.id))
+  return inHousehold(pool, user.household_id, (client) => createLogin(client, user.household_id, user.id, knownBrowser))
+}
+
+/** Whether this browser has logged in to this account before. */
+export function isKnownBrowser(pool: Pool, token: string, email: string): Promise<boolean> {
+  const hash = hashToken(token)
+  const address = email.toLowerCase()
+  return inScope(pool, "browser_hash", hash, async (client) => {
+    await setScope(client, "login_email", address)
+    const { rowCount } = await client.query(
+      `select 1 from browsers join users on users.id = user_id
+       where token_hash = decode($1, 'hex') and email = $2 and expires_at > now()`,
+      [hash, address]
+    )
+    return rowCount === 1
+  })
 }
 
 export function findSession(pool: Pool, token: string): Promise<{ user: User; renewed: boolean } | undefined> {

@@ -8,9 +8,26 @@ import { STATUS_CODES } from "node:http"
 import { isIP } from "node:net"
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify"
 import type { Pool } from "pg"
-import { findSession, logIn, logOut, SESSION_DAYS, setUp, type User } from "./accounts.ts"
+import {
+  BROWSER_DAYS,
+  findSession,
+  isKnownBrowser,
+  logIn,
+  type Login,
+  logOut,
+  SESSION_DAYS,
+  setUp,
+  type User
+} from "./accounts.ts"
 import { type Failure, failure } from "./errors.ts"
-import { countAccountAttempt, countNetworkAttempt, giveBackNetworkAttempt, loginSucceeded } from "./limits.ts"
+import {
+  countAccountAttempt,
+  countBrowserAttempt,
+  countNetworkAttempt,
+  giveBackBrowserAttempt,
+  giveBackNetworkAttempt,
+  loginSucceeded
+} from "./limits.ts"
 import { createQueue } from "./queue.ts"
 
 declare module "fastify" {
@@ -33,12 +50,22 @@ const SETUP_TOKEN_MAX = 256
 const passwordQueue = createQueue(2, 20)
 
 // Don't trim: other apps on the domain can set "\xa0__Host-session", and trimming removes the \xa0.
-function readSessionCookie({ headers }: FastifyRequest): string | undefined {
-  return headers.cookie?.match(/(?:^|; ?)__Host-session=([^;]*)/)?.[1]
+function readCookie({ headers }: FastifyRequest, name: string): string | undefined {
+  return headers.cookie?.match(new RegExp(`(?:^|; ?)${name}=([^;]*)`))?.[1]
 }
 
-function setSessionCookie(reply: FastifyReply, token: string, maxAge = SESSION_DAYS * 24 * 60 * 60) {
-  reply.header("set-cookie", `${SESSION_COOKIE}=${token}; Max-Age=${maxAge}; Path=/; HttpOnly; Secure; SameSite=Lax`)
+function setCookie(reply: FastifyReply, name: string, value: string, days: number) {
+  const maxAge = days * 24 * 60 * 60
+  reply.header("set-cookie", `${name}=${value}; Max-Age=${maxAge}; Path=/; HttpOnly; Secure; SameSite=Lax`)
+}
+
+// One for each account, so people who share a browser don't replace each other's cookie.
+const browserCookie = (email: string) =>
+  `__Host-browser-${createHash("sha256").update(email.toLowerCase()).digest("hex").slice(0, 16)}`
+
+function setLoginCookies(reply: FastifyReply, email: string, { session, browser }: Login) {
+  setCookie(reply, SESSION_COOKIE, session, SESSION_DAYS)
+  setCookie(reply, browserCookie(email), browser, BROWSER_DAYS)
 }
 
 // SameSite cookies don't stop other apps on the same domain.
@@ -104,15 +131,15 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN }: Settin
     if (isFromOtherSite(request)) throw failure(403, "Requests from other sites are not allowed")
     if (request.routeOptions.config?.public) return
 
-    const token = readSessionCookie(request)
+    const token = readCookie(request, SESSION_COOKIE)
     const session = token ? await findSession(pool, token) : undefined
     if (!token || !session) throw failure(401, "Not logged in")
     request.user = session.user
-    if (session.renewed) setSessionCookie(reply, token)
+    if (session.renewed) setCookie(reply, SESSION_COOKIE, token, SESSION_DAYS)
   })
 
-  /** Counting the network comes before this, so a blocked one can't fill the queue. */
-  async function inPasswordQueue<T>(ip: string, task: () => Promise<T>): Promise<T> {
+  /** `giveBack` runs if the queue is full, because then nothing was checked. */
+  async function inPasswordQueue<T>(task: () => Promise<T>, giveBack: () => Promise<void>): Promise<T> {
     let started = false
     try {
       return await passwordQueue(() => {
@@ -120,8 +147,7 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN }: Settin
         return task()
       })
     } catch (error) {
-      // Nothing was checked if the queue was full.
-      if (!started) await giveBackNetworkAttempt(pool, ip)
+      if (!started) await giveBack()
       throw error
     }
   }
@@ -150,9 +176,12 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN }: Settin
       await countNetworkAttempt(pool, ip)
       if (COLOTA_SETUP_TOKEN && !sameSecret(body.token ?? "", COLOTA_SETUP_TOKEN))
         throw failure(403, "Wrong setup token")
-      const token = await inPasswordQueue(ip, () => setUp(pool, body.name, body.email, body.password))
-      if (!token) throw failure(409, "This server is already set up")
-      setSessionCookie(reply, token)
+      const login = await inPasswordQueue(
+        () => setUp(pool, body.name, body.email, body.password),
+        () => giveBackNetworkAttempt(pool, ip)
+      )
+      if (!login) throw failure(409, "This server is already set up")
+      setLoginCookies(reply, body.email, login)
       return reply.code(204).send()
     }
   )
@@ -170,23 +199,32 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN }: Settin
         }
       }
     },
-    async ({ body, ip }, reply) => {
-      await countNetworkAttempt(pool, ip)
-      const token = await inPasswordQueue(ip, async () => {
-        // Inside the queue, so a login it refuses doesn't use up an attempt.
-        await countAccountAttempt(pool, body.email, ip)
-        return logIn(pool, body.email, body.password)
-      })
-      if (!token) throw failure(401, "Wrong email or password")
-      await loginSucceeded(pool, body.email, ip)
-      setSessionCookie(reply, token)
+    async (request, reply) => {
+      const { body, ip } = request
+      const browser = readCookie(request, browserCookie(body.email))
+      const known = browser !== undefined && (await isKnownBrowser(pool, browser, body.email))
+
+      // Comes before the queue, so a blocked browser or network can't fill it.
+      if (known) await countBrowserAttempt(pool, browser)
+      else await countNetworkAttempt(pool, ip)
+      const login = await inPasswordQueue(
+        async () => {
+          // Inside the queue, so a login it refuses doesn't use up an attempt.
+          if (!known) await countAccountAttempt(pool, body.email, ip)
+          return logIn(pool, body.email, body.password, known ? browser : undefined)
+        },
+        () => (known ? giveBackBrowserAttempt(pool, browser) : giveBackNetworkAttempt(pool, ip))
+      )
+      if (!login) throw failure(401, "Wrong email or password")
+      if (!known) await loginSucceeded(pool, body.email, ip)
+      setLoginCookies(reply, body.email, login)
       return reply.code(204).send()
     }
   )
 
   app.post("/api/logout", async (request, reply) => {
-    await logOut(pool, request.user, readSessionCookie(request)!)
-    setSessionCookie(reply, "", 0)
+    await logOut(pool, request.user, readCookie(request, SESSION_COOKIE)!)
+    setCookie(reply, SESSION_COOKIE, "", 0)
     return reply.code(204).send()
   })
 
