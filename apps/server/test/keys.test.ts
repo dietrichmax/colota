@@ -4,6 +4,7 @@ import { test, type TestContext } from "node:test"
 import { buildApp } from "../src/app.ts"
 import { inHousehold, migrate } from "../src/database.ts"
 import { frame, readCard, registerAccount } from "../src/keys.ts"
+import { countUpload } from "../src/limits.ts"
 import { createDatabase } from "./database.ts"
 
 const anna = { name: "Anna", email: "anna@example.com", password: "correct horse battery" }
@@ -282,4 +283,19 @@ test("account keys and cards are only visible inside their own household", async
     [...outside, ...other].map((result) => result.rowCount),
     [0, 0, 0, 0]
   )
+})
+
+test("registering counts against the device's upload limit before any work", async (t) => {
+  const { pool, superuser, pairPhone, register } = await start(t)
+  const token = await pairPhone()
+  const { root, card } = newPhone()
+  const { rows } = await superuser.query("select id from devices")
+  await assert.rejects(async () => {
+    for (;;) await countUpload(pool, rows[0].id)
+  })
+
+  assert.equal((await register(token, { card: signCard(card, root.privateKey) })).statusCode, 429)
+  // Also a body the schema would refuse: the count comes before it is read.
+  assert.equal((await register(token, { card: "x", extra: 1 })).statusCode, 429)
+  assert.equal((await superuser.query("select 1 from account_keys")).rowCount, 0)
 })

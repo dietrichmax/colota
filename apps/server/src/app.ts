@@ -385,10 +385,15 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_U
     }
   )
 
+  // Counted before the body is read, so refused bodies count too.
+  const countUploads = async ({ device }: FastifyRequest) => countUpload(pool, device.id)
+  const countReads = async ({ device }: FastifyRequest) => countRead(pool, device.id)
+
   app.post<{ Body: { card: string } }>(
     "/v1/account",
     {
       config: { device: true },
+      onRequest: countUploads,
       schema: {
         body: {
           type: "object",
@@ -410,8 +415,6 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_U
   )
 
   const base64 = { type: "string", pattern: "^[A-Za-z0-9+/]*={0,2}$" }
-  // Counted before the body is read, so refused bodies count too.
-  const countUploads = async ({ device }: FastifyRequest) => countUpload(pool, device.id)
   app.post<{ Body: { keyCopies?: string[]; blocks?: string[] } }>(
     "/v1/batches",
     {
@@ -460,9 +463,6 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_U
     }
   )
 
-  // Counted before any work, like uploads.
-  const countReads = async ({ device }: FastifyRequest) => countRead(pool, device.id)
-
   app.post<{ Body: { request: string } }>(
     "/v1/account/read",
     {
@@ -509,7 +509,10 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_U
     }
   )
 
-  app.get("/v1/device", { config: { device: true } }, async ({ device: { id, name } }) => ({ id, name }))
+  app.get("/v1/device", { config: { device: true }, onRequest: countReads }, async ({ device: { id, name } }) => ({
+    id,
+    name
+  }))
 
   app.get("/api/me", async ({ user: { name, email, role } }) => ({ name, email, role }))
 
