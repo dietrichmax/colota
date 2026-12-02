@@ -3,6 +3,7 @@ import { createHash } from "node:crypto"
 import { test, type TestContext } from "node:test"
 import { buildApp } from "../src/app.ts"
 import { inScope, migrate } from "../src/database.ts"
+import { countAccountAttempt } from "../src/limits.ts"
 import { createDatabase } from "./database.ts"
 
 const anna = { name: "Anna", email: "anna@example.com", password: "correct horse battery" }
@@ -19,14 +20,17 @@ async function start(t: TestContext) {
   const app = buildApp(db.pool)
   t.after(() => app.close())
 
-  const as = (session: string | undefined, method: "GET" | "POST", url: string) =>
-    app.inject({ method, url, cookies: session ? { "__Host-session": session } : undefined })
+  const as = (session: string | undefined, method: "GET" | "POST", url: string, payload?: object) =>
+    app.inject({ method, url, payload, cookies: session ? { "__Host-session": session } : undefined })
   const annaSession = sessionOf(await app.inject({ method: "POST", url: "/api/setup", payload: anna }))
   const { token } = (await as(annaSession, "POST", "/api/invites")).json()
   const benSession = sessionOf(
     await app.inject({ method: "POST", url: "/api/invites/accept", payload: { token, ...ben } })
   )
-  const code = async (session = annaSession) => (await as(session, "POST", "/api/pairings")).json()
+  const code = async (session = annaSession) => {
+    const password = session === benSession ? ben.password : anna.password
+    return (await as(session, "POST", "/api/pairings", { password })).json()
+  }
   const pair = (value: string, name = "Pixel 7") =>
     app.inject({ method: "POST", url: "/v1/pair", payload: { code: value, name } })
   const device = (authorization?: string) =>
@@ -193,6 +197,57 @@ test("wrong codes count for the network login limit", async (t) => {
 
   assert.equal((await pair(value, "203.0.113.5")).statusCode, 429)
   assert.equal((await pair(value, "203.0.113.6")).statusCode, 201)
+})
+
+test("creating a pairing code asks for the password again, so a stolen session can't add a phone", async (t) => {
+  const { as, annaSession, superuser } = await start(t)
+  const create = (payload?: object) => as(annaSession, "POST", "/api/pairings", payload)
+
+  assert.equal((await create({})).statusCode, 400)
+  assert.equal((await create({ password: ben.password })).statusCode, 403)
+  assert.equal((await superuser.query("select 1 from pairings")).rowCount, 0)
+  assert.equal((await create({ password: anna.password })).statusCode, 201)
+})
+
+test("wrong passwords for a pairing code count like wrong logins", async (t) => {
+  const { as, annaSession, app } = await start(t)
+
+  for (let i = 0; i < 10; i++) {
+    assert.equal((await as(annaSession, "POST", "/api/pairings", { password: `guess ${i}` })).statusCode, 403)
+  }
+  const blocked = await as(annaSession, "POST", "/api/pairings", { password: anna.password })
+  const login = await app.inject({ method: "POST", url: "/api/login", payload: anna })
+
+  assert.equal(blocked.statusCode, 429)
+  // The same pair of account and network, as for a login.
+  assert.equal(login.statusCode, 429)
+})
+
+test("confirming the right password again and again never locks the owner out", async (t) => {
+  const { as, annaSession, app } = await start(t)
+
+  for (let i = 0; i < 11; i++) {
+    assert.equal((await as(annaSession, "POST", "/api/pairings", { password: anna.password })).statusCode, 201)
+  }
+
+  assert.equal((await app.inject({ method: "POST", url: "/api/login", payload: anna })).statusCode, 204)
+})
+
+test("a remembered browser can still get a pairing code while others block the account", async (t) => {
+  const { app, pool } = await start(t)
+  const login = await app.inject({ method: "POST", url: "/api/login", payload: anna, remoteAddress: "192.0.2.50" })
+  const cookie = login.headers["set-cookie"] as string[]
+  const jar = cookie.map((line) => line.split(";")[0]).join("; ")
+  // The login above counted too, so fill the account from other networks until it is blocked.
+  await assert.rejects(async () => {
+    for (let host = 0; ; host++) await countAccountAttempt(pool, anna.email, `198.51.100.${host % 250}`)
+  })
+  const create = (headers: Record<string, string>) =>
+    app.inject({ method: "POST", url: "/api/pairings", payload: { password: anna.password }, headers })
+
+  assert.equal((await create({ cookie: jar })).statusCode, 201)
+  const session = jar.split("; ").find((pair) => pair.startsWith("__Host-session="))!
+  assert.equal((await create({ cookie: session })).statusCode, 429)
 })
 
 test("deleting a user also deletes their devices and open codes", async (t) => {
