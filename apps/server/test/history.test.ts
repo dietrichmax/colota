@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto"
 import { test } from "node:test"
 import type { PoolClient } from "pg"
 import { countRead, countUpload } from "../src/limits.ts"
-import { hashOf, keyPair, makeBlock, makeCopy, newPhone, type Phone, SERIES, signed, start, TODAY } from "./phone.ts"
+import { hashOf, keyPair, makeBlock, makeCopy, newPhone, readRequest, SERIES, start, TODAY } from "./phone.ts"
 
 type Server = Awaited<ReturnType<typeof start>>
 
@@ -18,12 +18,6 @@ async function fillDay(server: Server, day: number, blocks = 1, size = 64) {
   const sent = Array.from({ length: blocks }, (_, i) => makeBlock(server.phone, { day, key, first: i + 1, size }))
   for (const block of sent) assert.deepEqual(await server.results([block]), ["stored"])
   return { key, sent, own, recovery }
-}
-
-/** What a new phone holding the recovery key signs to read for a switch. */
-function readRequest(phone: Phone, device: string, changes: object = {}, key = phone.rootKey) {
-  const request = { v: 1, account: phone.card.account, device, until: Math.floor(Date.now() / 1000) + 600, ...changes }
-  return signed("colota/read/v1", [Buffer.from(JSON.stringify(request))], key).toString("base64")
 }
 
 async function newPhoneDevice(server: Server) {

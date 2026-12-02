@@ -2,6 +2,7 @@
 import assert from "node:assert/strict"
 import { createHash, generateKeyPairSync, type KeyObject, randomBytes, sign } from "node:crypto"
 import type { TestContext } from "node:test"
+import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
 import { buildApp } from "../src/app.ts"
 import { migrate } from "../src/database.ts"
@@ -22,7 +23,7 @@ export function signed(label: string, parts: Buffer[], key: KeyObject): Buffer {
 }
 
 /** A phone's keys and card, as setup on the phone makes them. */
-export function newPhone(kem = keyPair("x25519").raw) {
+export function newPhone(kem = keyPair("x25519").raw, recovery = keyPair("x25519").raw) {
   const root = keyPair("ed25519")
   const signer = keyPair("ed25519")
   const card = {
@@ -31,7 +32,7 @@ export function newPhone(kem = keyPair("x25519").raw) {
     device: randomBytes(16).toString("base64"),
     generation: 1,
     root: root.raw,
-    recovery: keyPair("x25519").raw,
+    recovery,
     kem,
     sign: signer.raw,
     signer: "root"
@@ -81,8 +82,7 @@ type BlockFields = {
   size?: number
 }
 
-/** A block as the phone seals it. The encrypted part is random bytes: the server never opens it. */
-export function makeBlock(phone: Phone, fields: BlockFields = {}, key = phone.signKey): Buffer {
+export function blockHeader(phone: Phone, fields: BlockFields = {}): Buffer {
   const header = {
     v: 1,
     account: phone.card.account,
@@ -97,14 +97,15 @@ export function makeBlock(phone: Phone, fields: BlockFields = {}, key = phone.si
     replaces: (fields.replaces ?? []).map((hash) => hash.toString("base64")),
     sealed: fields.sealed ?? Math.floor(Date.now() / 1000)
   }
-  return signed(
-    "colota/block/v1",
-    [Buffer.from(JSON.stringify(header)), randomBytes(12), randomBytes(fields.size ?? 64)],
-    key
-  )
+  return Buffer.from(JSON.stringify(header))
 }
 
-export function makeCopy(phone: Phone, reader: string, fields: { key?: string; day?: number } = {}): Buffer {
+/** A block as the phone seals it. The encrypted part is random bytes: the server never opens it. */
+export function makeBlock(phone: Phone, fields: BlockFields = {}, key = phone.signKey): Buffer {
+  return signed("colota/block/v1", [blockHeader(phone, fields), randomBytes(12), randomBytes(fields.size ?? 64)], key)
+}
+
+export function copyHeader(phone: Phone, reader: string, fields: { key?: string; day?: number } = {}): Buffer {
   const header = {
     v: 1,
     account: phone.card.account,
@@ -114,24 +115,46 @@ export function makeCopy(phone: Phone, reader: string, fields: { key?: string; d
     day: fields.day ?? TODAY,
     reader
   }
+  return Buffer.from(JSON.stringify(header))
+}
+
+export function makeCopy(phone: Phone, reader: string, fields: { key?: string; day?: number } = {}): Buffer {
   return signed(
     "colota/key-copy/v1",
-    [Buffer.from(JSON.stringify(header)), randomBytes(32), randomBytes(48)],
+    [copyHeader(phone, reader, fields), randomBytes(32), randomBytes(48)],
     phone.signKey
   )
+}
+
+/** What a new phone holding the recovery key signs to read for a switch. */
+export function readRequest(phone: Phone, device: string, changes: object = {}, key = phone.rootKey) {
+  const request = { v: 1, account: phone.card.account, device, until: Math.floor(Date.now() / 1000) + 600, ...changes }
+  return signed("colota/read/v1", [Buffer.from(JSON.stringify(request))], key).toString("base64")
+}
+
+/** What the recording phone signs to delete a range of UTC days. */
+export function deleteRequest(phone: Phone, from: number, to: number, changes: object = {}, key = phone.signKey) {
+  const until = Math.floor(Date.now() / 1000) + 600
+  const request = { v: 1, account: phone.card.account, device: phone.card.device, from, to, until }
+  return signed("colota/delete/v1", [Buffer.from(JSON.stringify({ ...request, ...changes }))], key).toString("base64")
 }
 
 export const SERIES = randomBytes(16).toString("base64")
 export const KEY = randomBytes(16).toString("base64")
 export const hashOf = (bytes: Buffer) => createHash("sha256").update(bytes).digest()
 
-/** Anna sets up the server, pairs her phone and registers its keys. */
-export async function start(t: TestContext, options?: Parameters<typeof buildApp>[1]) {
+/** Anna sets up the server, pairs her phone and registers its keys. `prepare` runs before the first request. */
+export async function start(
+  t: TestContext,
+  options?: Parameters<typeof buildApp>[1],
+  { phone = newPhone(), prepare }: { phone?: Phone; prepare?: (app: FastifyInstance) => void } = {}
+) {
   const db = await createDatabase()
   t.after(db.drop)
   await migrate(db.pool)
   const app = buildApp(db.pool, options)
   t.after(() => app.close())
+  prepare?.(app)
 
   const setup = await app.inject({ method: "POST", url: "/api/setup", payload: anna })
   const session = setup.cookies.find((cookie) => cookie.name === "__Host-session")!.value
@@ -147,7 +170,6 @@ export async function start(t: TestContext, options?: Parameters<typeof buildApp
     return (await app.inject({ method: "POST", url: "/v1/pair", payload: { code, name } })).json().token as string
   }
   const token = await pairPhone()
-  const phone = newPhone()
   await app.inject({
     method: "POST",
     url: "/v1/account",
