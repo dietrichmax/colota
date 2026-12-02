@@ -21,7 +21,7 @@ import {
   type User
 } from "./accounts.ts"
 import { storeBatch } from "./blocks.ts"
-import { createPairing, type Device, findDevice, listDevices, pair } from "./devices.ts"
+import { createPairing, type Device, findDevice, listDevices, pair, removeDevice } from "./devices.ts"
 import { type Failure, failure } from "./errors.ts"
 import { readCard, registerAccount } from "./keys.ts"
 import { acceptInvite, cancelInvite, createInvite, isOpenInvite, listInvites } from "./invites.ts"
@@ -336,6 +336,30 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_U
   )
 
   app.get("/api/devices", async ({ user }) => listDevices(pool, user))
+
+  app.delete<{ Params: { id: string }; Body: { password: string } }>(
+    "/api/devices/:id",
+    {
+      schema: {
+        params: { type: "object", properties: { id: { type: "string", format: "uuid" } } },
+        body: {
+          type: "object",
+          required: ["password"],
+          additionalProperties: false,
+          properties: { password: { type: "string", maxLength: password.maxLength } }
+        }
+      }
+    },
+    async (request, reply) => {
+      const { user, body, params } = request
+      // A stolen session must not be able to cut the owner's phone off.
+      if (!(await withLoginLimits(request, user.email, () => checkPassword(pool, user, body.password)))) {
+        throw failure(403, "Wrong password")
+      }
+      if (!(await removeDevice(pool, user, params.id))) throw failure(404, "Not found")
+      return reply.code(204).send()
+    }
+  )
 
   app.post<{ Body: { code: string; name: string } }>(
     "/v1/pair",

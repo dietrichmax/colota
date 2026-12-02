@@ -35,7 +35,14 @@ async function start(t: TestContext) {
     app.inject({ method: "POST", url: "/v1/pair", payload: { code: value, name } })
   const device = (authorization?: string) =>
     app.inject({ url: "/v1/device", headers: authorization ? { authorization } : {} })
-  return { ...db, app, as, annaSession, benSession, code, pair, device }
+  const remove = (session: string | undefined, id: string, password = anna.password) =>
+    app.inject({
+      method: "DELETE",
+      url: `/api/devices/${id}`,
+      payload: { password },
+      cookies: session ? { "__Host-session": session } : undefined
+    })
+  return { ...db, app, as, annaSession, benSession, code, pair, device, remove }
 }
 
 test("a phone trades a pairing code for a device token that identifies it", async (t) => {
@@ -259,4 +266,43 @@ test("deleting a user also deletes their devices and open codes", async (t) => {
 
   assert.equal((await superuser.query("select 1 from devices")).rowCount, 0)
   assert.equal((await superuser.query("select 1 from pairings")).rowCount, 0)
+})
+
+test("a removed phone's token stops working at once, and removing asks for the password", async (t) => {
+  const { as, annaSession, code, pair, device, remove } = await start(t)
+  const { id, token } = (await pair((await code()).code)).json()
+
+  assert.equal((await remove(annaSession, id, "wrong password")).statusCode, 403)
+  assert.equal((await device(`Bearer ${token}`)).statusCode, 200)
+  assert.equal((await remove(annaSession, id)).statusCode, 204)
+
+  assert.equal((await device(`Bearer ${token}`)).statusCode, 401)
+  assert.deepEqual((await as(annaSession, "GET", "/api/devices")).json(), [])
+  assert.equal((await remove(annaSession, id)).statusCode, 404)
+})
+
+test("a person can only remove their own phones", async (t) => {
+  const { app, annaSession, benSession, code, pair, device, remove } = await start(t)
+  const { id, token } = (await pair((await code()).code)).json()
+
+  assert.equal((await remove(benSession, id, ben.password)).statusCode, 404)
+  assert.equal((await remove(undefined, id)).statusCode, 401)
+  assert.equal((await remove(annaSession, "not-a-uuid")).statusCode, 400)
+  const noPassword = await app.inject({
+    method: "DELETE",
+    url: `/api/devices/${id}`,
+    payload: {},
+    cookies: { "__Host-session": annaSession }
+  })
+  assert.equal(noPassword.statusCode, 400)
+  assert.equal((await device(`Bearer ${token}`)).statusCode, 200)
+})
+
+test("wrong passwords for removing a phone count like wrong logins", async (t) => {
+  const { annaSession, code, pair, remove } = await start(t)
+  const { id } = (await pair((await code()).code)).json()
+
+  for (let i = 0; i < 10; i++) assert.equal((await remove(annaSession, id, `guess ${i}`)).statusCode, 403)
+
+  assert.equal((await remove(annaSession, id)).statusCode, 429)
 })
