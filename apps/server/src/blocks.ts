@@ -294,3 +294,56 @@ export function storeBatch(
     return { keyCopies: copyAnswers, blocks: blockAnswers }
   })
 }
+
+type DeleteRequest = { v: 1; account: string; device: string; from: number; to: number; until: number }
+const DELETE_ORDER = ["v", "account", "device", "from", "to", "until"] as const
+const MAX_DELETE_SECONDS = 60 * 60
+
+/**
+ * Deletes whole UTC days at once: blocks, key copies and adoptions, on a request signed by the recording phone, so a
+ * token alone can't wipe the history. The range is cut to the days a block can have. The hashes stay 30 days, so a
+ * late retry is "already stored", and a block of these days sealed before the answer's `deletedAt` is "deleted".
+ */
+export function deleteDays(pool: Pool, device: Device, bytes: Buffer): Promise<{ deletedAt: number }> {
+  return inHousehold(pool, device.householdId, async (client) => {
+    const recording = await lockRecording(client, device)
+    if (!recording) throw failure(403, "This device is not the account's recording phone")
+    const [json] = verifySigned(Buffer.from(recording.card.sign, "base64"), "colota/delete/v1", bytes, 1) ?? []
+    const request = json && readExact<DeleteRequest>(json, DELETE_ORDER)
+    const now = Date.now() / 1000
+    const valid =
+      request &&
+      request.v === 1 &&
+      request.account === recording.accountId.toString("base64") &&
+      request.device === recording.card.device &&
+      [request.from, request.to, request.until].every(Number.isInteger) &&
+      request.from <= request.to &&
+      request.until > now &&
+      request.until <= now + MAX_DELETE_SECONDS
+    if (!valid) throw failure(400, "This request is not valid")
+    const from = Math.max(request.from, FIRST_DAY)
+    const to = Math.min(request.to, today() + 1)
+    const user = device.userId
+    // A whole second, so the phone can seal anything newer at exactly this time or later, whatever its clock says.
+    const { rows } = await client.query<{ at: string }>("select ceil(extract(epoch from now()))::bigint as at")
+    const deletedAt = Number(rows[0].at)
+    if (from <= to) {
+      await client.query(
+        `insert into deletions (user_id, household_id, day, deleted_at)
+         select $1, $2, generate_series($3::int, $4::int), to_timestamp($5)
+         on conflict (user_id, day) do update set deleted_at = excluded.deleted_at`,
+        [user, device.householdId, from, to, deletedAt]
+      )
+      await client.query(
+        `with gone as (delete from blocks where user_id = $1 and day between $2 and $3
+           returning user_id, household_id, hash, day)
+         insert into replaced_hashes (user_id, household_id, hash, day) select * from gone`,
+        [user, from, to]
+      )
+      for (const table of ["key_copies", "adoptions"]) {
+        await client.query(`delete from ${table} where user_id = $1 and day between $2 and $3`, [user, from, to])
+      }
+    }
+    return { deletedAt }
+  })
+}
