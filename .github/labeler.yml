@@ -83,6 +83,7 @@ server:
   - changed-files:
       - any-glob-to-any-file:
           - 'apps/server/**'
+          - 'apps/docs/docs/integrations/colota-server*.md'
           - 'fixtures/server/**'
           - '.github/workflows/server-*.yml'
           - '.github/server-codeql-config.yml'
