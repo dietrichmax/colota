@@ -1,5 +1,6 @@
 package com.Colota.sync
 
+import com.Colota.sync.colota.ColotaUploads
 import com.Colota.bridge.LocationServiceModule
 import com.Colota.data.DatabaseHelper
 import com.Colota.data.QueuedLocation
@@ -755,6 +756,93 @@ class SyncManagerTest {
         advanceTimeBy(31_000)
         coVerify(atLeast = 1) { networkManager.sendToEndpoint(any(), any(), any(), any()) }
         syncManager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `Colota Server runs on its own loop, at least a minute apart, without an endpoint and only while sync is allowed`() =
+        scope.runTest {
+            val colota = mockk<ColotaUploads>(relaxed = true) { every { paired() } returns true }
+            val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
+            // Instant sync, whose endpoint loop ticks every 30 s
+            manager.updateConfig("", 0, 30, isOfflineMode = false, syncCondition = "wifi_any", syncSsid = "", authHeaders = emptyMap())
+            every { networkMonitor.isNetworkAvailable() } returns true
+            every { networkMonitor.isUnmeteredConnection() } returns false
+            manager.startPeriodicSync()
+            advanceTimeBy(61_000)
+            coVerify(exactly = 0) { colota.run(any()) }
+
+            every { networkMonitor.isUnmeteredConnection() } returns true
+            advanceTimeBy(58_000)
+            coVerify(exactly = 0) { colota.run(any()) }
+            advanceTimeBy(2_000)
+            coVerify(exactly = 1) { colota.run(userAsked = false) }
+            manager.stopPeriodicSync()
+            advanceTimeBy(600_000)
+            coVerify(exactly = 1) { colota.run(any()) }
+        }
+
+    @Test
+    fun `a Colota pass that never ends doesn't hold the endpoint`() =
+        scope.runTest {
+            val colota = mockk<ColotaUploads> { every { paired() } returns true }
+            coEvery { colota.run(any()) } coAnswers { awaitCancellation() }
+            val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
+            manager.updateConfig(
+                "https://example.com", 0, 30, isOfflineMode = false, syncCondition = "any", syncSsid = "",
+                authHeaders = emptyMap()
+            )
+            every { networkMonitor.isNetworkAvailable() } returns true
+            every { dbHelper.getQueuedCount() } returns 1
+            every { dbHelper.getQueuedLocations(50) } returns listOf(QueuedLocation(1L, 100L, """{"lat":52.0}""", 0))
+            manager.startPeriodicSync()
+            // A Colota pass that never ends from the first minute on; the endpoint keeps trying and backs off.
+            advanceTimeBy(20 * 60_000L)
+            coVerify(atLeast = 4) { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) }
+            manager.stopPeriodicSync()
+        }
+
+    @Test
+    fun `an endpoint backoff doesn't hold Colota Server`() = scope.runTest {
+        val colota = mockk<ColotaUploads>(relaxed = true) { every { paired() } returns true }
+        val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
+        manager.updateConfig(
+            "https://example.com", 0, 30, isOfflineMode = false, syncCondition = "any", syncSsid = "",
+            authHeaders = emptyMap()
+        )
+        every { networkMonitor.isNetworkAvailable() } returns true
+        every { dbHelper.getQueuedCount() } returns 1
+        every { dbHelper.getQueuedLocations(50) } returns listOf(QueuedLocation(1L, 100L, """{"lat":52.0}""", 0))
+        manager.startPeriodicSync()
+        // The endpoint fails every time, so its loop soon waits 15 minutes between tries.
+        advanceTimeBy(20 * 60_000L + 1)
+        coVerify(exactly = 20) { colota.run(userAsked = false) }
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `an unpaired phone starts no Colota loop`() = scope.runTest {
+        val colota = mockk<ColotaUploads>(relaxed = true) { every { paired() } returns false }
+        val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
+        manager.updateConfig("", 0, 30, isOfflineMode = false, syncCondition = "any", syncSsid = "", authHeaders = emptyMap())
+        every { networkMonitor.isNetworkAvailable() } returns true
+        manager.startPeriodicSync()
+        advanceTimeBy(600_000)
+        verify(exactly = 1) { colota.paired() }
+        coVerify(exactly = 0) { colota.run(any()) }
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `Sync now runs Colota Server as the user asked, except in offline mode`() = scope.runTest {
+        val colota = mockk<ColotaUploads>(relaxed = true)
+        val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
+        manager.updateConfig("", 0, 30, isOfflineMode = true, syncCondition = "any", syncSsid = "", authHeaders = emptyMap())
+        manager.syncColotaNow()
+        coVerify(exactly = 0) { colota.run(any()) }
+
+        manager.updateConfig("", 0, 30, isOfflineMode = false, syncCondition = "any", syncSsid = "", authHeaders = emptyMap())
+        manager.syncColotaNow()
+        coVerify(exactly = 1) { colota.run(userAsked = true) }
     }
 
     @Test

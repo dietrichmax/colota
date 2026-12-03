@@ -28,6 +28,11 @@ import com.Colota.sync.http.NetworkManager
 import com.Colota.network.NetworkMonitor
 import com.Colota.sync.PayloadBuilder
 import com.Colota.sync.SyncManager
+import com.Colota.sync.colota.ColotaApi
+import com.Colota.sync.colota.ColotaKeys
+import com.Colota.sync.colota.ColotaSync
+import com.Colota.sync.colota.ColotaUploads
+import com.Colota.sync.http.tls.ClientCertSslContextProvider
 import com.Colota.util.DeviceInfoHelper
 import com.Colota.util.SecureStorageHelper
 import android.content.Intent
@@ -257,7 +262,10 @@ class LocationForegroundService : Service() {
         geofenceHelper = GeofenceHelper(this)
         geofenceTransitions = GeofenceTransitions(geofenceHelper, dbHelper)
         secureStorage = SecureStorageHelper.getInstance(this)
-        syncManager = SyncManager(dbHelper, networkManager, networkMonitor, serviceScope!!)
+        val colota = ColotaUploads(ColotaSync(dbHelper, ColotaKeys.getInstance(this)), secureStorage, { url, token ->
+            ColotaApi(url, token) { ClientCertSslContextProvider.getInstance(this).get() }
+        })
+        syncManager = SyncManager(dbHelper, networkManager, networkMonitor, serviceScope!!, colota)
         profileHelper = ProfileHelper(this)
         profileManager = ProfileManager(
             profileHelper, serviceScope!!,
@@ -464,6 +472,7 @@ class LocationForegroundService : Service() {
     private fun handleManualFlush(stopAfter: Boolean) {
         serviceScope?.launch {
             syncManager.manualFlush()
+            syncManager.syncColotaNow()
             if (stopAfter) stopSelf()
         }
     }
