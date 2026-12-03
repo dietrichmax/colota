@@ -592,8 +592,15 @@ class DatabaseHelper private constructor(context: Context) :
     /** Sets or clears the free-text note on a single location. Pass null to clear. */
     fun updateLocationNote(id: Long, note: String?) {
         requireNotRestoring()
-        val values = ContentValues().apply { put("note", note) }
-        writableDatabase.update(TABLE_LOCATIONS, values, "id = ?", arrayOf(id.toString()))
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.update(TABLE_LOCATIONS, ContentValues().apply { put("note", note) }, "id = ?", arrayOf(id.toString()))
+            db.execSQL(ColotaTables.MARK_EDITED, arrayOf(id))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun incrementRetryCount(queueId: Long, error: String? = null) {

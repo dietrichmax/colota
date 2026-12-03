@@ -76,7 +76,13 @@ class ColotaSync(
         }
     }
 
-    private class Day(val series: String, val uploadBase: Long, val keyId: String?, val sealedKey: String?)
+    private class Day(
+        val series: String,
+        val uploadBase: Long,
+        val keyId: String?,
+        val sealedKey: String?,
+        val edits: Int
+    )
 
     /** Starts the sync state for [card], the card registered with this phone's keys. Throws if one exists. */
     fun start(card: Card) {
@@ -303,8 +309,8 @@ class ColotaSync(
         for (day in days) {
             // Numbers count from the day's first point, so the server doesn't learn how many points the phone holds.
             db.execSQL(
-                "INSERT OR IGNORE INTO $DAYS (day, series, upload_base, dirty, over) " +
-                    "SELECT ?, ?, MIN(id) - 1, 1, 0 FROM $TABLE_LOCATIONS WHERE timestamp >= ? AND timestamp < ?",
+                "INSERT OR IGNORE INTO $DAYS (day, series, upload_base, dirty, over, edits) " +
+                    "SELECT ?, ?, MIN(id) - 1, 1, 0, 0 FROM $TABLE_LOCATIONS WHERE timestamp >= ? AND timestamp < ?",
                 arrayOf<Any>(day, ColotaObjects.newSeries(), day * SECONDS_PER_DAY, (day + 1) * SECONDS_PER_DAY)
             )
             db.execSQL("UPDATE $DAYS SET dirty = 1 WHERE day = ?", arrayOf(day))
@@ -341,7 +347,7 @@ class ColotaSync(
         val row = dayRow(db, day)
         val blocks = blocks(db, day, row.series)
         val dayOver = DayBlocks.isOver(day, nowSeconds)
-        val next = DayBlocks.next(dayOver, blocks, points(db, day, row.uploadBase))
+        val next = DayBlocks.next(dayOver, blocks, points(db, day, row.uploadBase), row.edits > 0)
         val oldKey = if (next?.kind == BlockHeader.SYNC) dayKey(row) else null
         val key = oldKey ?: ColotaObjects.newDayKey()
         val newKey = next != null && oldKey == null
@@ -366,14 +372,20 @@ class ColotaSync(
                     )
                 }
             }
-            db.execSQL("UPDATE $DAYS SET dirty = 0, over = ? WHERE day = ?", arrayOf(if (dayOver) 1 else 0, day))
+            // An edit made while this pass read the day isn't in the block, so it keeps the day dirty and counted.
+            val sealedEdits = if (next?.kind == BlockHeader.DAY) row.edits else 0
+            db.execSQL(
+                "UPDATE $DAYS SET dirty = edits > ?, over = ?, edits = edits - ? WHERE day = ?",
+                arrayOf<Any>(row.edits, if (dayOver) 1 else 0, sealedEdits, day)
+            )
             bytes?.size
         }
     }
 
     private fun dayRow(db: SQLiteDatabase, day: Int): Day =
-        db.rawQuery("SELECT series, upload_base, key_id, sealed_key FROM $DAYS WHERE day = ?", arrayOf(day.toString()))
-            .use { it.moveToFirst(); Day(it.getString(0), it.getLong(1), it.getString(2), it.getString(3)) }
+        db.rawQuery(
+            "SELECT series, upload_base, key_id, sealed_key, edits FROM $DAYS WHERE day = ?", arrayOf(day.toString())
+        ).use { it.moveToFirst(); Day(it.getString(0), it.getLong(1), it.getString(2), it.getString(3), it.getInt(4)) }
 
     private fun points(db: SQLiteDatabase, day: Int, uploadBase: Long): List<BlockPoint> = db.rawQuery(
         "SELECT id, timestamp, latitude, longitude, accuracy, altitude, speed, bearing, battery, battery_status, " +

@@ -141,6 +141,18 @@ class DayBlocksTest {
     }
 
     @Test
+    fun `an edited point gets a day block that replaces the day, finished or not, unless that would lose a point`() {
+        val final = stored(1, 2).copy(hash = "d", kind = DAY)
+        val again = DayBlocks.next(true, listOf(final), points(1..2), edited = true)!!
+        assertEquals(DAY to listOf("d"), again.kind to again.replaces)
+
+        val today = DayBlocks.next(false, listOf(stored(1, 1), stored(2, 2)), points(1..2), edited = true)!!
+        assertEquals(DAY to listOf("1", "2"), today.kind to today.replaces)
+
+        assertNull(DayBlocks.next(false, listOf(stored(1, 2)), points(1..1), edited = true))
+    }
+
+    @Test
     fun `a day of one point a second fits into one day block`() {
         val random = Random(7)
         var lat = 481_234_567

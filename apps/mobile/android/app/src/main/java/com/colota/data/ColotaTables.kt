@@ -6,6 +6,7 @@
 package com.Colota.data
 
 import android.database.sqlite.SQLiteDatabase
+import com.Colota.data.DatabaseHelper.Companion.TABLE_LOCATIONS
 
 /**
  * What this phone keeps of its Colota Server sync: the card the state belongs to, per UTC day the series and day key,
@@ -27,8 +28,12 @@ internal object ColotaTables {
     /** A locations row a bulk delete may take: unpaired, before the server's range, or in a day the server holds. */
     const val BACKED_UP = "(NOT EXISTS (SELECT 1 FROM $STATE) OR timestamp / 86400 < $FIRST_DAY OR " +
         "(id <= (SELECT seen_id FROM $STATE) AND " +
-        "timestamp / 86400 IN (SELECT d.day FROM $DAYS d WHERE d.dirty = 0 AND " +
+        "timestamp / 86400 IN (SELECT d.day FROM $DAYS d WHERE d.dirty = 0 AND d.edits = 0 AND " +
         "NOT EXISTS (SELECT 1 FROM $BLOCKS b WHERE b.day = d.day AND b.state = $PENDING))))"
+
+    // Every edit counts, even of a point no block holds yet, since a pass may be sealing it without the edit.
+    const val MARK_EDITED = "UPDATE $DAYS SET edits = edits + 1, dirty = 1 " +
+        "WHERE day = (SELECT timestamp / 86400 FROM $TABLE_LOCATIONS WHERE id = ?)"
 
     // One row: the card whose keys sealed every block here. `seen_id` is the last locations id given to a day.
     private const val CREATE_STATE = """
@@ -46,8 +51,9 @@ internal object ColotaTables {
     """
 
     // A point's upload number is its id minus `upload_base`. `sealed_key` is the day key sealed by ColotaKeys. `dirty`
-    // is cleared when the day is planned and set again by new points and by a block the server stored; `over` says
-    // whether the day was last planned as over. `refused` holds the result that stopped the day, at `refused_at`.
+    // is cleared when the day is planned and set again by new points, an edit and a block the server stored; `over`
+    // says whether the day was last planned as over. `edits` counts point edits that no `day` block holds yet.
+    // `refused` holds the result that stopped the day, at `refused_at`.
     private const val CREATE_DAYS = """
         CREATE TABLE $DAYS (
             day INTEGER PRIMARY KEY,
@@ -57,6 +63,7 @@ internal object ColotaTables {
             sealed_key TEXT,
             dirty INTEGER NOT NULL,
             over INTEGER NOT NULL,
+            edits INTEGER NOT NULL,
             refused TEXT,
             refused_at INTEGER
         )
