@@ -85,6 +85,17 @@ class ColotaPairingTest {
     }
 
     @Test
+    fun `a link to plain http outside a private network is refused before the code is sent`() {
+        for (url in listOf("http://8.8.8.8", "ftp://colota.example", "colota.example")) {
+            assertThrows(url, IllegalArgumentException::class.java) {
+                runBlocking { pairing.pair(url, "code", "Pixel") }
+            }
+        }
+        assertEquals(emptyList<Pair<String, String?>>(), clients)
+        assertEquals(emptyMap<String, String>(), stored)
+    }
+
+    @Test
     fun `an account with keys is told apart from one without, so the phone doesn't make words for a taken account`() =
         runBlocking {
             stored[KEY_COLOTA_SERVER_URL] = "https://colota.example"

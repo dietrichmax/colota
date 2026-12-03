@@ -185,6 +185,7 @@ describe("SettingsScreen", () => {
 
       expect(ids).toEqual([
         "nav-connection",
+        "nav-colota-server",
         "nav-tracking-sync",
         "nav-tracking-profiles",
         "nav-appearance",
@@ -208,6 +209,7 @@ describe("SettingsScreen", () => {
 
       const routes: [string, string][] = [
         ["nav-connection", "Connection"],
+        ["nav-colota-server", "Colota Server"],
         ["nav-tracking-sync", "Tracking & Sync"],
         ["nav-tracking-profiles", "Tracking Profiles"],
         ["nav-appearance", "Appearance"],
@@ -222,6 +224,18 @@ describe("SettingsScreen", () => {
       for (const [testID, route] of routes) {
         fireEvent.press(api.getByTestId(testID))
         expect(mockNavigate).toHaveBeenCalledWith(route)
+      }
+    })
+
+    it("offers Colota Server only in a debug build, until the server is released", async () => {
+      const dev = (globalThis as any).__DEV__
+      ;(globalThis as any).__DEV__ = false
+      try {
+        const api = renderScreen()
+        await waitFor(() => expect(mockGetStats).toHaveBeenCalled())
+        expect(api.queryByTestId("nav-colota-server")).toBeNull()
+      } finally {
+        ;(globalThis as any).__DEV__ = dev
       }
     })
   })

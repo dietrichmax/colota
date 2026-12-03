@@ -25,6 +25,7 @@ import {
   Navigation,
   Palette,
   ScrollText,
+  Server,
   Sparkles,
   Share2,
   Star,
@@ -195,6 +196,17 @@ export function SettingsScreen({ navigation }: Props) {
               subLines={2}
               onPress={() => navigation.navigate("Connection")}
             />
+            {__DEV__ && (
+              <>
+                <Divider tight inset />
+                <ListItem
+                  testID="nav-colota-server"
+                  icon={Server}
+                  label={t("screen.colotaServer")}
+                  onPress={() => navigation.navigate("Colota Server")}
+                />
+              </>
+            )}
             <Divider tight inset />
             <ListItem
               testID="nav-tracking-sync"

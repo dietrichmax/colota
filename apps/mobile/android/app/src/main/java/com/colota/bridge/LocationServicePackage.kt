@@ -26,6 +26,7 @@ class LocationServicePackage : ReactPackage {
         return listOf(
             LocationServiceModule(reactContext),
             MtlsBridgeModule(reactContext),
+            ColotaServerModule(reactContext),
             BuildConfigModule(reactContext),
             BackupServiceModule(reactContext),
             ImportServiceModule(reactContext)
