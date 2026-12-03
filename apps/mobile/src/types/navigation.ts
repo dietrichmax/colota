@@ -33,6 +33,7 @@ export type RootStackParamList = {
   "Bluetooth Device": { selected?: BluetoothDeviceInfo } | undefined
   "About Colota": undefined
   "Setup Import": undefined
+  "Colota Server": { server?: string; code?: string } | undefined
   "Share Setup": undefined
   "Trip Detail": { trip: Trip; trips: Trip[] }
   "Offline Maps": undefined

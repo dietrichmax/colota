@@ -5,6 +5,7 @@
 
 package com.Colota.sync.colota
 
+import com.Colota.sync.http.UrlSafety
 import com.Colota.util.SecureStorageHelper
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_DEVICE_TOKEN
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_SERVER_URL
@@ -32,10 +33,11 @@ class ColotaPairing(
 
     /**
      * Trades a pairing code for this phone's device token. Throws when the phone is paired already, since a second
-     * pairing would drop the token the account's card belongs to.
+     * pairing would drop the token the account's card belongs to, and when [serverUrl] is not one [UrlSafety] allows.
      */
     suspend fun pair(serverUrl: String, code: String, name: String): Answer<Unit> {
         check(storage.getString(KEY_COLOTA_DEVICE_TOKEN) == null) { "Already paired" }
+        require(UrlSafety.isValidProtocol(serverUrl)) { "Not a server address this app may send to" }
         return when (val answer = api(serverUrl, null).pair(code, name)) {
             is Answer.Ok -> {
                 storage.commitStrings(

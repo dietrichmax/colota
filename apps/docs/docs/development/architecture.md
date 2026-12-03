@@ -220,7 +220,7 @@ Orchestrates batch location uploads with:
 
 ### Colota Server sync
 
-The classes in `sync/colota/` send encrypted history to Colota Server. `ColotaPairing` trades a pairing code for a device token, kept with the server's address in `SecureStorageHelper` and out of backups, and creates the account's keys and the phone's card. `ColotaSync` reads new points from `locations`, seals them into encrypted blocks per UTC day and uploads the blocks and their key copies until the server holds them; the card is registered before the first upload. `ColotaKeys` keeps the phone's keys and the recovery words sealed by Android Keystore keys. The byte formats are in `apps/server/FORMATS.md`, the routes in `apps/server/API.md`.
+The classes in `sync/colota/` send encrypted history to Colota Server. `ColotaPairing` trades a pairing code for a device token (`ColotaServerModule` bridges it to a debug-only screen that takes a `colota://pair` link), kept with the server's address in `SecureStorageHelper` and out of backups, and creates the account's keys and the phone's card. `ColotaSync` reads new points from `locations`, seals them into encrypted blocks per UTC day and uploads the blocks and their key copies until the server holds them; the card is registered before the first upload. `ColotaKeys` keeps the phone's keys and the recovery words sealed by Android Keystore keys. The byte formats are in `apps/server/FORMATS.md`, the routes in `apps/server/API.md`.
 
 ### NetworkManager
 

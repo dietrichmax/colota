@@ -41,6 +41,7 @@ import {
   ProfileEditorScreen,
   BluetoothDeviceScreen,
   SetupImportScreen,
+  ColotaServerScreen,
   ShareSetupScreen,
   TripDetailScreen,
   OfflineMapsScreen,
@@ -208,6 +209,11 @@ const SCREEN_CONFIG: readonly ScreenConfig[] = [
     name: "Tracking & Sync",
     component: TrackingSyncScreen,
     titleKey: "screen.trackingSync"
+  },
+  {
+    name: "Colota Server",
+    component: ColotaServerScreen,
+    titleKey: "screen.colotaServer"
   }
 ]
 
@@ -273,7 +279,9 @@ function AppNavigator() {
       prefixes: ["colota://"],
       config: {
         screens: {
-          "Setup Import": "setup"
+          "Setup Import": "setup",
+          // Pairing stays in debug builds until Colota Server is released.
+          ...(__DEV__ ? { "Colota Server": "pair" } : {})
         }
       }
     }),
