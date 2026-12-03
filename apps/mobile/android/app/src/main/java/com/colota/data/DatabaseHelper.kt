@@ -190,6 +190,7 @@ class DatabaseHelper private constructor(context: Context) :
         db.execSQL(CREATE_PROFILES_TABLE)
         db.execSQL(CREATE_BOUNDARY_OVERRIDES_TABLE)
         db.execSQL(CREATE_TRANSITIONS_TABLE)
+        ColotaTables.create(db)
 
         db.execSQL("CREATE INDEX idx_queue_created ON $TABLE_QUEUE(created_at)")
         db.execSQL("CREATE INDEX idx_queue_location ON $TABLE_QUEUE(location_id)")
@@ -266,7 +267,7 @@ class DatabaseHelper private constructor(context: Context) :
 
 
     // Writers that race the restore swap can land on the orphaned (pre-rename) inode and lose data.
-    private fun requireNotRestoring() {
+    internal fun requireNotRestoring() {
         if (restoreInProgress) {
             throw IllegalStateException("Database is being restored; try again in a moment")
         }

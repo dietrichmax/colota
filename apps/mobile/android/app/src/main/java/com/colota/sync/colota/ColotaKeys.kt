@@ -12,6 +12,8 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import com.Colota.util.AppLogger
+import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
+import org.bouncycastle.crypto.params.X25519PrivateKeyParameters
 import java.security.KeyStore
 import java.util.Base64
 import javax.crypto.AEADBadTagException
@@ -21,7 +23,14 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /** `kem` is the 32 raw bytes of the X25519 private key, `sign` the 32-byte Ed25519 seed. */
-class PhoneKeys(val kem: ByteArray, val sign: ByteArray)
+class PhoneKeys(val kem: ByteArray, val sign: ByteArray) {
+    /** The public keys as a card carries them, in base64. */
+    fun kemPublic(): String = base64(X25519PrivateKeyParameters(kem, 0).generatePublicKey().encoded)
+
+    fun signPublic(): String = base64(Ed25519PrivateKeyParameters(sign, 0).generatePublicKey().encoded)
+
+    private fun base64(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)
+}
 
 /**
  * This phone's Colota Server keys, each sealed with an AES key that never leaves the Android Keystore. The phone's
@@ -113,6 +122,18 @@ class ColotaKeys internal constructor(private val prefs: SharedPreferences, priv
     @Synchronized
     fun words(): ByteArray? = open(WORDS, ACCOUNT_ALIAS)
 
+    /**
+     * A day key sealed with the phone's Keystore key, for the app database; it opens while the screen is locked. Throws
+     * when the phone has no Keystore key, which a day key never creates, so an unpaired phone keeps none.
+     */
+    @Synchronized
+    fun sealDayKey(key: DayKey): String =
+        seal(dayKeyName(key.id), checkNotNull(keystore.key(PHONE_ALIAS)) { "No phone key" }, key.bytes)
+
+    /** The day key sealed by [sealDayKey], or null when the phone's Keystore key no longer opens it. */
+    @Synchronized
+    fun openDayKey(id: String, sealed: String): ByteArray? = open(dayKeyName(id), PHONE_ALIAS, sealed)
+
     @Synchronized
     fun clear() {
         check(prefs.edit().clear().commit()) { "Keys not cleared" }
@@ -138,8 +159,10 @@ class ColotaKeys internal constructor(private val prefs: SharedPreferences, priv
         return Base64.getEncoder().encodeToString(cipher.iv + cipher.doFinal(bytes))
     }
 
-    private fun open(name: String, alias: String): ByteArray? {
-        val stored = prefs.getString(name, null) ?: return null
+    private fun open(name: String, alias: String): ByteArray? =
+        prefs.getString(name, null)?.let { open(name, alias, it) }
+
+    private fun open(name: String, alias: String, stored: String): ByteArray? {
         return try {
             val key = keystore.key(alias) ?: return null.also { AppLogger.w(TAG, "No Keystore key for $name") }
             val bytes = Base64.getDecoder().decode(stored)
@@ -156,6 +179,8 @@ class ColotaKeys internal constructor(private val prefs: SharedPreferences, priv
             null
         }
     }
+
+    private fun dayKeyName(id: String) = "day:$id"
 
     private object AndroidKeystore : Keystore {
         private const val PROVIDER = "AndroidKeyStore"

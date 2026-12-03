@@ -134,6 +134,25 @@ class ColotaKeysTest {
     }
 
     @Test
+    fun `a day key opens only under its own ID and only with the phone's Keystore key`() {
+        colotaKeys.savePhone(phoneKeys)
+        val key = ColotaObjects.newDayKey()
+        val sealed = colotaKeys.sealDayKey(key)
+
+        assertFalse(sealed.contains(Base64.getEncoder().encodeToString(key.bytes)))
+        assertArrayEquals(key.bytes, colotaKeys.openDayKey(key.id, sealed))
+        assertNull(colotaKeys.openDayKey(ColotaObjects.newDayKey().id, sealed))
+        keystore.keys[ColotaKeys.PHONE_ALIAS] = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        assertNull(colotaKeys.openDayKey(key.id, sealed))
+    }
+
+    @Test
+    fun `sealing a day key never creates the phone's Keystore key, so an unpaired phone keeps none`() {
+        assertThrows(IllegalStateException::class.java) { colotaKeys.sealDayKey(ColotaObjects.newDayKey()) }
+        assertEquals(emptyMap<String, SecretKey>(), keystore.keys)
+    }
+
+    @Test
     fun `clear removes the entries and both Keystore keys, so an unpaired phone keeps nothing that signs or reads`() {
         colotaKeys.savePhone(phoneKeys)
         colotaKeys.saveWords(entropy)

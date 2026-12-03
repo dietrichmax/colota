@@ -35,7 +35,7 @@ object DayBlocks {
     const val SINGLES_PER_COMBINE = 120
     // Points from just before midnight can still arrive after it, such as the anchor point of a pause zone.
     private const val GRACE_SECONDS = 3600L
-    private const val SECONDS_PER_DAY = 86_400
+    const val SECONDS_PER_DAY = 86_400L
 
     fun isOver(day: Int, nowSeconds: Long) = nowSeconds >= (day + 1L) * SECONDS_PER_DAY + GRACE_SECONDS
 

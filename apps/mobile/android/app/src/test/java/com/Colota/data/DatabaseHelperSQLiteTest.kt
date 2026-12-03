@@ -774,6 +774,31 @@ class DatabaseHelperSQLiteTest {
     }
 
     @Test
+    fun `migration from v11 gives an updated phone the same Colota Server schema as a new install`() {
+        val candidate = File.createTempFile("candidate-v11", ".db").also { it.delete() }
+        SQLiteDatabase.openOrCreateDatabase(candidate, null).use { old ->
+            old.execSQL(LOCATIONS_BEFORE_TIME_ZONE)
+            old.version = 11
+        }
+
+        DatabaseMigrations.migrateCandidate(candidate)
+
+        fun schema(database: SQLiteDatabase) = database.rawQuery(
+            "SELECT sql FROM sqlite_master WHERE name LIKE 'colota%' OR name LIKE 'idx_colota%' ORDER BY name", null
+        ).use { buildList { while (it.moveToNext()) add(it.getString(0)) } }
+        fun columns(database: SQLiteDatabase) = database.rawQuery("PRAGMA table_info(locations)", null).use {
+            buildList { while (it.moveToNext()) add(it.getString(1)) }
+        }
+        SQLiteDatabase.openDatabase(candidate.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { migrated ->
+            assertEquals(5, schema(db.readableDatabase).size)
+            assertEquals(schema(db.readableDatabase), schema(migrated))
+            assertEquals(columns(db.readableDatabase), columns(migrated))
+        }
+
+        candidate.delete()
+    }
+
+    @Test
     fun `saveLocation stores the phone's time zone, so travelling doesn't move older days`() {
         TimeZone.setDefault(TimeZone.getTimeZone("America/St_Johns"))
         val id = db.saveLocation(latitude = 47.56, longitude = -52.71, timestamp = 1700000000L)

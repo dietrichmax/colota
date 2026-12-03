@@ -1,0 +1,84 @@
+/**
+ * Copyright (C) 2026 Max Dietrich
+ * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
+ */
+
+package com.Colota.data
+
+import android.database.sqlite.SQLiteDatabase
+
+/**
+ * What this phone keeps of its Colota Server sync: the card the state belongs to, per UTC day the series and day key,
+ * the sealed blocks and the key copies still to send.
+ */
+internal object ColotaTables {
+
+    const val STATE = "colota_state"
+    const val DAYS = "colota_days"
+    const val BLOCKS = "colota_blocks"
+    const val KEY_COPIES = "colota_key_copies"
+
+    const val PENDING = 0
+    const val STORED = 1
+
+    // One row: the card whose keys sealed every block here. `seen_id` is the last locations id given to a day.
+    private const val CREATE_STATE = """
+        CREATE TABLE $STATE (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            account TEXT NOT NULL,
+            device TEXT NOT NULL,
+            generation INTEGER NOT NULL,
+            root TEXT NOT NULL,
+            recovery TEXT NOT NULL,
+            kem TEXT NOT NULL,
+            sign TEXT NOT NULL,
+            seen_id INTEGER NOT NULL
+        )
+    """
+
+    // A point's upload number is its id minus `upload_base`. `sealed_key` is the day key sealed by ColotaKeys. `dirty`
+    // is cleared when the day is planned and set again by new points and by a block the server stored; `over` says
+    // whether the day was last planned as over.
+    private const val CREATE_DAYS = """
+        CREATE TABLE $DAYS (
+            day INTEGER PRIMARY KEY,
+            series TEXT NOT NULL,
+            upload_base INTEGER NOT NULL,
+            key_id TEXT,
+            sealed_key TEXT,
+            dirty INTEGER NOT NULL,
+            over INTEGER NOT NULL
+        )
+    """
+
+    // `replaces` holds the replaced hashes separated by spaces; `bytes` are sent again until the server holds them.
+    private const val CREATE_BLOCKS = """
+        CREATE TABLE $BLOCKS (
+            hash TEXT PRIMARY KEY,
+            day INTEGER NOT NULL,
+            series TEXT NOT NULL,
+            first INTEGER NOT NULL,
+            last INTEGER NOT NULL,
+            count INTEGER NOT NULL,
+            kind TEXT NOT NULL,
+            replaces TEXT NOT NULL,
+            bytes BLOB,
+            state INTEGER NOT NULL
+        )
+    """
+
+    private const val CREATE_KEY_COPIES = """
+        CREATE TABLE $KEY_COPIES (
+            key_id TEXT NOT NULL,
+            reader TEXT NOT NULL,
+            day INTEGER NOT NULL,
+            bytes BLOB NOT NULL,
+            PRIMARY KEY (key_id, reader)
+        )
+    """
+
+    fun create(db: SQLiteDatabase) {
+        for (statement in listOf(CREATE_STATE, CREATE_DAYS, CREATE_BLOCKS, CREATE_KEY_COPIES)) db.execSQL(statement)
+        db.execSQL("CREATE INDEX idx_colota_blocks_day ON $BLOCKS(day, series)")
+    }
+}
