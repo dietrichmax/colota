@@ -21,6 +21,15 @@ internal object ColotaTables {
     const val PENDING = 0
     const val STORED = 1
 
+    // The server takes days from 2000-01-01 to tomorrow.
+    const val FIRST_DAY = 10_957
+
+    /** A locations row a bulk delete may take: unpaired, before the server's range, or in a day the server holds. */
+    const val BACKED_UP = "(NOT EXISTS (SELECT 1 FROM $STATE) OR timestamp / 86400 < $FIRST_DAY OR " +
+        "(id <= (SELECT seen_id FROM $STATE) AND " +
+        "timestamp / 86400 IN (SELECT d.day FROM $DAYS d WHERE d.dirty = 0 AND " +
+        "NOT EXISTS (SELECT 1 FROM $BLOCKS b WHERE b.day = d.day AND b.state = $PENDING))))"
+
     // One row: the card whose keys sealed every block here. `seen_id` is the last locations id given to a day.
     private const val CREATE_STATE = """
         CREATE TABLE $STATE (

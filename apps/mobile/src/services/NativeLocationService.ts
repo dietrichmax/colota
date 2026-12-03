@@ -313,6 +313,15 @@ class NativeLocationService {
   }
 
   /**
+   * The points before `beforeSeconds` that a bulk delete keeps because Colota Server doesn't hold their day yet, and
+   * how many days they cover. Zero on a phone that isn't paired. Reads every match, so call it only on a press.
+   */
+  static async countNotBackedUp(beforeSeconds: number): Promise<{ points: number; days: number }> {
+    this.ensureModule()
+    return LocationServiceModule.countNotBackedUp(beforeSeconds)
+  }
+
+  /**
    * Deletes locations within an inclusive timestamp range (seconds since epoch)
    * @returns Count of deleted records
    */

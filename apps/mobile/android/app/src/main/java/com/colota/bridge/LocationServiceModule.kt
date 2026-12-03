@@ -493,6 +493,15 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
+    fun countNotBackedUp(beforeSeconds: Double, promise: Promise) = executeAsync(promise) {
+        val kept = dbHelper.countNotBackedUp(beforeSeconds.toLong())
+        Arguments.createMap().apply {
+            putInt("points", kept.points)
+            putInt("days", kept.days)
+        }
+    }
+
+    @ReactMethod
     fun deleteLocationsInRange(startTs: Double, endTs: Double, promise: Promise) = executeAsync(promise) {
         deleteWithoutVacuum { dbHelper.deleteInRange(startTs.toLong(), endTs.toLong()) }
     }

@@ -23,6 +23,7 @@ jest.mock("react-native", () => ({
       deleteOlderThan: jest.fn().mockResolvedValue(25),
       countOlderThan: jest.fn().mockResolvedValue({ total: 3120, cutoffSeconds: 1735689600 }),
       countUnsentOlderThan: jest.fn().mockResolvedValue(96),
+      countNotBackedUp: jest.fn().mockResolvedValue({ points: 480, days: 3 }),
       deleteLocationsInRange: jest.fn().mockResolvedValue(7),
       deleteLocationsByIds: jest.fn().mockResolvedValue(1),
       vacuumDatabase: jest.fn().mockResolvedValue(undefined),
@@ -749,6 +750,13 @@ describe("NativeLocationService", () => {
       expect(nativeMock.countUnsentOlderThan).toHaveBeenCalledWith(90)
       expect(unsent).toBe(96)
       expect(nativeMock.countOlderThan).not.toHaveBeenCalled()
+    })
+
+    it("asks native what a bulk delete keeps for Colota Server before the given time", async () => {
+      const kept = await NativeLocationService.countNotBackedUp(1735689600)
+
+      expect(nativeMock.countNotBackedUp).toHaveBeenCalledWith(1735689600)
+      expect(kept).toEqual({ points: 480, days: 3 })
     })
   })
 

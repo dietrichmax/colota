@@ -7,6 +7,8 @@ package com.Colota.data
 
 import android.content.ContentValues
 import android.database.Cursor
+import android.database.DatabaseUtils
+import com.Colota.data.ColotaTables.BACKED_UP
 import com.Colota.util.AppLogger
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
@@ -744,12 +746,22 @@ class DatabaseHelper private constructor(context: Context) :
         )
     }
 
+    /** Keeps the days Colota Server doesn't hold yet, so a paired phone never loses a point the archive lacks. */
     fun clearAllLocations(): Int {
         requireNotRestoring()
-        writableDatabase.delete(TABLE_QUEUE, null, null) // FK constraint: queue references locations
-        writableDatabase.delete(TABLE_TRANSITIONS, null, null)
-        writableDatabase.delete(TABLE_BOUNDARY_OVERRIDES, null, null) // derived state, no point keeping
-        return writableDatabase.delete(TABLE_LOCATIONS, null, null)
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            // FK constraint: queue references locations
+            db.delete(TABLE_QUEUE, "location_id IN (SELECT id FROM $TABLE_LOCATIONS WHERE $BACKED_UP)", null)
+            db.delete(TABLE_TRANSITIONS, null, null)
+            db.delete(TABLE_BOUNDARY_OVERRIDES, null, null) // derived state, no point keeping
+            val deleted = db.delete(TABLE_LOCATIONS, BACKED_UP, null)
+            db.setTransactionSuccessful()
+            return deleted
+        } finally {
+            db.endTransaction()
+        }
     }
 
     /**
@@ -811,7 +823,9 @@ class DatabaseHelper private constructor(context: Context) :
 
     fun deleteOlderThan(days: Int): Int {
         requireNotRestoring()
-        return writableDatabase.delete(TABLE_LOCATIONS, "timestamp < ?", arrayOf(cutoffFor(days).toString()))
+        return writableDatabase.delete(
+            TABLE_LOCATIONS, "timestamp < ? AND $BACKED_UP", arrayOf(cutoffFor(days).toString())
+        )
     }
 
     /** What `deleteOlderThan(days)` would take, and the boundary it would take it at. */
@@ -821,16 +835,31 @@ class DatabaseHelper private constructor(context: Context) :
     fun countOlderThan(days: Int): OlderThan {
         requireNotRestoring()
         val cutoff = cutoffFor(days)
-        return OlderThan(countWhereOlder("", arrayOf(cutoff.toString())), cutoff)
+        return OlderThan(countWhereOlder(" AND $BACKED_UP", arrayOf(cutoff.toString())), cutoff)
     }
 
     /**
      * Expensive: `sent` is not in any index, so this reads every matching row. Call it once, when a
-     * delete is actually pressed, never on the way to one.
+     * delete is actually pressed, never on the way to one. Zero on a paired phone, which deletes only what Colota
+     * Server holds.
      */
     fun countUnsentOlderThan(days: Int): Int {
         requireNotRestoring()
-        return countWhereOlder(" AND sent = 0", arrayOf(cutoffFor(days).toString()))
+        val unpaired = "NOT EXISTS (SELECT 1 FROM ${ColotaTables.STATE})"
+        return countWhereOlder(" AND sent = 0 AND $unpaired", arrayOf(cutoffFor(days).toString()))
+    }
+
+    /** The points before [beforeSeconds] that a bulk delete keeps because Colota Server lacks their day. */
+    data class NotBackedUp(val points: Int, val days: Int)
+
+    fun countNotBackedUp(beforeSeconds: Long): NotBackedUp {
+        requireNotRestoring()
+        if (DatabaseUtils.queryNumEntries(readableDatabase, ColotaTables.STATE) == 0L) return NotBackedUp(0, 0)
+        return readableDatabase.rawQuery(
+            "SELECT COUNT(*), COUNT(DISTINCT timestamp / 86400) FROM $TABLE_LOCATIONS " +
+                "WHERE timestamp < ? AND NOT $BACKED_UP",
+            arrayOf(beforeSeconds.toString())
+        ).use { it.moveToFirst(); NotBackedUp(it.getInt(0), it.getInt(1)) }
     }
 
     private fun countWhereOlder(extra: String, args: Array<String>): Int =

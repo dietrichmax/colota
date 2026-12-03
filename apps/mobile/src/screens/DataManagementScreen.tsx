@@ -225,12 +225,19 @@ export function DataManagementScreen({ navigation }: RootScreenProps<"Data Manag
           const unsent = total === 0 ? 0 : await NativeLocationService.countUnsentOlderThan(days)
           older = { days, unsent, cutoffSeconds }
         }
-        if (count === 0) {
+        let keptDays = 0
+        if (scope === "older" || scope === "all") {
+          const before = older ? older.cutoffSeconds : Number.MAX_SAFE_INTEGER
+          const kept = await NativeLocationService.countNotBackedUp(before)
+          if (scope === "all") count -= kept.points
+          keptDays = kept.days
+        }
+        if (count <= 0) {
           showAlert(t("data.nothingToDelete.title"), t("data.nothingToDelete.message"), "info")
           return
         }
 
-        const copy = deleteCopy(scope, count, older)
+        const copy = deleteCopy(scope, count, older, keptDays)
         if (!(await showConfirm({ ...copy, destructive: true }))) return
 
         setBusy("delete")
