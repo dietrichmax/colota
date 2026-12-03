@@ -79,8 +79,8 @@ The plaintext is the encoded points compressed with raw deflate, with the compre
 The encoded points are unsigned LEB128 varints:
 
 1. The number of points.
-2. The zone list: a count, then each zone as its UTF-8 length and its IANA name.
-3. The note list, in the same form.
+2. The zone list: a count, then each zone as its UTF-8 length and its IANA name, in the order the points first use them.
+3. The note list, in the same form and order.
 4. The twelve columns of the table below, one after the other: every point's `time`, then every point's `lat` and so on. Each value is a 32-bit integer, stored as the zigzag-encoded difference to the value before it in the same column. The first value is compared with 0. Differences wrap around in 32 bits.
 
 | Column          | Unit                                                       |

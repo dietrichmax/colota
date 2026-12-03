@@ -1,0 +1,231 @@
+/**
+ * Copyright (C) 2026 Max Dietrich
+ * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
+ */
+
+package com.Colota.sync.colota
+
+import androidx.annotation.VisibleForTesting
+import org.bouncycastle.crypto.AsymmetricCipherKeyPair
+import org.bouncycastle.crypto.InvalidCipherTextException
+import org.bouncycastle.crypto.hpke.HPKE
+import org.bouncycastle.crypto.params.X25519PrivateKeyParameters
+import org.json.JSONException
+import org.json.JSONObject
+import java.security.GeneralSecurityException
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
+import javax.crypto.Cipher
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
+
+/** The public keys of one phone, signed by the account's root key. Keys and IDs are base64. */
+data class Card(
+    val account: String,
+    val device: String,
+    val generation: Int,
+    val root: String,
+    val recovery: String,
+    val kem: String,
+    val sign: String
+) {
+    fun toJson() = Signed.exactJson(
+        "v" to 1, "account" to account, "device" to device, "generation" to generation, "root" to root,
+        "recovery" to recovery, "kem" to kem, "sign" to sign, "signer" to "root"
+    )
+
+    fun signed(rootSeed: ByteArray) = Signed.sign("colota/phone/v1", listOf(toJson()), rootSeed)
+}
+
+data class BlockHeader(
+    val account: String,
+    val device: String,
+    val generation: Int,
+    val series: String,
+    val day: Int,
+    val first: Int,
+    val last: Int,
+    val kind: String,
+    val key: String,
+    val replaces: List<String>,
+    val sealed: Long
+) {
+    fun toJson() = Signed.exactJson(
+        "v" to 1, "account" to account, "device" to device, "generation" to generation, "series" to series,
+        "day" to day, "first" to first, "last" to last, "kind" to kind, "key" to key, "replaces" to replaces,
+        "sealed" to sealed
+    )
+
+    companion object {
+        fun fromJson(json: ByteArray): BlockHeader? = exactly(json, BlockHeader::toJson) {
+            val replaces = it.getJSONArray("replaces")
+            BlockHeader(
+                it.getString("account"), it.getString("device"), it.getInt("generation"), it.getString("series"),
+                it.getInt("day"), it.getInt("first"), it.getInt("last"), it.getString("kind"), it.getString("key"),
+                List(replaces.length()) { i -> replaces.getString(i) }, it.getLong("sealed")
+            )
+        }
+    }
+}
+
+data class KeyCopyHeader(
+    val account: String,
+    val device: String,
+    val generation: Int,
+    val key: String,
+    val day: Int,
+    val reader: String
+) {
+    fun toJson() = Signed.exactJson(
+        "v" to 1, "account" to account, "device" to device, "generation" to generation, "key" to key, "day" to day,
+        "reader" to reader
+    )
+
+    companion object {
+        fun fromJson(json: ByteArray): KeyCopyHeader? = exactly(json, KeyCopyHeader::toJson) {
+            KeyCopyHeader(
+                it.getString("account"), it.getString("device"), it.getInt("generation"), it.getString("key"),
+                it.getInt("day"), it.getString("reader")
+            )
+        }
+    }
+}
+
+/** The header only if `json` is its one exact form, so this phone reads signed bytes as the server did. */
+private fun <T> exactly(json: ByteArray, write: (T) -> ByteArray, read: (JSONObject) -> T): T? = try {
+    read(JSONObject(String(json))).takeIf { write(it).contentEquals(json) }
+} catch (e: JSONException) {
+    null
+} catch (e: IllegalArgumentException) {
+    null
+}
+
+/** Blocks, key copies and the signed requests, byte for byte as `apps/server/FORMATS.md` describes them. */
+object ColotaObjects {
+
+    private const val BLOCK = "colota/block/v1"
+    private const val KEY_COPY = "colota/key-copy/v1"
+    private const val IV_BYTES = 12
+    private const val DAY_KEY_BYTES = 32
+    private val random = SecureRandom()
+
+    private fun hpke() = HPKE(HPKE.mode_base, HPKE.kem_X25519_SHA256, HPKE.kdf_HKDF_SHA256, HPKE.aead_AES_GCM256)
+
+    private fun aesGcm(mode: Int, key: ByteArray, iv: ByteArray, header: ByteArray) =
+        Cipher.getInstance("AES/GCM/NoPadding").apply {
+            init(mode, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
+            updateAAD(header)
+        }
+
+    /** `signSeed` is the phone's 32-byte Ed25519 key. Every block gets a fresh IV, since a day key seals many. */
+    fun sealBlock(header: BlockHeader, plaintext: ByteArray, dayKey: ByteArray, signSeed: ByteArray): ByteArray =
+        sealBlock(header, plaintext, dayKey, signSeed, ByteArray(IV_BYTES).also(random::nextBytes))
+
+    @VisibleForTesting
+    internal fun sealBlock(
+        header: BlockHeader,
+        plaintext: ByteArray,
+        dayKey: ByteArray,
+        signSeed: ByteArray,
+        iv: ByteArray
+    ): ByteArray {
+        require(dayKey.size == DAY_KEY_BYTES && iv.size == IV_BYTES) { "Wrong key or IV size" }
+        val json = header.toJson()
+        val sealed = aesGcm(Cipher.ENCRYPT_MODE, dayKey, iv, json).doFinal(plaintext)
+        return Signed.sign(BLOCK, listOf(json, iv, sealed), signSeed)
+    }
+
+    /**
+     * The header and the padded plaintext, or null unless `signer` signed the block in its exact form and its day key
+     * opens it. `dayKey` finds a key by its ID.
+     */
+    fun openBlock(bytes: ByteArray, signer: ByteArray, dayKey: (String) -> ByteArray?): Pair<BlockHeader, ByteArray>? {
+        val (json, iv, sealed) = Signed.verify(signer, BLOCK, bytes, 3) ?: return null
+        val header = BlockHeader.fromJson(json) ?: return null
+        val key = dayKey(header.key)?.takeIf { it.size == DAY_KEY_BYTES } ?: return null
+        if (iv.size != IV_BYTES) return null
+        return try {
+            header to aesGcm(Cipher.DECRYPT_MODE, key, iv, json).doFinal(sealed)
+        } catch (e: GeneralSecurityException) {
+            null
+        }
+    }
+
+    fun sealKeyCopy(header: KeyCopyHeader, dayKey: ByteArray, signSeed: ByteArray): ByteArray =
+        sealKeyCopy(header, dayKey, signSeed, hpke().generatePrivateKey())
+
+    @VisibleForTesting
+    internal fun sealKeyCopy(
+        header: KeyCopyHeader,
+        dayKey: ByteArray,
+        signSeed: ByteArray,
+        ephemeral: AsymmetricCipherKeyPair
+    ): ByteArray {
+        require(dayKey.size == DAY_KEY_BYTES) { "Wrong day key size" }
+        val json = header.toJson()
+        val hpke = hpke()
+        val context = hpke.setupBaseS(hpke.deserializePublicKey(base64(header.reader)), keyCopyInfo(json), ephemeral)
+        val sealed = context.seal(ByteArray(0), dayKey)
+        return Signed.sign(KEY_COPY, listOf(json, context.encapsulation, sealed), signSeed)
+    }
+
+    /**
+     * The header and the day key, or null unless `signer` signed the copy in its exact form for the reader whose 32
+     * raw private bytes are `readerPrivate`.
+     */
+    fun openKeyCopy(bytes: ByteArray, signer: ByteArray, readerPrivate: ByteArray): Pair<KeyCopyHeader, ByteArray>? {
+        val (json, encapsulated, sealed) = Signed.verify(signer, KEY_COPY, bytes, 3) ?: return null
+        val header = KeyCopyHeader.fromJson(json) ?: return null
+        val readerPublic = X25519PrivateKeyParameters(readerPrivate, 0).generatePublicKey().encoded
+        val hpke = hpke()
+        return try {
+            if (!readerPublic.contentEquals(base64(header.reader))) return null
+            val context = hpke.setupBaseR(encapsulated, hpke.deserializePrivateKey(readerPrivate, readerPublic), keyCopyInfo(json))
+            val key = context.open(ByteArray(0), sealed)
+            if (key.size == DAY_KEY_BYTES) header to key else null
+        } catch (e: InvalidCipherTextException) {
+            null
+        } catch (e: IllegalArgumentException) {
+            null
+        }
+    }
+
+    /** The key pair RFC 9180's `DeriveKeyPair` makes from the test vectors' `ikmE`. */
+    @VisibleForTesting
+    internal fun ephemeralFrom(ikm: ByteArray): AsymmetricCipherKeyPair = hpke().deriveKeyPair(ikm)
+
+    fun adoption(card: Card, day: Int, blocks: List<String>, signSeed: ByteArray) = Signed.sign(
+        "colota/adoption/v1",
+        listOf(
+            Signed.exactJson(
+                "v" to 1, "account" to card.account, "device" to card.device, "generation" to card.generation,
+                "day" to day, "blocks" to blocks.sorted()
+            )
+        ),
+        signSeed
+    )
+
+    /** `device` is the server's ID of the device row, from `GET /v1/device`. */
+    fun readRequest(account: String, device: String, until: Long, rootSeed: ByteArray) = Signed.sign(
+        "colota/read/v1",
+        listOf(Signed.exactJson("v" to 1, "account" to account, "device" to device, "until" to until)),
+        rootSeed
+    )
+
+    fun deleteRequest(card: Card, from: Int, to: Int, until: Long, signSeed: ByteArray) = Signed.sign(
+        "colota/delete/v1",
+        listOf(
+            Signed.exactJson(
+                "v" to 1, "account" to card.account, "device" to card.device, "from" to from, "to" to to,
+                "until" to until
+            )
+        ),
+        signSeed
+    )
+
+    private fun keyCopyInfo(header: ByteArray) =
+        KEY_COPY.toByteArray() + MessageDigest.getInstance("SHA-256").digest(header)
+
+    private fun base64(text: String) = Base64.getDecoder().decode(text)
+}

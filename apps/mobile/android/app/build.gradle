@@ -185,9 +185,12 @@ android {
         unitTests.all {
             // Bump heap to avoid OOM when running the full test suite.
             maxHeapSize = "4g"
-            // WireFixturesTest reads the repo's fixtures/wire; without this a fixture-only change leaves the task up to date.
+            // WireFixturesTest and ColotaObjectsTest read the repo's fixtures; without this a fixture-only change leaves the task up to date.
             inputs.dir(rootProject.file("../../../fixtures/wire"))
                 .withPropertyName("wireFixtures")
+                .withPathSensitivity(PathSensitivity.RELATIVE)
+            inputs.dir(rootProject.file("../../../fixtures/server"))
+                .withPropertyName("serverFixtures")
                 .withPathSensitivity(PathSensitivity.RELATIVE)
         }
     }

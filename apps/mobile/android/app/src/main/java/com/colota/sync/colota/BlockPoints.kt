@@ -1,0 +1,186 @@
+/**
+ * Copyright (C) 2026 Max Dietrich
+ * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
+ */
+
+package com.Colota.sync.colota
+
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.util.zip.DataFormatException
+import java.util.zip.Deflater
+import java.util.zip.Inflater
+
+/** One point as a block stores it. Every number is already in the unit of its column; [UNKNOWN] marks a missing one. */
+data class BlockPoint(
+    val time: Int,
+    val lat: Int,
+    val lon: Int,
+    val accuracy: Int,
+    val altitude: Int,
+    val speed: Int,
+    val bearing: Int,
+    val battery: Int,
+    val batteryStatus: Int,
+    val zone: String,
+    val note: String?,
+    val upload: Int
+) {
+    companion object {
+        const val UNKNOWN = Int.MIN_VALUE
+    }
+}
+
+/**
+ * The points inside a block: varint columns, deflated and padded to a power of two. Reading throws
+ * [IllegalArgumentException] for anything that is not in this form, so a hostile block can't exhaust the heap.
+ */
+object BlockPoints {
+
+    private const val COLUMNS = 12
+    private const val SMALLEST = 128
+    private const val MAX_PLAINTEXT = 1024 * 1024
+    // A day of one point a second encodes to about 5 MiB at worst.
+    private const val MAX_ENCODED = 8 * 1024 * 1024
+
+    fun encode(points: List<BlockPoint>): ByteArray {
+        val zones = points.map { it.zone }.distinct()
+        val notes = points.mapNotNull { it.note }.distinct()
+        val out = ByteArrayOutputStream()
+        fun varint(value: Int) {
+            var v = value
+            while ((v and 0x7F.inv()) != 0) {
+                out.write((v and 0x7F) or 0x80)
+                v = v ushr 7
+            }
+            out.write(v)
+        }
+        fun strings(list: List<String>) {
+            varint(list.size)
+            for (text in list) {
+                val bytes = text.toByteArray()
+                varint(bytes.size)
+                out.write(bytes)
+            }
+        }
+        varint(points.size)
+        strings(zones)
+        strings(notes)
+        for (column in columnsOf(points, zones, notes)) {
+            var previous = 0
+            for (value in column) {
+                val delta = value - previous
+                varint((delta shl 1) xor (delta shr 31))
+                previous = value
+            }
+        }
+        return out.toByteArray()
+    }
+
+    fun decode(encoded: ByteArray): List<BlockPoint> {
+        var at = 0
+        val remaining = { encoded.size - at }
+        fun varint(): Int {
+            var value = 0
+            for (shift in 0..28 step 7) {
+                require(at < encoded.size) { "Points cut off" }
+                val byte = encoded[at++].toInt() and 0xFF
+                value = value or ((byte and 0x7F) shl shift)
+                if (byte < 0x80) return value
+            }
+            throw IllegalArgumentException("Varint too long")
+        }
+        fun strings(): List<String> {
+            val count = varint()
+            require(count in 0..remaining()) { "Impossible list size $count" }
+            return List(count) {
+                val size = varint()
+                require(size in 0..remaining()) { "Impossible text size $size" }
+                String(encoded, at, size).also { at += size }
+            }
+        }
+        val count = varint()
+        val zones = strings()
+        val notes = strings()
+        require(count in 0..remaining() / COLUMNS) { "Impossible point count $count" }
+        val columns = Array(COLUMNS) {
+            var previous = 0
+            IntArray(count) {
+                val zigzag = varint()
+                previous += (zigzag ushr 1) xor -(zigzag and 1)
+                previous
+            }
+        }
+        require(at == encoded.size) { "Bytes after the last column" }
+        return List(count) { i ->
+            val c = columns.map { it[i] }
+            require(c[9] in zones.indices && c[10] in 0..notes.size) { "Zone or note out of range" }
+            BlockPoint(
+                time = c[0], lat = c[1], lon = c[2], accuracy = c[3], altitude = c[4], speed = c[5], bearing = c[6],
+                battery = c[7], batteryStatus = c[8], zone = zones[c[9]], note = if (c[10] == 0) null else notes[c[10] - 1],
+                upload = c[11]
+            )
+        }
+    }
+
+    /** The deflated points with their length in front, padded with zeros to a power of two. */
+    fun pack(encoded: ByteArray): ByteArray {
+        val deflater = Deflater(Deflater.DEFAULT_COMPRESSION, true)
+        val compressed = ByteArrayOutputStream()
+        try {
+            deflater.setInput(encoded)
+            deflater.finish()
+            val buffer = ByteArray(8192)
+            while (!deflater.finished()) compressed.write(buffer, 0, deflater.deflate(buffer))
+        } finally {
+            deflater.end()
+        }
+        var size = SMALLEST
+        while (size < compressed.size() + 4) size *= 2
+        require(size <= MAX_PLAINTEXT) { "Too many points for one block" }
+        return ByteBuffer.allocate(size).putInt(compressed.size()).put(compressed.toByteArray()).array()
+    }
+
+    fun unpack(plaintext: ByteArray): ByteArray {
+        val total = plaintext.size
+        require(total in SMALLEST..MAX_PLAINTEXT && (total and (total - 1)) == 0) { "Not a padded size: $total" }
+        val size = ByteBuffer.wrap(plaintext).int
+        require(size in 0..total - 4) { "Compressed length past the end" }
+        require((4 + size until total).all { plaintext[it] == 0.toByte() }) { "Padding is not zero" }
+        val inflater = Inflater(true)
+        val out = ByteArrayOutputStream()
+        try {
+            inflater.setInput(plaintext, 4, size)
+            val buffer = ByteArray(8192)
+            while (!inflater.finished()) {
+                val read = try {
+                    inflater.inflate(buffer)
+                } catch (e: DataFormatException) {
+                    throw IllegalArgumentException("Not a deflate stream", e)
+                }
+                require(read > 0 || !inflater.needsInput()) { "Deflate stream cut off" }
+                out.write(buffer, 0, read)
+                require(out.size() <= MAX_ENCODED) { "Points too large" }
+            }
+            require(inflater.remaining == 0) { "Bytes after the deflate stream" }
+        } finally {
+            inflater.end()
+        }
+        return out.toByteArray()
+    }
+
+    private fun columnsOf(points: List<BlockPoint>, zones: List<String>, notes: List<String>): List<List<Int>> = listOf(
+        points.map { it.time },
+        points.map { it.lat },
+        points.map { it.lon },
+        points.map { it.accuracy },
+        points.map { it.altitude },
+        points.map { it.speed },
+        points.map { it.bearing },
+        points.map { it.battery },
+        points.map { it.batteryStatus },
+        points.map { zones.indexOf(it.zone) },
+        points.map { if (it.note == null) 0 else notes.indexOf(it.note) + 1 },
+        points.map { it.upload }
+    )
+}
