@@ -35,7 +35,8 @@ internal object ColotaTables {
     const val MARK_EDITED = "UPDATE $DAYS SET edits = edits + 1, dirty = 1 " +
         "WHERE day = (SELECT timestamp / 86400 FROM $TABLE_LOCATIONS WHERE id = ?)"
 
-    // One row: the card whose keys sealed every block here. `seen_id` is the last locations id given to a day.
+    // One row: the card whose keys sealed every block here. `card_bytes` is the card as signed, `registered` is set
+    // once the server took it. `seen_id` is the last locations id given to a day.
     private const val CREATE_STATE = """
         CREATE TABLE $STATE (
             id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -46,6 +47,8 @@ internal object ColotaTables {
             recovery TEXT NOT NULL,
             kem TEXT NOT NULL,
             sign TEXT NOT NULL,
+            card_bytes BLOB NOT NULL,
+            registered INTEGER NOT NULL,
             seen_id INTEGER NOT NULL
         )
     """
