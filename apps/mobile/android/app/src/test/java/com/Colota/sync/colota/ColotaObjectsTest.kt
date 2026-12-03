@@ -7,10 +7,13 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.nio.ByteBuffer
 import java.security.MessageDigest
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.Base64
 import kotlin.random.Random
 
@@ -63,6 +66,15 @@ class ColotaObjectsTest {
             ColotaObjects.deleteRequest(
                 cards[1], deleteHeader.getInt("from"), deleteHeader.getInt("to"), deleteHeader.getLong("until"), secondSign
             )
+        )
+    }
+
+    @Test
+    fun `signatures move to Ed25519 plus ML-DSA-65 before NIST deprecates Ed25519 in 2030`() {
+        assertTrue(
+            "NIST IR 8547 deprecates Ed25519 in 2030. Move every signed object of apps/server/FORMATS.md to " +
+                "Ed25519 plus ML-DSA-65 under new labels and let the old root key sign the new one while it still holds.",
+            LocalDate.now(ZoneOffset.UTC) < LocalDate.of(2028, 1, 1)
         )
     }
 

@@ -22,6 +22,8 @@ Colota Server stores location history that it cannot read. The phone encrypts ev
 
 X-Wing ([draft-connolly-cfrg-xwing-kem-11](https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/11/)) combines X25519 with ML-KEM-768, so a key copy stays closed unless both are broken. Its private key is a 32-byte seed, its public key 1216 bytes. Ed25519 keys are 32 bytes.
 
+Signatures stay Ed25519 for now: unlike encrypted data, a signature can't be recorded today and broken later, so it only has to change before quantum computers can forge one. Every signed object moves to Ed25519 plus ML-DSA-65 before NIST deprecates Ed25519 in 2030, and `ColotaObjectsTest` fails from 2028 until it has.
+
 Every day gets a random 32-byte AES-256 key and a random 16-byte key ID. The final block of a day gets a new key. A key belongs to one day and one card, so a phone that took over draws new keys, even for a day the old phone started.
 
 ## Recovery Words
