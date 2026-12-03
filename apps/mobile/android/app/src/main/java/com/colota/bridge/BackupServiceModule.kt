@@ -23,6 +23,7 @@ import com.Colota.data.SettingsKeys
 import com.Colota.export.AutoExportScheduler
 import com.Colota.export.AutoExportWorker
 import com.Colota.service.LocationForegroundService
+import com.Colota.sync.colota.ColotaSync
 import com.Colota.triggers.TrackingControl
 import com.Colota.util.AppLogger
 import com.Colota.util.SafPickerCoordinator
@@ -44,6 +45,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Arrays
@@ -357,9 +359,12 @@ class BackupServiceModule(reactContext: ReactApplicationContext) :
         ) {
             delay(SERVICE_STOP_POLL_MS)
         }
+        val remaining = (deadline - System.currentTimeMillis()).coerceAtLeast(SERVICE_STOP_POLL_MS)
+        val colotaIdle = withTimeoutOrNull(remaining) { ColotaSync.awaitIdle() } != null
         val stragglers = buildList {
             if (LocationForegroundService.isRunning) add("location service")
             if (AutoExportWorker.isRunning) add("auto-export worker")
+            if (!colotaIdle) add("Colota Server sync")
         }
         if (stragglers.isNotEmpty()) {
             throw IllegalStateException(

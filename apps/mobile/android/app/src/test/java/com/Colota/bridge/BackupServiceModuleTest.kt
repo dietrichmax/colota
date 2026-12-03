@@ -20,6 +20,7 @@ import com.Colota.data.DatabaseHelper
 import com.Colota.data.SettingsKeys
 import com.Colota.export.AutoExportScheduler
 import com.Colota.service.LocationForegroundService
+import com.Colota.sync.colota.ColotaSync
 import com.Colota.triggers.TrackingControl
 import com.Colota.util.AppLogger
 import com.Colota.util.SecureStorageHelper
@@ -28,6 +29,7 @@ import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.BridgeReactContext
 import io.mockk.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -233,6 +235,20 @@ class BackupServiceModuleTest {
             verify(exactly = 1) { TrackingControl.start(any(), "Resumed after a failed restore") }
         } finally {
             unmockkObject(LocationForegroundService.Companion)
+        }
+    }
+
+    @Test
+    fun `a restore refuses while a Colota Server sync pass still runs`() {
+        enableAutoExport()
+        val backup = backupBytes()
+        mockkObject(ColotaSync.Companion)
+        try {
+            coEvery { ColotaSync.awaitIdle() } coAnswers { awaitCancellation() }
+
+            assertEquals("E_BACKUP_PRECONDITION", restore(backup, password).rejectCode)
+        } finally {
+            unmockkObject(ColotaSync.Companion)
         }
     }
 
