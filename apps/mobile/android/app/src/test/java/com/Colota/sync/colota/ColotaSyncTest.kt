@@ -7,18 +7,33 @@ import com.Colota.importer.ImportRow
 import com.Colota.sync.colota.BlockHeader.Companion.DAY
 import com.Colota.sync.colota.BlockPoint.Companion.UNKNOWN
 import org.bouncycastle.crypto.params.X25519PrivateKeyParameters
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.DataInputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.SocketException
 import java.util.Base64
+import java.util.Collections
 import java.util.TimeZone
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+import kotlin.concurrent.thread
 import kotlin.random.Random
 
 /** Software AES keys stand in for the Keystore, which Robolectric doesn't have. */
@@ -48,6 +63,7 @@ class ColotaSyncTest {
     )
     private lateinit var db: DatabaseHelper
     private lateinit var sync: ColotaSync
+    private val server = FakeServer()
 
     @Before
     fun setUp() {
@@ -61,6 +77,7 @@ class ColotaSyncTest {
 
     @After
     fun tearDown() {
+        server.close()
         db.close()
         resetSingleton()
         TimeZone.setDefault(phoneZone)
@@ -259,6 +276,196 @@ class ColotaSyncTest {
         assertThrows(android.database.SQLException::class.java) { sync.start(card) }
     }
 
+    @Test
+    fun `stored items leave the outbox, and a stored day block replaces the sync blocks here as on the server`() =
+        bounded {
+            save(100)
+            assertEquals(Answer.Ok(Unit), sync.sync(server.api) { noon })
+            assertEquals(0, count("SELECT COUNT(*) FROM colota_key_copies"))
+            assertEquals(0, count("SELECT COUNT(*) FROM colota_blocks WHERE state = 0 OR bytes IS NOT NULL"))
+
+            assertEquals(Answer.Ok(Unit), sync.sync(server.api) { (day + 1) * 86_400L + 3_600 })
+            assertEquals(listOf(DAY), server.blocks.map { headerOf(it).kind }.drop(1))
+            assertEquals(1, count("SELECT COUNT(*) FROM colota_blocks"))
+            assertEquals(1, count("SELECT COUNT(*) FROM colota_days WHERE key_id IS NULL AND sealed_key IS NULL"))
+        }
+
+    @Test
+    fun `a new key's copies go in the same request as the block that needs them`() = bounded {
+        save(100)
+        sync.sync(server.api) { noon }
+        val (copies, blocks) = server.batches.single()
+        assertEquals(2 to 1, copies.size to blocks.size)
+    }
+
+    @Test
+    fun `without an answer the same bytes go again, so the server never gets two blocks for one point`() = bounded {
+        save(100)
+        server.status = 503
+        assertEquals(Answer.Retry(503), sync.sync(server.api) { noon })
+        server.status = 200
+        save(200)
+        assertEquals(Answer.Ok(Unit), sync.sync(server.api) { noon })
+
+        assertArrayEquals(server.blocks[0], server.blocks[1])
+        assertEquals(2 to 2, headerOf(server.blocks[2]).let { it.first to it.last })
+    }
+
+    @Test
+    fun `a rate limit ends the pass and keeps everything for the next one`() = bounded {
+        save(100)
+        server.status = 429
+        assertEquals(Answer.RateLimited(120), sync.sync(server.api) { noon })
+        assertEquals(1, pendingBlocks().size)
+        assertEquals(2, count("SELECT COUNT(*) FROM colota_key_copies"))
+    }
+
+    @Test
+    fun `a refused block holds its day, which seals and sends nothing more while other days go on`() = bounded {
+        save(100)
+        save(100 - 86_400L)
+        server.result = { block, bytes -> if (block && headerOf(bytes).day == day) "invalid" else "stored" }
+        sync.sync(server.api) { noon }
+        val sent = server.blocks.size
+
+        save(200)
+        save(200 - 86_400L)
+        sync.sync(server.api) { noon }
+        assertEquals(listOf(day - 1), server.blocks.drop(sent).map { headerOf(it).day })
+        assertEquals(1, count("SELECT COUNT(*) FROM colota_days WHERE day = $day AND refused = 'invalid'"))
+        assertEquals(1, pendingBlocks().size)
+    }
+
+    @Test
+    fun `a full server gets the same bytes again a day later, and a stored retry frees the day`() = bounded {
+        save(100)
+        server.result = { block, _ -> if (block) "over_quota" else "stored" }
+        sync.sync(server.api) { noon }
+        val refused = server.blocks.single()
+
+        sync.sync(server.api) { noon + 3_600 }
+        assertEquals(1, server.blocks.size)
+
+        server.result = { _, _ -> "stored" }
+        sync.sync(server.api) { noon + 86_400 }
+        assertArrayEquals(refused, server.blocks[1])
+        assertEquals(0, count("SELECT COUNT(*) FROM colota_days WHERE refused IS NOT NULL"))
+    }
+
+    @Test
+    fun `refusals other than a full server or a clock far off wait for release, since the same bytes can't help`() =
+        bounded {
+            val waiting = listOf("invalid", "too_big", "overlap", "deleted")
+            waiting.indices.forEach { save(100 - it * 86_400L) }
+            server.result = { block, bytes -> if (block) waiting[day - headerOf(bytes).day] else "stored" }
+            sync.sync(server.api) { noon }
+            sync.sync(server.api) { noon + 2 * 86_400 }
+            assertEquals(4, server.blocks.size)
+            assertEquals(waiting, refusals())
+
+            server.result = { _, _ -> "stored" }
+            sync.release()
+            sync.sync(server.api) { noon + 2 * 86_400 }
+            for (sent in 0..3) assertArrayEquals(server.blocks[sent], server.blocks[sent + 4])
+            assertEquals(0, count("SELECT COUNT(*) FROM colota_days WHERE refused IS NOT NULL"))
+        }
+
+    @Test
+    fun `held blocks count as waiting, so a full account doesn't seal its whole history to keep here`() = bounded {
+        val oneBlockAtATime = ColotaSync(db, colotaKeys, maxPendingBytes = 1)
+        save(100)
+        save(100 - 86_400L)
+        server.result = { block, _ -> if (block) "over_quota" else "stored" }
+        oneBlockAtATime.sync(server.api) { noon }
+        oneBlockAtATime.sync(server.api) { noon }
+
+        assertEquals(listOf(day), server.blocks.map { headerOf(it).day })
+        assertEquals(1, count("SELECT COUNT(*) FROM colota_blocks"))
+    }
+
+    @Test
+    fun `a held day seals nothing even with no block waiting, so a pass doesn't read its points for nothing`() =
+        bounded {
+            save(100)
+            sync.sync(server.api) { noon }
+            db.writableDatabase.execSQL("UPDATE colota_days SET refused = 'conflict', refused_at = 0")
+            save(200)
+            assertEquals(0, sync.seal(noon))
+        }
+
+    @Test
+    fun `a block that waits for its key copies doesn't keep the pass going`() = bounded {
+        save(100)
+        server.result = { block, _ -> if (block) "missing_key_copy" else "stored" }
+        assertEquals(Answer.Ok(Unit), sync.sync(server.api) { noon })
+        assertEquals(2, server.batches.size)
+        assertEquals(1, pendingBlocks().size)
+    }
+
+    @Test
+    fun `a request whose every item is refused doesn't end the pass, so the days after it still go`() = bounded {
+        for (past in 0..100) save(100 - past * 86_400L)
+        server.result = { block, bytes ->
+            val itemDay = if (block) headerOf(bytes).day else copyHeaderOf(bytes).day
+            if (itemDay > day - 100) "over_quota" else "stored"
+        }
+        sync.sync(server.api) { noon }
+
+        assertEquals(day - 100, headerOf(server.blocks.last()).day)
+        assertEquals(1, count("SELECT COUNT(*) FROM colota_blocks WHERE state = 1"))
+    }
+
+    @Test
+    fun `no request carries more than the server takes, and every day still arrives`() = bounded {
+        for (past in 0..100) save(100 - past * 86_400L)
+        sync.sync(server.api) { noon }
+
+        assertTrue(server.batches.all { (copies, blocks) -> copies.size <= 200 && blocks.size <= 100 })
+        assertEquals(101, server.blocks.map { headerOf(it).day }.distinct().size)
+        assertEquals(0, count("SELECT COUNT(*) FROM colota_blocks WHERE state = 0"))
+    }
+
+    @Test
+    fun `a request the server refuses as a whole holds no day, and the same bytes go once it takes them`() = bounded {
+        save(100)
+        server.status = 413
+        assertEquals(Answer.Refused(413), sync.sync(server.api) { noon })
+        assertEquals(0, count("SELECT COUNT(*) FROM colota_days WHERE refused IS NOT NULL"))
+
+        server.status = 200
+        assertEquals(Answer.Ok(Unit), sync.sync(server.api) { noon })
+        assertArrayEquals(server.blocks[0], server.blocks[1])
+    }
+
+    @Test
+    fun `no request is bigger than the server takes as Android writes it, and every block still arrives`() = bounded {
+        for (past in 0..4) save(100 - past * 86_400L)
+        sync.seal(noon)
+        val copies = db.readableDatabase.rawQuery("SELECT bytes FROM colota_key_copies", null).use {
+            buildList { while (it.moveToNext()) add(it.getBlob(0)) }
+        }
+        val limit = 1024 + copies.sumOf { androidChars(it) } + 2 * pendingBlocks().maxOf { androidChars(it) }
+        ColotaSync(db, colotaKeys, maxBodyBytes = limit).sync(server.api) { noon }
+
+        assertTrue(server.bodySizes.all { it <= limit })
+        assertTrue(server.batches.size >= 2)
+        assertEquals(5, server.blocks.size)
+    }
+
+    @Test
+    fun `two passes at once send each block once`() {
+        save(100)
+        server.delayMs = 300
+        bounded { repeat(2) { launch { sync.sync(server.api) { noon } } } }
+        assertEquals(1, server.blocks.size)
+    }
+
+    /** Fails a pass that never ends instead of hanging the build. */
+    private fun bounded(test: suspend CoroutineScope.() -> Unit) = runBlocking { withTimeout(30_000) { test() } }
+
+    /** An item's share of the body as Android's JSON writes it: base64 with `\/` for `/`, quotes and a comma. */
+    private fun androidChars(bytes: ByteArray) = base64(bytes).let { it.length + it.count { c -> c == '/' } + 3 }
+
     private val signSeed = Random(1).nextBytes(32)
     private val kemPrivate = Random(2).nextBytes(32)
     private val recoveryPrivate = Random(3).nextBytes(32)
@@ -312,6 +519,76 @@ class ColotaSyncTest {
         val (_, plaintext) = ColotaObjects.openBlock(block, b64(card.sign)) { dayKey(it) }!!
         return BlockPoints.decode(BlockPoints.unpack(plaintext))
     }
+
+    /**
+     * Plays `POST /v1/batches`: answers each item with [result] and keeps every request, answered or not, with its
+     * size as Android's JSON would write it.
+     */
+    private class FakeServer : AutoCloseable {
+        val batches: MutableList<Pair<List<ByteArray>, List<ByteArray>>> = Collections.synchronizedList(mutableListOf())
+        val bodySizes: MutableList<Int> = Collections.synchronizedList(mutableListOf())
+        val blocks get() = batches.flatMap { it.second }
+        @Volatile var status = 200
+        @Volatile var delayMs = 0L
+        @Volatile var result: (block: Boolean, bytes: ByteArray) -> String = { _, _ -> "stored" }
+        private val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+        val api = ColotaApi("http://127.0.0.1:${socket.localPort}", "device-token")
+
+        init {
+            thread(isDaemon = true) {
+                while (!socket.isClosed) {
+                    val client = try { socket.accept() } catch (e: SocketException) { break }
+                    client.use { answer(it) }
+                }
+            }
+        }
+
+        private fun answer(client: Socket) {
+            val input = DataInputStream(client.getInputStream().buffered())
+            fun line() = generateSequence { input.read().takeIf { it >= 0 } }.takeWhile { it != '\n'.code }
+                .map { it.toChar() }.joinToString("").trimEnd('\r')
+            line()
+            val headers = generateSequence { line().takeIf { it.isNotEmpty() } }
+                .associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
+            val body = ByteArray(headers.getValue("content-length").toInt()).also { input.readFully(it) }
+            val json = JSONObject(String(body))
+            val copies = json.getJSONArray("keyCopies").let { a -> List(a.length()) { b64(a.getString(it)) } }
+            val blocks = json.getJSONArray("blocks").let { a -> List(a.length()) { b64(a.getString(it)) } }
+            batches += copies to blocks
+            bodySizes += body.size + body.count { it == '/'.code.toByte() }
+            Thread.sleep(delayMs)
+            val reply = if (status in 400..499 && status != 429) {
+                "HTTP/1.1 $status Status\r\nContent-Type: application/problem+json\r\nContent-Length: 2\r\n" +
+                    "Connection: close\r\n\r\n{}"
+            } else if (status != 200) {
+                "HTTP/1.1 $status Status\r\nRetry-After: 120\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            } else {
+                fun results(items: List<ByteArray>, block: Boolean) = JSONArray(items.map {
+                    JSONObject().put("hash", ColotaObjects.hash(it)).put("result", result(block, it))
+                })
+                val answer = JSONObject().put("keyCopies", results(copies, false)).put("blocks", results(blocks, true))
+                    .toString().toByteArray()
+                "HTTP/1.1 200 OK\r\nContent-Length: ${answer.size}\r\nConnection: close\r\n\r\n" + String(answer)
+            }
+            client.getOutputStream().apply { write(reply.toByteArray()); flush() }
+        }
+
+        override fun close() = socket.close()
+
+        private fun b64(text: String) = Base64.getDecoder().decode(text)
+    }
+
+    /** The block's header as the server reads it, without its key. */
+    private fun headerOf(block: ByteArray) = BlockHeader.fromJson(firstPart(block))!!
+
+    private fun copyHeaderOf(copy: ByteArray) = KeyCopyHeader.fromJson(firstPart(copy))!!
+
+    private fun firstPart(signed: ByteArray) = Signed.unframe(Signed.unframe(signed, 2)!![0], 3)!![0]
+
+    /** Each held day's result, newest day first. */
+    private fun refusals(): List<String> = db.readableDatabase
+        .rawQuery("SELECT refused FROM colota_days WHERE refused IS NOT NULL ORDER BY day DESC", null)
+        .use { buildList { while (it.moveToNext()) add(it.getString(0)) } }
 
     private fun count(sql: String) = db.readableDatabase.rawQuery(sql, null).use { it.moveToFirst(); it.getInt(0) }
 
