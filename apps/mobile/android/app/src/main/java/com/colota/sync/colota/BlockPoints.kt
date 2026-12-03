@@ -49,7 +49,7 @@ object BlockPoints {
         val out = ByteArrayOutputStream()
         fun varint(value: Int) {
             var v = value
-            while (v and 0x7F.inv() != 0) {
+            while ((v and 0x7F.inv()) != 0) {
                 out.write((v and 0x7F) or 0x80)
                 v = v ushr 7
             }
@@ -143,7 +143,7 @@ object BlockPoints {
 
     fun unpack(plaintext: ByteArray): ByteArray {
         val total = plaintext.size
-        require(total in SMALLEST..MAX_PLAINTEXT && total and (total - 1) == 0) { "Not a padded size: $total" }
+        require(total in SMALLEST..MAX_PLAINTEXT && (total and (total - 1)) == 0) { "Not a padded size: $total" }
         val size = ByteBuffer.wrap(plaintext).int
         require(size in 0..total - 4) { "Compressed length past the end" }
         require((4 + size until total).all { plaintext[it] == 0.toByte() }) { "Padding is not zero" }
