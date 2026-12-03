@@ -8,15 +8,19 @@ import com.Colota.sync.colota.BlockHeader.Companion.DAY
 import com.Colota.sync.colota.BlockPoint.Companion.UNKNOWN
 import org.bouncycastle.crypto.params.X25519PrivateKeyParameters
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -30,6 +34,8 @@ import java.net.Socket
 import java.net.SocketException
 import java.util.Base64
 import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.TimeZone
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -43,7 +49,12 @@ class ColotaSyncTest {
     private class FakeKeystore : ColotaKeys.Keystore {
         val keys = mutableMapOf<String, SecretKey>()
 
-        override fun key(alias: String) = keys[alias]
+        @Volatile var onKey: (() -> Unit)? = null
+
+        override fun key(alias: String): SecretKey? {
+            onKey?.invoke()
+            return keys[alias]
+        }
 
         override fun create(alias: String, needsUnlock: Boolean): SecretKey =
             KeyGenerator.getInstance("AES").apply { init(256) }.generateKey().also { keys[alias] = it }
@@ -488,6 +499,40 @@ class ColotaSyncTest {
         server.delayMs = 300
         bounded { repeat(2) { launch { sync.sync(server.api) { noon } } } }
         assertEquals(1, server.blocks.size)
+    }
+
+    @Test
+    fun `a restore waits for a pass mid-upload and its answer is not applied`() = bounded {
+        save(100)
+        server.delayMs = 500
+        val pass = async { runCatching { sync.sync(server.api) { noon } } }
+        while (server.batches.isEmpty()) delay(10)
+
+        DatabaseHelper.setRestoreInProgress(true)
+        try {
+            ColotaSync.awaitIdle()
+        } finally {
+            DatabaseHelper.setRestoreInProgress(false)
+        }
+
+        assertTrue(pass.await().exceptionOrNull() is IllegalStateException)
+        assertEquals(1, pendingBlocks().size)
+    }
+
+    @Test
+    fun `a restore waits for a pass that seals outside a sync, and can give up on it`() = bounded {
+        save(100)
+        val inPass = CountDownLatch(1)
+        val finish = CountDownLatch(1)
+        keystore.onKey = { inPass.countDown(); finish.await(5, TimeUnit.SECONDS) }
+        val sealing = thread { sync.seal(noon) }
+        inPass.await()
+
+        assertNull(withTimeoutOrNull(200) { ColotaSync.awaitIdle() })
+        keystore.onKey = null
+        finish.countDown()
+        sealing.join()
+        ColotaSync.awaitIdle()
     }
 
     /** Fails a pass that never ends instead of hanging the build. */

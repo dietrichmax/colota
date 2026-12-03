@@ -21,6 +21,7 @@ import com.Colota.sync.colota.BlockPoint.Companion.UNKNOWN
 import com.Colota.sync.colota.DayBlocks.SECONDS_PER_DAY
 import com.Colota.util.AppLogger
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -28,6 +29,8 @@ import java.time.DateTimeException
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.Base64
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -54,9 +57,15 @@ class ColotaSync(
         private const val BLOCKS_PER_BATCH = 100
         private val knownZones by lazy { ZoneId.getAvailableZoneIds() }
         // Every instance shares one database, and a pass reads a day before it writes it.
-        private val PASS = Any()
+        private val PASS = ReentrantLock()
         // Two passes sending at once would upload the same batch twice and apply late answers over newer ones.
         private val SENDING = Mutex()
+
+        /**
+         * Returns once no pass holds either lock, so none writes into a database being replaced or applies old answers
+         * to the restored one; with the restore flag set, the next one throws before touching the database.
+         */
+        suspend fun awaitIdle() = SENDING.withLock { runInterruptible { PASS.lockInterruptibly(); PASS.unlock() } }
 
         /** An IANA name for a zone ID; a fixed offset becomes its `Etc/GMT` zone, or UTC without a whole hour. */
         internal fun ianaZone(id: String?): String {
@@ -80,19 +89,21 @@ class ColotaSync(
 
     /** Starts the sync state for [card], the card registered with this phone's keys. Throws if one exists. */
     fun start(card: Card) {
-        dbHelper.requireNotRestoring()
-        val values = ContentValues().apply {
-            put("id", 1)
-            put("account", card.account)
-            put("device", card.device)
-            put("generation", card.generation)
-            put("root", card.root)
-            put("recovery", card.recovery)
-            put("kem", card.kem)
-            put("sign", card.sign)
-            put("seen_id", 0)
+        PASS.withLock {
+            dbHelper.requireNotRestoring()
+            val values = ContentValues().apply {
+                put("id", 1)
+                put("account", card.account)
+                put("device", card.device)
+                put("generation", card.generation)
+                put("root", card.root)
+                put("recovery", card.recovery)
+                put("kem", card.kem)
+                put("sign", card.sign)
+                put("seen_id", 0)
+            }
+            dbHelper.writableDatabase.insertOrThrow(STATE, null, values)
         }
-        dbHelper.writableDatabase.insertOrThrow(STATE, null, values)
     }
 
     /**
@@ -100,7 +111,7 @@ class ColotaSync(
      * [maxPendingBytes] wait to be sent. Returns how many blocks it sealed. Throws on a Keystore failure; retry later.
      */
     fun seal(nowSeconds: Long): Int {
-        synchronized(PASS) {
+        PASS.withLock {
             dbHelper.requireNotRestoring()
             val db = dbHelper.writableDatabase
             val card = card(db) ?: return 0
@@ -155,7 +166,7 @@ class ColotaSync(
     }
 
     /** Lets every held day send and seal again, for a sync the user asked for. */
-    fun release() = synchronized(PASS) {
+    fun release() = PASS.withLock {
         dbHelper.requireNotRestoring()
         dbHelper.writableDatabase.execSQL("UPDATE $DAYS SET refused = NULL, refused_at = NULL")
     }
@@ -213,7 +224,7 @@ class ColotaSync(
      * Applies the server's answers in one transaction. A stored block replaces its blocks here as on the server and
      * makes its day plan again; a refusal holds its day. Returns how many items were stored or held.
      */
-    private fun apply(batch: Batch, uploaded: Uploaded, nowSeconds: Long): Int = synchronized(PASS) {
+    private fun apply(batch: Batch, uploaded: Uploaded, nowSeconds: Long): Int = PASS.withLock {
         dbHelper.requireNotRestoring()
         val db = dbHelper.writableDatabase
         inTransaction(db) {
