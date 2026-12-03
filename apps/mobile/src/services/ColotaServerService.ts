@@ -25,6 +25,33 @@ class ColotaServerService {
     this.ensureModule()
     return ColotaServerModule.pair(server, code)
   }
+
+  /** Whether this phone has an account's recovery words. */
+  static async hasAccount(): Promise<boolean> {
+    this.ensureModule()
+    return ColotaServerModule.hasAccount()
+  }
+
+  /** Whether the paired account has keys from another phone. Rejects like `pair`, or with `E_ACCOUNT`. */
+  static async accountHasKeys(): Promise<boolean> {
+    this.ensureModule()
+    return ColotaServerModule.accountHasKeys()
+  }
+
+  /**
+   * Asks for the screen lock with `title`, then creates the account and resolves with its recovery words. Rejects with
+   * `E_NO_LOCK`, `E_CANCELLED`, `E_NO_WORDS` or `E_ACCOUNT`.
+   */
+  static async createAccount(title: string): Promise<string[]> {
+    this.ensureModule()
+    return ColotaServerModule.createAccount(title)
+  }
+
+  /** Asks for the screen lock with `title`, then resolves with the recovery words. Rejects like `createAccount`. */
+  static async showWords(title: string): Promise<string[]> {
+    this.ensureModule()
+    return ColotaServerModule.showWords(title)
+  }
 }
 
 export default ColotaServerService

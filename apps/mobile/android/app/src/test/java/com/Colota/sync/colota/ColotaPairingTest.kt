@@ -160,6 +160,19 @@ class ColotaPairingTest {
     }
 
     @Test
+    fun `the words shown again are the ones the account was made from, and only right after an unlock`() {
+        stored[KEY_COLOTA_DEVICE_TOKEN] = "token"
+        every { sync.started() } returns false
+        every { sync.start(any(), any()) } returns Unit
+        val words = pairing.createAccount()
+
+        assertEquals(words, pairing.words())
+
+        keystore.unlocked = false
+        assertThrows(UserNotAuthenticatedException::class.java) { pairing.words() }
+    }
+
+    @Test
     fun `an unpaired phone gets no account, which would keep points from bulk deletes with no server behind it`() {
         every { sync.started() } returns false
 

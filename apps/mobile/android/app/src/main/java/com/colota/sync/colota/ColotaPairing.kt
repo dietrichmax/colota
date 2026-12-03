@@ -92,6 +92,15 @@ class ColotaPairing(
         RecoveryWords.encode(entropy)
     }
 
+    /** Whether this phone created or took over an account, so it has words to show. */
+    fun hasAccount(): Boolean = sync.started()
+
+    /**
+     * The recovery words, or null when this phone has none, as after removing the screen lock. Call it right after the
+     * owner unlocked: it throws `UserNotAuthenticatedException` otherwise.
+     */
+    fun words(): List<String>? = keys.words()?.let(RecoveryWords::encode)
+
     private fun randomBytes(size: Int) = ByteArray(size).also(random::nextBytes)
 
     private fun base64(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)

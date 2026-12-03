@@ -8,15 +8,23 @@ import com.Colota.sync.colota.ColotaPairing
 import com.Colota.util.SecureStorageHelper
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_DEVICE_TOKEN
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_SERVER_URL
+import android.security.keystore.UserNotAuthenticatedException
+import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.BridgeReactContext
+import com.facebook.react.bridge.JavaOnlyArray
 import com.facebook.react.bridge.Promise
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -29,13 +37,26 @@ class ColotaServerModuleTest {
         every { getString(any(), any()) } answers { stored[firstArg()] ?: secondArg() }
     }
     private val pairing = mockk<ColotaPairing>()
+    private val unlock = mockk<DeviceUnlock>(relaxed = true)
     private val name = ColotaServerModule.deviceName(Build.MODEL)
     private val module = ColotaServerModule(
         BridgeReactContext(ApplicationProvider.getApplicationContext<Context>()),
         storage,
         { pairing },
+        unlock,
         CoroutineScope(Dispatchers.Unconfined)
     )
+
+    @Before
+    fun setUp() {
+        mockkStatic(Arguments::class)
+        every { Arguments.createArray() } answers { JavaOnlyArray() }
+        every { unlock.hasScreenLock() } returns true
+        coEvery { unlock.unlock("Confirm") } returns true
+    }
+
+    @After
+    fun tearDown() = unmockkStatic(Arguments::class)
 
     @Test
     fun `the server counts as paired only with a device token, so a half-saved pairing offers pairing again`() {
@@ -81,5 +102,52 @@ class ColotaServerModuleTest {
         assertEquals("Android", ColotaServerModule.deviceName(""))
         assertEquals("Android", ColotaServerModule.deviceName(null))
         assertEquals(100, ColotaServerModule.deviceName("x".repeat(150)).length)
+    }
+
+    @Test
+    fun `an account is created only after the owner confirmed, so nobody holding the unlocked app makes words`() {
+        every { pairing.createAccount() } returns listOf("abandon", "ability")
+
+        coEvery { unlock.unlock("Confirm") } returns false
+        val cancelled = mockk<Promise>(relaxed = true)
+        module.createAccount("Confirm", cancelled)
+        verify { cancelled.reject("E_CANCELLED", any<String>()) }
+        verify(exactly = 0) { pairing.createAccount() }
+
+        coEvery { unlock.unlock("Confirm") } returns true
+        val created = mockk<Promise>(relaxed = true)
+        module.createAccount("Confirm", created)
+        verify { created.resolve(JavaOnlyArray.of("abandon", "ability")) }
+    }
+
+    @Test
+    fun `without a screen lock the words could not be protected, so nobody is asked and nothing is created`() {
+        every { unlock.hasScreenLock() } returns false
+        val promise = mockk<Promise>(relaxed = true)
+        module.createAccount("Confirm", promise)
+        verify { promise.reject("E_NO_LOCK", any<String>()) }
+        coVerify(exactly = 0) { unlock.unlock(any()) }
+        verify(exactly = 0) { pairing.createAccount() }
+    }
+
+    @Test
+    fun `showing the words again says when this phone has none or the Keystore refused the unlock`() {
+        every { pairing.words() } returns null
+        val none = mockk<Promise>(relaxed = true)
+        module.showWords("Confirm", none)
+        verify { none.reject("E_NO_WORDS", any<String>()) }
+
+        every { pairing.words() } throws UserNotAuthenticatedException()
+        val refused = mockk<Promise>(relaxed = true)
+        module.showWords("Confirm", refused)
+        verify { refused.reject("E_ACCOUNT", any<String>(), any<Throwable>()) }
+    }
+
+    @Test
+    fun `an account with keys from another phone reaches the screen, so it doesn't make a second set of words`() {
+        coEvery { pairing.accountHasKeys() } returns Answer.Ok(true)
+        val promise = mockk<Promise>(relaxed = true)
+        module.accountHasKeys(promise)
+        verify { promise.resolve(true) }
     }
 }

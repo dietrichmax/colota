@@ -416,7 +416,7 @@ export function DataManagementScreen({ navigation }: RootScreenProps<"Data Manag
                   testID="sync-now-row"
                   icon={Clock}
                   trailingIcon={busy === "flush" ? SpinningLoader : CloudUpload}
-                  label={t("data.syncNow")}
+                  label={t("common.syncNow")}
                   sub={syncSub}
                   subLines={2}
                   disabled={busy === "flush" ? false : isProcessing || syncBlocker !== null}

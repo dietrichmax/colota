@@ -19,18 +19,35 @@ jest.mock("@react-navigation/native", () => ({
 
 const mockGetServer = jest.fn()
 const mockPair = jest.fn()
+const mockHasAccount = jest.fn()
+const mockAccountHasKeys = jest.fn()
+const mockCreateAccount = jest.fn()
+const mockShowWords = jest.fn()
 jest.mock("../../services/ColotaServerService", () => ({
   __esModule: true,
   default: {
     getServer: () => mockGetServer(),
-    pair: (server: string, code: string) => mockPair(server, code)
+    pair: (server: string, code: string) => mockPair(server, code),
+    hasAccount: () => mockHasAccount(),
+    accountHasKeys: () => mockAccountHasKeys(),
+    createAccount: (title: string) => mockCreateAccount(title),
+    showWords: (title: string) => mockShowWords(title)
   }
 }))
 
 const mockIsValidEndpointProtocol = jest.fn()
+const mockManualFlush = jest.fn()
 jest.mock("../../services/NativeLocationService", () => ({
   __esModule: true,
-  default: { isValidEndpointProtocol: (url: string) => mockIsValidEndpointProtocol(url) }
+  default: {
+    isValidEndpointProtocol: (url: string) => mockIsValidEndpointProtocol(url),
+    manualFlush: () => mockManualFlush()
+  }
+}))
+
+const mockRestartTracking = jest.fn()
+jest.mock("../../contexts/TrackingProvider", () => ({
+  useTracking: () => ({ restartTracking: () => mockRestartTracking() })
 }))
 
 const mockShowAlert = jest.fn()
@@ -56,6 +73,7 @@ jest.mock("../../components", () => {
 })
 
 const server = "https://colota.example.org"
+const words = Array.from({ length: 24 }, (_, i) => `word${i + 1}`)
 const link = `colota://pair?server=${encodeURIComponent(server)}&code=token_123`
 
 async function renderScreen(params?: object) {
@@ -69,7 +87,15 @@ beforeEach(() => {
   mockGetServer.mockResolvedValue(null)
   mockPair.mockResolvedValue(undefined)
   mockIsValidEndpointProtocol.mockResolvedValue(true)
+  mockHasAccount.mockResolvedValue(false)
+  mockAccountHasKeys.mockResolvedValue(false)
+  mockCreateAccount.mockResolvedValue(words)
+  mockShowWords.mockResolvedValue(words)
+  mockManualFlush.mockResolvedValue(true)
+  mockRestartTracking.mockResolvedValue(false)
 })
+
+afterEach(() => jest.restoreAllMocks())
 
 it("pairs with a pasted link only after the user saw the host and pressed Pair", async () => {
   const screen = await renderScreen()
@@ -145,4 +171,106 @@ it.each([
 
   expect(mockShowAlert).toHaveBeenCalledWith(en["common.error"], en[key], "error")
   expect(screen.getByTestId("pair-btn")).toBeTruthy()
+})
+
+describe("on a paired phone", () => {
+  beforeEach(() => mockGetServer.mockResolvedValue(server))
+
+  async function createAccount() {
+    const screen = await renderScreen()
+    await waitFor(() => expect(screen.getByTestId("create-btn")).toBeTruthy())
+    await act(async () => fireEvent.press(screen.getByTestId("create-btn")))
+    return screen
+  }
+
+  it("creates the account behind the screen lock and starts the sync at once", async () => {
+    await createAccount()
+
+    expect(mockCreateAccount).toHaveBeenCalledWith(en["colotaServer.unlock"])
+    expect(mockRestartTracking).toHaveBeenCalled()
+    expect(mockManualFlush).toHaveBeenCalled()
+  })
+
+  it("keeps the words hidden until asked, so they don't show over someone's shoulder", async () => {
+    const screen = await createAccount()
+
+    expect(screen.queryByTestId("words")).toBeNull()
+    expect(screen.getByTestId("written-btn").props.accessibilityState.disabled).toBe(true)
+
+    fireEvent.press(screen.getByTestId("reveal-btn"))
+    expect(screen.getByText("word24")).toBeTruthy()
+  })
+
+  // Positions 1, 6 and 24: the checks reach the first and the last word.
+  it("lets the owner go on only with a copy that matches three of the words", async () => {
+    jest
+      .spyOn(Math, "random")
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(5 / 24)
+      .mockReturnValueOnce(23 / 24)
+    const screen = await createAccount()
+    fireEvent.press(screen.getByTestId("reveal-btn"))
+    fireEvent.press(screen.getByTestId("written-btn"))
+
+    expect(screen.getByText(en["colotaServer.check.word"].replace("{{n}}", "24"))).toBeTruthy()
+    fireEvent.changeText(screen.getByTestId("check-input-0"), "word1")
+    fireEvent.changeText(screen.getByTestId("check-input-1"), "word7")
+    fireEvent.changeText(screen.getByTestId("check-input-2"), "word24")
+    fireEvent.press(screen.getByTestId("check-btn"))
+    expect(screen.getByText(en["colotaServer.check.mismatch"])).toBeTruthy()
+
+    fireEvent.changeText(screen.getByTestId("check-input-1"), " Word6 ")
+    fireEvent.press(screen.getByTestId("check-btn"))
+    expect(screen.queryByTestId("check-btn")).toBeNull()
+    expect(screen.getByTestId("show-words-btn")).toBeTruthy()
+  })
+
+  it("makes no second set of words for an account another phone records to", async () => {
+    mockAccountHasKeys.mockResolvedValue(true)
+    const screen = await createAccount()
+
+    expect(mockCreateAccount).not.toHaveBeenCalled()
+    expect(mockShowAlert).toHaveBeenCalledWith(en["colotaServer.taken.title"], en["colotaServer.taken.message"])
+    expect(screen.getByTestId("create-btn")).toBeTruthy()
+  })
+
+  it("stays quiet when the owner cancels the unlock but says why the phone can't go on otherwise", async () => {
+    mockCreateAccount.mockRejectedValueOnce(Object.assign(new Error("Not confirmed"), { code: "E_CANCELLED" }))
+    const screen = await createAccount()
+    expect(mockShowAlert).not.toHaveBeenCalled()
+    expect(mockManualFlush).not.toHaveBeenCalled()
+
+    mockCreateAccount.mockRejectedValueOnce(Object.assign(new Error("No screen lock"), { code: "E_NO_LOCK" }))
+    await act(async () => fireEvent.press(screen.getByTestId("create-btn")))
+    expect(mockShowAlert).toHaveBeenCalledWith(en["common.error"], en["colotaServer.err.noLock"], "error")
+
+    // A removed phone's token gets 401 for good, so "try again" would be wrong.
+    mockAccountHasKeys.mockRejectedValueOnce(Object.assign(new Error("401"), { code: "E_REFUSED" }))
+    await act(async () => fireEvent.press(screen.getByTestId("create-btn")))
+    expect(mockShowAlert).toHaveBeenCalledWith(en["common.error"], en["colotaServer.err.removed"], "error")
+  })
+
+  it("shows the words again behind the screen lock without asking for them back", async () => {
+    mockHasAccount.mockResolvedValue(true)
+    const screen = await renderScreen()
+    await waitFor(() => expect(screen.getByTestId("show-words-btn")).toBeTruthy())
+
+    await act(async () => fireEvent.press(screen.getByTestId("show-words-btn")))
+    expect(mockShowWords).toHaveBeenCalledWith(en["colotaServer.unlock"])
+    fireEvent.press(screen.getByTestId("reveal-btn"))
+    expect(screen.queryByTestId("written-btn")).toBeNull()
+
+    fireEvent.press(screen.getByTestId("done-btn"))
+    expect(screen.queryByTestId("words")).toBeNull()
+  })
+
+  it("sends what is waiting when the owner asks", async () => {
+    mockHasAccount.mockResolvedValue(true)
+    const screen = await renderScreen()
+    await waitFor(() => expect(screen.getByTestId("sync-btn")).toBeTruthy())
+
+    await act(async () => fireEvent.press(screen.getByTestId("sync-btn")))
+    expect(mockManualFlush).toHaveBeenCalled()
+    expect(screen.getByText(en["colotaServer.syncStarted"])).toBeTruthy()
+  })
 })
