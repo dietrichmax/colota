@@ -398,7 +398,7 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_U
           required: ["card"],
           // Refuses unknown fields instead of dropping them, so a newer app can't lose data silently.
           additionalProperties: { not: {} },
-          properties: { card: { type: "string", maxLength: 4096, pattern: "^[A-Za-z0-9+/]*={0,2}$" } }
+          properties: { card: { type: "string", maxLength: 8192, pattern: "^[A-Za-z0-9+/]*={0,2}$" } }
         }
       }
     },
@@ -461,7 +461,7 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_U
           type: "object",
           required: ["card", "adoptions"],
           additionalProperties: { not: {} },
-          properties: { card: { ...base64, maxLength: 4096 }, adoptions: { type: "array", items: base64 } }
+          properties: { card: { ...base64, maxLength: 8192 }, adoptions: { type: "array", items: base64 } }
         }
       }
     },

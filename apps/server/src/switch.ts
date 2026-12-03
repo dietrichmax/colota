@@ -7,7 +7,7 @@ import type { Pool } from "pg"
 import { inHousehold } from "./database.ts"
 import type { Device } from "./devices.ts"
 import { failure } from "./errors.ts"
-import { type Card, isKey, readExact, storedCard, verifySigned } from "./keys.ts"
+import { type Card, isKey, readerId, readExact, storedCard, verifySigned } from "./keys.ts"
 
 /** The hashes of one day's blocks, sorted as base64 text, as the new phone vouches for them. */
 type Adoption = { v: 1; account: string; device: string; generation: number; day: number; blocks: string[] }
@@ -120,10 +120,7 @@ export function switchPhone(
       "insert into adoptions (user_id, household_id, day, adoption) select $1, $2, unnest($3::int[]), unnest($4::bytea[])",
       [user, device.householdId, days, sent]
     )
-    await client.query("delete from key_copies where user_id = $1 and reader = $2", [
-      user,
-      Buffer.from(old.kem, "base64")
-    ])
+    await client.query("delete from key_copies where user_id = $1 and reader = $2", [user, readerId(old.kem)])
     await client.query("delete from devices where user_id = $1 and identity = $2", [
       user,
       Buffer.from(old.device, "base64")

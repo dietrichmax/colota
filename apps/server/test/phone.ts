@@ -5,16 +5,19 @@ import type { TestContext } from "node:test"
 import type { Pool } from "pg"
 import { buildApp } from "../src/app.ts"
 import { migrate } from "../src/database.ts"
-import { frame } from "../src/keys.ts"
+import { frame, readerId } from "../src/keys.ts"
 import { createDatabase } from "./database.ts"
 
 export const anna = { name: "Anna", email: "anna@example.com", password: "correct horse battery" }
 export const TODAY = Math.floor(Date.now() / 86_400_000)
 
-export const keyPair = (type: "ed25519" | "x25519") => {
-  const { publicKey, privateKey } = generateKeyPairSync(type as "ed25519")
+export const keyPair = () => {
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519")
   return { privateKey, raw: Buffer.from(publicKey.export({ format: "jwk" }).x!, "base64url").toString("base64") }
 }
+
+/** Random bytes stand in for an X-Wing public key: the server never encrypts to one. */
+export const readerKey = () => randomBytes(1216).toString("base64")
 
 export function signed(label: string, parts: Buffer[], key: KeyObject): Buffer {
   const body = frame(parts)
@@ -22,16 +25,16 @@ export function signed(label: string, parts: Buffer[], key: KeyObject): Buffer {
 }
 
 /** A phone's keys and card, as setup on the phone makes them. */
-export function newPhone(kem = keyPair("x25519").raw) {
-  const root = keyPair("ed25519")
-  const signer = keyPair("ed25519")
+export function newPhone(kem = readerKey()) {
+  const root = keyPair()
+  const signer = keyPair()
   const card = {
     v: 1,
     account: randomBytes(16).toString("base64"),
     device: randomBytes(16).toString("base64"),
     generation: 1,
     root: root.raw,
-    recovery: keyPair("x25519").raw,
+    recovery: readerKey(),
     kem,
     sign: signer.raw,
     signer: "root"
@@ -43,12 +46,12 @@ export type Phone = ReturnType<typeof newPhone>
 
 /** The phone that takes over with the recovery key: the next generation, with the same account, root and recovery. */
 export function nextPhone(phone: Phone, changes: Partial<Phone["card"]> = {}): Phone {
-  const signer = keyPair("ed25519")
+  const signer = keyPair()
   const card = {
     ...phone.card,
     device: randomBytes(16).toString("base64"),
     generation: phone.card.generation + 1,
-    kem: keyPair("x25519").raw,
+    kem: readerKey(),
     sign: signer.raw,
     ...changes
   }
@@ -112,11 +115,11 @@ export function makeCopy(phone: Phone, reader: string, fields: { key?: string; d
     generation: phone.card.generation,
     key: fields.key ?? KEY,
     day: fields.day ?? TODAY,
-    reader
+    reader: readerId(reader).toString("base64")
   }
   return signed(
     "colota/key-copy/v1",
-    [Buffer.from(JSON.stringify(header)), randomBytes(32), randomBytes(48)],
+    [Buffer.from(JSON.stringify(header)), randomBytes(1120), randomBytes(48)],
     phone.signKey
   )
 }

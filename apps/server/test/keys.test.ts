@@ -9,23 +9,23 @@ import { createDatabase } from "./database.ts"
 
 const anna = { name: "Anna", email: "anna@example.com", password: "correct horse battery" }
 
-const keyPair = (type: "ed25519" | "x25519") => {
-  const { publicKey, privateKey } = generateKeyPairSync(type as "ed25519")
+const keyPair = () => {
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519")
   return { privateKey, raw: Buffer.from(publicKey.export({ format: "jwk" }).x!, "base64url") }
 }
 
 /** What a phone makes during setup: its own keys and the account's, from the recovery key. */
 function newPhone() {
-  const root = keyPair("ed25519")
+  const root = keyPair()
   const card = {
     v: 1,
     account: randomBytes(16).toString("base64"),
     device: randomBytes(16).toString("base64"),
     generation: 1,
     root: root.raw.toString("base64"),
-    recovery: keyPair("x25519").raw.toString("base64"),
-    kem: keyPair("x25519").raw.toString("base64"),
-    sign: keyPair("ed25519").raw.toString("base64"),
+    recovery: randomBytes(1216).toString("base64"),
+    kem: randomBytes(1216).toString("base64"),
+    sign: keyPair().raw.toString("base64"),
     signer: "root"
   }
   return { root, card }
@@ -115,7 +115,7 @@ test("a card counts only if the account's root key signed exactly this card", as
   const changed = Buffer.from(signCard(card, root.privateKey), "base64")
   changed[changed.length - 1] ^= 1
 
-  assert.equal(await status(signCard(card, keyPair("ed25519").privateKey)), 400)
+  assert.equal(await status(signCard(card, keyPair().privateKey)), 400)
   assert.equal(await status(signCard(card, root.privateKey, "colota/block/v1")), 400)
   assert.equal(await status(changed.toString("base64")), 400)
   // A handover and later generations come with the phone switch, not here.
@@ -135,10 +135,7 @@ test("a card is only accepted in the one exact form, so no two parsers can read 
   assert.equal(await status(JSON.stringify(card, null, 1)), 400)
   assert.equal(await status(JSON.stringify(Object.fromEntries(Object.entries(card).reverse()))), 400)
   // Some parsers keep the first of two equal keys, JavaScript keeps the last.
-  assert.equal(
-    await status(text.replace('"root":', `"root":"${keyPair("ed25519").raw.toString("base64")}","root":`)),
-    400
-  )
+  assert.equal(await status(text.replace('"root":', `"root":"${keyPair().raw.toString("base64")}","root":`)), 400)
   assert.equal(await status(text.replace('"generation":1', '"generation":1.0')), 400)
   assert.equal(await status(text.replace('"generation":1', '"generation":1e0')), 400)
   assert.equal(await status(text.replace('"v":1', '"\\u0076":1')), 400)
@@ -156,7 +153,9 @@ test("every field of a card must hold exactly what it should", () => {
   for (const changes of [
     { v: 2 },
     { generation: "1" },
-    { kem: randomBytes(31).toString("base64") },
+    { kem: randomBytes(1215).toString("base64") },
+    // A 32-byte key where an X-Wing key belongs.
+    { recovery: randomBytes(32).toString("base64") },
     { sign: randomBytes(33).toString("base64") },
     { device: randomBytes(15).toString("base64") },
     // Two equal keys would leave the phone unable to send two key copies.

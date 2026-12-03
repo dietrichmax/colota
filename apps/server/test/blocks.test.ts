@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto"
 import { test } from "node:test"
 import type { Pool } from "pg"
 import { buildApp } from "../src/app.ts"
+import { readerId } from "../src/keys.ts"
 import { countRead, countUpload } from "../src/limits.ts"
 import {
   anna,
@@ -12,6 +13,7 @@ import {
   makeBlock,
   makeCopy,
   newPhone,
+  readerKey,
   SERIES,
   signed,
   start,
@@ -50,7 +52,7 @@ test("a key copy is never overwritten, and all copies of one key are for one day
   assert.equal(await result(makeCopy(phone, phone.card.recovery, { day: TODAY - 1 })), "conflict")
   assert.equal(await result(makeCopy(phone, phone.card.recovery)), "stored")
   // In v1 nobody else reads.
-  assert.equal(await result(makeCopy(phone, keyPair("x25519").raw)), "invalid")
+  assert.equal(await result(makeCopy(phone, readerKey())), "invalid")
 })
 
 test("only the recording phone's signature over the exact header counts", async (t) => {
@@ -281,7 +283,7 @@ test("a sync that spans midnight keeps its upload numbers on both days", async (
 test("a key copy must name this account, its recording phone and generation", async (t) => {
   const { phone, send } = await start(t)
   const other = newPhone()
-  const copy = (changes: object, encapsulated = 32) => {
+  const copy = (changes: object, encapsulated = 1120, sealed = 48) => {
     const header = {
       v: 1,
       account: phone.card.account,
@@ -289,12 +291,12 @@ test("a key copy must name this account, its recording phone and generation", as
       generation: 1,
       key: KEY,
       day: TODAY,
-      reader: phone.card.kem,
+      reader: readerId(phone.card.kem).toString("base64"),
       ...changes
     }
     return signed(
       "colota/key-copy/v1",
-      [Buffer.from(JSON.stringify(header)), randomBytes(encapsulated), randomBytes(48)],
+      [Buffer.from(JSON.stringify(header)), randomBytes(encapsulated), randomBytes(sealed)],
       phone.signKey
     )
   }
@@ -304,13 +306,16 @@ test("a key copy must name this account, its recording phone and generation", as
       copy({ account: other.card.account }),
       copy({ device: other.card.device }),
       copy({ generation: 2 }),
-      copy({}, 31)
+      copy({}, 1119),
+      copy({}, 1120, 47),
+      // The whole public key instead of its reader ID.
+      copy({ reader: phone.card.kem })
     ]
   })
 
   assert.deepEqual(
     answer.keyCopies.map((item) => item.result),
-    Array(4).fill("invalid")
+    Array(6).fill("invalid")
   )
 })
 

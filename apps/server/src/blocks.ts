@@ -8,12 +8,15 @@ import type { Pool, PoolClient } from "pg"
 import { inHousehold } from "./database.ts"
 import type { Device } from "./devices.ts"
 import { failure } from "./errors.ts"
-import { type Card, isKey, readExact, storedCard, verifySigned } from "./keys.ts"
+import { type Card, isKey, readerId, readExact, storedCard, verifySigned } from "./keys.ts"
 
 const MAX_BLOCK_BYTES = 2 * 1024 * 1024
 // A day of one point a second packs to about 0.5 MiB.
 const MAX_DAY_BYTES = 8 * 1024 * 1024
 const MAX_UPLOAD_NUMBER = 2 ** 31 - 1
+// An X-Wing ciphertext and a 32-byte day key with its GCM tag.
+const ENCAPSULATED_BYTES = 1120
+const SEALED_KEY_BYTES = 48
 const FIRST_DAY = Date.UTC(2000, 0, 1) / 86_400_000
 
 export type Result =
@@ -141,9 +144,9 @@ function readKeyCopy(bytes: Buffer, recording: Recording): KeyCopy | Result {
     isKey(header.key, 16) &&
     isDay(header.day) &&
     // The account's own readers only, until sharing adds others.
-    (header.reader === recording.card.kem || header.reader === recording.card.recovery) &&
-    encapsulated.length === 32 &&
-    sealed.length >= 16
+    [recording.card.kem, recording.card.recovery].some((key) => readerId(key).toString("base64") === header.reader) &&
+    encapsulated.length === ENCAPSULATED_BYTES &&
+    sealed.length === SEALED_KEY_BYTES
   return valid ? { bytes, header } : "invalid"
 }
 
@@ -214,7 +217,7 @@ async function storeBlock(
   const named = overlapping.map((row) => row.hash.toString("base64")).sort()
   if (!inside || JSON.stringify(named) !== JSON.stringify([...header.replaces].sort())) return "overlap"
 
-  const readers = [recording.card.kem, recording.card.recovery].map((reader) => Buffer.from(reader, "base64"))
+  const readers = [recording.card.kem, recording.card.recovery].map(readerId)
   const copies = await client.query(
     `select 1 from key_copies
      where user_id = $1 and key_id = $2 and day = $3 and generation = $4 and reader = any($5::bytea[])`,

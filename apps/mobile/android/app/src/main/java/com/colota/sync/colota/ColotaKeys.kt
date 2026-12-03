@@ -13,7 +13,6 @@ import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import com.Colota.util.AppLogger
 import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
-import org.bouncycastle.crypto.params.X25519PrivateKeyParameters
 import java.security.KeyStore
 import java.util.Base64
 import javax.crypto.AEADBadTagException
@@ -22,10 +21,10 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** `kem` is the 32 raw bytes of the X25519 private key, `sign` the 32-byte Ed25519 seed. */
+/** `kem` is the 32-byte X-Wing seed, `sign` the 32-byte Ed25519 seed. */
 class PhoneKeys(val kem: ByteArray, val sign: ByteArray) {
     /** The public keys as a card carries them, in base64. */
-    fun kemPublic(): String = base64(X25519PrivateKeyParameters(kem, 0).generatePublicKey().encoded)
+    fun kemPublic(): String = base64(ColotaObjects.readerPublic(kem))
 
     fun signPublic(): String = base64(Ed25519PrivateKeyParameters(sign, 0).generatePublicKey().encoded)
 

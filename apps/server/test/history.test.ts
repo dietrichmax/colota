@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { randomBytes } from "node:crypto"
 import { test } from "node:test"
 import type { PoolClient } from "pg"
+import { readerId } from "../src/keys.ts"
 import { countRead, countUpload } from "../src/limits.ts"
 import { hashOf, keyPair, makeBlock, makeCopy, newPhone, readRequest, SERIES, start, TODAY } from "./phone.ts"
 
@@ -123,7 +124,7 @@ test("a new phone that proves it holds the recovery key reads for a switch, with
     })
 
   assert.equal((await allow(readRequest(server.phone, id, {}, server.phone.signKey))).statusCode, 400)
-  assert.equal((await allow(readRequest(server.phone, id, {}, keyPair("ed25519").privateKey))).statusCode, 400)
+  assert.equal((await allow(readRequest(server.phone, id, {}, keyPair().privateKey))).statusCode, 400)
   assert.equal((await allow(readRequest(server.phone, server.phone.card.device))).statusCode, 400)
   assert.equal((await allow(readRequest(server.phone, id, { account: newPhone().card.account }))).statusCode, 400)
   const now = Math.floor(Date.now() / 1000)
@@ -234,6 +235,22 @@ test("pages without blocks are bounded too, by the number of entries", async (t)
   assert.equal(first.next, TODAY)
   assert.equal(second.days[0].inventory.length, 6000)
   assert.equal(second.next, null)
+})
+
+test("key copies count by their size, so a page of X-Wing copies stays under what a phone reads", async (t) => {
+  const server = await start(t)
+  // One 1,448-byte copy, an X-Wing copy's size, on each of 2,000 days: about 2.8 MiB.
+  await server.superuser.query(
+    `insert into key_copies (user_id, household_id, key_id, reader, day, generation, copy)
+     select user_id, household_id, sha256(d::text::bytea), $1, $2 + d, 1, '\\x00'::bytea || repeat('x', 1447)::bytea
+     from account_keys, generate_series(0, 1999) as d`,
+    [readerId(server.phone.card.kem), TODAY - 1999]
+  )
+
+  const first = (await get(server, `/v1/days?from=${TODAY - 1999}&to=${TODAY}`)).json()
+
+  assert.ok(first.days.length < 2000 && first.days.length > 1000, String(first.days.length))
+  assert.equal(first.next, TODAY - 1999 + first.days.length)
 })
 
 test("another person in the household reads none of these days", async (t) => {
