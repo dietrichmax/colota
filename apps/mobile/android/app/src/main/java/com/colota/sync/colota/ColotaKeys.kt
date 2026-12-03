@@ -28,6 +28,9 @@ class PhoneKeys(val kem: ByteArray, val sign: ByteArray) {
 
     fun signPublic(): String = base64(Ed25519PrivateKeyParameters(sign, 0).generatePublicKey().encoded)
 
+    /** Whether [card] carries these keys, which a card restored from another phone or account doesn't. */
+    fun owns(card: Card) = card.kem == kemPublic() && card.sign == signPublic()
+
     private fun base64(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)
 }
 
