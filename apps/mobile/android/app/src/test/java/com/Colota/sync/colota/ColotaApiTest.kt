@@ -161,6 +161,17 @@ class ColotaApiTest {
     }
 
     @Test
+    fun `the device's answer names the account, which a new phone's read request needs and its words don't hold`() =
+        runBlocking {
+            reply = Reply(200, """{"id":"dev","name":"Pixel","account":"YWNj"}""")
+            assertEquals("YWNj", (api.device() as Answer.Ok).value.account)
+            reply = Reply(200, """{"id":"dev","name":"Pixel","account":null}""")
+            assertNull((api.device() as Answer.Ok).value.account)
+            reply = Reply(200, """{"id":"dev","name":"Pixel"}""")
+            assertNull((api.device() as Answer.Ok).value.account)
+        }
+
+    @Test
     fun `a page whose next doesn't move forward is not taken, so paging can't loop without end`() = runBlocking {
         for (next in listOf("20000", "19000", "20501")) {
             reply = Reply(200, page(20425, next))

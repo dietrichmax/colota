@@ -41,16 +41,16 @@ The token is the device's only credential. Send it as `Authorization: Bearer <to
 
 Every route below answers 401 for an unknown token. Each request counts before its body is read, refused ones included: 180 uploads and 300 reads per device in a 15-minute window, apart from each other.
 
-| Route                                | Counts as | Success                               |
-| ------------------------------------ | --------- | ------------------------------------- |
-| `GET /v1/device`                     | read      | 200 `{"id": "…", "name": "…"}`        |
-| `POST /v1/account`                   | upload    | 201, or 200 for the same card again   |
-| `POST /v1/batches`                   | upload    | 200 with a result per item            |
-| `POST /v1/deletions`                 | upload    | 200 `{"deletedAt": …}`                |
-| `POST /v1/account/read`              | read      | 204                                   |
-| `GET /v1/account`                    | read      | 200, the account and its cards        |
-| `GET /v1/days?from=&to=&blocks=true` | read      | 200, one page of days                 |
-| `POST /v1/account/switch`            | upload    | 201, or 200 for the same switch again |
+| Route | Counts as | Success |
+| --- | --- | --- |
+| `GET /v1/device` | read | 200 `{"id": "…", "name": "…", "account": "…"}`, `account` null without keys |
+| `POST /v1/account` | upload | 201, or 200 for the same card again |
+| `POST /v1/batches` | upload | 200 with a result per item |
+| `POST /v1/deletions` | upload | 200 `{"deletedAt": …}` |
+| `POST /v1/account/read` | read | 204 |
+| `GET /v1/account` | read | 200, the account and its cards |
+| `GET /v1/days?from=&to=&blocks=true` | read | 200, one page of days |
+| `POST /v1/account/switch` | upload | 201, or 200 for the same switch again |
 
 A phone is the recording phone after a 201 or 200 from `POST /v1/account` or the switch, until it gets a 401. Uploads and deletes from any other device answer 403, also before the account has keys.
 
@@ -122,8 +122,8 @@ The recording phone reads with the copies for its card's `kem`. A phone that sen
 
 A newly paired phone with the recovery key takes over:
 
-1. `GET /v1/account`. 404: there is no account yet, so it registers instead. 403: the account has keys, so it goes on.
-2. `POST /v1/account/read` with a read request for its server device ID.
+1. `GET /v1/device`. `account` null: there is no account yet, so it registers instead. Otherwise it goes on with that account.
+2. `POST /v1/account/read` with a read request for its server device ID and the account ID.
 3. `GET /v1/account`, then every day from `firstDay` to `lastDay` with `GET /v1/days?blocks=true`. It opens the recovery copies and checks the blocks.
 4. `POST /v1/account/switch {"card": "…", "adoptions": […]}` with a card of the next generation and one adoption per day with blocks (see `FORMATS.md`). The card keeps the account, root and recovery keys; its card device ID, `kem` and `sign` are new to the account and the card device ID is new to the server.
 5. Uploads copies of the old day keys for its own `kem`, and draws new day keys for anything it seals.

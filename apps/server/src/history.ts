@@ -50,6 +50,17 @@ async function readerOf(client: PoolClient, device: Device): Promise<Reader> {
 type ReadRequest = { v: 1; account: string; device: string; until: number }
 const READ_ORDER = ["v", "account", "device", "until"] as const
 
+/** The account ID a read request names, null before the account has keys. */
+export function accountOf(pool: Pool, device: Device): Promise<string | null> {
+  return inHousehold(pool, device.householdId, async (client) => {
+    const { rows } = await client.query<{ account_id: Buffer }>(
+      "select account_id from account_keys where user_id = $1",
+      [device.userId]
+    )
+    return rows[0]?.account_id.toString("base64") ?? null
+  })
+}
+
 /**
  * A phone proves it holds the recovery key, and may then read the recovery copies for at most an hour: a new phone to
  * prepare a switch, the recording phone to get its day keys back after a crash.
