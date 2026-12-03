@@ -189,8 +189,8 @@ class ColotaApiTest {
         assertEquals(Answer.Retry(503), api.device())
         reply = Reply(200, "<html>proxy login</html>")
         assertEquals(Answer.Retry(200), api.device())
-        server.close()
-        assertEquals(Answer.Retry(0), api.device())
+        val nobodyListens = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).use { it.localPort }
+        assertEquals(Answer.Retry(0), ColotaApi("http://127.0.0.1:$nobodyListens", "device-token").device())
     }
 
     @Test
