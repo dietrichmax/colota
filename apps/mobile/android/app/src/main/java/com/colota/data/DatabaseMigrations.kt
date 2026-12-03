@@ -120,6 +120,7 @@ object DatabaseMigrations {
             // A default instead of an UPDATE, so older points get the time zone without rewriting the whole table.
             val timeZone = ZoneId.systemDefault().id.replace("'", "''")
             db.execSQL("ALTER TABLE $TABLE_LOCATIONS ADD COLUMN time_zone TEXT DEFAULT '$timeZone'")
+            ColotaTables.create(db)
         }
     }
 }
