@@ -83,5 +83,6 @@ server:
   - changed-files:
       - any-glob-to-any-file:
           - 'apps/server/**'
+          - 'fixtures/server/**'
           - '.github/workflows/server-*.yml'
           - '.github/server-codeql-config.yml'
