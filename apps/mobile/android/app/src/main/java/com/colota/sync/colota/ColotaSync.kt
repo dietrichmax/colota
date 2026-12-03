@@ -93,8 +93,8 @@ class ColotaSync(
         val edits: Int
     )
 
-    /** Starts the sync state for [card], the card registered with this phone's keys. Throws if one exists. */
-    fun start(card: Card) {
+    /** Starts the sync state for [card], signed as [cardBytes], with this phone's keys. Throws if one exists. */
+    fun start(card: Card, cardBytes: ByteArray) {
         PASS.withLock {
             dbHelper.requireNotRestoring()
             val values = ContentValues().apply {
@@ -106,6 +106,8 @@ class ColotaSync(
                 put("recovery", card.recovery)
                 put("kem", card.kem)
                 put("sign", card.sign)
+                put("card_bytes", cardBytes)
+                put("registered", 0)
                 put("seen_id", 0)
             }
             dbHelper.writableDatabase.insertOrThrow(STATE, null, values)
@@ -144,12 +146,42 @@ class ColotaSync(
         }
     }
 
+    /** Whether this phone has a sync state, so creating another account would replace the words of this one. */
+    fun started(): Boolean =
+        dbHelper.readableDatabase.rawQuery("SELECT 1 FROM $STATE", null).use { it.moveToFirst() }
+
     /**
-     * Seals and sends the waiting key copies and blocks of every day that isn't held, the same bytes until the server
-     * answers for them, until a round settles nothing. Answers Ok, or the first other answer as [ColotaApi] gives it.
+     * Registers the card if the server hasn't taken it yet, then seals and sends the waiting key copies and blocks of
+     * every day that isn't held, the same bytes until the server answers for them, until a round settles nothing.
+     * Answers Ok, or the first other answer as [ColotaApi] gives it.
      */
     suspend fun sync(api: ColotaApi, now: () -> Long = { System.currentTimeMillis() / 1000 }): Answer<Unit> =
-        SENDING.withLock { rounds(api, now) }
+        SENDING.withLock { register(api).let { if (it is Answer.Ok) rounds(api, now) else it } }
+
+    /** The server refuses uploads from a phone not on its card, so the card goes first, the same bytes each time. */
+    private suspend fun register(api: ColotaApi): Answer<Unit> {
+        val cardBytes = withContext(Dispatchers.IO) {
+            val db = dbHelper.readableDatabase
+            val bytes = db.rawQuery("SELECT card_bytes FROM $STATE WHERE registered = 0", null)
+                .use { if (it.moveToFirst()) it.getBlob(0) else null } ?: return@withContext null
+            // A card restored from another phone would make this token its phone, without the keys to sign for it.
+            val phone = keys.phone()
+            if (phone == null || !belongsTo(card(db)!!, phone)) {
+                AppLogger.w(TAG, "The sync state belongs to other keys, not registered")
+                return@withContext null
+            }
+            bytes
+        } ?: return Answer.Ok(Unit)
+        val answer = api.register(cardBytes)
+        if (answer is Answer.Ok) withContext(Dispatchers.IO) {
+            PASS.withLock {
+                dbHelper.requireNotRestoring()
+                dbHelper.writableDatabase
+                    .execSQL("UPDATE $STATE SET registered = 1 WHERE card_bytes = ?", arrayOf(cardBytes))
+            }
+        }
+        return answer
+    }
 
     private suspend fun rounds(api: ColotaApi, now: () -> Long): Answer<Unit> {
         while (true) {

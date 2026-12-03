@@ -84,7 +84,7 @@ class ColotaSyncTest {
         db = DatabaseHelper.getInstance(ApplicationProvider.getApplicationContext())
         colotaKeys.savePhone(PhoneKeys(kemPrivate, signSeed))
         sync = ColotaSync(db, colotaKeys)
-        sync.start(card)
+        sync.start(card, cardBytes)
     }
 
     @After
@@ -285,7 +285,35 @@ class ColotaSyncTest {
 
     @Test
     fun `a sync state can't be started twice, so a second pairing can't mix two cards`() {
-        assertThrows(android.database.SQLException::class.java) { sync.start(card) }
+        assertTrue(sync.started())
+        assertThrows(android.database.SQLException::class.java) { sync.start(card, cardBytes) }
+    }
+
+    @Test
+    fun `a card restored from another phone isn't registered, since this phone couldn't sign for it`() = bounded {
+        colotaKeys.savePhone(PhoneKeys(Random(7).nextBytes(32), Random(8).nextBytes(32)))
+        save(100)
+
+        assertEquals(Answer.Ok(Unit), sync.sync(server.api) { noon })
+
+        assertTrue(server.registered.isEmpty())
+        assertTrue(server.batches.isEmpty())
+    }
+
+    @Test
+    fun `nothing is sent until the server took the card, since it refuses uploads from a phone not on it`() = bounded {
+        save(100)
+        server.registerStatus = 409
+        assertEquals(Answer.Refused(409), sync.sync(server.api) { noon })
+        assertTrue(server.batches.isEmpty())
+
+        server.registerStatus = 201
+        assertEquals(Answer.Ok(Unit), sync.sync(server.api) { noon })
+        save(200)
+        assertEquals(Answer.Ok(Unit), sync.sync(server.api) { noon })
+        assertEquals(2, server.registered.size)
+        server.registered.forEach { assertArrayEquals(cardBytes, it) }
+        assertEquals(2, server.blocks.size)
     }
 
     @Test
@@ -612,6 +640,7 @@ class ColotaSyncTest {
         root = base64(Random(6).nextBytes(32)), recovery = readerPublic(recoveryPrivate),
         kem = PhoneKeys(kemPrivate, signSeed).kemPublic(), sign = PhoneKeys(kemPrivate, signSeed).signPublic()
     )
+    private val cardBytes = card.signed(Random(6).nextBytes(32))
 
     /** Saves a point [offset] seconds after the start of [day]. */
     private fun save(
@@ -666,10 +695,12 @@ class ColotaSyncTest {
     }
 
     /**
-     * Plays `POST /v1/batches`: answers each item with [result] and keeps every request, answered or not, with its
-     * size as Android's JSON would write it.
+     * Plays `POST /v1/account`, answering [registerStatus], and `POST /v1/batches`: answers each item with [result] and
+     * keeps every request, answered or not, with its size as Android's JSON would write it.
      */
     private class FakeServer : AutoCloseable {
+        val registered: MutableList<ByteArray> = Collections.synchronizedList(mutableListOf())
+        @Volatile var registerStatus = 201
         val batches: MutableList<Pair<List<ByteArray>, List<ByteArray>>> = Collections.synchronizedList(mutableListOf())
         val bodySizes: MutableList<Int> = Collections.synchronizedList(mutableListOf())
         val blocks get() = batches.flatMap { it.second }
@@ -692,11 +723,18 @@ class ColotaSyncTest {
             val input = DataInputStream(client.getInputStream().buffered())
             fun line() = generateSequence { input.read().takeIf { it >= 0 } }.takeWhile { it != '\n'.code }
                 .map { it.toChar() }.joinToString("").trimEnd('\r')
-            line()
+            val path = line().split(' ')[1]
             val headers = generateSequence { line().takeIf { it.isNotEmpty() } }
                 .associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
             val body = ByteArray(headers.getValue("content-length").toInt()).also { input.readFully(it) }
             val json = JSONObject(String(body))
+            if (path == "/v1/account") {
+                registered += b64(json.getString("card"))
+                val type = if (registerStatus >= 400) "Content-Type: application/problem+json\r\n" else ""
+                val reply = "HTTP/1.1 $registerStatus Status\r\n${type}Content-Length: 2\r\nConnection: close\r\n\r\n{}"
+                client.getOutputStream().apply { write(reply.toByteArray()); flush() }
+                return
+            }
             val copies = json.getJSONArray("keyCopies").let { a -> List(a.length()) { b64(a.getString(it)) } }
             val blocks = json.getJSONArray("blocks").let { a -> List(a.length()) { b64(a.getString(it)) } }
             batches += copies to blocks

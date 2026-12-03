@@ -29,9 +29,12 @@ class SecureStorageHelper private constructor(context: Context) {
         const val KEY_CUSTOM_HEADERS = "custom_headers"
         const val KEY_MTLS_SERVER_CA_B64 = "mtls_server_ca_b64"
         const val KEY_MTLS_KEYCHAIN_ALIAS = "mtls_keychain_alias"
+        const val KEY_COLOTA_SERVER_URL = "colota_server_url"
+        const val KEY_COLOTA_DEVICE_TOKEN = "colota_device_token"
 
         // KEY_MTLS_KEYCHAIN_ALIAS is intentionally excluded: the private key it points at lives in
         // Android KeyChain and can't leave the source device. Re-import the cert on the destination.
+        // The Colota Server address and token stay out too: the token belongs to keys that never leave the phone.
         private val BACKED_UP_KEYS = listOf(
             KEY_AUTH_TYPE, KEY_USERNAME, KEY_PASSWORD,
             KEY_BEARER_TOKEN, KEY_CUSTOM_HEADERS,
@@ -81,6 +84,13 @@ class SecureStorageHelper private constructor(context: Context) {
 
     fun putString(key: String, value: String) {
         prefs.edit().putString(key, value).apply()
+    }
+
+    /** Writes [values] together and before returning, for values that can't be fetched again. */
+    fun commitStrings(values: Map<String, String>) {
+        val editor = prefs.edit()
+        values.forEach { (key, value) -> editor.putString(key, value) }
+        check(editor.commit()) { "EncryptedSharedPreferences.commit() returned false" }
     }
 
     fun remove(key: String) {
