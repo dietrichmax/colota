@@ -23,7 +23,7 @@ import {
 import { deleteDays, storeBatch } from "./blocks.ts"
 import { createPairing, type Device, findDevice, listDevices, pair, removeDevice } from "./devices.ts"
 import { type Failure, failure } from "./errors.ts"
-import { allowReading, readAccount, readDays } from "./history.ts"
+import { accountOf, allowReading, readAccount, readDays } from "./history.ts"
 import { readCard, registerAccount } from "./keys.ts"
 import { switchPhone } from "./switch.ts"
 import { acceptInvite, cancelInvite, createInvite, isOpenInvite, listInvites } from "./invites.ts"
@@ -519,9 +519,10 @@ export function buildApp(pool: Pool, { TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_U
     }
   )
 
-  app.get("/v1/device", { config: { device: "read" } }, async ({ device: { id, name } }) => ({
-    id,
-    name
+  app.get("/v1/device", { config: { device: "read" } }, async ({ device }) => ({
+    id: device.id,
+    name: device.name,
+    account: await accountOf(pool, device)
   }))
 
   app.get("/api/me", async ({ user: { name, email, role } }) => ({ name, email, role }))

@@ -111,6 +111,34 @@ test("a phone that only knows the password reads nothing, not even which days ha
   assert.equal((await get(server, `/v1/days?from=${TODAY}&to=${TODAY}`, token)).statusCode, 403)
 })
 
+test("a household member's phone learns no account ID, since the account isn't theirs", async (t) => {
+  const server = await start(t)
+  const invite = await server.app.inject({
+    method: "POST",
+    url: "/api/invites",
+    cookies: { "__Host-session": server.session }
+  })
+  const ben = { name: "Ben", email: "ben@example.com", password: "another long password" }
+  const accepted = await server.app.inject({
+    method: "POST",
+    url: "/api/invites/accept",
+    payload: { token: invite.json().token, ...ben }
+  })
+  const benSession = accepted.cookies.find((cookie) => cookie.name === "__Host-session")!.value
+  const { code } = (
+    await server.app.inject({
+      method: "POST",
+      url: "/api/pairings",
+      cookies: { "__Host-session": benSession },
+      payload: { password: ben.password }
+    })
+  ).json()
+  const benToken = (await server.app.inject({ method: "POST", url: "/v1/pair", payload: { code, name: "Ben" } })).json()
+    .token
+
+  assert.equal((await get(server, "/v1/device", benToken)).json().account, null)
+})
+
 test("a new phone that proves it holds the recovery key reads for a switch, with the recovery copies", async (t) => {
   const server = await start(t)
   const { recovery } = await fillDay(server, TODAY)
@@ -132,7 +160,8 @@ test("a new phone that proves it holds the recovery key reads for a switch, with
   assert.equal((await allow(readRequest(server.phone, id, { until: now + 3700 }))).statusCode, 400)
   assert.equal((await get(server, "/v1/account", token)).statusCode, 403)
 
-  assert.equal((await allow(readRequest(server.phone, id))).statusCode, 204)
+  const { account } = (await get(server, "/v1/device", token)).json()
+  assert.equal((await allow(readRequest(server.phone, id, { account }))).statusCode, 204)
 
   const { days } = (await get(server, `/v1/days?from=${TODAY}&to=${TODAY}`, token)).json()
   assert.deepEqual(days[0].keyCopies, [recovery.toString("base64")])

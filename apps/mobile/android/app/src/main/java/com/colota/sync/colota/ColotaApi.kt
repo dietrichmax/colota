@@ -42,7 +42,7 @@ sealed class Answer<out T> {
 
 class Paired(val id: String, val token: String)
 
-class DeviceInfo(val id: String, val name: String)
+class DeviceInfo(val id: String, val name: String, val account: String?)
 
 enum class UploadResult(val wire: String) {
     STORED("stored"),
@@ -107,7 +107,8 @@ class ColotaApi(
         }
 
     suspend fun device(): Answer<DeviceInfo> = call("/v1/device", null, 200) { json ->
-        DeviceInfo(json.getString("id"), json.getString("name"))
+        val account = if (json.isNull("account")) null else json.getString("account")
+        DeviceInfo(json.getString("id"), json.getString("name"), account)
     }
 
     /** Registering again with the same card is answered like the first time. */

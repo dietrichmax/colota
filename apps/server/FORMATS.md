@@ -144,7 +144,7 @@ Label `colota/read/v1`, signed by `root`:
 { "v": 1, "account": "…", "device": "0f5c3d2e-8a71-4b6c-9e10-2d4f6a8b0c1e", "until": 1796085000 }
 ```
 
-`device` is the device ID the server gives at `GET /v1/device`. `until` is Unix seconds, in the future and at most an hour ahead.
+`device` and `account` are the device ID and the account ID the server gives at `GET /v1/device`. `until` is Unix seconds, in the future and at most an hour ahead.
 
 ## Delete Request
 
