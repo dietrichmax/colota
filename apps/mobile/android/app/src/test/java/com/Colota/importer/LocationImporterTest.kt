@@ -22,6 +22,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.util.TimeZone
 import java.util.concurrent.atomic.AtomicBoolean
 
 @RunWith(RobolectricTestRunner::class)
@@ -144,6 +145,22 @@ class LocationImporterTest {
         val a = LocationImporter.dedupKey(1000L, 52.5, 13.4)
         val b = LocationImporter.dedupKey(1001L, 52.5, 13.4)
         assertTrue(a != b)
+    }
+
+    @Test
+    fun `imported points get the phone's time zone, since the files carry none`() {
+        val phoneZone = TimeZone.getDefault()
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("Asia/Kathmandu"))
+            db.bulkInsertImportedLocations(listOf(ImportRow(1_700_000_000L, 52.5, 13.4, null, null, null, null, null)))
+        } finally {
+            TimeZone.setDefault(phoneZone)
+        }
+
+        db.readableDatabase.rawQuery("SELECT time_zone FROM ${DatabaseHelper.TABLE_LOCATIONS}", null).use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("Asia/Kathmandu", c.getString(0))
+        }
     }
 
     @Test
