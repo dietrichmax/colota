@@ -60,8 +60,8 @@ object RecoveryWords {
     /** The account's 32-byte Ed25519 root seed. */
     fun rootSeed(entropy: ByteArray) = derive(entropy, "colota/root/v1")
 
-    /** The 32 raw bytes of the account's X25519 recovery private key. */
-    fun recoveryPrivate(entropy: ByteArray) = derive(entropy, "colota/recovery/v1")
+    /** The 32-byte seed of the account's X-Wing recovery key. */
+    fun recoverySeed(entropy: ByteArray) = derive(entropy, "colota/recovery/v1")
 
     private fun checksum(entropy: ByteArray) = MessageDigest.getInstance("SHA-256").digest(entropy)[0]
 

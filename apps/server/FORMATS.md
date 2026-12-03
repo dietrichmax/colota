@@ -16,9 +16,11 @@ Colota Server stores location history that it cannot read. The phone encrypts ev
 | Key        | Type    | Holder                                                     |
 | ---------- | ------- | ---------------------------------------------------------- |
 | `root`     | Ed25519 | The account. Signs cards and read requests                 |
-| `recovery` | X25519  | The account. Reads every day key after a phone switch      |
-| `kem`      | X25519  | One phone. Reads the day keys it wrote                     |
+| `recovery` | X-Wing  | The account. Reads every day key after a phone switch      |
+| `kem`      | X-Wing  | One phone. Reads the day keys it wrote                     |
 | `sign`     | Ed25519 | One phone. Signs blocks, key copies, adoptions and deletes |
+
+X-Wing ([draft-connolly-cfrg-xwing-kem-11](https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/11/)) combines X25519 with ML-KEM-768, so a key copy stays closed unless both are broken. Its private key is a 32-byte seed, its public key 1216 bytes. Ed25519 keys are 32 bytes.
 
 Every day gets a random 32-byte AES-256 key and a random 16-byte key ID. The final block of a day gets a new key. A key belongs to one day and one card, so a phone that took over draws new keys, even for a day the old phone started.
 
@@ -28,10 +30,10 @@ Every day gets a random 32-byte AES-256 key and a random 16-byte key ID. The fin
 
 Each key is 32 bytes of HKDF-SHA256 with the 32 bytes as input key material and an empty salt:
 
-| Key        | Info                 | Output                                                |
-| ---------- | -------------------- | ----------------------------------------------------- |
-| `root`     | `colota/root/v1`     | The Ed25519 seed                                      |
-| `recovery` | `colota/recovery/v1` | The X25519 private key, used as is (X25519 clamps it) |
+| Key        | Info                 | Output                  |
+| ---------- | -------------------- | ----------------------- |
+| `root`     | `colota/root/v1`     | The Ed25519 seed        |
+| `recovery` | `colota/recovery/v1` | The X-Wing private seed |
 
 ## Card
 
@@ -51,7 +53,7 @@ Label `colota/phone/v1`, signed by `root`, one part:
 }
 ```
 
-`account` and `device` are 16 random bytes. `generation` starts at 1 and goes up by one with each phone switch. The four keys are 32 bytes each and must all differ.
+`account` and `device` are 16 random bytes. `generation` starts at 1 and goes up by one with each phone switch. `root` and `sign` are 32 bytes, `recovery` and `kem` 1216 bytes, and all four must differ.
 
 ## Block
 
@@ -114,13 +116,13 @@ A point belongs to the local date of its time in its own zone. Apps and the brow
 
 ## Key Copy
 
-Label `colota/key-copy/v1`, signed by the phone's `sign` key, three parts: the header, the 32-byte encapsulated key and the encrypted day key: its 32 raw bytes, 48 bytes with the tag.
+Label `colota/key-copy/v1`, signed by the phone's `sign` key, three parts: the header, the 1120-byte encapsulated key and the encrypted day key: its 32 raw bytes, 48 bytes with the tag.
 
 ```json
 { "v": 1, "account": "…", "device": "…", "generation": 1, "key": "…", "day": 20787, "reader": "…" }
 ```
 
-`reader` is the X25519 key that can open the copy, the card's `kem` or `recovery`. Every day key needs a copy for both. The encryption is HPKE (RFC 9180) in base mode with DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 and AES-256-GCM. The info is the bytes of `colota/key-copy/v1` followed by the SHA-256 of the header. The additional data is empty.
+`reader` names the key that can open the copy, the card's `kem` or `recovery`: the base64 SHA-256 of `frame(["colota/reader/v1", public key])`. Every day key needs a copy for both. The encryption is HPKE (RFC 9180) in base mode with X-Wing (KEM ID `0x647a`), HKDF-SHA256 and AES-256-GCM. The info is the bytes of `colota/key-copy/v1` followed by the SHA-256 of the header. The additional data is empty.
 
 ## Adoption
 

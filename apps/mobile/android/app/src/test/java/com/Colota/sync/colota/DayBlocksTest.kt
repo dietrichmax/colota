@@ -3,7 +3,6 @@ package com.Colota.sync.colota
 import com.Colota.sync.colota.BlockHeader.Companion.DAY
 import com.Colota.sync.colota.BlockHeader.Companion.SYNC
 import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
-import org.bouncycastle.crypto.params.X25519PrivateKeyParameters
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -192,7 +191,7 @@ class DayBlocksTest {
     private val recoveryPrivate = Random(3).nextBytes(32)
     private val card = Card(
         account = base64(Random(4).nextBytes(16)), device = base64(Random(5).nextBytes(16)), generation = 1,
-        root = base64(Random(6).nextBytes(32)), recovery = x25519Public(recoveryPrivate), kem = x25519Public(kemPrivate),
+        root = base64(Random(6).nextBytes(32)), recovery = readerPublic(recoveryPrivate), kem = readerPublic(kemPrivate),
         sign = base64(Ed25519PrivateKeyParameters(signSeed, 0).generatePublicKey().encoded)
     )
 
@@ -205,7 +204,7 @@ class DayBlocksTest {
         time, 481_234_567 + time, 115_678_901, 5, 520, 120, 900, 80, 1, "Europe/Berlin", null, upload
     )
 
-    private fun x25519Public(private: ByteArray) = base64(X25519PrivateKeyParameters(private, 0).generatePublicKey().encoded)
+    private fun readerPublic(seed: ByteArray) = base64(ColotaObjects.readerPublic(seed))
 
     private fun base64(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)
 

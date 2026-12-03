@@ -7,11 +7,11 @@ import type { Pool, PoolClient } from "pg"
 import { inHousehold, inHouseholdSnapshot } from "./database.ts"
 import type { Device } from "./devices.ts"
 import { failure } from "./errors.ts"
-import { readExact, storedCard, verifySigned } from "./keys.ts"
+import { readerId, readExact, storedCard, verifySigned } from "./keys.ts"
 
 // About 15 to 30 ordinary days with their blocks; a bigger day still goes alone.
 const PAGE_BYTES = 2 * 1024 * 1024
-// What one inventory entry or key copy roughly adds to a page.
+// What one inventory entry roughly adds to a page.
 const ENTRY_BYTES = 200
 const MAX_READ_SECONDS = 60 * 60
 
@@ -43,7 +43,7 @@ async function readerOf(client: PoolClient, device: Device): Promise<Reader> {
   if (!(row.recording || row.recovery)) throw failure(403, "This device may not read the history")
   const card = storedCard(row.card)
   // A grant wins, so a phone that crashed right after its switch still gets the recovery copies.
-  const reader = Buffer.from(row.recovery ? card.recovery : card.kem, "base64")
+  const reader = readerId(row.recovery ? card.recovery : card.kem)
   return { accountId: row.account_id, generation: row.generation, reader }
 }
 
@@ -139,7 +139,7 @@ export function readDays(
          select day, $5 + case when $6 then octet_length(block) else 0 end as bytes
          from blocks where user_id = $1 and day between $3 and $4
          union all
-         select day, $5 from key_copies where user_id = $1 and reader = $2 and day between $3 and $4
+         select day, octet_length(copy) from key_copies where user_id = $1 and reader = $2 and day between $3 and $4
          union all
          select day, octet_length(adoption) from adoptions where user_id = $1 and day between $3 and $4
        ) as items group by day order by day`,

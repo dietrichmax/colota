@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { createPublicKey, verify } from "node:crypto"
+import { createHash, createPublicKey, verify } from "node:crypto"
 import type { Pool } from "pg"
 import { inHousehold } from "./database.ts"
 import type { Device } from "./devices.ts"
@@ -73,6 +73,15 @@ export function readExact<T>(json: Buffer, order: readonly string[]): T | undefi
   return json.equals(exact) ? (value as T) : undefined
 }
 
+/** X-Wing public keys, which read the day keys. */
+const READER_KEY_BYTES = 1216
+
+/** How a key copy names the key that opens it, so the copy needn't carry the 1216-byte key. */
+export const readerId = (key: string) =>
+  createHash("sha256")
+    .update(frame([Buffer.from("colota/reader/v1"), Buffer.from(key, "base64")]))
+    .digest()
+
 export const isKey = (value: unknown, length: number) =>
   typeof value === "string" &&
   Buffer.from(value, "base64").length === length &&
@@ -91,7 +100,10 @@ export function readCard(bytes: Buffer): Card | undefined {
     Number.isInteger(card.generation) &&
     card.generation >= 1 &&
     card.generation <= 2 ** 31 - 1 &&
-    ["root", "recovery", "kem", "sign"].every((field) => isKey(card[field as keyof Card], 32)) &&
+    isKey(card.root, 32) &&
+    isKey(card.sign, 32) &&
+    isKey(card.recovery, READER_KEY_BYTES) &&
+    isKey(card.kem, READER_KEY_BYTES) &&
     // With two equal keys, the phone could never hand over two distinct key copies.
     new Set([card.root, card.recovery, card.kem, card.sign]).size === 4 &&
     card.signer === "root"

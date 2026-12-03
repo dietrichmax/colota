@@ -85,7 +85,7 @@ test("the token alone deletes nothing: the request must be signed by the recordi
   const { phone } = server
   const status = async (request: string) => (await send(server, request)).statusCode
 
-  assert.equal(await status(deleteRequest(phone, TODAY, TODAY, {}, keyPair("ed25519").privateKey)), 400)
+  assert.equal(await status(deleteRequest(phone, TODAY, TODAY, {}, keyPair().privateKey)), 400)
   assert.equal(await status(deleteRequest(phone, TODAY, TODAY, {}, phone.rootKey)), 400)
   assert.equal(
     await status(signed("colota/read/v1", [Buffer.from(JSON.stringify({ v: 1 }))], phone.signKey).toString("base64")),

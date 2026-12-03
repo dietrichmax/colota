@@ -6,10 +6,9 @@
 package com.Colota.sync.colota
 
 import androidx.annotation.VisibleForTesting
-import org.bouncycastle.crypto.AsymmetricCipherKeyPair
 import org.bouncycastle.crypto.InvalidCipherTextException
 import org.bouncycastle.crypto.hpke.HPKE
-import org.bouncycastle.crypto.params.X25519PrivateKeyParameters
+import org.bouncycastle.pqc.crypto.xwing.XWingPrivateKeyParameters
 import org.json.JSONException
 import org.json.JSONObject
 import java.security.GeneralSecurityException
@@ -114,6 +113,7 @@ object ColotaObjects {
     private const val KEY_COPY = "colota/key-copy/v1"
     private const val IV_BYTES = 12
     private const val DAY_KEY_BYTES = 32
+    private const val ESEED_BYTES = 64
     private val random = SecureRandom()
 
     fun newDayKey() = DayKey(Base64.getEncoder().encodeToString(randomBytes(16)), randomBytes(DAY_KEY_BYTES))
@@ -126,7 +126,7 @@ object ColotaObjects {
 
     private fun randomBytes(size: Int) = ByteArray(size).also(random::nextBytes)
 
-    private fun hpke() = HPKE(HPKE.mode_base, HPKE.kem_X25519_SHA256, HPKE.kdf_HKDF_SHA256, HPKE.aead_AES_GCM256)
+    private fun hpke() = HPKE(HPKE.mode_base, HPKE.kem_X_WING, HPKE.kdf_HKDF_SHA256, HPKE.aead_AES_GCM256)
 
     private fun aesGcm(mode: Int, key: ByteArray, iv: ByteArray, header: ByteArray) =
         Cipher.getInstance("AES/GCM/NoPadding").apply {
@@ -168,48 +168,59 @@ object ColotaObjects {
         }
     }
 
-    fun sealKeyCopy(header: KeyCopyHeader, dayKey: ByteArray, signSeed: ByteArray): ByteArray =
-        sealKeyCopy(header, dayKey, signSeed, hpke().generatePrivateKey())
+    /** The 1216-byte X-Wing public key of the reader whose 32-byte private seed is `seed`. */
+    fun readerPublic(seed: ByteArray): ByteArray = XWingPrivateKeyParameters(seed).publicKeyParameters.encoded
 
+    /** The name a key copy gives its reader: the SHA-256 of the framed public key, in base64. */
+    fun readerId(publicKey: ByteArray): String = Base64.getEncoder().encodeToString(
+        MessageDigest.getInstance("SHA-256").digest(Signed.frame(listOf("colota/reader/v1".toByteArray(), publicKey)))
+    )
+
+    /** `readerPublic` is the reader's X-Wing public key, the one `header.reader` names. */
+    fun sealKeyCopy(header: KeyCopyHeader, readerPublic: ByteArray, dayKey: ByteArray, signSeed: ByteArray): ByteArray =
+        sealKeyCopy(header, readerPublic, dayKey, signSeed, randomBytes(ESEED_BYTES))
+
+    /** `eseed` is the 64 random bytes X-Wing encapsulates with, fixed only by the test vectors. */
     @VisibleForTesting
     internal fun sealKeyCopy(
         header: KeyCopyHeader,
+        readerPublic: ByteArray,
         dayKey: ByteArray,
         signSeed: ByteArray,
-        ephemeral: AsymmetricCipherKeyPair
+        eseed: ByteArray
     ): ByteArray {
         require(dayKey.size == DAY_KEY_BYTES) { "Wrong day key size" }
+        require(readerId(readerPublic) == header.reader) { "The header names another reader" }
         val json = header.toJson()
         val hpke = hpke()
-        val context = hpke.setupBaseS(hpke.deserializePublicKey(base64(header.reader)), keyCopyInfo(json), ephemeral)
+        val context = hpke.setupBaseS(hpke.deserializePublicKey(readerPublic), keyCopyInfo(json), eseed)
         val sealed = context.seal(ByteArray(0), dayKey)
         return Signed.sign(KEY_COPY, listOf(json, context.encapsulation, sealed), signSeed)
     }
 
     /**
-     * The header and the day key, or null unless `signer` signed the copy in its exact form for the reader whose 32
-     * raw private bytes are `readerPrivate`.
+     * The header and the day key, or null unless `signer` signed the copy in its exact form for the reader whose
+     * 32-byte X-Wing seed is `readerSeed`.
      */
-    fun openKeyCopy(bytes: ByteArray, signer: ByteArray, readerPrivate: ByteArray): Pair<KeyCopyHeader, ByteArray>? {
+    fun openKeyCopy(bytes: ByteArray, signer: ByteArray, readerSeed: ByteArray): Pair<KeyCopyHeader, ByteArray>? {
         val (json, encapsulated, sealed) = Signed.verify(signer, KEY_COPY, bytes, 3) ?: return null
         val header = KeyCopyHeader.fromJson(json) ?: return null
-        val readerPublic = X25519PrivateKeyParameters(readerPrivate, 0).generatePublicKey().encoded
+        val readerPublic = readerPublic(readerSeed)
+        if (readerId(readerPublic) != header.reader) return null
         val hpke = hpke()
         return try {
-            if (!readerPublic.contentEquals(base64(header.reader))) return null
-            val context = hpke.setupBaseR(encapsulated, hpke.deserializePrivateKey(readerPrivate, readerPublic), keyCopyInfo(json))
+            val reader = hpke.deserializePrivateKey(readerSeed, readerPublic)
+            val context = hpke.setupBaseR(encapsulated, reader, keyCopyInfo(json))
             val key = context.open(ByteArray(0), sealed)
             if (key.size == DAY_KEY_BYTES) header to key else null
         } catch (e: InvalidCipherTextException) {
             null
         } catch (e: IllegalArgumentException) {
             null
+        } catch (e: IllegalStateException) {
+            null
         }
     }
-
-    /** The key pair RFC 9180's `DeriveKeyPair` makes from the test vectors' `ikmE`. */
-    @VisibleForTesting
-    internal fun ephemeralFrom(ikm: ByteArray): AsymmetricCipherKeyPair = hpke().deriveKeyPair(ikm)
 
     fun adoption(card: Card, day: Int, blocks: List<String>, signSeed: ByteArray) = Signed.sign(
         "colota/adoption/v1",
@@ -242,6 +253,4 @@ object ColotaObjects {
 
     private fun keyCopyInfo(header: ByteArray) =
         KEY_COPY.toByteArray() + MessageDigest.getInstance("SHA-256").digest(header)
-
-    private fun base64(text: String) = Base64.getDecoder().decode(text)
 }

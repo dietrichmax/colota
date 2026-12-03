@@ -7,6 +7,7 @@ package com.Colota.sync.colota
 
 import com.Colota.sync.colota.BlockHeader.Companion.DAY
 import com.Colota.sync.colota.BlockHeader.Companion.SYNC
+import java.util.Base64
 
 /** A block of one day and series as this phone keeps it; [count] is how many points were sealed into it. */
 data class LocalBlock(
@@ -91,10 +92,11 @@ object DayBlocks {
 
     /** One copy for the phone's `kem` and one for the account's `recovery`; the server wants both before a block. */
     fun keyCopies(card: Card, day: Int, key: DayKey, signSeed: ByteArray): List<ByteArray> =
-        listOf(card.kem, card.recovery).map { reader ->
-            ColotaObjects.sealKeyCopy(
-                KeyCopyHeader(card.account, card.device, card.generation, key.id, day, reader), key.bytes, signSeed
+        listOf(card.kem, card.recovery).map { Base64.getDecoder().decode(it) }.map { reader ->
+            val header = KeyCopyHeader(
+                card.account, card.device, card.generation, key.id, day, ColotaObjects.readerId(reader)
             )
+            ColotaObjects.sealKeyCopy(header, reader, key.bytes, signSeed)
         }
 
     private fun countIn(sorted: IntArray, first: Int, last: Int): Int {

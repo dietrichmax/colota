@@ -6,7 +6,6 @@ import com.Colota.data.DatabaseHelper
 import com.Colota.importer.ImportRow
 import com.Colota.sync.colota.BlockHeader.Companion.DAY
 import com.Colota.sync.colota.BlockPoint.Companion.UNKNOWN
-import org.bouncycastle.crypto.params.X25519PrivateKeyParameters
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -471,7 +470,7 @@ class ColotaSyncTest {
     private val recoveryPrivate = Random(3).nextBytes(32)
     private val card = Card(
         account = base64(Random(4).nextBytes(16)), device = base64(Random(5).nextBytes(16)), generation = 1,
-        root = base64(Random(6).nextBytes(32)), recovery = x25519Public(recoveryPrivate),
+        root = base64(Random(6).nextBytes(32)), recovery = readerPublic(recoveryPrivate),
         kem = PhoneKeys(kemPrivate, signSeed).kemPublic(), sign = PhoneKeys(kemPrivate, signSeed).signPublic()
     )
 
@@ -597,7 +596,7 @@ class ColotaSyncTest {
         ApplicationProvider.getApplicationContext<Context>().deleteDatabase(DatabaseHelper.DATABASE_NAME)
     }
 
-    private fun x25519Public(private: ByteArray) = base64(X25519PrivateKeyParameters(private, 0).generatePublicKey().encoded)
+    private fun readerPublic(seed: ByteArray) = base64(ColotaObjects.readerPublic(seed))
 
     private fun base64(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)
 

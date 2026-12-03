@@ -3,16 +3,17 @@ import { createDecipheriv, createHash, createPrivateKey, createPublicKey } from 
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { inflateRawSync } from "node:zlib"
+import { readerId } from "../src/keys.ts"
 import { start } from "./phone.ts"
 
 const fixture = JSON.parse(readFileSync(new URL("../../../fixtures/server/v1.json", import.meta.url), "utf8"))
 const base64 = (text: string) => Buffer.from(text, "base64")
 
-const PKCS8 = { ed25519: "302e020100300506032b657004220420", x25519: "302e020100300506032b656e04220420" }
-const privateKey = (type: keyof typeof PKCS8, raw: string) =>
-  createPrivateKey({ key: Buffer.concat([Buffer.from(PKCS8[type], "hex"), base64(raw)]), format: "der", type: "pkcs8" })
-const publicOf = (type: keyof typeof PKCS8, raw: string) =>
-  Buffer.from(createPublicKey(privateKey(type, raw)).export({ format: "jwk" }).x!, "base64url").toString("base64")
+const ED25519_PKCS8 = Buffer.from("302e020100300506032b657004220420", "hex")
+const privateKey = (seed: string) =>
+  createPrivateKey({ key: Buffer.concat([ED25519_PKCS8, base64(seed)]), format: "der", type: "pkcs8" })
+const publicOf = (seed: string) =>
+  Buffer.from(createPublicKey(privateKey(seed)).export({ format: "jwk" }).x!, "base64url").toString("base64")
 
 /** The parts of a signed object's body. The signature is the server's to check. */
 function partsOf(bytes: Buffer) {
@@ -61,10 +62,11 @@ function decode(encoded: Buffer, columns: string[]) {
 test("every key, header and point of the test vectors matches its bytes", () => {
   const { keys } = fixture
   for (const key of [keys.root, ...keys.phones.map((phone: { sign: object }) => phone.sign)]) {
-    assert.equal(publicOf("ed25519", key.seed), key.public)
+    assert.equal(publicOf(key.seed), key.public)
   }
+  // Node can't derive an X-Wing key; the app's ColotaObjectsTest does.
   for (const key of [keys.recovery, ...keys.phones.map((phone: { kem: object }) => phone.kem)]) {
-    assert.equal(publicOf("x25519", key.private), key.public)
+    assert.equal(readerId(key.public).toString("base64"), key.reader)
   }
   const signed = [
     ...fixture.cards,
@@ -97,8 +99,8 @@ test("the server takes every object of the test vectors", async (t) => {
   const phone = {
     card: first.header,
     cardBytes: base64(first.bytes),
-    signKey: privateKey("ed25519", fixture.keys.phones[0].sign.seed),
-    rootKey: privateKey("ed25519", fixture.keys.root.seed)
+    signKey: privateKey(fixture.keys.phones[0].sign.seed),
+    rootKey: privateKey(fixture.keys.root.seed)
   }
   const server = await start(t, undefined, phone)
   const as = (token: string) => ({ authorization: `Bearer ${token}` })
@@ -122,7 +124,7 @@ test("the server takes every object of the test vectors", async (t) => {
     [fixture.blocks.at(-1).bytes]
   )
   const kemCopies = fixture.keyCopies.filter(
-    (copy: { header: { reader: string } }) => copy.header.reader === first.header.kem
+    (copy: { header: { reader: string } }) => copy.header.reader === fixture.keys.phones[0].kem.reader
   )
   assert.deepEqual(stored.keyCopies.toSorted(), kemCopies.map((copy: { bytes: string }) => copy.bytes).toSorted())
 

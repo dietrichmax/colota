@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { randomBytes } from "node:crypto"
 import { test } from "node:test"
 import type { PoolClient } from "pg"
+import { readerId } from "../src/keys.ts"
 import { countUpload } from "../src/limits.ts"
 import {
   keyPair,
@@ -10,6 +11,7 @@ import {
   makeCopy,
   nextPhone,
   type Phone,
+  readerKey,
   signed,
   start,
   TODAY,
@@ -70,8 +72,8 @@ test("a new phone with the recovery key takes over: the old phone is gone, the n
   assert.equal((await server.app.inject({ url: "/v1/device", headers: as(server.token) })).statusCode, 401)
   const readers = await server.superuser.query<{ reader: Buffer }>("select reader from key_copies")
   assert.deepEqual(
-    readers.rows.map((row) => row.reader.toString("base64")),
-    [old.card.recovery, old.card.recovery]
+    readers.rows.map((row) => row.reader),
+    [readerId(old.card.recovery), readerId(old.card.recovery)]
   )
   const account = (await server.app.inject({ url: "/v1/account", headers: as(token) })).json()
   assert.equal(account.generation, 2)
@@ -223,9 +225,9 @@ test("the new card keeps the account's root and recovery keys and brings keys of
   const { switchTo } = await newDevice(server)
   const status = async (phone: Phone, adoptions?: Buffer[]) =>
     (await switchTo(phone, adoptions ?? (await adoptAll(server, phone)))).statusCode
-  const other = keyPair("ed25519")
+  const other = keyPair()
 
-  assert.equal(await status(nextPhone(old, { recovery: keyPair("x25519").raw })), 400)
+  assert.equal(await status(nextPhone(old, { recovery: readerKey() })), 400)
   assert.equal(await status(nextPhone(old, { account: randomBytes(16).toString("base64") })), 400)
   assert.equal(await status(nextPhone({ ...old, rootKey: other.privateKey }, { root: other.raw })), 400)
   // A found old phone must not come back with keys a thief may know.
@@ -312,7 +314,7 @@ test("the app removes the lost phone first, then switches", async (t) => {
   assert.equal((await switchTo(phone, await adoptAll(server, phone))).statusCode, 201)
 
   const readers = await server.superuser.query<{ reader: Buffer }>("select reader from key_copies")
-  assert.ok(readers.rows.every((row) => row.reader.toString("base64") === server.phone.card.recovery))
+  assert.ok(readers.rows.every((row) => row.reader.equals(readerId(server.phone.card.recovery))))
 })
 
 test("a resend or another phone arriving during a switch waits for it and gets the right answer", async (t) => {
