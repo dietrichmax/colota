@@ -2,6 +2,7 @@ package com.Colota.sync.colota
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.Colota.data.ColotaTables
 import com.Colota.data.DatabaseHelper
 import com.Colota.importer.ImportRow
 import com.Colota.sync.colota.BlockHeader.Companion.DAY
@@ -341,6 +342,69 @@ class ColotaSyncTest {
     }
 
     @Test
+    fun `a note edited after its point was sealed reaches the server in a day block and keeps the day until then`() {
+        val id = save(100)
+        sync.seal(noon)
+        storeAll()
+        sync.seal(noon)
+        assertEquals(DatabaseHelper.NotBackedUp(points = 0, days = 0), db.countNotBackedUp(Long.MAX_VALUE))
+
+        db.updateLocationNote(id, "Lunch")
+        assertEquals(DatabaseHelper.NotBackedUp(points = 1, days = 1), db.countNotBackedUp(Long.MAX_VALUE))
+        assertEquals(1, sync.seal(noon))
+        val block = pendingBlocks().single()
+        assertEquals(DAY, ColotaObjects.openBlock(block, b64(card.sign)) { dayKey(it) }!!.first.kind)
+        assertEquals(listOf("Lunch"), open(block).map { it.note })
+        assertEquals(DatabaseHelper.NotBackedUp(points = 1, days = 1), db.countNotBackedUp(Long.MAX_VALUE))
+
+        storeAll()
+        assertEquals(0, sync.seal(noon))
+        assertEquals(DatabaseHelper.NotBackedUp(points = 0, days = 0), db.countNotBackedUp(Long.MAX_VALUE))
+    }
+
+    @Test
+    fun `an edited day whose block lost a point can't be replaced, so it stays out of every bulk delete`() {
+        val id = save(100)
+        val lost = save(200)
+        sync.seal(noon)
+        storeAll()
+        db.deleteLocations(listOf(lost))
+        db.updateLocationNote(id, "Lunch")
+
+        assertEquals(0, sync.seal(noon))
+        assertEquals(DatabaseHelper.NotBackedUp(points = 1, days = 1), db.countNotBackedUp(Long.MAX_VALUE))
+    }
+
+    @Test
+    fun `a note saved while a pass seals its point for the first time is sealed by the next pass, not lost`() {
+        val id = save(100)
+        editDuringNextSeal(id, "Lunch")
+        sync.seal(noon)
+        assertEquals(listOf(null), open(pendingBlocks().single()).map { it.note })
+
+        storeAll()
+        assertEquals(1, sync.seal(noon))
+        assertEquals(listOf("Lunch"), open(pendingBlocks().single()).map { it.note })
+    }
+
+    @Test
+    fun `a note edited while a pass seals the day is sealed by the next pass, not lost`() {
+        val id = save(100)
+        sync.seal(noon)
+        storeAll()
+        db.updateLocationNote(id, "Lunch")
+        editDuringNextSeal(id, "Dinner")
+        sync.seal(noon)
+        assertEquals(listOf("Lunch"), open(pendingBlocks().single()).map { it.note })
+        // Planned again even if no stored block marked the day, as when a pass seals nothing while the edit lands.
+        assertEquals(1, count("SELECT dirty FROM colota_days WHERE day = $day"))
+
+        storeAll()
+        assertEquals(1, sync.seal(noon))
+        assertEquals(listOf("Dinner"), open(pendingBlocks().single()).map { it.note })
+    }
+
+    @Test
     fun `a day the last pass saw but had no room to seal stays out of a bulk delete`() {
         save(100)
         save(100 - 86_400L)
@@ -516,6 +580,13 @@ class ColotaSyncTest {
     ) = db.saveLocation(
         latitude = lat, longitude = 11.5, accuracy = accuracy, altitude = 520, speed = speed, bearing = bearing,
         battery = battery, battery_status = batteryStatus, timestamp = day * 86_400L + offset
+    )
+
+    /** Edits the note once, after the next pass read the day and before it saves its block, as a screen can. */
+    private fun editDuringNextSeal(id: Long, note: String) = db.writableDatabase.execSQL(
+        "CREATE TEMP TRIGGER edit_during_seal BEFORE INSERT ON colota_blocks " +
+            "WHEN (SELECT note FROM locations WHERE id = $id) IS NOT '$note' BEGIN " +
+            "UPDATE locations SET note = '$note' WHERE id = $id; ${ColotaTables.MARK_EDITED.replace("?", "$id")}; END"
     )
 
     /** What the upload pass does once the server holds a block. */
