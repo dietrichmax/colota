@@ -52,8 +52,11 @@ export interface OlderArgs {
   unsent: number
 }
 
-/** The confirmation for one delete. Every count comes from a read taken immediately before the dialog. */
-export function deleteCopy(scope: DataScope, n: number, older?: OlderArgs): DeleteCopy {
+/**
+ * The confirmation for one delete. Every count comes from a read taken immediately before the dialog. `keptDays` are
+ * the days the age and everything deletes leave because Colota Server doesn't hold them yet.
+ */
+export function deleteCopy(scope: DataScope, n: number, older?: OlderArgs, keptDays = 0): DeleteCopy {
   switch (scope) {
     case "queued":
       return {
@@ -69,17 +72,24 @@ export function deleteCopy(scope: DataScope, n: number, older?: OlderArgs): Dele
       }
     case "older": {
       const { days = 0, cutoffSeconds = 0, unsent = 0 } = older ?? ({} as OlderArgs)
+      const date = formatDateWithYear(cutoffSeconds)
       const never = unsent === 0 ? "" : ` ${t("data.delete.never", { count: unsent, n: unsent.toLocaleString() })}`
       return {
         title: t("data.delete.older.title", { locations: count("data.locations", n), days: count("data.days", days) }),
-        message: t("data.delete.older.message", { date: formatDateWithYear(cutoffSeconds), never }),
+        message:
+          keptDays === 0
+            ? t("data.delete.older.message", { date, never })
+            : t("data.delete.older.messageKept", { date, kept: count("data.days", keptDays) }),
         confirmText: t("common.delete")
       }
     }
     case "all":
       return {
         title: t("data.delete.all.title", { locations: count("data.locations", n) }),
-        message: t("data.delete.all.message"),
+        message:
+          keptDays === 0
+            ? t("data.delete.all.message")
+            : t("data.delete.all.messageKept", { kept: count("data.days", keptDays) }),
         confirmText: t("data.delete.all.confirm")
       }
   }

@@ -101,12 +101,27 @@ describe("deleteCopy", () => {
     expect(copy.confirmText).toBe("Delete all")
   })
 
+  it("says which days the age delete keeps because Colota Server doesn't hold them yet", () => {
+    const copy = deleteCopy("older", 3120, { days: 90, cutoffSeconds: CUTOFF, unsent: 0 }, 3)
+    expect(copy.message).toMatch(/from this device except 3 days not yet on your Colota Server\. The other days/)
+  })
+
+  it("stops promising an empty History when Delete all keeps days for Colota Server", () => {
+    const copy = deleteCopy("all", 12000, undefined, 1)
+    expect(copy.message).toMatch(/every location on this device except 1 day not yet on your Colota Server/)
+    expect(copy.message).not.toMatch(/History becomes empty/)
+    expect(copy.message).not.toMatch(/its upload queue/)
+    expect(copy.message).toMatch(/the pending uploads of the removed ones/)
+  })
+
   it("ends every confirmation with the permanence, since none of the four can be undone", () => {
     const cases = [
       deleteCopy("queued", 1),
       deleteCopy("synced", 1),
       deleteCopy("older", 1, { days: 1, cutoffSeconds: CUTOFF, unsent: 0 }),
-      deleteCopy("all", 1)
+      deleteCopy("all", 1),
+      deleteCopy("older", 1, { days: 1, cutoffSeconds: CUTOFF, unsent: 0 }, 2),
+      deleteCopy("all", 1, undefined, 2)
     ]
     for (const copy of cases) expect(copy.message).toMatch(/This cannot be undone\.$/)
   })

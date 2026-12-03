@@ -12,6 +12,7 @@ import com.Colota.data.ColotaTables.PENDING
 import com.Colota.data.ColotaTables.STORED
 import com.Colota.data.ColotaTables.BLOCKS
 import com.Colota.data.ColotaTables.DAYS
+import com.Colota.data.ColotaTables.FIRST_DAY
 import com.Colota.data.ColotaTables.KEY_COPIES
 import com.Colota.data.ColotaTables.STATE
 import com.Colota.data.DatabaseHelper
@@ -44,8 +45,6 @@ class ColotaSync(
 
     companion object {
         private const val TAG = "ColotaSync"
-        // The server takes days from 2000-01-01 to tomorrow.
-        private const val FIRST_DAY = 10_957
         // About one upload, held days included, so a full account doesn't seal its whole history to wait here.
         private const val MAX_PENDING_BYTES = 4 * 1024 * 1024
         private const val IDS_PER_STEP = 50_000L

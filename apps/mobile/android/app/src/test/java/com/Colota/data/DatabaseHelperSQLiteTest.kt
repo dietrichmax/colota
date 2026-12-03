@@ -831,6 +831,14 @@ class DatabaseHelperSQLiteTest {
     }
 
     @Test
+    fun `an unpaired phone keeps nothing back from a bulk delete, since there is no server copy to wait for`() {
+        db.saveLocation(latitude = 52.0, longitude = 13.0, timestamp = 1_796_000_000L)
+
+        assertEquals(DatabaseHelper.NotBackedUp(0, 0), db.countNotBackedUp(Long.MAX_VALUE))
+        assertEquals(1, db.clearAllLocations())
+    }
+
+    @Test
     fun `clearAllLocations removes both locations and queue entries`() {
         val loc1 = db.saveLocation(latitude = 52.0, longitude = 13.0, timestamp = 1000L)
         val loc2 = db.saveLocation(latitude = 53.0, longitude = 14.0, timestamp = 2000L)

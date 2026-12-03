@@ -83,6 +83,7 @@ jest.mock("../../contexts/TrackingProvider", () => ({
 const mockGetStats = jest.fn()
 const mockCountOlderThan = jest.fn()
 const mockCountUnsentOlderThan = jest.fn()
+const mockCountNotBackedUp = jest.fn()
 /** The boundary native reports back, so the dialog's date is pinned rather than read off the clock. */
 const CUTOFF = 1735689600
 const mockManualFlush = jest.fn()
@@ -106,6 +107,7 @@ jest.mock("../../services/NativeLocationService", () => {
     getStats: onReceiver((...a) => mockGetStats(...a)),
     countOlderThan: onReceiver((...a) => mockCountOlderThan(...a)),
     countUnsentOlderThan: onReceiver((...a) => mockCountUnsentOlderThan(...a)),
+    countNotBackedUp: onReceiver((...a) => mockCountNotBackedUp(...a)),
     manualFlush: onReceiver((...a) => mockManualFlush(...a)),
     clearSentHistory: onReceiver((...a) => mockClearSentHistory(...a)),
     clearQueue: onReceiver((...a) => mockClearQueue(...a)),
@@ -220,6 +222,7 @@ describe("DataManagementScreen", () => {
     mockGetStats.mockResolvedValue(stats())
     mockCountOlderThan.mockResolvedValue({ total: 3120, cutoffSeconds: CUTOFF })
     mockCountUnsentOlderThan.mockResolvedValue(96)
+    mockCountNotBackedUp.mockResolvedValue({ points: 0, days: 0 })
     mockClearQueue.mockResolvedValue(412)
     mockClearSentHistory.mockResolvedValue(12068)
     mockClearAllLocations.mockResolvedValue(12480)
@@ -288,6 +291,44 @@ describe("DataManagementScreen", () => {
           expect.objectContaining({ message: expect.stringContaining("every manual trip split and merge you made") })
         )
       )
+    })
+
+    it("leaves out of Delete all what Colota Server doesn't hold yet, in the count and in the words", async () => {
+      mockCountNotBackedUp.mockResolvedValue({ points: 480, days: 3 })
+      const api = renderScreen()
+      await api.findByText("12,480")
+
+      fireEvent.press(api.getByTestId("delete-all-btn"))
+
+      await waitFor(() =>
+        expect(mockShowConfirm).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: "Delete all 12,000 locations?",
+            message: expect.stringContaining("except 3 days not yet on your Colota Server")
+          })
+        )
+      )
+      expect(mockCountNotBackedUp).toHaveBeenCalledWith(Number.MAX_SAFE_INTEGER)
+    })
+
+    it("asks the age delete what it keeps before the same boundary, and leaves its count to native", async () => {
+      mockCountNotBackedUp.mockResolvedValue({ points: 480, days: 3 })
+      const api = renderScreen()
+      await api.findByText("12,480")
+      fireEvent.press(api.getByTestId("age-90"))
+      await api.findByText(/^3,120 locations recorded before /)
+
+      fireEvent.press(api.getByTestId("delete-older-row"))
+
+      await waitFor(() =>
+        expect(mockShowConfirm).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: "Delete 3,120 locations older than 90 days?",
+            message: expect.stringContaining("except 3 days not yet on your Colota Server")
+          })
+        )
+      )
+      expect(mockCountNotBackedUp).toHaveBeenCalledWith(CUTOFF)
     })
 
     it("explains a disabled row in the same slot rather than leaving it blank", async () => {

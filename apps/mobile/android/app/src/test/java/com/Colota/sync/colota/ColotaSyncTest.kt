@@ -55,6 +55,7 @@ class ColotaSyncTest {
 
     private val day = 20787
     private val noon = day * 86_400L + 43_200
+    private val lastSecondOf1999 = 946_684_799L
     private val phoneZone = TimeZone.getDefault()
     private val keystore = FakeKeystore()
     private val colotaKeys = ColotaKeys(
@@ -266,7 +267,7 @@ class ColotaSyncTest {
 
     @Test
     fun `days the server refuses are not sealed`() {
-        save(946_684_799L - day * 86_400L)
+        save(lastSecondOf1999 - day * 86_400L)
         save(2 * 86_400L + 100)
         assertEquals(0, sync.seal(noon))
     }
@@ -318,6 +319,35 @@ class ColotaSyncTest {
         assertEquals(Answer.RateLimited(120), sync.sync(server.api) { noon })
         assertEquals(1, pendingBlocks().size)
         assertEquals(2, count("SELECT COUNT(*) FROM colota_key_copies"))
+    }
+
+    @Test
+    fun `a bulk delete on a paired phone keeps every point the server doesn't hold yet`() = bounded {
+        val held = save(100)
+        save(100 - 86_400L)
+        save(lastSecondOf1999 - day * 86_400L)
+        server.result = { block, bytes -> if (block && headerOf(bytes).day == day) "invalid" else "stored" }
+        sync.sync(server.api) { noon }
+        save(200 - 86_400L)
+        db.addToQueue(held, "{}")
+
+        assertEquals(DatabaseHelper.NotBackedUp(points = 2, days = 2), db.countNotBackedUp(Long.MAX_VALUE))
+        assertEquals(DatabaseHelper.NotBackedUp(points = 1, days = 1), db.countNotBackedUp(day * 86_400L))
+        assertEquals(2, db.countOlderThan(0).total)
+        assertEquals(0, db.countUnsentOlderThan(0))
+        assertEquals(2, db.deleteOlderThan(0))
+        assertEquals(0, db.clearAllLocations())
+        assertEquals(listOf(day * 86_400L + 200 - 86_400L, day * 86_400L + 100), timestamps())
+        assertEquals(1, db.getQueuedCount())
+    }
+
+    @Test
+    fun `a day the last pass saw but had no room to seal stays out of a bulk delete`() {
+        save(100)
+        save(100 - 86_400L)
+        ColotaSync(db, colotaKeys, maxPendingBytes = 1).seal(noon)
+
+        assertEquals(DatabaseHelper.NotBackedUp(points = 2, days = 2), db.countNotBackedUp(Long.MAX_VALUE))
     }
 
     @Test
@@ -589,6 +619,11 @@ class ColotaSyncTest {
     private fun refusals(): List<String> = db.readableDatabase
         .rawQuery("SELECT refused FROM colota_days WHERE refused IS NOT NULL ORDER BY day DESC", null)
         .use { buildList { while (it.moveToNext()) add(it.getString(0)) } }
+
+    /** Every saved point's time, oldest first. */
+    private fun timestamps(): List<Long> = db.readableDatabase
+        .rawQuery("SELECT timestamp FROM locations ORDER BY timestamp", null)
+        .use { buildList { while (it.moveToNext()) add(it.getLong(0)) } }
 
     private fun count(sql: String) = db.readableDatabase.rawQuery(sql, null).use { it.moveToFirst(); it.getInt(0) }
 
