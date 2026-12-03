@@ -1,0 +1,142 @@
+# Colota Server Formats
+
+Colota Server stores location history that it cannot read. The phone encrypts every point before upload and signs everything it sends, so the server only checks signatures, sizes and dates. This file describes those objects byte by byte. `fixtures/server/v1.json` holds a worked example of each.
+
+## Basics
+
+- **Base64** - the standard alphabet with padding. A key must be canonical: decoding and encoding it again gives the same text.
+- **Frame** - parts joined with each part's length in front, as a 4-byte big-endian number.
+- **Signed object** - `frame([body, signature])`, where `body` is `frame(parts)` and the Ed25519 signature covers `frame([label, body])`. The label names the object and its version, for example `colota/block/v1`.
+- **Exact JSON** - the header of a signed object holds the listed fields in the listed order, without spaces, with numbers as plain integers. The server refuses any other form, so two JSON parsers can never read the same signed bytes differently.
+- **Days** - UTC days since 1970-01-01. The server accepts days from 2000-01-01 to tomorrow.
+- **Hash** - the SHA-256 of all bytes of a signed block.
+
+## Keys
+
+| Key        | Type    | Holder                                                     |
+| ---------- | ------- | ---------------------------------------------------------- |
+| `root`     | Ed25519 | The account. Signs cards and read requests                 |
+| `recovery` | X25519  | The account. Reads every day key after a phone switch      |
+| `kem`      | X25519  | One phone. Reads the day keys it wrote                     |
+| `sign`     | Ed25519 | One phone. Signs blocks, key copies, adoptions and deletes |
+
+Every day gets a random 32-byte AES-256 key and a random 16-byte key ID. The final block of a day gets a new key. A key belongs to one day and one card, so a phone that took over draws new keys, even for a day the old phone started.
+
+## Card
+
+Label `colota/phone/v1`, signed by `root`, one part:
+
+```json
+{
+  "v": 1,
+  "account": "…",
+  "device": "…",
+  "generation": 1,
+  "root": "…",
+  "recovery": "…",
+  "kem": "…",
+  "sign": "…",
+  "signer": "root"
+}
+```
+
+`account` and `device` are 16 random bytes. `generation` starts at 1 and goes up by one with each phone switch. The four keys are 32 bytes each and must all differ.
+
+## Block
+
+Label `colota/block/v1`, signed by the phone's `sign` key, three parts: the header, a 12-byte IV and the AES-256-GCM ciphertext with its 16-byte tag. The header bytes are the additional data.
+
+```json
+{
+  "v": 1,
+  "account": "…",
+  "device": "…",
+  "generation": 1,
+  "series": "…",
+  "day": 20787,
+  "first": 1,
+  "last": 2,
+  "kind": "sync",
+  "key": "…",
+  "replaces": [],
+  "sealed": 1796026800
+}
+```
+
+| Field          | Meaning                                                                                           |
+| -------------- | ------------------------------------------------------------------------------------------------- |
+| `series`       | 16 bytes, one series of blocks from one phone                                                     |
+| `first`/`last` | The upload numbers of the first and last point, 1 to 2^31 - 1, `first` not after `last`           |
+| `kind`         | `sync` for a block sent while recording, `day` for the final block of a day                       |
+| `key`          | The ID of the day key                                                                             |
+| `replaces`     | Hashes of the blocks this one replaces                                                            |
+| `sealed`       | Unix seconds when the phone sealed the block, from 2000-01-01 to one day after the server's clock |
+
+### Points
+
+The plaintext is the encoded points compressed with raw deflate, with the compressed length as a 4-byte big-endian number in front. The whole plaintext, length included, is padded with zeros to a power of two from 128 bytes to 1 MiB, which keeps the block under the server's limit of 2 MiB. Compressed bytes differ between deflate implementations, so a reader must accept any valid deflate stream.
+
+The encoded points are unsigned LEB128 varints:
+
+1. The number of points.
+2. The zone list: a count, then each zone as its UTF-8 length and its IANA name.
+3. The note list, in the same form.
+4. The twelve columns of the table below, one after the other: every point's `time`, then every point's `lat` and so on. Each value is a 32-bit integer, stored as the zigzag-encoded difference to the value before it in the same column. The first value is compared with 0. Differences wrap around in 32 bits.
+
+| Column          | Unit                                                       |
+| --------------- | ---------------------------------------------------------- |
+| `time`          | Seconds since the start of the block's UTC day, 0 to 86399 |
+| `lat`, `lon`    | Degrees × 10^7                                             |
+| `accuracy`      | Metres                                                     |
+| `altitude`      | Metres                                                     |
+| `speed`         | Centimetres per second                                     |
+| `bearing`       | Tenths of a degree                                         |
+| `battery`       | Percent                                                    |
+| `batteryStatus` | 1 discharging, 2 charging, 3 full                          |
+| `zone`          | Index into the zone list                                   |
+| `note`          | 0 for none, else the index into the note list plus 1       |
+| `upload`        | The point's upload number                                  |
+
+Values are rounded to the nearest integer, halves towards positive infinity, as Kotlin's `roundToInt` and JavaScript's `Math.round` do. An unknown value is -2^31.
+
+A point belongs to the local date of its time in its own zone. Apps and the browser show days by that rule, so a reader showing one local day reads the UTC days around it.
+
+## Key Copy
+
+Label `colota/key-copy/v1`, signed by the phone's `sign` key, three parts: the header, the 32-byte encapsulated key and the encrypted day key: its 32 raw bytes, 48 bytes with the tag.
+
+```json
+{ "v": 1, "account": "…", "device": "…", "generation": 1, "key": "…", "day": 20787, "reader": "…" }
+```
+
+`reader` is the X25519 key that can open the copy, the card's `kem` or `recovery`. Every day key needs a copy for both. The encryption is HPKE (RFC 9180) in base mode with DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 and AES-256-GCM. The info is the bytes of `colota/key-copy/v1` followed by the SHA-256 of the header. The additional data is empty.
+
+## Adoption
+
+Label `colota/adoption/v1`, signed by the new phone's `sign` key during a phone switch, one per day with blocks:
+
+```json
+{ "v": 1, "account": "…", "device": "…", "generation": 2, "day": 20787, "blocks": ["…"] }
+```
+
+`device` and `generation` are the new card's. `blocks` lists the hashes of every block stored for that day, sorted as base64 text. Readers trust a block of an older generation only if the current adoption of its day lists its hash.
+
+## Read Request
+
+Label `colota/read/v1`, signed by `root`:
+
+```json
+{ "v": 1, "account": "…", "device": "0f5c3d2e-8a71-4b6c-9e10-2d4f6a8b0c1e", "until": 1796085000 }
+```
+
+`device` is the device ID the server gives at `GET /v1/device`. `until` is Unix seconds, in the future and at most an hour ahead.
+
+## Delete Request
+
+Label `colota/delete/v1`, signed by the recording phone's `sign` key:
+
+```json
+{ "v": 1, "account": "…", "device": "…", "from": 20787, "to": 20787, "until": 1796085000 }
+```
+
+`device` is the card's device ID. `from` and `to` are days, and `until` follows the read request's rule.

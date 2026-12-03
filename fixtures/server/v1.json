@@ -1,0 +1,295 @@
+{
+  "now": 1796084400,
+  "day": 20787,
+  "keys": {
+    "root": {
+      "seed": "hAKk6DKFKY1xwbzC0AJIhauVxk0XVGeRrFRbyiUkmU8=",
+      "public": "Nf6kOPq48QaZjd7lDokBHUh0NMyDMpi7RSj0TCWbhGA="
+    },
+    "recovery": {
+      "private": "2RMtLeUDrMDdyNw9S8yOaVDtBx3Tsc5hOnY4b8lhYz4=",
+      "public": "700BiP7jttVv9+08OItH9bMrCzOkmQHe2cdJPgDfuCo="
+    },
+    "phones": [
+      {
+        "kem": {
+          "private": "K5xEZ4nCy1241a9KaLbF+CaoRAJhevUTj4XIy9IqnDo=",
+          "public": "PeGpu5O7ff+UM06bUx/aF3P5YQcpi280yTpnI0rsYxs="
+        },
+        "sign": {
+          "seed": "rKJ4+CwIHDA4gNYUl4jqRqbZ1ovpVrjHPPTV89B2Bhs=",
+          "public": "mCaEUY96XlSH3/tKDHHqPweBZob+FNiqrQ4ihn3dY30="
+        }
+      },
+      {
+        "kem": {
+          "private": "RVpfZ/MS/sxhMgb3ywcpY6AYJ+158ONYyg4kGJqe68k=",
+          "public": "APPJID/BrbcTkIxHG828hlr9eb9TApAQaONN/Z71Qlg="
+        },
+        "sign": {
+          "seed": "DGa9MlVF0hBTPsJwtnw3WJ+r8yIX/S1/iDIIRU9Og0Q=",
+          "public": "sjp6+KboiSMNrxgbkAfjRWeWhN/XH4hkHmn0xxkC0m8="
+        }
+      }
+    ],
+    "days": [
+      {
+        "id": "ksF01fVHWjqB2y9A74GYag==",
+        "key": "yvfwaeGJDarX+AkJUzW9UtOmY8l3ZSoQAraxsW12APU="
+      },
+      {
+        "id": "URDPDeNJQJvA/Sh25WvIEw==",
+        "key": "bix/0Hpx8GsOTDLg236gU7TE36ChJkpjHLs9ZLKmWO0="
+      }
+    ]
+  },
+  "cards": [
+    {
+      "header": {
+        "v": 1,
+        "account": "ASU8zphiQSllBpGIs9rNLg==",
+        "device": "bTk43MJBfD+6RosvFGyocw==",
+        "generation": 1,
+        "root": "Nf6kOPq48QaZjd7lDokBHUh0NMyDMpi7RSj0TCWbhGA=",
+        "recovery": "700BiP7jttVv9+08OItH9bMrCzOkmQHe2cdJPgDfuCo=",
+        "kem": "PeGpu5O7ff+UM06bUx/aF3P5YQcpi280yTpnI0rsYxs=",
+        "sign": "mCaEUY96XlSH3/tKDHHqPweBZob+FNiqrQ4ihn3dY30=",
+        "signer": "root"
+      },
+      "bytes": "AAABTgAAAUp7InYiOjEsImFjY291bnQiOiJBU1U4enBoaVFTbGxCcEdJczlyTkxnPT0iLCJkZXZpY2UiOiJiVGs0M01KQmZEKzZSb3N2Rkd5b2N3PT0iLCJnZW5lcmF0aW9uIjoxLCJyb290IjoiTmY2a09QcTQ4UWFaamQ3bERva0JIVWgwTk15RE1waTdSU2owVENXYmhHQT0iLCJyZWNvdmVyeSI6IjcwMEJpUDdqdHRWdjkrMDhPSXRIOWJNckN6T2ttUUhlMmNkSlBnRGZ1Q289Iiwia2VtIjoiUGVHcHU1TzdmZitVTTA2YlV4L2FGM1A1WVFjcGkyODB5VHBuSTByc1l4cz0iLCJzaWduIjoibUNhRVVZOTZYbFNIMy90S0RISHFQd2VCWm9iK0ZOaXFyUTRpaG4zZFkzMD0iLCJzaWduZXIiOiJyb290In0AAABAR4ohS265buB0qd3hVs4xftVXoQfgdEdMjhvYhtI570u99sSC10FmSsOMlPZN8y9GGbeSgmC5C/WxBOSSJiY7AA=="
+    },
+    {
+      "header": {
+        "v": 1,
+        "account": "ASU8zphiQSllBpGIs9rNLg==",
+        "device": "8gDwirKp9j9npHAV+Zgx3g==",
+        "generation": 2,
+        "root": "Nf6kOPq48QaZjd7lDokBHUh0NMyDMpi7RSj0TCWbhGA=",
+        "recovery": "700BiP7jttVv9+08OItH9bMrCzOkmQHe2cdJPgDfuCo=",
+        "kem": "APPJID/BrbcTkIxHG828hlr9eb9TApAQaONN/Z71Qlg=",
+        "sign": "sjp6+KboiSMNrxgbkAfjRWeWhN/XH4hkHmn0xxkC0m8=",
+        "signer": "root"
+      },
+      "bytes": "AAABTgAAAUp7InYiOjEsImFjY291bnQiOiJBU1U4enBoaVFTbGxCcEdJczlyTkxnPT0iLCJkZXZpY2UiOiI4Z0R3aXJLcDlqOW5wSEFWK1pneDNnPT0iLCJnZW5lcmF0aW9uIjoyLCJyb290IjoiTmY2a09QcTQ4UWFaamQ3bERva0JIVWgwTk15RE1waTdSU2owVENXYmhHQT0iLCJyZWNvdmVyeSI6IjcwMEJpUDdqdHRWdjkrMDhPSXRIOWJNckN6T2ttUUhlMmNkSlBnRGZ1Q289Iiwia2VtIjoiQVBQSklEL0JyYmNUa0l4SEc4MjhobHI5ZWI5VEFwQVFhT05OL1o3MVFsZz0iLCJzaWduIjoic2pwNitLYm9pU01OcnhnYmtBZmpSV2VXaE4vWEg0aGtIbW4weHhrQzBtOD0iLCJzaWduZXIiOiJyb290In0AAABAgY1XQgunnwCJW3xtd3ecW8yfNjCSVeBaq9E2OZxZdIEZPvBQFKNGdEQwtVfqDozxpb1XTyWZ/Yk2sUw5iEUNBA=="
+    }
+  ],
+  "keyCopies": [
+    {
+      "header": {
+        "v": 1,
+        "account": "ASU8zphiQSllBpGIs9rNLg==",
+        "device": "bTk43MJBfD+6RosvFGyocw==",
+        "generation": 1,
+        "key": "ksF01fVHWjqB2y9A74GYag==",
+        "day": 20787,
+        "reader": "PeGpu5O7ff+UM06bUx/aF3P5YQcpi280yTpnI0rsYxs="
+      },
+      "bytes": "AAABIAAAAMR7InYiOjEsImFjY291bnQiOiJBU1U4enBoaVFTbGxCcEdJczlyTkxnPT0iLCJkZXZpY2UiOiJiVGs0M01KQmZEKzZSb3N2Rkd5b2N3PT0iLCJnZW5lcmF0aW9uIjoxLCJrZXkiOiJrc0YwMWZWSFdqcUIyeTlBNzRHWWFnPT0iLCJkYXkiOjIwNzg3LCJyZWFkZXIiOiJQZUdwdTVPN2ZmK1VNMDZiVXgvYUYzUDVZUWNwaTI4MHlUcG5JMHJzWXhzPSJ9AAAAIGou0GmC+C8LGwQd0MRGmnK+l4VXVUpFyj38frXJEhEQAAAAMJ8KYWhUHx61lwhvYNatso1Rqh2SJC+FrnWUAUPnR9hs1S+6Ua1m5KQPMH5vH/SvqgAAAECvl+Tg2ovZdAD6RWCHkrUlRqjL2Qu7qqPTuytVwA16BzGXiT1Q6PVC9x4s42vNAzQq/14se0Y53QEM1DIiyhYI",
+      "ikmE": "9THUw5u2X1UA9LNmKYyhBa9ij7nDShszV4oqpAbCm4g="
+    },
+    {
+      "header": {
+        "v": 1,
+        "account": "ASU8zphiQSllBpGIs9rNLg==",
+        "device": "bTk43MJBfD+6RosvFGyocw==",
+        "generation": 1,
+        "key": "ksF01fVHWjqB2y9A74GYag==",
+        "day": 20787,
+        "reader": "700BiP7jttVv9+08OItH9bMrCzOkmQHe2cdJPgDfuCo="
+      },
+      "bytes": "AAABIAAAAMR7InYiOjEsImFjY291bnQiOiJBU1U4enBoaVFTbGxCcEdJczlyTkxnPT0iLCJkZXZpY2UiOiJiVGs0M01KQmZEKzZSb3N2Rkd5b2N3PT0iLCJnZW5lcmF0aW9uIjoxLCJrZXkiOiJrc0YwMWZWSFdqcUIyeTlBNzRHWWFnPT0iLCJkYXkiOjIwNzg3LCJyZWFkZXIiOiI3MDBCaVA3anR0VnY5KzA4T0l0SDliTXJDek9rbVFIZTJjZEpQZ0RmdUNvPSJ9AAAAILeqMtPRdc/znVy3qVDfgljcwLdGUqRqedqeT0HnUnloAAAAMIMytWYvaY0x3iTvGV+hSGDQDnJMGltGsXqHfibdsmyXQHbQuOUX5zB4B/4JuNfdRAAAAEBbwWZ4qjWtZEfNNg7qtBgh4O6WD4KTCFOaM5DIZuV1Sq6lDM+yf28AunHUa/X8nLJcDzGi04U9/G4dXNG3NzoA",
+      "ikmE": "UkhPgBiIBLFxDuOJoVRoUtUpAB/F+EQaOpoSHN7aFEQ="
+    },
+    {
+      "header": {
+        "v": 1,
+        "account": "ASU8zphiQSllBpGIs9rNLg==",
+        "device": "bTk43MJBfD+6RosvFGyocw==",
+        "generation": 1,
+        "key": "URDPDeNJQJvA/Sh25WvIEw==",
+        "day": 20787,
+        "reader": "PeGpu5O7ff+UM06bUx/aF3P5YQcpi280yTpnI0rsYxs="
+      },
+      "bytes": "AAABIAAAAMR7InYiOjEsImFjY291bnQiOiJBU1U4enBoaVFTbGxCcEdJczlyTkxnPT0iLCJkZXZpY2UiOiJiVGs0M01KQmZEKzZSb3N2Rkd5b2N3PT0iLCJnZW5lcmF0aW9uIjoxLCJrZXkiOiJVUkRQRGVOSlFKdkEvU2gyNVd2SUV3PT0iLCJkYXkiOjIwNzg3LCJyZWFkZXIiOiJQZUdwdTVPN2ZmK1VNMDZiVXgvYUYzUDVZUWNwaTI4MHlUcG5JMHJzWXhzPSJ9AAAAIFVtuDoACPc39kSuRFMWrpOkeemWrncx6i0Tn3W2hgJuAAAAMCkQP0KNQn+kIX7ebK7/NZrIgPcNn7ddZgQPf5UxgKVfyLZQiUF4TFbzkLWbOpYJ7wAAAEAEH53VpIoH8Oo5iUWqbaQp+gTih0JXEtrW+D5nh07sIeFWhIt9aR3/dH75PC/Te4/5R2y6cZtZ5GWedn+ATdYH",
+      "ikmE": "OkZ717092pzxUeNmcqIzEZP9URTAxW/f1R6TQ1zu3l8="
+    },
+    {
+      "header": {
+        "v": 1,
+        "account": "ASU8zphiQSllBpGIs9rNLg==",
+        "device": "bTk43MJBfD+6RosvFGyocw==",
+        "generation": 1,
+        "key": "URDPDeNJQJvA/Sh25WvIEw==",
+        "day": 20787,
+        "reader": "700BiP7jttVv9+08OItH9bMrCzOkmQHe2cdJPgDfuCo="
+      },
+      "bytes": "AAABIAAAAMR7InYiOjEsImFjY291bnQiOiJBU1U4enBoaVFTbGxCcEdJczlyTkxnPT0iLCJkZXZpY2UiOiJiVGs0M01KQmZEKzZSb3N2Rkd5b2N3PT0iLCJnZW5lcmF0aW9uIjoxLCJrZXkiOiJVUkRQRGVOSlFKdkEvU2gyNVd2SUV3PT0iLCJkYXkiOjIwNzg3LCJyZWFkZXIiOiI3MDBCaVA3anR0VnY5KzA4T0l0SDliTXJDek9rbVFIZTJjZEpQZ0RmdUNvPSJ9AAAAIO2oIoXEI7UmP8F59xJKvZZVgXd+4ibBrIU1h9TnJyceAAAAMCLLKiF+g6ZqpeojpQsMgeyJnhCEXuMMaRUKgNRkD+Ym3Auvq4K3BDa8au1Jp7vuVQAAAEAuKy0hlac2oNXtq6WR9jTtXzPUr0y1U1Ay6KsdYEJ8rvjide9MRedzVaZXPAhNlOtT7bhOCni+lEnbuiigRRQA",
+      "ikmE": "D1PiSsMwTX6qBIcEgnn3Fd7g44K/661vchSr445u8Ko="
+    }
+  ],
+  "blocks": [
+    {
+      "header": {
+        "v": 1,
+        "account": "ASU8zphiQSllBpGIs9rNLg==",
+        "device": "bTk43MJBfD+6RosvFGyocw==",
+        "generation": 1,
+        "series": "2L0uCFBAVC4RGEKniuL1/g==",
+        "day": 20787,
+        "first": 1,
+        "last": 2,
+        "kind": "sync",
+        "key": "ksF01fVHWjqB2y9A74GYag==",
+        "replaces": [],
+        "sealed": 1796025900
+      },
+      "bytes": "AAABmwAAAPN7InYiOjEsImFjY291bnQiOiJBU1U4enBoaVFTbGxCcEdJczlyTkxnPT0iLCJkZXZpY2UiOiJiVGs0M01KQmZEKzZSb3N2Rkd5b2N3PT0iLCJnZW5lcmF0aW9uIjoxLCJzZXJpZXMiOiIyTDB1Q0ZCQVZDNFJHRUtuaXVMMS9nPT0iLCJkYXkiOjIwNzg3LCJmaXJzdCI6MSwibGFzdCI6Miwia2luZCI6InN5bmMiLCJrZXkiOiJrc0YwMWZWSFdqcUIyeTlBNzRHWWFnPT0iLCJyZXBsYWNlcyI6W10sInNlYWxlZCI6MTc5NjAyNTkwMH0AAAAM7an6Ck1D+aqejKiHAAAAkJXrNlsczCrL21PTPoaqIC+qdBp5SI1dWOiZwMxx0+h2PLXaCgs5xqiX15XTsAFmF+5ND2j/1NIJDlDAGEMAO7E0pptgqD03Gn55+ykoI3YOprDOxnDtvj7Js8PfvbIwOQSTAia4Adl7tuf3E2WA4yNT2blQiOtFRWHqvP0ROHk/ftAa1HYc/ZRpUTD94gC0zgAAAEBa9Bz0w/SxCTyMJpzywyLXxRksKkk7sxV4IB0K8zAWghb7FVbOgoaEG3dQ9vPhHDA2ptbZJhEunYxm+PKFitIB",
+      "hash": "wc3F9s0qutGFZ4216e3i1giwGfGe5gpn3sTUluDBEdQ=",
+      "points": [
+        {
+          "time": 28800,
+          "lat": 525200000,
+          "lon": 134050000,
+          "accuracy": 12,
+          "altitude": 34,
+          "speed": 0,
+          "bearing": -2147483648,
+          "battery": 87,
+          "batteryStatus": 1,
+          "zone": 0,
+          "note": 0,
+          "upload": 1
+        },
+        {
+          "time": 28860,
+          "lat": 525201234,
+          "lon": 134052345,
+          "accuracy": 8,
+          "altitude": 35,
+          "speed": 140,
+          "bearing": 2715,
+          "battery": 87,
+          "batteryStatus": 1,
+          "zone": 0,
+          "note": 1,
+          "upload": 2
+        }
+      ],
+      "zones": [
+        "Europe/Berlin"
+      ],
+      "notes": [
+        "Bäckerei"
+      ],
+      "encoded": "AgENRXVyb3BlL0JlcmxpbgEJQsOkY2tlcmVpgMIDeICq7/QDpBOgw+t/0iQYB0QCAJgC/////w/J1f//D64BAAIAAAAAAgIC",
+      "plaintext": "AAAATQFIALf/AgENRXVyb3BlL0JlcmxpbgEJQsOkY2tlcmVpgMIDeICq7/QDpBOgw+t/0iQYB0QCAJgC/////w/J1f//D64BAAIAAAAAAgICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    },
+    {
+      "header": {
+        "v": 1,
+        "account": "ASU8zphiQSllBpGIs9rNLg==",
+        "device": "bTk43MJBfD+6RosvFGyocw==",
+        "generation": 1,
+        "series": "2L0uCFBAVC4RGEKniuL1/g==",
+        "day": 20787,
+        "first": 1,
+        "last": 3,
+        "kind": "day",
+        "key": "URDPDeNJQJvA/Sh25WvIEw==",
+        "replaces": [
+          "wc3F9s0qutGFZ4216e3i1giwGfGe5gpn3sTUluDBEdQ="
+        ],
+        "sealed": 1796083800
+      },
+      "bytes": "AAAByAAAASB7InYiOjEsImFjY291bnQiOiJBU1U4enBoaVFTbGxCcEdJczlyTkxnPT0iLCJkZXZpY2UiOiJiVGs0M01KQmZEKzZSb3N2Rkd5b2N3PT0iLCJnZW5lcmF0aW9uIjoxLCJzZXJpZXMiOiIyTDB1Q0ZCQVZDNFJHRUtuaXVMMS9nPT0iLCJkYXkiOjIwNzg3LCJmaXJzdCI6MSwibGFzdCI6Mywia2luZCI6ImRheSIsImtleSI6IlVSRFBEZU5KUUp2QS9TaDI1V3ZJRXc9PSIsInJlcGxhY2VzIjpbIndjM0Y5czBxdXRHRlo0MjE2ZTNpMWdpd0dmR2U1Z3BuM3NUVWx1REJFZFE9Il0sInNlYWxlZCI6MTc5NjA4MzgwMH0AAAAMdECcHutocFhXU9hRAAAAkG847CpViHm04NeCr0xr0Pbjn2B0EIUZr254zYN1FXxppB7RWFEHvwDze8ODPpDsxvoBwjZpRFgkXDhb2xPbgjXtSXbVzAYV49Oo6QJXiSb3QXwWpBz6li2/lr1qLW25u1hYheOKNlBORXQ3leKjTyXnKM853SAgvNo0g88D5bNqxMGTyrcTe/LvnvWWH4x3swAAAEAhkY3wSHmAQl4nKaDtiqW6GyzFqmRE5EGEKdag4E3LroSt3Z2XATxqb+abiqoFu1BQZhwJCI9OoCNmInuPWw0N",
+      "hash": "2UYqVXMZmjFwMKWokW2ah9vjMWku4Esp54Aftok0Qrw=",
+      "points": [
+        {
+          "time": 28800,
+          "lat": 525200000,
+          "lon": 134050000,
+          "accuracy": 12,
+          "altitude": 34,
+          "speed": 0,
+          "bearing": -2147483648,
+          "battery": 87,
+          "batteryStatus": 1,
+          "zone": 0,
+          "note": 0,
+          "upload": 1
+        },
+        {
+          "time": 28860,
+          "lat": 525201234,
+          "lon": 134052345,
+          "accuracy": 8,
+          "altitude": 35,
+          "speed": 140,
+          "bearing": 2715,
+          "battery": 87,
+          "batteryStatus": 1,
+          "zone": 0,
+          "note": 1,
+          "upload": 2
+        },
+        {
+          "time": 84600,
+          "lat": 525210000,
+          "lon": 134060000,
+          "accuracy": 25,
+          "altitude": -2147483648,
+          "speed": -2147483648,
+          "bearing": -2147483648,
+          "battery": 54,
+          "batteryStatus": 2,
+          "zone": 0,
+          "note": 0,
+          "upload": 3
+        }
+      ],
+      "zones": [
+        "Europe/Berlin"
+      ],
+      "notes": [
+        "Bäckerei"
+      ],
+      "encoded": "AwENRXVyb3BlL0JlcmxpbgEJQsOkY2tlcmVpgMIDePjmBoCq7/QDpBP8iAGgw+t/0iTOdxgHIkQCuv///w8AmALo/f//D/////8PydX//w/K1f//D64BAEECAAIAAAAAAgECAgI=",
+      "plaintext": "AAAAZmNm5HUtLcovSNV3Si3Kycxj5HQ6vCQ5O7UoNbPhEHPFj2dsDavef2FeIvyng3HB4df1l1TOlUuwK7kw7fr//z8/wwymF3///+f/D+KcvPr/P/8pELGOkcGRiYGJgYGBgYmRiYkJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    }
+  ],
+  "adoptions": [
+    {
+      "header": {
+        "v": 1,
+        "account": "ASU8zphiQSllBpGIs9rNLg==",
+        "device": "8gDwirKp9j9npHAV+Zgx3g==",
+        "generation": 2,
+        "day": 20787,
+        "blocks": [
+          "2UYqVXMZmjFwMKWokW2ah9vjMWku4Esp54Aftok0Qrw="
+        ]
+      },
+      "bytes": "AAAAqQAAAKV7InYiOjEsImFjY291bnQiOiJBU1U4enBoaVFTbGxCcEdJczlyTkxnPT0iLCJkZXZpY2UiOiI4Z0R3aXJLcDlqOW5wSEFWK1pneDNnPT0iLCJnZW5lcmF0aW9uIjoyLCJkYXkiOjIwNzg3LCJibG9ja3MiOlsiMlVZcVZYTVptakZ3TUtXb2tXMmFoOXZqTVdrdTRFc3A1NEFmdG9rMFFydz0iXX0AAABAWXkeVwqQwBPwIBo9K1BaY1h596Pc14T8lklt5UAf6k1EycsON+Q6cOSpacCZvMZSnBUKMbUkgotT1QcyrvyWCQ=="
+    }
+  ],
+  "readRequest": {
+    "header": {
+      "v": 1,
+      "account": "ASU8zphiQSllBpGIs9rNLg==",
+      "device": "0f5c3d2e-8a71-4b6c-9e10-2d4f6a8b0c1e",
+      "until": 1796085000
+    },
+    "bytes": "AAAAcwAAAG97InYiOjEsImFjY291bnQiOiJBU1U4enBoaVFTbGxCcEdJczlyTkxnPT0iLCJkZXZpY2UiOiIwZjVjM2QyZS04YTcxLTRiNmMtOWUxMC0yZDRmNmE4YjBjMWUiLCJ1bnRpbCI6MTc5NjA4NTAwMH0AAABA2JTRRgSLz4MVVKDFkQGL5ulwu54bhDepJEWySGeqD28sMr2I8FQ+0Sstew9UMDPDKK5XtRRZ/JhdvNg7GHyeAA=="
+  },
+  "deleteRequest": {
+    "header": {
+      "v": 1,
+      "account": "ASU8zphiQSllBpGIs9rNLg==",
+      "device": "8gDwirKp9j9npHAV+Zgx3g==",
+      "from": 20787,
+      "to": 20787,
+      "until": 1796085000
+    },
+    "bytes": "AAAAfwAAAHt7InYiOjEsImFjY291bnQiOiJBU1U4enBoaVFTbGxCcEdJczlyTkxnPT0iLCJkZXZpY2UiOiI4Z0R3aXJLcDlqOW5wSEFWK1pneDNnPT0iLCJmcm9tIjoyMDc4NywidG8iOjIwNzg3LCJ1bnRpbCI6MTc5NjA4NTAwMH0AAABAn37HrPY05nsGszTbo3w/gghL7WSDbH+/Q75aqPsO9+FuSeuNCEPLAZWnPL21t4UkFIZUkQgWwtEIT8DfKALKCQ=="
+  }
+}

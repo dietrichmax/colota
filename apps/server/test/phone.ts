@@ -139,7 +139,7 @@ export const KEY = randomBytes(16).toString("base64")
 export const hashOf = (bytes: Buffer) => createHash("sha256").update(bytes).digest()
 
 /** Anna sets up the server, pairs her phone and registers its keys. */
-export async function start(t: TestContext, options?: Parameters<typeof buildApp>[1]) {
+export async function start(t: TestContext, options?: Parameters<typeof buildApp>[1], phone = newPhone()) {
   const db = await createDatabase()
   t.after(db.drop)
   await migrate(db.pool)
@@ -161,7 +161,6 @@ export async function start(t: TestContext, options?: Parameters<typeof buildApp
     return (await app.inject({ method: "POST", url: "/v1/pair", payload: { code, name } })).json().token as string
   }
   const token = await pairPhone()
-  const phone = newPhone()
   await app.inject({
     method: "POST",
     url: "/v1/account",

@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "apps/server/**"
+      - "fixtures/server/**"
       - ".github/workflows/server-ci.yml"
 
 permissions:
