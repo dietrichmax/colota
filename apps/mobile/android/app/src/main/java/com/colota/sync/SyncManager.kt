@@ -18,6 +18,7 @@ import java.util.concurrent.ConcurrentHashMap
 import com.Colota.sync.http.NetworkManager
 import com.Colota.sync.http.BatchResult
 import com.Colota.network.NetworkMonitor
+import com.Colota.sync.colota.ColotaUploads
 
 /**
  * Two sync modes: instant (syncInterval=0) sends each location on arrival,
@@ -28,11 +29,14 @@ class SyncManager(
     private val networkManager: NetworkManager,
     private val networkMonitor: NetworkMonitor,
     private val scope: CoroutineScope,
+    private val colota: ColotaUploads? = null,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
     companion object {
         private const val TAG = "SyncManager"
         private const val MAX_BATCHES_PER_SYNC = 10
+        // Instant sync ticks every 30 s; the server takes 180 uploads per device in 15 minutes.
+        internal const val COLOTA_MIN_INTERVAL_SECONDS = 60L
     }
 
     private val batchSender = OverlandBatchSender(dbHelper, networkManager, ::noteRateLimit)
@@ -53,6 +57,7 @@ class SyncManager(
     @Volatile private var sendsTransitions: Boolean = false
 
     private var syncJob: Job? = null
+    private var colotaJob: Job? = null
     @Volatile var lastSuccessfulSyncTime: Long = 0
         private set
 
@@ -164,11 +169,22 @@ class SyncManager(
                 }
             }
         }
+        // Its own loop on the same interval, so neither an endpoint backoff nor a long upload holds the other.
+        colotaJob = colota?.takeIf { it.paired() }?.let { uploads ->
+            scope.launch {
+                while (isActive) {
+                    delay(maxOf(syncIntervalSeconds.toLong(), COLOTA_MIN_INTERVAL_SECONDS) * 1000L)
+                    if (isSyncAllowed()) uploads.run(userAsked = false)
+                }
+            }
+        }
     }
 
     fun stopPeriodicSync() {
         syncJob?.cancel()
         syncJob = null
+        colotaJob?.cancel()
+        colotaJob = null
         AppLogger.d(TAG, "Periodic sync stopped")
     }
 
@@ -199,6 +215,10 @@ class SyncManager(
                 pass.sent, pass.failed, pass.sent + pass.failed, remaining, rateLimitWaitSeconds().takeIf { it > 0 }
             )
         }
+    }
+
+    suspend fun syncColotaNow() {
+        if (!isOfflineMode) colota?.run(userAsked = true)
     }
 
     suspend fun queueAndSend(locationId: Long, payload: JSONObject, bypassInterval: Boolean = false) {

@@ -4361,15 +4361,18 @@ class LocationForegroundServiceTest {
 
     /** Sync Now with tracking off is supported, but the service it creates must not linger. */
     @Test
-    fun `a manual flush with tracking off flushes and then stops`() = runServiceTest {
+    fun `a manual flush with tracking off flushes, syncs Colota Server and then stops`() = runServiceTest {
         makeCold()
         trackingOff()
 
         service.onStartCommand(intentFor(LocationForegroundService.ACTION_MANUAL_FLUSH), 0, 1)
         advanceUntilIdle()
 
-        coVerify { syncManager.manualFlush() }
-        verify { service.stopSelf() }
+        coVerifyOrder {
+            syncManager.manualFlush()
+            syncManager.syncColotaNow()
+            service.stopSelf()
+        }
     }
 
     /** Android refuses the location type to a boot start while Location is off; without this the user sees nothing. */
