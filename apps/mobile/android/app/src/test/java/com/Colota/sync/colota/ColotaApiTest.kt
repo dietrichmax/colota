@@ -1,0 +1,229 @@
+package com.Colota.sync.colota
+
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.DataInputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.SocketException
+import java.security.MessageDigest
+import java.util.Base64
+import java.util.Collections
+import kotlin.concurrent.thread
+
+/** A local server plays Colota Server, so each route is checked against `apps/server/API.md` as sent and as read. */
+class ColotaApiTest {
+
+    private class Request(val method: String, val path: String, val authorization: String?, val body: JSONObject?)
+    private class Reply(val status: Int, val body: String = "", val headers: Map<String, String> = emptyMap())
+
+    private val requests: MutableList<Request> = Collections.synchronizedList(mutableListOf())
+    @Volatile private var reply = Reply(500)
+    private val server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+    private val baseUrl = "http://127.0.0.1:${server.localPort}/"
+    private val api = ColotaApi(baseUrl, "device-token")
+
+    init {
+        thread(isDaemon = true) {
+            while (!server.isClosed) {
+                val socket = try { server.accept() } catch (e: SocketException) { break }
+                socket.use { answer(it) }
+            }
+        }
+    }
+
+    @After
+    fun stop() = server.close()
+
+    /** Reads one HTTP/1.1 request and writes [reply], closing the connection after it. */
+    private fun answer(socket: Socket) {
+        val input = DataInputStream(socket.getInputStream().buffered())
+        fun line() = generateSequence { input.read().takeIf { it >= 0 } }.takeWhile { it != '\n'.code }
+            .map { it.toChar() }.joinToString("").trimEnd('\r')
+        val (method, path) = line().split(" ")
+        val headers = generateSequence { line().takeIf { it.isNotEmpty() } }
+            .associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
+        val body = ByteArray(headers["content-length"]?.toInt() ?: 0).also { input.readFully(it) }.decodeToString()
+        requests += Request(method, path, headers["authorization"], body.takeIf { it.isNotEmpty() }?.let(::JSONObject))
+        val bytes = reply.body.toByteArray()
+        val head = buildString {
+            append("HTTP/1.1 ${reply.status} Status\r\nConnection: close\r\n")
+            if (reply.status != 204) append("Content-Length: ${bytes.size}\r\n")
+            reply.headers.forEach { (name, value) -> append("$name: $value\r\n") }
+            append("\r\n")
+        }
+        socket.getOutputStream().apply {
+            write(head.toByteArray())
+            try { write(bytes) } catch (e: SocketException) { }
+            flush()
+        }
+    }
+
+    @Test
+    fun `pairing sends the code without a token and returns the device's ID and token`() = runBlocking {
+        reply = Reply(201, """{"id":"3f2a","token":"$TOKEN"}""")
+        val paired = (ColotaApi(baseUrl, null).pair("123456", "Pixel 7") as Answer.Ok).value
+
+        assertEquals(TOKEN, paired.token)
+        assertEquals("3f2a", paired.id)
+        val sent = requests.single()
+        assertEquals("POST /v1/pair", "${sent.method} ${sent.path}")
+        assertNull(sent.authorization)
+        assertEquals("123456", sent.body!!.getString("code"))
+        assertEquals("Pixel 7", sent.body.getString("name"))
+    }
+
+    @Test
+    fun `a token that can't go into a header is not taken, so later calls can't fail on it`() = runBlocking {
+        reply = Reply(201, """{"id":"3f2a","token":"a\r\nX-Injected: 1"}""")
+        assertEquals(Answer.Retry(201), ColotaApi(baseUrl, null).pair("123456", "Pixel 7"))
+    }
+
+    @Test
+    fun `device routes carry the token and the signed objects as base64`() = runBlocking {
+        val card = byteArrayOf(1, 2, 3)
+        reply = Reply(201)
+        assertEquals(Answer.Ok(Unit), api.register(card))
+        reply = Reply(200, """{"deletedAt":1764720000}""")
+        assertEquals(Answer.Ok(1764720000L), api.delete(byteArrayOf(4)))
+        reply = Reply(204)
+        assertEquals(Answer.Ok(Unit), api.allowReading(byteArrayOf(5)))
+        reply = Reply(200)
+        assertEquals(Answer.Ok(Unit), api.switchPhone(card, listOf(byteArrayOf(6), byteArrayOf(7))))
+
+        assertEquals(
+            listOf("POST /v1/account", "POST /v1/deletions", "POST /v1/account/read", "POST /v1/account/switch"),
+            requests.map { "${it.method} ${it.path}" }
+        )
+        assertTrue(requests.all { it.authorization == "Bearer device-token" })
+        assertEquals(b64(card), requests[0].body!!.getString("card"))
+        assertEquals(b64(byteArrayOf(4)), requests[1].body!!.getString("request"))
+        assertEquals(b64(byteArrayOf(5)), requests[2].body!!.getString("request"))
+        assertEquals(listOf(b64(byteArrayOf(6)), b64(byteArrayOf(7))), requests[3].body!!.getJSONArray("adoptions").toList())
+    }
+
+    @Test
+    fun `upload results are matched to the bytes sent, so the phone drops only what the server holds`() = runBlocking {
+        val copy = byteArrayOf(1)
+        val blocks = listOf(byteArrayOf(2), byteArrayOf(3))
+        reply = Reply(
+            200,
+            JSONObject()
+                .put("keyCopies", JSONArray().put(answer(copy, "stored")))
+                .put("blocks", JSONArray().put(answer(blocks[0], "already_stored")).put(answer(blocks[1], "missing_key_copy")))
+                .toString()
+        )
+        val uploaded = (api.upload(listOf(copy), blocks) as Answer.Ok).value
+
+        assertEquals(listOf(UploadResult.STORED), uploaded.keyCopies)
+        assertEquals(listOf(UploadResult.ALREADY_STORED, UploadResult.MISSING_KEY_COPY), uploaded.blocks)
+        assertEquals(blocks.map(::b64), requests.single().body!!.getJSONArray("blocks").toList())
+    }
+
+    @Test
+    fun `results for other bytes or an unknown result are not taken as stored, so the phone keeps its bytes and retries`() =
+        runBlocking {
+            val block = byteArrayOf(2)
+            for (answers in listOf(
+                JSONArray().put(answer(byteArrayOf(9), "stored")),
+                JSONArray().put(answer(block, "stored_somewhere")),
+                JSONArray()
+            )) {
+                reply = Reply(200, JSONObject().put("keyCopies", JSONArray()).put("blocks", answers).toString())
+                assertEquals(Answer.Retry(200), api.upload(emptyList(), listOf(block)))
+            }
+        }
+
+    @Test
+    fun `account and days are read with nulls for what the server leaves empty`() = runBlocking {
+        reply = Reply(200, """{"account":"YWNj","generation":2,"cards":["AQ==","Ag=="],"firstDay":null,"lastDay":null}""")
+        val account = (api.account() as Answer.Ok).value
+        assertEquals(2, account.generation)
+        assertArrayEquals(byteArrayOf(2), account.cards[1])
+        assertNull(account.firstDay)
+
+        reply = Reply(200, page(20425, next = "20426"))
+        val page = (api.days(20000, 20500, blocks = true) as Answer.Ok).value
+        assertEquals("GET /v1/days?from=20000&to=20500&blocks=true", requests.last().let { "${it.method} ${it.path}" })
+        assertEquals(20426, page.next)
+        val day = page.days.single()
+        assertArrayEquals("b".toByteArray(), day.inventory.single().block)
+        assertArrayEquals("c".toByteArray(), day.keyCopies.single())
+        assertNull(day.adoption)
+    }
+
+    @Test
+    fun `a page whose next doesn't move forward is not taken, so paging can't loop without end`() = runBlocking {
+        for (next in listOf("20000", "19000", "20501")) {
+            reply = Reply(200, page(20425, next))
+            assertEquals(Answer.Retry(200), api.days(20000, 20500, blocks = false))
+        }
+        reply = Reply(200, page(30000, "null"))
+        assertEquals(Answer.Retry(200), api.days(20000, 20500, blocks = false))
+    }
+
+    @Test
+    fun `only the server's own refusals are final, anything a proxy or a redirect says is retried`() = runBlocking {
+        reply = refusal(401)
+        assertEquals(Answer.Refused(401), api.device())
+        reply = refusal(409)
+        assertEquals(Answer.Refused(409), api.register(byteArrayOf(1)))
+        reply = Reply(401, "<html>Proxy login</html>", mapOf("Content-Type" to "text/html"))
+        assertEquals(Answer.Retry(401), api.device())
+        reply = refusal(408)
+        assertEquals(Answer.Retry(408), api.device())
+        reply = Reply(301, headers = mapOf("Location" to "${baseUrl}moved"))
+        assertEquals(Answer.Retry(301), api.device())
+        assertTrue(requests.none { it.path == "/moved" })
+        reply = Reply(429, headers = mapOf("Retry-After" to "120"))
+        assertEquals(Answer.RateLimited(120), api.device())
+        reply = Reply(503)
+        assertEquals(Answer.Retry(503), api.device())
+        reply = Reply(200, "<html>proxy login</html>")
+        assertEquals(Answer.Retry(200), api.device())
+        server.close()
+        assertEquals(Answer.Retry(0), api.device())
+    }
+
+    @Test
+    fun `a day as large as the server allows can be read, a larger answer is retried`() = runBlocking {
+        val fullDay = 8 * 1024 * 1024
+        reply = Reply(200, page(20425, "null", block = b64(ByteArray(fullDay))))
+        assertEquals(fullDay, (api.days(20000, 20500, blocks = true) as Answer.Ok).value.days.single().inventory.single().block!!.size)
+
+        reply = Reply(200, """{"id":"1","name":"x","pad":"${"x".repeat(ColotaApi.MAX_ANSWER_BYTES)}"}""")
+        assertEquals(Answer.Retry(200), api.device())
+    }
+
+    @Test
+    fun `a public server without HTTPS gets no request and no token`() = runBlocking {
+        assertEquals(Answer.Retry(0), ColotaApi("http://8.8.8.8", "device-token").device())
+        assertTrue(requests.isEmpty())
+    }
+
+    private fun refusal(status: Int) =
+        Reply(status, """{"title":"x","status":$status}""", mapOf("Content-Type" to "application/problem+json; charset=utf-8"))
+
+    private fun page(day: Int, next: String, block: String = "Yg==") =
+        """{"days":[{"day":$day,"inventory":[{"hash":"aA==","generation":1,"series":"cw==","first":0,"last":59,""" +
+            """"key":"aw==","block":"$block"}],"adoption":null,"keyCopies":["Yw=="]}],"next":$next}"""
+
+    private fun answer(bytes: ByteArray, result: String) =
+        JSONObject().put("hash", b64(MessageDigest.getInstance("SHA-256").digest(bytes))).put("result", result)
+
+    private fun JSONArray.toList() = List(length()) { getString(it) }
+
+    private fun b64(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)
+
+    private companion object {
+        const val TOKEN = "uYJ2fH0bq3xWc8mK4sTn1LzR7aPdEe9GvQ6oXyZ_-w0"
+    }
+}
