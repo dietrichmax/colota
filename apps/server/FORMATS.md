@@ -22,6 +22,17 @@ Colota Server stores location history that it cannot read. The phone encrypts ev
 
 Every day gets a random 32-byte AES-256 key and a random 16-byte key ID. The final block of a day gets a new key. A key belongs to one day and one card, so a phone that took over draws new keys, even for a day the old phone started.
 
+## Recovery Words
+
+`root` and `recovery` come from 32 random bytes, which the owner writes down as 24 words of the [BIP-39 English list](https://github.com/bitcoin/bips/blob/master/bip-0039/english.txt) (2048 lines, SHA-256 `2f5eed53a4727b4bf8880d8f3f199efc90e58503646d9ff8eff3a2ed3b24dbda`). To get the words, append the first byte of the bytes' SHA-256 and split the 264 bits into 24 numbers of 11 bits, most significant bit first. Each number is a word's position in the list, counting from 0. Reading them back refuses a word that is not in the list, a count other than 24 and a wrong checksum byte, and ignores upper case and any Unicode whitespace around and between words. BIP-39's own seed (PBKDF2 with a passphrase) is not used.
+
+Each key is 32 bytes of HKDF-SHA256 with the 32 bytes as input key material and an empty salt:
+
+| Key        | Info                 | Output                                                |
+| ---------- | -------------------- | ----------------------------------------------------- |
+| `root`     | `colota/root/v1`     | The Ed25519 seed                                      |
+| `recovery` | `colota/recovery/v1` | The X25519 private key, used as is (X25519 clamps it) |
+
 ## Card
 
 Label `colota/phone/v1`, signed by `root`, one part:

@@ -64,6 +64,15 @@ class ColotaObjectsTest {
     }
 
     @Test
+    fun `the recovery words make the account's root and recovery keys`() {
+        val words = keys.getString("words")
+        val entropy = RecoveryWords.decode(words)!!
+        assertEquals(words, RecoveryWords.encode(entropy).joinToString(" "))
+        assertArrayEquals(rootSeed, RecoveryWords.rootSeed(entropy))
+        assertArrayEquals(bytes(keys.getJSONObject("recovery"), "private"), RecoveryWords.recoveryPrivate(entropy))
+    }
+
+    @Test
     fun `points encode exactly, pack to the padded size and blocks seal from their plaintext`() {
         for (block in blocks) {
             val points = pointsOf(block)
