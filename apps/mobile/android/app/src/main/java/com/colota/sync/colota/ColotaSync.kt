@@ -19,32 +19,45 @@ import com.Colota.data.DatabaseHelper.Companion.TABLE_LOCATIONS
 import com.Colota.sync.colota.BlockPoint.Companion.UNKNOWN
 import com.Colota.sync.colota.DayBlocks.SECONDS_PER_DAY
 import com.Colota.util.AppLogger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.time.DateTimeException
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.Base64
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
  * Seals this phone's points into Colota Server blocks and keeps each block and key copy until the server holds it.
- * Saving a block with its new key copies and its day is one transaction, so a crash keeps all or none.
+ * Saving a block with its new key copies and its day is one transaction, so a crash keeps all or none. A day the
+ * server refuses is held with the result and seals and sends nothing until it is released.
  */
 class ColotaSync(
     private val dbHelper: DatabaseHelper,
     private val keys: ColotaKeys,
-    private val maxPendingBytes: Int = MAX_PENDING_BYTES
+    private val maxPendingBytes: Int = MAX_PENDING_BYTES,
+    private val maxBodyBytes: Int = MAX_BODY_BYTES
 ) {
 
     companion object {
         private const val TAG = "ColotaSync"
         // The server takes days from 2000-01-01 to tomorrow.
         private const val FIRST_DAY = 10_957
-        // About one upload; the next pass seals more once these are sent, so old history isn't held twice at once.
+        // About one upload, held days included, so a full account doesn't seal its whole history to wait here.
         private const val MAX_PENDING_BYTES = 4 * 1024 * 1024
         private const val IDS_PER_STEP = 50_000L
+        // The server's limits for one upload: 4 MiB of JSON, 200 key copies and 100 blocks.
+        private const val MAX_BODY_BYTES = 4 * 1024 * 1024
+        private const val COPIES_PER_BATCH = 200
+        private const val BLOCKS_PER_BATCH = 100
         private val knownZones by lazy { ZoneId.getAvailableZoneIds() }
         // Every instance shares one database, and a pass reads a day before it writes it.
         private val PASS = Any()
+        // Two passes sending at once would upload the same batch twice and apply late answers over newer ones.
+        private val SENDING = Mutex()
 
         /** An IANA name for a zone ID; a fixed offset becomes its `Etc/GMT` zone, or UTC without a whole hour. */
         internal fun ianaZone(id: String?): String {
@@ -115,6 +128,150 @@ class ColotaSync(
         }
     }
 
+    /**
+     * Seals and sends the waiting key copies and blocks of every day that isn't held, the same bytes until the server
+     * answers for them, until a round settles nothing. Answers Ok, or the first other answer as [ColotaApi] gives it.
+     */
+    suspend fun sync(api: ColotaApi, now: () -> Long = { System.currentTimeMillis() / 1000 }): Answer<Unit> =
+        SENDING.withLock { rounds(api, now) }
+
+    private suspend fun rounds(api: ColotaApi, now: () -> Long): Answer<Unit> {
+        while (true) {
+            val nowSeconds = now()
+            val batch = withContext(Dispatchers.IO) {
+                seal(nowSeconds)
+                nextBatch(dbHelper.readableDatabase, nowSeconds)
+            }
+            if (batch.copies.isEmpty() && batch.blocks.isEmpty()) return Answer.Ok(Unit)
+            val answer = api.upload(batch.copies.map { it.bytes }, batch.blocks.map { it.bytes })
+            val uploaded = when (answer) {
+                is Answer.Ok -> answer.value
+                is Answer.Refused -> return answer
+                is Answer.RateLimited -> return answer
+                is Answer.Retry -> return answer
+            }
+            // Blocks still missing a key copy would come back unchanged, so a round that settled nothing ends.
+            if (withContext(Dispatchers.IO) { apply(batch, uploaded, nowSeconds) } == 0) return Answer.Ok(Unit)
+        }
+    }
+
+    /** Lets every held day send and seal again, for a sync the user asked for. */
+    fun release() = synchronized(PASS) {
+        dbHelper.requireNotRestoring()
+        dbHelper.writableDatabase.execSQL("UPDATE $DAYS SET refused = NULL, refused_at = NULL")
+    }
+
+    private class Copy(val keyId: String, val reader: String, val day: Int, val bytes: ByteArray)
+
+    private class Block(val hash: String, val day: Int, val kind: String, val replaces: String, val bytes: ByteArray)
+
+    private class Batch(val copies: List<Copy>, val blocks: List<Block>)
+
+    /** Key copies first, since the server stores them before the blocks of the same batch. */
+    private fun nextBatch(db: SQLiteDatabase, nowSeconds: Long): Batch {
+        // What the JSON around the items takes.
+        var room = maxBodyBytes - 1024L
+        // A full server or a clock far off can clear, so those days send the same bytes again once a day.
+        val sendable = "(d.refused IS NULL OR (d.refused IN ('${UploadResult.OVER_QUOTA.wire}', " +
+            "'${UploadResult.OUT_OF_RANGE.wire}') AND d.refused_at <= ${nowSeconds - SECONDS_PER_DAY}))"
+        val copies = db.rawQuery(
+            "SELECT c.key_id, c.reader, c.day, c.bytes FROM $KEY_COPIES c JOIN $DAYS d ON d.day = c.day " +
+                "WHERE $sendable ORDER BY c.day DESC LIMIT $COPIES_PER_BATCH",
+            null
+        ).use {
+            buildList {
+                while (it.moveToNext()) {
+                    val bytes = it.getBlob(3)
+                    add(Copy(it.getString(0), it.getString(1), it.getInt(2), bytes))
+                    room -= sentBytes(bytes)
+                }
+            }
+        }
+        val blocks = db.rawQuery(
+            "SELECT b.hash, b.day, b.kind, b.replaces, b.bytes FROM $BLOCKS b JOIN $DAYS d ON d.day = b.day " +
+                "WHERE b.state = $PENDING AND $sendable ORDER BY b.day DESC LIMIT $BLOCKS_PER_BATCH",
+            null
+        ).use {
+            buildList {
+                while (it.moveToNext()) {
+                    val bytes = it.getBlob(4)
+                    room -= sentBytes(bytes)
+                    if (room < 0 && isNotEmpty()) break
+                    add(Block(it.getString(0), it.getInt(1), it.getString(2), it.getString(3), bytes))
+                }
+            }
+        }
+        return Batch(copies, blocks)
+    }
+
+    /** Base64 with its quotes and comma; Android's JSON writes every `/` as `\/`. */
+    private fun sentBytes(bytes: ByteArray): Long {
+        val text = Base64.getEncoder().encodeToString(bytes)
+        return text.length + text.count { it == '/' } + 3L
+    }
+
+    /**
+     * Applies the server's answers in one transaction. A stored block replaces its blocks here as on the server and
+     * makes its day plan again; a refusal holds its day. Returns how many items were stored or held.
+     */
+    private fun apply(batch: Batch, uploaded: Uploaded, nowSeconds: Long): Int = synchronized(PASS) {
+        dbHelper.requireNotRestoring()
+        val db = dbHelper.writableDatabase
+        inTransaction(db) {
+            var settled = 0
+            for ((copy, result) in batch.copies.zip(uploaded.keyCopies)) {
+                if (result == UploadResult.STORED || result == UploadResult.ALREADY_STORED) {
+                    db.execSQL(
+                        "DELETE FROM $KEY_COPIES WHERE key_id = ? AND reader = ?",
+                        arrayOf(copy.keyId, copy.reader)
+                    )
+                } else {
+                    hold(db, copy.day, result, nowSeconds)
+                }
+                settled++
+            }
+            for ((block, result) in batch.blocks.zip(uploaded.blocks)) {
+                when (result) {
+                    UploadResult.STORED, UploadResult.ALREADY_STORED -> markStored(db, block)
+                    UploadResult.MISSING_KEY_COPY -> {
+                        AppLogger.w(TAG, "Day ${block.day}: the block waits for its key")
+                        continue
+                    }
+                    else -> hold(db, block.day, result, nowSeconds)
+                }
+                settled++
+            }
+            settled
+        }
+    }
+
+    private fun markStored(db: SQLiteDatabase, block: Block) {
+        db.execSQL("UPDATE $BLOCKS SET state = $STORED, bytes = NULL WHERE hash = ?", arrayOf(block.hash))
+        val replaced = block.replaces.split(" ").filter { it.isNotEmpty() }
+        if (replaced.isNotEmpty()) {
+            db.execSQL(
+                "DELETE FROM $BLOCKS WHERE day = ? AND hash IN (${replaced.joinToString { "?" }})",
+                arrayOf<Any>(block.day, *replaced.toTypedArray())
+            )
+        }
+        // A day block's key is never used again: later points make a new day block under a new key.
+        if (block.kind == BlockHeader.DAY) {
+            db.execSQL("UPDATE $DAYS SET key_id = NULL, sealed_key = NULL WHERE day = ?", arrayOf(block.day))
+        }
+        db.execSQL(
+            "UPDATE $DAYS SET dirty = 1, refused = NULL, refused_at = NULL WHERE day = ?",
+            arrayOf(block.day)
+        )
+    }
+
+    private fun hold(db: SQLiteDatabase, day: Int, result: UploadResult, nowSeconds: Long) {
+        AppLogger.e(TAG, "Day $day held: the server answered ${result.wire}")
+        db.execSQL(
+            "UPDATE $DAYS SET refused = ?, refused_at = ? WHERE day = ?",
+            arrayOf<Any>(result.wire, nowSeconds, day)
+        )
+    }
+
     private fun card(db: SQLiteDatabase): Card? =
         db.rawQuery("SELECT account, device, generation, root, recovery, kem, sign FROM $STATE", null).use {
             if (!it.moveToFirst()) return null
@@ -164,7 +321,8 @@ class ColotaSync(
     private fun daysToSeal(db: SQLiteDatabase, nowSeconds: Long): List<Int> {
         val tomorrow = nowSeconds / SECONDS_PER_DAY + 1
         return db.rawQuery(
-            "SELECT day, dirty FROM $DAYS WHERE (dirty = 1 OR over = 0) AND day BETWEEN ? AND ? ORDER BY day DESC",
+            "SELECT day, dirty FROM $DAYS WHERE (dirty = 1 OR over = 0) AND refused IS NULL AND day BETWEEN ? AND ? " +
+                "ORDER BY day DESC",
             arrayOf(FIRST_DAY.toString(), tomorrow.toString())
         ).use {
             buildList {

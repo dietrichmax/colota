@@ -38,7 +38,7 @@ internal object ColotaTables {
 
     // A point's upload number is its id minus `upload_base`. `sealed_key` is the day key sealed by ColotaKeys. `dirty`
     // is cleared when the day is planned and set again by new points and by a block the server stored; `over` says
-    // whether the day was last planned as over.
+    // whether the day was last planned as over. `refused` holds the result that stopped the day, at `refused_at`.
     private const val CREATE_DAYS = """
         CREATE TABLE $DAYS (
             day INTEGER PRIMARY KEY,
@@ -47,7 +47,9 @@ internal object ColotaTables {
             key_id TEXT,
             sealed_key TEXT,
             dirty INTEGER NOT NULL,
-            over INTEGER NOT NULL
+            over INTEGER NOT NULL,
+            refused TEXT,
+            refused_at INTEGER
         )
     """
 
