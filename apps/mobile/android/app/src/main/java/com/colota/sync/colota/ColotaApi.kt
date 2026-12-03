@@ -20,7 +20,6 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import java.security.MessageDigest
 import java.util.Base64
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLSocketFactory
@@ -221,7 +220,7 @@ class ColotaApi(
         require(answers.length() == sent.size) { "Wrong number of results" }
         return sent.mapIndexed { i, bytes ->
             val answer = answers.getJSONObject(i)
-            require(answer.getString("hash") == base64(MessageDigest.getInstance("SHA-256").digest(bytes))) {
+            require(answer.getString("hash") == ColotaObjects.hash(bytes)) {
                 "A result is for other bytes"
             }
             UploadResult.of(answer.getString("result"))

@@ -58,6 +58,9 @@ data class BlockHeader(
     )
 
     companion object {
+        const val SYNC = "sync"
+        const val DAY = "day"
+
         fun fromJson(json: ByteArray): BlockHeader? = exactly(json, BlockHeader::toJson) {
             val replaces = it.getJSONArray("replaces")
             BlockHeader(
@@ -68,6 +71,9 @@ data class BlockHeader(
         }
     }
 }
+
+/** A random AES-256 key and its 16-byte ID, both drawn for one day and one card. */
+class DayKey(val id: String, val bytes: ByteArray)
 
 data class KeyCopyHeader(
     val account: String,
@@ -109,6 +115,16 @@ object ColotaObjects {
     private const val IV_BYTES = 12
     private const val DAY_KEY_BYTES = 32
     private val random = SecureRandom()
+
+    fun newDayKey() = DayKey(Base64.getEncoder().encodeToString(randomBytes(16)), randomBytes(DAY_KEY_BYTES))
+
+    fun newSeries(): String = Base64.getEncoder().encodeToString(randomBytes(16))
+
+    /** The SHA-256 of a block's bytes, the name the server stores and answers it by. */
+    fun hash(block: ByteArray): String =
+        Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(block))
+
+    private fun randomBytes(size: Int) = ByteArray(size).also(random::nextBytes)
 
     private fun hpke() = HPKE(HPKE.mode_base, HPKE.kem_X25519_SHA256, HPKE.kdf_HKDF_SHA256, HPKE.aead_AES_GCM256)
 
