@@ -87,6 +87,42 @@ class BackupRestorerTest {
     }
 
     @Test
+    fun `a new point after a restore never reuses an id, since Colota Server knows points by their id`() {
+        seedDatabase(latPrefix = 51.0)
+        val backup = backupBytes()
+        repeat(5) { insertLocation() }
+
+        restorer.restore(ByteArrayInputStream(backup), password)
+
+        assertEquals(16L, insertLocation())
+    }
+
+    @Test
+    fun `a backup taken before any point was saved still keeps the ids rising`() {
+        val backup = backupBytes()
+        seedDatabase(latPrefix = 51.0)
+
+        restorer.restore(ByteArrayInputStream(backup), password)
+
+        assertEquals(11L, insertLocation())
+    }
+
+    @Test
+    fun `a restore onto a new phone keeps the backup's ids, so deleted points never come back as new`() {
+        seedDatabase(latPrefix = 51.0)
+        db.writableDatabase.delete(DatabaseHelper.TABLE_LOCATIONS, "id > 5", null)
+        val backup = backupBytes()
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        db.close()
+        resetDbSingleton()
+        context.deleteDatabase(DatabaseHelper.DATABASE_NAME)
+
+        restorer.restore(ByteArrayInputStream(backup), password)
+
+        assertEquals(11L, insertLocation())
+    }
+
+    @Test
     fun `describe reads the manifest and replaces nothing`() {
         seedDatabase(latPrefix = 51.0)
         val backup = backupBytes()
@@ -207,6 +243,18 @@ class BackupRestorerTest {
             check(id != -1L) { "seed insert failed at row $i" }
         }
         db.saveSetting("themeMode", "dark")
+    }
+
+    private fun insertLocation(): Long {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val values = ContentValues().apply {
+            put("latitude", 52.0)
+            put("longitude", 13.4)
+            put("timestamp", System.currentTimeMillis() / 1000)
+            put("created_at", System.currentTimeMillis())
+        }
+        return DatabaseHelper.getInstance(context).writableDatabase
+            .insertOrThrow(DatabaseHelper.TABLE_LOCATIONS, null, values)
     }
 
     private fun backupBytes(): ByteArray {
