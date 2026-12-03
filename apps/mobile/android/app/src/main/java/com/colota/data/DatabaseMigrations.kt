@@ -15,6 +15,7 @@ import com.Colota.data.DatabaseHelper.Companion.TABLE_LOCATIONS
 import com.Colota.data.DatabaseHelper.Companion.TABLE_PROFILES
 import com.Colota.data.DatabaseHelper.Companion.TABLE_QUEUE
 import com.Colota.util.AppLogger
+import java.time.ZoneId
 
 object DatabaseMigrations {
     private const val TAG = "LocationDB"
@@ -114,6 +115,11 @@ object DatabaseMigrations {
         }
         if (oldVersion < 11) {
             db.execSQL(CREATE_TRANSITIONS_TABLE)
+        }
+        if (oldVersion < 12) {
+            // A default instead of an UPDATE, so older points get the time zone without rewriting the whole table.
+            val timeZone = ZoneId.systemDefault().id.replace("'", "''")
+            db.execSQL("ALTER TABLE $TABLE_LOCATIONS ADD COLUMN time_zone TEXT DEFAULT '$timeZone'")
         }
     }
 }

@@ -31,7 +31,7 @@ class DatabaseHelper private constructor(context: Context) :
 
     companion object {
         const val DATABASE_NAME = "Colota.db"
-        const val DATABASE_VERSION = 11
+        const val DATABASE_VERSION = 12
 
         const val TABLE_LOCATIONS = "locations"
         const val TABLE_QUEUE = "queue"
@@ -143,7 +143,8 @@ class DatabaseHelper private constructor(context: Context) :
                 endpoint TEXT,
                 sent INTEGER NOT NULL DEFAULT 0,
                 note TEXT,
-                created_at INTEGER NOT NULL
+                created_at INTEGER NOT NULL,
+                time_zone TEXT
             )
         """)
 
@@ -285,8 +286,8 @@ class DatabaseHelper private constructor(context: Context) :
         val db = writableDatabase
         val locationSql = """
             INSERT INTO $TABLE_LOCATIONS
-            (latitude, longitude, accuracy, altitude, speed, bearing, battery, battery_status, note, timestamp, sent, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (latitude, longitude, accuracy, altitude, speed, bearing, battery, battery_status, note, timestamp, sent, created_at, time_zone)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """.trimIndent()
         val queueSql = """
             INSERT INTO $TABLE_QUEUE
@@ -295,6 +296,7 @@ class DatabaseHelper private constructor(context: Context) :
         """.trimIndent()
         val sentFlag: Long = if (payloads == null) 1L else 0L
         val nowSec = System.currentTimeMillis() / 1000
+        val timeZone = ZoneId.systemDefault().id
         var inserted = 0
         db.beginTransaction()
         try {
@@ -315,6 +317,7 @@ class DatabaseHelper private constructor(context: Context) :
                     locationStmt.bindLong(10, row.timestamp)
                     locationStmt.bindLong(11, sentFlag)
                     locationStmt.bindLong(12, nowSec)
+                    locationStmt.bindString(13, timeZone)
                     val locationId = locationStmt.executeInsert()
                     if (locationId == -1L) continue
                     inserted++
@@ -383,6 +386,7 @@ class DatabaseHelper private constructor(context: Context) :
             put("timestamp", timestamp)
             put("endpoint", endpoint)
             put("created_at", System.currentTimeMillis() / 1000)
+            put("time_zone", ZoneId.systemDefault().id)
         }
         return writableDatabase.insert(TABLE_LOCATIONS, null, values)
     }

@@ -18,6 +18,7 @@ import org.robolectric.RobolectricTestRunner
 import com.Colota.util.AppLogger
 import io.mockk.*
 import java.io.File
+import java.util.TimeZone
 
 /**
  * SQLite integration tests for DatabaseHelper using Robolectric.
@@ -31,6 +32,7 @@ import java.io.File
 class DatabaseHelperSQLiteTest {
 
     private lateinit var db: DatabaseHelper
+    private val phoneZone = TimeZone.getDefault()
 
     @Before
     fun setUp() {
@@ -50,6 +52,7 @@ class DatabaseHelperSQLiteTest {
         db.close()
         resetSingleton()
         unmockkObject(AppLogger)
+        TimeZone.setDefault(phoneZone)
     }
 
     private fun resetSingleton() {
@@ -159,6 +162,7 @@ class DatabaseHelperSQLiteTest {
                 VALUES ('Driving', 2000, 10, 0, 15, 'speed_above', 13.89, 30, 0)
                 """.trimIndent()
             )
+            old.execSQL(LOCATIONS_BEFORE_TIME_ZONE)
             old.version = 9
         }
 
@@ -214,6 +218,7 @@ class DatabaseHelperSQLiteTest {
                 VALUES ('Home', 60000, 10, 300, 15, 'wifi_ssid', 'HomeNet', 60, 0)
                 """.trimIndent()
             )
+            old.execSQL(LOCATIONS_BEFORE_TIME_ZONE)
             old.version = 8
         }
 
@@ -269,6 +274,7 @@ class DatabaseHelperSQLiteTest {
                 VALUES ('Charging', 10000, 0, 0, 10, 'charging', 60, 0)
                 """.trimIndent()
             )
+            old.execSQL(LOCATIONS_BEFORE_TIME_ZONE)
             old.version = 7
         }
 
@@ -727,7 +733,10 @@ class DatabaseHelperSQLiteTest {
     @Test
     fun `migration from v10 creates the events table`() {
         val candidate = File.createTempFile("candidate-v10", ".db").also { it.delete() }
-        SQLiteDatabase.openOrCreateDatabase(candidate, null).use { old -> old.version = 10 }
+        SQLiteDatabase.openOrCreateDatabase(candidate, null).use { old ->
+            old.execSQL(LOCATIONS_BEFORE_TIME_ZONE)
+            old.version = 10
+        }
 
         DatabaseMigrations.migrateCandidate(candidate)
 
@@ -740,6 +749,39 @@ class DatabaseHelperSQLiteTest {
         }
 
         candidate.delete()
+    }
+
+    @Test
+    fun `migration from v11 gives saved points the phone's time zone, so no point is left without one`() {
+        TimeZone.setDefault(TimeZone.getTimeZone("Pacific/Chatham"))
+        val candidate = File.createTempFile("candidate-v11", ".db").also { it.delete() }
+        SQLiteDatabase.openOrCreateDatabase(candidate, null).use { old ->
+            old.execSQL(LOCATIONS_BEFORE_TIME_ZONE)
+            old.execSQL("INSERT INTO locations (latitude, longitude, timestamp, created_at) VALUES (52.5, 13.4, 1700000000, 0)")
+            old.version = 11
+        }
+
+        DatabaseMigrations.migrateCandidate(candidate)
+
+        SQLiteDatabase.openDatabase(candidate.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { migrated ->
+            migrated.rawQuery("SELECT time_zone FROM locations", null).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("Pacific/Chatham", cursor.getString(0))
+            }
+        }
+
+        candidate.delete()
+    }
+
+    @Test
+    fun `saveLocation stores the phone's time zone, so travelling doesn't move older days`() {
+        TimeZone.setDefault(TimeZone.getTimeZone("America/St_Johns"))
+        val id = db.saveLocation(latitude = 47.56, longitude = -52.71, timestamp = 1700000000L)
+
+        db.readableDatabase.rawQuery("SELECT time_zone FROM locations WHERE id = ?", arrayOf(id.toString())).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("America/St_Johns", cursor.getString(0))
+        }
     }
 
     // ========================================================================
@@ -1669,5 +1711,12 @@ class DatabaseHelperSQLiteTest {
             }
         }
         return indexes
+    }
+
+    private companion object {
+        const val LOCATIONS_BEFORE_TIME_ZONE = "CREATE TABLE locations (id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+            "latitude REAL NOT NULL, longitude REAL NOT NULL, accuracy INTEGER, altitude INTEGER, speed INTEGER, " +
+            "bearing REAL, battery INTEGER, battery_status INTEGER, timestamp INTEGER NOT NULL, endpoint TEXT, " +
+            "sent INTEGER NOT NULL DEFAULT 0, note TEXT, created_at INTEGER NOT NULL)"
     }
 }
