@@ -3,7 +3,7 @@ title: "Privacy Policy"
 search: false
 ---
 
-**Last updated: December 1, 2026**
+**Last updated: December 4, 2026**
 
 Colota ("the App") is a self-hosted GPS tracking application for Android, developed by Max Dietrich. This privacy policy explains what data the App collects, how it is used, and your rights regarding that data.
 
@@ -88,13 +88,14 @@ You can also generate a setup link to share your own configuration (Settings -> 
 The App **only transmits data to a server endpoint that you configure**. No data is sent anywhere by default.
 
 - Data is sent via HTTPS (HTTP is only allowed for local/private network addresses). Self-signed or private-CA TLS certificates are supported by importing the CA in the in-app mTLS Settings (Trusted Server CA). Trust is scoped to Colota only
+- If you pair the App with a Colota Server, it uploads your history there, encrypted on your device
 - The **Test Connection** button sends a request to your configured endpoint to verify it works. These requests go only to your own server
 - No analytics, tracking pixels, or advertising networks are used
 - No data is shared with the developer, advertisers or analytics providers
 
 ## Data Sharing
 
-Colota does not share your data with anyone. The only data transmission occurs to your own self-hosted server, if you choose to configure one.
+Colota does not share your data with anyone. The only data transmission occurs to a server you configure or a Colota Server you pair with, if you choose to.
 
 ## Third-Party Services
 
@@ -105,6 +106,8 @@ The GMS variant of the App is distributed via Google Play, which may collect dat
 ### Map Tiles (maps.mxd.codes)
 
 The App displays maps using a self-hosted tile server at [maps.mxd.codes](https://maps.mxd.codes), operated by the developer on a VPS provided by [netcup](https://www.netcup.de). No CDN, proxy or other external service (e.g. Cloudflare) sits in front of the server. When the map is visible or offline map packs are downloaded, your device makes requests to this server to fetch vector tiles. Downloaded tiles are cached in the app's local database for offline use. Requests identify the App by name and version (for example `Colota/1.14.0`) so that app traffic can be told apart from unknown bulk callers when logging is switched on. No device, install or user identifier is sent, and the value is the same for every install of a given version. Access logging is disabled for all requests by default. Logging may be enabled temporarily to investigate abuse or operational issues. No cookies or tracking are used. A custom tile server URL can be configured in Settings and receives the same requests. See the [tile server guide](/docs/guides/tile-server) for more details.
+
+The web interface of Colota Server shows maps from the same tile server. Your browser loads the tiles, fonts and map icons from it directly, so these requests carry your IP address, the address of your Colota Server and the map areas you view. The same logging rules apply.
 
 ### No Other Third Parties
 
