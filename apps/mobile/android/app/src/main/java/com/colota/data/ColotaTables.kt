@@ -18,6 +18,7 @@ internal object ColotaTables {
     const val DAYS = "colota_days"
     const val BLOCKS = "colota_blocks"
     const val KEY_COPIES = "colota_key_copies"
+    const val HISTORY = "colota_history"
 
     const val PENDING = 0
     const val STORED = 1
@@ -25,9 +26,15 @@ internal object ColotaTables {
     // The server takes days from 2000-01-01 to tomorrow.
     const val FIRST_DAY = 10_957
 
-    /** A locations row a bulk delete may take: unpaired, before the server's range, or in a day the server holds. */
+    /** A locations row this phone sends: above `base_id` and not taken from the account's history. */
+    const val OWN = "(id > (SELECT base_id FROM $STATE) AND id NOT IN (SELECT id FROM $HISTORY))"
+
+    /**
+     * A locations row a bulk delete may take: unpaired, before the server's range, taken unedited from the account's
+     * history or in a day the server holds.
+     */
     const val BACKED_UP = "(NOT EXISTS (SELECT 1 FROM $STATE) OR timestamp / 86400 < $FIRST_DAY OR " +
-        "(id > (SELECT base_id FROM $STATE) AND id <= (SELECT seen_id FROM $STATE) AND " +
+        "id IN (SELECT id FROM $HISTORY WHERE edited = 0) OR ($OWN AND id <= (SELECT seen_id FROM $STATE) AND " +
         "timestamp / 86400 IN (SELECT d.day FROM $DAYS d WHERE d.dirty = 0 AND d.edits = 0 AND " +
         "NOT EXISTS (SELECT 1 FROM $BLOCKS b WHERE b.day = d.day AND b.state = $PENDING))))"
 
@@ -35,7 +42,10 @@ internal object ColotaTables {
     // without the edit.
     const val MARK_EDITED = "UPDATE $DAYS SET edits = edits + 1, dirty = 1 " +
         "WHERE day = (SELECT timestamp / 86400 FROM $TABLE_LOCATIONS " +
-        "WHERE id = ? AND id > (SELECT base_id FROM $STATE))"
+        "WHERE id = ? AND $OWN)"
+
+    // The server can't take an edit of a history point yet, so the point stays out of bulk deletes.
+    const val MARK_HISTORY_EDITED = "UPDATE $HISTORY SET edited = 1 WHERE id = ?"
 
     // One row: the card whose keys sealed every block here. `card_bytes` is the card as signed, `registered` is set
     // once the server took it. `seen_id` is the last locations id given to a day. Points at or below `base_id` are
@@ -102,8 +112,14 @@ internal object ColotaTables {
         )
     """
 
+    // The locations ids this phone took from the account's history: the server holds them, so they never go up.
+    private const val CREATE_HISTORY =
+        "CREATE TABLE $HISTORY (id INTEGER PRIMARY KEY, edited INTEGER NOT NULL DEFAULT 0)"
+
     fun create(db: SQLiteDatabase) {
-        for (statement in listOf(CREATE_STATE, CREATE_DAYS, CREATE_BLOCKS, CREATE_KEY_COPIES)) db.execSQL(statement)
+        for (statement in listOf(CREATE_STATE, CREATE_DAYS, CREATE_BLOCKS, CREATE_KEY_COPIES, CREATE_HISTORY)) {
+            db.execSQL(statement)
+        }
         db.execSQL("CREATE INDEX idx_colota_blocks_day ON $BLOCKS(day, series)")
     }
 }

@@ -7,6 +7,7 @@ package com.Colota.sync.colota
 
 import com.Colota.data.ColotaTables.BLOCKS
 import com.Colota.data.ColotaTables.DAYS
+import com.Colota.data.ColotaTables.HISTORY
 import com.Colota.data.ColotaTables.KEY_COPIES
 import com.Colota.data.ColotaTables.STATE
 import com.Colota.data.DatabaseHelper
@@ -182,7 +183,7 @@ class ColotaSync(
     fun forget() = PASS.withLock {
         dbHelper.requireNotRestoring()
         val db = dbHelper.writableDatabase
-        db.inTransaction { for (table in listOf(KEY_COPIES, BLOCKS, DAYS, STATE)) db.execSQL("DELETE FROM $table") }
+        db.inTransaction { for (table in listOf(KEY_COPIES, BLOCKS, DAYS, STATE, HISTORY)) db.execSQL("DELETE FROM $table") }
     }
 
     private fun apply(batch: ColotaOutbox.Batch, uploaded: Uploaded, nowSeconds: Long): Int = PASS.withLock {

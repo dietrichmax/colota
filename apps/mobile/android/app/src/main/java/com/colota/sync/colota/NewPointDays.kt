@@ -7,6 +7,7 @@ package com.Colota.sync.colota
 
 import android.database.sqlite.SQLiteDatabase
 import com.Colota.data.ColotaTables.DAYS
+import com.Colota.data.ColotaTables.OWN
 import com.Colota.data.ColotaTables.STATE
 import com.Colota.data.DatabaseHelper.Companion.TABLE_LOCATIONS
 import com.Colota.sync.colota.DayBlocks.SECONDS_PER_DAY
@@ -37,7 +38,7 @@ internal object NewPointDays {
             db.execSQL(
                 "INSERT OR IGNORE INTO $DAYS (day, series, upload_base, dirty, over, edits) " +
                     "SELECT ?, ?, MIN(id) - 1, 1, 0, 0 FROM $TABLE_LOCATIONS WHERE timestamp >= ? AND timestamp < ? " +
-                    "AND id > (SELECT base_id FROM $STATE)",
+                    "AND $OWN",
                 arrayOf<Any>(day, ColotaObjects.newSeries(), day * SECONDS_PER_DAY, (day + 1) * SECONDS_PER_DAY)
             )
             db.execSQL("UPDATE $DAYS SET dirty = 1 WHERE day = ?", arrayOf(day))

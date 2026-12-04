@@ -7,6 +7,7 @@ package com.Colota.backup
 
 import android.content.ContentValues
 import androidx.test.core.app.ApplicationProvider
+import com.Colota.data.ColotaTables
 import com.Colota.data.DatabaseHelper
 import com.Colota.util.AppLogger
 import com.Colota.util.SecureStorageHelper
@@ -167,6 +168,20 @@ class BackupRestorerTest {
         restorer.restore(ByteArrayInputStream(backup), password)
 
         assertEquals("10 10", colotaQuery("SELECT seen_id || ' ' || base_id FROM colota_state"))
+    }
+
+    @Test
+    fun `restored points never count as the account's history, so a bulk delete can't take points the server lacks`() {
+        seedDatabase(latPrefix = 51.0)
+        db.writableDatabase.execSQL("INSERT INTO colota_history (id) VALUES (1), (2)")
+        val backup = backupBytes()
+        db.writableDatabase.delete("colota_history", null, null)
+        saveColotaState(account = "live", generation = 2)
+        db.writableDatabase.execSQL("INSERT INTO colota_history (id) VALUES (3), (4), (5)")
+
+        restorer.restore(ByteArrayInputStream(backup), password)
+
+        assertEquals("0", colotaQuery("SELECT COUNT(*) FROM locations WHERE ${ColotaTables.BACKED_UP}"))
     }
 
     @Test

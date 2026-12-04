@@ -7,7 +7,7 @@ package com.Colota.sync.colota
 
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
-import com.Colota.data.ColotaTables.STATE
+import com.Colota.data.ColotaTables.OWN
 import com.Colota.data.DatabaseHelper.Companion.TABLE_LOCATIONS
 import com.Colota.sync.colota.BlockPoint.Companion.UNKNOWN
 import com.Colota.sync.colota.DayBlocks.SECONDS_PER_DAY
@@ -22,11 +22,11 @@ internal object PointRows {
 
     private val knownZones by lazy { ZoneId.getAvailableZoneIds() }
 
-    /** The points of [day] above the state's `base_id`, each numbered by its id minus [uploadBase]. */
+    /** The points of [day] this phone sends, each numbered by its id minus [uploadBase]. */
     fun day(db: SQLiteDatabase, day: Int, uploadBase: Long): List<BlockPoint> = db.rawQuery(
         "SELECT id, timestamp, latitude, longitude, accuracy, altitude, speed, bearing, battery, battery_status, " +
             "time_zone, note FROM $TABLE_LOCATIONS WHERE timestamp >= ? AND timestamp < ? " +
-            "AND id > (SELECT base_id FROM $STATE) ORDER BY timestamp, id",
+            "AND $OWN ORDER BY timestamp, id",
         arrayOf((day * SECONDS_PER_DAY).toString(), ((day + 1) * SECONDS_PER_DAY).toString())
     ).use { cursor ->
         buildList {

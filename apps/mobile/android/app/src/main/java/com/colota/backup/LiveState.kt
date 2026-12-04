@@ -8,6 +8,7 @@ package com.Colota.backup
 import android.database.sqlite.SQLiteDatabase
 import com.Colota.data.ColotaTables.BLOCKS
 import com.Colota.data.ColotaTables.DAYS
+import com.Colota.data.ColotaTables.HISTORY
 import com.Colota.data.ColotaTables.KEY_COPIES
 import com.Colota.data.ColotaTables.STATE
 import com.Colota.data.DatabaseHelper.Companion.TABLE_LOCATIONS
@@ -56,6 +57,8 @@ internal object LiveState {
             db.execSQL("DELETE FROM main.$table")
             db.execSQL("INSERT INTO main.$table ($columns) SELECT $columns FROM live.$table")
         }
+        // The live history ids name live rows, not restored ones.
+        db.execSQL("DELETE FROM main.$HISTORY")
         val restored = db.rawQuery("SELECT COALESCE(MAX(id), 0) FROM main.$TABLE_LOCATIONS", null)
             .use { it.moveToFirst(); it.getLong(0) }
         // A fresh account sends the restored points; one that gave points to days or took over an account never does,
