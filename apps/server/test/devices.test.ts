@@ -6,6 +6,7 @@ import { inScope, migrate } from "../src/db/database.ts"
 import { countAccountAttempt, countRead, countUpload } from "../src/limits.ts"
 import { createDatabase } from "./database.ts"
 import { loginKey } from "./loginKey.ts"
+import { start as startRecording } from "./phone.ts"
 
 const anna = { name: "Anna", email: "anna@example.com", password: loginKey("correct horse battery") }
 const ben = { name: "Ben", email: "ben@example.com", password: loginKey("another long password") }
@@ -21,7 +22,7 @@ async function start(t: TestContext) {
   const app = buildApp(db.pool)
   t.after(() => app.close())
 
-  const as = (session: string | undefined, method: "GET" | "POST", url: string, payload?: object) =>
+  const as = (session: string | undefined, method: "GET" | "POST" | "DELETE", url: string, payload?: object) =>
     app.inject({ method, url, payload, cookies: session ? { "__Host-session": session } : undefined })
   const annaSession = sessionOf(await app.inject({ method: "POST", url: "/api/setup", payload: anna }))
   const { token } = (await as(annaSession, "POST", "/api/invites")).json()
@@ -57,8 +58,11 @@ test("a phone trades a pairing code for a device token that identifies it", asyn
   assert.ok(token.length >= 43)
   const [listed] = (await as(annaSession, "GET", "/api/devices")).json()
   // Nothing else goes to the browser, above all not the token hash.
-  assert.deepEqual(Object.keys(listed).sort(), ["createdAt", "id", "lastUsedAt", "name"])
-  assert.deepEqual({ ...listed, createdAt: undefined }, { id, name: "Pixel 7", createdAt: undefined, lastUsedAt: null })
+  assert.deepEqual(Object.keys(listed).sort(), ["createdAt", "id", "lastUsedAt", "name", "recording"])
+  assert.deepEqual(
+    { ...listed, createdAt: undefined },
+    { id, name: "Pixel 7", createdAt: undefined, lastUsedAt: null, recording: false }
+  )
   // No account has keys yet, so the phone sets one up instead of restoring.
   assert.deepEqual((await device(`Bearer ${token}`)).json(), { id, name: "Pixel 7", email: anna.email, account: null })
   assert.notEqual((await as(annaSession, "GET", "/api/devices")).json()[0].lastUsedAt, null)
@@ -78,6 +82,18 @@ test("a code works for 10 minutes, and a new one replaces the old one", async (t
   await superuser.query("update pairings set expires_at = now()")
   assert.equal((await pair(second.code)).statusCode, 404)
   assert.equal((await pair("made-up")).statusCode, 404)
+})
+
+test("cancelling ends the open code at once, so a QR code left on screen pairs nothing", async (t) => {
+  const { as, annaSession, benSession, code, pair } = await start(t)
+  const annas = await code()
+  const bens = await code(benSession)
+
+  assert.equal((await as(annaSession, "DELETE", "/api/pairings")).statusCode, 204)
+
+  assert.equal((await pair(annas.code)).statusCode, 404)
+  assert.equal((await pair(bens.code, "Ben's phone")).statusCode, 201)
+  assert.equal((await as(undefined, "DELETE", "/api/pairings")).statusCode, 401)
 })
 
 test("codes created at the same time still leave only one that works", async (t) => {
@@ -352,4 +368,19 @@ test("a phone removing itself counts against its upload limit, so a token alone 
 
   assert.equal(unpair.statusCode, 429)
   assert.equal((await device(`Bearer ${token}`)).statusCode, 200)
+})
+
+test("the list marks the recording phone, so the browser can warn that removing it stops recording", async (t) => {
+  const { app, session, pairPhone } = await startRecording(t)
+  await pairPhone("Tablet")
+
+  const listed = await app.inject({ url: "/api/devices", cookies: { "__Host-session": session } })
+
+  assert.deepEqual(
+    listed.json().map((device: { name: string; recording: boolean }) => [device.name, device.recording]),
+    [
+      ["Pixel 7", true],
+      ["Tablet", false]
+    ]
+  )
 })

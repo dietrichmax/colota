@@ -1,0 +1,26 @@
+.qr-code {
+  display: block;
+  width: 220px;
+  height: 220px;
+  align-self: center;
+  border-radius: var(--radius-sm);
+}
+
+/* Scanners want dark modules on a light ground, so dark mode borrows its light ink for the ground. */
+.qr-code-light {
+  fill: var(--color-card);
+}
+
+.qr-code-dark {
+  fill: var(--color-text);
+}
+
+@media (prefers-color-scheme: dark) {
+  .qr-code-light {
+    fill: var(--color-text);
+  }
+
+  .qr-code-dark {
+    fill: var(--color-text-on-primary);
+  }
+}

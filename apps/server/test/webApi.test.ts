@@ -1,6 +1,17 @@
 import assert from "node:assert/strict"
 import { test, type TestContext } from "node:test"
-import { acceptInvite, cancelInvite, logIn, logOut, readMe, readSetupStatus, setUp } from "../web/src/api.ts"
+import {
+  acceptInvite,
+  cancelInvite,
+  cancelPairing,
+  createPairing,
+  logIn,
+  logOut,
+  readMe,
+  readSetupStatus,
+  removeDevice,
+  setUp
+} from "../web/src/api.ts"
 
 function answer(t: TestContext, response: Response | Error) {
   const calls: { url: string; init?: RequestInit }[] = []
@@ -145,4 +156,55 @@ test("cancelling an invite that expired or was used meanwhile still counts as ca
   t.mock.restoreAll()
   answer(t, new Response(null, { status: 500 }))
   await assert.rejects(cancelInvite("0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"))
+})
+
+test("a pairing code ends ten minutes after the server made it, by this browser's clock even when it runs ahead", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-04T12:30:00Z") })
+  const calls = answer(
+    t,
+    Response.json(
+      { code: "c0de", expiresAt: "2026-12-04T12:10:00.000Z" },
+      { status: 201, headers: { date: "Fri, 04 Dec 2026 12:00:00 GMT" } }
+    )
+  )
+
+  assert.deepEqual(await createPairing("key"), { kind: "ok", code: "c0de", until: Date.parse("2026-12-04T12:40:00Z") })
+  assert.equal(calls[0].url, "/api/pairings")
+  assert.deepEqual(JSON.parse(String(calls[0].init?.body)), { password: "key" })
+})
+
+test("creating a pairing code or removing a phone tells a wrong password from a limit, and a phone already gone counts as removed", async (t) => {
+  answer(t, new Response(null, { status: 403 }))
+  assert.deepEqual(await createPairing("key"), { kind: "wrong" })
+
+  t.mock.restoreAll()
+  answer(t, new Response(null, { status: 429, headers: { "retry-after": "120" } }))
+  assert.deepEqual(await createPairing("key"), { kind: "limited", retryAfterSeconds: 120 })
+
+  t.mock.restoreAll()
+  const calls = answer(t, new Response(null, { status: 404 }))
+  assert.deepEqual(await removeDevice("a/b", "key"), { kind: "ok" })
+  assert.equal(calls[0].url, "/api/devices/a%2Fb")
+  assert.equal(calls[0].init?.method, "DELETE")
+  assert.deepEqual(JSON.parse(String(calls[0].init?.body)), { password: "key" })
+
+  t.mock.restoreAll()
+  answer(t, new Error("offline"))
+  assert.deepEqual(await removeDevice("a", "key"), { kind: "failed" })
+})
+
+test("an answer that isn't the code, such as a proxy's error page, ends as failed instead of a busy button", async (t) => {
+  answer(t, new Response("<html>bad gateway</html>", { status: 200 }))
+  assert.deepEqual(await createPairing("key"), { kind: "failed" })
+})
+
+test("cancelling a pairing code deletes it, and a failed cancel doesn't stop the page, since the code ends anyway", async (t) => {
+  const calls = answer(t, new Response(null, { status: 204 }))
+  await cancelPairing()
+  assert.equal(calls[0].url, "/api/pairings")
+  assert.equal(calls[0].init?.method, "DELETE")
+
+  t.mock.restoreAll()
+  answer(t, new Error("offline"))
+  await cancelPairing()
 })

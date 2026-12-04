@@ -7,15 +7,16 @@ import { CheckIcon, WarningIcon } from "./icons.tsx"
 import { Row, Rows } from "./Rows.tsx"
 import "./CheckRows.css"
 
-export type Check = { label: string; value: string; ok: boolean }
+export type Check = { label: string; value: string; ok?: boolean }
 
 export function CheckRows({ label, checks }: { label: string; checks: Check[] }) {
   return (
     <Rows label={label}>
       {checks.map((check) => (
         <Row key={check.label} label={check.label}>
-          <span className={check.ok ? "check-value ok" : "check-value warn"}>
-            {check.ok ? <CheckIcon /> : <WarningIcon />}
+          <span className={check.ok === undefined ? "check-value" : check.ok ? "check-value ok" : "check-value warn"}>
+            {check.ok === true && <CheckIcon />}
+            {check.ok === false && <WarningIcon />}
             {check.value}
           </span>
         </Row>

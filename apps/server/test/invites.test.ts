@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto"
 import { test, type TestContext } from "node:test"
 import { buildApp } from "../src/app.ts"
 import { inScope, migrate } from "../src/db/database.ts"
+import { VERSION } from "../src/version.ts"
 import { createDatabase } from "./database.ts"
 import { loginKey } from "./loginKey.ts"
 
@@ -40,7 +41,8 @@ test("an invited person joins the admin's household as a user and is logged in",
   assert.deepEqual((await as(sessionOf(res), "GET", "/api/me")).json(), {
     name: "Ben",
     email: ben.email,
-    role: "user"
+    role: "user",
+    version: VERSION
   })
   const { rows } = await superuser.query("select count(distinct household_id)::int as households from users")
   assert.deepEqual(rows, [{ households: 1 }])

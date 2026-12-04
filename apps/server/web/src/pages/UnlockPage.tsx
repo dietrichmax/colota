@@ -3,37 +3,37 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type FormEvent, useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
+import { readAccount } from "../api.ts"
 import { Button } from "../components/Button.tsx"
 import { Card } from "../components/Card.tsx"
-import { ErrorMessage } from "../components/ErrorMessage.tsx"
 import { PageHeading } from "../components/PageHeading.tsx"
-import { TextField } from "../components/TextField.tsx"
+import { PasswordForm } from "../components/PasswordForm.tsx"
 import { unlock, type UnlockResult } from "../history/unlock.ts"
 import { passwordKeys } from "../password/index.ts"
-import { tooManyAttempts } from "../tooManyAttempts.ts"
+import { passwordMessage } from "../passwordMessage.ts"
 import { IDLE_MINUTES } from "../useIdleLock.ts"
+import { useLoad } from "../useLoad.ts"
+
+const NOT_SET_UP =
+  "Your phone hasn't set up reading in the browser yet. Open Colota on your phone. It asks for your password once."
 
 function messageFor(result: Exclude<UnlockResult, { kind: "ok" }>): string {
   switch (result.kind) {
-    case "wrong":
-      return "Wrong password."
     case "none":
-      return "Your phone hasn't set up reading in the browser yet. Colota on your phone asks for your password to do it."
+      return NOT_SET_UP
     case "stale":
       return "This password doesn't open your history. Open Colota on your phone to set up reading in the browser again."
-    case "limited":
-      return tooManyAttempts(result.retryAfterSeconds)
-    case "failed":
-      return "Unlocking didn't work. Try again."
+    default:
+      return passwordMessage(result, "Unlocking")
   }
 }
 
-type Props = { email: string; onUnlocked: (recoveryKey: Uint8Array) => void }
+type Props = { email: string; onUnlocked: (recoveryKey: Uint8Array) => void; onAddPhone: () => void }
 
-export function UnlockPage({ email, onUnlocked }: Props) {
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
+export function UnlockPage({ email, onUnlocked, onAddPhone }: Props) {
+  // A failed load shows the form, which tells the reason when it is used.
+  const { data: account, failed, reload } = useLoad(readAccount)
   const mounted = useRef(true)
   useEffect(() => {
     mounted.current = true
@@ -42,20 +42,40 @@ export function UnlockPage({ email, onUnlocked }: Props) {
     }
   }, [])
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const password = String(new FormData(event.currentTarget).get("password"))
-    setBusy(true)
-    setMessage(null)
+  async function submit(password: string): Promise<string | null> {
     const result = await unlock(email, password, passwordKeys)
+    if (result.kind !== "ok") return messageFor(result)
     // Signing out or leaving meanwhile must not hand the key to whoever uses the tab next.
-    if (!mounted.current) {
-      if (result.kind === "ok") result.recoveryKey.fill(0)
-      return
-    }
-    setBusy(false)
-    if (result.kind === "ok") onUnlocked(result.recoveryKey)
-    else setMessage(messageFor(result))
+    if (mounted.current) onUnlocked(result.recoveryKey)
+    else result.recoveryKey.fill(0)
+    return null
+  }
+
+  if (account === undefined && !failed) return null
+
+  if (account === null) {
+    return (
+      <>
+        <PageHeading
+          title="Connect your phone"
+          subtitle="Your history comes from Colota on your phone. Pairing it creates the keys that encrypt your history."
+        />
+        <div className="actions">
+          <Button onClick={onAddPhone}>Add a phone</Button>
+        </div>
+      </>
+    )
+  }
+
+  if (account && !account.unlockable) {
+    return (
+      <>
+        <PageHeading title="Unlock your history" subtitle={NOT_SET_UP} />
+        <div className="actions">
+          <Button onClick={reload}>Check again</Button>
+        </div>
+      </>
+    )
   }
 
   return (
@@ -64,26 +84,10 @@ export function UnlockPage({ email, onUnlocked }: Props) {
         title="Unlock your history"
         subtitle={`Your history is encrypted. Your password opens it in this tab until you close or reload it, or don't use it for ${IDLE_MINUTES} minutes.`}
       />
-      <form onSubmit={submit}>
-        <Card>
-          <input type="hidden" name="username" autoComplete="username" value={email} />
-          <p className="card-text">Signed in as {email}.</p>
-          <TextField
-            label="Password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            autoFocus
-          />
-          {message && <ErrorMessage>{message}</ErrorMessage>}
-          <div className="actions">
-            <Button type="submit" disabled={busy}>
-              {busy ? "Unlocking…" : "Unlock"}
-            </Button>
-          </div>
-        </Card>
-      </form>
+      <Card>
+        <p className="card-text">Signed in as {email}.</p>
+        <PasswordForm email={email} submit="Unlock" busy="Unlocking…" onSubmit={submit} />
+      </Card>
     </>
   )
 }

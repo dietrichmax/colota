@@ -75,7 +75,12 @@ test("only the first visitor becomes admin, even if several try at once", async 
   assert.equal(late.statusCode, 409)
   const first = visitors[results.findIndex((res) => res.statusCode === 204)]
   const session = sessionOf(results.find((res) => res.statusCode === 204)!)
-  assert.deepEqual((await me(session)).json(), { name: first.name, email: first.email, role: "admin" })
+  assert.deepEqual((await me(session)).json(), {
+    name: first.name,
+    email: first.email,
+    role: "admin",
+    version: VERSION
+  })
   for (const { email } of visitors.filter((visitor) => visitor !== first)) {
     const { rowCount } = await inScope(pool, "login_email", email, (client) => client.query("select 1 from users"))
     assert.equal(rowCount, 0)

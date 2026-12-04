@@ -90,7 +90,8 @@ export function accountRoutes(app: FastifyInstance, pool: Pool, setupToken: stri
     return reply.code(204).send()
   })
 
-  app.get("/api/me", async ({ user: { name, email, role } }) => ({ name, email, role }))
+  // Signed-in people may see the version; GET /api/setup stops telling it after setup.
+  app.get("/api/me", async ({ user: { name, email, role } }) => ({ name, email, role, version: VERSION }))
 
   app.post<{ Body: { password: string } }>(
     "/api/account/wrapped-key",
