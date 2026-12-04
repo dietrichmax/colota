@@ -17,11 +17,16 @@ const MAX_READ_SECONDS = 60 * 60
 
 type Reader = { accountId: Buffer; generation: number; reader: Buffer }
 
+/** A signed-in browser reads its user's history with the recovery key, which it opens with the password. */
+export type Browser = { householdId: string; userId: string; browser: true }
+type Asker = Device | Browser
+
 /**
  * Only the recording phone reads, with its own key, and a new phone that showed a root-signed request reads for a
- * switch, with the recovery key. The password alone reveals nothing, not even when data arrives.
+ * switch, with the recovery key. A browser reads with the recovery key, which it opens with the password; its
+ * session alone shows when and how much was recorded, but no point.
  */
-async function readerOf(client: PoolClient, device: Device): Promise<Reader> {
+async function readerOf(client: PoolClient, asker: Asker): Promise<Reader> {
   const { rows } = await client.query<{
     account_id: Buffer
     generation: number
@@ -33,17 +38,18 @@ async function readerOf(client: PoolClient, device: Device): Promise<Reader> {
        coalesce(d.read_until > now(), false) as recovery
      from account_keys a
      join cards c on c.user_id = a.user_id and c.generation = a.generation
-     join devices d on d.id = $2
+     left join devices d on d.id = $2
      where a.user_id = $1`,
-    [device.userId, device.id]
+    [asker.userId, "browser" in asker ? null : asker.id]
   )
   const row = rows[0]
   // The app tells "set up a new account" from "restore with the recovery key" by this.
   if (!row) throw failure(404, "This account has no keys yet")
-  if (!(row.recording || row.recovery)) throw failure(403, "This device may not read the history")
+  const recovery = "browser" in asker || row.recovery
+  if (!(recovery || row.recording)) throw failure(403, "This device may not read the history")
   const card = storedCard(row.card)
   // A grant wins, so a phone that crashed right after its switch still gets the recovery copies.
-  const reader = readerId(row.recovery ? card.recovery : card.kem)
+  const reader = readerId(recovery ? card.recovery : card.kem)
   return { accountId: row.account_id, generation: row.generation, reader }
 }
 
@@ -99,17 +105,17 @@ export function allowReading(pool: Pool, device: Device, bytes: Buffer): Promise
 
 export function readAccount(
   pool: Pool,
-  device: Device
+  asker: Asker
 ): Promise<{ account: string; generation: number; cards: string[]; firstDay: number | null; lastDay: number | null }> {
-  return inHouseholdSnapshot(pool, device.householdId, async (client) => {
-    const { accountId, generation } = await readerOf(client, device)
+  return inHouseholdSnapshot(pool, asker.householdId, async (client) => {
+    const { accountId, generation } = await readerOf(client, asker)
     const { rows } = await client.query<{ card: Buffer }>(
       "select card from cards where user_id = $1 order by generation",
-      [device.userId]
+      [asker.userId]
     )
     const { rows: span } = await client.query<{ first: number | null; last: number | null }>(
       "select min(day) as first, max(day) as last from blocks where user_id = $1",
-      [device.userId]
+      [asker.userId]
     )
     return {
       account: accountId.toString("base64"),
@@ -136,16 +142,17 @@ type Day = { day: number; inventory: Stored[]; adoption: string | null; keyCopie
  * Whole UTC days from one snapshot, so a combine during the read can't make points disappear. A page stops before the
  * day that would take it past `PAGE_BYTES`, and `next` names that day; only the days of the page are loaded.
  */
-export function readDays(
+export async function readDays(
   pool: Pool,
-  device: Device,
+  asker: Asker,
   from: number,
   to: number,
   withBlocks: boolean
 ): Promise<{ days: Day[]; next: number | null }> {
-  return inHouseholdSnapshot(pool, device.householdId, async (client) => {
-    const { reader } = await readerOf(client, device)
-    const user = device.userId
+  if (from > to) throw failure(400, "This range of days is not valid")
+  return inHouseholdSnapshot(pool, asker.householdId, async (client) => {
+    const { reader } = await readerOf(client, asker)
+    const user = asker.userId
     const { rows: costs } = await client.query<{ day: number; bytes: string }>(
       `select day, sum(bytes) as bytes from (
          select day, $5 + case when $6 then octet_length(block) else 0 end as bytes

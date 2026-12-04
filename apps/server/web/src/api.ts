@@ -120,6 +120,49 @@ export async function acceptInvite(account: {
   return { kind: "failed" }
 }
 
+export type WrappedKeyResult =
+  | { kind: "ok"; account: string; wrappedKey: string }
+  | { kind: "wrong" }
+  | { kind: "none" }
+  | { kind: "limited"; retryAfterSeconds: number }
+  | { kind: "failed" }
+
+/** The recovery key wrapped with the password. Takes the login key, never the password itself. */
+export async function fetchWrappedKey(loginKey: string): Promise<WrappedKeyResult> {
+  const res = await postJson("/api/account/wrapped-key", { password: loginKey })
+  if (!res) return { kind: "failed" }
+  if (res.ok) return { kind: "ok", ...(await res.json()) }
+  if (res.status === 403) return { kind: "wrong" }
+  if (res.status === 404) return { kind: "none" }
+  if (res.status === 429) return limited(res)
+  return { kind: "failed" }
+}
+
+export type Account = { account: string; cards: string[]; firstDay: number | null; lastDay: number | null }
+
+/** Null while the account has no keys, before the phone set it up. */
+export async function readAccount(): Promise<Account | null> {
+  const res = await fetch("/api/account")
+  if (res.status === 404) return null
+  if (!res.ok) throw new Error(`/api/account answered ${res.status}`)
+  return res.json()
+}
+
+export type StoredDay = { day: number; inventory: { block?: string }[]; keyCopies: string[] }
+
+/** Every page of the UTC days from `from` to `to`, with their blocks. */
+export async function readDays(from: number, to: number, signal?: AbortSignal): Promise<StoredDay[]> {
+  const days: StoredDay[] = []
+  for (let next: number | null = from; next !== null;) {
+    const res = await fetch(`/api/days?from=${next}&to=${to}&blocks=true`, { signal })
+    if (!res.ok) throw new Error(`/api/days answered ${res.status}`)
+    const page: { days: StoredDay[]; next: number | null } = await res.json()
+    days.push(...page.days)
+    next = page.next
+  }
+  return days
+}
+
 export async function logOut(): Promise<void> {
   const res = await fetch("/api/logout", { method: "POST" })
   // 401: the session had already ended.

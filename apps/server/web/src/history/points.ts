@@ -1,0 +1,130 @@
+/**
+ * Copyright (C) 2026 Max Dietrich
+ * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
+ */
+
+import { type Bytes, concat, jsonOf, partsOf } from "./bytes.ts"
+import type { DayKeys } from "./keys.ts"
+
+const COLUMNS = [
+  "time",
+  "lat",
+  "lon",
+  "accuracy",
+  "altitude",
+  "speed",
+  "bearing",
+  "battery",
+  "batteryStatus",
+  "zone",
+  "note",
+  "upload"
+] as const
+
+export type Columns = Record<(typeof COLUMNS)[number], number>
+/** An unknown value. */
+export const UNKNOWN = -(2 ** 31)
+
+export type Point = Columns & { at: number; zoneName: string; noteText: string | null }
+
+/**
+ * The encoded points of a block, read as FORMATS.md describes them. Throws on anything else, so a broken block can't
+ * hang or exhaust the tab.
+ */
+export function decodePoints(encoded: Uint8Array): { zones: string[]; notes: string[]; points: Columns[] } {
+  let at = 0
+  const varint = () => {
+    let value = 0
+    // A 32-bit value takes at most five bytes.
+    for (let shift = 0; shift <= 28; shift += 7) {
+      if (at >= encoded.length) throw new Error("The points end too early")
+      const byte = encoded[at++]
+      value += (byte & 127) * 2 ** shift
+      if (byte < 128) return value
+    }
+    throw new Error("A number in the points is too long")
+  }
+  const left = () => encoded.length - at
+  const strings = () =>
+    Array.from({ length: Math.min(varint(), left()) }, () => {
+      const length = varint()
+      if (length > left()) throw new Error("A name in the points is too long")
+      at += length
+      return new TextDecoder().decode(encoded.subarray(at - length, at))
+    })
+  const count = varint()
+  const [zones, notes] = [strings(), strings()]
+  // Each point takes at least one byte per column.
+  if (count * COLUMNS.length > left()) throw new Error("The points end too early")
+  const points = Array.from({ length: count }, () => ({}) as Columns)
+  for (const column of COLUMNS) {
+    let previous = 0
+    for (const point of points) {
+      const zigzag = varint()
+      previous = (previous + (zigzag % 2 ? -(zigzag + 1) / 2 : zigzag / 2)) | 0
+      point[column] = previous
+    }
+  }
+  if (left()) throw new Error("The points are longer than their count")
+  return { zones, notes, points }
+}
+
+// Far above a day of points at one per second, far below what a deflate bomb would make of a 1 MiB block.
+const MAX_ENCODED_BYTES = 32 * 1024 * 1024
+
+async function inflate(compressed: Bytes): Promise<Uint8Array> {
+  const reader = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+    total += chunk.value.length
+    if (total > MAX_ENCODED_BYTES) {
+      await reader.cancel()
+      throw new Error("The points are too big")
+    }
+    chunks.push(chunk.value)
+  }
+  return concat(...chunks)
+}
+
+/** A block's points, or null when no day key opens it. */
+export async function openBlock(keys: DayKeys, block: Bytes): Promise<Point[] | null> {
+  const [header, iv, sealed] = partsOf(block)
+  const { day, key } = jsonOf<{ day: number; key: string }>(header)
+  const dayKey = keys.get(key)
+  if (!dayKey) return null
+  const plaintext = new Uint8Array(
+    await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: header }, dayKey, sealed)
+  )
+  const length = new DataView(plaintext.buffer).getUint32(0)
+  const { zones, notes, points } = decodePoints(await inflate(plaintext.subarray(4, 4 + length)))
+  return points.map((point) => ({
+    ...point,
+    at: day * 86_400 + point.time,
+    zoneName: zones[point.zone],
+    noteText: point.note ? notes[point.note - 1] : null
+  }))
+}
+
+const dateFormats = new Map<string, Intl.DateTimeFormat>()
+
+/** The point's zone, or UTC for a zone newer than the browser's time zone data, so the point isn't lost. */
+export function zoneOf(point: Point): string {
+  try {
+    new Intl.DateTimeFormat(undefined, { timeZone: point.zoneName })
+    return point.zoneName
+  } catch {
+    return "UTC"
+  }
+}
+
+/** The local date of a point in its own zone, as YYYY-MM-DD: the day FORMATS.md says it belongs to. */
+export function localDate(point: Point): string {
+  let format = dateFormats.get(point.zoneName)
+  if (!format) {
+    const options = { year: "numeric", month: "2-digit", day: "2-digit", timeZone: zoneOf(point) } as const
+    format = new Intl.DateTimeFormat("en-CA", options)
+    dateFormats.set(point.zoneName, format)
+  }
+  return format.format(point.at * 1000)
+}

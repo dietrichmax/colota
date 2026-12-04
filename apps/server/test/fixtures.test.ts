@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { inflateRawSync } from "node:zlib"
 import { frame, readerId } from "../src/keys.ts"
+import { partsOf as webPartsOf } from "../web/src/history/bytes.ts"
+import { decodePoints } from "../web/src/history/points.ts"
 import { start } from "./phone.ts"
 
 const fixture = JSON.parse(readFileSync(new URL("../../../fixtures/server/v1.json", import.meta.url), "utf8"))
@@ -15,49 +17,7 @@ const privateKey = (seed: string) =>
 const publicOf = (seed: string) =>
   Buffer.from(createPublicKey(privateKey(seed)).export({ format: "jwk" }).x!, "base64url").toString("base64")
 
-/** The parts of a signed object's body. The signature is the server's to check. */
-function partsOf(bytes: Buffer) {
-  const read = (from: Buffer) => {
-    const parts: Buffer[] = []
-    for (let at = 0; at < from.length; at += 4 + from.readUInt32BE(at)) {
-      parts.push(from.subarray(at + 4, at + 4 + from.readUInt32BE(at)))
-    }
-    return parts
-  }
-  return read(read(bytes)[0])
-}
-
-/** The points of a block's `encoded` bytes, read as FORMATS.md describes them. */
-function decode(encoded: Buffer, columns: string[]) {
-  let at = 0
-  const varint = () => {
-    let value = 0
-    for (let shift = 0; ; shift += 7) {
-      const byte = encoded[at++]
-      value += (byte & 127) * 2 ** shift
-      if (byte < 128) return value
-    }
-  }
-  const strings = () =>
-    Array.from({ length: varint() }, () => {
-      const length = varint()
-      at += length
-      return encoded.subarray(at - length, at).toString("utf8")
-    })
-  const count = varint()
-  const [zones, notes] = [strings(), strings()]
-  const points = Array.from({ length: count }, () => ({}) as Record<string, number>)
-  for (const column of columns) {
-    let previous = 0
-    for (const point of points) {
-      const zigzag = varint()
-      previous = (previous + (zigzag % 2 ? -(zigzag + 1) / 2 : zigzag / 2)) | 0
-      point[column] = previous
-    }
-  }
-  assert.equal(at, encoded.length)
-  return { zones, notes, points }
-}
+const partsOf = (bytes: Buffer) => webPartsOf(new Uint8Array(bytes)).map((part) => Buffer.from(part))
 
 test("every key, header and point of the test vectors matches its bytes", () => {
   const { keys } = fixture
@@ -89,8 +49,11 @@ test("every key, header and point of the test vectors matches its bytes", () => 
     assert.ok(plaintext.length >= 128 && (plaintext.length & (plaintext.length - 1)) === 0)
     const encoded = inflateRawSync(plaintext.subarray(4, 4 + plaintext.readUInt32BE(0)))
     assert.equal(encoded.toString("base64"), block.encoded)
-    const columns = Object.keys(block.points[0])
-    assert.deepEqual(decode(encoded, columns), { zones: block.zones, notes: block.notes, points: block.points })
+    assert.deepEqual(decodePoints(new Uint8Array(encoded)), {
+      zones: block.zones,
+      notes: block.notes,
+      points: block.points
+    })
   }
 })
 
