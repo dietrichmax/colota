@@ -10,7 +10,7 @@ import {
   TRACK_LINE_STYLE,
   TRACK_CASING_STYLE
 } from "../mapUtils"
-import { haversine as haversineDistance } from "../../../../utils/geo"
+import { haversine as haversineDistance } from "@colota/shared"
 
 // Only the color keys used by mapUtils functions
 const colors = {
