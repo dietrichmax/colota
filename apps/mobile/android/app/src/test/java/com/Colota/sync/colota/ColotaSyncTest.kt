@@ -29,11 +29,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.io.DataInputStream
-import java.net.InetAddress
-import java.net.ServerSocket
-import java.net.Socket
-import java.net.SocketException
 import java.util.Base64
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
@@ -809,58 +804,36 @@ class ColotaSyncTest {
         @Volatile var status = 200
         @Volatile var delayMs = 0L
         @Volatile var result: (block: Boolean, bytes: ByteArray) -> String = { _, _ -> "stored" }
-        private val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
-        val api = ColotaApi("http://127.0.0.1:${socket.localPort}", "device-token")
+        private val server = LocalServer(::answer)
+        val api = server.api
 
-        init {
-            thread(isDaemon = true) {
-                while (!socket.isClosed) {
-                    val client = try { socket.accept() } catch (e: SocketException) { break }
-                    client.use { answer(it) }
-                }
-            }
-        }
-
-        private fun answer(client: Socket) {
-            val input = DataInputStream(client.getInputStream().buffered())
-            fun line() = generateSequence { input.read().takeIf { it >= 0 } }.takeWhile { it != '\n'.code }
-                .map { it.toChar() }.joinToString("").trimEnd('\r')
-            val path = line().split(' ')[1]
-            val headers = generateSequence { line().takeIf { it.isNotEmpty() } }
-                .associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
-            val body = ByteArray(headers.getValue("content-length").toInt()).also { input.readFully(it) }
+        private fun answer(path: String, body: ByteArray): String {
             val json = JSONObject(String(body))
             if (path == "/v1/account") {
                 registered += b64(json.getString("card"))
-                val type = if (registerStatus >= 400) "Content-Type: application/problem+json\r\n" else ""
-                val reply = "HTTP/1.1 $registerStatus Status\r\n${type}Content-Length: 2\r\nConnection: close\r\n\r\n{}"
-                client.getOutputStream().apply { write(reply.toByteArray()); flush() }
-                return
+                return LocalServer.reply(registerStatus, "{}", if (registerStatus >= 400) PROBLEM else "")
             }
             val copies = json.getJSONArray("keyCopies").let { a -> List(a.length()) { b64(a.getString(it)) } }
             val blocks = json.getJSONArray("blocks").let { a -> List(a.length()) { b64(a.getString(it)) } }
             batches += copies to blocks
             bodySizes += body.size + body.count { it == '/'.code.toByte() }
             Thread.sleep(delayMs)
-            val reply = if (status in 400..499 && status != 429) {
-                "HTTP/1.1 $status Status\r\nContent-Type: application/problem+json\r\nContent-Length: 2\r\n" +
-                    "Connection: close\r\n\r\n{}"
-            } else if (status != 200) {
-                "HTTP/1.1 $status Status\r\nRetry-After: 120\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-            } else {
-                fun results(items: List<ByteArray>, block: Boolean) = JSONArray(items.map {
-                    JSONObject().put("hash", ColotaObjects.hash(it)).put("result", result(block, it))
-                })
-                val answer = JSONObject().put("keyCopies", results(copies, false)).put("blocks", results(blocks, true))
-                    .toString().toByteArray()
-                "HTTP/1.1 200 OK\r\nContent-Length: ${answer.size}\r\nConnection: close\r\n\r\n" + String(answer)
-            }
-            client.getOutputStream().apply { write(reply.toByteArray()); flush() }
+            if (status in 400..499 && status != 429) return LocalServer.reply(status, "{}", PROBLEM)
+            if (status != 200) return LocalServer.reply(status, headers = "Retry-After: 120\r\n")
+            fun results(items: List<ByteArray>, block: Boolean) = JSONArray(items.map {
+                JSONObject().put("hash", ColotaObjects.hash(it)).put("result", result(block, it))
+            })
+            val answer = JSONObject().put("keyCopies", results(copies, false)).put("blocks", results(blocks, true))
+            return LocalServer.reply(200, answer.toString())
         }
 
-        override fun close() = socket.close()
+        override fun close() = server.close()
 
         private fun b64(text: String) = Base64.getDecoder().decode(text)
+
+        companion object {
+            const val PROBLEM = "Content-Type: application/problem+json\r\n"
+        }
     }
 
     /** The block's header as the server reads it, without its key. */
