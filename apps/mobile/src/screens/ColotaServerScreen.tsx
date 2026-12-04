@@ -11,6 +11,8 @@ import { useTracking } from "../contexts/TrackingProvider"
 import { Button, Card, Container } from "../components"
 import { PairingForm } from "../components/features/colotaServer/PairingForm"
 import { RecoveryWordsView } from "../components/features/colotaServer/RecoveryWordsView"
+import { RestoreForm } from "../components/features/colotaServer/RestoreForm"
+import { accountError } from "../components/features/colotaServer/accountErrors"
 import { ServerAddress } from "../components/features/colotaServer/ServerAddress"
 import { SyncNowButton } from "../components/features/colotaServer/SyncNowButton"
 import { fontSizes, fonts } from "../styles/typography"
@@ -22,19 +24,7 @@ import { setupEndpointHost } from "../utils/setupConfig"
 import { space } from "../constants"
 import type { RootScreenProps } from "../types/navigation"
 import { useTranslation } from "../i18n/useTranslation"
-import type { TranslationKey } from "../i18n/options"
 import { t as translate } from "../i18n/t"
-
-/** What a failed account read or unlock tells the user, or null when they cancelled the unlock themselves. */
-function accountError(code: string | undefined): TranslationKey | null {
-  if (code === "E_CANCELLED") return null
-  if (code === "E_NO_LOCK") return "colotaServer.err.noLock"
-  if (code === "E_NO_WORDS") return "colotaServer.err.noWords"
-  if (code === "E_REFUSED") return "colotaServer.err.removed"
-  if (code === "E_RATE_LIMITED") return "colotaServer.err.busy"
-  if (code === "E_RETRY") return "colotaServer.err.offline"
-  return "colotaServer.err.account"
-}
 
 export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) {
   const { colors } = useTheme()
@@ -42,7 +32,8 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
   const { restartTracking } = useTracking()
   // undefined until the first read lands, so the screen never offers pairing to a paired phone.
   const [server, setServer] = useState<string | null | undefined>(undefined)
-  const [account, setAccount] = useState(false)
+  // "other" while the account records on another phone, so this one takes it over instead of creating it.
+  const [account, setAccount] = useState<"none" | "other" | "own">("none")
   const [busy, setBusy] = useState(false)
   // A second tap before the re-render would otherwise clear `busy` while the first prompt is open.
   const busyRef = useRef(false)
@@ -57,7 +48,14 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
             return false
           })
         : false
-      setAccount(hasAccount)
+      const hasKeys =
+        paired && !hasAccount
+          ? await ColotaServerService.accountHasKeys().catch((err) => {
+              logger.error("[ColotaServer] Failed to read the account's keys:", err?.code)
+              return false
+            })
+          : false
+      setAccount(hasAccount ? "own" : hasKeys ? "other" : "none")
       setServer(paired)
     } catch (err) {
       logger.error("[ColotaServer] Failed to read the pairing:", err)
@@ -95,20 +93,24 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
     if (!startBusy()) return
     try {
       if (await ColotaServerService.accountHasKeys()) {
-        showAlert(translate("colotaServer.taken.title"), translate("colotaServer.taken.message"))
+        setAccount("other")
         return
       }
       const words = await ColotaServerService.createAccount(translate("colotaServer.unlock"))
       setRecovery({ words, mustCheck: true })
-      setAccount(true)
-      // The service starts the upload loop only on a full start, so a running one is restarted.
-      await restartTracking().catch((err) => logger.error("[ColotaServer] Restart failed:", err))
-      await NativeLocationService.manualFlush().catch((err) => logger.error("[ColotaServer] First sync failed:", err))
+      await startSync()
     } catch (err) {
       failAccount("Creating the account", err)
     } finally {
       endBusy()
     }
+  }
+
+  const startSync = async () => {
+    setAccount("own")
+    // The service starts the upload loop only on a full start, so a running one is restarted.
+    await restartTracking().catch((err) => logger.error("[ColotaServer] Restart failed:", err))
+    await NativeLocationService.manualFlush().catch((err) => logger.error("[ColotaServer] First sync failed:", err))
   }
 
   const handleShowWords = async () => {
@@ -144,7 +146,7 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
       <ScrollView contentContainerStyle={styles.content}>
         {recovery ? (
           <RecoveryWordsView words={recovery.words} mustCheck={recovery.mustCheck} onDone={() => setRecovery(null)} />
-        ) : server && account ? (
+        ) : server && account === "own" ? (
           <>
             {pairedCard}
             <SyncNowButton />
@@ -155,6 +157,11 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
               loading={busy}
               testID="show-words-btn"
             />
+          </>
+        ) : server && account === "other" ? (
+          <>
+            {pairedCard}
+            <RestoreForm onRestored={startSync} onNoPhone={() => setAccount("none")} />
           </>
         ) : server ? (
           <>
