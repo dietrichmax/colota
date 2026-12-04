@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { extname, join, relative, sep } from "node:path"
 import { brotliCompressSync, gzipSync } from "node:zlib"
 
@@ -26,11 +26,11 @@ export type WebFiles = Map<string, WebFile>
 export function loadWeb(dir: string): WebFiles | undefined {
   if (!existsSync(join(dir, "index.html"))) return undefined
   const files: WebFiles = new Map()
-  for (const name of readdirSync(dir, { recursive: true, encoding: "utf8" })) {
-    const path = join(dir, name)
-    if (!statSync(path).isFile()) continue
-    const kind = TYPES[extname(name)]
-    if (!kind) throw new Error(`The web UI has a file of an unknown type: ${name}`)
+  for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue
+    const path = join(entry.parentPath, entry.name)
+    const kind = TYPES[extname(entry.name)]
+    if (!kind) throw new Error(`The web UI has a file of an unknown type: ${relative(dir, path)}`)
     const raw = readFileSync(path)
     const url = "/" + relative(dir, path).split(sep).join("/")
     files.set(url === "/index.html" ? "/" : url, {
