@@ -10,9 +10,11 @@ import { accountRoutes } from "./routes/accounts.ts"
 import { deviceRoutes } from "./routes/devices.ts"
 import { inviteRoutes } from "./routes/invites.ts"
 import { phoneRoutes } from "./routes/phone.ts"
+import { webRoutes } from "./routes/web.ts"
 import { readSettings, type Settings } from "./settings.ts"
+import type { WebFiles } from "./web/files.ts"
 
-export function buildApp(pool: Pool, settings: Settings = {}) {
+export function buildApp(pool: Pool, settings: Settings = {}, web?: WebFiles) {
   const { trustProxy, setupToken, userLimit } = readSettings(settings)
 
   // Fastify's request log would write URLs and client addresses.
@@ -24,6 +26,7 @@ export function buildApp(pool: Pool, settings: Settings = {}) {
   inviteRoutes(app, pool)
   deviceRoutes(app, pool)
   phoneRoutes(app, pool, userLimit)
+  if (web) webRoutes(app, web)
 
   return app
 }

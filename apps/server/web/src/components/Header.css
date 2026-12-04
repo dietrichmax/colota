@@ -1,0 +1,11 @@
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  height: var(--size-row);
+}
+
+.header-title {
+  font-size: var(--fs-card-title);
+  font-weight: 600;
+}

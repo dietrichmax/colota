@@ -1,0 +1,31 @@
+/**
+ * Copyright (C) 2026 Max Dietrich
+ * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
+ */
+
+import { useState } from "react"
+import { logOut, type Me } from "../api.ts"
+import { Button } from "../components/Button.tsx"
+import { Card } from "../components/Card.tsx"
+import { ErrorMessage } from "../components/ErrorMessage.tsx"
+
+export function HomePage({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
+  const [failed, setFailed] = useState(false)
+
+  function signOut() {
+    logOut().then(onSignedOut, () => setFailed(true))
+  }
+
+  return (
+    <>
+      <h1>Hello, {me.name}</h1>
+      <Card>
+        <p>Signed in as {me.email}.</p>
+        {failed && <ErrorMessage>Signing out didn't work. Try again.</ErrorMessage>}
+        <Button variant="outlined" onClick={signOut}>
+          Sign out
+        </Button>
+      </Card>
+    </>
+  )
+}

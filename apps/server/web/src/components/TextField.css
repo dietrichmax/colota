@@ -1,0 +1,22 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.field-label {
+  font-size: var(--fs-description);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.field-input {
+  height: var(--size-touch);
+  padding: 0 var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-card);
+  font: inherit;
+  font-size: var(--fs-input);
+  color: var(--color-text);
+}

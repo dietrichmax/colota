@@ -10,5 +10,6 @@ LABEL org.opencontainers.image.source="https://github.com/dietrichmax/colota"
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=builder /app/dist/server.cjs ./
+COPY --from=builder /app/dist/web ./web
 EXPOSE 3000
 CMD ["server.cjs"]
