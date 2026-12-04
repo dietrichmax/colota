@@ -3,12 +3,17 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
+import type { Ref } from "react"
 import "./PageHeading.css"
 
-export function PageHeading({ title, subtitle }: { title: string; subtitle?: string }) {
+type Props = { title: string; subtitle?: string; ref?: Ref<HTMLHeadingElement> }
+
+export function PageHeading({ title, subtitle, ref }: Props) {
   return (
     <div>
-      <h1>{title}</h1>
+      <h1 ref={ref} tabIndex={ref ? -1 : undefined}>
+        {title}
+      </h1>
       {subtitle && <p className="subtitle">{subtitle}</p>}
     </div>
   )

@@ -5,6 +5,7 @@ import { test, type TestContext } from "node:test"
 import { setTimeout as sleep } from "node:timers/promises"
 import { buildApp } from "../src/app.ts"
 import { migrate } from "../src/db/database.ts"
+import { VERSION } from "../src/version.ts"
 import {
   countAccountAttempt,
   countBrowserAttempt,
@@ -665,6 +666,16 @@ test("an empty setup token counts as not set, and one that is too long stops the
 
   assert.equal((await post("/api/setup", anna)).statusCode, 204)
   assert.throws(() => buildApp(pool, { COLOTA_SETUP_TOKEN: "x".repeat(257) }), /at most 256 characters/)
+})
+
+test("the setup status tells a first visit to set up and whether it needs the token, and counts no attempt", async (t) => {
+  const { app, post } = await start(t, { COLOTA_SETUP_TOKEN: "only-the-owner-knows" })
+  const status = async () => (await app.inject({ url: "/api/setup", remoteAddress: "192.0.2.1" })).json()
+
+  for (let i = 0; i < 40; i++) assert.deepEqual(await status(), { needed: true, needsToken: true, version: VERSION })
+  assert.equal((await post("/api/setup", { ...anna, token: "only-the-owner-knows" })).statusCode, 204)
+
+  assert.deepEqual(await status(), { needed: false, needsToken: false })
 })
 
 test("a queue runs some tasks, lets some wait in order and refuses the rest, also after a task fails", async () => {

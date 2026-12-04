@@ -1,5 +1,6 @@
 {
   "name": "colota-server",
+  "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "node --env-file-if-exists=.env --watch src/server.ts",

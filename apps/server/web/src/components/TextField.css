@@ -21,3 +21,9 @@
   font-size: var(--fs-input);
   color: var(--color-text);
 }
+
+.field-hint {
+  font-size: var(--fs-description);
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+}

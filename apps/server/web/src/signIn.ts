@@ -5,17 +5,24 @@
 
 import { logIn, type LoginResult } from "./api.ts"
 
-/** Signs in with the key derived from the password; the password itself never leaves the page. */
-export async function signIn(
+type Derive = (email: string, password: string) => Promise<string>
+
+/** Sends the key derived from the password; the password itself never leaves the page. */
+export async function withLoginKey<T>(
   email: string,
   password: string,
-  deriveLoginKey: (email: string, password: string) => Promise<string>
-): Promise<LoginResult> {
+  deriveLoginKey: Derive,
+  send: (key: string) => Promise<T>
+): Promise<T | { kind: "failed" }> {
   let key: string
   try {
     key = await deriveLoginKey(email, password)
   } catch {
     return { kind: "failed" }
   }
-  return logIn(email, key)
+  return send(key)
+}
+
+export function signIn(email: string, password: string, deriveLoginKey: Derive): Promise<LoginResult> {
+  return withLoginKey(email, password, deriveLoginKey, (key) => logIn(email, key))
 }

@@ -5,6 +5,7 @@ import { format } from "node:util"
 import type { Pool } from "pg"
 import { buildApp } from "../src/app.ts"
 import { inHousehold, inScope, migrate } from "../src/db/database.ts"
+import { VERSION } from "../src/version.ts"
 import { createDatabase } from "./database.ts"
 import { loginKey } from "./loginKey.ts"
 
@@ -55,6 +56,12 @@ test("GET /health tells a container check that the server is up without a login"
 
   assert.equal(res.statusCode, 200)
   assert.deepEqual(res.json(), { status: "ok" })
+})
+
+test("without a setup token the setup status says anyone who opens the server may set it up", async (t) => {
+  const { app } = await start(t)
+
+  assert.deepEqual((await app.inject("/api/setup")).json(), { needed: true, needsToken: false, version: VERSION })
 })
 
 test("only the first visitor becomes admin, even if several try at once", async (t) => {

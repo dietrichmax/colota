@@ -12,17 +12,14 @@ import { PageHeading } from "../components/PageHeading.tsx"
 import { TextField } from "../components/TextField.tsx"
 import { loginKey } from "../password/index.ts"
 import { signIn } from "../signIn.ts"
+import { tooManyAttempts } from "../tooManyAttempts.ts"
 
 function messageFor(result: Exclude<LoginResult, { kind: "ok" }>): string {
   switch (result.kind) {
     case "wrong":
       return "Wrong email or password."
-    case "limited": {
-      const minutes = Math.ceil(result.retryAfterSeconds / 60)
-      return minutes <= 1
-        ? "Too many attempts. Try again in a minute."
-        : `Too many attempts. Try again in ${minutes} minutes.`
-    }
+    case "limited":
+      return tooManyAttempts(result.retryAfterSeconds)
     case "failed":
       return "Signing in didn't work. Try again."
   }
