@@ -14,6 +14,7 @@ import { takeInviteToken } from "./inviteLink.ts"
 import { AcceptInvitePage } from "./pages/AcceptInvitePage.tsx"
 import { DayPage } from "./pages/DayPage.tsx"
 import { LoginPage } from "./pages/LoginPage.tsx"
+import { SettingsPage } from "./pages/SettingsPage.tsx"
 import { SetupPage } from "./pages/SetupPage.tsx"
 import { UnlockPage } from "./pages/UnlockPage.tsx"
 import { UsersPage } from "./pages/UsersPage.tsx"
@@ -101,7 +102,10 @@ export function App() {
           <main className="content">
             {signOutFailed && <ErrorMessage>Signing out didn't work. Try again.</ErrorMessage>}
             {page === "users" && <UsersPage />}
-            {page === "history" && !recoveryKey && <UnlockPage email={me.email} onUnlocked={setRecoveryKey} />}
+            {page === "settings" && <SettingsPage me={me} />}
+            {page === "history" && !recoveryKey && (
+              <UnlockPage email={me.email} onUnlocked={setRecoveryKey} onAddPhone={() => open("settings")} />
+            )}
             {page === "history" && recoveryKey && <DayPage recoveryKey={recoveryKey} />}
           </main>
         </div>

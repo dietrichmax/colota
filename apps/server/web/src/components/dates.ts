@@ -25,3 +25,6 @@ export const shortDate = (date: string) =>
 
 export const longDate = (date: string) =>
   noon(date).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })
+
+export const dayOf = (at: string) =>
+  new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })

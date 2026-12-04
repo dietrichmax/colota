@@ -14,12 +14,13 @@ import { Note } from "../components/Note.tsx"
 import { PageHeading } from "../components/PageHeading.tsx"
 import { Steps } from "../components/Steps.tsx"
 import { TextField } from "../components/TextField.tsx"
+import { SetupPhoneStep } from "./SetupPhoneStep.tsx"
 import { loginKey } from "../password/index.ts"
 import { isShortPassword, SHORT_PASSWORD_MESSAGE } from "../password/rules.ts"
 import { withLoginKey } from "../signIn.ts"
 import { tooManyAttempts } from "../tooManyAttempts.ts"
 
-const STEPS = ["Welcome", "Account"]
+const STEPS = ["Welcome", "Account", "Phone"]
 
 function messageFor(result: Exclude<SetupResult, { kind: "ok" | "wrongToken" }>): string {
   switch (result.kind) {
@@ -39,9 +40,11 @@ export function SetupPage({ needsToken, version, onDone }: Props) {
   const [token, setToken] = useState("")
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const [email, setEmail] = useState("")
+  const key = useRef<string | null>(null)
   const headings = [useRef<HTMLHeadingElement>(null), useRef<HTMLHeadingElement>(null)]
 
-  useEffect(() => headings[step].current?.focus(), [step])
+  useEffect(() => headings[step]?.current?.focus(), [step])
 
   function welcomeDone(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -58,16 +61,30 @@ export function SetupPage({ needsToken, version, onDone }: Props) {
     }
     setBusy(true)
     setMessage(null)
-    const result = await withLoginKey(email, password, loginKey, (key) => setUp({ name, email, loginKey: key, token }))
+    const result = await withLoginKey(email, password, loginKey, (sent) => {
+      key.current = sent
+      return setUp({ name, email, loginKey: sent, token })
+    })
     setBusy(false)
-    if (result.kind === "ok") onDone()
-    else if (result.kind === "wrongToken") {
+    if (result.kind === "ok") {
+      setEmail(email)
+      setStep(2)
+    } else if (result.kind === "wrongToken") {
       setMessage("Wrong setup token.")
       setStep(0)
     } else setMessage(messageFor(result))
   }
 
   const secure = window.isSecureContext
+
+  if (step === 2) {
+    const takeKey = () => {
+      const taken = key.current
+      key.current = null
+      return taken
+    }
+    return <SetupPhoneStep email={email} takeKey={takeKey} steps={STEPS} onDone={onDone} />
+  }
 
   return (
     <>

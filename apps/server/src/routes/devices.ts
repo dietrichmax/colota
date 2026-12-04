@@ -6,7 +6,7 @@
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
 import { checkPassword } from "../accounts.ts"
-import { createPairing, listDevices, pair, removeDevice } from "../devices.ts"
+import { cancelPairing, createPairing, listDevices, pair, removeDevice } from "../devices.ts"
 import { failure } from "../errors.ts"
 import { countNetworkAttempt } from "../limits.ts"
 import { withLoginLimits } from "../http/loginLimits.ts"
@@ -34,6 +34,11 @@ export function deviceRoutes(app: FastifyInstance, pool: Pool) {
       return reply.code(201).send(await createPairing(pool, user))
     }
   )
+
+  app.delete("/api/pairings", async ({ user }, reply) => {
+    await cancelPairing(pool, user)
+    return reply.code(204).send()
+  })
 
   app.get("/api/devices", async ({ user }) => listDevices(pool, user))
 

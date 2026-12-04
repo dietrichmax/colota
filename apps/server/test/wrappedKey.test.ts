@@ -27,10 +27,14 @@ async function wrapping(t: TestContext) {
 }
 
 test("the recording phone stores the wrapped key, and the browser gets it back with the password", async (t) => {
-  const { store, unlock, phone } = await wrapping(t)
+  const { app, session, store, unlock, phone } = await wrapping(t)
+  const unlockable = async () =>
+    (await app.inject({ url: "/api/account", cookies: { "__Host-session": session } })).json().unlockable
   assert.equal((await unlock(anna.password)).statusCode, 404)
+  assert.equal(await unlockable(), false)
 
   assert.equal((await store({ password: anna.password, wrappedKey: WRAPPED })).statusCode, 204)
+  assert.equal(await unlockable(), true)
 
   const unlocked = await unlock(anna.password)
   assert.equal(unlocked.statusCode, 200)

@@ -122,7 +122,7 @@ test("a signed-in browser reads the cards and days with the recovery copies, the
   const account = await browse(server, "/api/account")
   const days = await browse(server, `/api/days?from=${TODAY - 1}&to=${TODAY}&blocks=true`)
 
-  assert.deepEqual(account.json(), (await get(server, "/v1/account")).json())
+  assert.deepEqual(account.json(), { ...(await get(server, "/v1/account")).json(), unlockable: false })
   const [day] = days.json().days
   assert.deepEqual(day.keyCopies, [recovery.toString("base64")])
   assert.deepEqual(

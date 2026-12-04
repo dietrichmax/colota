@@ -86,7 +86,7 @@ code {
   white-space: nowrap;
 }
 
-.invite-link {
+.link-text {
   overflow-wrap: anywhere;
   font-size: var(--fs-body);
 }

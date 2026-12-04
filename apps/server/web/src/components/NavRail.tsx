@@ -4,11 +4,11 @@
  */
 
 import type { ReactNode } from "react"
-import { HistoryIcon, LockIcon, SignOutIcon, UsersIcon } from "./icons.tsx"
+import { HistoryIcon, LockIcon, SettingsIcon, SignOutIcon, UsersIcon } from "./icons.tsx"
 import { Logo } from "./Logo.tsx"
 import "./NavRail.css"
 
-export type Page = "history" | "users"
+export type Page = "history" | "users" | "settings"
 
 type Props = {
   page: Page
@@ -39,6 +39,7 @@ export function NavRail({ page, admin, onOpen, onLock, onSignOut }: Props) {
       </span>
       <Item icon={<HistoryIcon />} label="History" current={page === "history"} onClick={() => onOpen("history")} />
       {admin && <Item icon={<UsersIcon />} label="Users" current={page === "users"} onClick={() => onOpen("users")} />}
+      <Item icon={<SettingsIcon />} label="Settings" current={page === "settings"} onClick={() => onOpen("settings")} />
       <span className="rail-gap" />
       {onLock && <Item icon={<LockIcon />} label="Lock" onClick={onLock} />}
       <Item icon={<SignOutIcon />} label="Sign out" onClick={onSignOut} />

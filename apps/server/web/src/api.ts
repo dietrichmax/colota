@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-export type Me = { name: string; email: string; role: "admin" | "user" }
+export type Me = { name: string; email: string; role: "admin" | "user"; version: string }
 
 export type LoginResult =
   { kind: "ok" } | { kind: "wrong" } | { kind: "limited"; retryAfterSeconds: number } | { kind: "failed" }
@@ -25,10 +25,10 @@ export type SetupResult =
   | { kind: "limited"; retryAfterSeconds: number }
   | { kind: "failed" }
 
-async function postJson(url: string, body: object): Promise<Response | null> {
+async function sendJson(url: string, body: object, method = "POST"): Promise<Response | null> {
   try {
     return await fetch(url, {
-      method: "POST",
+      method,
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body)
     })
@@ -44,7 +44,7 @@ const limited = (res: Response) => ({
 
 /** Takes the login key, never the password itself. */
 export async function logIn(email: string, loginKey: string): Promise<LoginResult> {
-  const res = await postJson("/api/login", { email, password: loginKey })
+  const res = await sendJson("/api/login", { email, password: loginKey })
   if (!res) return { kind: "failed" }
   if (res.ok) return { kind: "ok" }
   if (res.status === 401) return { kind: "wrong" }
@@ -66,7 +66,7 @@ export async function setUp(account: {
   token?: string
 }): Promise<SetupResult> {
   const { name, email, loginKey, token } = account
-  const res = await postJson("/api/setup", { name, email, password: loginKey, ...(token && { token }) })
+  const res = await sendJson("/api/setup", { name, email, password: loginKey, ...(token && { token }) })
   if (!res) return { kind: "failed" }
   if (res.ok) return { kind: "ok" }
   if (res.status === 403) return { kind: "wrongToken" }
@@ -111,7 +111,7 @@ export async function acceptInvite(account: {
   loginKey: string
 }): Promise<AcceptResult> {
   const { token, name, email, loginKey } = account
-  const res = await postJson("/api/invites/accept", { token, name, email, password: loginKey })
+  const res = await sendJson("/api/invites/accept", { token, name, email, password: loginKey })
   if (!res) return { kind: "failed" }
   if (res.ok) return { kind: "ok" }
   if (res.status === 404) return { kind: "gone" }
@@ -129,7 +129,7 @@ export type WrappedKeyResult =
 
 /** The recovery key wrapped with the password. Takes the login key, never the password itself. */
 export async function fetchWrappedKey(loginKey: string): Promise<WrappedKeyResult> {
-  const res = await postJson("/api/account/wrapped-key", { password: loginKey })
+  const res = await sendJson("/api/account/wrapped-key", { password: loginKey })
   if (!res) return { kind: "failed" }
   if (res.ok) return { kind: "ok", ...(await res.json()) }
   if (res.status === 403) return { kind: "wrong" }
@@ -138,7 +138,13 @@ export async function fetchWrappedKey(loginKey: string): Promise<WrappedKeyResul
   return { kind: "failed" }
 }
 
-export type Account = { account: string; cards: string[]; firstDay: number | null; lastDay: number | null }
+export type Account = {
+  account: string
+  cards: string[]
+  firstDay: number | null
+  lastDay: number | null
+  unlockable: boolean
+}
 
 /** Null while the account has no keys, before the phone set it up. */
 export async function readAccount(): Promise<Account | null> {
@@ -167,4 +173,51 @@ export async function logOut(): Promise<void> {
   const res = await fetch("/api/logout", { method: "POST" })
   // 401: the session had already ended.
   if (!res.ok && res.status !== 401) throw new Error(`/api/logout answered ${res.status}`)
+}
+
+export type Device = { id: string; name: string; createdAt: string; lastUsedAt: string | null; recording: boolean }
+
+export type PasswordRefusal = { kind: "wrong" } | { kind: "limited"; retryAfterSeconds: number } | { kind: "failed" }
+
+const refusalOf = (res: Response | null): PasswordRefusal =>
+  res?.status === 403 ? { kind: "wrong" } : res?.status === 429 ? limited(res) : { kind: "failed" }
+
+export async function listDevices(): Promise<Device[]> {
+  const res = await fetch("/api/devices")
+  if (!res.ok) throw new Error(`/api/devices answered ${res.status}`)
+  return res.json()
+}
+
+/**
+ * A code a phone trades for its own token within 10 minutes, and when it ends by this browser's clock, which may be off
+ * from the server's. Takes the login key, never the password itself.
+ */
+export async function createPairing(
+  loginKey: string
+): Promise<{ kind: "ok"; code: string; until: number } | PasswordRefusal> {
+  const res = await sendJson("/api/pairings", { password: loginKey })
+  if (!res?.ok) return refusalOf(res)
+  try {
+    const { code, expiresAt }: { code: string; expiresAt: string } = await res.json()
+    const served = Date.parse(res.headers.get("date") ?? "")
+    return {
+      kind: "ok",
+      code,
+      until: Date.now() + Date.parse(expiresAt) - (Number.isNaN(served) ? Date.now() : served)
+    }
+  } catch {
+    return { kind: "failed" }
+  }
+}
+
+/** Ends the open pairing code, so one left on screen pairs nothing. Best effort: it ends by itself after 10 minutes. */
+export async function cancelPairing(): Promise<void> {
+  await fetch("/api/pairings", { method: "DELETE" }).catch(() => {})
+}
+
+/** Ends the device's access at once; its history stays. Takes the login key, never the password itself. */
+export async function removeDevice(id: string, loginKey: string): Promise<{ kind: "ok" } | PasswordRefusal> {
+  const res = await sendJson(`/api/devices/${encodeURIComponent(id)}`, { password: loginKey }, "DELETE")
+  // 404: removed meanwhile, from another tab or by a phone switch.
+  return res?.ok || res?.status === 404 ? { kind: "ok" } : refusalOf(res)
 }

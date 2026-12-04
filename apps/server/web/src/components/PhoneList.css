@@ -1,0 +1,24 @@
+.phone-row {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.phone-row-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.phone-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-weight: 500;
+}
+
+.phone-text span + span {
+  font-size: var(--fs-caption);
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}

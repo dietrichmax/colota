@@ -28,6 +28,12 @@ export function createPairing(pool: Pool, user: User): Promise<{ code: string; e
   })
 }
 
+export async function cancelPairing(pool: Pool, user: User): Promise<void> {
+  await inHousehold(pool, user.householdId, (client) =>
+    client.query("delete from pairings where user_id = $1", [user.id])
+  )
+}
+
 /** Trades a pairing code for a device token. Undefined if the code is wrong, used or has expired. */
 export function pair(pool: Pool, code: string, name: string): Promise<{ id: string; token: string } | undefined> {
   const hash = hashToken(code)
@@ -74,14 +80,19 @@ export function findDevice(pool: Pool, token: string): Promise<Device | undefine
   })
 }
 
+/** `recording` marks the phone on the current card: removing it stops recording until a phone switch. */
 export async function listDevices(
   pool: Pool,
   user: User
-): Promise<{ id: string; name: string; createdAt: Date; lastUsedAt: Date | null }[]> {
+): Promise<{ id: string; name: string; createdAt: Date; lastUsedAt: Date | null; recording: boolean }[]> {
   const { rows } = await inHousehold(pool, user.householdId, (client) =>
     client.query(
-      `select id, name, created_at as "createdAt", last_used_at as "lastUsedAt"
-       from devices where user_id = $1 order by created_at`,
+      `select d.id, d.name, d.created_at as "createdAt", d.last_used_at as "lastUsedAt",
+         exists (
+           select 1 from account_keys a join cards c on c.user_id = a.user_id and c.generation = a.generation
+           where a.user_id = d.user_id and c.device_identity = d.identity
+         ) as recording
+       from devices d where d.user_id = $1 order by d.created_at`,
       [user.id]
     )
   )
