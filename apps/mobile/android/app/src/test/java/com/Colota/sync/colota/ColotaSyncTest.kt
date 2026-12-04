@@ -807,18 +807,19 @@ class ColotaSyncTest {
         private val server = LocalServer(::answer)
         val api = server.api
 
-        private fun answer(path: String, body: ByteArray): String {
+        private fun answer(request: LocalServer.Request): String {
+            val body = request.body
             val json = JSONObject(String(body))
-            if (path == "/v1/account") {
+            if (request.target == "/v1/account") {
                 registered += b64(json.getString("card"))
-                return LocalServer.reply(registerStatus, "{}", if (registerStatus >= 400) PROBLEM else "")
+                return LocalServer.reply(registerStatus, "{}", if (registerStatus >= 400) LocalServer.PROBLEM else "")
             }
             val copies = json.getJSONArray("keyCopies").let { a -> List(a.length()) { b64(a.getString(it)) } }
             val blocks = json.getJSONArray("blocks").let { a -> List(a.length()) { b64(a.getString(it)) } }
             batches += copies to blocks
             bodySizes += body.size + body.count { it == '/'.code.toByte() }
             Thread.sleep(delayMs)
-            if (status in 400..499 && status != 429) return LocalServer.reply(status, "{}", PROBLEM)
+            if (status in 400..499 && status != 429) return LocalServer.reply(status, "{}", LocalServer.PROBLEM)
             if (status != 200) return LocalServer.reply(status, headers = "Retry-After: 120\r\n")
             fun results(items: List<ByteArray>, block: Boolean) = JSONArray(items.map {
                 JSONObject().put("hash", ColotaObjects.hash(it)).put("result", result(block, it))
@@ -830,10 +831,6 @@ class ColotaSyncTest {
         override fun close() = server.close()
 
         private fun b64(text: String) = Base64.getDecoder().decode(text)
-
-        companion object {
-            const val PROBLEM = "Content-Type: application/problem+json\r\n"
-        }
     }
 
     /** The block's header as the server reads it, without its key. */

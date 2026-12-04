@@ -32,8 +32,8 @@ internal class RuleServer(private val card: Card, private val kemSeed: ByteArray
     /** The upload, counted from 1 after [restore], that is stored but answered 503, as when its answer is lost. */
     @Volatile var loseAnswerOf = 0
 
-    private val server = LocalServer { path, body ->
-        if (path == "/v1/account") LocalServer.reply(201, "{}") else upload(JSONObject(String(body)))
+    private val server = LocalServer {
+        if (it.target == "/v1/account") LocalServer.reply(201, "{}") else upload(JSONObject(String(it.body)))
     }
     val api = server.api
 
