@@ -46,6 +46,16 @@ The password never leaves the device it is typed on. The browser turns it into 3
 
 The login key is 32 bytes of HKDF-SHA256 with those 32 bytes as input key material, an empty salt and the info `colota/login/v1`. It goes as base64 wherever a route asks for the password, and the server hashes it like a password. The server refuses anything but base64 of 32 bytes there, so a typed password never gets stored. Because the email is the salt, changing an account's email needs the password again.
 
+## Wrapped Recovery Key
+
+The password opens the `recovery` seed, so a browser can read the history without the words. It never opens `root`, so setting up a new phone after losing the old one still takes the words.
+
+The unlock key is 32 bytes of HKDF-SHA256 with the same 32 Argon2id bytes as the login key, an empty salt and the info `colota/unlock/v1`. It never leaves the device, and the login key doesn't lead to it.
+
+The wrapped key is 60 bytes: a random 12-byte IV, the 32-byte `recovery` seed encrypted with AES-256-GCM under the unlock key and the 16-byte tag. The additional data is `frame(["colota/wrapped-key/v1", account])` with the account's 16 raw bytes, so a wrapped key doesn't open for another account. A reader drops the seed when the tag doesn't match, which means a wrong password or a wrapped key made with an older password or email, and when the seed's X-Wing public key isn't the card's `recovery`.
+
+A wrapped key opens only with the password and email it was made with, so changing either needs a new one. Anyone who holds it, a database backup included, can guess passwords offline at one Argon2id run per guess. New Argon2id parameters come with new `login`, `unlock` and `wrapped-key` labels.
+
 ## Card
 
 Label `colota/phone/v1`, signed by `root`, one part:

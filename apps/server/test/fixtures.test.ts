@@ -1,9 +1,9 @@
 import assert from "node:assert/strict"
-import { createDecipheriv, createHash, createPrivateKey, createPublicKey } from "node:crypto"
+import { argon2Sync, createDecipheriv, createHash, createPrivateKey, createPublicKey, hkdfSync } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { inflateRawSync } from "node:zlib"
-import { readerId } from "../src/keys.ts"
+import { frame, readerId } from "../src/keys.ts"
 import { start } from "./phone.ts"
 
 const fixture = JSON.parse(readFileSync(new URL("../../../fixtures/server/v1.json", import.meta.url), "utf8"))
@@ -92,6 +92,35 @@ test("every key, header and point of the test vectors matches its bytes", () => 
     const columns = Object.keys(block.points[0])
     assert.deepEqual(decode(encoded, columns), { zones: block.zones, notes: block.notes, points: block.points })
   }
+})
+
+test("the password and email give the unlock key of the test vectors", () => {
+  const { email, password, unlockKey } = fixture.password
+  const argon = argon2Sync("argon2id", {
+    message: Buffer.from(password.normalize("NFC")),
+    nonce: createHash("sha256").update(`colota/password/v1:${email.toLowerCase()}`).digest(),
+    memory: 65536,
+    passes: 3,
+    parallelism: 4,
+    tagLength: 32
+  })
+  assert.equal(
+    Buffer.from(hkdfSync("sha256", argon, Buffer.alloc(0), "colota/unlock/v1", 32)).toString("base64"),
+    unlockKey
+  )
+})
+
+test("the unlock key opens the wrapped recovery key of its own account only", () => {
+  const wrapped = base64(fixture.password.wrappedKey)
+  assert.equal(wrapped.length, 60)
+  const open = (account: Buffer) => {
+    const decipher = createDecipheriv("aes-256-gcm", base64(fixture.password.unlockKey), wrapped.subarray(0, 12))
+      .setAAD(frame([Buffer.from("colota/wrapped-key/v1"), account]))
+      .setAuthTag(wrapped.subarray(-16))
+    return Buffer.concat([decipher.update(wrapped.subarray(12, -16)), decipher.final()]).toString("base64")
+  }
+  assert.equal(open(base64(fixture.cards[0].header.account)), fixture.keys.recovery.seed)
+  assert.throws(() => open(Buffer.alloc(16)))
 })
 
 test("the server takes every object of the test vectors", async (t) => {
