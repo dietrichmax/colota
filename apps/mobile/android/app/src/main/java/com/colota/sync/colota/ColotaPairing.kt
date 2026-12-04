@@ -26,7 +26,7 @@ class ColotaPairing(
 
     companion object {
         // Two accounts created at once would leave the words of one beside the card of the other.
-        private val CREATING = Any()
+        internal val CREATING = Any()
     }
 
     private val random = SecureRandom()

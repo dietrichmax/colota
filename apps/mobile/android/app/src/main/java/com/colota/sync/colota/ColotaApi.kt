@@ -111,6 +111,9 @@ class ColotaApi(
         DeviceInfo(json.getString("id"), json.getString("name"), account)
     }
 
+    /** Removes this phone's device, so its token stops working. */
+    suspend fun unpair(): Answer<Unit> = call("/v1/device", null, 204, method = "DELETE") { }
+
     /** Registering again with the same card is answered like the first time. */
     suspend fun register(card: ByteArray): Answer<Unit> =
         call("/v1/account", JSONObject().put("card", base64(card)), 200, 201) { }
@@ -152,9 +155,15 @@ class ColotaApi(
         return call("/v1/account/switch", body, 200, 201) { }
     }
 
-    private suspend fun <T> call(path: String, body: JSONObject?, vararg success: Int, read: (JSONObject) -> T): Answer<T> =
+    private suspend fun <T> call(
+        path: String,
+        body: JSONObject?,
+        vararg success: Int,
+        method: String = if (body == null) "GET" else "POST",
+        read: (JSONObject) -> T
+    ): Answer<T> =
         withContext(Dispatchers.IO) {
-            val route = "${if (body == null) "GET" else "POST"} ${path.substringBefore('?')}"
+            val route = "$method ${path.substringBefore('?')}"
             val url = baseUrl.trimEnd('/') + path
             if (!UrlSafety.isValidProtocol(url)) {
                 AppLogger.w(TAG, "$route: not sent, a server outside a private network needs HTTPS")
@@ -164,6 +173,7 @@ class ColotaApi(
             var connection: HttpURLConnection? = null
             try {
                 connection = RequestBuilder.open(URL(url), body == null, headers, clientCert)
+                connection.requestMethod = method
                 connection.instanceFollowRedirects = false
                 if (body != null) RequestBuilder.writeBody(connection, body)
                 val status = connection.responseCode

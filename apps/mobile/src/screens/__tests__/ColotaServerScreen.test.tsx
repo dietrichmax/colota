@@ -25,6 +25,8 @@ const mockCreateAccount = jest.fn()
 const mockShowWords = jest.fn()
 const mockCheckWords = jest.fn()
 const mockRestore = jest.fn()
+const mockIsRemoved = jest.fn()
+const mockUnpair = jest.fn()
 jest.mock("../../services/ColotaServerService", () => ({
   __esModule: true,
   default: {
@@ -35,7 +37,9 @@ jest.mock("../../services/ColotaServerService", () => ({
     createAccount: (title: string) => mockCreateAccount(title),
     showWords: (title: string) => mockShowWords(title),
     checkWords: (text: string) => mockCheckWords(text),
-    restore: (text: string, title: string) => mockRestore(text, title)
+    restore: (text: string, title: string) => mockRestore(text, title),
+    isRemoved: () => mockIsRemoved(),
+    unpair: () => mockUnpair()
   }
 }))
 
@@ -55,8 +59,12 @@ jest.mock("../../contexts/TrackingProvider", () => ({
 }))
 
 const mockShowAlert = jest.fn()
+const mockShowChoice = jest.fn()
+const mockShowConfirm = jest.fn()
 jest.mock("../../services/modalService", () => ({
-  showAlert: (...args: unknown[]) => mockShowAlert(...args)
+  showAlert: (...args: unknown[]) => mockShowAlert(...args),
+  showChoice: (options: unknown) => mockShowChoice(options),
+  showConfirm: (options: unknown) => mockShowConfirm(options)
 }))
 
 jest.mock("../../components", () => {
@@ -101,6 +109,8 @@ beforeEach(() => {
     return { count: typed.length, unknown, valid: typed.length === 24 && unknown.length === 0 }
   })
   mockRestore.mockResolvedValue(undefined)
+  mockIsRemoved.mockResolvedValue(false)
+  mockUnpair.mockResolvedValue(true)
   mockManualFlush.mockResolvedValue(true)
   mockRestartTracking.mockResolvedValue(false)
 })
@@ -415,5 +425,119 @@ describe("on a paired phone", () => {
     await act(async () => fireEvent.press(screen.getByTestId("sync-btn")))
     expect(mockManualFlush).toHaveBeenCalled()
     expect(screen.getByText(en["colotaServer.syncStarted"])).toBeTruthy()
+  })
+
+  describe("unpairing", () => {
+    const [showWords, unpair, cancel] = [0, 1, 2]
+
+    async function renderOwn() {
+      mockHasAccount.mockResolvedValue(true)
+      const screen = await renderScreen()
+      await waitFor(() => expect(screen.getByTestId("unpair-btn")).toBeTruthy())
+      return screen
+    }
+
+    it("shows a phone the server no longer accepts why, and offers to unpair instead of syncing", async () => {
+      mockIsRemoved.mockResolvedValue(true)
+      mockHasAccount.mockResolvedValue(true)
+      const screen = await renderScreen()
+      await waitFor(() => expect(screen.getByText(en["colotaServer.removed"])).toBeTruthy())
+
+      expect(screen.getByTestId("unpair-btn")).toBeTruthy()
+      expect(screen.queryByTestId("sync-btn")).toBeNull()
+    })
+
+    it("offers a removed phone without an account no way to create or take one over", async () => {
+      mockIsRemoved.mockResolvedValue(true)
+      const screen = await renderScreen()
+      await waitFor(() => expect(screen.getByText(en["colotaServer.removed"])).toBeTruthy())
+
+      expect(screen.queryByTestId("create-btn")).toBeNull()
+      expect(screen.getByTestId("unpair-btn")).toBeTruthy()
+    })
+
+    it("shows the account without waiting for the server, so an offline phone opens at once", async () => {
+      mockHasAccount.mockResolvedValue(true)
+      mockIsRemoved.mockReturnValue(new Promise(() => {}))
+      const screen = await renderScreen()
+      await waitFor(() => expect(screen.getByTestId("sync-btn")).toBeTruthy())
+    })
+
+    it("treats no answer as still paired, so an offline phone is never told it was removed", async () => {
+      mockIsRemoved.mockRejectedValue(Object.assign(new Error("0"), { code: "E_RETRY" }))
+      const screen = await renderOwn()
+      expect(screen.queryByText(en["colotaServer.removed"])).toBeNull()
+      expect(screen.getByTestId("sync-btn")).toBeTruthy()
+    })
+
+    it("offers the words before deleting them and unpairs only on Unpair", async () => {
+      const screen = await renderOwn()
+
+      mockShowChoice.mockResolvedValueOnce(showWords)
+      await act(async () => fireEvent.press(screen.getByTestId("unpair-btn")))
+      expect(mockShowChoice).toHaveBeenCalledWith(
+        expect.objectContaining({ message: en["colotaServer.unpair.message"] })
+      )
+      expect(mockShowWords).toHaveBeenCalledWith(en["colotaServer.unlock"])
+      expect(mockUnpair).not.toHaveBeenCalled()
+      fireEvent.press(screen.getByTestId("done-btn"))
+
+      mockShowChoice.mockResolvedValueOnce(cancel)
+      await act(async () => fireEvent.press(screen.getByTestId("unpair-btn")))
+      expect(mockUnpair).not.toHaveBeenCalled()
+
+      mockGetServer.mockResolvedValue(null)
+      mockShowChoice.mockResolvedValueOnce(unpair)
+      await act(async () => fireEvent.press(screen.getByTestId("unpair-btn")))
+      expect(mockUnpair).toHaveBeenCalledTimes(1)
+      expect(mockShowAlert).not.toHaveBeenCalled()
+      await waitFor(() => expect(screen.getByTestId("link-input")).toBeTruthy())
+    })
+
+    it("asks a phone without words only to confirm, since there is nothing to save", async () => {
+      const screen = await renderScreen()
+      await waitFor(() => expect(screen.getByTestId("unpair-btn")).toBeTruthy())
+
+      mockShowConfirm.mockResolvedValueOnce(false)
+      await act(async () => fireEvent.press(screen.getByTestId("unpair-btn")))
+      expect(mockShowConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({ message: en["colotaServer.unpair.messageNoWords"], destructive: true })
+      )
+      expect(mockShowChoice).not.toHaveBeenCalled()
+      expect(mockUnpair).not.toHaveBeenCalled()
+
+      mockShowConfirm.mockResolvedValueOnce(true)
+      await act(async () => fireEvent.press(screen.getByTestId("unpair-btn")))
+      expect(mockUnpair).toHaveBeenCalledTimes(1)
+    })
+
+    it("tells the owner to remove the phone in the browser when the server didn't confirm", async () => {
+      mockUnpair.mockResolvedValue(false)
+      const screen = await renderOwn()
+      mockGetServer.mockResolvedValue(null)
+      mockShowChoice.mockResolvedValueOnce(unpair)
+
+      await act(async () => fireEvent.press(screen.getByTestId("unpair-btn")))
+
+      expect(mockShowAlert).toHaveBeenCalledWith(
+        en["colotaServer.unpair.done"],
+        en["colotaServer.unpair.unconfirmed"],
+        "info"
+      )
+      await waitFor(() => expect(screen.getByTestId("link-input")).toBeTruthy())
+    })
+
+    it("opens one dialog for two quick taps, so the phone isn't unpaired twice", async () => {
+      const screen = await renderOwn()
+      let answer: (choice: number) => void = () => {}
+      mockShowChoice.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+
+      fireEvent.press(screen.getByTestId("unpair-btn"))
+      fireEvent.press(screen.getByTestId("unpair-btn"))
+      await act(async () => answer(unpair))
+
+      expect(mockShowChoice).toHaveBeenCalledTimes(1)
+      expect(mockUnpair).toHaveBeenCalledTimes(1)
+    })
   })
 })
