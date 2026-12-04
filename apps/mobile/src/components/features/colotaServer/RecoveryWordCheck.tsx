@@ -10,6 +10,7 @@ import { useTheme } from "../../../hooks/useTheme"
 import { fontSizes, fonts } from "../../../styles/typography"
 import { space } from "../../../constants"
 import { useTranslation } from "../../../i18n/useTranslation"
+import { wordFieldProps } from "./wordFieldProps"
 
 const CHECKED_WORDS = 3
 
@@ -48,11 +49,7 @@ export function RecoveryWordCheck({ words, onPassed, onBack }: Props) {
               setAnswers((current) => current.map((answer, j) => (j === i ? text : answer)))
               setMismatch(false)
             }}
-            autoCapitalize="none"
-            autoCorrect={false}
-            // Keeps the keyboard from learning, and maybe syncing, the words.
-            keyboardType="visible-password"
-            importantForAutofill="no"
+            {...wordFieldProps}
             testID={`check-input-${i}`}
           />
         ))}

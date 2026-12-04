@@ -23,6 +23,8 @@ const mockHasAccount = jest.fn()
 const mockAccountHasKeys = jest.fn()
 const mockCreateAccount = jest.fn()
 const mockShowWords = jest.fn()
+const mockCheckWords = jest.fn()
+const mockRestore = jest.fn()
 jest.mock("../../services/ColotaServerService", () => ({
   __esModule: true,
   default: {
@@ -31,7 +33,9 @@ jest.mock("../../services/ColotaServerService", () => ({
     hasAccount: () => mockHasAccount(),
     accountHasKeys: () => mockAccountHasKeys(),
     createAccount: (title: string) => mockCreateAccount(title),
-    showWords: (title: string) => mockShowWords(title)
+    showWords: (title: string) => mockShowWords(title),
+    checkWords: (text: string) => mockCheckWords(text),
+    restore: (text: string, title: string) => mockRestore(text, title)
   }
 }))
 
@@ -91,6 +95,12 @@ beforeEach(() => {
   mockAccountHasKeys.mockResolvedValue(false)
   mockCreateAccount.mockResolvedValue(words)
   mockShowWords.mockResolvedValue(words)
+  mockCheckWords.mockImplementation(async (text: string) => {
+    const typed = text.split(/[\s,]+/).filter(Boolean)
+    const unknown = typed.filter((word) => !/^word\d+$/.test(word))
+    return { count: typed.length, unknown, valid: typed.length === 24 && unknown.length === 0 }
+  })
+  mockRestore.mockResolvedValue(undefined)
   mockManualFlush.mockResolvedValue(true)
   mockRestartTracking.mockResolvedValue(false)
 })
@@ -237,13 +247,134 @@ describe("on a paired phone", () => {
     expect(screen.getByTestId("written-btn")).toBeTruthy()
   })
 
-  it("makes no second set of words for an account another phone records to", async () => {
+  it("makes no second set of words for an account another phone records to, and offers the takeover", async () => {
+    const screen = await renderScreen()
+    await waitFor(() => expect(screen.getByTestId("create-btn")).toBeTruthy())
     mockAccountHasKeys.mockResolvedValue(true)
-    const screen = await createAccount()
+    await act(async () => fireEvent.press(screen.getByTestId("create-btn")))
 
     expect(mockCreateAccount).not.toHaveBeenCalled()
-    expect(mockShowAlert).toHaveBeenCalledWith(en["colotaServer.taken.title"], en["colotaServer.taken.message"])
-    expect(screen.getByTestId("create-btn")).toBeTruthy()
+    expect(screen.getByTestId("restore-input")).toBeTruthy()
+    expect(screen.queryByTestId("create-btn")).toBeNull()
+  })
+
+  describe("when the account records on another phone", () => {
+    beforeEach(() => mockAccountHasKeys.mockResolvedValue(true))
+
+    async function renderTakeover() {
+      const screen = await renderScreen()
+      await waitFor(() => expect(screen.getByTestId("restore-input")).toBeTruthy())
+      return screen
+    }
+
+    async function type(screen: Awaited<ReturnType<typeof renderScreen>>, text: string) {
+      await act(async () => {
+        fireEvent.changeText(screen.getByTestId("restore-input"), text)
+      })
+    }
+
+    it("offers the takeover on opening, so the owner never makes words for an account in use", async () => {
+      const screen = await renderTakeover()
+
+      expect(screen.getByText(en["colotaServer.restore.hint"])).toBeTruthy()
+      expect(screen.queryByTestId("create-btn")).toBeNull()
+    })
+
+    it("counts the words and names the ones not on the list, so a typo shows before anything is sent", async () => {
+      const screen = await renderTakeover()
+
+      await type(screen, "word1, word2")
+      expect(screen.getByText("2 of 24 words")).toBeTruthy()
+      expect(screen.getByTestId("restore-btn").props.accessibilityState.disabled).toBe(true)
+
+      await type(screen, [...words.slice(0, 23), "wrod24"].join(" "))
+      expect(screen.getByText(en["colotaServer.restore.unknown"].replace("{{words}}", "wrod24"))).toBeTruthy()
+      expect(screen.getByTestId("restore-btn").props.accessibilityState.disabled).toBe(true)
+
+      mockCheckWords.mockResolvedValueOnce({ count: 24, unknown: [], valid: false })
+      await type(screen, [...words.slice(1), words[0]].join(" "))
+      expect(screen.getByText(en["colotaServer.restore.mismatch"])).toBeTruthy()
+      expect(mockRestore).not.toHaveBeenCalled()
+    })
+
+    it("ignores a check that comes back after a newer keystroke, so the count never goes back", async () => {
+      let late: (value: object) => void = () => {}
+      mockCheckWords.mockImplementationOnce(() => new Promise((resolve) => (late = resolve)))
+      const screen = await renderTakeover()
+
+      await type(screen, "word1")
+      await type(screen, words.join(" "))
+      await act(async () => late({ count: 1, unknown: [], valid: false }))
+
+      expect(screen.getByText("24 of 24 words")).toBeTruthy()
+      expect(screen.getByTestId("restore-btn").props.accessibilityState.disabled).toBe(false)
+    })
+
+    it("moves the account behind the screen lock and starts the sync at once", async () => {
+      const screen = await renderTakeover()
+      await type(screen, words.join(" "))
+
+      await act(async () => fireEvent.press(screen.getByTestId("restore-btn")))
+
+      expect(mockRestore).toHaveBeenCalledWith(words.join(" "), en["colotaServer.unlock"])
+      expect(mockRestartTracking).toHaveBeenCalled()
+      expect(mockManualFlush).toHaveBeenCalled()
+      expect(screen.getByTestId("show-words-btn")).toBeTruthy()
+    })
+
+    it("takes a second tap during the unlock as the same takeover, so no second switch starts", async () => {
+      let finish: () => void = () => {}
+      mockRestore.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)))
+      const screen = await renderTakeover()
+      await type(screen, words.join(" "))
+
+      await act(async () => {
+        fireEvent.press(screen.getByTestId("restore-btn"))
+        fireEvent.press(screen.getByTestId("restore-btn"))
+      })
+      await act(async () => finish())
+
+      expect(mockRestore).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([
+      ["E_REFUSED", "400", "colotaServer.restore.err.words"],
+      ["E_REFUSED", "409", "colotaServer.restore.err.inUse"],
+      ["E_HISTORY", "A block doesn't open", "colotaServer.restore.err.history"],
+      ["E_RETRY", "503", "colotaServer.err.offline"],
+      ["E_ACCOUNT", "This phone has an account", "colotaServer.err.account"]
+    ] as const)("says what to do next when the takeover ends in %s %s", async (code, message, key) => {
+      mockRestore.mockRejectedValue(Object.assign(new Error(message), { code }))
+      const screen = await renderTakeover()
+      await type(screen, words.join(" "))
+
+      await act(async () => fireEvent.press(screen.getByTestId("restore-btn")))
+
+      expect(mockShowAlert).toHaveBeenCalledWith(en["common.error"], en[key], "error")
+      expect(mockRestartTracking).not.toHaveBeenCalled()
+      expect(screen.getByTestId("restore-btn")).toBeTruthy()
+    })
+
+    it("stays quiet when the owner cancels the unlock", async () => {
+      mockRestore.mockRejectedValue(Object.assign(new Error("Not confirmed"), { code: "E_CANCELLED" }))
+      const screen = await renderTakeover()
+      await type(screen, words.join(" "))
+
+      await act(async () => fireEvent.press(screen.getByTestId("restore-btn")))
+
+      expect(mockShowAlert).not.toHaveBeenCalled()
+    })
+
+    it("offers to create the account when it turns out to have no phone after all", async () => {
+      mockRestore.mockRejectedValue(Object.assign(new Error("404"), { code: "E_REFUSED" }))
+      const screen = await renderTakeover()
+      await type(screen, words.join(" "))
+
+      await act(async () => fireEvent.press(screen.getByTestId("restore-btn")))
+
+      expect(mockShowAlert).not.toHaveBeenCalled()
+      expect(screen.getByTestId("create-btn")).toBeTruthy()
+    })
   })
 
   it("stays quiet when the owner cancels the unlock but says why the phone can't go on otherwise", async () => {
