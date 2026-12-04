@@ -127,7 +127,7 @@ A newly paired phone with the recovery key takes over:
 2. `POST /v1/account/read` with a read request for its server device ID and the account ID.
 3. `GET /v1/account`, then every day from `firstDay` to `lastDay` with `GET /v1/days?blocks=true`. It opens the recovery copies and checks the blocks.
 4. `POST /v1/account/switch {"card": "…", "adoptions": […]}` with a card of the next generation and one adoption per day with blocks (see `FORMATS.md`). The card keeps the account, root and recovery keys; its card device ID, `kem` and `sign` are new to the account and the card device ID is new to the server.
-5. Uploads copies of the old day keys for its own `kem`, and draws new day keys for anything it seals. The app doesn't upload these copies yet; until it does, it reads days from before the switch with the recovery copies under a read grant.
+5. Uploads copies of the old day keys for its own `kem`, and draws new day keys for anything it seals.
 
 | Status | Meaning |
 | --- | --- |
