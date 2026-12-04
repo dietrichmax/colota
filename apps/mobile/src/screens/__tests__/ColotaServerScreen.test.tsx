@@ -154,6 +154,7 @@ it("keeps a paired phone paired when the link arrives again", async () => {
   await waitFor(() => expect(screen.getByText(en["colotaServer.paired"])).toBeTruthy())
   expect(screen.getByText("colota.example.org")).toBeTruthy()
   expect(screen.queryByTestId("pair-btn")).toBeNull()
+  expect(mockIsValidEndpointProtocol).not.toHaveBeenCalled()
 })
 
 it.each([
@@ -223,6 +224,17 @@ describe("on a paired phone", () => {
     fireEvent.press(screen.getByTestId("check-btn"))
     expect(screen.queryByTestId("check-btn")).toBeNull()
     expect(screen.getByTestId("show-words-btn")).toBeTruthy()
+  })
+
+  it("goes back from the check to the words, so the owner can read one they missed", async () => {
+    const screen = await createAccount()
+    fireEvent.press(screen.getByTestId("reveal-btn"))
+    fireEvent.press(screen.getByTestId("written-btn"))
+
+    fireEvent.press(screen.getByTestId("back-btn"))
+
+    expect(screen.getByText("word24")).toBeTruthy()
+    expect(screen.getByTestId("written-btn")).toBeTruthy()
   })
 
   it("makes no second set of words for an account another phone records to", async () => {
