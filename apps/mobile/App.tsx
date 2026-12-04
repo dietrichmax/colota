@@ -280,8 +280,7 @@ function AppNavigator() {
       config: {
         screens: {
           "Setup Import": "setup",
-          // Pairing stays in debug builds until Colota Server is released.
-          ...(__DEV__ ? { "Colota Server": "pair" } : {})
+          "Colota Server": "pair"
         }
       }
     }),
