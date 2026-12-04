@@ -14,6 +14,7 @@ import com.Colota.sync.colota.ColotaKeys
 import com.Colota.sync.colota.ColotaPairing
 import com.Colota.sync.colota.ColotaRestore
 import com.Colota.sync.colota.ColotaSync
+import com.Colota.sync.colota.ColotaUnpairing
 import com.Colota.sync.colota.HistoryMismatch
 import com.Colota.sync.colota.RecoveryWords
 import com.Colota.sync.http.tls.ClientCertSslContextProvider
@@ -36,13 +37,14 @@ import kotlinx.coroutines.withContext
 
 /**
  * Pairs this phone with a Colota Server, says which one it is paired with, creates the account, takes one over with its
- * recovery words and shows them, the last three only after [DeviceUnlock] confirmed the owner.
+ * recovery words and shows them, the last three only after [DeviceUnlock] confirmed the owner, and unpairs.
  */
 class ColotaServerModule internal constructor(
     reactContext: ReactApplicationContext,
     private val storage: SecureStorageHelper,
     makePairing: () -> ColotaPairing,
     makeRestore: () -> ColotaRestore,
+    makeUnpairing: () -> ColotaUnpairing,
     private val unlock: DeviceUnlock,
     private val scope: CoroutineScope
 ) : ReactContextBaseJavaModule(reactContext) {
@@ -52,6 +54,7 @@ class ColotaServerModule internal constructor(
         SecureStorageHelper.getInstance(reactContext),
         { pairingFor(reactContext) },
         { restoreFor(reactContext) },
+        { unpairingFor(reactContext) },
         DeviceUnlock(reactContext),
         CoroutineScope(Dispatchers.IO + SupervisorJob())
     )
@@ -73,6 +76,11 @@ class ColotaServerModule internal constructor(
             return ColotaRestore(SecureStorageHelper.getInstance(context), keys, syncFor(context, keys), apiFor(context))
         }
 
+        private fun unpairingFor(context: Context): ColotaUnpairing {
+            val keys = ColotaKeys.getInstance(context)
+            return ColotaUnpairing(SecureStorageHelper.getInstance(context), keys, syncFor(context, keys), apiFor(context))
+        }
+
         private fun syncFor(context: Context, keys: ColotaKeys) = ColotaSync(DatabaseHelper.getInstance(context), keys)
 
         private fun apiFor(context: Context): (String, String?) -> ColotaApi = { url, token ->
@@ -82,6 +90,7 @@ class ColotaServerModule internal constructor(
 
     private val pairing by lazy(makePairing)
     private val restorer by lazy(makeRestore)
+    private val unpairing by lazy(makeUnpairing)
 
     override fun getName(): String = "ColotaServerModule"
 
@@ -177,6 +186,36 @@ class ColotaServerModule internal constructor(
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Restoring the account failed", e)
                 promise.reject("E_ACCOUNT", e.message ?: "Could not restore the account", e)
+            }
+        }
+    }
+
+    /** Whether the server removed this phone or another phone took over; rejects like [pair], or with `E_ACCOUNT`. */
+    @ReactMethod
+    fun isRemoved(promise: Promise) {
+        scope.launch {
+            try {
+                settle(unpairing.removed(), promise) { it }
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "Reading the device failed", e)
+                promise.reject("E_ACCOUNT", e.message ?: "Could not read the device", e)
+            }
+        }
+    }
+
+    /**
+     * Unpairs and deletes this phone's Colota Server keys and recovery words, also when the server can't be reached.
+     * Resolves with whether the server confirmed, or rejects with `E_UNPAIR`.
+     */
+    @ReactMethod
+    fun unpair(promise: Promise) {
+        scope.launch {
+            try {
+                // A JS reload must not leave the keys behind a token the server has already dropped.
+                promise.resolve(withContext(NonCancellable) { unpairing.unpair() })
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "Unpairing failed", e)
+                promise.reject("E_UNPAIR", e.message ?: "Unpairing failed", e)
             }
         }
     }

@@ -93,6 +93,13 @@ class SecureStorageHelper private constructor(context: Context) {
         check(editor.commit()) { "EncryptedSharedPreferences.commit() returned false" }
     }
 
+    /** Removes [keys] together and before returning. */
+    fun commitRemove(keys: Collection<String>) {
+        val editor = prefs.edit()
+        keys.forEach { editor.remove(it) }
+        check(editor.commit()) { "EncryptedSharedPreferences.commit() returned false" }
+    }
+
     fun remove(key: String) {
         prefs.edit().remove(key).apply()
     }

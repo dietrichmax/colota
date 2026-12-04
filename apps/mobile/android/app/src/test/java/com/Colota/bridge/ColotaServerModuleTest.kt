@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.Colota.sync.colota.Answer
 import com.Colota.sync.colota.ColotaPairing
 import com.Colota.sync.colota.ColotaRestore
+import com.Colota.sync.colota.ColotaUnpairing
 import com.Colota.sync.colota.HistoryMismatch
 import com.Colota.sync.colota.RecoveryWords
 import com.Colota.util.SecureStorageHelper
@@ -42,6 +43,7 @@ class ColotaServerModuleTest {
     }
     private val pairing = mockk<ColotaPairing>()
     private val restorer = mockk<ColotaRestore>()
+    private val unpairing = mockk<ColotaUnpairing>()
     private val unlock = mockk<DeviceUnlock>(relaxed = true)
     private val name = ColotaServerModule.deviceName(Build.MODEL)
     private val module = ColotaServerModule(
@@ -49,6 +51,7 @@ class ColotaServerModuleTest {
         storage,
         { pairing },
         { restorer },
+        { unpairing },
         unlock,
         CoroutineScope(Dispatchers.Unconfined)
     )
@@ -221,5 +224,34 @@ class ColotaServerModuleTest {
         val ok = mockk<Promise>(relaxed = true)
         module.restore(words, "Confirm", ok)
         verify { ok.resolve(null) }
+    }
+
+    @Test
+    fun `only a removed phone reads as removed, so no network or a rate limit never offers to unpair`() {
+        val outcomes = listOf(Answer.Ok(true), Answer.Ok(false))
+        for (answer in outcomes) {
+            coEvery { unpairing.removed() } returns answer
+            val promise = mockk<Promise>(relaxed = true)
+            module.isRemoved(promise)
+            verify { promise.resolve(answer.value) }
+        }
+        coEvery { unpairing.removed() } returns Answer.RateLimited(60)
+        val limited = mockk<Promise>(relaxed = true)
+        module.isRemoved(limited)
+        verify { limited.reject("E_RATE_LIMITED", any<String>()) }
+    }
+
+    @Test
+    fun `unpairing tells the screen whether the server confirmed, so it can ask to remove the phone there`() {
+        for (confirmed in listOf(true, false)) {
+            coEvery { unpairing.unpair() } returns confirmed
+            val promise = mockk<Promise>(relaxed = true)
+            module.unpair(promise)
+            verify { promise.resolve(confirmed) }
+        }
+        coEvery { unpairing.unpair() } throws IllegalStateException("Keys not cleared")
+        val failed = mockk<Promise>(relaxed = true)
+        module.unpair(failed)
+        verify { failed.reject("E_UNPAIR", "Keys not cleared", any<Throwable>()) }
     }
 }

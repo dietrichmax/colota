@@ -5,7 +5,10 @@
 
 package com.Colota.sync.colota
 
+import com.Colota.data.ColotaTables.BLOCKS
 import com.Colota.data.ColotaTables.DAYS
+import com.Colota.data.ColotaTables.KEY_COPIES
+import com.Colota.data.ColotaTables.STATE
 import com.Colota.data.DatabaseHelper
 import com.Colota.data.DatabaseHelper.Companion.TABLE_LOCATIONS
 import com.Colota.util.AppLogger
@@ -173,6 +176,13 @@ class ColotaSync(
     fun release() = PASS.withLock {
         dbHelper.requireNotRestoring()
         dbHelper.writableDatabase.execSQL("UPDATE $DAYS SET refused = NULL, refused_at = NULL")
+    }
+
+    /** Drops the sync state and everything still to be sent, for a phone that unpairs. */
+    fun forget() = PASS.withLock {
+        dbHelper.requireNotRestoring()
+        val db = dbHelper.writableDatabase
+        db.inTransaction { for (table in listOf(KEY_COPIES, BLOCKS, DAYS, STATE)) db.execSQL("DELETE FROM $table") }
     }
 
     private fun apply(batch: ColotaOutbox.Batch, uploaded: Uploaded, nowSeconds: Long): Int = PASS.withLock {

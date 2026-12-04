@@ -1,6 +1,7 @@
 package com.Colota.sync.colota
 
 import android.content.Context
+import android.database.DatabaseUtils
 import androidx.test.core.app.ApplicationProvider
 import com.Colota.data.ColotaTables
 import com.Colota.data.DatabaseHelper
@@ -19,6 +20,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -277,6 +279,30 @@ class ColotaSyncTest {
     fun `a sync state can't be started twice, so a second pairing can't mix two cards`() {
         assertTrue(sync.started())
         assertThrows(android.database.SQLException::class.java) { sync.start(card, cardBytes) }
+    }
+
+    @Test
+    fun `an unpaired phone keeps no sync state and nothing to send, so pairing again can start a new account`() {
+        save(100)
+        assertEquals(1, sync.seal(noon))
+        sync.forget()
+        assertFalse(sync.started())
+        for (table in listOf(ColotaTables.STATE, ColotaTables.DAYS, ColotaTables.BLOCKS, ColotaTables.KEY_COPIES)) {
+            assertEquals(table, 0L, DatabaseUtils.queryNumEntries(db.readableDatabase, table))
+        }
+        sync.start(card, cardBytes)
+        assertTrue(sync.started())
+    }
+
+    @Test
+    fun `an unpairing during a backup restore deletes nothing, since the restore copies the live tables`() {
+        DatabaseHelper.setRestoreInProgress(true)
+        try {
+            assertThrows(IllegalStateException::class.java) { sync.forget() }
+        } finally {
+            DatabaseHelper.setRestoreInProgress(false)
+        }
+        assertTrue(sync.started())
     }
 
     @Test

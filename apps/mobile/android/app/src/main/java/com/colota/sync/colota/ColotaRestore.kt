@@ -34,7 +34,7 @@ class ColotaRestore(
         // Each 409 means another phone switched or the history changed while this phone read it.
         internal const val SWITCH_ATTEMPTS = 3
         // Two restores at once would leave one's card beside the other's phone keys.
-        private val RESTORING = Mutex()
+        internal val RESTORING = Mutex()
     }
 
     private val random = SecureRandom()

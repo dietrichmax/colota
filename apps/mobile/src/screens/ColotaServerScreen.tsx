@@ -15,6 +15,7 @@ import { RestoreForm } from "../components/features/colotaServer/RestoreForm"
 import { accountError } from "../components/features/colotaServer/accountErrors"
 import { ServerAddress } from "../components/features/colotaServer/ServerAddress"
 import { SyncNowButton } from "../components/features/colotaServer/SyncNowButton"
+import { UnpairButton } from "../components/features/colotaServer/UnpairButton"
 import { fontSizes, fonts } from "../styles/typography"
 import ColotaServerService from "../services/ColotaServerService"
 import NativeLocationService from "../services/NativeLocationService"
@@ -34,6 +35,8 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
   const [server, setServer] = useState<string | null | undefined>(undefined)
   // "other" while the account records on another phone, so this one takes it over instead of creating it.
   const [account, setAccount] = useState<"none" | "other" | "own">("none")
+  // The server removed this phone or another phone took over, so it can only unpair.
+  const [removed, setRemoved] = useState(false)
   const [busy, setBusy] = useState(false)
   // A second tap before the re-render would otherwise clear `busy` while the first prompt is open.
   const busyRef = useRef(false)
@@ -57,6 +60,15 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
           : false
       setAccount(hasAccount ? "own" : hasKeys ? "other" : "none")
       setServer(paired)
+      // Asked after the screen shows, so an offline phone doesn't wait for the server's timeout.
+      setRemoved(
+        paired
+          ? await ColotaServerService.isRemoved().catch((err) => {
+              logger.error("[ColotaServer] Failed to read the device:", err?.code)
+              return false
+            })
+          : false
+      )
     } catch (err) {
       logger.error("[ColotaServer] Failed to read the pairing:", err)
       setServer(null)
@@ -135,6 +147,10 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
     )
   }
 
+  const unpairButton = (
+    <UnpairButton hasWords={account === "own"} onShowWords={handleShowWords} onUnpaired={readServer} />
+  )
+
   const pairedCard = server ? (
     <Card>
       <ServerAddress label={t("colotaServer.paired")} host={setupEndpointHost(server) ?? server} address={server} />
@@ -146,6 +162,12 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
       <ScrollView contentContainerStyle={styles.content}>
         {recovery ? (
           <RecoveryWordsView words={recovery.words} mustCheck={recovery.mustCheck} onDone={() => setRecovery(null)} />
+        ) : server && removed ? (
+          <>
+            {pairedCard}
+            <Text style={[styles.label, { color: colors.textSecondary }]}>{t("colotaServer.removed")}</Text>
+            {unpairButton}
+          </>
         ) : server && account === "own" ? (
           <>
             {pairedCard}
@@ -157,17 +179,20 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
               loading={busy}
               testID="show-words-btn"
             />
+            {unpairButton}
           </>
         ) : server && account === "other" ? (
           <>
             {pairedCard}
             <RestoreForm onRestored={startSync} onNoPhone={() => setAccount("none")} />
+            {unpairButton}
           </>
         ) : server ? (
           <>
             {pairedCard}
             <Text style={[styles.label, { color: colors.textSecondary }]}>{t("colotaServer.create.hint")}</Text>
             <Button title={t("colotaServer.create")} onPress={handleCreate} loading={busy} testID="create-btn" />
+            {unpairButton}
           </>
         ) : (
           <PairingForm params={route.params} onPaired={readServer} />

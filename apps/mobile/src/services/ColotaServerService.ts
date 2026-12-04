@@ -62,6 +62,24 @@ class ColotaServerService {
   }
 
   /**
+   * Whether the server removed this phone or another phone took over the account. Rejects like `pair`, or with
+   * `E_ACCOUNT`, so no network or a rate limit never reads as removed.
+   */
+  static async isRemoved(): Promise<boolean> {
+    this.ensureModule()
+    return ColotaServerModule.isRemoved()
+  }
+
+  /**
+   * Unpairs and deletes this phone's Colota Server keys and recovery words, also when the server can't be reached.
+   * Resolves with whether the server confirmed, or rejects with `E_UNPAIR`.
+   */
+  static async unpair(): Promise<boolean> {
+    this.ensureModule()
+    return ColotaServerModule.unpair()
+  }
+
+  /**
    * Asks for the screen lock with `title`, then takes over the paired account with the recovery words in `text`.
    * Rejects with `E_WORDS` for invalid words, like `createAccount` for the unlock, like `pair` for the server's answer
    * (`E_REFUSED` 400 for another account's words, 404 for an account without keys, 409 while the old phone still

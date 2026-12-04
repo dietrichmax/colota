@@ -98,9 +98,14 @@ class ColotaApiTest {
         assertEquals(Answer.Ok(Unit), api.allowReading(byteArrayOf(5)))
         reply = Reply(200)
         assertEquals(Answer.Ok(Unit), api.switchPhone(card, listOf(byteArrayOf(6), byteArrayOf(7))))
+        reply = Reply(204)
+        assertEquals(Answer.Ok(Unit), api.unpair())
 
         assertEquals(
-            listOf("POST /v1/account", "POST /v1/deletions", "POST /v1/account/read", "POST /v1/account/switch"),
+            listOf(
+                "POST /v1/account", "POST /v1/deletions", "POST /v1/account/read", "POST /v1/account/switch",
+                "DELETE /v1/device"
+            ),
             requests.map { "${it.method} ${it.path}" }
         )
         assertTrue(requests.all { it.authorization == "Bearer device-token" })
@@ -108,6 +113,7 @@ class ColotaApiTest {
         assertEquals(b64(byteArrayOf(4)), requests[1].body!!.getString("request"))
         assertEquals(b64(byteArrayOf(5)), requests[2].body!!.getString("request"))
         assertEquals(listOf(b64(byteArrayOf(6)), b64(byteArrayOf(7))), requests[3].body!!.getJSONArray("adoptions").toList())
+        assertNull(requests[4].body)
     }
 
     @Test

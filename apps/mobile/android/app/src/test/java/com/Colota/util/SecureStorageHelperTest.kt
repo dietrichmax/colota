@@ -365,4 +365,21 @@ class SecureStorageHelperTest {
         verify { editor.remove("mtls_keychain_alias") }
         verify { editor.apply() }
     }
+
+    @Test
+    fun `commitRemove removes every key in one commit and fails loudly, so an unpaired phone keeps no token`() {
+        val editor = mockk<SharedPreferences.Editor>(relaxed = true)
+        every { prefs.edit() } returns editor
+        every { editor.commit() } returns true
+        helper.commitRemove(listOf(SecureStorageHelper.KEY_COLOTA_DEVICE_TOKEN, SecureStorageHelper.KEY_COLOTA_SERVER_URL))
+        verifyOrder {
+            editor.remove(SecureStorageHelper.KEY_COLOTA_DEVICE_TOKEN)
+            editor.remove(SecureStorageHelper.KEY_COLOTA_SERVER_URL)
+            editor.commit()
+        }
+        verify(exactly = 0) { editor.apply() }
+
+        every { editor.commit() } returns false
+        assertThrows(IllegalStateException::class.java) { helper.commitRemove(listOf("key")) }
+    }
 }
