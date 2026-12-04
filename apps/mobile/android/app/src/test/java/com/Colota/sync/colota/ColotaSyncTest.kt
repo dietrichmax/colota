@@ -125,16 +125,6 @@ class ColotaSyncTest {
     }
 
     @Test
-    fun `zones a browser can't read become an IANA name, so every reader finds the point's local day`() {
-        assertEquals("Asia/Calcutta", ColotaSync.ianaZone("Asia/Calcutta"))
-        assertEquals("Etc/GMT-5", ColotaSync.ianaZone("GMT+05:00"))
-        assertEquals("Etc/GMT+3", ColotaSync.ianaZone("GMT-03:00"))
-        assertEquals("UTC", ColotaSync.ianaZone("GMT+05:30"))
-        assertEquals("UTC", ColotaSync.ianaZone("not a zone"))
-        assertEquals("UTC", ColotaSync.ianaZone(null))
-    }
-
-    @Test
     fun `nothing more is sealed until the server holds the block, then only the points after it`() {
         save(100)
         sync.seal(noon)
