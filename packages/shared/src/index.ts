@@ -45,3 +45,14 @@ export type {
   AuthType,
   ProfileConditionType
 } from "./setupSchema"
+export {
+  haversine,
+  computeTotalDistance,
+  BOUNDARY_ACTION_MERGE,
+  BOUNDARY_ACTION_SPLIT,
+  DEFAULT_GAP_SECONDS,
+  buildBoundaryOverrideMap,
+  boundarySplits,
+  segmentTrips
+} from "./trips"
+export type { TripPoint, Trip, BoundaryAction, TripBoundaryOverride } from "./trips"

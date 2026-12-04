@@ -11,8 +11,8 @@ import com.Colota.util.AppLogger
 import com.Colota.util.geo.haversineDistance
 
 private const val TAG = "LocationDB"
-private const val TRIP_GAP_SECONDS = 900L // 15 min, matches JS segmentTrips
-private const val MIN_TRIP_EXTENT_METERS = 100.0 // bbox diagonal, matches JS segmentTrips
+private const val TRIP_GAP_SECONDS = 900L // 15 min, as segmentTrips in packages/shared/src/trips.ts
+private const val MIN_TRIP_EXTENT_METERS = 100.0 // bbox diagonal, as segmentTrips; fixtures/trips pins both
 
 // Has to fit one CursorWindow (2 MB): Android runs the query again from its first row for every further window.
 private const val ROWS_PER_QUERY = 5_000

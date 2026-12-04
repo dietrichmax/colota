@@ -1,6 +1,5 @@
 import {
   formatDuration,
-  computeTotalDistance,
   formatDistance,
   formatShortDistance,
   formatSpeed,
@@ -16,6 +15,7 @@ import {
   getUnitSystem,
   getTimeFormat
 } from "../geo"
+import { computeTotalDistance } from "@colota/shared"
 
 const mockGetSetting = jest.fn()
 

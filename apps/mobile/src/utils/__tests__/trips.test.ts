@@ -14,7 +14,8 @@ import {
   SPLIT_BLOCKED_TRIP_TOO_SHORT
 } from "../trips"
 import { t } from "../../i18n/t"
-import { formatDuration, formatTime, formatDate, computeTotalDistance } from "../geo"
+import { formatDuration, formatTime, formatDate } from "../geo"
+import { computeTotalDistance } from "@colota/shared"
 import { BOUNDARY_ACTION_MERGE, BOUNDARY_ACTION_SPLIT, type TripBoundaryOverride } from "../../types/global"
 
 describe("segmentTrips", () => {
