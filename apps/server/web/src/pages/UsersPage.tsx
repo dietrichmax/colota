@@ -15,7 +15,7 @@ import { inviteLink } from "../inviteLink.ts"
 const day = (invite: Invite) =>
   new Date(invite.expiresAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
 
-export function UsersPage({ onBack }: { onBack: () => void }) {
+export function UsersPage() {
   const [invites, setInvites] = useState<Invite[] | null>(null)
   const [created, setCreated] = useState<{ id: string; link: string } | null>(null)
   const [copied, setCopied] = useState(false)
@@ -119,9 +119,6 @@ export function UsersPage({ onBack }: { onBack: () => void }) {
       <div className="actions">
         <Button onClick={create} disabled={busy !== null}>
           {busy === "create" ? "Creating…" : "Create invite link"}
-        </Button>
-        <Button variant="outlined" onClick={onBack}>
-          Back
         </Button>
       </div>
     </>

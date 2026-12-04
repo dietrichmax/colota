@@ -1,0 +1,31 @@
+.entry-mark {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.entry-mark-trip {
+  width: 6px;
+  height: 26px;
+  border-radius: var(--radius-pill);
+  box-shadow:
+    0 0 0 2px var(--color-card),
+    0 0 0 3px var(--color-divider);
+}
+
+.entry-mark-stay {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-pill);
+  background: var(--color-card);
+  font-size: var(--fs-caption);
+  font-weight: 700;
+}

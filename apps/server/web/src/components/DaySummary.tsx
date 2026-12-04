@@ -3,40 +3,11 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { zoneOf } from "../history/points.ts"
-import { type Entry, type Timeline, tripColor } from "../history/timeline.ts"
+import type { Timeline } from "../history/timeline.ts"
 import { Card } from "./Card.tsx"
+import { EntryMark } from "./EntryMark.tsx"
+import { describe, distance, duration, endOf, startOf } from "./entryText.ts"
 import "./DaySummary.css"
-
-const clock = (at: number, zone: string) =>
-  new Date(at * 1000).toLocaleTimeString(undefined, { timeStyle: "short", timeZone: zone })
-
-function duration(seconds: number): string {
-  const minutes = Math.round(seconds / 60)
-  if (minutes < 60) return `${minutes} min`
-  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`
-}
-
-const distance = (meters: number) =>
-  meters < 1000
-    ? `${Math.round(meters)} m`
-    : `${(meters / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} km`
-
-function describe(entry: Entry) {
-  if (entry.kind === "stay") {
-    return {
-      time: clock(entry.start, entry.startZone),
-      title: "Stay",
-      sub: `until ${clock(entry.end, entry.endZone)} · ${duration(entry.end - entry.start)}`
-    }
-  }
-  const { trip } = entry
-  return {
-    time: clock(trip.startTime, zoneOf(trip.locations[0].point)),
-    title: `Trip ${trip.index}`,
-    sub: `${distance(trip.distance)} · ${duration(trip.endTime - trip.startTime)}`
-  }
-}
 
 type Props = {
   title: string
@@ -45,11 +16,23 @@ type Props = {
   onSelect: (entry: number | null) => void
 }
 
+function recorded({ entries }: Timeline): string | null {
+  const [first, last] = [entries[0], entries.at(-1)]
+  return first && last ? `First point ${startOf(first)} · last point ${endOf(last)}` : null
+}
+
+const withSmallUnits = (value: string) =>
+  value.split(/(\p{L}+)/u).map((part, i) => (i % 2 ? <small key={i}>{part}</small> : part))
+
 export function DaySummary({ title, timeline, selected, onSelect }: Props) {
+  const subtitle = timeline && recorded(timeline)
   return (
     <aside className="day-summary" aria-label="Day summary">
       <Card>
-        <h2>{title}</h2>
+        <div>
+          <h2>{title}</h2>
+          {subtitle && <p className="day-subtitle">{subtitle}</p>}
+        </div>
         {timeline ? (
           <DayEntries timeline={timeline} selected={selected} onSelect={onSelect} />
         ) : (
@@ -75,7 +58,7 @@ function DayEntries({ timeline, selected, onSelect }: Omit<Props, "title" | "tim
         {stats.map(({ value, label }) => (
           <div key={label}>
             <dt>{label}</dt>
-            <dd>{value}</dd>
+            <dd>{withSmallUnits(value)}</dd>
           </div>
         ))}
       </dl>
@@ -87,13 +70,7 @@ function DayEntries({ timeline, selected, onSelect }: Omit<Props, "title" | "tim
             <li key={i}>
               <button type="button" aria-pressed={i === selected} onClick={() => onSelect(i === selected ? null : i)}>
                 <span className="day-entry-time">{time}</span>
-                <span className="day-entry-mark">
-                  {entry.kind === "trip" ? (
-                    <span className="day-entry-trip" style={{ background: tripColor(entry.trip) }} />
-                  ) : (
-                    <span className="day-entry-stay" />
-                  )}
-                </span>
+                <EntryMark entry={entry} />
                 <span className="day-entry-text">
                   <span>{title}</span>
                   <span>{sub}</span>

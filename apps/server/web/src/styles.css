@@ -94,3 +94,19 @@ code {
 [tabindex="-1"]:focus {
   outline: none;
 }
+
+.shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.shell > .page {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+@media (max-width: 700px) {
+  .shell > .page {
+    padding-bottom: calc(var(--space-xxl) * 3);
+  }
+}

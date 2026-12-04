@@ -15,9 +15,12 @@ import {
 import type { FeatureCollection } from "geojson"
 import "maplibre-gl/dist/maplibre-gl.css"
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { type Entry, type Timeline, tripColor } from "../history/timeline.ts"
 import { mapPolicy } from "../trustedTypes.ts"
+import { IconButton } from "./IconButton.tsx"
+import { InfoIcon, MinusIcon, PlusIcon } from "./icons.tsx"
+import { SelectedEntry } from "./SelectedEntry.tsx"
 import "./DayMap.css"
 
 setTrustedTypesPolicy(mapPolicy)
@@ -36,7 +39,9 @@ const CREDITS = [
   { url: "https://maps.mxd.codes", label: "maps.mxd.codes" }
 ]
 const DARK = matchMedia("(prefers-color-scheme: dark)")
-const PADDING = 48
+const PADDING = { top: 48, right: 72, bottom: 48, left: 48 }
+// Keeps the selected entry clear of the card that names it.
+const SELECTED_PADDING = { ...PADDING, top: 112 }
 
 const coordinatesOf = (entry: Entry): [number, number][] =>
   entry.kind === "trip"
@@ -48,7 +53,11 @@ function featuresOf(entries: Entry[]): FeatureCollection {
     type: "FeatureCollection",
     features: entries.map((entry, i) => ({
       type: "Feature",
-      properties: { entry: i, color: entry.kind === "trip" ? tripColor(entry.trip) : null },
+      properties: {
+        entry: i,
+        color: entry.kind === "trip" ? tripColor(entry.trip) : null,
+        place: entry.kind === "stay" ? String(entry.place) : null
+      },
       geometry:
         entry.kind === "trip"
           ? { type: "LineString", coordinates: coordinatesOf(entry) }
@@ -66,7 +75,7 @@ function boundsOf(entries: Entry[]): LngLatBounds | null {
 /** Adds the day's layers; a new style drops them, so this runs after every style load, also to follow the theme. */
 function addLayers(map: MapLibre) {
   const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-  const [card, primary] = [token("--color-card"), token("--color-primary")]
+  const [card, primary, text] = [token("--color-card"), token("--color-primary"), token("--color-text")]
   map.addSource("day", { type: "geojson", data: featuresOf([]) })
   const trips: FilterSpecification = ["==", ["geometry-type"], "LineString"]
   map.addLayer({
@@ -90,7 +99,22 @@ function addLayers(map: MapLibre) {
     type: "circle",
     source: "day",
     filter: ["==", ["geometry-type"], "Point"],
-    paint: { "circle-radius": 8, "circle-color": card, "circle-stroke-color": primary, "circle-stroke-width": 3 }
+    paint: { "circle-radius": 12, "circle-color": card, "circle-stroke-color": primary, "circle-stroke-width": 3 }
+  })
+  map.addLayer({
+    id: "stay-number",
+    type: "symbol",
+    source: "day",
+    filter: ["==", ["geometry-type"], "Point"],
+    // The styles on maps.mxd.codes serve only the Noto Sans glyphs.
+    layout: {
+      "text-field": ["get", "place"],
+      "text-font": ["Noto Sans Bold"],
+      "text-size": 13,
+      "text-allow-overlap": true,
+      "text-ignore-placement": true
+    },
+    paint: { "text-color": text }
   })
 }
 
@@ -100,6 +124,7 @@ function highlight(map: MapLibre, selected: number | null) {
   for (const layer of ["trip-casing", "trip-line"]) map.setPaintProperty(layer, "line-opacity", opacity)
   map.setPaintProperty("stay", "circle-opacity", opacity)
   map.setPaintProperty("stay", "circle-stroke-opacity", opacity)
+  map.setPaintProperty("stay-number", "text-opacity", opacity)
   map.setPaintProperty("trip-line", "line-width", selected === null ? 5 : ["case", picked, 8, 5])
   map.setPaintProperty("trip-casing", "line-width", selected === null ? 8 : ["case", picked, 11, 8])
 }
@@ -109,6 +134,8 @@ type Props = { timeline: Timeline; selected: number | null; onSelect: (entry: nu
 export function DayMap({ timeline, selected, onSelect }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibre | null>(null)
+  const [creditsOpen, setCreditsOpen] = useState(false)
+  const picked = selected === null ? undefined : timeline.entries[selected]
   const latest = useRef({ timeline, selected, onSelect })
   latest.current = { timeline, selected, onSelect }
 
@@ -156,21 +183,39 @@ export function DayMap({ timeline, selected, onSelect }: Props) {
   useEffect(() => {
     const current = map.current!
     if (current.getLayer("stay")) highlight(current, selected)
-    const picked = selected === null ? undefined : timeline.entries[selected]
     const bounds = boundsOf(picked ? [picked] : timeline.entries)
-    if (bounds) current.fitBounds(bounds, { padding: PADDING, maxZoom: 16 })
+    if (bounds) current.fitBounds(bounds, { padding: picked ? SELECTED_PADDING : PADDING, maxZoom: 16 })
   }, [selected])
 
   return (
     <section className="day-map" aria-label="Map of the day">
       <div ref={container} className="day-map-canvas" />
-      <p className="day-map-credits">
-        {CREDITS.map(({ url, label }) => (
-          <a key={url} href={url} target="_blank" rel="noreferrer">
-            {label}
-          </a>
-        ))}
-      </p>
+      {picked && <SelectedEntry entry={picked} />}
+      <div className="day-map-zoom">
+        <IconButton label="Zoom in" onClick={() => map.current!.zoomIn()}>
+          <PlusIcon />
+        </IconButton>
+        <IconButton label="Zoom out" onClick={() => map.current!.zoomOut()}>
+          <MinusIcon />
+        </IconButton>
+      </div>
+      <div className={creditsOpen ? "day-map-credits open" : "day-map-credits"}>
+        <p id="day-map-credits">
+          {CREDITS.map(({ url, label }) => (
+            <a key={url} href={url} target="_blank" rel="noreferrer">
+              {label}
+            </a>
+          ))}
+        </p>
+        <IconButton
+          label="Map credits"
+          aria-expanded={creditsOpen}
+          aria-controls="day-map-credits"
+          onClick={() => setCreditsOpen(!creditsOpen)}
+        >
+          <InfoIcon />
+        </IconButton>
+      </div>
     </section>
   )
 }

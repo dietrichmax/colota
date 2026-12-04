@@ -43,3 +43,51 @@ export const ChevronRightIcon = () => (
     <path d="M9 6l6 6-6 6" />
   </svg>
 )
+
+export const CalendarIcon = () => (
+  <svg {...stroke} width={18} height={18} strokeWidth={2}>
+    <rect x="4" y="5" width="16" height="15" rx="2" />
+    <path d="M4 10h16M9 3v4M15 3v4" />
+  </svg>
+)
+
+export const PlusIcon = () => (
+  <svg {...stroke} width={20} height={20} strokeWidth={2}>
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+)
+
+export const MinusIcon = () => (
+  <svg {...stroke} width={20} height={20} strokeWidth={2}>
+    <path d="M5 12h14" />
+  </svg>
+)
+
+export const HistoryIcon = () => (
+  <svg {...stroke} width={20} height={20} strokeWidth={2}>
+    <path d="M16.14 18.13A8 8 0 1 1 17.55 7.41" />
+    <circle cx="18.99" cy="11.58" r="2" fill="currentColor" stroke="none" />
+  </svg>
+)
+
+export const UsersIcon = () => (
+  <svg {...stroke} width={20} height={20} strokeWidth={2}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
+    <path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14a6.5 6.5 0 0 1 3 6" />
+  </svg>
+)
+
+export const SignOutIcon = () => (
+  <svg {...stroke} width={20} height={20} strokeWidth={2}>
+    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+    <path d="M16 17l5-5-5-5M21 12H9" />
+  </svg>
+)
+
+export const InfoIcon = () => (
+  <svg {...stroke} width={20} height={20} strokeWidth={2}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 16v-4M12 8h.01" />
+  </svg>
+)

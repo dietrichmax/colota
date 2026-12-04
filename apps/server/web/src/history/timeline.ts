@@ -4,7 +4,7 @@
  */
 
 import { type Point, zoneOf } from "./points.ts"
-import { segmentTrips, type Trip, type TripPoint } from "./trips.ts"
+import { haversine, segmentTrips, type Trip, type TripPoint } from "./trips.ts"
 
 export type TrackPoint = TripPoint & { timestamp: number; point: Point }
 
@@ -16,6 +16,8 @@ export type Stay = {
   endZone: string
   latitude: number
   longitude: number
+  /** Numbers the day's places from 1 in order of the first visit; stays at the same place share it. */
+  place: number
 }
 export type TripEntry = { kind: "trip"; trip: Trip<TrackPoint> }
 export type Entry = Stay | TripEntry
@@ -29,8 +31,10 @@ const trackPoint = (point: Point): TrackPoint => ({
   point
 })
 
+const SAME_PLACE_METERS = 100
+
 // A trip's ends belong to the trip, so a stay between two far-apart trips stays where the first one ended.
-function stayOf(from: TrackPoint, to: TrackPoint, between: TrackPoint[]): Stay {
+function stayOf(from: TrackPoint, to: TrackPoint, between: TrackPoint[]): Omit<Stay, "place"> {
   const at = between.length ? between : [from]
   const mean = (pick: (point: TrackPoint) => number) => at.reduce((sum, point) => sum + pick(point), 0) / at.length
   return {
@@ -52,17 +56,25 @@ export function timelineOf(points: Point[]): Timeline {
   const track = points.map(trackPoint)
   const trips = segmentTrips(track)
   const entries: Entry[] = []
+  const places: Omit<Stay, "place">[] = []
+  const addStay = (stay: Omit<Stay, "place">) => {
+    let place = places.findIndex(
+      (at) => haversine(at.latitude, at.longitude, stay.latitude, stay.longitude) <= SAME_PLACE_METERS
+    )
+    if (place < 0) place = places.push(stay) - 1
+    entries.push({ ...stay, place: place + 1 })
+  }
   let next = 0
   let from: TrackPoint | undefined = track[0]
   for (const trip of trips) {
     const first = trip.locations[0]
-    if (from !== first) entries.push(stayOf(from!, first, track.slice(next, trip.startIndex)))
+    if (from !== first) addStay(stayOf(from!, first, track.slice(next, trip.startIndex)))
     entries.push({ kind: "trip", trip })
     next = trip.startIndex + trip.locations.length
     from = trip.locations.at(-1)
   }
   const last = track.at(-1)
-  if (from && last && (from !== last || !trips.length)) entries.push(stayOf(from, last, track.slice(next)))
+  if (from && last && (from !== last || !trips.length)) addStay(stayOf(from, last, track.slice(next)))
   return {
     entries,
     distance: trips.reduce((sum, trip) => sum + trip.distance, 0),

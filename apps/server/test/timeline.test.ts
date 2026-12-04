@@ -95,3 +95,78 @@ test("a day of one point is a stay of no length, so the map still shows where it
   assert.equal(entries.length, 1)
   assert.deepEqual([(entries[0] as Stay).start, (entries[0] as Stay).end], [START, START])
 })
+
+test("coming back to a place gives the stay the place's number again, so home reads as home all day", () => {
+  const back = day()
+  for (let minute = 150; minute <= 180; minute++) {
+    const f = (minute - 150) / 30
+    back.push(point(minute, [OFFICE[0] + (HOME[0] - OFFICE[0]) * f, OFFICE[1] + (HOME[1] - OFFICE[1]) * f]))
+  }
+  back.push(...[200, 220].map((minute) => still(minute, HOME)))
+
+  const stays = timelineOf(back).entries.filter((entry): entry is Stay => entry.kind === "stay")
+
+  assert.deepEqual(
+    stays.map((stay) => stay.place),
+    [1, 2, 1]
+  )
+})
+
+test("a stay a few hundred metres away is a new place, so the café next to the office keeps its own number", () => {
+  const cafe = [OFFICE[0] + 3e-3, OFFICE[1]]
+  const points = day()
+  for (let minute = 150; minute <= 155; minute++) {
+    const f = (minute - 150) / 5
+    points.push(point(minute, [OFFICE[0] + (cafe[0] - OFFICE[0]) * f, OFFICE[1]]))
+  }
+  points.push(...[175, 195].map((minute) => still(minute, cafe)))
+
+  const stays = timelineOf(points).entries.filter((entry): entry is Stay => entry.kind === "stay")
+
+  assert.deepEqual(
+    stays.map((stay) => stay.place),
+    [1, 2, 3]
+  )
+})
+
+const north = ([lat, lon]: number[], meters: number) => [lat + meters / 111_195, lon]
+// Where day()'s office stay sits: both of its points wander the same way.
+const OFFICE_STAY = [OFFICE[0] + 3e-4, OFFICE[1]]
+
+/** Drives out 500 m and back to `to` within 10 minutes, then stays exactly there for 20 minutes. */
+function detour(points: Point[], from: number[], to: number[]) {
+  const start = points.at(-1)!.at / 60 - START / 60 + 20
+  const away = north(from, 500)
+  for (let minute = 0; minute <= 10; minute++) {
+    const [a, b, f] = minute <= 5 ? [from, away, minute / 5] : [away, to, (minute - 5) / 5]
+    points.push(point(start + minute, [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]))
+  }
+  points.push(...[30, 50].map((minute) => point(start + minute, to)))
+}
+
+const placesOf = (points: Point[]) =>
+  timelineOf(points)
+    .entries.filter((entry): entry is Stay => entry.kind === "stay")
+    .map((stay) => stay.place)
+
+test("a stay 70 m from a place is the same place, since a phone standing still drifts that far", () => {
+  const points = day()
+  detour(points, OFFICE_STAY, north(OFFICE_STAY, 70))
+
+  assert.deepEqual(placesOf(points), [1, 2, 2])
+})
+
+test("a stay 150 m from a place is a new place, so the shop across the street gets its own number", () => {
+  const points = day()
+  detour(points, OFFICE_STAY, north(OFFICE_STAY, 150))
+
+  assert.deepEqual(placesOf(points), [1, 2, 3])
+})
+
+test("a place is measured from its first stay, so small steps away don't drag its number down the street", () => {
+  const points = day()
+  detour(points, OFFICE_STAY, north(OFFICE_STAY, 80))
+  detour(points, north(OFFICE_STAY, 80), north(OFFICE_STAY, 160))
+
+  assert.deepEqual(placesOf(points), [1, 2, 2, 3])
+})

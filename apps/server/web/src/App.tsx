@@ -3,22 +3,21 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { useCallback, useEffect, useState } from "react"
-import { type Me, readMe, readSetupStatus } from "./api.ts"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { logOut, type Me, readMe, readSetupStatus } from "./api.ts"
 import { Button } from "./components/Button.tsx"
 import { Card } from "./components/Card.tsx"
+import { ErrorMessage } from "./components/ErrorMessage.tsx"
 import { Header } from "./components/Header.tsx"
+import { NavRail, type Page } from "./components/NavRail.tsx"
 import { takeInviteToken } from "./inviteLink.ts"
 import { AcceptInvitePage } from "./pages/AcceptInvitePage.tsx"
 import { DayPage } from "./pages/DayPage.tsx"
-import { HomePage } from "./pages/HomePage.tsx"
 import { LoginPage } from "./pages/LoginPage.tsx"
 import { SetupPage } from "./pages/SetupPage.tsx"
 import { UnlockPage } from "./pages/UnlockPage.tsx"
 import { UsersPage } from "./pages/UsersPage.tsx"
 import { useIdleLock } from "./useIdleLock.ts"
-
-type Page = "home" | "users" | "history"
 
 type State =
   | { kind: "loading" }
@@ -29,7 +28,7 @@ type State =
 
 async function readState(): Promise<State> {
   const me = await readMe()
-  if (me) return { kind: "signedIn", me, page: "home" }
+  if (me) return { kind: "signedIn", me, page: "history" }
   const setup = await readSetupStatus()
   return setup.needed ? { kind: "setup", needsToken: setup.needsToken, version: setup.version } : { kind: "signedOut" }
 }
@@ -38,6 +37,8 @@ export function App() {
   const [state, setState] = useState<State>({ kind: "loading" })
   const [invite, setInvite] = useState<string | null>(null)
   const [recoveryKey, setRecoveryKey] = useState<Uint8Array | null>(null)
+  const [signOutFailed, setSignOutFailed] = useState(false)
+  const signingOut = useRef(false)
   const lock = useCallback(
     () =>
       setRecoveryKey((key) => {
@@ -65,13 +66,51 @@ export function App() {
   }, [])
 
   const showInvite = invite !== null && (state.kind === "signedIn" || state.kind === "signedOut")
-  const open = (page: Page) => setState((s) => (s.kind === "signedIn" ? { ...s, page } : s))
+  const open = (page: Page) => {
+    setSignOutFailed(false)
+    setState((s) => (s.kind === "signedIn" ? { ...s, page } : s))
+  }
 
-  const reading = !showInvite && state.kind === "signedIn" && state.page === "history" && recoveryKey
-  const pageWidth = reading ? "wide" : state.kind === "setup" || showInvite ? "" : "narrow"
+  function signOut() {
+    if (signingOut.current) return
+    signingOut.current = true
+    setSignOutFailed(false)
+    logOut()
+      .then(
+        () => {
+          lock()
+          setState({ kind: "signedOut" })
+        },
+        () => setSignOutFailed(true)
+      )
+      .finally(() => (signingOut.current = false))
+  }
+
+  if (!showInvite && state.kind === "signedIn") {
+    const { me, page } = state
+    return (
+      <div className="shell">
+        <NavRail
+          page={page}
+          admin={me.role === "admin"}
+          onOpen={open}
+          onLock={recoveryKey ? lock : undefined}
+          onSignOut={signOut}
+        />
+        <div className={`page ${page === "history" && recoveryKey ? "wide" : "narrow"}`}>
+          <main className="content">
+            {signOutFailed && <ErrorMessage>Signing out didn't work. Try again.</ErrorMessage>}
+            {page === "users" && <UsersPage />}
+            {page === "history" && !recoveryKey && <UnlockPage email={me.email} onUnlocked={setRecoveryKey} />}
+            {page === "history" && recoveryKey && <DayPage recoveryKey={recoveryKey} />}
+          </main>
+        </div>
+      </div>
+    )
+  }
 
   return (
-    <div className={`page ${pageWidth}`}>
+    <div className={`page ${state.kind === "setup" || showInvite ? "" : "narrow"}`}>
       <Header title={state.kind === "setup" ? "Set up Colota Server" : undefined} />
       <main className="content">
         {state.kind === "setup" && <SetupPage needsToken={state.needsToken} version={state.version} onDone={refresh} />}
@@ -89,26 +128,6 @@ export function App() {
           />
         )}
         {!showInvite && state.kind === "signedOut" && <LoginPage onSignedIn={refresh} />}
-        {!showInvite && state.kind === "signedIn" && state.page === "home" && (
-          <HomePage
-            me={state.me}
-            onSignedOut={() => {
-              lock()
-              setState({ kind: "signedOut" })
-            }}
-            onUsers={() => open("users")}
-            onHistory={() => open("history")}
-          />
-        )}
-        {!showInvite && state.kind === "signedIn" && state.page === "users" && (
-          <UsersPage onBack={() => open("home")} />
-        )}
-        {!showInvite && state.kind === "signedIn" && state.page === "history" && !recoveryKey && (
-          <UnlockPage email={state.me.email} onUnlocked={setRecoveryKey} onBack={() => open("home")} />
-        )}
-        {!showInvite && state.kind === "signedIn" && state.page === "history" && recoveryKey && (
-          <DayPage recoveryKey={recoveryKey} onLock={lock} onBack={() => open("home")} />
-        )}
         {state.kind === "unreachable" && (
           <Card role="alert">
             <p>Colota Server can't be reached.</p>
