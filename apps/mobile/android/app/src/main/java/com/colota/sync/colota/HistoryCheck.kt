@@ -5,6 +5,7 @@
 
 package com.Colota.sync.colota
 
+import com.Colota.sync.colota.DayBlocks.SECONDS_PER_DAY
 import java.util.Base64
 
 /** The server's history doesn't match what the recovery words and the account's cards allow. */
@@ -31,10 +32,11 @@ internal class HistoryCheck(
     }
 
     /**
-     * The hashes of [day]'s blocks, each signed by its card's phone, opened with a recovery copy and, from an older
-     * generation, adopted by the card of [generation].
+     * Checks [day]'s blocks, each signed by its card's phone, opened with a recovery copy and, from an older
+     * generation, adopted by the card of [generation], and hands each block's points to [take] once it passed, so a
+     * day of many blocks never sits in memory whole.
      */
-    fun day(day: StoredDay, generation: Int, cards: Map<Int, Card>): List<String> {
+    fun day(day: StoredDay, generation: Int, cards: Map<Int, Card>, take: (List<BlockPoint>) -> Unit) {
         val dayKeys = mutableMapOf<String, ByteArray>()
         for (bytes in day.keyCopies) {
             val (card, opened) = cards.values.firstNotNullOfOrNull { card ->
@@ -51,11 +53,11 @@ internal class HistoryCheck(
             ColotaObjects.adoptedBlocks(adoption, cards.getValue(generation), day.day)
                 ?: throw HistoryMismatch("An adoption isn't signed by the current phone")
         }.orEmpty()
-        return day.inventory.map { entry ->
+        for (entry in day.inventory) {
             val bytes = entry.block ?: throw HistoryMismatch("A block was not sent")
             val card = cards[entry.generation] ?: throw HistoryMismatch("A block has no card")
             if (ColotaObjects.hash(bytes) != entry.hash) throw HistoryMismatch("A block doesn't match its hash")
-            val (header) = ColotaObjects.openBlock(bytes, decode(card.sign), dayKeys::get)
+            val (header, plaintext) = ColotaObjects.openBlock(bytes, decode(card.sign), dayKeys::get)
                 ?: throw HistoryMismatch("A block doesn't open")
             val matches = header.account == account && header.device == card.device &&
                 header.generation == entry.generation && header.day == day.day && header.series == entry.series &&
@@ -63,8 +65,18 @@ internal class HistoryCheck(
             if (!matches) throw HistoryMismatch("A block doesn't match its listing")
             // Only the current phone vouches for blocks of earlier phones, which a server could bring back.
             if (entry.generation < generation && entry.hash !in adopted) throw HistoryMismatch("A block isn't adopted")
-            entry.hash
+            take(pointsOf(plaintext))
         }
+    }
+
+    private fun pointsOf(plaintext: ByteArray): List<BlockPoint> {
+        val points = try {
+            BlockPoints.decode(BlockPoints.unpack(plaintext))
+        } catch (e: IllegalArgumentException) {
+            throw HistoryMismatch("A block's points don't read")
+        }
+        if (points.any { it.time !in 0 until SECONDS_PER_DAY }) throw HistoryMismatch("A point lies outside its day")
+        return points
     }
 
     private fun base64(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)

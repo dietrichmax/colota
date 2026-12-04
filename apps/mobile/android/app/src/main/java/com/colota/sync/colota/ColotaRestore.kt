@@ -16,7 +16,8 @@ import java.util.Base64
 
 /**
  * Takes over an account on a newly paired phone with its recovery words: checks every card against the words, reads
- * and checks the whole history with the recovery key, then switches the account to a new card of this phone.
+ * and checks the whole history with the recovery key and keeps its points on the phone, then switches the account to
+ * a new card of this phone.
  */
 class ColotaRestore(
     private val storage: SecureStorageHelper,
@@ -121,7 +122,10 @@ class ColotaRestore(
         return account.client.allowReading(request)
     }
 
-    /** Every day with blocks and its block hashes, each day checked by [HistoryCheck.day]. */
+    /**
+     * Every day with blocks and its block hashes, each day checked by [HistoryCheck.day] and its points kept on the
+     * phone block by block, so a long history never sits in memory whole.
+     */
     private suspend fun history(
         account: Account,
         info: AccountInfo,
@@ -150,8 +154,8 @@ class ColotaRestore(
             }
             for (day in page.days) {
                 // A day can hold key copies whose blocks aren't stored yet; only days with blocks are adopted.
-                val hashes = account.check.day(day, info.generation, cards)
-                if (hashes.isNotEmpty()) history[day.day] = hashes
+                account.check.day(day, info.generation, cards) { points -> sync.takeHistory(day.day, points, now()) }
+                if (day.inventory.isNotEmpty()) history[day.day] = day.inventory.map { it.hash }
             }
             from = page.next ?: return Answer.Ok(history)
         }

@@ -20,6 +20,11 @@ import kotlin.math.roundToInt
 /** A day's points as FORMATS.md stores them: rounded to each column's unit, anything missing or impossible unknown. */
 internal object PointRows {
 
+    // What a block stores per unit of the locations column; HistoryRows turns it back.
+    const val DEGREES = 1e7
+    const val SPEED = 100.0
+    const val BEARING = 10.0
+
     private val knownZones by lazy { ZoneId.getAvailableZoneIds() }
 
     /** The points of [day] this phone sends, each numbered by its id minus [uploadBase]. */
@@ -58,12 +63,12 @@ internal object PointRows {
 
     private fun point(cursor: Cursor, day: Int, upload: Int) = BlockPoint(
         time = (cursor.getLong(1) - day * SECONDS_PER_DAY).toInt(),
-        lat = cursor.scaled(2, 1e7),
-        lon = cursor.scaled(3, 1e7),
+        lat = cursor.scaled(2, DEGREES),
+        lon = cursor.scaled(3, DEGREES),
         accuracy = cursor.scaled(4, 1.0),
         altitude = cursor.scaled(5, 1.0),
-        speed = cursor.scaled(6, 100.0),
-        bearing = cursor.scaled(7, 10.0),
+        speed = cursor.scaled(6, SPEED),
+        bearing = cursor.scaled(7, BEARING),
         battery = cursor.scaled(8, 1.0).takeIf { it in 0..100 } ?: UNKNOWN,
         batteryStatus = cursor.scaled(9, 1.0).takeIf { it in 1..3 } ?: UNKNOWN,
         zone = ianaZone(cursor.getString(10)),

@@ -35,9 +35,9 @@ internal class TestAccount(val entropy: ByteArray = Random(1).nextBytes(32)) {
         val bytes = card.signed(rootSeed)
 
         /** A block of [day] under a new day key, with the recovery copy the server sends a phone holding the words. */
-        fun block(day: Int, first: Int): Pair<StoredBlock, ByteArray> {
+        fun block(day: Int, first: Int, points: List<BlockPoint> = listOf(point(first))): Pair<StoredBlock, ByteArray> {
             val key = ColotaObjects.newDayKey()
-            return sealed(day, first, key) to copy(key, day)
+            return sealed(day, first, key, plaintext = BlockPoints.pack(BlockPoints.encode(points))) to copy(key, day)
         }
 
         fun sealed(
@@ -46,14 +46,15 @@ internal class TestAccount(val entropy: ByteArray = Random(1).nextBytes(32)) {
             key: DayKey,
             generation: Int = this.generation,
             account: String = id,
-            device: String = card.device
+            device: String = card.device,
+            plaintext: ByteArray = BlockPoints.pack(BlockPoints.encode(listOf(point(first))))
         ): StoredBlock {
             val series = ColotaObjects.newSeries()
             val header = BlockHeader(
                 account, device, generation, series, day, first, first + 60, BlockHeader.SYNC, key.id, emptyList(),
                 day * 86_400L
             )
-            val block = ColotaObjects.sealBlock(header, ByteArray(16), key.bytes, keys.sign)
+            val block = ColotaObjects.sealBlock(header, plaintext, key.bytes, keys.sign)
             return StoredBlock(ColotaObjects.hash(block), generation, series, first, first + 60, key.id, block)
         }
 
@@ -73,6 +74,10 @@ internal class TestAccount(val entropy: ByteArray = Random(1).nextBytes(32)) {
         fun adoption(day: Int, vararg blocks: StoredBlock) =
             ColotaObjects.adoption(card, day, blocks.map { it.hash }, keys.sign)
     }
+
+    /** A point [time] seconds into its day with every column known. */
+    fun point(time: Int, note: String? = null) =
+        BlockPoint(time, 481_371_234, 115_754_321, 5, 520, 1_234, 905, 80, 2, "Europe/Berlin", note, upload = 1)
 
     private fun base64(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)
 }
