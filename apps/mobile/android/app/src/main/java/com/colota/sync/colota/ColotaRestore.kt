@@ -42,7 +42,13 @@ class ColotaRestore(
 
     private val random = SecureRandom()
 
-    private inner class Account(val client: ColotaApi, val id: String, val device: String, entropy: ByteArray) {
+    private inner class Account(
+        val client: ColotaApi,
+        val id: String,
+        val device: String,
+        entropy: ByteArray,
+        val floor: ColotaSync.Floor
+    ) {
         val rootSeed = RecoveryWords.rootSeed(entropy)
         val recoverySeed = RecoveryWords.recoverySeed(entropy)
         val root = Ed25519PrivateKeyParameters(rootSeed, 0).generatePublicKey().encoded
@@ -62,6 +68,8 @@ class ColotaRestore(
 
     private suspend fun restoreAlone(entropy: ByteArray): Answer<Unit> {
         check(!sync.started() || sync.pendingSwitch() != null) { "This phone has an account" }
+        // Points recorded from here on are this phone's and go up after the switch.
+        val floor = sync.floor()
         val url = checkNotNull(storage.getString(KEY_COLOTA_SERVER_URL)) { "Not paired" }
         keys.saveWords(entropy)
         val client = api(url, storage.getString(KEY_COLOTA_DEVICE_TOKEN))
@@ -72,7 +80,7 @@ class ColotaRestore(
             is Answer.Retry -> return answer
         }
         val id = device.account ?: return Answer.Refused(404)
-        val account = Account(client, id, device.id, entropy)
+        val account = Account(client, id, device.id, entropy, floor)
         repeat(SWITCH_ATTEMPTS) {
             when (val answer = attempt(account)) {
                 is Answer.Refused -> if (answer.status != 409) return answer
@@ -219,7 +227,7 @@ class ColotaRestore(
             sign = phone.signPublic()
         )
         val bytes = card.signed(account.rootSeed)
-        sync.startSwitch(card, bytes)
+        sync.startSwitch(card, bytes, account.floor)
         return card to bytes
     }
 

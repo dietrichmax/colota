@@ -108,6 +108,80 @@ class BackupRestorerTest {
     }
 
     @Test
+    fun `a restore keeps every Colota Server table of this phone, since the archive's belong to keys it may not hold`() {
+        seedDatabase(latPrefix = 51.0)
+        saveColotaState(account = "archive", generation = 1)
+        val backup = backupBytes()
+        db.writableDatabase.delete("colota_state", null, null)
+        saveColotaState(account = "live", generation = 1)
+        db.writableDatabase.execSQL(
+            "INSERT INTO colota_days (day, series, upload_base, dirty, over, edits) VALUES (20787, 's', 0, 0, 0, 0)"
+        )
+        db.writableDatabase.execSQL(
+            "INSERT INTO colota_blocks (hash, day, series, first, last, count, kind, replaces, bytes, state) " +
+                "VALUES ('block', 20787, 's', 0, 60, 1, 'sync', '', x'00', 0)"
+        )
+        db.writableDatabase.execSQL(
+            "INSERT INTO colota_key_copies (key_id, reader, day, bytes) VALUES ('key', 'kem', 20787, x'00')"
+        )
+
+        restorer.restore(ByteArrayInputStream(backup), password)
+
+        assertEquals("live", colotaQuery("SELECT account FROM colota_state"))
+        assertEquals("20787", colotaQuery("SELECT day FROM colota_days"))
+        assertEquals("block", colotaQuery("SELECT hash FROM colota_blocks"))
+        assertEquals("key", colotaQuery("SELECT key_id FROM colota_key_copies"))
+    }
+
+    @Test
+    fun `a fresh account sends the restored points, so restoring right after creating it brings the history up`() {
+        seedDatabase(latPrefix = 51.0)
+        val backup = backupBytes()
+        saveColotaState(account = "live", generation = 1)
+
+        restorer.restore(ByteArrayInputStream(backup), password)
+
+        assertEquals("0 0", colotaQuery("SELECT seen_id || ' ' || base_id FROM colota_state"))
+    }
+
+    @Test
+    fun `an account that gave points to days never sends restored ones, whose ids can lie inside those days`() {
+        seedDatabase(latPrefix = 51.0)
+        val backup = backupBytes()
+        saveColotaState(account = "live", generation = 1)
+        db.writableDatabase.execSQL(
+            "INSERT INTO colota_days (day, series, upload_base, dirty, over, edits) VALUES (20787, 's', 0, 0, 0, 0)"
+        )
+
+        restorer.restore(ByteArrayInputStream(backup), password)
+
+        assertEquals("10 10", colotaQuery("SELECT seen_id || ' ' || base_id FROM colota_state"))
+    }
+
+    @Test
+    fun `a phone that took over an account never sends restored points, as its history is the server's`() {
+        seedDatabase(latPrefix = 51.0)
+        val backup = backupBytes()
+        saveColotaState(account = "live", generation = 2)
+
+        restorer.restore(ByteArrayInputStream(backup), password)
+
+        assertEquals("10 10", colotaQuery("SELECT seen_id || ' ' || base_id FROM colota_state"))
+    }
+
+    @Test
+    fun `a phone without Colota Server drops the archive's sync state and syncs nothing`() {
+        seedDatabase(latPrefix = 51.0)
+        saveColotaState(account = "archive", generation = 1)
+        val backup = backupBytes()
+        db.writableDatabase.delete("colota_state", null, null)
+
+        restorer.restore(ByteArrayInputStream(backup), password)
+
+        assertEquals("0", colotaQuery("SELECT COUNT(*) FROM colota_state"))
+    }
+
+    @Test
     fun `a restore onto a new phone keeps the backup's ids, so deleted points never come back as new`() {
         seedDatabase(latPrefix = 51.0)
         db.writableDatabase.delete(DatabaseHelper.TABLE_LOCATIONS, "id > 5", null)
@@ -255,6 +329,30 @@ class BackupRestorerTest {
         }
         return DatabaseHelper.getInstance(context).writableDatabase
             .insertOrThrow(DatabaseHelper.TABLE_LOCATIONS, null, values)
+    }
+
+    private fun saveColotaState(account: String, generation: Int) {
+        val values = ContentValues().apply {
+            put("id", 1)
+            put("account", account)
+            put("device", "device")
+            put("generation", generation)
+            put("root", "root")
+            put("recovery", "recovery")
+            put("kem", "kem")
+            put("sign", "sign")
+            put("card_bytes", ByteArray(1))
+            put("registered", 1)
+            put("seen_id", 0)
+            put("base_id", 0)
+        }
+        db.writableDatabase.insertOrThrow("colota_state", null, values)
+    }
+
+    private fun colotaQuery(sql: String): String {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        return DatabaseHelper.getInstance(context).readableDatabase.rawQuery(sql, null)
+            .use { it.moveToFirst(); it.getString(0) }
     }
 
     private fun backupBytes(): ByteArray {
