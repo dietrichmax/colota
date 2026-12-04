@@ -304,7 +304,7 @@ describe("DataManagementScreen", () => {
         expect(mockShowConfirm).toHaveBeenCalledWith(
           expect.objectContaining({
             title: "Delete all 12,000 locations?",
-            message: expect.stringContaining("except 3 days not yet on your Colota Server")
+            message: expect.stringContaining("except 3 days with points your Colota Server may not have")
           })
         )
       )
@@ -324,7 +324,7 @@ describe("DataManagementScreen", () => {
         expect(mockShowConfirm).toHaveBeenCalledWith(
           expect.objectContaining({
             title: "Delete 3,120 locations older than 90 days?",
-            message: expect.stringContaining("except 3 days not yet on your Colota Server")
+            message: expect.stringContaining("except 3 days with points your Colota Server may not have")
           })
         )
       )

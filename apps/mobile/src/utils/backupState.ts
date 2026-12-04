@@ -131,11 +131,11 @@ export interface ConfirmCopy {
   confirmText: string
 }
 
-/** Names the count it replaces and the date it replaces them with. */
-export function restoreConfirm(total: number, manifest: BackupManifest): ConfirmCopy {
+/** Names the count it replaces and the date it replaces them with; a paired phone also hears what Colota Server keeps. */
+export function restoreConfirm(total: number, manifest: BackupManifest, paired: boolean): ConfirmCopy {
   return {
     title: t("backup.replace.title", { count: total, n: total.toLocaleString() }),
-    message: t("backup.replace.message", { date: madeOn(manifest) }),
+    message: t(paired ? "backup.replace.messagePaired" : "backup.replace.message", { date: madeOn(manifest) }),
     confirmText: t("backup.replace.confirm")
   }
 }
