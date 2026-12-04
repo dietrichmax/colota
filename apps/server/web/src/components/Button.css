@@ -1,9 +1,13 @@
 .button {
-  height: var(--size-touch);
-  padding: 0 var(--space-xl);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  height: 40px;
+  padding: 0 var(--space-20);
   border-radius: var(--radius-pill);
   font: inherit;
-  font-size: var(--fs-input);
+  font-size: var(--fs-body);
   font-weight: 600;
   cursor: pointer;
 }

@@ -43,7 +43,7 @@ test("a browser gets the web UI without a login, under a CSP that allows only th
   assert.equal(res.headers["content-type"], "text/html; charset=utf-8")
   assert.equal(
     res.headers["content-security-policy"],
-    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; " +
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; " +
       "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
   )
   assert.equal(res.headers["x-content-type-options"], "nosniff")

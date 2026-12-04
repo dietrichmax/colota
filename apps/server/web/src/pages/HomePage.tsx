@@ -8,6 +8,7 @@ import { logOut, type Me } from "../api.ts"
 import { Button } from "../components/Button.tsx"
 import { Card } from "../components/Card.tsx"
 import { ErrorMessage } from "../components/ErrorMessage.tsx"
+import { PageHeading } from "../components/PageHeading.tsx"
 
 export function HomePage({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
   const [failed, setFailed] = useState(false)
@@ -18,13 +19,15 @@ export function HomePage({ me, onSignedOut }: { me: Me; onSignedOut: () => void 
 
   return (
     <>
-      <h1>Hello, {me.name}</h1>
+      <PageHeading title={`Hello, ${me.name}`} />
       <Card>
         <p>Signed in as {me.email}.</p>
         {failed && <ErrorMessage>Signing out didn't work. Try again.</ErrorMessage>}
-        <Button variant="outlined" onClick={signOut}>
-          Sign out
-        </Button>
+        <div className="actions">
+          <Button variant="outlined" onClick={signOut}>
+            Sign out
+          </Button>
+        </div>
       </Card>
     </>
   )
