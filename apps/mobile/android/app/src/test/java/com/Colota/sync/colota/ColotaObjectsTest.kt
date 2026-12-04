@@ -70,6 +70,24 @@ class ColotaObjectsTest {
     }
 
     @Test
+    fun `a restoring phone reads the server's cards and adoptions back only from the keys that signed them`() {
+        val root = b64(cards[0].root)
+        for ((i, card) in cards.withIndex()) {
+            val stored = bytes(fixture.getJSONArray("cards").getJSONObject(i), "bytes")
+            assertEquals(card, Card.verify(stored, root))
+            assertNull(Card.verify(stored, b64(cards[0].sign)))
+        }
+        val adoption = fixture.getJSONArray("adoptions").getJSONObject(0)
+        val stored = bytes(adoption, "bytes")
+        val day = adoption.getJSONObject("header").getInt("day")
+        val listed = adoption.getJSONObject("header").getJSONArray("blocks").strings()
+        assertEquals(listed, ColotaObjects.adoptedBlocks(stored, cards[1], day))
+        assertNull(ColotaObjects.adoptedBlocks(stored, cards[1], day + 1))
+        assertNull(ColotaObjects.adoptedBlocks(stored, cards[0], day))
+        assertNull(ColotaObjects.adoptedBlocks(stored, cards[1].copy(generation = 3), day))
+    }
+
+    @Test
     fun `signatures move to Ed25519 plus ML-DSA-65 before NIST deprecates Ed25519 in 2030`() {
         assertTrue(
             "NIST IR 8547 deprecates Ed25519 in 2030. Move every signed object of apps/server/FORMATS.md to " +

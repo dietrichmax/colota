@@ -97,21 +97,56 @@ class ColotaSync(
     fun start(card: Card, cardBytes: ByteArray) {
         PASS.withLock {
             dbHelper.requireNotRestoring()
-            val values = ContentValues().apply {
-                put("id", 1)
-                put("account", card.account)
-                put("device", card.device)
-                put("generation", card.generation)
-                put("root", card.root)
-                put("recovery", card.recovery)
-                put("kem", card.kem)
-                put("sign", card.sign)
-                put("card_bytes", cardBytes)
-                put("registered", 0)
-                put("seen_id", 0)
-            }
-            dbHelper.writableDatabase.insertOrThrow(STATE, null, values)
+            insertState(card, cardBytes)
         }
+    }
+
+    /**
+     * Starts the sync state for a phone switch to [card], replacing a switch that never went through. Nothing is sealed
+     * or sent until [registered], since the server takes the card only with the switch. Throws if an account exists.
+     */
+    fun startSwitch(card: Card, cardBytes: ByteArray) {
+        require(card.generation > 1) { "A switch needs a later card" }
+        PASS.withLock {
+            dbHelper.requireNotRestoring()
+            inTransaction(dbHelper.writableDatabase) {
+                dbHelper.writableDatabase.delete(STATE, "registered = 0 AND generation > 1", null)
+                insertState(card, cardBytes)
+            }
+        }
+    }
+
+    /** The card of a phone switch that the server hasn't confirmed, signed as the bytes beside it. */
+    fun pendingSwitch(): Pair<Card, ByteArray>? {
+        val db = dbHelper.readableDatabase
+        val bytes = db.rawQuery("SELECT card_bytes FROM $STATE WHERE registered = 0 AND generation > 1", null)
+            .use { if (it.moveToFirst()) it.getBlob(0) else null } ?: return null
+        return card(db)!! to bytes
+    }
+
+    /** The server took the card signed as [cardBytes], by registering it or with a phone switch, so syncing starts. */
+    fun registered(cardBytes: ByteArray) = PASS.withLock {
+        dbHelper.requireNotRestoring()
+        val update = dbHelper.writableDatabase.compileStatement("UPDATE $STATE SET registered = 1 WHERE card_bytes = ?")
+        update.bindBlob(1, cardBytes)
+        check(update.executeUpdateDelete() == 1) { "The sync state holds another card" }
+    }
+
+    private fun insertState(card: Card, cardBytes: ByteArray) {
+        val values = ContentValues().apply {
+            put("id", 1)
+            put("account", card.account)
+            put("device", card.device)
+            put("generation", card.generation)
+            put("root", card.root)
+            put("recovery", card.recovery)
+            put("kem", card.kem)
+            put("sign", card.sign)
+            put("card_bytes", cardBytes)
+            put("registered", 0)
+            put("seen_id", 0)
+        }
+        dbHelper.writableDatabase.insertOrThrow(STATE, null, values)
     }
 
     /**
@@ -124,7 +159,7 @@ class ColotaSync(
             val db = dbHelper.writableDatabase
             val card = card(db) ?: return 0
             val phone = keys.phone() ?: return 0
-            if (!belongsTo(card, phone)) {
+            if (!phone.owns(card)) {
                 AppLogger.w(TAG, "The sync state belongs to other keys, nothing sealed")
                 return 0
             }
@@ -156,30 +191,30 @@ class ColotaSync(
      * Answers Ok, or the first other answer as [ColotaApi] gives it.
      */
     suspend fun sync(api: ColotaApi, now: () -> Long = { System.currentTimeMillis() / 1000 }): Answer<Unit> =
-        SENDING.withLock { register(api).let { if (it is Answer.Ok) rounds(api, now) else it } }
+        SENDING.withLock {
+            if (withContext(Dispatchers.IO) { pendingSwitch() } != null) {
+                AppLogger.w(TAG, "The phone switch isn't finished, nothing sent")
+                return@withLock Answer.Ok(Unit)
+            }
+            register(api).let { if (it is Answer.Ok) rounds(api, now) else it }
+        }
 
     /** The server refuses uploads from a phone not on its card, so the card goes first, the same bytes each time. */
     private suspend fun register(api: ColotaApi): Answer<Unit> {
         val cardBytes = withContext(Dispatchers.IO) {
             val db = dbHelper.readableDatabase
-            val bytes = db.rawQuery("SELECT card_bytes FROM $STATE WHERE registered = 0", null)
+            val bytes = db.rawQuery("SELECT card_bytes FROM $STATE WHERE registered = 0 AND generation = 1", null)
                 .use { if (it.moveToFirst()) it.getBlob(0) else null } ?: return@withContext null
             // A card restored from another phone would make this token its phone, without the keys to sign for it.
             val phone = keys.phone()
-            if (phone == null || !belongsTo(card(db)!!, phone)) {
+            if (phone == null || !phone.owns(card(db)!!)) {
                 AppLogger.w(TAG, "The sync state belongs to other keys, not registered")
                 return@withContext null
             }
             bytes
         } ?: return Answer.Ok(Unit)
         val answer = api.register(cardBytes)
-        if (answer is Answer.Ok) withContext(Dispatchers.IO) {
-            PASS.withLock {
-                dbHelper.requireNotRestoring()
-                dbHelper.writableDatabase
-                    .execSQL("UPDATE $STATE SET registered = 1 WHERE card_bytes = ?", arrayOf(cardBytes))
-            }
-        }
+        if (answer is Answer.Ok) withContext(Dispatchers.IO) { registered(cardBytes) }
         return answer
     }
 
@@ -328,10 +363,6 @@ class ColotaSync(
                 it.getString(6)
             )
         }
-
-    /** A database restored from another phone or account holds a card this phone's keys can't sign for. */
-    private fun belongsTo(card: Card, phone: PhoneKeys) =
-        card.kem == phone.kemPublic() && card.sign == phone.signPublic()
 
     /** Marks the days of every point saved since the last pass, imported or late ones included, as dirty. */
     private fun giveNewPointsTheirDays(db: SQLiteDatabase) {

@@ -35,6 +35,19 @@ data class Card(
     )
 
     fun signed(rootSeed: ByteArray) = Signed.sign("colota/phone/v1", listOf(toJson()), rootSeed)
+
+    companion object {
+        /** The card, or null unless `root` signed it in its exact form. */
+        fun verify(bytes: ByteArray, root: ByteArray): Card? {
+            val (json) = Signed.verify(root, "colota/phone/v1", bytes, 1) ?: return null
+            return exactly(json, Card::toJson) {
+                Card(
+                    it.getString("account"), it.getString("device"), it.getInt("generation"), it.getString("root"),
+                    it.getString("recovery"), it.getString("kem"), it.getString("sign")
+                )
+            }
+        }
+    }
 }
 
 data class BlockHeader(
@@ -111,6 +124,7 @@ object ColotaObjects {
 
     private const val BLOCK = "colota/block/v1"
     private const val KEY_COPY = "colota/key-copy/v1"
+    private const val ADOPTION = "colota/adoption/v1"
     private const val IV_BYTES = 12
     private const val DAY_KEY_BYTES = 32
     private const val ESEED_BYTES = 64
@@ -222,16 +236,21 @@ object ColotaObjects {
         }
     }
 
-    fun adoption(card: Card, day: Int, blocks: List<String>, signSeed: ByteArray) = Signed.sign(
-        "colota/adoption/v1",
-        listOf(
-            Signed.exactJson(
-                "v" to 1, "account" to card.account, "device" to card.device, "generation" to card.generation,
-                "day" to day, "blocks" to blocks.sorted()
-            )
-        ),
-        signSeed
+    fun adoption(card: Card, day: Int, blocks: List<String>, signSeed: ByteArray) =
+        Signed.sign(ADOPTION, listOf(adoptionJson(card, day, blocks.sorted())), signSeed)
+
+    private fun adoptionJson(card: Card, day: Int, blocks: List<String>) = Signed.exactJson(
+        "v" to 1, "account" to card.account, "device" to card.device, "generation" to card.generation, "day" to day,
+        "blocks" to blocks
     )
+
+    /** The block hashes an adoption lists, or null unless `card` signed it for `day` in its exact form. */
+    fun adoptedBlocks(bytes: ByteArray, card: Card, day: Int): List<String>? {
+        val (json) = Signed.verify(Base64.getDecoder().decode(card.sign), ADOPTION, bytes, 1) ?: return null
+        return exactly(json, { blocks: List<String> -> adoptionJson(card, day, blocks) }) {
+            it.getJSONArray("blocks").let { list -> List(list.length()) { i -> list.getString(i) } }
+        }
+    }
 
     /** `device` is the server's ID of the device row, from `GET /v1/device`. */
     fun readRequest(account: String, device: String, until: Long, rootSeed: ByteArray) = Signed.sign(
