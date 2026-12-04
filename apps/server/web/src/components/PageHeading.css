@@ -3,7 +3,3 @@
   font-size: var(--fs-label);
   color: var(--color-text-secondary);
 }
-
-h1:focus {
-  outline: none;
-}

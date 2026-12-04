@@ -3,8 +3,9 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type FormEvent, useEffect, useId, useRef, useState } from "react"
+import { type FormEvent, useEffect, useRef, useState } from "react"
 import { setUp, type SetupResult } from "../api.ts"
+import { AccountCards, readAccount } from "../components/AccountCards.tsx"
 import { Button } from "../components/Button.tsx"
 import { Card } from "../components/Card.tsx"
 import { CheckRows } from "../components/CheckRows.tsx"
@@ -14,7 +15,7 @@ import { PageHeading } from "../components/PageHeading.tsx"
 import { Steps } from "../components/Steps.tsx"
 import { TextField } from "../components/TextField.tsx"
 import { loginKey } from "../password/index.ts"
-import { isShortPassword, MIN_PASSWORD_LENGTH } from "../password/rules.ts"
+import { isShortPassword, SHORT_PASSWORD_MESSAGE } from "../password/rules.ts"
 import { withLoginKey } from "../signIn.ts"
 import { tooManyAttempts } from "../tooManyAttempts.ts"
 
@@ -39,7 +40,6 @@ export function SetupPage({ needsToken, version, onDone }: Props) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const headings = [useRef<HTMLHeadingElement>(null), useRef<HTMLHeadingElement>(null)]
-  const [accountId, historyId] = [useId(), useId()]
 
   useEffect(() => headings[step].current?.focus(), [step])
 
@@ -51,18 +51,14 @@ export function SetupPage({ needsToken, version, onDone }: Props) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    const field = (name: string) => String(form.get(name) ?? "")
-    const [email, password] = [field("email"), field("password")]
+    const { name, email, password } = readAccount(event.currentTarget)
     if (isShortPassword(password)) {
-      setMessage(`Use at least ${MIN_PASSWORD_LENGTH} characters for the password.`)
+      setMessage(SHORT_PASSWORD_MESSAGE)
       return
     }
     setBusy(true)
     setMessage(null)
-    const result = await withLoginKey(email, password, loginKey, (key) =>
-      setUp({ name: field("name"), email, loginKey: key, token })
-    )
+    const result = await withLoginKey(email, password, loginKey, (key) => setUp({ name, email, loginKey: key, token }))
     setBusy(false)
     if (result.kind === "ok") onDone()
     else if (result.kind === "wrongToken") {
@@ -130,29 +126,7 @@ export function SetupPage({ needsToken, version, onDone }: Props) {
           title="Your account"
           subtitle="You use it to sign in, manage the server and invite others."
         />
-        <Card aria-labelledby={accountId}>
-          <h2 id={accountId}>Admin account</h2>
-          <div className="fields">
-            <TextField label="Name" name="name" autoComplete="name" required maxLength={100} />
-            <TextField label="Email" name="email" type="email" autoComplete="username" required />
-            <TextField
-              label="Password"
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              required
-              minLength={MIN_PASSWORD_LENGTH}
-              hint={`At least ${MIN_PASSWORD_LENGTH} characters.`}
-            />
-          </div>
-        </Card>
-        <Card tight aria-labelledby={historyId}>
-          <h2 id={historyId}>Your password also unlocks your history</h2>
-          <p className="card-text">
-            Your locations are stored encrypted. Your password opens them in the browser, so a password manager can keep
-            it for you.
-          </p>
-        </Card>
+        <AccountCards title="Admin account" />
         {message && <ErrorMessage>{message}</ErrorMessage>}
         <div className="actions">
           <Button type="submit" disabled={busy || !secure}>

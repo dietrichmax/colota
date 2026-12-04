@@ -75,6 +75,51 @@ export async function setUp(account: {
   return { kind: "failed" }
 }
 
+export type Invite = { id: string; expiresAt: string }
+
+export type AcceptResult =
+  | { kind: "ok" }
+  | { kind: "gone" }
+  | { kind: "emailTaken" }
+  | { kind: "limited"; retryAfterSeconds: number }
+  | { kind: "failed" }
+
+export async function listInvites(): Promise<Invite[]> {
+  const res = await fetch("/api/invites")
+  if (!res.ok) throw new Error(`/api/invites answered ${res.status}`)
+  return res.json()
+}
+
+/** The token comes back only here, so the link can be shown once. */
+export async function createInvite(): Promise<Invite & { token: string }> {
+  const res = await fetch("/api/invites", { method: "POST" })
+  if (!res.ok) throw new Error(`/api/invites answered ${res.status}`)
+  return res.json()
+}
+
+export async function cancelInvite(id: string): Promise<void> {
+  const res = await fetch(`/api/invites/${encodeURIComponent(id)}`, { method: "DELETE" })
+  // 404: it had expired or was used meanwhile, so it is gone either way.
+  if (!res.ok && res.status !== 404) throw new Error(`/api/invites answered ${res.status}`)
+}
+
+/** Creates an account from an invite. Takes the login key, never the password itself. */
+export async function acceptInvite(account: {
+  token: string
+  name: string
+  email: string
+  loginKey: string
+}): Promise<AcceptResult> {
+  const { token, name, email, loginKey } = account
+  const res = await postJson("/api/invites/accept", { token, name, email, password: loginKey })
+  if (!res) return { kind: "failed" }
+  if (res.ok) return { kind: "ok" }
+  if (res.status === 404) return { kind: "gone" }
+  if (res.status === 409) return { kind: "emailTaken" }
+  if (res.status === 429) return limited(res)
+  return { kind: "failed" }
+}
+
 export async function logOut(): Promise<void> {
   const res = await fetch("/api/logout", { method: "POST" })
   // 401: the session had already ended.

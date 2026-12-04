@@ -81,3 +81,12 @@ code {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.invite-link {
+  overflow-wrap: anywhere;
+  font-size: var(--fs-body);
+}
+
+[tabindex="-1"]:focus {
+  outline: none;
+}
