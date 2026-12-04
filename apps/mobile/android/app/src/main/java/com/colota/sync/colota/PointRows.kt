@@ -1,0 +1,80 @@
+/**
+ * Copyright (C) 2026 Max Dietrich
+ * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
+ */
+
+package com.Colota.sync.colota
+
+import android.database.Cursor
+import android.database.sqlite.SQLiteDatabase
+import com.Colota.data.ColotaTables.STATE
+import com.Colota.data.DatabaseHelper.Companion.TABLE_LOCATIONS
+import com.Colota.sync.colota.BlockPoint.Companion.UNKNOWN
+import com.Colota.sync.colota.DayBlocks.SECONDS_PER_DAY
+import java.time.DateTimeException
+import java.time.ZoneId
+import java.time.ZoneOffset
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/** A day's points as FORMATS.md stores them: rounded to each column's unit, anything missing or impossible unknown. */
+internal object PointRows {
+
+    private val knownZones by lazy { ZoneId.getAvailableZoneIds() }
+
+    /** The points of [day] above the state's `base_id`, each numbered by its id minus [uploadBase]. */
+    fun day(db: SQLiteDatabase, day: Int, uploadBase: Long): List<BlockPoint> = db.rawQuery(
+        "SELECT id, timestamp, latitude, longitude, accuracy, altitude, speed, bearing, battery, battery_status, " +
+            "time_zone, note FROM $TABLE_LOCATIONS WHERE timestamp >= ? AND timestamp < ? " +
+            "AND id > (SELECT base_id FROM $STATE) ORDER BY timestamp, id",
+        arrayOf((day * SECONDS_PER_DAY).toString(), ((day + 1) * SECONDS_PER_DAY).toString())
+    ).use { cursor ->
+        buildList {
+            while (cursor.moveToNext()) {
+                // Ids only rise and are never reused, so a point saved later always lands above the day's blocks.
+                val upload = cursor.getLong(0) - uploadBase
+                require(upload in 1..Int.MAX_VALUE) { "Upload number $upload out of range" }
+                add(point(cursor, day, upload.toInt()))
+            }
+        }
+    }
+
+    /** An IANA name for a zone ID; a fixed offset becomes its `Etc/GMT` zone, or UTC without a whole hour. */
+    fun ianaZone(id: String?): String {
+        if (id == null) return "UTC"
+        if (id in knownZones) return id
+        val offset = try {
+            ZoneId.of(id).normalized() as? ZoneOffset
+        } catch (e: DateTimeException) {
+            null
+        } ?: return "UTC"
+        val hours = offset.totalSeconds / 3600
+        return when {
+            offset.totalSeconds % 3600 != 0 || hours == 0 -> "UTC"
+            // Etc zones count the other way round: Etc/GMT-5 is five hours ahead of UTC.
+            else -> "Etc/GMT${if (hours > 0) "-" else "+"}${abs(hours)}"
+        }
+    }
+
+    private fun point(cursor: Cursor, day: Int, upload: Int) = BlockPoint(
+        time = (cursor.getLong(1) - day * SECONDS_PER_DAY).toInt(),
+        lat = cursor.scaled(2, 1e7),
+        lon = cursor.scaled(3, 1e7),
+        accuracy = cursor.scaled(4, 1.0),
+        altitude = cursor.scaled(5, 1.0),
+        speed = cursor.scaled(6, 100.0),
+        bearing = cursor.scaled(7, 10.0),
+        battery = cursor.scaled(8, 1.0).takeIf { it in 0..100 } ?: UNKNOWN,
+        batteryStatus = cursor.scaled(9, 1.0).takeIf { it in 1..3 } ?: UNKNOWN,
+        zone = ianaZone(cursor.getString(10)),
+        note = cursor.getString(11),
+        upload = upload
+    )
+
+    private fun Cursor.scaled(column: Int, factor: Double): Int {
+        if (isNull(column)) return UNKNOWN
+        val value = getDouble(column) * factor
+        // Also false for NaN and infinity.
+        return if (abs(value) < Int.MAX_VALUE) value.roundToInt() else UNKNOWN
+    }
+}
