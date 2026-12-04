@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto"
 import { test } from "node:test"
 import type { PoolClient } from "pg"
 import { readerId } from "../src/keys.ts"
-import { countRead, countUpload } from "../src/limits.ts"
+import { countRead, countSessionRead, countUpload } from "../src/limits.ts"
 import { hashOf, keyPair, makeBlock, makeCopy, newPhone, readRequest, SERIES, start, TODAY } from "./phone.ts"
 import { loginKey } from "./loginKey.ts"
 
@@ -110,6 +110,60 @@ test("a phone that only knows the password reads nothing, not even which days ha
 
   assert.equal((await get(server, "/v1/account", token)).statusCode, 403)
   assert.equal((await get(server, `/v1/days?from=${TODAY}&to=${TODAY}`, token)).statusCode, 403)
+})
+
+const browse = (server: Server, url: string, session: string | null = server.session) =>
+  server.app.inject({ url, cookies: session ? { "__Host-session": session } : undefined })
+
+test("a signed-in browser reads the cards and days with the recovery copies, the ones its password opens", async (t) => {
+  const server = await start(t)
+  const { sent, recovery } = await fillDay(server, TODAY)
+
+  const account = await browse(server, "/api/account")
+  const days = await browse(server, `/api/days?from=${TODAY - 1}&to=${TODAY}&blocks=true`)
+
+  assert.deepEqual(account.json(), (await get(server, "/v1/account")).json())
+  const [day] = days.json().days
+  assert.deepEqual(day.keyCopies, [recovery.toString("base64")])
+  assert.deepEqual(
+    day.inventory.map((entry: { block: string }) => entry.block),
+    sent.map((block) => block.toString("base64"))
+  )
+})
+
+test("a browser needs a session, and one without keys is told so, so it can point to the app", async (t) => {
+  const server = await start(t)
+  await fillDay(server, TODAY)
+  const invite = await server.app.inject({
+    method: "POST",
+    url: "/api/invites",
+    cookies: { "__Host-session": server.session }
+  })
+  const ben = { name: "Ben", email: "ben@example.com", password: loginKey("another long password") }
+  const accepted = await server.app.inject({
+    method: "POST",
+    url: "/api/invites/accept",
+    payload: { token: invite.json().token, ...ben }
+  })
+  const benSession = accepted.cookies.find((cookie) => cookie.name === "__Host-session")!.value
+
+  assert.equal((await browse(server, "/api/account", null)).statusCode, 401)
+  assert.equal((await browse(server, `/api/days?from=${TODAY}&to=${TODAY}`, null)).statusCode, 401)
+  assert.equal((await browse(server, "/api/account", benSession)).statusCode, 404)
+  assert.equal((await browse(server, `/api/days?from=${TODAY}&to=${TODAY}`, benSession)).statusCode, 404)
+  assert.equal((await browse(server, `/api/days?from=${TODAY}&to=${TODAY - 1}`)).statusCode, 400)
+})
+
+test("a browser's reads have their own limit, so a stolen session can't read without end", async (t) => {
+  const server = await start(t)
+  const { rows } = await server.superuser.query("select id from users")
+  await assert.rejects(async () => {
+    for (;;) await countSessionRead(server.pool, rows[0].id)
+  })
+
+  assert.equal((await browse(server, "/api/account")).statusCode, 429)
+  assert.equal((await browse(server, `/api/days?from=${TODAY}&to=${TODAY}`)).statusCode, 429)
+  assert.equal((await get(server, "/v1/account")).statusCode, 200)
 })
 
 test("a household member's phone learns no account ID, since the account isn't theirs", async (t) => {

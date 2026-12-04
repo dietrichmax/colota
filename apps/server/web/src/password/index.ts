@@ -4,17 +4,18 @@
  */
 
 import { scriptUrl } from "../trustedTypes.ts"
+import type { PasswordKeys } from "./derive.ts"
 import workerUrl from "./worker.ts?worker&url"
 
-/** Derives the login key in a worker, so the page keeps drawing while Argon2id runs. */
-export function loginKey(email: string, password: string): Promise<string> {
+/** Derives both password keys in a worker, so the page keeps drawing while Argon2id runs. */
+export function passwordKeys(email: string, password: string): Promise<PasswordKeys> {
   const worker = new Worker(scriptUrl(new URL(workerUrl, location.href)), { type: "module" })
   let timer: ReturnType<typeof setTimeout> | undefined
-  return new Promise<string>((resolve, reject) => {
-    const fail = () => reject(new Error("The login key could not be derived"))
+  return new Promise<PasswordKeys>((resolve, reject) => {
+    const fail = () => reject(new Error("The password keys could not be derived"))
     // A phone low on memory can end the worker without an error event.
     timer = setTimeout(fail, 60_000)
-    worker.onmessage = ({ data }: MessageEvent<string>) => resolve(data)
+    worker.onmessage = ({ data }: MessageEvent<PasswordKeys>) => resolve(data)
     worker.onerror = fail
     worker.onmessageerror = fail
     worker.postMessage({ email, password })
@@ -23,3 +24,5 @@ export function loginKey(email: string, password: string): Promise<string> {
     worker.terminate()
   })
 }
+
+export const loginKey = async (email: string, password: string) => (await passwordKeys(email, password)).loginKey

@@ -10,16 +10,21 @@ import { Card } from "./components/Card.tsx"
 import { Header } from "./components/Header.tsx"
 import { takeInviteToken } from "./inviteLink.ts"
 import { AcceptInvitePage } from "./pages/AcceptInvitePage.tsx"
+import { DayPage } from "./pages/DayPage.tsx"
 import { HomePage } from "./pages/HomePage.tsx"
 import { LoginPage } from "./pages/LoginPage.tsx"
 import { SetupPage } from "./pages/SetupPage.tsx"
+import { UnlockPage } from "./pages/UnlockPage.tsx"
 import { UsersPage } from "./pages/UsersPage.tsx"
+import { useIdleLock } from "./useIdleLock.ts"
+
+type Page = "home" | "users" | "history"
 
 type State =
   | { kind: "loading" }
   | { kind: "setup"; needsToken: boolean; version?: string }
   | { kind: "signedOut" }
-  | { kind: "signedIn"; me: Me; page: "home" | "users" }
+  | { kind: "signedIn"; me: Me; page: Page }
   | { kind: "unreachable" }
 
 async function readState(): Promise<State> {
@@ -32,6 +37,16 @@ async function readState(): Promise<State> {
 export function App() {
   const [state, setState] = useState<State>({ kind: "loading" })
   const [invite, setInvite] = useState<string | null>(null)
+  const [recoveryKey, setRecoveryKey] = useState<Uint8Array | null>(null)
+  const lock = useCallback(
+    () =>
+      setRecoveryKey((key) => {
+        key?.fill(0)
+        return null
+      }),
+    []
+  )
+  useIdleLock(recoveryKey !== null, lock)
 
   const refresh = useCallback(() => {
     readState().then(setState, () => setState({ kind: "unreachable" }))
@@ -50,7 +65,7 @@ export function App() {
   }, [])
 
   const showInvite = invite !== null && (state.kind === "signedIn" || state.kind === "signedOut")
-  const open = (page: "home" | "users") => setState((s) => (s.kind === "signedIn" ? { ...s, page } : s))
+  const open = (page: Page) => setState((s) => (s.kind === "signedIn" ? { ...s, page } : s))
 
   return (
     <div className={state.kind === "setup" || showInvite ? "page" : "page narrow"}>
@@ -62,6 +77,8 @@ export function App() {
             token={invite}
             signedInAs={state.kind === "signedIn" ? state.me.email : undefined}
             onDone={() => {
+              // Accepting signs this browser in to the new account, so the old one's history must close.
+              lock()
               setInvite(null)
               refresh()
             }}
@@ -70,10 +87,24 @@ export function App() {
         )}
         {!showInvite && state.kind === "signedOut" && <LoginPage onSignedIn={refresh} />}
         {!showInvite && state.kind === "signedIn" && state.page === "home" && (
-          <HomePage me={state.me} onSignedOut={() => setState({ kind: "signedOut" })} onUsers={() => open("users")} />
+          <HomePage
+            me={state.me}
+            onSignedOut={() => {
+              lock()
+              setState({ kind: "signedOut" })
+            }}
+            onUsers={() => open("users")}
+            onHistory={() => open("history")}
+          />
         )}
         {!showInvite && state.kind === "signedIn" && state.page === "users" && (
           <UsersPage onBack={() => open("home")} />
+        )}
+        {!showInvite && state.kind === "signedIn" && state.page === "history" && !recoveryKey && (
+          <UnlockPage email={state.me.email} onUnlocked={setRecoveryKey} onBack={() => open("home")} />
+        )}
+        {!showInvite && state.kind === "signedIn" && state.page === "history" && recoveryKey && (
+          <DayPage recoveryKey={recoveryKey} onLock={lock} onBack={() => open("home")} />
         )}
         {state.kind === "unreachable" && (
           <Card role="alert">

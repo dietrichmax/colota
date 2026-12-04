@@ -9,9 +9,15 @@ import { sha256 } from "@noble/hashes/sha2.js"
 
 const text = new TextEncoder()
 
-/** The key sent in place of the password, as FORMATS.md describes it. Takes a few seconds by design. */
-export function deriveLoginKey(email: string, password: string): string {
+export type PasswordKeys = { loginKey: string; unlockKey: string }
+
+/**
+ * The key sent in place of the password and the key that opens the wrapped recovery key, from one Argon2id run, as
+ * FORMATS.md describes them. Takes a few seconds by design.
+ */
+export function derivePasswordKeys(email: string, password: string): PasswordKeys {
   const salt = sha256(text.encode(`colota/password/v1:${email.toLowerCase()}`))
   const master = argon2id(text.encode(password.normalize("NFC")), salt, { m: 65536, t: 3, p: 4, dkLen: 32 })
-  return btoa(String.fromCharCode(...hkdf(sha256, master, undefined, text.encode("colota/login/v1"), 32)))
+  const key = (info: string) => btoa(String.fromCharCode(...hkdf(sha256, master, undefined, text.encode(info), 32)))
+  return { loginKey: key("colota/login/v1"), unlockKey: key("colota/unlock/v1") }
 }

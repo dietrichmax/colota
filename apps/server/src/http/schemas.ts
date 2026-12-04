@@ -9,3 +9,15 @@ export const email = { type: "string", format: "email", maxLength: 254 }
 export const loginKey = { type: "string", pattern: "^[A-Za-z0-9+/]{43}=$" }
 export const base64 = { type: "string", pattern: "^[A-Za-z0-9+/]*={0,2}$" }
 export const idParams = { type: "object", properties: { id: { type: "string", format: "uuid" } } }
+
+/** `from` and `to` are UTC days; `readDays` refuses `from` after `to`. */
+export const dayRange = {
+  type: "object",
+  required: ["from", "to"],
+  additionalProperties: { not: {} },
+  properties: {
+    from: { type: "integer", minimum: 0, maximum: 2147483647 },
+    to: { type: "integer", minimum: 0, maximum: 2147483647 },
+    blocks: { type: "boolean" }
+  }
+}

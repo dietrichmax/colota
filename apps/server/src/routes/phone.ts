@@ -11,7 +11,7 @@ import { failure } from "../errors.ts"
 import { allowReading, ownerOf, readAccount, readDays } from "../history.ts"
 import { readCard, registerAccount } from "../keys.ts"
 import { withLoginLimits } from "../http/loginLimits.ts"
-import { base64, loginKey } from "../http/schemas.ts"
+import { base64, dayRange, loginKey } from "../http/schemas.ts"
 import { verifyPassword } from "../passwords.ts"
 import { switchPhone } from "../switch.ts"
 import { loginOf, storeWrappedKey } from "../wrappedKey.ts"
@@ -129,23 +129,9 @@ export function phoneRoutes(app: FastifyInstance, pool: Pool, userLimit: number 
     "/v1/days",
     {
       config: { device: "read" },
-      schema: {
-        querystring: {
-          type: "object",
-          required: ["from", "to"],
-          additionalProperties: { not: {} },
-          properties: {
-            from: { type: "integer", minimum: 0, maximum: 2147483647 },
-            to: { type: "integer", minimum: 0, maximum: 2147483647 },
-            blocks: { type: "boolean" }
-          }
-        }
-      }
+      schema: { querystring: dayRange }
     },
-    async ({ device, query }) => {
-      if (query.from > query.to) throw failure(400, "This range of days is not valid")
-      return readDays(pool, device, query.from, query.to, query.blocks ?? false)
-    }
+    ({ device, query }) => readDays(pool, device, query.from, query.to, query.blocks ?? false)
   )
 
   app.delete("/v1/device", { config: { device: "upload" } }, async ({ device }, reply) => {
