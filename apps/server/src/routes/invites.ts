@@ -1,0 +1,67 @@
+/**
+ * Copyright (C) 2026 Max Dietrich
+ * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
+ */
+
+import type { FastifyInstance } from "fastify"
+import type { Pool } from "pg"
+import type { User } from "../accounts.ts"
+import { setLoginCookies } from "../http/cookies.ts"
+import { failure } from "../errors.ts"
+import { acceptInvite, cancelInvite, createInvite, isOpenInvite, listInvites } from "../invites.ts"
+import { countNetworkAttempt, giveBackNetworkAttempt } from "../limits.ts"
+import { inPasswordQueue } from "../http/loginLimits.ts"
+import { email, idParams, name, password } from "../http/schemas.ts"
+
+function requireAdmin(user: User) {
+  if (user.role !== "admin") throw failure(403, "Only admins can do this")
+}
+
+export function inviteRoutes(app: FastifyInstance, pool: Pool) {
+  app.post("/api/invites", async ({ user }, reply) => {
+    requireAdmin(user)
+    return reply.code(201).send(await createInvite(pool, user))
+  })
+
+  app.get("/api/invites", async ({ user }) => {
+    requireAdmin(user)
+    return listInvites(pool, user)
+  })
+
+  app.delete<{ Params: { id: string } }>(
+    "/api/invites/:id",
+    { schema: { params: idParams } },
+    async ({ user, params }, reply) => {
+      requireAdmin(user)
+      if (!(await cancelInvite(pool, user, params.id))) throw failure(404, "Not found")
+      return reply.code(204).send()
+    }
+  )
+
+  app.post<{ Body: { token: string; name: string; email: string; password: string } }>(
+    "/api/invites/accept",
+    {
+      config: { public: true },
+      schema: {
+        body: {
+          type: "object",
+          required: ["token", "name", "email", "password"],
+          additionalProperties: false,
+          properties: { token: { type: "string", maxLength: 64 }, name, email, password }
+        }
+      }
+    },
+    async ({ body, ip }, reply) => {
+      await countNetworkAttempt(pool, ip)
+      const gone = () => failure(404, "This invite doesn't exist or has expired")
+      if (!(await isOpenInvite(pool, body.token))) throw gone()
+      const login = await inPasswordQueue(
+        () => acceptInvite(pool, body.token, body.name, body.email, body.password),
+        () => giveBackNetworkAttempt(pool, ip)
+      )
+      if (!login) throw gone()
+      setLoginCookies(reply, body.email, login)
+      return reply.code(204).send()
+    }
+  )
+}

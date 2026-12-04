@@ -4,7 +4,7 @@ import { syncBuiltinESMExports } from "node:module"
 import { test, type TestContext } from "node:test"
 import { setTimeout as sleep } from "node:timers/promises"
 import { buildApp } from "../src/app.ts"
-import { migrate } from "../src/database.ts"
+import { migrate } from "../src/db/database.ts"
 import {
   countAccountAttempt,
   countBrowserAttempt,

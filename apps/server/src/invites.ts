@@ -6,7 +6,7 @@
 import { randomUUIDv7 } from "node:crypto"
 import type { Pool } from "pg"
 import { createLogin, createToken, hashToken, type Login, type User } from "./accounts.ts"
-import { inHousehold, inScope, setScope } from "./database.ts"
+import { inHousehold, inScope, setScope } from "./db/database.ts"
 import { failure } from "./errors.ts"
 import { hashPassword } from "./passwords.ts"
 

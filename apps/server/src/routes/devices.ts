@@ -1,0 +1,84 @@
+/**
+ * Copyright (C) 2026 Max Dietrich
+ * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
+ */
+
+import type { FastifyInstance } from "fastify"
+import type { Pool } from "pg"
+import { checkPassword } from "../accounts.ts"
+import { createPairing, listDevices, pair, removeDevice } from "../devices.ts"
+import { failure } from "../errors.ts"
+import { countNetworkAttempt } from "../limits.ts"
+import { withLoginLimits } from "../http/loginLimits.ts"
+import { idParams, name, passwordToCheck } from "../http/schemas.ts"
+
+export function deviceRoutes(app: FastifyInstance, pool: Pool) {
+  app.post<{ Body: { password: string } }>(
+    "/api/pairings",
+    {
+      schema: {
+        body: {
+          type: "object",
+          required: ["password"],
+          additionalProperties: false,
+          properties: { password: passwordToCheck }
+        }
+      }
+    },
+    async (request, reply) => {
+      const { user, body } = request
+      // A device survives a password change, so a session alone must not add one.
+      if (!(await withLoginLimits(pool, request, user.email, () => checkPassword(pool, user, body.password)))) {
+        throw failure(403, "Wrong password")
+      }
+      return reply.code(201).send(await createPairing(pool, user))
+    }
+  )
+
+  app.get("/api/devices", async ({ user }) => listDevices(pool, user))
+
+  app.delete<{ Params: { id: string }; Body: { password: string } }>(
+    "/api/devices/:id",
+    {
+      schema: {
+        params: idParams,
+        body: {
+          type: "object",
+          required: ["password"],
+          additionalProperties: false,
+          properties: { password: passwordToCheck }
+        }
+      }
+    },
+    async (request, reply) => {
+      const { user, body, params } = request
+      // A stolen session must not be able to cut the owner's phone off.
+      if (!(await withLoginLimits(pool, request, user.email, () => checkPassword(pool, user, body.password)))) {
+        throw failure(403, "Wrong password")
+      }
+      if (!(await removeDevice(pool, user, params.id))) throw failure(404, "Not found")
+      return reply.code(204).send()
+    }
+  )
+
+  app.post<{ Body: { code: string; name: string } }>(
+    "/v1/pair",
+    {
+      config: { public: true },
+      schema: {
+        body: {
+          type: "object",
+          required: ["code", "name"],
+          additionalProperties: false,
+          properties: { code: { type: "string", maxLength: 64 }, name }
+        }
+      }
+    },
+    async ({ body, ip }, reply) => {
+      await countNetworkAttempt(pool, ip)
+      const device = await pair(pool, body.code, body.name)
+      if (!device) throw failure(404, "This code doesn't exist or has expired")
+      return reply.code(201).send(device)
+    }
+  )
+}

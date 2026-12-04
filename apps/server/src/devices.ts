@@ -6,7 +6,7 @@
 import { randomUUIDv7 } from "node:crypto"
 import type { Pool } from "pg"
 import { createToken, hashToken, type User } from "./accounts.ts"
-import { inHousehold, inScope, setScope } from "./database.ts"
+import { inHousehold, inScope, setScope } from "./db/database.ts"
 
 const PAIRING_MINUTES = 10
 
