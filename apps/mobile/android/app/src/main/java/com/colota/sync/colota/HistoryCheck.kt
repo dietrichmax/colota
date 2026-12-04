@@ -34,9 +34,14 @@ internal class HistoryCheck(
     /**
      * Checks [day]'s blocks, each signed by its card's phone, opened with a recovery copy and, from an older
      * generation, adopted by the card of [generation], and hands each block's points to [take] once it passed, so a
-     * day of many blocks never sits in memory whole.
+     * day of many blocks never sits in memory whole. Returns the day keys of its blocks by key ID.
      */
-    fun day(day: StoredDay, generation: Int, cards: Map<Int, Card>, take: (List<BlockPoint>) -> Unit) {
+    fun day(
+        day: StoredDay,
+        generation: Int,
+        cards: Map<Int, Card>,
+        take: (List<BlockPoint>) -> Unit
+    ): Map<String, ByteArray> {
         val dayKeys = mutableMapOf<String, ByteArray>()
         for (bytes in day.keyCopies) {
             val (card, opened) = cards.values.firstNotNullOfOrNull { card ->
@@ -67,6 +72,7 @@ internal class HistoryCheck(
             if (entry.generation < generation && entry.hash !in adopted) throw HistoryMismatch("A block isn't adopted")
             take(pointsOf(plaintext))
         }
+        return day.inventory.associate { it.key to dayKeys.getValue(it.key) }
     }
 
     private fun pointsOf(plaintext: ByteArray): List<BlockPoint> {

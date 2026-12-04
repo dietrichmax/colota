@@ -262,6 +262,72 @@ class ColotaRestoreTest {
     }
 
     @Test
+    fun `each day key read waits as a copy for the new phone's kem, so it reads those days without the words`() =
+        runBlocking {
+            val old = testAccount.Phone(1, 10)
+            val (first, firstCopy) = old.block(day, 0)
+            val (second, secondCopy) = old.block(day + 1, 0)
+            serve(listOf(old), StoredDay(day, listOf(first), listOf(firstCopy), null), StoredDay(day + 1, listOf(second), listOf(secondCopy), null))
+
+            assertEquals(Answer.Ok(Unit), restore.restore(entropy))
+
+            val card = Card.verify(switches.single().first, testAccount.root)!!
+            val phone = keys.phone()!!
+            val waiting = copies()
+            assertEquals(setOf(card.kem), waiting.map { it.reader }.toSet())
+            for ((copy, block) in listOf(firstCopy to first, secondCopy to second)) {
+                val dayKey = ColotaObjects.openKeyCopy(copy, Base64.getDecoder().decode(old.card.sign), testAccount.recoverySeed)!!.second
+                val ours = waiting.single { it.keyId == block.key }
+                val (header, key) = ColotaObjects.openKeyCopy(ours.bytes, Base64.getDecoder().decode(card.sign), phone.kem)!!
+                assertEquals(listOf(card.device, "2", block.key), listOf(header.device, "${header.generation}", header.key))
+                assertArrayEquals(dayKey, key)
+            }
+        }
+
+    @Test
+    fun `copies stay waiting when the switch's answer got lost, so finishing it later still sends them`() =
+        runBlocking {
+            val old = testAccount.Phone(1, 10)
+            val (block, copy) = old.block(day, 0)
+            serve(listOf(old), StoredDay(day, listOf(block), listOf(copy), null))
+            coEvery { api.switchPhone(any(), any()) } answers {
+                switches += firstArg<ByteArray>() to secondArg<List<ByteArray>>()
+                Answer.Retry(0)
+            }
+            restore.restore(entropy)
+            val taken = switches.single().first
+            coEvery { api.account() } returns Answer.Ok(AccountInfo(account, 2, listOf(old.bytes, taken), day, day))
+
+            assertEquals(Answer.Ok(Unit), restore.restore(entropy))
+
+            val card = Card.verify(taken, testAccount.root)!!
+            assertNull(sync.pendingSwitch())
+            assertEquals(listOf(block.key to card.kem), copies().map { it.keyId to it.reader })
+        }
+
+    @Test
+    fun `copies sealed for a card left behind are replaced, so none signed with keys the account never took go out`() =
+        runBlocking {
+            val old = testAccount.Phone(1, 10)
+            val (block, copy) = old.block(day, 0)
+            val history = StoredDay(day, listOf(block), listOf(copy), null)
+            serve(listOf(old), history)
+            coEvery { api.switchPhone(any(), any()) } returns Answer.Retry(0)
+            restore.restore(entropy)
+            val other = testAccount.Phone(2, 20)
+            serve(listOf(old, other), StoredDay(day, listOf(block), listOf(copy), other.adoption(day, block)))
+            coEvery { api.switchPhone(any(), any()) } answers {
+                switches += firstArg<ByteArray>() to secondArg<List<ByteArray>>()
+                Answer.Ok(Unit)
+            }
+
+            assertEquals(Answer.Ok(Unit), restore.restore(entropy))
+
+            val card = Card.verify(switches.single().first, testAccount.root)!!
+            assertEquals(listOf(card.kem), copies().map { it.reader })
+        }
+
+    @Test
     fun `a card left behind after another phone switched first is replaced by one of the generation after it`() =
         runBlocking {
             serve(listOf(testAccount.Phone(1, 10)))
@@ -488,6 +554,9 @@ class ColotaRestoreTest {
             }
         }
     }
+
+    private fun copies() = db.readableDatabase.rawQuery("SELECT key_id, reader, day, bytes FROM colota_key_copies", null)
+        .use { buildList { while (it.moveToNext()) add(ColotaOutbox.Copy(it.getString(0), it.getString(1), it.getInt(2), it.getBlob(3))) } }
 
     private fun count(sql: String) = db.readableDatabase.rawQuery(sql, null).use { it.moveToFirst(); it.getInt(0) }
 

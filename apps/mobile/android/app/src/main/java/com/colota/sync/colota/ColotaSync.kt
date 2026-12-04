@@ -173,6 +173,20 @@ class ColotaSync(
         }
     }
 
+    /**
+     * Replaces the key copies waiting for the pending switch to [card] with [copies], so a takeover that drew new
+     * keys sends none signed with the old ones. They go out once the switch is registered.
+     */
+    internal fun keepSwitchCopies(card: Card, copies: List<ColotaOutbox.Copy>) = PASS.withLock {
+        dbHelper.requireNotRestoring()
+        check(pendingSwitch()?.first == card) { "No pending switch to this card" }
+        val db = dbHelper.writableDatabase
+        db.inTransaction {
+            db.execSQL("DELETE FROM $KEY_COPIES")
+            for (copy in copies) ColotaOutbox.insert(db, copy)
+        }
+    }
+
     /** Keeps the points of [day] from the account's history on this phone, never to be sent. */
     fun takeHistory(day: Int, points: List<BlockPoint>, nowSeconds: Long) = PASS.withLock {
         dbHelper.requireNotRestoring()
