@@ -6,6 +6,7 @@
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
 import { deleteDays, storeBatch } from "../blocks.ts"
+import { removeDevice } from "../devices.ts"
 import { failure } from "../errors.ts"
 import { accountOf, allowReading, readAccount, readDays } from "../history.ts"
 import { readCard, registerAccount } from "../keys.ts"
@@ -143,6 +144,11 @@ export function phoneRoutes(app: FastifyInstance, pool: Pool, userLimit: number 
       return readDays(pool, device, query.from, query.to, query.blocks ?? false)
     }
   )
+
+  app.delete("/v1/device", { config: { device: "upload" } }, async ({ device }, reply) => {
+    await removeDevice(pool, device.householdId, device.userId, device.id)
+    return reply.code(204).send()
+  })
 
   app.get("/v1/device", { config: { device: "read" } }, async ({ device }) => ({
     id: device.id,

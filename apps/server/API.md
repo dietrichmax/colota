@@ -9,7 +9,7 @@ Two IDs name a phone. The **server device ID** is a UUID from `/v1/pair` and `GE
 | Status | Meaning                                                                                              |
 | ------ | ---------------------------------------------------------------------------------------------------- |
 | 400    | The body, the query or a signed object is not valid. The same request again gets the same answer     |
-| 401    | The token is unknown: the user removed the device, or another phone switched                         |
+| 401    | The token is unknown: the user or the phone removed the device, or another phone switched            |
 | 403    | The device may not do this, see each route                                                           |
 | 413    | The body is over the route's limit: 4 MiB on `/v1/batches` and `/v1/account/switch`, 1 MiB elsewhere |
 | 415    | A body without `Content-Type: application/json`                                                      |
@@ -35,7 +35,7 @@ POST /v1/pair {"code": "…", "name": "Pixel 7"}
 | 404    | The code is wrong, used or expired                                                      |
 | 429    | 30 tries per network in 15 minutes, shared with the browser's logins, setup and invites |
 
-The token is the device's only credential. Send it as `Authorization: Bearer <token>` on every other route. It stays valid after a logout and stops working when the user removes the device or another phone switches.
+The token is the device's only credential. Send it as `Authorization: Bearer <token>` on every other route. It stays valid after a logout and stops working when the user removes the device, the phone unpairs or another phone switches.
 
 ## Device Routes
 
@@ -51,8 +51,9 @@ Every route below answers 401 for an unknown token. Each request counts before i
 | `GET /v1/account` | read | 200, the account and its cards |
 | `GET /v1/days?from=&to=&blocks=true` | read | 200, one page of days |
 | `POST /v1/account/switch` | upload | 201, or 200 for the same switch again |
+| `DELETE /v1/device` | upload | 204 |
 
-A phone is the recording phone after a 201 or 200 from `POST /v1/account` or the switch, until it gets a 401. Uploads and deletes from any other device answer 403, also before the account has keys.
+A phone is the recording phone after a 201 or 200 from `POST /v1/account` or the switch, until it gets a 401. Uploads and `POST /v1/deletions` from any other device answer 403, also before the account has keys.
 
 ### Registering
 
@@ -126,7 +127,7 @@ A newly paired phone with the recovery key takes over:
 2. `POST /v1/account/read` with a read request for its server device ID and the account ID.
 3. `GET /v1/account`, then every day from `firstDay` to `lastDay` with `GET /v1/days?blocks=true`. It opens the recovery copies and checks the blocks.
 4. `POST /v1/account/switch {"card": "…", "adoptions": […]}` with a card of the next generation and one adoption per day with blocks (see `FORMATS.md`). The card keeps the account, root and recovery keys; its card device ID, `kem` and `sign` are new to the account and the card device ID is new to the server.
-5. Uploads copies of the old day keys for its own `kem`, and draws new day keys for anything it seals.
+5. Uploads copies of the old day keys for its own `kem`, and draws new day keys for anything it seals. The app doesn't upload these copies yet; until it does, it reads days from before the switch with the recovery copies under a read grant.
 
 | Status | Meaning |
 | --- | --- |
@@ -138,3 +139,7 @@ A newly paired phone with the recovery key takes over:
 | 409 | The history changed since the phone read it, another phone switched first, or the card device ID is in use |
 
 After a 409 the phone sends a new read request if its grant may have run out, then `GET /v1/account`: a higher `generation` means another phone switched, the same one means the history changed and it reads again. An old phone that keeps uploading makes every switch 409, so the user removes it first.
+
+### Unpairing
+
+`DELETE /v1/device` removes the phone's own device: its token stops working at once, and an upload already under way finishes first. The card, blocks and key copies stay with the account. After the recording phone unpairs, the account records again only through a phone switch. A retry after a lost answer gets 401, which means the same. The token alone is enough, as for every self-removal, so a stolen token of the recording phone can end its recording; the owner then takes over with the recovery words.

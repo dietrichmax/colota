@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"
 import { test, type TestContext } from "node:test"
 import { buildApp } from "../src/app.ts"
 import { inScope, migrate } from "../src/db/database.ts"
-import { countAccountAttempt, countRead } from "../src/limits.ts"
+import { countAccountAttempt, countRead, countUpload } from "../src/limits.ts"
 import { createDatabase } from "./database.ts"
 
 const anna = { name: "Anna", email: "anna@example.com", password: "correct horse battery" }
@@ -316,4 +316,39 @@ test("a device asking who it is counts against its read limit, so a token alone 
   })
 
   assert.equal((await device(`Bearer ${token}`)).statusCode, 429)
+})
+
+test("a phone can remove itself, so a phone that unpairs leaves no working token behind", async (t) => {
+  const { app, as, annaSession, code, pair, device } = await start(t)
+  const { token } = (await pair((await code()).code)).json()
+  const other = (await pair((await code()).code, "Pixel 8")).json()
+  const unpair = (bearer: string) =>
+    app.inject({ method: "DELETE", url: "/v1/device", headers: { authorization: `Bearer ${bearer}` } })
+
+  assert.equal((await unpair(token)).statusCode, 204)
+
+  assert.equal((await device(`Bearer ${token}`)).statusCode, 401)
+  assert.equal((await unpair(token)).statusCode, 401)
+  assert.equal((await device(`Bearer ${other.token}`)).statusCode, 200)
+  assert.deepEqual(
+    (await as(annaSession, "GET", "/api/devices")).json().map(({ name }: { name: string }) => name),
+    ["Pixel 8"]
+  )
+})
+
+test("a phone removing itself counts against its upload limit, so a token alone can't call the server without limit", async (t) => {
+  const { app, pool, code, pair, device } = await start(t)
+  const { id, token } = (await pair((await code()).code)).json()
+  await assert.rejects(async () => {
+    for (;;) await countUpload(pool, id)
+  })
+
+  const unpair = await app.inject({
+    method: "DELETE",
+    url: "/v1/device",
+    headers: { authorization: `Bearer ${token}` }
+  })
+
+  assert.equal(unpair.statusCode, 429)
+  assert.equal((await device(`Bearer ${token}`)).statusCode, 200)
 })
