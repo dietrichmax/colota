@@ -1,0 +1,123 @@
+.day-summary {
+  flex: 1 1 360px;
+  max-width: 420px;
+  min-width: 0;
+}
+
+@media (min-width: 701px) {
+  .day-summary > .card {
+    max-height: 640px;
+    overflow: auto;
+  }
+}
+
+.day-summary h3 {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+.day-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-sm);
+  margin: 0;
+}
+
+.day-stats div {
+  display: flex;
+  flex-direction: column-reverse;
+  padding: var(--space-md) var(--space-sm);
+  border-radius: var(--radius-md);
+  background: var(--color-well);
+}
+
+.day-stats dt {
+  font-size: var(--fs-caption);
+  color: var(--color-text-secondary);
+}
+
+.day-stats dd {
+  margin: 0;
+  white-space: nowrap;
+  font-size: var(--fs-label);
+  font-weight: 600;
+}
+
+.day-quiet {
+  color: var(--color-text-secondary);
+}
+
+.day-entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day-entries button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-md) var(--space-sm);
+  border: 0;
+  border-top: 1px solid var(--color-divider);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.day-entries button[aria-pressed="true"] {
+  background: var(--color-primary-container);
+}
+
+.day-entries button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.day-entry-time {
+  width: 48px;
+  flex: none;
+  font-size: var(--fs-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+
+.day-entry-mark {
+  width: 28px;
+  flex: none;
+  display: flex;
+  justify-content: center;
+}
+
+.day-entry-trip {
+  width: 6px;
+  height: 26px;
+  border-radius: var(--radius-pill);
+}
+
+.day-entry-stay {
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 3px solid var(--color-primary);
+  border-radius: var(--radius-pill);
+}
+
+.day-entry-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-body);
+  font-weight: 500;
+}
+
+.day-entry-text span + span {
+  font-size: var(--fs-caption);
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}

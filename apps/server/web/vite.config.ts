@@ -14,7 +14,9 @@ export default defineConfig({
     emptyOutDir: true,
     // The CSP allows no inline fonts or scripts.
     assetsInlineLimit: 0,
-    modulePreload: { polyfill: false }
+    modulePreload: { polyfill: false },
+    // Just above the lazily loaded MapLibre chunk, so a new big chunk still warns.
+    chunkSizeWarningLimit: 1100
   },
   worker: { format: "es" },
   server: { proxy: { "/api": "http://localhost:3000" } }

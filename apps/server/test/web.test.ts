@@ -43,7 +43,7 @@ test("a browser gets the web UI without a login, under a CSP that allows only th
   assert.equal(res.headers["content-type"], "text/html; charset=utf-8")
   assert.equal(
     res.headers["content-security-policy"],
-    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; " +
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://maps.mxd.codes; " +
       "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
   )
   assert.equal(res.headers["x-content-type-options"], "nosniff")
@@ -111,4 +111,13 @@ test("the web UI's colours and sizes are the ones in packages/shared", () => {
 test("the web UI shows the app's logo", () => {
   const logo = (path: string) => readFileSync(new URL(path, import.meta.url))
   assert.deepEqual(logo("../web/public/logo.svg"), logo("../../../packages/shared/logo/logo.svg"))
+})
+
+test("the browser cuts trips by the app's own rule, a byte copy because the image build sees only apps/server", () => {
+  const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8")
+  assert.equal(
+    source("../web/src/history/trips.ts"),
+    source("../../../packages/shared/src/trips.ts"),
+    "copy packages/shared/src/trips.ts to web/src/history/trips.ts"
+  )
 })
