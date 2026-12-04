@@ -287,6 +287,8 @@
   "password": {
     "email": "Anna@Example.com",
     "password": "correct horse battery sta\u0308ple",
-    "loginKey": "nBztsY1KRVcFqJN6bqS2BZYwSOSG2i/fQi5oC+a3XDk="
+    "loginKey": "nBztsY1KRVcFqJN6bqS2BZYwSOSG2i/fQi5oC+a3XDk=",
+    "unlockKey": "z3Rc+9sRO02oTpJpNwIuL4kZsd3CfUifIxeQAjOfihA=",
+    "wrappedKey": "HKi7dUv5WrHhcjFlwb/p8pjvvPsKBfTt+7Qrn6KgVto5wSNTAiYUIZsdT10dp80VTH67rykUEKZgGoPI"
   }
 }

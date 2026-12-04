@@ -7,7 +7,7 @@ Test vectors for the objects a phone sends to Colota Server, described in `apps/
 - `blocks` - also the hash, the `points`, the `zones` and `notes` lists, the encoded points (`encoded`) and the padded `plaintext`
 - `keyCopies` - also `eseed`, the 64 bytes X-Wing encapsulated with, for libraries that accept one in tests
 - `now` - the time the read and delete requests were made
-- `password` - an email address and a password with a decomposed `ä`, and the `loginKey` they give
+- `password` - an email address and a password with a decomposed `ä`, the `loginKey` and `unlockKey` they give and the `recovery` seed wrapped with that unlock key (`wrappedKey`)
 
 Ed25519 signatures need no randomness, so cards, adoptions and requests can be rebuilt from the seeds byte for byte. Blocks can be rebuilt from `plaintext` and the IV in `bytes`. An encoder must produce `encoded` exactly, while its deflate output may differ. A decoder must open `bytes` and get back `plaintext`, `encoded` and `points`.
 
