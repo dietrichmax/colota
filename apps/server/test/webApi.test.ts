@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test, type TestContext } from "node:test"
-import { logIn, logOut, readMe, readSetupStatus, setUp } from "../web/src/api.ts"
+import { acceptInvite, cancelInvite, logIn, logOut, readMe, readSetupStatus, setUp } from "../web/src/api.ts"
 
 function answer(t: TestContext, response: Response | Error) {
   const calls: { url: string; init?: RequestInit }[] = []
@@ -105,4 +105,44 @@ test("setup sends the token only when one was typed, and tells each refusal apar
     answer(t, response)
     assert.deepEqual(await setUp(account), result)
   }
+})
+
+test("accepting an invite sends the login key as the password and tells each refusal apart", async (t) => {
+  const invite = { token: "invite-token", name: "Ben", email: "ben@example.com", loginKey: "key" }
+  const calls = answer(t, new Response(null, { status: 204 }))
+  assert.deepEqual(await acceptInvite(invite), { kind: "ok" })
+  assert.equal(calls[0].url, "/api/invites/accept")
+  assert.deepEqual(JSON.parse(String(calls[0].init?.body)), {
+    token: "invite-token",
+    name: "Ben",
+    email: "ben@example.com",
+    password: "key"
+  })
+
+  const answers: [Response | Error, object][] = [
+    [new Response(null, { status: 404 }), { kind: "gone" }],
+    [new Response(null, { status: 409 }), { kind: "emailTaken" }],
+    [
+      new Response(null, { status: 429, headers: { "retry-after": "300" } }),
+      { kind: "limited", retryAfterSeconds: 300 }
+    ],
+    [new Response(null, { status: 400 }), { kind: "failed" }],
+    [new TypeError("Failed to fetch"), { kind: "failed" }]
+  ]
+  for (const [response, result] of answers) {
+    t.mock.restoreAll()
+    answer(t, response)
+    assert.deepEqual(await acceptInvite(invite), result)
+  }
+})
+
+test("cancelling an invite that expired or was used meanwhile still counts as cancelled, a server fault doesn't", async (t) => {
+  const calls = answer(t, new Response(null, { status: 404 }))
+  await cancelInvite("0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b")
+  assert.equal(calls[0].url, "/api/invites/0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b")
+  assert.equal(calls[0].init?.method, "DELETE")
+
+  t.mock.restoreAll()
+  answer(t, new Response(null, { status: 500 }))
+  await assert.rejects(cancelInvite("0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"))
 })

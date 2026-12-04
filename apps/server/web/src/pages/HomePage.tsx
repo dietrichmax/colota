@@ -10,7 +10,9 @@ import { Card } from "../components/Card.tsx"
 import { ErrorMessage } from "../components/ErrorMessage.tsx"
 import { PageHeading } from "../components/PageHeading.tsx"
 
-export function HomePage({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
+type Props = { me: Me; onSignedOut: () => void; onUsers: () => void }
+
+export function HomePage({ me, onSignedOut, onUsers }: Props) {
   const [failed, setFailed] = useState(false)
 
   function signOut() {
@@ -24,6 +26,7 @@ export function HomePage({ me, onSignedOut }: { me: Me; onSignedOut: () => void 
         <p>Signed in as {me.email}.</p>
         {failed && <ErrorMessage>Signing out didn't work. Try again.</ErrorMessage>}
         <div className="actions">
+          {me.role === "admin" && <Button onClick={onUsers}>Users</Button>}
           <Button variant="outlined" onClick={signOut}>
             Sign out
           </Button>

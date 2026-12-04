@@ -4,22 +4,22 @@
  */
 
 import { CheckIcon, WarningIcon } from "./icons.tsx"
+import { Row, Rows } from "./Rows.tsx"
 import "./CheckRows.css"
 
 export type Check = { label: string; value: string; ok: boolean }
 
 export function CheckRows({ label, checks }: { label: string; checks: Check[] }) {
   return (
-    <section className="check-rows" aria-label={label}>
+    <Rows label={label}>
       {checks.map((check) => (
-        <div key={check.label} className="check-row">
-          <span className="check-label">{check.label}</span>
+        <Row key={check.label} label={check.label}>
           <span className={check.ok ? "check-value ok" : "check-value warn"}>
             {check.ok ? <CheckIcon /> : <WarningIcon />}
             {check.value}
           </span>
-        </div>
+        </Row>
       ))}
-    </section>
+    </Rows>
   )
 }

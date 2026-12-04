@@ -8,26 +8,30 @@ import { type Me, readMe, readSetupStatus } from "./api.ts"
 import { Button } from "./components/Button.tsx"
 import { Card } from "./components/Card.tsx"
 import { Header } from "./components/Header.tsx"
+import { takeInviteToken } from "./inviteLink.ts"
+import { AcceptInvitePage } from "./pages/AcceptInvitePage.tsx"
 import { HomePage } from "./pages/HomePage.tsx"
 import { LoginPage } from "./pages/LoginPage.tsx"
 import { SetupPage } from "./pages/SetupPage.tsx"
+import { UsersPage } from "./pages/UsersPage.tsx"
 
 type State =
   | { kind: "loading" }
   | { kind: "setup"; needsToken: boolean; version?: string }
   | { kind: "signedOut" }
-  | { kind: "signedIn"; me: Me }
+  | { kind: "signedIn"; me: Me; page: "home" | "users" }
   | { kind: "unreachable" }
 
 async function readState(): Promise<State> {
   const me = await readMe()
-  if (me) return { kind: "signedIn", me }
+  if (me) return { kind: "signedIn", me, page: "home" }
   const setup = await readSetupStatus()
   return setup.needed ? { kind: "setup", needsToken: setup.needsToken, version: setup.version } : { kind: "signedOut" }
 }
 
 export function App() {
   const [state, setState] = useState<State>({ kind: "loading" })
+  const [invite, setInvite] = useState<string | null>(null)
 
   const refresh = useCallback(() => {
     readState().then(setState, () => setState({ kind: "unreachable" }))
@@ -35,13 +39,42 @@ export function App() {
 
   useEffect(refresh, [refresh])
 
+  useEffect(() => {
+    const take = () => {
+      const token = takeInviteToken(location, history)
+      if (token) setInvite(token)
+    }
+    take()
+    addEventListener("hashchange", take)
+    return () => removeEventListener("hashchange", take)
+  }, [])
+
+  const showInvite = invite !== null && (state.kind === "signedIn" || state.kind === "signedOut")
+  const open = (page: "home" | "users") => setState((s) => (s.kind === "signedIn" ? { ...s, page } : s))
+
   return (
-    <div className={state.kind === "setup" ? "page" : "page narrow"}>
+    <div className={state.kind === "setup" || showInvite ? "page" : "page narrow"}>
       <Header title={state.kind === "setup" ? "Set up Colota Server" : undefined} />
       <main className="content">
         {state.kind === "setup" && <SetupPage needsToken={state.needsToken} version={state.version} onDone={refresh} />}
-        {state.kind === "signedOut" && <LoginPage onSignedIn={refresh} />}
-        {state.kind === "signedIn" && <HomePage me={state.me} onSignedOut={() => setState({ kind: "signedOut" })} />}
+        {showInvite && invite && (
+          <AcceptInvitePage
+            token={invite}
+            signedInAs={state.kind === "signedIn" ? state.me.email : undefined}
+            onDone={() => {
+              setInvite(null)
+              refresh()
+            }}
+            onCancel={() => setInvite(null)}
+          />
+        )}
+        {!showInvite && state.kind === "signedOut" && <LoginPage onSignedIn={refresh} />}
+        {!showInvite && state.kind === "signedIn" && state.page === "home" && (
+          <HomePage me={state.me} onSignedOut={() => setState({ kind: "signedOut" })} onUsers={() => open("users")} />
+        )}
+        {!showInvite && state.kind === "signedIn" && state.page === "users" && (
+          <UsersPage onBack={() => open("home")} />
+        )}
         {state.kind === "unreachable" && (
           <Card role="alert">
             <p>Colota Server can't be reached.</p>
