@@ -57,7 +57,7 @@
 }
 
 .day-map .button.icon-button {
-  background: var(--color-surface-raised);
+  background-color: var(--color-surface-raised);
 }
 
 .day-map-zoom {

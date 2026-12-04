@@ -22,6 +22,12 @@
   color: var(--color-text);
 }
 
+/* Browsers paint their own autofill fill with !important; an inset shadow covers it. */
+.field-input:autofill {
+  box-shadow: inset 0 0 0 var(--size-touch) var(--color-card);
+  -webkit-text-fill-color: var(--color-text);
+}
+
 .field-hint {
   font-size: var(--fs-description);
   line-height: 1.45;

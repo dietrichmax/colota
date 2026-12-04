@@ -12,19 +12,37 @@
   cursor: pointer;
 }
 
-.button.filled {
+.button.filled,
+.button.danger {
   border: 0;
-  background: var(--color-primary);
   color: var(--color-text-on-primary);
+}
+
+.button.filled {
+  background-color: var(--color-primary);
+}
+
+.button.danger {
+  background-color: var(--color-error);
 }
 
 .button.outlined {
   border: 1px solid var(--color-border);
-  background: var(--color-card);
+  background-color: var(--color-card);
   color: var(--color-primary-dark);
 }
 
 .button:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+@media (hover: hover) {
+  .button:not(:disabled):hover {
+    background-image: var(--hover-layer);
+  }
+}
+
+.button:not(:disabled):active {
+  background-image: var(--press-layer);
 }

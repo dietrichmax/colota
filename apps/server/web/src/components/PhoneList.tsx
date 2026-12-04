@@ -66,6 +66,7 @@ export function PhoneList({ email, devices, onRemoved }: Props) {
                 busy="Removing…"
                 onSubmit={(password) => remove(device, password)}
                 onCancel={() => setRemoving(null)}
+                danger
               />
             </>
           )}

@@ -53,7 +53,7 @@
 }
 
 .rail-item[aria-current="page"] .rail-icon {
-  background: var(--color-primary-container);
+  background-color: var(--color-primary-container);
   color: var(--color-on-primary-container);
 }
 
@@ -81,4 +81,14 @@
   .rail-gap {
     display: none;
   }
+}
+
+@media (hover: hover) {
+  .rail-item:hover .rail-icon {
+    background-image: var(--hover-layer);
+  }
+}
+
+.rail-item:active .rail-icon {
+  background-image: var(--press-layer);
 }

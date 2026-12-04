@@ -16,7 +16,7 @@
   padding: 0 var(--space-lg);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
-  background: var(--color-card);
+  background-color: var(--color-card);
   color: var(--color-text);
   font: 500 var(--fs-body) var(--font);
   white-space: nowrap;
@@ -32,4 +32,14 @@
   border: 0;
   opacity: 0;
   pointer-events: none;
+}
+
+@media (hover: hover) {
+  .day-picker-pill button:hover {
+    background-image: var(--hover-layer);
+  }
+}
+
+.day-picker-pill button:active {
+  background-image: var(--press-layer);
 }
