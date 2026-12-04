@@ -60,7 +60,7 @@ test("a phone trades a pairing code for a device token that identifies it", asyn
   assert.deepEqual(Object.keys(listed).sort(), ["createdAt", "id", "lastUsedAt", "name"])
   assert.deepEqual({ ...listed, createdAt: undefined }, { id, name: "Pixel 7", createdAt: undefined, lastUsedAt: null })
   // No account has keys yet, so the phone sets one up instead of restoring.
-  assert.deepEqual((await device(`Bearer ${token}`)).json(), { id, name: "Pixel 7", account: null })
+  assert.deepEqual((await device(`Bearer ${token}`)).json(), { id, name: "Pixel 7", email: anna.email, account: null })
   assert.notEqual((await as(annaSession, "GET", "/api/devices")).json()[0].lastUsedAt, null)
   // Every code works once.
   assert.equal((await pair(value, "Other phone")).statusCode, 404)

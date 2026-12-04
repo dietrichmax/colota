@@ -50,14 +50,15 @@ async function readerOf(client: PoolClient, device: Device): Promise<Reader> {
 type ReadRequest = { v: 1; account: string; device: string; until: number }
 const READ_ORDER = ["v", "account", "device", "until"] as const
 
-/** The account ID a read request names, null before the account has keys. */
-export function accountOf(pool: Pool, device: Device): Promise<string | null> {
+/** The email the phone wraps the recovery key with, and the account ID a read request names, null without keys. */
+export function ownerOf(pool: Pool, device: Device): Promise<{ email: string; account: string | null }> {
   return inHousehold(pool, device.householdId, async (client) => {
-    const { rows } = await client.query<{ account_id: Buffer }>(
-      "select account_id from account_keys where user_id = $1",
+    const { rows } = await client.query<{ email: string; account_id: Buffer | null }>(
+      "select u.email, a.account_id from users u left join account_keys a on a.user_id = u.id where u.id = $1",
       [device.userId]
     )
-    return rows[0]?.account_id.toString("base64") ?? null
+    if (!rows[0]) throw failure(401, "Unknown device")
+    return { email: rows[0].email, account: rows[0].account_id?.toString("base64") ?? null }
   })
 }
 

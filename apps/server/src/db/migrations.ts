@@ -128,6 +128,9 @@ export const migrations = [
     account_id bytea not null unique check (length(account_id) = 16),
     -- The current card, and so the recording phone. Every change of this account's keys, blocks or deletions locks this row.
     generation int not null check (generation >= 1),
+    -- The recovery seed under a key from the password (FORMATS.md). A password or email change locks this row before
+    -- users and clears it in the same transaction.
+    wrapped_key bytea check (length(wrapped_key) = 60),
     foreign key (household_id, user_id) references users (household_id, id) on delete cascade
   );
   alter table account_keys enable row level security;

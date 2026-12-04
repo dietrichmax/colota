@@ -65,6 +65,21 @@ test("the server stores no password, token or code in any column and shows no ro
   const deleted = await post(server, "/v1/deletions", { request: deleteRequest(phone, days[0], days[0]) })
   assert.equal(deleted.statusCode, 200)
 
+  const wrapped = await server.app.inject({
+    method: "PUT",
+    url: "/v1/account/wrapped-key",
+    headers: as(server.token),
+    payload: { password: anna.password, wrappedKey: base64(randomBytes(60)) }
+  })
+  assert.equal(wrapped.statusCode, 204)
+  const unlocked = await server.app.inject({
+    method: "POST",
+    url: "/api/account/wrapped-key",
+    cookies: { "__Host-session": server.session },
+    payload: { password: anna.password }
+  })
+  assert.equal(unlocked.statusCode, 200)
+
   const next = nextPhone(phone)
   const nextToken = await server.pairPhone("New phone")
   const { id } = (await server.app.inject({ url: "/v1/device", headers: as(nextToken) })).json()
