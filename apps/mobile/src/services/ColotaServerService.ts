@@ -10,6 +10,17 @@ const { ColotaServerModule } = NativeModules
 /** How typed text reads as recovery words: how many words, the ones not on the list and whether they are valid. */
 export type WordsCheck = { count: number; unknown: string[]; valid: boolean }
 
+/**
+ * How sync stands: when the server last stored a block (Unix seconds), why the last pass stopped (null after one that
+ * went through) with the HTTP status it was answered with and how many days each upload result holds.
+ */
+export type SyncStatus = {
+  uploadedAt: number | null
+  failure: "refused" | "retry" | "rate_limited" | "other_keys" | null
+  httpStatus: number | null
+  held: Record<string, number>
+}
+
 class ColotaServerService {
   private static ensureModule(): void {
     if (!ColotaServerModule) {
@@ -59,6 +70,12 @@ class ColotaServerService {
   static async checkWords(text: string): Promise<WordsCheck> {
     this.ensureModule()
     return ColotaServerModule.checkWords(text)
+  }
+
+  /** How sync stands, or null without an account or while a takeover waits for its switch. */
+  static async getStatus(): Promise<SyncStatus | null> {
+    this.ensureModule()
+    return ColotaServerModule.getStatus()
   }
 
   /**

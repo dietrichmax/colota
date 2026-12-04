@@ -185,4 +185,31 @@ class ColotaUploadsTest {
         assertThrows(CancellationException::class.java) { runBlocking { uploads.run(userAsked = false) } }
         verify(exactly = 0) { AppLogger.e(any(), any(), any()) }
     }
+
+    @Test
+    fun `each pass keeps how it ended and tells the screen, and a held pass neither`() = runBlocking {
+        pair()
+        var passes = 0
+        val told = ColotaUploads(sync, storage, { _, _ -> api }, onPass = { passes++ }) { now }
+        coEvery { sync.sync(any(), any()) } returns Answer.Refused(401)
+
+        told.run(userAsked = false)
+        told.run(userAsked = false)
+
+        verify(exactly = 1) { sync.recordOutcome(any()) }
+        verify { sync.recordOutcome(Answer.Refused(401)) }
+        assertEquals(1, passes)
+    }
+
+    @Test
+    fun `a pass whose outcome can't be kept still tells the screen and never throws`() = runBlocking {
+        pair()
+        var passes = 0
+        val told = ColotaUploads(sync, storage, { _, _ -> api }, onPass = { passes++ }) { now }
+        every { sync.recordOutcome(any()) } throws IllegalStateException("The database is being restored")
+
+        told.run(userAsked = true)
+
+        assertEquals(1, passes)
+    }
 }

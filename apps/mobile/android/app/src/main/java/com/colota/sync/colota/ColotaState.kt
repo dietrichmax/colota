@@ -60,6 +60,19 @@ internal object ColotaState {
         insert(db, card, cardBytes, baseId)
     }
 
+    /** Why the last pass stopped and the HTTP status it was answered with, or nulls after one that went through. */
+    fun recordFailure(db: SQLiteDatabase, failure: String?, status: Int?) {
+        val values = ContentValues().apply {
+            put("failure", failure)
+            put("failure_status", status)
+        }
+        db.update(STATE, values, null, null)
+    }
+
+    fun markUploaded(db: SQLiteDatabase, nowSeconds: Long) {
+        db.update(STATE, ContentValues().apply { put("uploaded_at", nowSeconds) }, null, null)
+    }
+
     fun markRegistered(db: SQLiteDatabase, cardBytes: ByteArray) {
         val update = db.compileStatement("UPDATE $STATE SET registered = 1 WHERE card_bytes = ?")
         update.bindBlob(1, cardBytes)

@@ -56,6 +56,12 @@ jest.mock("../../services/NativeLocationService", () => ({
   }
 }))
 
+const mockGetColotaStatus = jest.fn()
+jest.mock("../../services/ColotaServerService", () => ({
+  __esModule: true,
+  default: { getStatus: () => mockGetColotaStatus() }
+}))
+
 jest.mock("../../components/features/map/OfflinePackManager", () => ({
   loadOfflineAreas: (...args: unknown[]) => mockLoadOfflineAreas(...args)
 }))
@@ -117,6 +123,7 @@ const meta = (api: ReturnType<typeof render>, testID: string) =>
 describe("SettingsScreen", () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    mockGetColotaStatus.mockResolvedValue(null)
     mockGetStats.mockResolvedValue({
       queued: 5,
       sent: 42,
@@ -393,6 +400,19 @@ describe("SettingsScreen", () => {
 
       expect(await api.findByText("12,481 locations · 3 MB")).toBeTruthy()
       expect(mockLoadOfflineAreas.mock.calls.length).toBe(packWalks)
+    })
+
+    it("says on the Colota Server row why sync stopped, and reads it again after each pass", async () => {
+      mockGetColotaStatus.mockResolvedValue({ uploadedAt: null, failure: "retry", httpStatus: 0, held: {} })
+      const api = renderScreen()
+      expect(await api.findByText("Upload failed, retrying. Nothing uploaded yet")).toBeTruthy()
+
+      mockGetColotaStatus.mockResolvedValue({ uploadedAt: null, failure: "refused", httpStatus: 403, held: {} })
+      act(() => {
+        DeviceEventEmitter.emit("onColotaSync", {})
+      })
+
+      expect(await api.findByText("Refused by the server (403). Nothing uploaded yet")).toBeTruthy()
     })
 
     it("re-reads the export status when a scheduled run completes, so the row is not stale", async () => {

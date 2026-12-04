@@ -262,9 +262,11 @@ class LocationForegroundService : Service() {
         geofenceHelper = GeofenceHelper(this)
         geofenceTransitions = GeofenceTransitions(geofenceHelper, dbHelper)
         secureStorage = SecureStorageHelper.getInstance(this)
-        val colota = ColotaUploads(ColotaSync(dbHelper, ColotaKeys.getInstance(this)), secureStorage, { url, token ->
-            ColotaApi(url, token) { ClientCertSslContextProvider.getInstance(this).get() }
-        })
+        val colota = ColotaUploads(
+            ColotaSync(dbHelper, ColotaKeys.getInstance(this)), secureStorage,
+            { url, token -> ColotaApi(url, token) { ClientCertSslContextProvider.getInstance(this).get() } },
+            onPass = { LocationServiceModule.sendColotaSyncEvent() }
+        )
         syncManager = SyncManager(dbHelper, networkManager, networkMonitor, serviceScope!!, colota)
         profileHelper = ProfileHelper(this)
         profileManager = ProfileManager(

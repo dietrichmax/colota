@@ -49,7 +49,8 @@ internal object ColotaTables {
 
     // One row: the card whose keys sealed every block here. `card_bytes` is the card as signed, `registered` is set
     // once the server took it. `seen_id` is the last locations id given to a day. Points at or below `base_id` are
-    // never sent: they were on the phone when it took over an account, or came back with a backup.
+    // never sent: they were on the phone when it took over an account, or came back with a backup. `uploaded_at` is
+    // when the server last stored a block, `failure` and `failure_status` why the last pass stopped (see ColotaStatus).
     private const val CREATE_STATE = """
         CREATE TABLE $STATE (
             id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -63,7 +64,10 @@ internal object ColotaTables {
             card_bytes BLOB NOT NULL,
             registered INTEGER NOT NULL,
             seen_id INTEGER NOT NULL,
-            base_id INTEGER NOT NULL
+            base_id INTEGER NOT NULL,
+            uploaded_at INTEGER,
+            failure TEXT,
+            failure_status INTEGER
         )
     """
 

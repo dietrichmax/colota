@@ -6,6 +6,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.Colota.sync.colota.Answer
 import com.Colota.sync.colota.ColotaPairing
 import com.Colota.sync.colota.ColotaRestore
+import com.Colota.sync.colota.ColotaStatus
+import com.Colota.sync.colota.ColotaSync
 import com.Colota.sync.colota.ColotaUnpairing
 import com.Colota.sync.colota.HistoryMismatch
 import com.Colota.sync.colota.RecoveryWords
@@ -44,6 +46,7 @@ class ColotaServerModuleTest {
     private val pairing = mockk<ColotaPairing>()
     private val restorer = mockk<ColotaRestore>()
     private val unpairing = mockk<ColotaUnpairing>()
+    private val sync = mockk<ColotaSync>()
     private val unlock = mockk<DeviceUnlock>(relaxed = true)
     private val name = ColotaServerModule.deviceName(Build.MODEL)
     private val module = ColotaServerModule(
@@ -52,6 +55,7 @@ class ColotaServerModuleTest {
         { pairing },
         { restorer },
         { unpairing },
+        { sync },
         unlock,
         CoroutineScope(Dispatchers.Unconfined)
     )
@@ -253,5 +257,37 @@ class ColotaServerModuleTest {
         val failed = mockk<Promise>(relaxed = true)
         module.unpair(failed)
         verify { failed.reject("E_UNPAIR", "Keys not cleared", any<Throwable>()) }
+    }
+
+    @Test
+    fun `the sync status reaches the screen with each held result's days, and nothing without an account`() {
+        every { sync.status() } returns ColotaStatus(1_800_000_000L, ColotaStatus.REFUSED, 409, mapOf("over_quota" to 2))
+        val stopped = mockk<Promise>(relaxed = true)
+        module.getStatus(stopped)
+        verify {
+            stopped.resolve(JavaOnlyMap().apply {
+                putDouble("uploadedAt", 1_800_000_000.0)
+                putString("failure", "refused")
+                putInt("httpStatus", 409)
+                putMap("held", JavaOnlyMap().apply { putInt("over_quota", 2) })
+            })
+        }
+
+        every { sync.status() } returns ColotaStatus(null, null, null, emptyMap())
+        val fresh = mockk<Promise>(relaxed = true)
+        module.getStatus(fresh)
+        verify {
+            fresh.resolve(JavaOnlyMap().apply {
+                putNull("uploadedAt")
+                putNull("failure")
+                putNull("httpStatus")
+                putMap("held", JavaOnlyMap())
+            })
+        }
+
+        every { sync.status() } returns null
+        val unpaired = mockk<Promise>(relaxed = true)
+        module.getStatus(unpaired)
+        verify { unpaired.resolve(null) }
     }
 }

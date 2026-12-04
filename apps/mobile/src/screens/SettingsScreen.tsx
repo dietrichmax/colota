@@ -34,6 +34,8 @@ import {
 import { getTimeFormat, getUnitSystem } from "../utils/geo"
 import { trackingSummary } from "../utils/dashboardState"
 import { describeServer } from "../utils/serverState"
+import { describeSyncStatus } from "../utils/colotaSyncStatus"
+import ColotaServerService, { type SyncStatus } from "../services/ColotaServerService"
 import { profileStateLabel } from "../utils/profileRow"
 import { dataRowSub, loggingRowSub, offlineMapsRowSub, versionLine } from "../utils/settingsRow"
 import { ProfileService } from "../services/ProfileService"
@@ -66,6 +68,7 @@ export function SettingsScreen({ navigation }: Props) {
   const [autoExport, setAutoExport] = useState<AutoExportStatus | null>(null)
   const [fileLogging, setFileLogging] = useState({ enabled: false, bytes: 0 })
   const [offlineAreas, setOfflineAreas] = useState<OfflineAreaInfo[]>([])
+  const [colotaStatus, setColotaStatus] = useState<SyncStatus | null>(null)
   const [, setFocusTick] = useState(0)
 
   /** The two cheap reads behind the Connection sub; every sync event re-runs these alone. */
@@ -87,6 +90,15 @@ export function SettingsScreen({ navigation }: Props) {
     if (online.status === "fulfilled") setDeviceOnline(online.value)
   }, [])
 
+  const readColotaStatus = useCallback(async () => {
+    if (!__DEV__) return
+    try {
+      setColotaStatus(await ColotaServerService.getStatus())
+    } catch (err) {
+      logger.error("[SettingsScreen] Failed to read the Colota Server status:", err)
+    }
+  }, [])
+
   const readAutoExport = useCallback(async () => {
     try {
       setAutoExport(await NativeLocationService.getAutoExportStatus())
@@ -98,8 +110,9 @@ export function SettingsScreen({ navigation }: Props) {
   /** A sub keeps its last value when its own read rejects. */
   const readAll = useCallback(async () => {
     // One batch: the MapLibre pack walk must not wait behind the two sync reads on every focus.
-    const [, profiles, exportStatus, logEnabled, logBytes, areas, lastBackup] = await Promise.allSettled([
+    const [, , profiles, exportStatus, logEnabled, logBytes, areas, lastBackup] = await Promise.allSettled([
       readSyncState(),
+      readColotaStatus(),
       ProfileService.getProfiles(),
       NativeLocationService.getAutoExportStatus(),
       NativeLocationService.getSetting("debugFileLoggingEnabled", "false"),
@@ -117,7 +130,7 @@ export function SettingsScreen({ navigation }: Props) {
     if (lastBackup.status === "fulfilled") setLastBackupAt(Number(lastBackup.value ?? 0) || null)
     // The Appearance sub reads a module cache, not state, so a focus needs a render of its own.
     setFocusTick((tick) => tick + 1)
-  }, [readSyncState])
+  }, [readSyncState, readColotaStatus])
 
   useFocusEffect(
     useCallback(() => {
@@ -126,10 +139,11 @@ export function SettingsScreen({ navigation }: Props) {
         DeviceEventEmitter.addListener("onLocationUpdate", readSyncState),
         DeviceEventEmitter.addListener("onSyncProgress", readSyncState),
         DeviceEventEmitter.addListener("onSyncError", readSyncState),
-        DeviceEventEmitter.addListener("onAutoExportComplete", readAutoExport)
+        DeviceEventEmitter.addListener("onAutoExportComplete", readAutoExport),
+        DeviceEventEmitter.addListener("onColotaSync", readColotaStatus)
       ]
       return () => subs.forEach((s) => s.remove())
-    }, [readAll, readSyncState, readAutoExport])
+    }, [readAll, readSyncState, readAutoExport, readColotaStatus])
   )
 
   useEffect(() => {
@@ -161,7 +175,9 @@ export function SettingsScreen({ navigation }: Props) {
   const profileSummary =
     profileCount === 0 ? t("settings.profiles.none") : profileStateLabel(activeProfileName, tracking)
   const inForce = profileCount > 0 && tracking && !!activeProfileName
-  const serverTint = server.tone === "error" ? colors.error : server.tone === "warning" ? colors.warning : undefined
+  const tint = (tone?: string) => (tone === "error" ? colors.error : tone === "warning" ? colors.warning : undefined)
+  const serverTint = tint(server.tone)
+  const colotaLine = colotaStatus ? describeSyncStatus(colotaStatus) : null
 
   const openLink = useCallback(
     async (url: string, fallback?: string) => {
@@ -202,7 +218,10 @@ export function SettingsScreen({ navigation }: Props) {
                 <ListItem
                   testID="nav-colota-server"
                   icon={Server}
+                  iconColor={tint(colotaLine?.tone)}
                   label={t("screen.colotaServer")}
+                  sub={colotaLine?.text}
+                  subLines={2}
                   onPress={() => navigation.navigate("Colota Server")}
                 />
               </>

@@ -4,11 +4,11 @@
  */
 
 import React, { useCallback, useRef, useState } from "react"
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native"
+import { ActivityIndicator, DeviceEventEmitter, ScrollView, StyleSheet, Text, View } from "react-native"
 import { useFocusEffect } from "@react-navigation/native"
 import { useTheme } from "../hooks/useTheme"
 import { useTracking } from "../contexts/TrackingProvider"
-import { Button, Card, Container } from "../components"
+import { Button, Card, Container, FieldMessage } from "../components"
 import { PairingForm } from "../components/features/colotaServer/PairingForm"
 import { RecoveryWordsView } from "../components/features/colotaServer/RecoveryWordsView"
 import { RestoreForm } from "../components/features/colotaServer/RestoreForm"
@@ -17,9 +17,10 @@ import { ServerAddress } from "../components/features/colotaServer/ServerAddress
 import { SyncNowButton } from "../components/features/colotaServer/SyncNowButton"
 import { UnpairButton } from "../components/features/colotaServer/UnpairButton"
 import { fontSizes, fonts } from "../styles/typography"
-import ColotaServerService from "../services/ColotaServerService"
+import ColotaServerService, { type SyncStatus } from "../services/ColotaServerService"
 import NativeLocationService from "../services/NativeLocationService"
 import { showAlert } from "../services/modalService"
+import { describeSyncStatus } from "../utils/colotaSyncStatus"
 import { logger } from "../utils/logger"
 import { setupEndpointHost } from "../utils/setupConfig"
 import { space } from "../constants"
@@ -41,6 +42,15 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
   // A second tap before the re-render would otherwise clear `busy` while the first prompt is open.
   const busyRef = useRef(false)
   const [recovery, setRecovery] = useState<{ words: string[]; mustCheck: boolean } | null>(null)
+  const [status, setStatus] = useState<SyncStatus | null>(null)
+
+  const readStatus = useCallback(async () => {
+    try {
+      setStatus(await ColotaServerService.getStatus())
+    } catch (err) {
+      logger.error("[ColotaServer] Failed to read the sync status:", err)
+    }
+  }, [])
 
   const readServer = useCallback(async () => {
     try {
@@ -60,6 +70,7 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
           : false
       setAccount(hasAccount ? "own" : hasKeys ? "other" : "none")
       setServer(paired)
+      readStatus()
       // Asked after the screen shows, so an offline phone doesn't wait for the server's timeout.
       setRemoved(
         paired
@@ -73,12 +84,14 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
       logger.error("[ColotaServer] Failed to read the pairing:", err)
       setServer(null)
     }
-  }, [])
+  }, [readStatus])
 
   useFocusEffect(
     useCallback(() => {
       readServer()
-    }, [readServer])
+      const sub = DeviceEventEmitter.addListener("onColotaSync", readStatus)
+      return () => sub.remove()
+    }, [readServer, readStatus])
   )
 
   const failAccount = (step: string, err: unknown) => {
@@ -151,9 +164,12 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
     <UnpairButton hasWords={account === "own"} onShowWords={handleShowWords} onUnpaired={readServer} />
   )
 
+  const statusLine = account === "own" && !removed && status ? describeSyncStatus(status) : null
+
   const pairedCard = server ? (
     <Card>
       <ServerAddress label={t("colotaServer.paired")} host={setupEndpointHost(server) ?? server} address={server} />
+      {statusLine && <FieldMessage variant={statusLine.tone}>{statusLine.text}</FieldMessage>}
     </Card>
   ) : null
 
