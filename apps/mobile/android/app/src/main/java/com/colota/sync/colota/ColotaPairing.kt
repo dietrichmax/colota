@@ -53,8 +53,8 @@ class ColotaPairing(
 
     /** Whether the paired account has keys already; then this phone takes over from the old one instead. */
     suspend fun accountHasKeys(): Answer<Boolean> {
-        val url = checkNotNull(storage.getString(KEY_COLOTA_SERVER_URL)) { "Not paired" }
-        return when (val answer = api(url, storage.getString(KEY_COLOTA_DEVICE_TOKEN)).account()) {
+        val client = checkNotNull(storage.pairedClient(api)) { "Not paired" }
+        return when (val answer = client.account()) {
             is Answer.Ok -> Answer.Ok(true)
             is Answer.Refused -> when (answer.status) {
                 403 -> Answer.Ok(true)

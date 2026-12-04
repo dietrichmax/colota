@@ -382,6 +382,15 @@ class ColotaRestoreTest {
         assertNull(keys.words())
     }
 
+    @Test
+    fun `an unpaired phone keeps no words from a restore, so unpairing really took them away`() {
+        stored.remove(KEY_COLOTA_DEVICE_TOKEN)
+
+        assertThrows(IllegalStateException::class.java) { runBlocking { restore.restore(entropy) } }
+        assertNull(keys.words())
+        coVerify(exactly = 0) { api.device() }
+    }
+
     /** Answers the account with [phones]' cards and these days, all on one page. */
     private fun serve(phones: List<TestAccount.Phone>, vararg days: StoredDay) {
         val first = days.minOfOrNull { it.day }

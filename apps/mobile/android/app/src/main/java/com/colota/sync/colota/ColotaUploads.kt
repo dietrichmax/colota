@@ -9,7 +9,6 @@ import com.Colota.sync.SyncSchedule
 import com.Colota.util.AppLogger
 import com.Colota.util.SecureStorageHelper
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_DEVICE_TOKEN
-import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_SERVER_URL
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Runs [ColotaSync] on a paired phone, beside any endpoint, and holds the next periodic pass after a failed one. */
@@ -34,10 +33,9 @@ class ColotaUploads(
     suspend fun run(userAsked: Boolean) {
         if (!userAsked && clock() < holdUntilMs) return
         val answer = try {
-            val url = storage.getString(KEY_COLOTA_SERVER_URL) ?: return
-            val token = storage.getString(KEY_COLOTA_DEVICE_TOKEN) ?: return
+            val client = storage.pairedClient(api) ?: return
             if (userAsked) sync.release()
-            sync.sync(api(url, token))
+            sync.sync(client)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

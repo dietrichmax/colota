@@ -6,8 +6,6 @@
 package com.Colota.sync.colota
 
 import com.Colota.util.SecureStorageHelper
-import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_DEVICE_TOKEN
-import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_SERVER_URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -68,9 +66,8 @@ class ColotaRestore(
         check(!sync.started() || sync.pendingSwitch() != null) { "This phone has an account" }
         // Points recorded from here on are this phone's and go up after the switch.
         val floor = sync.floor()
-        val url = checkNotNull(storage.getString(KEY_COLOTA_SERVER_URL)) { "Not paired" }
+        val client = checkNotNull(storage.pairedClient(api)) { "Not paired" }
         keys.saveWords(entropy)
-        val client = api(url, storage.getString(KEY_COLOTA_DEVICE_TOKEN))
         val device = when (val answer = client.device()) {
             is Answer.Ok -> answer.value
             is Answer.Refused -> return answer

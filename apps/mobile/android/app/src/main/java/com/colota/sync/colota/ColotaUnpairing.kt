@@ -23,8 +23,8 @@ class ColotaUnpairing(
 
     /** Whether the server no longer knows this phone's token: the owner removed it or another phone took over. */
     suspend fun removed(): Answer<Boolean> {
-        val url = checkNotNull(storage.getString(KEY_COLOTA_SERVER_URL)) { "Not paired" }
-        return when (val answer = api(url, storage.getString(KEY_COLOTA_DEVICE_TOKEN)).device()) {
+        val client = checkNotNull(storage.pairedClient(api)) { "Not paired" }
+        return when (val answer = client.device()) {
             is Answer.Ok -> Answer.Ok(false)
             is Answer.Refused -> if (answer.status == 401) Answer.Ok(true) else answer
             is Answer.RateLimited -> answer
@@ -39,9 +39,7 @@ class ColotaUnpairing(
      * takeover or an account creation under way, which would write keys and a sync state after the wipe.
      */
     suspend fun unpair(): Boolean = ColotaRestore.RESTORING.withLock {
-        val url = storage.getString(KEY_COLOTA_SERVER_URL)
-        val token = storage.getString(KEY_COLOTA_DEVICE_TOKEN)
-        val answer = if (url != null && token != null) api(url, token).unpair() else Answer.Ok(Unit)
+        val answer = storage.pairedClient(api)?.unpair() ?: Answer.Ok(Unit)
         synchronized(ColotaPairing.CREATING) {
             sync.forget()
             keys.clear()
