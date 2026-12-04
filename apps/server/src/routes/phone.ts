@@ -8,10 +8,13 @@ import type { Pool } from "pg"
 import { deleteDays, storeBatch } from "../blocks.ts"
 import { removeDevice } from "../devices.ts"
 import { failure } from "../errors.ts"
-import { accountOf, allowReading, readAccount, readDays } from "../history.ts"
+import { allowReading, ownerOf, readAccount, readDays } from "../history.ts"
 import { readCard, registerAccount } from "../keys.ts"
-import { base64 } from "../http/schemas.ts"
+import { withLoginLimits } from "../http/loginLimits.ts"
+import { base64, loginKey } from "../http/schemas.ts"
+import { verifyPassword } from "../passwords.ts"
 import { switchPhone } from "../switch.ts"
+import { loginOf, storeWrappedKey } from "../wrappedKey.ts"
 
 /** The routes a paired phone calls with its device token. */
 export function phoneRoutes(app: FastifyInstance, pool: Pool, userLimit: number | undefined) {
@@ -153,6 +156,33 @@ export function phoneRoutes(app: FastifyInstance, pool: Pool, userLimit: number 
   app.get("/v1/device", { config: { device: "read" } }, async ({ device }) => ({
     id: device.id,
     name: device.name,
-    account: await accountOf(pool, device)
+    ...(await ownerOf(pool, device))
   }))
+
+  app.put<{ Body: { password: string; wrappedKey: string } }>(
+    "/v1/account/wrapped-key",
+    {
+      config: { device: "upload" },
+      schema: {
+        body: {
+          type: "object",
+          required: ["password", "wrappedKey"],
+          additionalProperties: { not: {} },
+          // Unpadded base64 of exactly 60 bytes, so the browser never gets one it can't open.
+          properties: { password: loginKey, wrappedKey: { type: "string", pattern: "^[A-Za-z0-9+/]{80}$" } }
+        }
+      }
+    },
+    async (request, reply) => {
+      const { device, body } = request
+      const { email, passwordHash } = await loginOf(pool, device)
+      // The phone wraps with the password typed there, so a typo has to show now and not in the browser.
+      const right = await withLoginLimits(pool, request, email, () => verifyPassword(body.password, passwordHash))
+      if (!right) throw failure(403, "Wrong password")
+      const result = await storeWrappedKey(pool, device, Buffer.from(body.wrappedKey, "base64"), passwordHash)
+      if (result === "not recording") throw failure(403, "This device is not the account's recording phone")
+      if (result === "password changed") throw failure(409, "The password changed meanwhile")
+      return reply.code(204).send()
+    }
+  )
 }

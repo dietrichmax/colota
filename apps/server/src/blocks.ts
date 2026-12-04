@@ -77,7 +77,7 @@ type Recording = { accountId: Buffer; generation: number; card: Card }
  * Locks the account for the whole upload, and the device, so neither a phone switch nor a removal slips past. A key
  * share still lets the device's last use be updated.
  */
-async function lockRecording(client: PoolClient, device: Device): Promise<Recording | undefined> {
+export async function lockRecording(client: PoolClient, device: Device): Promise<Recording | undefined> {
   const { rows } = await client.query<{ account_id: Buffer; generation: number; card: Buffer }>(
     `select a.account_id, a.generation, c.card
      from account_keys a
