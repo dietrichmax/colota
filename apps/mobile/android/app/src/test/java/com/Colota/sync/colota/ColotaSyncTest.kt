@@ -283,11 +283,15 @@ class ColotaSyncTest {
 
     @Test
     fun `an unpaired phone keeps no sync state and nothing to send, so pairing again can start a new account`() {
+        takeFromHistory(save(50))
         save(100)
         assertEquals(1, sync.seal(noon))
         sync.forget()
         assertFalse(sync.started())
-        for (table in listOf(ColotaTables.STATE, ColotaTables.DAYS, ColotaTables.BLOCKS, ColotaTables.KEY_COPIES)) {
+        val tables = listOf(
+            ColotaTables.STATE, ColotaTables.DAYS, ColotaTables.BLOCKS, ColotaTables.KEY_COPIES, ColotaTables.HISTORY
+        )
+        for (table in tables) {
             assertEquals(table, 0L, DatabaseUtils.queryNumEntries(db.readableDatabase, table))
         }
         sync.start(card, cardBytes)
@@ -394,6 +398,39 @@ class ColotaSyncTest {
         assertEquals(0, db.clearAllLocations())
         assertEquals(listOf(day * 86_400L + 200 - 86_400L, day * 86_400L + 100), timestamps())
         assertEquals(1, db.getQueuedCount())
+    }
+
+    @Test
+    fun `points taken from the account's history are never sealed and don't count in the day's upload numbers`() {
+        takeFromHistory(save(50))
+        save(100)
+
+        assertEquals(1, sync.seal(noon))
+
+        val points = open(pendingBlocks().single())
+        assertEquals(listOf(100 to 1), points.map { it.time to it.upload })
+    }
+
+    @Test
+    fun `a day of only history points is never planned, so nothing is sealed for it`() {
+        takeFromHistory(save(50))
+        assertEquals(0, sync.seal(noon))
+        assertEquals(0L, DatabaseUtils.queryNumEntries(db.readableDatabase, ColotaTables.DAYS))
+    }
+
+    @Test
+    fun `history points are on the server, so a bulk delete may take them until an edit the server can't take yet`() {
+        val taken = takeFromHistory(save(50))
+        save(100)
+        sync.seal(noon)
+        storeAll()
+        sync.seal(noon)
+        assertEquals(DatabaseHelper.NotBackedUp(points = 0, days = 0), db.countNotBackedUp(Long.MAX_VALUE))
+
+        db.updateLocationNote(taken, "Lunch")
+
+        assertEquals(DatabaseHelper.NotBackedUp(points = 1, days = 1), db.countNotBackedUp(Long.MAX_VALUE))
+        assertEquals(0, sync.seal(noon))
     }
 
     @Test
@@ -678,6 +715,11 @@ class ColotaSyncTest {
             "WHEN (SELECT note FROM locations WHERE id = $id) IS NOT '$note' BEGIN " +
             "UPDATE locations SET note = '$note' WHERE id = $id; ${ColotaTables.MARK_EDITED.replace("?", "$id")}; END"
     )
+
+    /** Marks [id] as a point this phone took from the account's history. */
+    private fun takeFromHistory(id: Long) = id.also {
+        db.writableDatabase.execSQL("INSERT INTO colota_history (id) VALUES (?)", arrayOf(it))
+    }
 
     /** What the upload pass does once the server holds a block. */
     private fun storeAll() = db.writableDatabase.run {

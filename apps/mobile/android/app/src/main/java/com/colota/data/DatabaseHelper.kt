@@ -603,6 +603,7 @@ class DatabaseHelper private constructor(context: Context) :
         try {
             db.update(TABLE_LOCATIONS, ContentValues().apply { put("note", note) }, "id = ?", arrayOf(id.toString()))
             db.execSQL(ColotaTables.MARK_EDITED, arrayOf(id))
+            db.execSQL(ColotaTables.MARK_HISTORY_EDITED, arrayOf(id))
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
