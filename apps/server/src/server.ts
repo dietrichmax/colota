@@ -4,7 +4,7 @@
  */
 
 import { buildApp } from "./app.ts"
-import { connect, migrate } from "./database.ts"
+import { connect, migrate } from "./db/database.ts"
 import { deleteEndedAttempts } from "./limits.ts"
 
 async function start() {

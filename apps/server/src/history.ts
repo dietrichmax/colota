@@ -4,7 +4,7 @@
  */
 
 import type { Pool, PoolClient } from "pg"
-import { inHousehold, inHouseholdSnapshot } from "./database.ts"
+import { inHousehold, inHouseholdSnapshot } from "./db/database.ts"
 import type { Device } from "./devices.ts"
 import { failure } from "./errors.ts"
 import { readerId, readExact, storedCard, verifySigned } from "./keys.ts"

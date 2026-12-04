@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { randomBytes, randomUUID } from "node:crypto"
 import { test } from "node:test"
 import type { Pool } from "pg"
-import { inHousehold } from "../src/database.ts"
+import { inHousehold } from "../src/db/database.ts"
 import {
   anna,
   deleteRequest,

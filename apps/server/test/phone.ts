@@ -4,7 +4,7 @@ import { createHash, generateKeyPairSync, type KeyObject, randomBytes, sign } fr
 import type { TestContext } from "node:test"
 import type { Pool } from "pg"
 import { buildApp } from "../src/app.ts"
-import { migrate } from "../src/database.ts"
+import { migrate } from "../src/db/database.ts"
 import { frame, readerId } from "../src/keys.ts"
 import { createDatabase } from "./database.ts"
 

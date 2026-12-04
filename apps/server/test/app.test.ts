@@ -4,7 +4,7 @@ import { test, type TestContext } from "node:test"
 import { format } from "node:util"
 import type { Pool } from "pg"
 import { buildApp } from "../src/app.ts"
-import { inHousehold, inScope, migrate } from "../src/database.ts"
+import { inHousehold, inScope, migrate } from "../src/db/database.ts"
 import { createDatabase } from "./database.ts"
 
 const anna = { name: "Anna", email: "anna@example.com", password: "correct horse battery" }

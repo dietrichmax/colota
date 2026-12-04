@@ -2,8 +2,8 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { after, before, test } from "node:test"
 import pg from "pg"
-import { inHousehold, migrate } from "../src/database.ts"
-import { migrations } from "../src/migrations.ts"
+import { inHousehold, migrate } from "../src/db/database.ts"
+import { migrations } from "../src/db/migrations.ts"
 import { createDatabase } from "./database.ts"
 
 const { name, pool, superuser, url, drop } = await createDatabase()
