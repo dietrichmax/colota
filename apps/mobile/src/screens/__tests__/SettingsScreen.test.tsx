@@ -56,10 +56,11 @@ jest.mock("../../services/NativeLocationService", () => ({
   }
 }))
 
+const mockGetColotaServer = jest.fn()
 const mockGetColotaStatus = jest.fn()
 jest.mock("../../services/ColotaServerService", () => ({
   __esModule: true,
-  default: { getStatus: () => mockGetColotaStatus() }
+  default: { getServer: () => mockGetColotaServer(), getStatus: () => mockGetColotaStatus() }
 }))
 
 jest.mock("../../components/features/map/OfflinePackManager", () => ({
@@ -123,6 +124,7 @@ const meta = (api: ReturnType<typeof render>, testID: string) =>
 describe("SettingsScreen", () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    mockGetColotaServer.mockResolvedValue(null)
     mockGetColotaStatus.mockResolvedValue(null)
     mockGetStats.mockResolvedValue({
       queued: 5,
@@ -177,8 +179,9 @@ describe("SettingsScreen", () => {
     })
 
     it("keeps each group's rows in the order the hub was designed around", async () => {
+      mockGetColotaServer.mockResolvedValue("https://colota.example")
       const api = renderScreen()
-      await waitFor(() => expect(mockGetStats).toHaveBeenCalled())
+      await api.findByTestId("nav-colota-server")
 
       const ids: string[] = []
       const walk = (node: any) => {
@@ -211,8 +214,9 @@ describe("SettingsScreen", () => {
     })
 
     it("opens the destinations it names", async () => {
+      mockGetColotaServer.mockResolvedValue("https://colota.example")
       const api = renderScreen()
-      await waitFor(() => expect(mockGetStats).toHaveBeenCalled())
+      await api.findByTestId("nav-colota-server")
 
       const routes: [string, string][] = [
         ["nav-connection", "Connection"],
@@ -234,16 +238,10 @@ describe("SettingsScreen", () => {
       }
     })
 
-    it("offers Colota Server only in a debug build, until the server is released", async () => {
-      const dev = (globalThis as any).__DEV__
-      ;(globalThis as any).__DEV__ = false
-      try {
-        const api = renderScreen()
-        await waitFor(() => expect(mockGetStats).toHaveBeenCalled())
-        expect(api.queryByTestId("nav-colota-server")).toBeNull()
-      } finally {
-        ;(globalThis as any).__DEV__ = dev
-      }
+    it("hides Colota Server until the phone is paired, because without a pairing link the screen has nothing to set up", async () => {
+      const api = renderScreen()
+      await waitFor(() => expect(mockGetColotaServer).toHaveBeenCalled())
+      expect(api.queryByTestId("nav-colota-server")).toBeNull()
     })
   })
 
@@ -403,6 +401,7 @@ describe("SettingsScreen", () => {
     })
 
     it("says on the Colota Server row why sync stopped, and reads it again after each pass", async () => {
+      mockGetColotaServer.mockResolvedValue("https://colota.example")
       mockGetColotaStatus.mockResolvedValue({ uploadedAt: null, failure: "retry", httpStatus: 0, held: {} })
       const api = renderScreen()
       expect(await api.findByText("Upload failed, retrying. Nothing uploaded yet")).toBeTruthy()

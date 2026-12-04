@@ -68,6 +68,7 @@ export function SettingsScreen({ navigation }: Props) {
   const [autoExport, setAutoExport] = useState<AutoExportStatus | null>(null)
   const [fileLogging, setFileLogging] = useState({ enabled: false, bytes: 0 })
   const [offlineAreas, setOfflineAreas] = useState<OfflineAreaInfo[]>([])
+  const [colotaServer, setColotaServer] = useState<string | null>(null)
   const [colotaStatus, setColotaStatus] = useState<SyncStatus | null>(null)
   const [, setFocusTick] = useState(0)
 
@@ -91,12 +92,13 @@ export function SettingsScreen({ navigation }: Props) {
   }, [])
 
   const readColotaStatus = useCallback(async () => {
-    if (!__DEV__) return
-    try {
-      setColotaStatus(await ColotaServerService.getStatus())
-    } catch (err) {
-      logger.error("[SettingsScreen] Failed to read the Colota Server status:", err)
-    }
+    const [server, status] = await Promise.allSettled([
+      ColotaServerService.getServer(),
+      ColotaServerService.getStatus()
+    ])
+    if (server.status === "fulfilled") setColotaServer(server.value)
+    if (status.status === "fulfilled") setColotaStatus(status.value)
+    else logger.error("[SettingsScreen] Failed to read the Colota Server status:", status.reason)
   }, [])
 
   const readAutoExport = useCallback(async () => {
@@ -212,7 +214,7 @@ export function SettingsScreen({ navigation }: Props) {
               subLines={2}
               onPress={() => navigation.navigate("Connection")}
             />
-            {__DEV__ && (
+            {colotaServer !== null && (
               <>
                 <Divider tight inset />
                 <ListItem
