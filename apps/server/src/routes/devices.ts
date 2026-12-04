@@ -10,7 +10,7 @@ import { createPairing, listDevices, pair, removeDevice } from "../devices.ts"
 import { failure } from "../errors.ts"
 import { countNetworkAttempt } from "../limits.ts"
 import { withLoginLimits } from "../http/loginLimits.ts"
-import { idParams, name, passwordToCheck } from "../http/schemas.ts"
+import { idParams, loginKey, name } from "../http/schemas.ts"
 
 export function deviceRoutes(app: FastifyInstance, pool: Pool) {
   app.post<{ Body: { password: string } }>(
@@ -21,7 +21,7 @@ export function deviceRoutes(app: FastifyInstance, pool: Pool) {
           type: "object",
           required: ["password"],
           additionalProperties: false,
-          properties: { password: passwordToCheck }
+          properties: { password: loginKey }
         }
       }
     },
@@ -46,7 +46,7 @@ export function deviceRoutes(app: FastifyInstance, pool: Pool) {
           type: "object",
           required: ["password"],
           additionalProperties: false,
-          properties: { password: passwordToCheck }
+          properties: { password: loginKey }
         }
       }
     },

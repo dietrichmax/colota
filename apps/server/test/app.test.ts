@@ -6,8 +6,9 @@ import type { Pool } from "pg"
 import { buildApp } from "../src/app.ts"
 import { inHousehold, inScope, migrate } from "../src/db/database.ts"
 import { createDatabase } from "./database.ts"
+import { loginKey } from "./loginKey.ts"
 
-const anna = { name: "Anna", email: "anna@example.com", password: "correct horse battery" }
+const anna = { name: "Anna", email: "anna@example.com", password: loginKey("correct horse battery") }
 
 async function start(t: TestContext) {
   const db = await createDatabase()
@@ -87,11 +88,11 @@ test("a failed setup can be tried again", async (t) => {
   assert.equal(second.statusCode, 204)
 })
 
-test("login ignores upper case in the email and accepts both forms of an umlaut in the password", async (t) => {
+test("login ignores upper case in the email", async (t) => {
   const { post, me } = await start(t)
-  await post("/api/setup", { ...anna, email: "ANNA@example.com", password: "schöne grüße".normalize("NFC") })
+  await post("/api/setup", { ...anna, email: "ANNA@example.com" })
 
-  const res = await post("/api/login", { email: "Anna@Example.com", password: "schöne grüße".normalize("NFD") })
+  const res = await post("/api/login", { ...anna, email: "Anna@Example.com" })
 
   assert.equal(res.statusCode, 204)
   assert.equal((await me(sessionOf(res))).json().email, anna.email)
@@ -106,7 +107,7 @@ test("a wrong password and an unknown email look the same, also in the time they
     for (let i = 0; i < 5; i++) {
       // CPU time, because elapsed time varies on a busy computer.
       const started = process.cpuUsage()
-      res = await post("/api/login", { email, password: "wrong password" })
+      res = await post("/api/login", { email, password: loginKey("wrong password") })
       const { user, system } = process.cpuUsage(started)
       times.push((user + system) / 1000)
     }
@@ -235,7 +236,7 @@ test("the browser cookie doesn't log anyone in", async (t) => {
   const headers = { cookie: browserCookie(anna.email, browser) }
   assert.equal((await app.inject({ url: "/api/me", headers })).statusCode, 401)
   assert.equal((await me(browser)).statusCode, 401)
-  const wrong = { email: anna.email, password: "wrong password" }
+  const wrong = { email: anna.email, password: loginKey("wrong password") }
   const res = await post("/api/login", wrong, { cookie: browserCookie(anna.email, browser) })
   assert.equal(res.statusCode, 401)
   assert.deepEqual(res.cookies, [])
@@ -447,16 +448,18 @@ test("an email belongs to one account, and a session or browser to its user's ho
   }
 })
 
-test("setup accepts 12 to 256 characters as a password and any name without control characters", async (t) => {
+test("setup and login take a login key, never a typed password, and any name without control characters", async (t) => {
   const { post } = await start(t)
   const status = async (changes: object) => (await post("/api/setup", { ...anna, ...changes })).statusCode
 
-  assert.equal(await status({ password: "x".repeat(11) }), 400)
-  assert.equal(await status({ password: "x".repeat(257) }), 400)
+  assert.equal(await status({ password: "correct horse battery staple" }), 400)
+  assert.equal(await status({ password: anna.password.slice(0, -1) }), 400)
+  assert.equal(await status({ password: Buffer.alloc(33).toString("base64") }), 400)
   assert.equal(await status({ name: "Anna\u0000" }), 400)
-  assert.equal(await status({ name: "Änna 👋 O'Neil", password: "x".repeat(256) }), 204)
+  assert.equal(await status({ name: "Änna 👋 O'Neil" }), 204)
   // Valid, so the server only refuses it because it is already set up.
-  assert.equal(await status({ password: "x".repeat(12) }), 409)
+  assert.equal(await status({ password: loginKey("another password") }), 409)
+  assert.equal((await post("/api/login", { email: anna.email, password: "correct horse battery" })).statusCode, 400)
 })
 
 test("errors are problem details, and neither the answer nor the log holds what the user entered", async (t) => {

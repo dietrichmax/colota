@@ -7,7 +7,8 @@ Test vectors for the objects a phone sends to Colota Server, described in `apps/
 - `blocks` - also the hash, the `points`, the `zones` and `notes` lists, the encoded points (`encoded`) and the padded `plaintext`
 - `keyCopies` - also `eseed`, the 64 bytes X-Wing encapsulated with, for libraries that accept one in tests
 - `now` - the time the read and delete requests were made
+- `password` - an email address and a password with a decomposed `ä`, and the `loginKey` they give
 
 Ed25519 signatures need no randomness, so cards, adoptions and requests can be rebuilt from the seeds byte for byte. Blocks can be rebuilt from `plaintext` and the IV in `bytes`. An encoder must produce `encoded` exactly, while its deflate output may differ. A decoder must open `bytes` and get back `plaintext`, `encoded` and `points`.
 
-`apps/server/test/fixtures.test.ts` checks the keys, the headers and the blocks against their bytes and that the server accepts every object. The app's `ColotaObjectsTest` derives `root` and `recovery` from `words`, rebuilds every object byte for byte and opens the blocks and key copies. Until the first server release a format change replaces this file in the same PR as the spec and the server. After it, `v1.json` stays as it is and a changed format gets new labels and a new file.
+`apps/server/test/fixtures.test.ts` checks the keys, the headers and the blocks against their bytes and that the server accepts every object; `test/password.test.ts` derives `password` with the web UI's code. The app's `ColotaObjectsTest` derives `root` and `recovery` from `words`, rebuilds every object byte for byte and opens the blocks and key copies. Until the first server release a format change replaces this file in the same PR as the spec and the server. After it, `v1.json` stays as it is and a changed format gets new labels and a new file.

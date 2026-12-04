@@ -10,9 +10,7 @@ const MEMORY = 19456
 const PASSES = 2
 const PARALLELISM = 1
 
-function derive(password: string, nonce: Buffer, memory: number, passes: number, parallelism: number): Promise<Buffer> {
-  // ü can be typed as one character or two.
-  const message = password.normalize()
+function derive(message: string, nonce: Buffer, memory: number, passes: number, parallelism: number): Promise<Buffer> {
   return promisify(argon2)("argon2id", { message, nonce, memory, passes, parallelism, tagLength: 32 })
 }
 

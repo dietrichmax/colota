@@ -283,5 +283,10 @@
       "until": 1796085000
     },
     "bytes": "AAAAfwAAAHt7InYiOjEsImFjY291bnQiOiJBU1U4enBoaVFTbGxCcEdJczlyTkxnPT0iLCJkZXZpY2UiOiI4Z0R3aXJLcDlqOW5wSEFWK1pneDNnPT0iLCJmcm9tIjoyMDc4NywidG8iOjIwNzg3LCJ1bnRpbCI6MTc5NjA4NTAwMH0AAABAn37HrPY05nsGszTbo3w/gghL7WSDbH+/Q75aqPsO9+FuSeuNCEPLAZWnPL21t4UkFIZUkQgWwtEIT8DfKALKCQ=="
+  },
+  "password": {
+    "email": "Anna@Example.com",
+    "password": "correct horse battery sta\u0308ple",
+    "loginKey": "nBztsY1KRVcFqJN6bqS2BZYwSOSG2i/fQi5oC+a3XDk="
   }
 }

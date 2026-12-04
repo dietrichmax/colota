@@ -11,7 +11,7 @@ import { readCookie, SESSION_COOKIE, setCookie, setLoginCookies } from "../http/
 import { failure } from "../errors.ts"
 import { countNetworkAttempt, giveBackNetworkAttempt } from "../limits.ts"
 import { inPasswordQueue, withLoginLimits } from "../http/loginLimits.ts"
-import { email, name, password, passwordToCheck } from "../http/schemas.ts"
+import { email, loginKey, name } from "../http/schemas.ts"
 import { SETUP_TOKEN_MAX } from "../settings.ts"
 
 function sameSecret(a: string, b: string): boolean {
@@ -32,7 +32,7 @@ export function accountRoutes(app: FastifyInstance, pool: Pool, setupToken: stri
           properties: {
             name,
             email,
-            password,
+            password: loginKey,
             token: { type: "string", maxLength: SETUP_TOKEN_MAX }
           }
         }
@@ -60,7 +60,7 @@ export function accountRoutes(app: FastifyInstance, pool: Pool, setupToken: stri
           type: "object",
           required: ["email", "password"],
           additionalProperties: false,
-          properties: { email, password: passwordToCheck }
+          properties: { email, password: loginKey }
         }
       }
     },

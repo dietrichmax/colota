@@ -4,9 +4,10 @@ import { test, type TestContext } from "node:test"
 import { buildApp } from "../src/app.ts"
 import { inScope, migrate } from "../src/db/database.ts"
 import { createDatabase } from "./database.ts"
+import { loginKey } from "./loginKey.ts"
 
-const anna = { name: "Anna", email: "anna@example.com", password: "correct horse battery" }
-const ben = { name: "Ben", email: "ben@example.com", password: "another long password" }
+const anna = { name: "Anna", email: "anna@example.com", password: loginKey("correct horse battery") }
+const ben = { name: "Ben", email: "ben@example.com", password: loginKey("another long password") }
 
 /** Anna sets up the server and is its admin. */
 async function start(t: TestContext) {
@@ -140,7 +141,7 @@ test("accepting checks the name and password like setup, refuses a wrong token a
   const { token } = await invite()
   const status = async (changes: object, value = token) => (await accept(value, { ...ben, ...changes })).statusCode
 
-  assert.equal(await status({ password: "x".repeat(11) }), 400)
+  assert.equal(await status({ password: loginKey("x").repeat(11) }), 400)
   assert.equal(await status({ name: "Ben\u0000" }), 400)
   assert.equal(await status({}, "made-up"), 404)
   assert.equal(await status({}, token.slice(0, -1)), 404)

@@ -5,7 +5,7 @@
 
 export const name = { type: "string", minLength: 1, maxLength: 100, pattern: "^\\P{Cc}*$" }
 export const email = { type: "string", format: "email", maxLength: 254 }
-export const password = { type: "string", minLength: 12, maxLength: 256 }
+/** The login key of FORMATS.md: base64 of 32 bytes, so a client that sends the typed password gets a 400. */
+export const loginKey = { type: "string", pattern: "^[A-Za-z0-9+/]{43}=$" }
 export const base64 = { type: "string", pattern: "^[A-Za-z0-9+/]*={0,2}$" }
-export const passwordToCheck = { type: "string", maxLength: password.maxLength }
 export const idParams = { type: "object", properties: { id: { type: "string", format: "uuid" } } }

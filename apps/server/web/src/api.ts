@@ -16,13 +16,14 @@ export async function readMe(): Promise<Me | null> {
   return res.json()
 }
 
-export async function logIn(email: string, password: string): Promise<LoginResult> {
+/** Takes the login key, never the password itself. */
+export async function logIn(email: string, loginKey: string): Promise<LoginResult> {
   let res: Response
   try {
     res = await fetch("/api/login", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email, password })
+      body: JSON.stringify({ email, password: loginKey })
     })
   } catch {
     return { kind: "failed" }
