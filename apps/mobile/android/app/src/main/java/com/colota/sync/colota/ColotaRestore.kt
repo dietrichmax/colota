@@ -110,7 +110,8 @@ class ColotaRestore(
         val (card, cardBytes) = pending?.takeIf { it.first.generation == info.generation + 1 && ownedByPhone(it.first) }
             ?: newCard(account, info.generation + 1)
         val sign = checkNotNull(keys.phone()) { "No phone keys" }.sign
-        val adoptions = history.map { (day, hashes) -> ColotaObjects.adoption(card, day, hashes, sign) }
+        sync.keepSwitchCopies(card, kemCopies(card, sign, history))
+        val adoptions = history.map { (day, read) -> ColotaObjects.adoption(card, day, read.hashes, sign) }
         return when (val answer = account.client.switchPhone(cardBytes, adoptions)) {
             is Answer.Ok -> Answer.Ok(Unit).also { sync.registered(cardBytes) }
             else -> answer
@@ -122,16 +123,19 @@ class ColotaRestore(
         return account.client.allowReading(request)
     }
 
+    /** A day's block hashes and the day keys of its blocks by key ID. */
+    private class ReadDay(val hashes: List<String>, val keys: Map<String, ByteArray>)
+
     /**
-     * Every day with blocks and its block hashes, each day checked by [HistoryCheck.day] and its points kept on the
-     * phone block by block, so a long history never sits in memory whole.
+     * Every day with blocks, each day checked by [HistoryCheck.day] and its points kept on the phone block by block,
+     * so a long history never sits in memory whole.
      */
     private suspend fun history(
         account: Account,
         info: AccountInfo,
         cards: Map<Int, Card>
-    ): Answer<Map<Int, List<String>>> {
-        val history = mutableMapOf<Int, List<String>>()
+    ): Answer<Map<Int, ReadDay>> {
+        val history = mutableMapOf<Int, ReadDay>()
         var from = info.firstDay ?: return Answer.Ok(history)
         val to = info.lastDay ?: throw HistoryMismatch("No last day")
         while (true) {
@@ -154,8 +158,8 @@ class ColotaRestore(
             }
             for (day in page.days) {
                 // A day can hold key copies whose blocks aren't stored yet; only days with blocks are adopted.
-                account.check.day(day, info.generation, cards) { points -> sync.takeHistory(day.day, points, now()) }
-                if (day.inventory.isNotEmpty()) history[day.day] = day.inventory.map { it.hash }
+                val keys = account.check.day(day, info.generation, cards) { sync.takeHistory(day.day, it, now()) }
+                if (day.inventory.isNotEmpty()) history[day.day] = ReadDay(day.inventory.map { it.hash }, keys)
             }
             from = page.next ?: return Answer.Ok(history)
         }
@@ -181,6 +185,14 @@ class ColotaRestore(
         sync.startSwitch(card, bytes, account.floor)
         return card to bytes
     }
+
+    /** Copies of every day key read for the new card's `kem`, so the phone reads those days without the words. */
+    private fun kemCopies(card: Card, sign: ByteArray, history: Map<Int, ReadDay>) =
+        history.flatMap { (day, read) ->
+            read.keys.map { (id, key) ->
+                ColotaOutbox.Copy(id, card.kem, day, DayBlocks.keyCopy(card, day, DayKey(id, key), sign, card.kem))
+            }
+        }
 
     private fun ownedByPhone(card: Card) = keys.phone()?.owns(card) == true
 

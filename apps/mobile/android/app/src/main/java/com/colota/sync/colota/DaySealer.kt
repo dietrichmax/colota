@@ -10,7 +10,6 @@ import android.database.sqlite.SQLiteDatabase
 import com.Colota.data.ColotaTables.BLOCKS
 import com.Colota.data.ColotaTables.DAYS
 import com.Colota.data.ColotaTables.FIRST_DAY
-import com.Colota.data.ColotaTables.KEY_COPIES
 import com.Colota.data.ColotaTables.PENDING
 import com.Colota.data.ColotaTables.STORED
 import com.Colota.sync.colota.DayBlocks.SECONDS_PER_DAY
@@ -90,12 +89,7 @@ internal class DaySealer(private val keys: ColotaKeys, private val maxPendingByt
             if (next != null && bytes != null) {
                 saveBlock(db, day, row.series, next, bytes)
                 for ((reader, copy) in listOf(card.kem, card.recovery).zip(copies)) {
-                    db.insertOrThrow(KEY_COPIES, null, ContentValues().apply {
-                        put("key_id", key.id)
-                        put("reader", reader)
-                        put("day", day)
-                        put("bytes", copy)
-                    })
+                    ColotaOutbox.insert(db, ColotaOutbox.Copy(key.id, reader, day, copy))
                 }
                 if (sealedKey != null) {
                     db.execSQL(

@@ -82,6 +82,17 @@ class HistoryCheckTest {
     }
 
     @Test
+    fun `a day hands back the keys of its blocks only, the ones the new phone copies for its own kem`() {
+        val key = ColotaObjects.newDayKey()
+        val unused = ColotaObjects.newDayKey()
+        val stored = StoredDay(day, listOf(current.sealed(day, 0, key)), listOf(current.copy(key, day), current.copy(unused, day)), null)
+
+        val keys = check.day(stored, 2, cards) {}
+
+        assertEquals(mapOf(key.id to key.bytes.toList()), keys.mapValues { it.value.toList() })
+    }
+
+    @Test
     fun `a point outside its day is refused, or a block could place points in any year`() {
         for (time in listOf(-1, 86_400)) {
             val (block, copy) = current.block(day, 0, listOf(account.point(time)))

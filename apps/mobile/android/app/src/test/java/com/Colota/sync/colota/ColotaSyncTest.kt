@@ -337,6 +337,50 @@ class ColotaSyncTest {
     }
 
     @Test
+    fun `old day keys from a takeover go out, a full server keeps them for later and any other refusal drops them`() =
+        bounded {
+            oldCopy("kept", 20000)
+            val refused = oldCopy("refused", 20000)
+            val full = oldCopy("full", 20000)
+            server.result = { _, bytes ->
+                when {
+                    bytes.contentEquals(refused) -> "conflict"
+                    bytes.contentEquals(full) -> "over_quota"
+                    else -> "stored"
+                }
+            }
+
+            assertEquals(Answer.Ok(Unit), sync.sync(server.api) { noon })
+
+            assertEquals(listOf(3, 1), server.batches.map { it.first.size })
+            assertEquals(listOf("full"), rows("SELECT key_id FROM colota_key_copies"))
+        }
+
+    @Test
+    fun `a refused copy of a day's own key holds the day, since its blocks can't be read without it`() = bounded {
+        save(100)
+        server.result = { block, _ -> if (block) "missing_key_copy" else "invalid" }
+
+        assertEquals(Answer.Ok(Unit), sync.sync(server.api) { noon })
+
+        assertEquals(listOf("invalid"), rows("SELECT refused FROM colota_days"))
+        assertEquals(2, count("SELECT COUNT(*) FROM colota_key_copies"))
+    }
+
+    @Test
+    fun `an old day key refused on a day the phone also records never holds that day's own uploads`() = bounded {
+        save(100)
+        val old = oldCopy("old", day)
+        server.result = { _, bytes -> if (bytes.contentEquals(old)) "conflict" else "stored" }
+
+        assertEquals(Answer.Ok(Unit), sync.sync(server.api) { noon })
+
+        assertEquals(0, count("SELECT COUNT(*) FROM colota_days WHERE refused IS NOT NULL"))
+        assertEquals(0, count("SELECT COUNT(*) FROM colota_key_copies"))
+        assertEquals(1, server.blocks.size)
+    }
+
+    @Test
     fun `stored items leave the outbox, and a stored day block replaces the sync blocks here as on the server`() =
         bounded {
             save(100)
@@ -835,6 +879,17 @@ class ColotaSyncTest {
     private fun timestamps(): List<Long> = db.readableDatabase
         .rawQuery("SELECT timestamp FROM locations ORDER BY timestamp", null)
         .use { buildList { while (it.moveToNext()) add(it.getLong(0)) } }
+
+    /** A copy of a day key the phone read in a takeover, waiting in the outbox. */
+    private fun oldCopy(keyId: String, day: Int) = keyId.toByteArray().also {
+        db.writableDatabase.execSQL(
+            "INSERT INTO colota_key_copies (key_id, reader, day, bytes) VALUES (?, 'kem', ?, ?)",
+            arrayOf(keyId, day, it)
+        )
+    }
+
+    private fun rows(sql: String): List<String> =
+        db.readableDatabase.rawQuery(sql, null).use { buildList { while (it.moveToNext()) add(it.getString(0)) } }
 
     private fun count(sql: String) = db.readableDatabase.rawQuery(sql, null).use { it.moveToFirst(); it.getInt(0) }
 

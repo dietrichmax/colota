@@ -5,6 +5,7 @@
 
 package com.Colota.sync.colota
 
+import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
 import com.Colota.data.ColotaTables.BLOCKS
 import com.Colota.data.ColotaTables.DAYS
@@ -24,9 +25,19 @@ internal class ColotaOutbox(private val maxBodyBytes: Int) {
         const val MAX_BODY_BYTES = 4 * 1024 * 1024
         private const val COPIES_PER_BATCH = 200
         private const val BLOCKS_PER_BATCH = 100
+
+        fun insert(db: SQLiteDatabase, copy: Copy) {
+            db.insertOrThrow(KEY_COPIES, null, ContentValues().apply {
+                put("key_id", copy.keyId)
+                put("reader", copy.reader)
+                put("day", copy.day)
+                put("bytes", copy.bytes)
+            })
+        }
     }
 
-    class Copy(val keyId: String, val reader: String, val day: Int, val bytes: ByteArray)
+    /** A key copy waiting for the server; [ownsDay] when its key is its day's current one, so refusals hold the day. */
+    class Copy(val keyId: String, val reader: String, val day: Int, val bytes: ByteArray, val ownsDay: Boolean = false)
 
     class Block(val hash: String, val day: Int, val kind: String, val replaces: String, val bytes: ByteArray)
 
@@ -40,14 +51,15 @@ internal class ColotaOutbox(private val maxBodyBytes: Int) {
         val sendable = "(d.refused IS NULL OR (d.refused IN ('${UploadResult.OVER_QUOTA.wire}', " +
             "'${UploadResult.OUT_OF_RANGE.wire}') AND d.refused_at <= ${nowSeconds - SECONDS_PER_DAY}))"
         val copies = db.rawQuery(
-            "SELECT c.key_id, c.reader, c.day, c.bytes FROM $KEY_COPIES c JOIN $DAYS d ON d.day = c.day " +
-                "WHERE $sendable ORDER BY c.day DESC LIMIT $COPIES_PER_BATCH",
+            "SELECT c.key_id, c.reader, c.day, c.bytes, c.key_id = d.key_id FROM $KEY_COPIES c " +
+                "LEFT JOIN $DAYS d ON d.day = c.day " +
+                "WHERE d.day IS NULL OR $sendable ORDER BY c.day DESC LIMIT $COPIES_PER_BATCH",
             null
         ).use {
             buildList {
                 while (it.moveToNext()) {
                     val bytes = it.getBlob(3)
-                    add(Copy(it.getString(0), it.getString(1), it.getInt(2), bytes))
+                    add(Copy(it.getString(0), it.getString(1), it.getInt(2), bytes, it.getInt(4) == 1))
                     room -= sentBytes(bytes)
                 }
             }
@@ -82,13 +94,16 @@ internal class ColotaOutbox(private val maxBodyBytes: Int) {
     fun apply(db: SQLiteDatabase, batch: Batch, uploaded: Uploaded, nowSeconds: Long): Int = db.inTransaction {
         var settled = 0
         for ((copy, result) in batch.copies.zip(uploaded.keyCopies)) {
-            if (result == UploadResult.STORED || result == UploadResult.ALREADY_STORED) {
-                db.execSQL(
-                    "DELETE FROM $KEY_COPIES WHERE key_id = ? AND reader = ?",
-                    arrayOf(copy.keyId, copy.reader)
-                )
-            } else {
-                hold(db, copy.day, result, nowSeconds)
+            when {
+                result == UploadResult.STORED || result == UploadResult.ALREADY_STORED -> delete(db, copy)
+                copy.ownsDay -> hold(db, copy.day, result, nowSeconds)
+                // An old day key from a takeover holds no day: a full server or a clock far off can clear, so it
+                // goes again next pass; any other refusal never will, and the recovery copy still reads the day.
+                result == UploadResult.OVER_QUOTA || result == UploadResult.OUT_OF_RANGE -> continue
+                else -> {
+                    AppLogger.e(TAG, "Day ${copy.day}: a key copy was dropped, the server answered ${result.wire}")
+                    delete(db, copy)
+                }
             }
             settled++
         }
@@ -124,6 +139,9 @@ internal class ColotaOutbox(private val maxBodyBytes: Int) {
             arrayOf(block.day)
         )
     }
+
+    private fun delete(db: SQLiteDatabase, copy: Copy) =
+        db.execSQL("DELETE FROM $KEY_COPIES WHERE key_id = ? AND reader = ?", arrayOf(copy.keyId, copy.reader))
 
     private fun hold(db: SQLiteDatabase, day: Int, result: UploadResult, nowSeconds: Long) {
         AppLogger.e(TAG, "Day $day held: the server answered ${result.wire}")

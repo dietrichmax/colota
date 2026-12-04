@@ -99,12 +99,15 @@ object DayBlocks {
 
     /** One copy for the phone's `kem` and one for the account's `recovery`; the server wants both before a block. */
     fun keyCopies(card: Card, day: Int, key: DayKey, signSeed: ByteArray): List<ByteArray> =
-        listOf(card.kem, card.recovery).map { Base64.getDecoder().decode(it) }.map { reader ->
-            val header = KeyCopyHeader(
-                card.account, card.device, card.generation, key.id, day, ColotaObjects.readerId(reader)
-            )
-            ColotaObjects.sealKeyCopy(header, reader, key.bytes, signSeed)
-        }
+        listOf(card.kem, card.recovery).map { keyCopy(card, day, key, signSeed, it) }
+
+    /** A copy of [key] for [reader], one of [card]'s reader keys in base64. */
+    fun keyCopy(card: Card, day: Int, key: DayKey, signSeed: ByteArray, reader: String): ByteArray {
+        val public = Base64.getDecoder().decode(reader)
+        val header =
+            KeyCopyHeader(card.account, card.device, card.generation, key.id, day, ColotaObjects.readerId(public))
+        return ColotaObjects.sealKeyCopy(header, public, key.bytes, signSeed)
+    }
 
     private fun countIn(sorted: IntArray, first: Int, last: Int): Int {
         val from = sorted.binarySearch(first).let { if (it >= 0) it else -it - 1 }
