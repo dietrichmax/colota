@@ -1,0 +1,48 @@
+/**
+ * Copyright (C) 2026 Max Dietrich
+ * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
+ */
+
+import { zoneOf } from "../history/points.ts"
+import type { Entry } from "../history/timeline.ts"
+
+export const clock = (at: number, zone: string) =>
+  new Date(at * 1000).toLocaleTimeString(undefined, { timeStyle: "short", timeZone: zone })
+
+export function duration(seconds: number): string {
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return `${minutes} min`
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`
+}
+
+export const distance = (meters: number) =>
+  meters < 1000
+    ? `${Math.round(meters)} m`
+    : `${(meters / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} km`
+
+/** When an entry starts, as a clock time in the zone of its first point. */
+export const startOf = (entry: Entry) =>
+  entry.kind === "stay"
+    ? clock(entry.start, entry.startZone)
+    : clock(entry.trip.startTime, zoneOf(entry.trip.locations[0].point))
+
+export const endOf = (entry: Entry) =>
+  entry.kind === "stay"
+    ? clock(entry.end, entry.endZone)
+    : clock(entry.trip.endTime, zoneOf(entry.trip.locations.at(-1)!.point))
+
+export function describe(entry: Entry) {
+  if (entry.kind === "stay") {
+    return {
+      time: startOf(entry),
+      title: `Place ${entry.place}`,
+      sub: `until ${endOf(entry)} · ${duration(entry.end - entry.start)}`
+    }
+  }
+  const { trip } = entry
+  return {
+    time: startOf(entry),
+    title: `Trip ${trip.index}`,
+    sub: `${distance(trip.distance)} · ${duration(trip.endTime - trip.startTime)}`
+  }
+}

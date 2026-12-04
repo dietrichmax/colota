@@ -6,35 +6,18 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react"
 import { readDays } from "../api.ts"
 import { Button } from "../components/Button.tsx"
+import { longDate, today } from "../components/dates.ts"
+import { DayPicker } from "../components/DayPicker.tsx"
 import { DaySummary } from "../components/DaySummary.tsx"
 import { ErrorBoundary } from "../components/ErrorBoundary.tsx"
 import { ErrorMessage } from "../components/ErrorMessage.tsx"
-import { ChevronLeftIcon, ChevronRightIcon } from "../components/icons.tsx"
 import { type LocalDay, pointsOf } from "../history/day.ts"
 import { timelineOf } from "../history/timeline.ts"
 import "./DayPage.css"
 
 const DayMap = lazy(() => import("../components/DayMap.tsx").then(({ DayMap }) => ({ default: DayMap })))
 
-const today = () => new Date().toLocaleDateString("en-CA")
-
-function shift(date: string, days: number): string {
-  const day = new Date(`${date}T12:00:00Z`)
-  day.setUTCDate(day.getUTCDate() + days)
-  return day.toISOString().slice(0, 10)
-}
-
-const longDate = (date: string) =>
-  new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC"
-  })
-
-type Props = { recoveryKey: Uint8Array; onLock: () => void; onBack: () => void }
-
-export function DayPage({ recoveryKey, onLock, onBack }: Props) {
+export function DayPage({ recoveryKey }: { recoveryKey: Uint8Array }) {
   const [date, setDate] = useState(today)
   const [day, setDay] = useState<LocalDay | null>(null)
   const [failed, setFailed] = useState(false)
@@ -59,34 +42,7 @@ export function DayPage({ recoveryKey, onLock, onBack }: Props) {
     <>
       <div className="day-header">
         <h1>History</h1>
-        <div className="day-picker">
-          <Button variant="outlined" aria-label="Previous day" onClick={() => setDate(shift(date, -1))}>
-            <ChevronLeftIcon />
-          </Button>
-          <input
-            type="date"
-            aria-label="Day"
-            value={date}
-            max={today()}
-            onChange={(event) => event.target.value && setDate(event.target.value)}
-          />
-          <Button
-            variant="outlined"
-            aria-label="Next day"
-            onClick={() => setDate(shift(date, 1))}
-            disabled={date >= today()}
-          >
-            <ChevronRightIcon />
-          </Button>
-        </div>
-        <div className="actions">
-          <Button variant="outlined" onClick={onBack}>
-            Back
-          </Button>
-          <Button variant="outlined" onClick={onLock}>
-            Lock
-          </Button>
-        </div>
+        <DayPicker date={date} onChange={setDate} />
       </div>
       {failed && (
         <ErrorMessage>

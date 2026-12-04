@@ -1,0 +1,23 @@
+.selected-entry {
+  position: absolute;
+  top: var(--space-lg);
+  left: var(--space-lg);
+  max-width: min(360px, calc(100% - 2 * var(--space-lg) - 40px - var(--space-lg)));
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--color-overlay) 40%, transparent);
+}
+
+.selected-entry-title {
+  font-weight: 600;
+}
+
+.selected-entry-sub {
+  font-size: var(--fs-caption);
+  color: var(--color-text-secondary);
+}

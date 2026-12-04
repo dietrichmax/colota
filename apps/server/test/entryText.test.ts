@@ -1,0 +1,43 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { describe, duration, endOf, startOf } from "../web/src/components/entryText.ts"
+import type { Point } from "../web/src/history/points.ts"
+import { type Entry, timelineOf } from "../web/src/history/timeline.ts"
+
+const START = Date.UTC(2026, 10, 30, 5) / 1000
+const at = (minute: number, lat: number, zoneName: string) =>
+  ({ at: START + minute * 60, lat: Math.round(lat * 1e7), lon: 134_050_000, zoneName }) as Point
+
+const clockIn = (minute: number, zone: string) =>
+  new Date((START + minute * 60) * 1000).toLocaleTimeString(undefined, { timeStyle: "short", timeZone: zone })
+
+/** A stay in Berlin, then a 30 minute drive north that ends after the phone moved to London's zone. */
+function entries(): Entry[] {
+  const points = [at(0, 52.52, "Europe/Berlin"), at(20, 52.52, "Europe/Berlin"), at(40, 52.52, "Europe/Berlin")]
+  for (let minute = 41; minute <= 70; minute++)
+    points.push(at(minute, 52.52 + (minute - 40) * 1e-3, minute < 70 ? "Europe/Berlin" : "Europe/London"))
+  return timelineOf(points).entries
+}
+
+test("a duration reads in minutes under an hour and in hours and minutes above, rounded to the minute", () => {
+  assert.equal(duration(29), "0 min")
+  assert.equal(duration(59 * 60 + 29), "59 min")
+  assert.equal(duration(2 * 3600 + 9 * 60), "2 h 9 min")
+})
+
+test("an entry starts and ends in the zone of its own first and last point, as the phone saw it", () => {
+  const [stay, trip] = entries()
+
+  assert.equal(startOf(stay), clockIn(0, "Europe/Berlin"))
+  assert.equal(endOf(stay), clockIn(40, "Europe/Berlin"))
+  assert.equal(startOf(trip), clockIn(40, "Europe/Berlin"))
+  assert.equal(endOf(trip), clockIn(70, "Europe/London"))
+})
+
+test("a stay is named by its place number and a trip by its index, matching the marks on the map", () => {
+  const [stay, trip] = entries()
+
+  assert.equal(describe(stay).title, "Place 1")
+  assert.equal(describe(trip).title, "Trip 1")
+  assert.equal(describe(stay).time, startOf(stay))
+})

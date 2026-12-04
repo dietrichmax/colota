@@ -1,12 +1,12 @@
 .day-summary {
-  flex: 1 1 360px;
+  flex: 1 1 420px;
   max-width: 420px;
   min-width: 0;
 }
 
 @media (min-width: 701px) {
   .day-summary > .card {
-    max-height: 640px;
+    max-height: var(--day-height);
     overflow: auto;
   }
 }
@@ -40,9 +40,30 @@
 
 .day-stats dd {
   margin: 0;
-  white-space: nowrap;
-  font-size: var(--fs-label);
+  font-size: var(--fs-stat-value);
+  line-height: 1.2;
   font-weight: 600;
+}
+
+.day-stats small {
+  font-size: var(--fs-label);
+  font-weight: 500;
+}
+
+@media (max-width: 700px) {
+  .day-stats dd {
+    font-size: var(--fs-card-title);
+  }
+
+  .day-stats small {
+    font-size: var(--fs-body);
+  }
+}
+
+.day-subtitle {
+  margin-top: var(--space-xs);
+  font-size: var(--fs-description);
+  color: var(--color-text-secondary);
 }
 
 .day-quiet {
@@ -85,27 +106,6 @@
   font-size: var(--fs-caption);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-secondary);
-}
-
-.day-entry-mark {
-  width: 28px;
-  flex: none;
-  display: flex;
-  justify-content: center;
-}
-
-.day-entry-trip {
-  width: 6px;
-  height: 26px;
-  border-radius: var(--radius-pill);
-}
-
-.day-entry-stay {
-  box-sizing: border-box;
-  width: 20px;
-  height: 20px;
-  border: 3px solid var(--color-primary);
-  border-radius: var(--radius-pill);
 }
 
 .day-entry-text {
