@@ -1,0 +1,4 @@
+.logo {
+  display: block;
+  border-radius: var(--radius-sm);
+}

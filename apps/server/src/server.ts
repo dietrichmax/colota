@@ -3,9 +3,11 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
+import { join } from "node:path"
 import { buildApp } from "./app.ts"
 import { connect, migrate } from "./db/database.ts"
 import { deleteEndedAttempts } from "./limits.ts"
+import { loadWeb } from "./web/files.ts"
 
 async function start() {
   const url = process.env.DATABASE_URL
@@ -20,7 +22,10 @@ async function start() {
   setInterval(cleanUp, 15 * 60 * 1000).unref()
 
   const port = Number(process.env.PORT) || 3000
-  const app = buildApp(pool, process.env)
+  const webDir = join(import.meta.dirname, "web")
+  const web = loadWeb(webDir)
+  if (!web) console.warn(`No web UI in ${webDir}, so the server answers only the API`)
+  const app = buildApp(pool, process.env, web)
 
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.once(signal, () => void app.close().then(() => pool.end()))

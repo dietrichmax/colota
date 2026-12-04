@@ -6,6 +6,8 @@ on:
     paths:
       - "apps/server/**"
       - "fixtures/server/**"
+      - "packages/shared/src/**"
+      - "packages/shared/logo/logo.svg"
       - ".github/workflows/server-ci.yml"
 
 permissions:
@@ -74,3 +76,10 @@ jobs:
             docker logs server
             exit 1
           fi
+          curl --fail --silent --output index.html http://localhost:3000/
+          grep --quiet '<div id="root">' index.html
+          # The CSP refuses inline scripts, so the page would stay blank.
+          if grep '<script' index.html | grep --invert-match ' src='; then exit 1; fi
+          for asset in $(grep --only-matching --extended-regexp '/assets/[^"]+' index.html); do
+            curl --fail --silent --output /dev/null "http://localhost:3000$asset"
+          done
