@@ -12,7 +12,10 @@ import com.Colota.sync.colota.Answer
 import com.Colota.sync.colota.ColotaApi
 import com.Colota.sync.colota.ColotaKeys
 import com.Colota.sync.colota.ColotaPairing
+import com.Colota.sync.colota.ColotaRestore
 import com.Colota.sync.colota.ColotaSync
+import com.Colota.sync.colota.HistoryMismatch
+import com.Colota.sync.colota.RecoveryWords
 import com.Colota.sync.http.tls.ClientCertSslContextProvider
 import com.Colota.util.AppLogger
 import com.Colota.util.SecureStorageHelper
@@ -32,13 +35,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Pairs this phone with a Colota Server, says which one it is paired with, creates the account and shows its recovery
- * words, the last two only after [DeviceUnlock] confirmed the owner.
+ * Pairs this phone with a Colota Server, says which one it is paired with, creates the account, takes one over with its
+ * recovery words and shows them, the last three only after [DeviceUnlock] confirmed the owner.
  */
 class ColotaServerModule internal constructor(
     reactContext: ReactApplicationContext,
     private val storage: SecureStorageHelper,
     makePairing: () -> ColotaPairing,
+    makeRestore: () -> ColotaRestore,
     private val unlock: DeviceUnlock,
     private val scope: CoroutineScope
 ) : ReactContextBaseJavaModule(reactContext) {
@@ -47,6 +51,7 @@ class ColotaServerModule internal constructor(
         reactContext,
         SecureStorageHelper.getInstance(reactContext),
         { pairingFor(reactContext) },
+        { restoreFor(reactContext) },
         DeviceUnlock(reactContext),
         CoroutineScope(Dispatchers.IO + SupervisorJob())
     )
@@ -60,15 +65,23 @@ class ColotaServerModule internal constructor(
 
         private fun pairingFor(context: Context): ColotaPairing {
             val keys = ColotaKeys.getInstance(context)
-            return ColotaPairing(
-                SecureStorageHelper.getInstance(context),
-                keys,
-                ColotaSync(DatabaseHelper.getInstance(context), keys)
-            ) { url, token -> ColotaApi(url, token) { ClientCertSslContextProvider.getInstance(context).get() } }
+            return ColotaPairing(SecureStorageHelper.getInstance(context), keys, syncFor(context, keys), apiFor(context))
+        }
+
+        private fun restoreFor(context: Context): ColotaRestore {
+            val keys = ColotaKeys.getInstance(context)
+            return ColotaRestore(SecureStorageHelper.getInstance(context), keys, syncFor(context, keys), apiFor(context))
+        }
+
+        private fun syncFor(context: Context, keys: ColotaKeys) = ColotaSync(DatabaseHelper.getInstance(context), keys)
+
+        private fun apiFor(context: Context): (String, String?) -> ColotaApi = { url, token ->
+            ColotaApi(url, token) { ClientCertSslContextProvider.getInstance(context).get() }
         }
     }
 
     private val pairing by lazy(makePairing)
+    private val restorer by lazy(makeRestore)
 
     override fun getName(): String = "ColotaServerModule"
 
@@ -136,15 +149,56 @@ class ColotaServerModule internal constructor(
     @ReactMethod
     fun showWords(title: String, promise: Promise) = afterUnlock(title, promise) { pairing.words() }
 
+    /** How [text] reads as recovery words while it is typed: how many words, which are `unknown` and if it is `valid`. */
+    @ReactMethod
+    fun checkWords(text: String, promise: Promise) {
+        val words = RecoveryWords.split(text)
+        promise.resolve(Arguments.createMap().apply {
+            putInt("count", words.size)
+            putArray("unknown", Arguments.createArray().apply { RecoveryWords.unknown(words).forEach(::pushString) })
+            putBoolean("valid", RecoveryWords.decode(text) != null)
+        })
+    }
+
     /**
-     * Rejects with `E_NO_LOCK` without a screen lock, `E_CANCELLED` when the owner didn't confirm, `E_NO_WORDS` when
-     * [read] finds none and `E_ACCOUNT` on any other failure, for example an unlock the Keystore didn't take.
+     * Takes over the paired account with the recovery words in [text] after an unlock. Rejects `E_WORDS` before any
+     * unlock, like [createAccount] for the unlock, like [pair] for the answer, `E_HISTORY` or `E_ACCOUNT`.
+     */
+    @ReactMethod
+    fun restore(text: String, title: String, promise: Promise) {
+        val entropy = RecoveryWords.decode(text) ?: return promise.reject("E_WORDS", "Not recovery words")
+        scope.launch {
+            try {
+                if (!unlocked(title, promise)) return@launch
+                settle(restorer.restore(entropy), promise) { null }
+            } catch (e: HistoryMismatch) {
+                AppLogger.e(TAG, "The server's history doesn't match the words", e)
+                promise.reject("E_HISTORY", e.message ?: "The history doesn't match", e)
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "Restoring the account failed", e)
+                promise.reject("E_ACCOUNT", e.message ?: "Could not restore the account", e)
+            }
+        }
+    }
+
+    /** Whether the owner confirmed; rejects with `E_NO_LOCK` without a screen lock or `E_CANCELLED` otherwise. */
+    private suspend fun unlocked(title: String, promise: Promise): Boolean {
+        when {
+            !unlock.hasScreenLock() -> promise.reject("E_NO_LOCK", "No screen lock")
+            !unlock.unlock(title) -> promise.reject("E_CANCELLED", "Not confirmed")
+            else -> return true
+        }
+        return false
+    }
+
+    /**
+     * Rejects like [unlocked], with `E_NO_WORDS` when [read] finds none and `E_ACCOUNT` on any other failure, for
+     * example an unlock the Keystore didn't take.
      */
     private fun afterUnlock(title: String, promise: Promise, read: () -> List<String>?) {
         scope.launch {
             try {
-                if (!unlock.hasScreenLock()) return@launch promise.reject("E_NO_LOCK", "No screen lock")
-                if (!unlock.unlock(title)) return@launch promise.reject("E_CANCELLED", "Not confirmed")
+                if (!unlocked(title, promise)) return@launch
                 val words = read() ?: return@launch promise.reject("E_NO_WORDS", "No recovery words on this phone")
                 promise.resolve(Arguments.createArray().apply { words.forEach(::pushString) })
             } catch (e: Exception) {

@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.security.MessageDigest
+import java.util.Locale
 
 /** Written-down words are the only way back into an account, so any BIP-39 tool must read them the same. */
 class RecoveryWordsTest {
@@ -56,5 +57,27 @@ class RecoveryWordsTest {
     fun `upper case and extra whitespace between words are ignored`() {
         val typed = "  " + words.uppercase().replace(" ", " \n\t\u00A0\u3000 ") + " "
         assertArrayEquals(RecoveryWords.decode(words), RecoveryWords.decode(typed))
+    }
+
+    @Test
+    fun `numbering, commas and line breaks from a copied list don't count as words`() {
+        val numbered = words.split(" ").withIndex().joinToString(",\n") { (i, word) -> "${i + 1}. $word" }
+        assertArrayEquals(RecoveryWords.decode(words), RecoveryWords.decode(numbered))
+        assertEquals(24, RecoveryWords.split(numbered).size)
+    }
+
+    @Test
+    fun `a Turkish keyboard's capital I and full-width letters read as the plain words`() {
+        val turkish = words.uppercase(Locale.forLanguageTag("tr"))
+        val fullWidth = words.map { if (it in 'a'..'z') it + 0xFEE0 else it }.joinToString("")
+        assertArrayEquals(RecoveryWords.decode(words), RecoveryWords.decode(turkish))
+        assertArrayEquals(RecoveryWords.decode(words), RecoveryWords.decode(fullWidth))
+    }
+
+    @Test
+    fun `the words not on the list are named in order, so the field can point at each typo`() {
+        val typed = RecoveryWords.split("hamstr diagram, colota private")
+        assertEquals(listOf("hamstr", "colota"), RecoveryWords.unknown(typed))
+        assertEquals(emptyList<String>(), RecoveryWords.unknown(RecoveryWords.split(words)))
     }
 }

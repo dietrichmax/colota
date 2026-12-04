@@ -5,6 +5,9 @@ import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import com.Colota.sync.colota.Answer
 import com.Colota.sync.colota.ColotaPairing
+import com.Colota.sync.colota.ColotaRestore
+import com.Colota.sync.colota.HistoryMismatch
+import com.Colota.sync.colota.RecoveryWords
 import com.Colota.util.SecureStorageHelper
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_DEVICE_TOKEN
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_SERVER_URL
@@ -12,6 +15,7 @@ import android.security.keystore.UserNotAuthenticatedException
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.BridgeReactContext
 import com.facebook.react.bridge.JavaOnlyArray
+import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.bridge.Promise
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -37,12 +41,14 @@ class ColotaServerModuleTest {
         every { getString(any(), any()) } answers { stored[firstArg()] ?: secondArg() }
     }
     private val pairing = mockk<ColotaPairing>()
+    private val restorer = mockk<ColotaRestore>()
     private val unlock = mockk<DeviceUnlock>(relaxed = true)
     private val name = ColotaServerModule.deviceName(Build.MODEL)
     private val module = ColotaServerModule(
         BridgeReactContext(ApplicationProvider.getApplicationContext<Context>()),
         storage,
         { pairing },
+        { restorer },
         unlock,
         CoroutineScope(Dispatchers.Unconfined)
     )
@@ -51,6 +57,7 @@ class ColotaServerModuleTest {
     fun setUp() {
         mockkStatic(Arguments::class)
         every { Arguments.createArray() } answers { JavaOnlyArray() }
+        every { Arguments.createMap() } answers { JavaOnlyMap() }
         every { unlock.hasScreenLock() } returns true
         coEvery { unlock.unlock("Confirm") } returns true
     }
@@ -149,5 +156,70 @@ class ColotaServerModuleTest {
         val promise = mockk<Promise>(relaxed = true)
         module.accountHasKeys(promise)
         verify { promise.resolve(true) }
+    }
+
+    private val words = "hamster diagram private dutch cause delay private meat slide toddler razor book happy fancy " +
+        "gospel tennis maple dilemma loan word shrug inflict delay length"
+
+    @Test
+    fun `the field learns how many words it holds and which aren't recovery words, so a typo shows before restoring`() {
+        val typed = mockk<Promise>(relaxed = true)
+        module.checkWords("1. hamster, 2. diagram, 3. privat", typed)
+        verify {
+            typed.resolve(JavaOnlyMap.of("count", 3, "unknown", JavaOnlyArray.of("privat"), "valid", false))
+        }
+
+        val complete = mockk<Promise>(relaxed = true)
+        module.checkWords(words, complete)
+        verify { complete.resolve(JavaOnlyMap.of("count", 24, "unknown", JavaOnlyArray(), "valid", true)) }
+    }
+
+    @Test
+    fun `words that can't be an account's are refused before the owner is asked to unlock`() {
+        val promise = mockk<Promise>(relaxed = true)
+        module.restore(words.replace("length", "abandon"), "Confirm", promise)
+        verify { promise.reject("E_WORDS", any<String>()) }
+        coVerify(exactly = 0) { unlock.unlock(any()) }
+        coVerify(exactly = 0) { restorer.restore(any()) }
+    }
+
+    @Test
+    fun `an account is taken over only after the owner confirmed, so nobody holding the unlocked app moves it`() {
+        coEvery { unlock.unlock("Confirm") } returns false
+        val promise = mockk<Promise>(relaxed = true)
+        module.restore(words, "Confirm", promise)
+        verify { promise.reject("E_CANCELLED", any<String>()) }
+        coVerify(exactly = 0) { restorer.restore(any()) }
+    }
+
+    @Test
+    fun `each restore outcome reaches the screen as its own code, so it can say what to do next`() {
+        val entropy = RecoveryWords.decode(words)!!
+        val outcomes = listOf(
+            Answer.Refused(400) to ("E_REFUSED" to "400"),
+            Answer.Refused(409) to ("E_REFUSED" to "409"),
+            Answer.Retry(503) to ("E_RETRY" to "503")
+        )
+        for ((answer, rejected) in outcomes) {
+            coEvery { restorer.restore(match { it.contentEquals(entropy) }) } returns answer
+            val promise = mockk<Promise>(relaxed = true)
+            module.restore(words, "Confirm", promise)
+            verify { promise.reject(rejected.first, rejected.second) }
+        }
+
+        coEvery { restorer.restore(any()) } throws HistoryMismatch("A block doesn't open")
+        val forged = mockk<Promise>(relaxed = true)
+        module.restore(words, "Confirm", forged)
+        verify { forged.reject("E_HISTORY", "A block doesn't open", any<Throwable>()) }
+
+        coEvery { restorer.restore(any()) } throws IllegalStateException("This phone has an account")
+        val own = mockk<Promise>(relaxed = true)
+        module.restore(words, "Confirm", own)
+        verify { own.reject("E_ACCOUNT", "This phone has an account", any<Throwable>()) }
+
+        coEvery { restorer.restore(match { it.contentEquals(entropy) }) } returns Answer.Ok(Unit)
+        val ok = mockk<Promise>(relaxed = true)
+        module.restore(words, "Confirm", ok)
+        verify { ok.resolve(null) }
     }
 }

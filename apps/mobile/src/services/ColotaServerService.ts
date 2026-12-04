@@ -7,6 +7,9 @@ import { NativeModules } from "react-native"
 
 const { ColotaServerModule } = NativeModules
 
+/** How typed text reads as recovery words: how many words, the ones not on the list and whether they are valid. */
+export type WordsCheck = { count: number; unknown: string[]; valid: boolean }
+
 class ColotaServerService {
   private static ensureModule(): void {
     if (!ColotaServerModule) {
@@ -51,6 +54,23 @@ class ColotaServerService {
   static async showWords(title: string): Promise<string[]> {
     this.ensureModule()
     return ColotaServerModule.showWords(title)
+  }
+
+  static async checkWords(text: string): Promise<WordsCheck> {
+    this.ensureModule()
+    return ColotaServerModule.checkWords(text)
+  }
+
+  /**
+   * Asks for the screen lock with `title`, then takes over the paired account with the recovery words in `text`.
+   * Rejects with `E_WORDS` for invalid words, like `createAccount` for the unlock, like `pair` for the server's answer
+   * (`E_REFUSED` 400 for another account's words, 404 for an account without keys, 409 while the old phone still
+   * uploads), with `E_HISTORY` when the server's history doesn't check out against the words and with `E_ACCOUNT` on
+   * any other failure, for example a phone that has an account of its own.
+   */
+  static async restore(text: string, title: string): Promise<void> {
+    this.ensureModule()
+    return ColotaServerModule.restore(text, title)
   }
 }
 
