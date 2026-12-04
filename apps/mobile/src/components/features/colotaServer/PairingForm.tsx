@@ -20,6 +20,7 @@ import type { RootStackParamList } from "../../../types/navigation"
 function pairingError(code: string | undefined, status: string): TranslationKey {
   if (code === "E_REFUSED") return status === "404" ? "colotaServer.err.used" : "colotaServer.err.refused"
   if (code === "E_RATE_LIMITED") return "colotaServer.err.rateLimited"
+  if (code === "E_UNTRUSTED") return "colotaServer.err.untrusted"
   if (code === "E_RETRY") return "colotaServer.err.noAnswer"
   return "colotaServer.err.failed"
 }

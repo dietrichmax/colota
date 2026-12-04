@@ -186,6 +186,7 @@ it.each([
   ["E_REFUSED", "400", "colotaServer.err.refused"],
   ["E_RATE_LIMITED", "Too many attempts", "colotaServer.err.rateLimited"],
   ["E_RETRY", "0", "colotaServer.err.noAnswer"],
+  ["E_UNTRUSTED", "0", "colotaServer.err.untrusted"],
   ["E_PAIR", "boom", "colotaServer.err.failed"]
 ] as const)("says what to do next when pairing ends in %s %s", async (code, message, key) => {
   mockPair.mockRejectedValue(Object.assign(new Error(message), { code }))
@@ -356,6 +357,7 @@ describe("on a paired phone", () => {
       ["E_REFUSED", "409", "colotaServer.restore.err.inUse"],
       ["E_HISTORY", "A block doesn't open", "colotaServer.restore.err.history"],
       ["E_RETRY", "503", "colotaServer.err.offline"],
+      ["E_UNTRUSTED", "0", "colotaServer.err.untrusted"],
       ["E_ACCOUNT", "This phone has an account", "colotaServer.err.account"]
     ] as const)("says what to do next when the takeover ends in %s %s", async (code, message, key) => {
       mockRestore.mockRejectedValue(Object.assign(new Error(message), { code }))

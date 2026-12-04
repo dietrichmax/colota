@@ -90,7 +90,8 @@ class ColotaServerModuleTest {
         val outcomes = listOf(
             Answer.Refused(404) to ("E_REFUSED" to "404"),
             Answer.RateLimited(60) to ("E_RATE_LIMITED" to "Too many attempts"),
-            Answer.Retry(0) to ("E_RETRY" to "0")
+            Answer.Retry(0) to ("E_RETRY" to "0"),
+            Answer.Retry(0, untrusted = true) to ("E_UNTRUSTED" to "0")
         )
         for ((answer, rejected) in outcomes) {
             coEvery { pairing.pair("https://colota.example", "code", name) } returns answer

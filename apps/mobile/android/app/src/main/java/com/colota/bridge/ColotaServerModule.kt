@@ -279,7 +279,7 @@ class ColotaServerModule internal constructor(
             is Answer.Ok -> promise.resolve(value(answer.value))
             is Answer.Refused -> promise.reject("E_REFUSED", answer.status.toString())
             is Answer.RateLimited -> promise.reject("E_RATE_LIMITED", "Too many attempts")
-            is Answer.Retry -> promise.reject("E_RETRY", answer.status.toString())
+            is Answer.Retry -> promise.reject(if (answer.untrusted) "E_UNTRUSTED" else "E_RETRY", answer.status.toString())
         }
     }
 }

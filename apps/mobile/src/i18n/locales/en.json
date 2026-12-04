@@ -256,6 +256,7 @@
   "colotaServer.err.refused": "The server refused this link.",
   "colotaServer.err.removed": "The server refused this phone. It may have been removed in the browser.",
   "colotaServer.err.sync": "Sync could not start.",
+  "colotaServer.err.untrusted": "This phone doesn't trust the server's certificate. Add its CA under Settings → Connection → Client certificate → Trusted server CA.",
   "colotaServer.err.used": "This link was used already or has expired. Create a new one in the browser.",
   "colotaServer.link": "Pairing link",
   "colotaServer.link.invalid": "This isn't a pairing link. Copy the whole link from the browser.",

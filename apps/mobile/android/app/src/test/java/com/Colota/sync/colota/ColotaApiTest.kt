@@ -1,5 +1,9 @@
 package com.Colota.sync.colota
 
+import com.Colota.sync.http.RequestBuilder
+import io.mockk.every
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -17,6 +21,7 @@ import java.net.SocketException
 import java.security.MessageDigest
 import java.util.Base64
 import java.util.Collections
+import javax.net.ssl.SSLHandshakeException
 import kotlin.concurrent.thread
 
 /** A local server plays Colota Server, so each route is checked against `apps/server/API.md` as sent and as read. */
@@ -218,6 +223,21 @@ class ColotaApiTest {
 
         reply = Reply(200, """{"id":"1","name":"x","pad":"${"x".repeat(ColotaApi.MAX_ANSWER_BYTES)}"}""")
         assertEquals(Answer.Retry(200), api.device())
+    }
+
+    @Test
+    fun `a certificate this phone doesn't trust is told apart, because waiting never fixes it`() = runBlocking {
+        mockkObject(RequestBuilder)
+        try {
+            val untrusted = "java.security.cert.CertPathValidatorException: Trust anchor for certification path not found."
+            every { RequestBuilder.open(any(), any(), any(), any()) } throws SSLHandshakeException(untrusted)
+            assertEquals(Answer.Retry(0, untrusted = true), ColotaApi("https://colota.example", "device-token").device())
+
+            every { RequestBuilder.open(any(), any(), any(), any()) } throws SSLHandshakeException("Connection reset during handshake")
+            assertEquals(Answer.Retry(0), ColotaApi("https://colota.example", "device-token").device())
+        } finally {
+            unmockkObject(RequestBuilder)
+        }
     }
 
     @Test

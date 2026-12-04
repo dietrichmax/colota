@@ -190,7 +190,7 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
             <SyncNowButton />
             <Button
               title={t("colotaServer.words.show")}
-              variant="ghost"
+              variant="secondary"
               onPress={handleShowWords}
               loading={busy}
               testID="show-words-btn"
