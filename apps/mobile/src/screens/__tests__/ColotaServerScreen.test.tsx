@@ -1,5 +1,6 @@
 import React from "react"
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native"
+import { DeviceEventEmitter } from "react-native"
 import en from "../../i18n/locales/en.json"
 import { ColotaServerScreen } from "../ColotaServerScreen"
 
@@ -27,6 +28,7 @@ const mockCheckWords = jest.fn()
 const mockRestore = jest.fn()
 const mockIsRemoved = jest.fn()
 const mockUnpair = jest.fn()
+const mockGetStatus = jest.fn()
 jest.mock("../../services/ColotaServerService", () => ({
   __esModule: true,
   default: {
@@ -39,7 +41,8 @@ jest.mock("../../services/ColotaServerService", () => ({
     checkWords: (text: string) => mockCheckWords(text),
     restore: (text: string, title: string) => mockRestore(text, title),
     isRemoved: () => mockIsRemoved(),
-    unpair: () => mockUnpair()
+    unpair: () => mockUnpair(),
+    getStatus: () => mockGetStatus()
   }
 }))
 
@@ -111,6 +114,7 @@ beforeEach(() => {
   mockRestore.mockResolvedValue(undefined)
   mockIsRemoved.mockResolvedValue(false)
   mockUnpair.mockResolvedValue(true)
+  mockGetStatus.mockResolvedValue(null)
   mockManualFlush.mockResolvedValue(true)
   mockRestartTracking.mockResolvedValue(false)
 })
@@ -461,6 +465,29 @@ describe("on a paired phone", () => {
       mockIsRemoved.mockReturnValue(new Promise(() => {}))
       const screen = await renderScreen()
       await waitFor(() => expect(screen.getByTestId("sync-btn")).toBeTruthy())
+    })
+
+    it("shows a phone with an account why sync stopped, and reads it again after each pass", async () => {
+      mockGetStatus.mockResolvedValue({ uploadedAt: null, failure: "refused", httpStatus: 409, held: {} })
+      const screen = await renderOwn()
+      const stopped = "Refused by the server (409). Nothing uploaded yet"
+      await waitFor(() => expect(screen.getByText(stopped)).toBeTruthy())
+
+      mockGetStatus.mockResolvedValue({ uploadedAt: null, failure: null, httpStatus: null, held: {} })
+      await act(async () => DeviceEventEmitter.emit("onColotaSync", {}))
+
+      expect(screen.queryByText(stopped)).toBeNull()
+      expect(screen.getByText(en["colotaServer.status.noUpload"])).toBeTruthy()
+    })
+
+    it("tells a removed phone only why it was removed, not a second stop line", async () => {
+      mockIsRemoved.mockResolvedValue(true)
+      mockHasAccount.mockResolvedValue(true)
+      mockGetStatus.mockResolvedValue({ uploadedAt: null, failure: "refused", httpStatus: 401, held: {} })
+      const screen = await renderScreen()
+      await waitFor(() => expect(screen.getByText(en["colotaServer.removed"])).toBeTruthy())
+
+      expect(screen.queryByText("Removed from the server. Nothing uploaded yet")).toBeNull()
     })
 
     it("treats no answer as still paired, so an offline phone is never told it was removed", async () => {

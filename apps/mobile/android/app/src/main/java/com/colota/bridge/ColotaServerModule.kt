@@ -45,6 +45,7 @@ class ColotaServerModule internal constructor(
     makePairing: () -> ColotaPairing,
     makeRestore: () -> ColotaRestore,
     makeUnpairing: () -> ColotaUnpairing,
+    makeSync: () -> ColotaSync,
     private val unlock: DeviceUnlock,
     private val scope: CoroutineScope
 ) : ReactContextBaseJavaModule(reactContext) {
@@ -55,6 +56,7 @@ class ColotaServerModule internal constructor(
         { pairingFor(reactContext) },
         { restoreFor(reactContext) },
         { unpairingFor(reactContext) },
+        { syncFor(reactContext, ColotaKeys.getInstance(reactContext)) },
         DeviceUnlock(reactContext),
         CoroutineScope(Dispatchers.IO + SupervisorJob())
     )
@@ -91,6 +93,7 @@ class ColotaServerModule internal constructor(
     private val pairing by lazy(makePairing)
     private val restorer by lazy(makeRestore)
     private val unpairing by lazy(makeUnpairing)
+    private val sync by lazy(makeSync)
 
     override fun getName(): String = "ColotaServerModule"
 
@@ -133,6 +136,30 @@ class ColotaServerModule internal constructor(
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Reading the account failed", e)
                 promise.reject("E_SERVER", e.message ?: "Could not read the account", e)
+            }
+        }
+    }
+
+    /**
+     * How sync stands, as [ColotaStatus] with `uploadedAt` in Unix seconds, or null without an account or while a
+     * takeover waits for its switch. Rejects with `E_SERVER`.
+     */
+    @ReactMethod
+    fun getStatus(promise: Promise) {
+        scope.launch {
+            try {
+                val status = sync.status() ?: return@launch promise.resolve(null)
+                promise.resolve(Arguments.createMap().apply {
+                    status.uploadedAt?.let { putDouble("uploadedAt", it.toDouble()) } ?: putNull("uploadedAt")
+                    status.failure?.let { putString("failure", it) } ?: putNull("failure")
+                    status.httpStatus?.let { putInt("httpStatus", it) } ?: putNull("httpStatus")
+                    val held = Arguments.createMap()
+                    status.held.forEach { (result, days) -> held.putInt(result, days) }
+                    putMap("held", held)
+                })
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "Reading the sync status failed", e)
+                promise.reject("E_SERVER", e.message ?: "Could not read the sync status", e)
             }
         }
     }

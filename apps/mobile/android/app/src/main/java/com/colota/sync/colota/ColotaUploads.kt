@@ -11,11 +11,15 @@ import com.Colota.util.SecureStorageHelper
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_DEVICE_TOKEN
 import kotlin.coroutines.cancellation.CancellationException
 
-/** Runs [ColotaSync] on a paired phone, beside any endpoint, and holds the next periodic pass after a failed one. */
+/**
+ * Runs [ColotaSync] on a paired phone, beside any endpoint, keeps how each pass ended and holds the next periodic pass
+ * after a failed one. [onPass] runs after each pass.
+ */
 class ColotaUploads(
     private val sync: ColotaSync,
     private val storage: SecureStorageHelper,
     private val api: (baseUrl: String, token: String?) -> ColotaApi,
+    private val onPass: () -> Unit = {},
     private val clock: () -> Long = System::currentTimeMillis
 ) {
 
@@ -43,6 +47,12 @@ class ColotaUploads(
             Answer.Retry(0)
         }
         if (answer is Answer.Ok) failures = 0 else AppLogger.w(TAG, "Sync stopped: $answer")
+        try {
+            sync.recordOutcome(answer)
+        } catch (e: Exception) {
+            AppLogger.e(TAG, "Recording how the sync stopped failed", e)
+        }
+        onPass()
         val now = clock()
         holdUntilMs = when (answer) {
             is Answer.Ok -> 0L

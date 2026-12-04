@@ -206,8 +206,33 @@ class ColotaSync(
         db.inTransaction { for (table in listOf(KEY_COPIES, BLOCKS, DAYS, STATE, HISTORY)) db.execSQL("DELETE FROM $table") }
     }
 
+    /**
+     * Keeps why the last pass stopped, or that it went through, beside the sync state; a pass that went through on a
+     * state of other keys sent nothing. Writes nothing once the phone unpaired.
+     */
+    fun recordOutcome(answer: Answer<Unit>) = PASS.withLock {
+        dbHelper.requireNotRestoring()
+        val db = dbHelper.writableDatabase
+        val card = ColotaState.card(db) ?: return@withLock
+        val (failure, status) = when (answer) {
+            is Answer.Ok -> (if (keys.phone()?.owns(card) == true) null else ColotaStatus.OTHER_KEYS) to null
+            is Answer.Refused -> ColotaStatus.REFUSED to answer.status
+            is Answer.Retry -> ColotaStatus.RETRY to answer.status
+            is Answer.RateLimited -> ColotaStatus.RATE_LIMITED to null
+        }
+        ColotaState.recordFailure(db, failure, status)
+    }
+
+    /** How sync stands, null without a sync state and while a takeover waits for its switch, which sends nothing. */
+    fun status(): ColotaStatus? = if (pendingSwitch() != null) null else ColotaStatus.read(dbHelper.readableDatabase)
+
     private fun apply(batch: ColotaOutbox.Batch, uploaded: Uploaded, nowSeconds: Long): Int = PASS.withLock {
         dbHelper.requireNotRestoring()
-        outbox.apply(dbHelper.writableDatabase, batch, uploaded, nowSeconds)
+        val db = dbHelper.writableDatabase
+        db.inTransaction {
+            val stored = uploaded.blocks.any { it == UploadResult.STORED || it == UploadResult.ALREADY_STORED }
+            if (stored) ColotaState.markUploaded(db, nowSeconds)
+            outbox.apply(db, batch, uploaded, nowSeconds)
+        }
     }
 }

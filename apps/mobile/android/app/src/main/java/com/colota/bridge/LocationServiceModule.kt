@@ -193,6 +193,10 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
         fun sendTrackingStartedEvent(reason: String): Boolean =
             emit("onTrackingStarted") { putString("reason", reason) }
 
+        /** Fires after each Colota Server pass; `ColotaServerModule.getStatus` says how it ended. */
+        @JvmStatic
+        fun sendColotaSyncEvent(): Boolean = emit("onColotaSync") {}
+
         /** Only fires after 3+ consecutive sync failures, see SyncManager.startPeriodicSync(). */
         @JvmStatic
         fun sendSyncErrorEvent(message: String, queuedCount: Int): Boolean =

@@ -181,6 +181,12 @@ class LocationServiceModuleTest {
     // ========================================================================
 
     @Test
+    fun `sendColotaSyncEvent emits onColotaSync`() {
+        assertTrue(LocationServiceModule.sendColotaSyncEvent())
+        verify { mockEmitter.emit("onColotaSync", any()) }
+    }
+
+    @Test
     fun `sendSyncErrorEvent emits onSyncError`() {
         assertTrue(LocationServiceModule.sendSyncErrorEvent("Network failed", 42))
         verify { mockEmitter.emit("onSyncError", any()) }

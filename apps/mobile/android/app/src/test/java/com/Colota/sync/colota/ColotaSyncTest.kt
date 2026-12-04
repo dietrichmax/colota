@@ -577,6 +577,18 @@ class ColotaSyncTest {
     }
 
     @Test
+    fun `the last upload moves only when the server stored or already held a block, not for its key copies`() = bounded {
+        save(100)
+        server.result = { block, _ -> if (block) "over_quota" else "stored" }
+        sync.sync(server.api) { noon }
+        assertNull(sync.status()!!.uploadedAt)
+
+        server.result = { block, _ -> if (block) "already_stored" else "stored" }
+        sync.sync(server.api) { noon + 86_400 }
+        assertEquals(noon + 86_400, sync.status()!!.uploadedAt)
+    }
+
+    @Test
     fun `refusals other than a full server or a clock far off wait for release, since the same bytes can't help`() =
         bounded {
             val waiting = listOf("invalid", "too_big", "overlap", "deleted")
