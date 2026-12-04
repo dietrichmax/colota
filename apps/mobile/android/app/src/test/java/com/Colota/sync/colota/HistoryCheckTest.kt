@@ -1,0 +1,169 @@
+package com.Colota.sync.colota
+
+import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+import java.util.Base64
+import kotlin.random.Random
+
+/** Every check stands between a hostile server and a history the new phone would adopt and sign for. */
+class HistoryCheckTest {
+
+    private val account = TestAccount()
+    private val check = HistoryCheck(account.id, account.root, account.recovery, account.recoverySeed)
+    private val day = 20787
+    private val earlier = account.Phone(1, 10)
+    private val current = account.Phone(2, 20)
+    private val cards = mapOf(1 to earlier.card, 2 to current.card)
+
+    private fun info(vararg phones: TestAccount.Phone, generation: Int = phones.size) =
+        AccountInfo(account.id, generation, phones.map { it.bytes }, null, null)
+
+    /** The message pins which check refused, so an earlier one throwing first can't hide a removed check. */
+    private fun refuses(message: String, block: () -> Unit) {
+        assertEquals(message, assertThrows(HistoryMismatch::class.java) { block() }.message)
+    }
+
+    private fun day(blocks: List<StoredBlock>, copies: List<ByteArray>, adoption: ByteArray? = null) =
+        check.day(StoredDay(day, blocks, copies, adoption), 2, cards)
+
+    private fun otherKey() = Base64.getEncoder().encodeToString(
+        Ed25519PrivateKeyParameters(Random(5).nextBytes(32), 0).generatePublicKey().encoded
+    )
+
+    @Test
+    fun `the account's cards are read back by generation`() {
+        assertEquals(cards, check.cards(info(earlier, current)))
+    }
+
+    @Test
+    fun `missing or extra cards are refused, or the server could leave out the phone that last recorded`() {
+        refuses("Cards missing") { check.cards(info(earlier, generation = 2)) }
+        refuses("Cards missing") { check.cards(info(earlier, current, generation = 1)) }
+        refuses("Cards missing") { check.cards(info(generation = 0)) }
+    }
+
+    @Test
+    fun `a card the words' root key didn't sign is refused, since the server could hand out its own keys`() {
+        val forged = account.Phone(1, 10, rootSeed = Random(5).nextBytes(32))
+        refuses("A card isn't signed by the words") { check.cards(info(forged)) }
+    }
+
+    @Test
+    fun `a card for another account, root or recovery key is refused, since the words would sign for it`() {
+        refuses("A card is for another account") { check.cards(info(account.Phone(1, 10, account = otherKey()))) }
+        refuses("A card is for another account") { check.cards(info(account.Phone(1, 10, root = otherKey()))) }
+        refuses("A card is for another account") { check.cards(info(account.Phone(1, 10, recovery = otherKey()))) }
+    }
+
+    @Test
+    fun `cards out of order are refused, or an earlier phone's card would count as the current one`() {
+        refuses("A card is out of order") { check.cards(info(current, earlier)) }
+    }
+
+    @Test
+    fun `a day of the current phone's blocks is read back with their hashes`() {
+        val (block, copy) = current.block(day, 0)
+
+        assertEquals(listOf(block.hash), day(listOf(block), listOf(copy)))
+    }
+
+    @Test
+    fun `an earlier phone's block counts only while the current phone's adoption lists it`() {
+        val (kept, keptCopy) = earlier.block(day, 0)
+        val (replaced, replacedCopy) = earlier.block(day, 3600)
+
+        assertEquals(listOf(kept.hash), day(listOf(kept), listOf(keptCopy), current.adoption(day, kept)))
+        refuses("A block isn't adopted") {
+            day(listOf(kept, replaced), listOf(keptCopy, replacedCopy), current.adoption(day, kept))
+        }
+    }
+
+    @Test
+    fun `an adoption by an earlier phone or for another day is refused, since only the current one vouches`() {
+        val (block, copy) = earlier.block(day, 0)
+        refuses("An adoption isn't signed by the current phone") {
+            day(listOf(block), listOf(copy), earlier.adoption(day, block))
+        }
+        refuses("An adoption isn't signed by the current phone") {
+            day(listOf(block), listOf(copy), current.adoption(day + 1, block))
+        }
+    }
+
+    @Test
+    fun `a key copy for another reader is refused, since the words couldn't open the day`() {
+        val key = ColotaObjects.newDayKey()
+        val copy = current.copy(key, day, reader = ColotaObjects.readerPublic(Random(6).nextBytes(32)))
+        refuses("A key copy doesn't open with the recovery key") { day(listOf(current.sealed(day, 0, key)), listOf(copy)) }
+    }
+
+    @Test
+    fun `a key copy for another day, device, account or generation is refused, or a day key could be moved`() {
+        val key = ColotaObjects.newDayKey()
+        val block = current.sealed(day, 0, key)
+        val copies = listOf(
+            current.copy(key, day + 1),
+            current.copy(key, day, device = earlier.card.device),
+            current.copy(key, day, account = otherKey()),
+            current.copy(key, day, generation = 1)
+        )
+        for (copy in copies) {
+            refuses("A key copy is for another day") { day(listOf(block), listOf(copy)) }
+        }
+    }
+
+    @Test
+    fun `a listed block the server didn't send is refused, or its points would go missing unnoticed`() {
+        val (block, copy) = current.block(day, 0)
+        val unsent = StoredBlock(block.hash, 2, block.series, block.first, block.last, block.key, null)
+        refuses("A block was not sent") { day(listOf(unsent), listOf(copy)) }
+    }
+
+    @Test
+    fun `a block of a generation without a card is refused, since no card vouches for its phone`() {
+        val key = ColotaObjects.newDayKey()
+        val block = current.sealed(day, 0, key, generation = 3)
+        refuses("A block has no card") { day(listOf(block), listOf(current.copy(key, day))) }
+    }
+
+    @Test
+    fun `a block that doesn't match its hash is refused, or the adoption would vouch for other bytes`() {
+        val key = ColotaObjects.newDayKey()
+        val listed = current.sealed(day, 0, key)
+        val other = current.sealed(day, 0, key)
+        val swapped = StoredBlock(listed.hash, 2, other.series, other.first, other.last, key.id, other.block)
+        refuses("A block doesn't match its hash") { day(listOf(swapped), listOf(current.copy(key, day))) }
+    }
+
+    @Test
+    fun `a block another phone signed or without a key copy is refused, since it isn't the card's phone's points`() {
+        val key = ColotaObjects.newDayKey()
+        val forged = account.Phone(2, 99).sealed(day, 0, key)
+        refuses("A block doesn't open") { day(listOf(forged), listOf(current.copy(key, day))) }
+        val (block) = current.block(day, 0)
+        refuses("A block doesn't open") { day(listOf(block), emptyList()) }
+    }
+
+    @Test
+    fun `a block whose listing differs from its signed header is refused, since the adoptions vouch for the listing`() {
+        val key = ColotaObjects.newDayKey()
+        val block = current.sealed(day, 0, key)
+        val copy = current.copy(key, day)
+        val listings = listOf(
+            StoredBlock(block.hash, 2, "other", block.first, block.last, block.key, block.block),
+            StoredBlock(block.hash, 2, block.series, 1, block.last, block.key, block.block),
+            StoredBlock(block.hash, 2, block.series, block.first, 999, block.key, block.block),
+            StoredBlock(block.hash, 2, block.series, block.first, block.last, "other", block.block),
+            current.sealed(day, 0, key, generation = 1).let {
+                StoredBlock(it.hash, 2, it.series, it.first, it.last, it.key, it.block)
+            },
+            current.sealed(day + 1, 0, key),
+            current.sealed(day, 0, key, account = otherKey()),
+            current.sealed(day, 0, key, device = earlier.card.device)
+        )
+        for (listed in listings) {
+            refuses("A block doesn't match its listing") { day(listOf(listed), listOf(copy)) }
+        }
+    }
+}
