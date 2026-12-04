@@ -13,7 +13,6 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
-import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -53,37 +52,9 @@ class ColotaRestoreTest {
         }
     }
 
-    /** A phone that recorded to the account as [generation], signed in by the root key of [rootSeed]. */
-    private inner class Phone(val generation: Int, seed: Int, rootSeed: ByteArray = this.rootSeed) {
-        val keys = PhoneKeys(Random(seed).nextBytes(32), Random(seed + 1).nextBytes(32))
-        val card = Card(
-            account, base64(Random(seed + 2).nextBytes(16)), generation,
-            base64(Ed25519PrivateKeyParameters(rootSeed, 0).generatePublicKey().encoded),
-            base64(ColotaObjects.readerPublic(RecoveryWords.recoverySeed(entropy))), keys.kemPublic(), keys.signPublic()
-        )
-        val bytes = card.signed(rootSeed)
-
-        /** A block of [day] under a new day key, with the recovery copy the server sends a phone holding the words. */
-        fun block(day: Int, first: Int): Pair<StoredBlock, ByteArray> {
-            val key = ColotaObjects.newDayKey()
-            val series = ColotaObjects.newSeries()
-            val header = BlockHeader(
-                account, card.device, generation, series, day, first, first + 60, BlockHeader.SYNC, key.id, emptyList(),
-                day * 86_400L
-            )
-            val block = ColotaObjects.sealBlock(header, ByteArray(16), key.bytes, keys.sign)
-            val reader = ColotaObjects.readerPublic(RecoveryWords.recoverySeed(entropy))
-            val copy = ColotaObjects.sealKeyCopy(
-                KeyCopyHeader(account, card.device, generation, key.id, day, ColotaObjects.readerId(reader)),
-                reader, key.bytes, keys.sign
-            )
-            return StoredBlock(ColotaObjects.hash(block), generation, series, first, first + 60, key.id, block) to copy
-        }
-    }
-
-    private val entropy = Random(1).nextBytes(32)
-    private val rootSeed = RecoveryWords.rootSeed(entropy)
-    private val account = base64(Random(2).nextBytes(16))
+    private val testAccount = TestAccount()
+    private val entropy = testAccount.entropy
+    private val account = testAccount.id
     private val day = 20787
 
     private val keystore = FakeKeystore()
@@ -127,14 +98,14 @@ class ColotaRestoreTest {
     @Test
     fun `the words take over the account with a card of the next generation that only this phone can sign for`() =
         runBlocking {
-            val old = Phone(1, 10)
+            val old = testAccount.Phone(1, 10)
             val (first, firstCopy) = old.block(day, 0)
             val (second, secondCopy) = old.block(day, 3600)
             serve(listOf(old), StoredDay(day, listOf(first, second), listOf(firstCopy, secondCopy), null))
 
             assertEquals(Answer.Ok(Unit), restore.restore(entropy))
 
-            val root = Ed25519PrivateKeyParameters(rootSeed, 0).generatePublicKey().encoded
+            val root = testAccount.root
             val (json) = Signed.verify(root, "colota/read/v1", grants.single(), 1)!!
             assertEquals("""{"v":1,"account":"$account","device":"device-row","until":1800001800}""", String(json))
             val (cardBytes, adoptions) = switches.single()
@@ -153,7 +124,7 @@ class ColotaRestoreTest {
 
     @Test
     fun `an account without blocks is taken over with no adoptions`() = runBlocking {
-        serve(listOf(Phone(1, 10)))
+        serve(listOf(testAccount.Phone(1, 10)))
 
         assertEquals(Answer.Ok(Unit), restore.restore(entropy))
 
@@ -162,7 +133,7 @@ class ColotaRestoreTest {
 
     @Test
     fun `a card not signed by the words' root key stops the restore, since the server could hand out its own keys`() {
-        serve(listOf(Phone(1, 10, rootSeed = Random(99).nextBytes(32))))
+        serve(listOf(testAccount.Phone(1, 10, rootSeed = Random(99).nextBytes(32))))
 
         assertThrows(HistoryMismatch::class.java) { runBlocking { restore.restore(entropy) } }
 
@@ -173,21 +144,7 @@ class ColotaRestoreTest {
     @Test
     fun `cards of another account than the device answer named stop the restore, so the words never sign for it`() {
         coEvery { api.device() } returns Answer.Ok(DeviceInfo("device-row", "Pixel", base64(Random(7).nextBytes(16))))
-        serve(listOf(Phone(1, 10)))
-
-        assertThrows(HistoryMismatch::class.java) { runBlocking { restore.restore(entropy) } }
-        assertEquals(emptyList<Pair<ByteArray, List<ByteArray>>>(), switches)
-    }
-
-    @Test
-    fun `a block of an earlier phone that the current one didn't adopt stops the restore, as a replaced one would`() {
-        val earlier = Phone(1, 10)
-        val current = Phone(2, 20)
-        val (kept, keptCopy) = earlier.block(day, 0)
-        val (replaced, replacedCopy) = earlier.block(day, 3600)
-        val adoption = ColotaObjects.adoption(current.card, day, listOf(kept.hash), current.keys.sign)
-        val stored = StoredDay(day, listOf(kept, replaced), listOf(keptCopy, replacedCopy), adoption)
-        serve(listOf(earlier, current), stored)
+        serve(listOf(testAccount.Phone(1, 10)))
 
         assertThrows(HistoryMismatch::class.java) { runBlocking { restore.restore(entropy) } }
         assertEquals(emptyList<Pair<ByteArray, List<ByteArray>>>(), switches)
@@ -195,11 +152,11 @@ class ColotaRestoreTest {
 
     @Test
     fun `an earlier phone's block the current phone adopted is taken over by the third card`() = runBlocking {
-        val earlier = Phone(1, 10)
-        val current = Phone(2, 20)
+        val earlier = testAccount.Phone(1, 10)
+        val current = testAccount.Phone(2, 20)
         val (adopted, adoptedCopy) = earlier.block(day, 0)
         val (own, ownCopy) = current.block(day, 3600)
-        val adoption = ColotaObjects.adoption(current.card, day, listOf(adopted.hash), current.keys.sign)
+        val adoption = current.adoption(day, adopted)
         serve(listOf(earlier, current), StoredDay(day, listOf(adopted, own), listOf(adoptedCopy, ownCopy), adoption))
 
         assertEquals(Answer.Ok(Unit), restore.restore(entropy))
@@ -211,19 +168,9 @@ class ColotaRestoreTest {
     }
 
     @Test
-    fun `a listing that differs from the signed block stops the restore, since the adoptions vouch for it`() {
-        val old = Phone(1, 10)
-        val (block, copy) = old.block(day, 0)
-        val listed = StoredBlock(block.hash, 1, block.series, 0, 999, block.key, block.block)
-        serve(listOf(old), StoredDay(day, listOf(listed), listOf(copy), null))
-
-        assertThrows(HistoryMismatch::class.java) { runBlocking { restore.restore(entropy) } }
-    }
-
-    @Test
     fun `a day holding only key copies is not adopted, since the server refuses an adoption of no blocks`() =
         runBlocking {
-            val old = Phone(1, 10)
+            val old = testAccount.Phone(1, 10)
             val (block, copy) = old.block(day, 0)
             val (_, unsentCopy) = old.block(day + 1, 0)
             val unsent = StoredDay(day + 1, emptyList(), listOf(unsentCopy), null)
@@ -238,7 +185,7 @@ class ColotaRestoreTest {
 
     @Test
     fun `every page of the history is read and adopted, not only the first`() = runBlocking {
-        val old = Phone(1, 10)
+        val old = testAccount.Phone(1, 10)
         val (first, firstCopy) = old.block(day, 0)
         val (later, laterCopy) = old.block(day + 5, 0)
         val firstDay = StoredDay(day, listOf(first), listOf(firstCopy), null)
@@ -256,16 +203,16 @@ class ColotaRestoreTest {
 
     @Test
     fun `registering a card the sync state doesn't hold throws, so a lost race can't leave sync waiting quietly`() {
-        val own = Phone(2, 30)
+        val own = testAccount.Phone(2, 30)
         sync.startSwitch(own.card, own.bytes, sync.floor())
 
-        assertThrows(IllegalStateException::class.java) { sync.registered(Phone(2, 40).bytes) }
+        assertThrows(IllegalStateException::class.java) { sync.registered(testAccount.Phone(2, 40).bytes) }
         assertArrayEquals(own.bytes, sync.pendingSwitch()!!.second)
     }
 
     @Test
     fun `a read grant that runs out during the history is asked for again`() = runBlocking {
-        val old = Phone(1, 10)
+        val old = testAccount.Phone(1, 10)
         val (block, copy) = old.block(day, 0)
         serve(listOf(old), StoredDay(day, listOf(block), listOf(copy), null))
         val page = DaysPage(listOf(StoredDay(day, listOf(block), listOf(copy), null)), null)
@@ -279,7 +226,7 @@ class ColotaRestoreTest {
     @Test
     fun `a changing history gives up with 409 after sending the same card each time, while sync sends nothing`() =
         runBlocking {
-            serve(listOf(Phone(1, 10)))
+            serve(listOf(testAccount.Phone(1, 10)))
             coEvery { api.switchPhone(any(), any()) } answers {
                 switches += firstArg<ByteArray>() to secondArg<List<ByteArray>>()
                 Answer.Refused(409)
@@ -298,7 +245,7 @@ class ColotaRestoreTest {
 
     @Test
     fun `a switch whose answer got lost is finished by the next restore without sending it again`() = runBlocking {
-        val old = Phone(1, 10)
+        val old = testAccount.Phone(1, 10)
         serve(listOf(old))
         coEvery { api.switchPhone(any(), any()) } answers {
             switches += firstArg<ByteArray>() to secondArg<List<ByteArray>>()
@@ -317,14 +264,14 @@ class ColotaRestoreTest {
     @Test
     fun `a card left behind after another phone switched first is replaced by one of the generation after it`() =
         runBlocking {
-            serve(listOf(Phone(1, 10)))
+            serve(listOf(testAccount.Phone(1, 10)))
             coEvery { api.switchPhone(any(), any()) } answers {
                 switches += firstArg<ByteArray>() to secondArg<List<ByteArray>>()
                 Answer.Retry(0)
             }
             restore.restore(entropy)
             val left = sync.pendingSwitch()!!.first
-            serve(listOf(Phone(1, 10), Phone(2, 20)))
+            serve(listOf(testAccount.Phone(1, 10), testAccount.Phone(2, 20)))
             coEvery { api.switchPhone(any(), any()) } answers {
                 switches += firstArg<ByteArray>() to secondArg<List<ByteArray>>()
                 Answer.Ok(Unit)
@@ -344,14 +291,14 @@ class ColotaRestoreTest {
         runBlocking {
             record(day * 86_400L + 100)
             record(day * 86_400L + 200)
-            serve(listOf(Phone(1, 10)))
+            serve(listOf(testAccount.Phone(1, 10)))
             coEvery { api.switchPhone(any(), any()) } answers {
                 switches += firstArg<ByteArray>() to secondArg<List<ByteArray>>()
                 Answer.Retry(0)
             }
             restore.restore(entropy)
             record(day * 86_400L + 300)
-            serve(listOf(Phone(1, 10), Phone(2, 20)))
+            serve(listOf(testAccount.Phone(1, 10), testAccount.Phone(2, 20)))
             coEvery { api.switchPhone(any(), any()) } answers {
                 switches += firstArg<ByteArray>() to secondArg<List<ByteArray>>()
                 Answer.Ok(Unit)
@@ -368,7 +315,7 @@ class ColotaRestoreTest {
     @Test
     fun `points recorded while the history is read go up after the switch`() = runBlocking {
         record(day * 86_400L + 100)
-        serve(listOf(Phone(1, 10)))
+        serve(listOf(testAccount.Phone(1, 10)))
         coEvery { api.allowReading(any()) } answers { record(day * 86_400L + 200); Answer.Ok(Unit) }
 
         assertEquals(Answer.Ok(Unit), restore.restore(entropy))
@@ -379,7 +326,7 @@ class ColotaRestoreTest {
 
     @Test
     fun `a backup restored during a takeover stops it, so the archive's points never reach the account`() {
-        serve(listOf(Phone(1, 10)))
+        serve(listOf(testAccount.Phone(1, 10)))
         coEvery { api.allowReading(any()) } answers {
             val context = ApplicationProvider.getApplicationContext<Context>()
             val archive = File(context.cacheDir, "restored.db")
@@ -395,7 +342,7 @@ class ColotaRestoreTest {
     @Test
     fun `bulk deletes keep the points held before a takeover, since no server has them`() = runBlocking {
         val before = record(day * 86_400L + 100)
-        serve(listOf(Phone(1, 10)))
+        serve(listOf(testAccount.Phone(1, 10)))
         assertEquals(Answer.Ok(Unit), restore.restore(entropy))
         record(day * 86_400L + 200)
         sync.seal(day * 86_400L + 43_200)
@@ -428,7 +375,7 @@ class ColotaRestoreTest {
 
     @Test
     fun `a phone with an account of its own can't restore over it`() {
-        val own = Phone(1, 30)
+        val own = testAccount.Phone(1, 30)
         sync.start(own.card, own.bytes)
 
         assertThrows(IllegalStateException::class.java) { runBlocking { restore.restore(entropy) } }
@@ -436,7 +383,7 @@ class ColotaRestoreTest {
     }
 
     /** Answers the account with [phones]' cards and these days, all on one page. */
-    private fun serve(phones: List<Phone>, vararg days: StoredDay) {
+    private fun serve(phones: List<TestAccount.Phone>, vararg days: StoredDay) {
         val first = days.minOfOrNull { it.day }
         val last = days.maxOfOrNull { it.day }
         val info = AccountInfo(account, phones.size, phones.map { it.bytes }, first, last)

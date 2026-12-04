@@ -24,7 +24,8 @@ internal class HistoryCheck(
         return info.cards.withIndex().associate { (index, bytes) ->
             val card = Card.verify(bytes, root) ?: throw HistoryMismatch("A card isn't signed by the words")
             val ours = card.account == account && card.root == base64(root) && card.recovery == recovery
-            if (!ours || card.generation != index + 1) throw HistoryMismatch("A card is for another account")
+            if (!ours) throw HistoryMismatch("A card is for another account")
+            if (card.generation != index + 1) throw HistoryMismatch("A card is out of order")
             card.generation to card
         }
     }
