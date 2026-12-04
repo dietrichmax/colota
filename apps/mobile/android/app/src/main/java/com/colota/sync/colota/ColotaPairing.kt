@@ -92,8 +92,8 @@ class ColotaPairing(
         RecoveryWords.encode(entropy)
     }
 
-    /** Whether this phone created or took over an account, so it has words to show. */
-    fun hasAccount(): Boolean = sync.started()
+    /** Whether this phone created or took over an account; a takeover that stopped before the switch is retried. */
+    fun hasAccount(): Boolean = sync.started() && sync.pendingSwitch() == null
 
     /**
      * The recovery words, or null when this phone has none, as after removing the screen lock. Call it right after the

@@ -9,6 +9,7 @@ import org.bouncycastle.crypto.digests.SHA256Digest
 import org.bouncycastle.crypto.generators.HKDFBytesGenerator
 import org.bouncycastle.crypto.params.HKDFParameters
 import java.security.MessageDigest
+import java.text.Normalizer
 import java.util.Locale
 
 /** The account's recovery words: 32 random bytes as 24 BIP-39 English words, and the root and recovery keys they make. */
@@ -27,6 +28,8 @@ object RecoveryWords {
         words
     }
     private val index: Map<String, Int> by lazy { list.withIndex().associate { (i, word) -> word to i } }
+    private val separators = Regex("\\P{L}+")
+    private val marks = Regex("\\p{M}")
 
     fun encode(entropy: ByteArray): List<String> {
         require(entropy.size == ENTROPY_BYTES) { "Recovery words need $ENTROPY_BYTES bytes" }
@@ -40,9 +43,19 @@ object RecoveryWords {
         }
     }
 
-    /** The 32 bytes, or null unless `text` is 24 words of the list with the right checksum. Case and whitespace don't matter. */
+    /**
+     * The words in [text], lower case; anything but a letter separates them, so commas and numbering don't count. Marks
+     * are dropped, so a Turkish keyboard's capital İ reads as i and full-width letters as plain ones.
+     */
+    fun split(text: String): List<String> =
+        Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFKD).replace(marks, "")
+            .split(separators).filter { it.isNotEmpty() }
+
+    fun unknown(words: List<String>): List<String> = words.filterNot { it in index }
+
+    /** The 32 bytes, or null unless [text] holds 24 words of the list with the right checksum, as [split] reads them. */
     fun decode(text: String): ByteArray? {
-        val words = text.trim().lowercase(Locale.ROOT).split(Regex("[\\s\\p{Z}]+"))
+        val words = split(text)
         if (words.size != WORDS) return null
         val bits = ByteArray(ENTROPY_BYTES + 1)
         for ((word, value) in words.map { index[it] ?: return null }.withIndex()) {

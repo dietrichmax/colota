@@ -15,9 +15,11 @@ import kotlinx.coroutines.runBlocking
 import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -170,6 +172,17 @@ class ColotaPairingTest {
 
         keystore.unlocked = false
         assertThrows(UserNotAuthenticatedException::class.java) { pairing.words() }
+    }
+
+    @Test
+    fun `a takeover that stopped before the switch isn't an account yet, so the screen offers the words again`() {
+        val pending = mockk<Card>() to ByteArray(0)
+        every { sync.started() } returns true
+        every { sync.pendingSwitch() } returns pending
+        assertFalse(pairing.hasAccount())
+
+        every { sync.pendingSwitch() } returns null
+        assertTrue(pairing.hasAccount())
     }
 
     @Test
