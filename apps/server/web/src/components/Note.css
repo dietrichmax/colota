@@ -1,0 +1,13 @@
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-md);
+  padding: calc(var(--space-md) + var(--space-xxs)) var(--space-lg);
+  border-radius: var(--radius-md);
+  background: var(--color-well);
+}
+
+.note-icon {
+  display: flex;
+  color: var(--color-primary-dark);
+}

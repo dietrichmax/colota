@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test, type TestContext } from "node:test"
-import { logIn, logOut, readMe } from "../web/src/api.ts"
+import { logIn, logOut, readMe, readSetupStatus, setUp } from "../web/src/api.ts"
 
 function answer(t: TestContext, response: Response | Error) {
   const calls: { url: string; init?: RequestInit }[] = []
@@ -68,4 +68,41 @@ test("a logout of a session that had already ended still signs the page out, a f
   t.mock.restoreAll()
   answer(t, new Response(null, { status: 500 }))
   await assert.rejects(logOut())
+})
+
+test("a server fault on the setup status is not mistaken for a set-up server", async (t) => {
+  answer(t, new Response(null, { status: 500 }))
+  await assert.rejects(readSetupStatus())
+})
+
+test("setup sends the token only when one was typed, and tells each refusal apart", async (t) => {
+  const account = { name: "Anna", email: "anna@example.com", loginKey: "key" }
+  const calls = answer(t, new Response(null, { status: 204 }))
+  assert.deepEqual(await setUp(account), { kind: "ok" })
+  assert.equal(calls[0].url, "/api/setup")
+  assert.deepEqual(JSON.parse(String(calls[0].init?.body)), {
+    name: "Anna",
+    email: "anna@example.com",
+    password: "key"
+  })
+
+  t.mock.restoreAll()
+  const withToken = answer(t, new Response(null, { status: 403 }))
+  assert.deepEqual(await setUp({ ...account, token: "secret" }), { kind: "wrongToken" })
+  assert.equal(JSON.parse(String(withToken[0].init?.body)).token, "secret")
+
+  const answers: [Response | Error, object][] = [
+    [new Response(null, { status: 409 }), { kind: "alreadySetUp" }],
+    [
+      new Response(null, { status: 429, headers: { "retry-after": "120" } }),
+      { kind: "limited", retryAfterSeconds: 120 }
+    ],
+    [new Response(null, { status: 400 }), { kind: "failed" }],
+    [new TypeError("Failed to fetch"), { kind: "failed" }]
+  ]
+  for (const [response, result] of answers) {
+    t.mock.restoreAll()
+    answer(t, response)
+    assert.deepEqual(await setUp(account), result)
+  }
 })

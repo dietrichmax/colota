@@ -6,11 +6,11 @@
 import { Logo } from "./Logo.tsx"
 import "./Header.css"
 
-export function Header() {
+export function Header({ title = "Colota Server" }: { title?: string }) {
   return (
     <header className="header">
       <Logo />
-      <span className="header-title">Colota Server</span>
+      <span className="header-title">{title}</span>
     </header>
   )
 }

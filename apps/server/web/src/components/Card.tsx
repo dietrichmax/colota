@@ -6,6 +6,8 @@
 import type { HTMLAttributes } from "react"
 import "./Card.css"
 
-export function Card(props: Omit<HTMLAttributes<HTMLElement>, "className">) {
-  return <section className="card" {...props} />
+type Props = Omit<HTMLAttributes<HTMLElement>, "className"> & { tight?: boolean }
+
+export function Card({ tight, ...props }: Props) {
+  return <section className={tight ? "card tight" : "card"} {...props} />
 }

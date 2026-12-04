@@ -72,9 +72,12 @@ export async function createLogin(
   }
 }
 
+export async function isSetUp(pool: Pool): Promise<boolean> {
+  return Boolean((await pool.query("select 1 from setup")).rowCount)
+}
+
 export async function setUp(pool: Pool, name: string, email: string, password: string): Promise<Login | undefined> {
-  const done = await pool.query("select 1 from setup")
-  if (done.rowCount) return undefined
+  if (await isSetUp(pool)) return undefined
 
   const passwordHash = await hashPassword(password)
   const householdId = randomUUIDv7()
