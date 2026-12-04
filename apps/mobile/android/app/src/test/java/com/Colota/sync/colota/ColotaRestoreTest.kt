@@ -1,5 +1,6 @@
 package com.Colota.sync.colota
 
+import android.content.ContentValues
 import android.content.Context
 import android.security.keystore.UserNotAuthenticatedException
 import androidx.test.core.app.ApplicationProvider
@@ -23,6 +24,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.File
 import java.util.Base64
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -255,7 +257,7 @@ class ColotaRestoreTest {
     @Test
     fun `registering a card the sync state doesn't hold throws, so a lost race can't leave sync waiting quietly`() {
         val own = Phone(2, 30)
-        sync.startSwitch(own.card, own.bytes)
+        sync.startSwitch(own.card, own.bytes, sync.floor())
 
         assertThrows(IllegalStateException::class.java) { sync.registered(Phone(2, 40).bytes) }
         assertArrayEquals(own.bytes, sync.pendingSwitch()!!.second)
@@ -338,6 +340,76 @@ class ColotaRestoreTest {
         }
 
     @Test
+    fun `points recorded while a takeover is retried go up, those held before it began never do`() =
+        runBlocking {
+            record(day * 86_400L + 100)
+            record(day * 86_400L + 200)
+            serve(listOf(Phone(1, 10)))
+            coEvery { api.switchPhone(any(), any()) } answers {
+                switches += firstArg<ByteArray>() to secondArg<List<ByteArray>>()
+                Answer.Retry(0)
+            }
+            restore.restore(entropy)
+            record(day * 86_400L + 300)
+            serve(listOf(Phone(1, 10), Phone(2, 20)))
+            coEvery { api.switchPhone(any(), any()) } answers {
+                switches += firstArg<ByteArray>() to secondArg<List<ByteArray>>()
+                Answer.Ok(Unit)
+            }
+
+            assertEquals(Answer.Ok(Unit), restore.restore(entropy))
+            sync.seal(day * 86_400L + 43_200)
+
+            assertEquals(1, count("SELECT SUM(count) FROM colota_blocks"))
+            // Upload numbers start at 1 with the first point sent, so the server doesn't learn how many came before.
+            assertEquals(2, count("SELECT upload_base FROM colota_days"))
+        }
+
+    @Test
+    fun `points recorded while the history is read go up after the switch`() = runBlocking {
+        record(day * 86_400L + 100)
+        serve(listOf(Phone(1, 10)))
+        coEvery { api.allowReading(any()) } answers { record(day * 86_400L + 200); Answer.Ok(Unit) }
+
+        assertEquals(Answer.Ok(Unit), restore.restore(entropy))
+        sync.seal(day * 86_400L + 43_200)
+
+        assertEquals(1, count("SELECT SUM(count) FROM colota_blocks"))
+    }
+
+    @Test
+    fun `a backup restored during a takeover stops it, so the archive's points never reach the account`() {
+        serve(listOf(Phone(1, 10)))
+        coEvery { api.allowReading(any()) } answers {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val archive = File(context.cacheDir, "restored.db")
+            context.getDatabasePath(DatabaseHelper.DATABASE_NAME).copyTo(archive, overwrite = true)
+            DatabaseHelper.replaceLiveDatabase(context, archive)
+            Answer.Ok(Unit)
+        }
+
+        assertThrows(IllegalStateException::class.java) { runBlocking { restore.restore(entropy) } }
+        assertEquals(emptyList<Pair<ByteArray, List<ByteArray>>>(), switches)
+    }
+
+    @Test
+    fun `bulk deletes keep the points held before a takeover, since no server has them`() = runBlocking {
+        val before = record(day * 86_400L + 100)
+        serve(listOf(Phone(1, 10)))
+        assertEquals(Answer.Ok(Unit), restore.restore(entropy))
+        record(day * 86_400L + 200)
+        sync.seal(day * 86_400L + 43_200)
+        db.writableDatabase.execSQL("UPDATE colota_blocks SET state = 1")
+
+        db.updateLocationNote(before, "Lunch")
+
+        assertEquals(DatabaseHelper.NotBackedUp(points = 1, days = 1), db.countNotBackedUp(Long.MAX_VALUE))
+        assertEquals(1, db.deleteOlderThan(0))
+        assertEquals(before.toInt(), count("SELECT id FROM locations"))
+        assertEquals(1, count("SELECT COUNT(*) FROM locations"))
+    }
+
+    @Test
     fun `an account without keys answers 404, so the screen offers to create one instead`() = runBlocking {
         coEvery { api.device() } returns Answer.Ok(DeviceInfo("device-row", "Pixel", null))
 
@@ -373,6 +445,18 @@ class ColotaRestoreTest {
             coEvery { api.days(first, last, true) } returns Answer.Ok(DaysPage(days.toList(), null))
         }
     }
+
+    private fun record(timestamp: Long): Long {
+        val values = ContentValues().apply {
+            put("latitude", 48.1)
+            put("longitude", 11.5)
+            put("timestamp", timestamp)
+            put("created_at", timestamp * 1000)
+        }
+        return db.writableDatabase.insertOrThrow(DatabaseHelper.TABLE_LOCATIONS, null, values)
+    }
+
+    private fun count(sql: String) = db.readableDatabase.rawQuery(sql, null).use { it.moveToFirst(); it.getInt(0) }
 
     private fun resetSingleton() {
         DatabaseHelper::class.java.getDeclaredField("INSTANCE").apply { isAccessible = true }.set(null, null)

@@ -97,21 +97,30 @@ class ColotaSync(
     fun start(card: Card, cardBytes: ByteArray) {
         PASS.withLock {
             dbHelper.requireNotRestoring()
-            insertState(card, cardBytes)
+            insertState(card, cardBytes, baseId = 0)
         }
     }
 
     /**
      * Starts the sync state for a phone switch to [card], replacing a switch that never went through. Nothing is sealed
-     * or sent until [registered], since the server takes the card only with the switch. Throws if an account exists.
+     * or sent until [registered], since the server takes the card only with the switch. Points at or below [floor]
+     * are never sent, as the account's history is the server's; a switch that replaces an unconfirmed one keeps its
+     * floor. Throws if an account exists or a restore replaced the database since [floor] was read.
      */
-    fun startSwitch(card: Card, cardBytes: ByteArray) {
+    fun startSwitch(card: Card, cardBytes: ByteArray, floor: Floor) {
         require(card.generation > 1) { "A switch needs a later card" }
         PASS.withLock {
             dbHelper.requireNotRestoring()
-            inTransaction(dbHelper.writableDatabase) {
-                dbHelper.writableDatabase.delete(STATE, "registered = 0 AND generation > 1", null)
-                insertState(card, cardBytes)
+            // Restored points above the floor would go to the account.
+            check(floor.database == DatabaseHelper.replacements) { "The database was replaced during the takeover" }
+            val db = dbHelper.writableDatabase
+            inTransaction(db) {
+                val baseId = db.rawQuery(
+                    "SELECT COALESCE((SELECT base_id FROM $STATE WHERE registered = 0 AND generation > 1), ?)",
+                    arrayOf(floor.newestPoint.toString())
+                ).use { it.moveToFirst(); it.getLong(0) }
+                db.delete(STATE, "registered = 0 AND generation > 1", null)
+                insertState(card, cardBytes, baseId)
             }
         }
     }
@@ -132,7 +141,7 @@ class ColotaSync(
         check(update.executeUpdateDelete() == 1) { "The sync state holds another card" }
     }
 
-    private fun insertState(card: Card, cardBytes: ByteArray) {
+    private fun insertState(card: Card, cardBytes: ByteArray, baseId: Long) {
         val values = ContentValues().apply {
             put("id", 1)
             put("account", card.account)
@@ -144,7 +153,8 @@ class ColotaSync(
             put("sign", card.sign)
             put("card_bytes", cardBytes)
             put("registered", 0)
-            put("seen_id", 0)
+            put("seen_id", baseId)
+            put("base_id", baseId)
         }
         dbHelper.writableDatabase.insertOrThrow(STATE, null, values)
     }
@@ -180,6 +190,18 @@ class ColotaSync(
             return sealed
         }
     }
+
+    /** The newest point when a takeover begins, and which database it was read from. */
+    data class Floor(val newestPoint: Long, val database: Int)
+
+    fun floor(): Floor {
+        val database = DatabaseHelper.replacements
+        return Floor(newestPoint(), database)
+    }
+
+    private fun newestPoint(): Long =
+        dbHelper.readableDatabase.rawQuery("SELECT COALESCE(MAX(id), 0) FROM $TABLE_LOCATIONS", null)
+            .use { it.moveToFirst(); it.getLong(0) }
 
     /** Whether this phone has a sync state, so creating another account would replace the words of this one. */
     fun started(): Boolean =
@@ -366,7 +388,7 @@ class ColotaSync(
 
     /** Marks the days of every point saved since the last pass, imported or late ones included, as dirty. */
     private fun giveNewPointsTheirDays(db: SQLiteDatabase) {
-        val newest = db.rawQuery("SELECT MAX(id) FROM $TABLE_LOCATIONS", null).use { it.moveToFirst(); it.getLong(0) }
+        val newest = newestPoint()
         // In steps, so the first pass over years of history doesn't hold up recording for its whole scan.
         while (inTransaction(db) { markStep(db, newest) }) Unit
     }
@@ -384,7 +406,8 @@ class ColotaSync(
             // Numbers count from the day's first point, so the server doesn't learn how many points the phone holds.
             db.execSQL(
                 "INSERT OR IGNORE INTO $DAYS (day, series, upload_base, dirty, over, edits) " +
-                    "SELECT ?, ?, MIN(id) - 1, 1, 0, 0 FROM $TABLE_LOCATIONS WHERE timestamp >= ? AND timestamp < ?",
+                    "SELECT ?, ?, MIN(id) - 1, 1, 0, 0 FROM $TABLE_LOCATIONS WHERE timestamp >= ? AND timestamp < ? " +
+                    "AND id > (SELECT base_id FROM $STATE)",
                 arrayOf<Any>(day, ColotaObjects.newSeries(), day * SECONDS_PER_DAY, (day + 1) * SECONDS_PER_DAY)
             )
             db.execSQL("UPDATE $DAYS SET dirty = 1 WHERE day = ?", arrayOf(day))
@@ -463,7 +486,8 @@ class ColotaSync(
 
     private fun points(db: SQLiteDatabase, day: Int, uploadBase: Long): List<BlockPoint> = db.rawQuery(
         "SELECT id, timestamp, latitude, longitude, accuracy, altitude, speed, bearing, battery, battery_status, " +
-            "time_zone, note FROM $TABLE_LOCATIONS WHERE timestamp >= ? AND timestamp < ? ORDER BY timestamp, id",
+            "time_zone, note FROM $TABLE_LOCATIONS WHERE timestamp >= ? AND timestamp < ? " +
+            "AND id > (SELECT base_id FROM $STATE) ORDER BY timestamp, id",
         arrayOf((day * SECONDS_PER_DAY).toString(), ((day + 1) * SECONDS_PER_DAY).toString())
     ).use { cursor ->
         buildList {

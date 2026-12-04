@@ -17,7 +17,7 @@ import java.io.PipedInputStream
 import java.io.PipedOutputStream
 import java.util.zip.ZipInputStream
 
-// Order: integrity-check, migrate, keep ids rising, swap DB, import secrets.
+// Order: integrity-check, migrate, keep the live state, swap DB, import secrets.
 // Secrets failure after the swap throws SECRETS_PARTIAL so the caller can warn the user.
 class BackupRestorer @JvmOverloads constructor(
     private val context: Context,
@@ -59,7 +59,7 @@ class BackupRestorer @JvmOverloads constructor(
                 throw BackupException(BackupError.MIGRATION_FAILED, "Schema migration failed: ${e.message}", e)
             }
 
-            keepLocationIdsRising(dbFile)
+            LiveState.keep(dbFile, DatabaseHelper.getInstance(context).readableDatabase.path)
             val secretsMap = extracted.secrets?.let { parseSecrets(it) }
 
             DatabaseHelper.replaceLiveDatabase(context, dbFile)
@@ -77,23 +77,6 @@ class BackupRestorer @JvmOverloads constructor(
             }
         } finally {
             workDir.deleteRecursively()
-        }
-    }
-
-    /** Colota Server numbers a point by its id, so ids this phone gave out after the backup are never given again. */
-    private fun keepLocationIdsRising(dbFile: File) {
-        val table = DatabaseHelper.TABLE_LOCATIONS
-        val liveSeq = DatabaseHelper.getInstance(context).readableDatabase
-            .rawQuery("SELECT seq FROM sqlite_sequence WHERE name = ?", arrayOf(table))
-            .use { if (it.moveToFirst()) it.getLong(0) else 0L }
-        SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
-            db.rawQuery("PRAGMA journal_mode=DELETE", null).use { it.moveToFirst() }
-            db.execSQL(
-                "INSERT INTO sqlite_sequence (name, seq) SELECT ?, 0 " +
-                    "WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = ?)",
-                arrayOf(table, table)
-            )
-            db.execSQL("UPDATE sqlite_sequence SET seq = MAX(seq, ?) WHERE name = ?", arrayOf<Any>(liveSeq, table))
         }
     }
 

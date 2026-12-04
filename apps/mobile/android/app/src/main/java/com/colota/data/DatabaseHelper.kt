@@ -109,9 +109,15 @@ class DatabaseHelper private constructor(context: Context) :
             restoreInProgress = value
         }
 
+        /** How often a restore replaced the database in this process, so a reader can tell its rows are gone. */
+        @Volatile
+        var replacements = 0
+            private set
+
         @JvmStatic
         fun replaceLiveDatabase(context: Context, newDb: java.io.File) {
             synchronized(this) {
+                replacements++
                 INSTANCE?.close()
                 INSTANCE = null
                 DatabaseFileSwap.replace(context.applicationContext.getDatabasePath(DATABASE_NAME), newDb)

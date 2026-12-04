@@ -27,16 +27,19 @@ internal object ColotaTables {
 
     /** A locations row a bulk delete may take: unpaired, before the server's range, or in a day the server holds. */
     const val BACKED_UP = "(NOT EXISTS (SELECT 1 FROM $STATE) OR timestamp / 86400 < $FIRST_DAY OR " +
-        "(id <= (SELECT seen_id FROM $STATE) AND " +
+        "(id > (SELECT base_id FROM $STATE) AND id <= (SELECT seen_id FROM $STATE) AND " +
         "timestamp / 86400 IN (SELECT d.day FROM $DAYS d WHERE d.dirty = 0 AND d.edits = 0 AND " +
         "NOT EXISTS (SELECT 1 FROM $BLOCKS b WHERE b.day = d.day AND b.state = $PENDING))))"
 
-    // Every edit counts, even of a point no block holds yet, since a pass may be sealing it without the edit.
+    // Every edit of a point that is ever sent counts, even of one no block holds yet, since a pass may be sealing it
+    // without the edit.
     const val MARK_EDITED = "UPDATE $DAYS SET edits = edits + 1, dirty = 1 " +
-        "WHERE day = (SELECT timestamp / 86400 FROM $TABLE_LOCATIONS WHERE id = ?)"
+        "WHERE day = (SELECT timestamp / 86400 FROM $TABLE_LOCATIONS " +
+        "WHERE id = ? AND id > (SELECT base_id FROM $STATE))"
 
     // One row: the card whose keys sealed every block here. `card_bytes` is the card as signed, `registered` is set
-    // once the server took it. `seen_id` is the last locations id given to a day.
+    // once the server took it. `seen_id` is the last locations id given to a day. Points at or below `base_id` are
+    // never sent: they were on the phone when it took over an account, or came back with a backup.
     private const val CREATE_STATE = """
         CREATE TABLE $STATE (
             id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -49,7 +52,8 @@ internal object ColotaTables {
             sign TEXT NOT NULL,
             card_bytes BLOB NOT NULL,
             registered INTEGER NOT NULL,
-            seen_id INTEGER NOT NULL
+            seen_id INTEGER NOT NULL,
+            base_id INTEGER NOT NULL
         )
     """
 
