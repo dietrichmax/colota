@@ -23,6 +23,7 @@ import { useTheme } from "../hooks/useTheme"
 import BackupService, { type BackupManifest, type PasswordStrengthResult } from "../services/BackupService"
 import NativeLocationService from "../services/NativeLocationService"
 import MtlsService from "../services/MtlsService"
+import ColotaServerService from "../services/ColotaServerService"
 import { showChoice, showConfirm } from "../services/modalService"
 import { logger } from "../utils/logger"
 import {
@@ -185,8 +186,15 @@ export function BackupRestoreScreen({}: ScreenProps) {
     setBusy("restore")
     let outcome
     try {
-      const fresh = await NativeLocationService.getStats()
-      if (!(await showConfirm({ ...restoreConfirm(fresh.total, manifest), destructive: true }))) return
+      const [fresh, paired] = await Promise.all([
+        NativeLocationService.getStats(),
+        // An unreadable pairing counts as paired, so a paired phone is never told that nothing is kept.
+        ColotaServerService.getServer().then(
+          (server) => server !== null,
+          () => true
+        )
+      ])
+      if (!(await showConfirm({ ...restoreConfirm(fresh.total, manifest, paired), destructive: true }))) return
       await BackupService.restoreBackup(picked.uri, restorePassword)
       outcome = restoreOutcome(undefined)
     } catch (e) {

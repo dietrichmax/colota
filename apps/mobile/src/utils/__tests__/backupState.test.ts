@@ -124,7 +124,7 @@ describe("archiveLine and restoreConfirm", () => {
     expect(archiveLine(manifest()).label).toBe(`Backup from ${formatDateWithYear(MADE_SECONDS)}`)
     expect(archiveLine(manifest()).caption).toBe("Colota 1.16.0 · opened with your password")
 
-    const copy = restoreConfirm(12481, manifest())
+    const copy = restoreConfirm(12481, manifest(), false)
     expect(copy.title).toBe("Replace all 12,481 locations?")
     expect(copy.message).toContain(formatDateWithYear(MADE_SECONDS))
     expect(copy.confirmText).toBe("Replace")
@@ -132,11 +132,19 @@ describe("archiveLine and restoreConfirm", () => {
 
   // The shipped dialog named three of six tables and no count at all.
   it("names every table the swap takes", () => {
-    const { message } = restoreConfirm(1, manifest())
+    const { message } = restoreConfirm(1, manifest(), false)
     for (const noun of ["locations", "geofences", "tracking profiles", "trip splits", "settings", "upload queue"]) {
       expect(message).toContain(noun)
     }
     expect(message).toContain("cannot be undone")
+  })
+
+  it("tells a paired phone that Colota Server keeps its pairing, which only an unpaired phone loses with everything", () => {
+    expect(restoreConfirm(1, manifest(), false).message).toContain("Nothing is merged and nothing is kept.")
+    const { message } = restoreConfirm(1, manifest(), true)
+    expect(message).not.toContain("nothing is kept")
+    expect(message).toContain("Your Colota Server pairing stays")
+    expect(message).toContain(formatDateWithYear(MADE_SECONDS))
   })
 
   it("survives an unreadable date instead of printing NaN", () => {

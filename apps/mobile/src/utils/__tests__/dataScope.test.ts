@@ -103,12 +103,12 @@ describe("deleteCopy", () => {
 
   it("says which days the age delete keeps because Colota Server doesn't hold them yet", () => {
     const copy = deleteCopy("older", 3120, { days: 90, cutoffSeconds: CUTOFF, unsent: 0 }, 3)
-    expect(copy.message).toMatch(/from this device except 3 days not yet on your Colota Server\. The other days/)
+    expect(copy.message).toMatch(/from this device except 3 days with points your Colota Server may not have\. The other days/)
   })
 
   it("stops promising an empty History when Delete all keeps days for Colota Server", () => {
     const copy = deleteCopy("all", 12000, undefined, 1)
-    expect(copy.message).toMatch(/every location on this device except 1 day not yet on your Colota Server/)
+    expect(copy.message).toMatch(/every location on this device except 1 day with points your Colota Server may not have/)
     expect(copy.message).not.toMatch(/History becomes empty/)
     expect(copy.message).not.toMatch(/its upload queue/)
     expect(copy.message).toMatch(/the pending uploads of the removed ones/)

@@ -36,6 +36,12 @@ jest.mock("../../services/MtlsService", () => ({
   }
 }))
 
+const mockGetServer = jest.fn()
+jest.mock("../../services/ColotaServerService", () => ({
+  __esModule: true,
+  default: { getServer: () => mockGetServer() }
+}))
+
 const mockPasswordStrength = jest.fn()
 const mockPickDestination = jest.fn()
 const mockPickSource = jest.fn()
@@ -150,6 +156,7 @@ beforeEach(() => {
   mockGetSetting.mockResolvedValue(String(Date.parse(MADE_AT)))
   mockSaveSetting.mockResolvedValue(undefined)
   mockGetClientCertInfo.mockResolvedValue(null)
+  mockGetServer.mockResolvedValue(null)
   mockPasswordStrength.mockResolvedValue(strong)
   mockPickDestination.mockResolvedValue("content://dest")
   mockPickSource.mockResolvedValue({ uri: "content://src", displayName: "colota_backup.colota" })
@@ -364,6 +371,36 @@ describe("BackupRestoreScreen", () => {
         )
       )
       expect(mockRestoreBackup).toHaveBeenCalledWith("content://src", "the password")
+    })
+
+    it("tells a paired phone its pairing stays, and still restores when the pairing can't be read", async () => {
+      const api = renderScreen()
+      await api.findByText(/^You last backed up /)
+      await openArchive(api)
+      mockGetServer.mockRejectedValue(Object.assign(new Error("storage"), { code: "E_SERVER" }))
+
+      fireEvent.press(api.getByTestId("restore-btn"))
+
+      await waitFor(() =>
+        expect(mockShowConfirm).toHaveBeenCalledWith(
+          expect.objectContaining({ message: expect.stringContaining("Your Colota Server pairing stays") })
+        )
+      )
+      await waitFor(() => expect(mockRestoreBackup).toHaveBeenCalled())
+    })
+
+    it("keeps the unpaired text on a phone without Colota Server", async () => {
+      const api = renderScreen()
+      await api.findByText(/^You last backed up /)
+      await openArchive(api)
+
+      fireEvent.press(api.getByTestId("restore-btn"))
+
+      await waitFor(() =>
+        expect(mockShowConfirm).toHaveBeenCalledWith(
+          expect.objectContaining({ message: expect.stringContaining("Nothing is merged and nothing is kept.") })
+        )
+      )
     })
 
     it("replaces nothing when the confirmation is dismissed", async () => {
