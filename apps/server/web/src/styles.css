@@ -1,4 +1,6 @@
 :root {
+  --space-6: calc(var(--space-xs) + var(--space-xxs));
+  --space-20: calc(var(--space-lg) + var(--space-xs));
   font-family: var(--font);
   color: var(--color-text);
   background: var(--color-background);
@@ -21,14 +23,24 @@ p {
 }
 
 .page {
-  max-width: 480px;
+  box-sizing: border-box;
+  max-width: calc(460px + 2 * var(--space-xl));
   margin: 0 auto;
-  padding: 0 var(--space-lg) var(--space-xl);
+  padding: var(--space-xxl) var(--space-xl) calc(var(--space-xxl) + var(--space-lg));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
 }
 
 .content {
   display: flex;
   flex-direction: column;
-  gap: var(--space-lg);
-  padding-top: var(--space-sm);
+  gap: var(--space-xl);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
 }

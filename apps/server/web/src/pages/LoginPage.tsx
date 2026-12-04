@@ -8,6 +8,7 @@ import type { LoginResult } from "../api.ts"
 import { Button } from "../components/Button.tsx"
 import { Card } from "../components/Card.tsx"
 import { ErrorMessage } from "../components/ErrorMessage.tsx"
+import { PageHeading } from "../components/PageHeading.tsx"
 import { TextField } from "../components/TextField.tsx"
 import { loginKey } from "../password/index.ts"
 import { signIn } from "../signIn.ts"
@@ -44,7 +45,7 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
 
   return (
     <>
-      <h1>Sign in</h1>
+      <PageHeading title="Sign in" />
       {!window.isSecureContext && (
         <ErrorMessage>Signing in needs HTTPS. Open this page through your HTTPS address.</ErrorMessage>
       )}
@@ -53,9 +54,11 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
           <TextField label="Email" name="email" type="email" autoComplete="username" required />
           <TextField label="Password" name="password" type="password" autoComplete="current-password" required />
           {message && <ErrorMessage>{message}</ErrorMessage>}
-          <Button type="submit" disabled={busy}>
-            {busy ? "Signing in…" : "Sign in"}
-          </Button>
+          <div className="actions">
+            <Button type="submit" disabled={busy}>
+              {busy ? "Signing in…" : "Sign in"}
+            </Button>
+          </div>
         </Card>
       </form>
     </>

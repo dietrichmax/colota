@@ -1,17 +1,18 @@
 .field {
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-xs);
+  gap: var(--space-6);
 }
 
 .field-label {
-  font-size: var(--fs-description);
-  font-weight: 600;
+  font-size: var(--fs-caption);
+  font-weight: 500;
   color: var(--color-text-secondary);
 }
 
 .field-input {
-  height: var(--size-touch);
+  height: 44px;
   padding: 0 var(--space-md);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);

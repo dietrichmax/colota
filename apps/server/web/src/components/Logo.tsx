@@ -6,5 +6,5 @@
 import "./Logo.css"
 
 export function Logo() {
-  return <img className="logo" src="/logo.svg" alt="" width="36" height="36" />
+  return <img className="logo" src="/logo.svg" alt="" width="44" height="44" />
 }
