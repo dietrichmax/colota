@@ -9,7 +9,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.time.LocalDate
@@ -20,12 +19,7 @@ import kotlin.random.Random
 /** The server's test vectors: what this code writes must be what the server and the browser read. */
 class ColotaObjectsTest {
 
-    private val fixture = JSONObject(
-        generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
-            .map { File(it, "fixtures/server/v1.json") }
-            .first { it.isFile }
-            .readText()
-    )
+    private val fixture = serverFixture
     private val keys = fixture.getJSONObject("keys")
     private val rootSeed = bytes(keys.getJSONObject("root"), "seed")
     private val phones = keys.getJSONArray("phones").objects()
@@ -235,11 +229,6 @@ class ColotaObjectsTest {
     private fun JSONArray.strings() = (0 until length()).map { getString(it) }
     private fun headerFromBytes(signed: ByteArray) =
         BlockHeader.fromJson(Signed.unframe(Signed.unframe(signed, 2)!![0], 3)!![0])!!
-
-    private fun cardOf(json: JSONObject) = Card(
-        json.getString("account"), json.getString("device"), json.getInt("generation"), json.getString("root"),
-        json.getString("recovery"), json.getString("kem"), json.getString("sign")
-    )
 
     private fun pointsOf(block: JSONObject) = block.getJSONArray("points").objects().map { json ->
         BlockPoint(

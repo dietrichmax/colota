@@ -16,7 +16,7 @@ beforeAll(async () => {
 const NOW = new Date(2026, 8, 9, 15, 0, 0)
 const TODAY_14_02 = new Date(2026, 8, 9, 14, 2, 0).getTime() / 1000
 
-const fine: SyncStatus = { uploadedAt: TODAY_14_02, failure: null, httpStatus: null, held: {} }
+const fine: SyncStatus = { uploadedAt: TODAY_14_02, failure: null, httpStatus: null, held: {}, registered: true, wrappedAt: null }
 
 describe("describeSyncStatus", () => {
   it("says when the server last stored something while nothing stops sync", () => {

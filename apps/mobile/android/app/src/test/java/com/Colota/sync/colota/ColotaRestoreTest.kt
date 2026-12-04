@@ -81,7 +81,7 @@ class ColotaRestoreTest {
         db = DatabaseHelper.getInstance(ApplicationProvider.getApplicationContext())
         sync = ColotaSync(db, keys)
         restore = ColotaRestore(storage, keys, sync, { _, _ -> api }, now = { 1_800_000_000L })
-        coEvery { api.device() } returns Answer.Ok(DeviceInfo("device-row", "Pixel", account))
+        coEvery { api.device() } returns Answer.Ok(DeviceInfo("device-row", "Pixel", "anna@example.com", account))
         coEvery { api.allowReading(any()) } answers { grants += firstArg<ByteArray>(); Answer.Ok(Unit) }
         coEvery { api.switchPhone(any(), any()) } answers {
             switches += firstArg<ByteArray>() to secondArg<List<ByteArray>>()
@@ -143,7 +143,7 @@ class ColotaRestoreTest {
 
     @Test
     fun `cards of another account than the device answer named stop the restore, so the words never sign for it`() {
-        coEvery { api.device() } returns Answer.Ok(DeviceInfo("device-row", "Pixel", base64(Random(7).nextBytes(16))))
+        coEvery { api.device() } returns Answer.Ok(DeviceInfo("device-row", "Pixel", "anna@example.com", base64(Random(7).nextBytes(16))))
         serve(listOf(testAccount.Phone(1, 10)))
 
         assertThrows(HistoryMismatch::class.java) { runBlocking { restore.restore(entropy) } }
@@ -493,7 +493,7 @@ class ColotaRestoreTest {
 
     @Test
     fun `an account without keys answers 404, so the screen offers to create one instead`() = runBlocking {
-        coEvery { api.device() } returns Answer.Ok(DeviceInfo("device-row", "Pixel", null))
+        coEvery { api.device() } returns Answer.Ok(DeviceInfo("device-row", "Pixel", "anna@example.com", null))
 
         assertEquals(Answer.Refused(404), restore.restore(entropy))
         assertEquals(emptyList<ByteArray>(), grants)

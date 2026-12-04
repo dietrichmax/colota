@@ -13,6 +13,7 @@ import { PairingForm } from "../components/features/colotaServer/PairingForm"
 import { RecoveryWordsView } from "../components/features/colotaServer/RecoveryWordsView"
 import { RestoreForm } from "../components/features/colotaServer/RestoreForm"
 import { accountError } from "../components/features/colotaServer/accountErrors"
+import { BrowserReadingCard } from "../components/features/colotaServer/BrowserReadingCard"
 import { ServerAddress } from "../components/features/colotaServer/ServerAddress"
 import { SyncNowButton } from "../components/features/colotaServer/SyncNowButton"
 import { UnpairButton } from "../components/features/colotaServer/UnpairButton"
@@ -188,6 +189,7 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
           <>
             {pairedCard}
             <SyncNowButton />
+            {status?.registered && <BrowserReadingCard wrappedAt={status.wrappedAt} onTurnedOn={readStatus} />}
             <Button
               title={t("colotaServer.words.show")}
               variant="secondary"

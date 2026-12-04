@@ -9,6 +9,7 @@ import android.content.Context
 import android.os.Build
 import com.Colota.data.DatabaseHelper
 import com.Colota.sync.colota.Answer
+import com.Colota.sync.colota.BrowserReading
 import com.Colota.sync.colota.ColotaApi
 import com.Colota.sync.colota.ColotaKeys
 import com.Colota.sync.colota.ColotaPairing
@@ -37,7 +38,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Pairs this phone with a Colota Server, says which one it is paired with, creates the account, takes one over with its
- * recovery words and shows them, the last three only after [DeviceUnlock] confirmed the owner, and unpairs.
+ * recovery words and shows them, lets a browser read with the password, the last four only after [DeviceUnlock]
+ * confirmed the owner, and unpairs.
  */
 class ColotaServerModule internal constructor(
     reactContext: ReactApplicationContext,
@@ -46,6 +48,7 @@ class ColotaServerModule internal constructor(
     makeRestore: () -> ColotaRestore,
     makeUnpairing: () -> ColotaUnpairing,
     makeSync: () -> ColotaSync,
+    makeBrowserReading: () -> BrowserReading,
     private val unlock: DeviceUnlock,
     private val scope: CoroutineScope
 ) : ReactContextBaseJavaModule(reactContext) {
@@ -57,6 +60,7 @@ class ColotaServerModule internal constructor(
         { restoreFor(reactContext) },
         { unpairingFor(reactContext) },
         { syncFor(reactContext, ColotaKeys.getInstance(reactContext)) },
+        { browserReadingFor(reactContext) },
         DeviceUnlock(reactContext),
         CoroutineScope(Dispatchers.IO + SupervisorJob())
     )
@@ -83,6 +87,11 @@ class ColotaServerModule internal constructor(
             return ColotaUnpairing(SecureStorageHelper.getInstance(context), keys, syncFor(context, keys), apiFor(context))
         }
 
+        private fun browserReadingFor(context: Context): BrowserReading {
+            val keys = ColotaKeys.getInstance(context)
+            return BrowserReading(SecureStorageHelper.getInstance(context), keys, syncFor(context, keys), apiFor(context))
+        }
+
         private fun syncFor(context: Context, keys: ColotaKeys) = ColotaSync(DatabaseHelper.getInstance(context), keys)
 
         private fun apiFor(context: Context): (String, String?) -> ColotaApi = { url, token ->
@@ -94,6 +103,7 @@ class ColotaServerModule internal constructor(
     private val restorer by lazy(makeRestore)
     private val unpairing by lazy(makeUnpairing)
     private val sync by lazy(makeSync)
+    private val browserReading by lazy(makeBrowserReading)
 
     override fun getName(): String = "ColotaServerModule"
 
@@ -156,6 +166,8 @@ class ColotaServerModule internal constructor(
                     val held = Arguments.createMap()
                     status.held.forEach { (result, days) -> held.putInt(result, days) }
                     putMap("held", held)
+                    putBoolean("registered", status.registered)
+                    status.wrappedAt?.let { putDouble("wrappedAt", it.toDouble()) } ?: putNull("wrappedAt")
                 })
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Reading the sync status failed", e)
@@ -213,6 +225,30 @@ class ColotaServerModule internal constructor(
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Restoring the account failed", e)
                 promise.reject("E_ACCOUNT", e.message ?: "Could not restore the account", e)
+            }
+        }
+    }
+
+    /**
+     * Stores the recovery key wrapped with [password] after an unlock, so a browser reads with the password, and
+     * resolves with the time in Unix seconds. Rejects like [createAccount], or like [pair] for the answer: `E_REFUSED`
+     * with 403 for a wrong password and 409 for one changed meanwhile.
+     */
+    @ReactMethod
+    fun turnOnBrowserReading(password: String, title: String, promise: Promise) {
+        scope.launch {
+            try {
+                if (!unlocked(title, promise)) return@launch
+                val answer = browserReading.turnOn(password)
+                    ?: return@launch promise.reject("E_NO_WORDS", "No recovery words on this phone")
+                settle(answer, promise) { it.toDouble() }
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "Turning on reading in the browser failed", e)
+                promise.reject("E_ACCOUNT", e.message ?: "Could not turn on reading in the browser", e)
+            } catch (e: OutOfMemoryError) {
+                // Argon2 takes 64 MiB of heap, more than a small phone may have free.
+                AppLogger.e(TAG, "Not enough memory to derive the password keys")
+                promise.reject("E_ACCOUNT", "Not enough memory", e)
             }
         }
     }

@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import com.Colota.sync.colota.Answer
+import com.Colota.sync.colota.BrowserReading
 import com.Colota.sync.colota.ColotaPairing
 import com.Colota.sync.colota.ColotaRestore
 import com.Colota.sync.colota.ColotaStatus
@@ -47,6 +48,7 @@ class ColotaServerModuleTest {
     private val restorer = mockk<ColotaRestore>()
     private val unpairing = mockk<ColotaUnpairing>()
     private val sync = mockk<ColotaSync>()
+    private val browserReading = mockk<BrowserReading>()
     private val unlock = mockk<DeviceUnlock>(relaxed = true)
     private val name = ColotaServerModule.deviceName(Build.MODEL)
     private val module = ColotaServerModule(
@@ -56,6 +58,7 @@ class ColotaServerModuleTest {
         { restorer },
         { unpairing },
         { sync },
+        { browserReading },
         unlock,
         CoroutineScope(Dispatchers.Unconfined)
     )
@@ -262,7 +265,8 @@ class ColotaServerModuleTest {
 
     @Test
     fun `the sync status reaches the screen with each held result's days, and nothing without an account`() {
-        every { sync.status() } returns ColotaStatus(1_800_000_000L, ColotaStatus.REFUSED, 409, mapOf("over_quota" to 2))
+        every { sync.status() } returns
+            ColotaStatus(1_800_000_000L, ColotaStatus.REFUSED, 409, mapOf("over_quota" to 2), true, 1_790_000_000L)
         val stopped = mockk<Promise>(relaxed = true)
         module.getStatus(stopped)
         verify {
@@ -271,10 +275,12 @@ class ColotaServerModuleTest {
                 putString("failure", "refused")
                 putInt("httpStatus", 409)
                 putMap("held", JavaOnlyMap().apply { putInt("over_quota", 2) })
+                putBoolean("registered", true)
+                putDouble("wrappedAt", 1_790_000_000.0)
             })
         }
 
-        every { sync.status() } returns ColotaStatus(null, null, null, emptyMap())
+        every { sync.status() } returns ColotaStatus(null, null, null, emptyMap(), false, null)
         val fresh = mockk<Promise>(relaxed = true)
         module.getStatus(fresh)
         verify {
@@ -283,6 +289,8 @@ class ColotaServerModuleTest {
                 putNull("failure")
                 putNull("httpStatus")
                 putMap("held", JavaOnlyMap())
+                putBoolean("registered", false)
+                putNull("wrappedAt")
             })
         }
 
@@ -290,5 +298,38 @@ class ColotaServerModuleTest {
         val unpaired = mockk<Promise>(relaxed = true)
         module.getStatus(unpaired)
         verify { unpaired.resolve(null) }
+    }
+
+    @Test
+    fun `reading in the browser turns on only after the owner confirmed, since it needs the recovery words`() {
+        coEvery { browserReading.turnOn("hunter2 hunter2") } returns Answer.Ok(1_800_000_000L)
+        coEvery { unlock.unlock("Confirm") } returns false
+        val cancelled = mockk<Promise>(relaxed = true)
+        module.turnOnBrowserReading("hunter2 hunter2", "Confirm", cancelled)
+        verify { cancelled.reject("E_CANCELLED", any<String>()) }
+        coVerify(exactly = 0) { browserReading.turnOn(any()) }
+
+        coEvery { unlock.unlock("Confirm") } returns true
+        val turnedOn = mockk<Promise>(relaxed = true)
+        module.turnOnBrowserReading("hunter2 hunter2", "Confirm", turnedOn)
+        verify { turnedOn.resolve(1_800_000_000.0) }
+    }
+
+    @Test
+    fun `a wrong password, a phone without words and a failure each reject in a way the screen tells apart`() {
+        coEvery { browserReading.turnOn("wrong") } returns Answer.Refused(403)
+        val wrong = mockk<Promise>(relaxed = true)
+        module.turnOnBrowserReading("wrong", "Confirm", wrong)
+        verify { wrong.reject("E_REFUSED", "403") }
+
+        coEvery { browserReading.turnOn("any") } returns null
+        val noWords = mockk<Promise>(relaxed = true)
+        module.turnOnBrowserReading("any", "Confirm", noWords)
+        verify { noWords.reject("E_NO_WORDS", any<String>()) }
+
+        coEvery { browserReading.turnOn("fails") } throws IllegalStateException("Not paired")
+        val failed = mockk<Promise>(relaxed = true)
+        module.turnOnBrowserReading("fails", "Confirm", failed)
+        verify { failed.reject("E_ACCOUNT", "Not paired", any<Throwable>()) }
     }
 }

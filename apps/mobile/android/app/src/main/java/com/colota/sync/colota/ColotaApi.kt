@@ -43,7 +43,8 @@ sealed class Answer<out T> {
 
 class Paired(val id: String, val token: String)
 
-class DeviceInfo(val id: String, val name: String, val account: String?)
+/** [email] is the user's, which salts the password. */
+class DeviceInfo(val id: String, val name: String, val email: String, val account: String?)
 
 enum class UploadResult(val wire: String) {
     STORED("stored"),
@@ -109,7 +110,7 @@ class ColotaApi(
 
     suspend fun device(): Answer<DeviceInfo> = call("/v1/device", null, 200) { json ->
         val account = if (json.isNull("account")) null else json.getString("account")
-        DeviceInfo(json.getString("id"), json.getString("name"), account)
+        DeviceInfo(json.getString("id"), json.getString("name"), json.getString("email"), account)
     }
 
     /** Removes this phone's device, so its token stops working. */
@@ -132,6 +133,12 @@ class ColotaApi(
 
     suspend fun allowReading(request: ByteArray): Answer<Unit> =
         call("/v1/account/read", JSONObject().put("request", base64(request)), 204) { }
+
+    /** Stores the recovery seed wrapped with the password; [loginKey] proves the password. */
+    suspend fun storeWrappedKey(loginKey: ByteArray, wrappedKey: ByteArray): Answer<Unit> {
+        val body = JSONObject().put("password", base64(loginKey)).put("wrappedKey", base64(wrappedKey))
+        return call("/v1/account/wrapped-key", body, 204, method = "PUT") { }
+    }
 
     suspend fun account(): Answer<AccountInfo> = call("/v1/account", null, 200) { json ->
         AccountInfo(

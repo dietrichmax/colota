@@ -81,6 +81,18 @@ class ColotaSync(
         return ColotaState.card(db)!! to bytes
     }
 
+    /** The card of this phone's account once the server took it, null before. */
+    fun registeredCard(): Card? = ColotaState.card(dbHelper.readableDatabase, registered = true)
+
+    /**
+     * Keeps that the browser reads [account] with the password since [nowSeconds]; writes nothing once the phone
+     * unpaired or holds another account.
+     */
+    fun markWrapped(account: String, nowSeconds: Long) = PASS.withLock {
+        dbHelper.requireNotRestoring()
+        ColotaState.markWrapped(dbHelper.writableDatabase, account, nowSeconds)
+    }
+
     /** The server took the card signed as [cardBytes], by registering it or with a phone switch, so syncing starts. */
     fun registered(cardBytes: ByteArray) = PASS.withLock {
         dbHelper.requireNotRestoring()

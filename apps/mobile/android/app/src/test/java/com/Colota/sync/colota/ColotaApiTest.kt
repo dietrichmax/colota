@@ -104,12 +104,14 @@ class ColotaApiTest {
         reply = Reply(200)
         assertEquals(Answer.Ok(Unit), api.switchPhone(card, listOf(byteArrayOf(6), byteArrayOf(7))))
         reply = Reply(204)
+        assertEquals(Answer.Ok(Unit), api.storeWrappedKey(byteArrayOf(8), byteArrayOf(9)))
+        reply = Reply(204)
         assertEquals(Answer.Ok(Unit), api.unpair())
 
         assertEquals(
             listOf(
                 "POST /v1/account", "POST /v1/deletions", "POST /v1/account/read", "POST /v1/account/switch",
-                "DELETE /v1/device"
+                "PUT /v1/account/wrapped-key", "DELETE /v1/device"
             ),
             requests.map { "${it.method} ${it.path}" }
         )
@@ -118,7 +120,9 @@ class ColotaApiTest {
         assertEquals(b64(byteArrayOf(4)), requests[1].body!!.getString("request"))
         assertEquals(b64(byteArrayOf(5)), requests[2].body!!.getString("request"))
         assertEquals(listOf(b64(byteArrayOf(6)), b64(byteArrayOf(7))), requests[3].body!!.getJSONArray("adoptions").toList())
-        assertNull(requests[4].body)
+        assertEquals(b64(byteArrayOf(8)), requests[4].body!!.getString("password"))
+        assertEquals(b64(byteArrayOf(9)), requests[4].body!!.getString("wrappedKey"))
+        assertNull(requests[5].body)
     }
 
     @Test
@@ -174,12 +178,17 @@ class ColotaApiTest {
     @Test
     fun `the device's answer names the account, which a new phone's read request needs and its words don't hold`() =
         runBlocking {
+            reply = Reply(200, """{"id":"dev","name":"Pixel","email":"anna@example.com","account":"YWNj"}""")
+            val device = (api.device() as Answer.Ok).value
+            assertEquals("YWNj", device.account)
+            assertEquals("anna@example.com", device.email)
+            reply = Reply(200, """{"id":"dev","name":"Pixel","email":"anna@example.com","account":null}""")
+            assertNull((api.device() as Answer.Ok).value.account)
+            reply = Reply(200, """{"id":"dev","name":"Pixel","email":"anna@example.com"}""")
+            assertNull((api.device() as Answer.Ok).value.account)
+            // Without the email the phone can't salt the password, so the answer isn't taken.
             reply = Reply(200, """{"id":"dev","name":"Pixel","account":"YWNj"}""")
-            assertEquals("YWNj", (api.device() as Answer.Ok).value.account)
-            reply = Reply(200, """{"id":"dev","name":"Pixel","account":null}""")
-            assertNull((api.device() as Answer.Ok).value.account)
-            reply = Reply(200, """{"id":"dev","name":"Pixel"}""")
-            assertNull((api.device() as Answer.Ok).value.account)
+            assertEquals(Answer.Retry(200), api.device())
         }
 
     @Test

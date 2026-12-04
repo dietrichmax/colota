@@ -19,6 +19,10 @@ export type SyncStatus = {
   failure: "refused" | "retry" | "rate_limited" | "other_keys" | null
   httpStatus: number | null
   held: Record<string, number>
+  /** Whether the server took this phone's card; until then it refuses the wrapped key. */
+  registered: boolean
+  /** When this phone last stored the recovery key wrapped with the password (Unix seconds), null if never. */
+  wrappedAt: number | null
 }
 
 class ColotaServerService {
@@ -79,6 +83,16 @@ class ColotaServerService {
   static async getStatus(): Promise<SyncStatus | null> {
     this.ensureModule()
     return ColotaServerModule.getStatus()
+  }
+
+  /**
+   * Asks for the screen lock with `title`, then stores the recovery key wrapped with `password`, so a browser reads the
+   * history with the password, and resolves with the time in Unix seconds. Rejects like `createAccount` for the unlock
+   * and like `pair` for the server's answer: `E_REFUSED` 403 for a wrong password, 409 for one changed meanwhile.
+   */
+  static async turnOnBrowserReading(password: string, title: string): Promise<number> {
+    this.ensureModule()
+    return ColotaServerModule.turnOnBrowserReading(password, title)
   }
 
   /**

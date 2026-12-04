@@ -29,6 +29,7 @@ const mockRestore = jest.fn()
 const mockIsRemoved = jest.fn()
 const mockUnpair = jest.fn()
 const mockGetStatus = jest.fn()
+const mockTurnOnBrowserReading = jest.fn()
 jest.mock("../../services/ColotaServerService", () => ({
   __esModule: true,
   default: {
@@ -42,7 +43,8 @@ jest.mock("../../services/ColotaServerService", () => ({
     restore: (text: string, title: string) => mockRestore(text, title),
     isRemoved: () => mockIsRemoved(),
     unpair: () => mockUnpair(),
-    getStatus: () => mockGetStatus()
+    getStatus: () => mockGetStatus(),
+    turnOnBrowserReading: (password: string, title: string) => mockTurnOnBrowserReading(password, title)
   }
 }))
 
@@ -77,6 +79,7 @@ jest.mock("../../components", () => {
     Container: ({ children }: any) => R.createElement(View, null, children),
     Card: ({ children }: any) => R.createElement(View, null, children),
     FieldMessage: ({ children }: any) => R.createElement(Text, null, children),
+    SectionTitle: ({ children }: any) => R.createElement(Text, null, children),
     TextField: require("../../testing/componentStubs").TextFieldStub,
     Button: (props: any) =>
       R.createElement(
@@ -433,6 +436,86 @@ describe("on a paired phone", () => {
     expect(screen.getByText(en["colotaServer.syncStarted"])).toBeTruthy()
   })
 
+  describe("reading in the browser", () => {
+    const fresh = { uploadedAt: null, failure: null, httpStatus: null, held: {}, registered: true, wrappedAt: null }
+    // 2026-12-04 12:00 UTC, the same date in Darwin, where the tests run.
+    const turnedOn = Date.UTC(2026, 11, 4, 12) / 1000
+    const refused = (status: string) => Object.assign(new Error(status), { code: "E_REFUSED" })
+
+    async function renderOwn() {
+      mockHasAccount.mockResolvedValue(true)
+      mockGetStatus.mockResolvedValue(fresh)
+      const screen = await renderScreen()
+      await waitFor(() => expect(screen.getByTestId("browser-password")).toBeTruthy())
+      return screen
+    }
+
+    it("turns on behind the screen lock with the typed password and then says since when", async () => {
+      const screen = await renderOwn()
+      expect(screen.getByTestId("browser-turn-on-btn").props.accessibilityState?.disabled).toBe(true)
+
+      fireEvent.changeText(screen.getByTestId("browser-password"), "correct horse battery")
+      mockTurnOnBrowserReading.mockResolvedValue(turnedOn)
+      mockGetStatus.mockResolvedValue({ ...fresh, wrappedAt: turnedOn })
+      await act(async () => fireEvent.press(screen.getByTestId("browser-turn-on-btn")))
+
+      expect(mockTurnOnBrowserReading).toHaveBeenCalledWith("correct horse battery", en["colotaServer.unlock"])
+      expect(screen.getByText(/^Set up on .*2026/)).toBeTruthy()
+      expect(screen.queryByTestId("browser-password")).toBeNull()
+    })
+
+    it("asks again for the password once it was changed in the browser", async () => {
+      mockHasAccount.mockResolvedValue(true)
+      mockGetStatus.mockResolvedValue({ ...fresh, wrappedAt: turnedOn })
+      const screen = await renderScreen()
+      await waitFor(() => expect(screen.getByTestId("browser-again-btn")).toBeTruthy())
+
+      fireEvent.press(screen.getByTestId("browser-again-btn"))
+      expect(screen.getByTestId("browser-password")).toBeTruthy()
+    })
+
+    it("says on the field when the password is wrong, was just changed or tried too often, without an alert", async () => {
+      const screen = await renderOwn()
+      fireEvent.changeText(screen.getByTestId("browser-password"), "wrong password")
+
+      mockTurnOnBrowserReading.mockRejectedValueOnce(refused("403"))
+      await act(async () => fireEvent.press(screen.getByTestId("browser-turn-on-btn")))
+      expect(screen.getByText(en["colotaServer.browser.err.wrong"])).toBeTruthy()
+
+      mockTurnOnBrowserReading.mockRejectedValueOnce(refused("409"))
+      await act(async () => fireEvent.press(screen.getByTestId("browser-turn-on-btn")))
+      expect(screen.getByText(en["colotaServer.browser.err.changed"])).toBeTruthy()
+
+      mockTurnOnBrowserReading.mockRejectedValueOnce(Object.assign(new Error(""), { code: "E_RATE_LIMITED" }))
+      await act(async () => fireEvent.press(screen.getByTestId("browser-turn-on-btn")))
+      expect(screen.getByText(en["colotaServer.browser.err.limited"])).toBeTruthy()
+      expect(mockShowAlert).not.toHaveBeenCalled()
+      expect(screen.queryByText(/^Set up on/)).toBeNull()
+    })
+
+    it("stays quiet when the owner cancels the unlock but says why it didn't work otherwise", async () => {
+      const screen = await renderOwn()
+      fireEvent.changeText(screen.getByTestId("browser-password"), "correct horse battery")
+
+      mockTurnOnBrowserReading.mockRejectedValueOnce(Object.assign(new Error(""), { code: "E_CANCELLED" }))
+      await act(async () => fireEvent.press(screen.getByTestId("browser-turn-on-btn")))
+      expect(mockShowAlert).not.toHaveBeenCalled()
+
+      mockTurnOnBrowserReading.mockRejectedValueOnce(Object.assign(new Error("0"), { code: "E_RETRY" }))
+      await act(async () => fireEvent.press(screen.getByTestId("browser-turn-on-btn")))
+      expect(mockShowAlert).toHaveBeenCalledWith(en["common.error"], en["colotaServer.err.offline"], "error")
+    })
+
+    it("offers nothing before the server took the phone's card, since the server would refuse any password", async () => {
+      mockHasAccount.mockResolvedValue(true)
+      mockGetStatus.mockResolvedValue({ ...fresh, registered: false })
+      const screen = await renderScreen()
+      await waitFor(() => expect(screen.getByTestId("sync-btn")).toBeTruthy())
+
+      expect(screen.queryByTestId("browser-password")).toBeNull()
+    })
+  })
+
   describe("unpairing", () => {
     const [showWords, unpair, cancel] = [0, 1, 2]
 
@@ -470,12 +553,25 @@ describe("on a paired phone", () => {
     })
 
     it("shows a phone with an account why sync stopped, and reads it again after each pass", async () => {
-      mockGetStatus.mockResolvedValue({ uploadedAt: null, failure: "refused", httpStatus: 409, held: {} })
+      mockGetStatus.mockResolvedValue({
+        uploadedAt: null,
+        failure: "refused",
+        httpStatus: 409,
+        held: {},
+        wrappedAt: null
+      })
       const screen = await renderOwn()
       const stopped = "Refused by the server (409). Nothing uploaded yet"
       await waitFor(() => expect(screen.getByText(stopped)).toBeTruthy())
 
-      mockGetStatus.mockResolvedValue({ uploadedAt: null, failure: null, httpStatus: null, held: {} })
+      mockGetStatus.mockResolvedValue({
+        uploadedAt: null,
+        failure: null,
+        httpStatus: null,
+        held: {},
+        registered: true,
+        wrappedAt: null
+      })
       await act(async () => DeviceEventEmitter.emit("onColotaSync", {}))
 
       expect(screen.queryByText(stopped)).toBeNull()
@@ -485,7 +581,13 @@ describe("on a paired phone", () => {
     it("tells a removed phone only why it was removed, not a second stop line", async () => {
       mockIsRemoved.mockResolvedValue(true)
       mockHasAccount.mockResolvedValue(true)
-      mockGetStatus.mockResolvedValue({ uploadedAt: null, failure: "refused", httpStatus: 401, held: {} })
+      mockGetStatus.mockResolvedValue({
+        uploadedAt: null,
+        failure: "refused",
+        httpStatus: 401,
+        held: {},
+        wrappedAt: null
+      })
       const screen = await renderScreen()
       await waitFor(() => expect(screen.getByText(en["colotaServer.removed"])).toBeTruthy())
 
