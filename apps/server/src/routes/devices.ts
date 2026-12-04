@@ -56,7 +56,7 @@ export function deviceRoutes(app: FastifyInstance, pool: Pool) {
       if (!(await withLoginLimits(pool, request, user.email, () => checkPassword(pool, user, body.password)))) {
         throw failure(403, "Wrong password")
       }
-      if (!(await removeDevice(pool, user, params.id))) throw failure(404, "Not found")
+      if (!(await removeDevice(pool, user.householdId, user.id, params.id))) throw failure(404, "Not found")
       return reply.code(204).send()
     }
   )
