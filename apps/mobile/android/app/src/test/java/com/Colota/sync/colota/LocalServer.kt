@@ -7,11 +7,15 @@ import java.net.Socket
 import java.net.SocketException
 import kotlin.concurrent.thread
 
-/** A server on a free local port that answers each request's path and body with [handle]'s raw HTTP reply. */
-internal class LocalServer(private val handle: (path: String, body: ByteArray) -> String) : AutoCloseable {
+/** A server on a free local port that answers each request with [handle]'s raw HTTP reply. */
+internal class LocalServer(private val handle: (Request) -> String) : AutoCloseable {
+
+    /** [target] is the path with its query, [headers] are keyed in lower case. */
+    class Request(val method: String, val target: String, val headers: Map<String, String>, val body: ByteArray)
 
     private val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
-    val api = ColotaApi("http://127.0.0.1:${socket.localPort}", "device-token")
+    val url = "http://127.0.0.1:${socket.localPort}"
+    val api = ColotaApi(url, "device-token")
 
     init {
         thread(isDaemon = true) {
@@ -27,16 +31,19 @@ internal class LocalServer(private val handle: (path: String, body: ByteArray) -
         val input = DataInputStream(client.getInputStream().buffered())
         fun line() = generateSequence { input.read().takeIf { it >= 0 } }.takeWhile { it != '\n'.code }
             .map { it.toChar() }.joinToString("").trimEnd('\r')
-        val path = line().split(' ')[1]
+        val (method, target) = line().split(' ')
         val headers = generateSequence { line().takeIf { it.isNotEmpty() } }
             .associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
-        val body = ByteArray(headers.getValue("content-length").toInt()).also { input.readFully(it) }
-        client.getOutputStream().apply { write(handle(path, body).toByteArray()); flush() }
+        val body = ByteArray(headers["content-length"]?.toInt() ?: 0).also { input.readFully(it) }
+        val reply = handle(Request(method, target, headers, body))
+        client.getOutputStream().apply { write(reply.toByteArray()); flush() }
     }
 
     override fun close() = socket.close()
 
     companion object {
+        const val PROBLEM = "Content-Type: application/problem+json\r\n"
+
         fun reply(status: Int, body: String = "", headers: String = "") =
             "HTTP/1.1 $status Status\r\n${headers}Content-Length: ${body.toByteArray().size}\r\n" +
                 "Connection: close\r\n\r\n$body"
