@@ -173,6 +173,12 @@ class ColotaSync(
         }
     }
 
+    /** Keeps the points of [day] from the account's history on this phone, never to be sent. */
+    fun takeHistory(day: Int, points: List<BlockPoint>, nowSeconds: Long) = PASS.withLock {
+        dbHelper.requireNotRestoring()
+        HistoryRows.take(dbHelper.writableDatabase, day, points, nowSeconds)
+    }
+
     /** Lets every held day send and seal again, for a sync the user asked for. */
     fun release() = PASS.withLock {
         dbHelper.requireNotRestoring()

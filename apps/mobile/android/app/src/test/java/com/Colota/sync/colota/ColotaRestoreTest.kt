@@ -357,6 +357,75 @@ class ColotaRestoreTest {
     }
 
     @Test
+    fun `the history lands on the phone column by column, unknowns empty and a point without a valid position left out`() =
+        runBlocking {
+            val unknown = BlockPoint.UNKNOWN
+            val points = listOf(
+                testAccount.point(60, note = "Lunch"),
+                testAccount.point(120).copy(lat = unknown),
+                testAccount.point(121).copy(lon = unknown),
+                testAccount.point(122).copy(lat = 900_000_001),
+                testAccount.point(123).copy(lon = -1_800_000_001),
+                testAccount.point(180).copy(
+                    accuracy = unknown, altitude = unknown, speed = unknown, bearing = unknown, battery = unknown,
+                    batteryStatus = unknown
+                )
+            )
+            val old = testAccount.Phone(1, 10)
+            val (block, copy) = old.block(day, 60, points)
+            serve(listOf(old), StoredDay(day, listOf(block), listOf(copy), null))
+
+            assertEquals(Answer.Ok(Unit), restore.restore(entropy))
+
+            val start = day * 86_400L
+            assertEquals(
+                listOf(
+                    "48.1371234|11.5754321|5|520|12.34|90.5|80|2|${start + 60}|Lunch|Europe/Berlin|1",
+                    "48.1371234|11.5754321|||||||${start + 180}||Europe/Berlin|1"
+                ),
+                rows(
+                    "SELECT CAST(latitude AS TEXT), CAST(longitude AS TEXT), accuracy, altitude, CAST(speed AS TEXT), " +
+                        "CAST(bearing AS TEXT), battery, battery_status, timestamp, note, time_zone, sent " +
+                        "FROM locations ORDER BY timestamp"
+                )
+            )
+            assertEquals(0, count("SELECT COUNT(*) FROM queue"))
+        }
+
+    @Test
+    fun `the history taken over is never sent, only what the phone records after it`() = runBlocking {
+        val old = testAccount.Phone(1, 10)
+        val (block, copy) = old.block(day, 60)
+        serve(listOf(old), StoredDay(day, listOf(block), listOf(copy), null))
+        assertEquals(Answer.Ok(Unit), restore.restore(entropy))
+        record(day * 86_400L + 200)
+
+        sync.seal(day * 86_400L + 43_200)
+
+        assertEquals(1, count("SELECT SUM(count) FROM colota_blocks"))
+        assertEquals(2, count("SELECT COUNT(*) FROM locations"))
+    }
+
+    @Test
+    fun `a point the phone holds at that second and position is not taken again, another position at that second is`() =
+        runBlocking {
+            record(day * 86_400L + 60)
+            val held = testAccount.point(60).copy(lat = 481_000_000, lon = 115_000_000)
+            val old = testAccount.Phone(1, 10)
+            val (block, copy) = old.block(day, 60, listOf(held, testAccount.point(60), testAccount.point(120)))
+            serve(listOf(old), StoredDay(day, listOf(block), listOf(copy), null))
+            coEvery { api.switchPhone(any(), any()) } returns Answer.Retry(0)
+            restore.restore(entropy)
+            coEvery { api.switchPhone(any(), any()) } returns Answer.Ok(Unit)
+
+            assertEquals(Answer.Ok(Unit), restore.restore(entropy))
+
+            val seconds = rows("SELECT timestamp - $day * 86400 FROM locations ORDER BY timestamp")
+            assertEquals(listOf("60", "60", "120"), seconds)
+            assertEquals(2, count("SELECT COUNT(*) FROM colota_history"))
+        }
+
+    @Test
     fun `an account without keys answers 404, so the screen offers to create one instead`() = runBlocking {
         coEvery { api.device() } returns Answer.Ok(DeviceInfo("device-row", "Pixel", null))
 
@@ -410,6 +479,14 @@ class ColotaRestoreTest {
             put("created_at", timestamp * 1000)
         }
         return db.writableDatabase.insertOrThrow(DatabaseHelper.TABLE_LOCATIONS, null, values)
+    }
+
+    private fun rows(sql: String): List<String> = db.readableDatabase.rawQuery(sql, null).use { cursor ->
+        buildList {
+            while (cursor.moveToNext()) {
+                add((0 until cursor.columnCount).joinToString("|") { cursor.getString(it).orEmpty() })
+            }
+        }
     }
 
     private fun count(sql: String) = db.readableDatabase.rawQuery(sql, null).use { it.moveToFirst(); it.getInt(0) }

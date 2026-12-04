@@ -25,8 +25,9 @@ class HistoryCheckTest {
         assertEquals(message, assertThrows(HistoryMismatch::class.java) { block() }.message)
     }
 
+    /** The points the check handed over, one list per block. */
     private fun day(blocks: List<StoredBlock>, copies: List<ByteArray>, adoption: ByteArray? = null) =
-        check.day(StoredDay(day, blocks, copies, adoption), 2, cards)
+        buildList { check.day(StoredDay(day, blocks, copies, adoption), 2, cards) { add(it) } }
 
     private fun otherKey() = Base64.getEncoder().encodeToString(
         Ed25519PrivateKeyParameters(Random(5).nextBytes(32), 0).generatePublicKey().encoded
@@ -63,10 +64,36 @@ class HistoryCheckTest {
     }
 
     @Test
-    fun `a day of the current phone's blocks is read back with their hashes`() {
+    fun `a day of the current phone's blocks passes and hands over its points`() {
         val (block, copy) = current.block(day, 0)
 
-        assertEquals(listOf(block.hash), day(listOf(block), listOf(copy)))
+        assertEquals(listOf(listOf(account.point(0))), day(listOf(block), listOf(copy)))
+    }
+
+    @Test
+    fun `a day's points come block by block, so a day of many blocks never sits in memory whole`() {
+        val morning = listOf(account.point(0), account.point(60, note = "Lunch"))
+        val (first, firstCopy) = current.block(day, 0, morning)
+        val (second, secondCopy) = current.block(day, 3600)
+
+        val blocks = day(listOf(first, second), listOf(firstCopy, secondCopy))
+
+        assertEquals(listOf(morning, listOf(account.point(3600))), blocks)
+    }
+
+    @Test
+    fun `a point outside its day is refused, or a block could place points in any year`() {
+        for (time in listOf(-1, 86_400)) {
+            val (block, copy) = current.block(day, 0, listOf(account.point(time)))
+            refuses("A point lies outside its day") { day(listOf(block), listOf(copy)) }
+        }
+    }
+
+    @Test
+    fun `a block whose points don't read is refused, so a broken block never lands on the phone`() {
+        val key = ColotaObjects.newDayKey()
+        val broken = current.sealed(day, 0, key, plaintext = ByteArray(16))
+        refuses("A block's points don't read") { day(listOf(broken), listOf(current.copy(key, day))) }
     }
 
     @Test
@@ -74,7 +101,7 @@ class HistoryCheckTest {
         val (kept, keptCopy) = earlier.block(day, 0)
         val (replaced, replacedCopy) = earlier.block(day, 3600)
 
-        assertEquals(listOf(kept.hash), day(listOf(kept), listOf(keptCopy), current.adoption(day, kept)))
+        assertEquals(listOf(listOf(account.point(0))), day(listOf(kept), listOf(keptCopy), current.adoption(day, kept)))
         refuses("A block isn't adopted") {
             day(listOf(kept, replaced), listOf(keptCopy, replacedCopy), current.adoption(day, kept))
         }
