@@ -1,0 +1,21 @@
+.day-map-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.day-map-credits {
+  position: absolute;
+  right: var(--space-sm);
+  bottom: var(--space-sm);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  padding: var(--space-xxs) var(--space-xs);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-card) 85%, transparent);
+  font-size: var(--fs-caption);
+}
+
+.day-map-credits a {
+  color: var(--color-text-secondary);
+}

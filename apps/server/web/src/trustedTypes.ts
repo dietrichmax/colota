@@ -22,3 +22,11 @@ const policy = window.trustedTypes?.createPolicy("colota", {
 export function scriptUrl(url: URL): string {
   return policy ? policy.createScriptURL(url.href) : url.href
 }
+
+/** For MapLibre: it starts its workers from a URL of this origin and is never given HTML. */
+export const mapPolicy = {
+  createScriptURL: (url: string) => scriptUrl(new URL(url, location.href)),
+  createHTML: (): never => {
+    throw new Error("The map is given no HTML")
+  }
+}

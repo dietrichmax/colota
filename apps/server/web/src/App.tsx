@@ -67,8 +67,11 @@ export function App() {
   const showInvite = invite !== null && (state.kind === "signedIn" || state.kind === "signedOut")
   const open = (page: Page) => setState((s) => (s.kind === "signedIn" ? { ...s, page } : s))
 
+  const reading = !showInvite && state.kind === "signedIn" && state.page === "history" && recoveryKey
+  const pageWidth = reading ? "wide" : state.kind === "setup" || showInvite ? "" : "narrow"
+
   return (
-    <div className={state.kind === "setup" || showInvite ? "page" : "page narrow"}>
+    <div className={`page ${pageWidth}`}>
       <Header title={state.kind === "setup" ? "Set up Colota Server" : undefined} />
       <main className="content">
         {state.kind === "setup" && <SetupPage needsToken={state.needsToken} version={state.version} onDone={refresh} />}

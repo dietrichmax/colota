@@ -42,6 +42,10 @@ code {
   gap: var(--space-xl);
 }
 
+.page.wide {
+  max-width: calc(1440px + 2 * var(--space-xl));
+}
+
 .page.narrow {
   max-width: calc(460px + 2 * var(--space-xl));
 }

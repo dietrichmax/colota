@@ -1,6 +1,6 @@
 ---
 title: "Colota Server Reference"
-description: "Environment variables, reverse proxies and limits of Colota Server"
+description: "Environment variables, reverse proxies, limits and the map of Colota Server"
 draft: true
 ---
 
@@ -46,5 +46,9 @@ Without `TRUST_PROXY` the server sees the proxy's address on every request, so a
 | Stored per user and day                                             | 8 MiB                         |
 
 A network is one IPv4 address or one IPv6 /64. A refused request gets `429` with `Retry-After`. An upload past `COLOTA_USER_STORAGE_MB` or the daily size gets `over_quota` instead.
+
+## Map
+
+The browser loads the map tiles, fonts and icons straight from `maps.mxd.codes`. Colota Server never learns which areas are viewed. The tile server sees the viewer's IP address, the address of your Colota Server and the areas around the shown day.
 
 See [Using Your Own PostgreSQL](colota-server-postgres.md) for the database.

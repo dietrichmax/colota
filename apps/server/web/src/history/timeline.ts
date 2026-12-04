@@ -1,0 +1,77 @@
+/**
+ * Copyright (C) 2026 Max Dietrich
+ * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
+ */
+
+import { type Point, zoneOf } from "./points.ts"
+import { segmentTrips, type Trip, type TripPoint } from "./trips.ts"
+
+export type TrackPoint = TripPoint & { timestamp: number; point: Point }
+
+export type Stay = {
+  kind: "stay"
+  start: number
+  end: number
+  startZone: string
+  endZone: string
+  latitude: number
+  longitude: number
+}
+export type TripEntry = { kind: "trip"; trip: Trip<TrackPoint> }
+export type Entry = Stay | TripEntry
+
+export type Timeline = { entries: Entry[]; distance: number; moving: number; points: number }
+
+const trackPoint = (point: Point): TrackPoint => ({
+  latitude: point.lat / 1e7,
+  longitude: point.lon / 1e7,
+  timestamp: point.at,
+  point
+})
+
+// A trip's ends belong to the trip, so a stay between two far-apart trips stays where the first one ended.
+function stayOf(from: TrackPoint, to: TrackPoint, between: TrackPoint[]): Stay {
+  const at = between.length ? between : [from]
+  const mean = (pick: (point: TrackPoint) => number) => at.reduce((sum, point) => sum + pick(point), 0) / at.length
+  return {
+    kind: "stay",
+    start: from.timestamp,
+    end: to.timestamp,
+    startZone: zoneOf(from.point),
+    endZone: zoneOf(to.point),
+    latitude: mean((point) => point.latitude),
+    longitude: mean((point) => point.longitude)
+  }
+}
+
+/**
+ * A day's trips by the app's trip rule, and the stays around them: from the first point to the first trip, between
+ * two trips and from the last trip to the last point. Points must be sorted by time.
+ */
+export function timelineOf(points: Point[]): Timeline {
+  const track = points.map(trackPoint)
+  const trips = segmentTrips(track)
+  const entries: Entry[] = []
+  let next = 0
+  let from: TrackPoint | undefined = track[0]
+  for (const trip of trips) {
+    const first = trip.locations[0]
+    if (from !== first) entries.push(stayOf(from!, first, track.slice(next, trip.startIndex)))
+    entries.push({ kind: "trip", trip })
+    next = trip.startIndex + trip.locations.length
+    from = trip.locations.at(-1)
+  }
+  const last = track.at(-1)
+  if (from && last && (from !== last || !trips.length)) entries.push(stayOf(from, last, track.slice(next)))
+  return {
+    entries,
+    distance: trips.reduce((sum, trip) => sum + trip.distance, 0),
+    moving: trips.reduce((sum, trip) => sum + trip.endTime - trip.startTime, 0),
+    points: points.length
+  }
+}
+
+// A copy of TRIP_COLORS in apps/mobile/src/utils/trips.ts.
+const TRIP_COLORS = ["#3B82F6", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899"]
+
+export const tripColor = (trip: Trip) => TRIP_COLORS[(trip.index - 1) % TRIP_COLORS.length]

@@ -31,3 +31,15 @@ export const LockIcon = () => (
     <path d="M8 11V8a4 4 0 0 1 8 0v3" />
   </svg>
 )
+
+export const ChevronLeftIcon = () => (
+  <svg {...stroke} width={20} height={20} strokeWidth={2}>
+    <path d="M15 6l-6 6 6 6" />
+  </svg>
+)
+
+export const ChevronRightIcon = () => (
+  <svg {...stroke} width={20} height={20} strokeWidth={2}>
+    <path d="M9 6l6 6-6 6" />
+  </svg>
+)

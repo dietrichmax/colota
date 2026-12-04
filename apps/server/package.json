@@ -24,6 +24,7 @@
     "@noble/post-quantum": "^0.7.1",
     "fastify": "^5.12.0",
     "ipaddr.js": "^2.5.0",
+    "maplibre-gl": "^6.20.0",
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

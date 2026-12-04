@@ -3,16 +3,18 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { useEffect, useState } from "react"
+import { lazy, Suspense, useEffect, useMemo, useState } from "react"
 import { readDays } from "../api.ts"
 import { Button } from "../components/Button.tsx"
-import { Card } from "../components/Card.tsx"
+import { DaySummary } from "../components/DaySummary.tsx"
+import { ErrorBoundary } from "../components/ErrorBoundary.tsx"
 import { ErrorMessage } from "../components/ErrorMessage.tsx"
-import { PageHeading } from "../components/PageHeading.tsx"
-import { Row, Rows } from "../components/Rows.tsx"
-import { TextField } from "../components/TextField.tsx"
+import { ChevronLeftIcon, ChevronRightIcon } from "../components/icons.tsx"
 import { type LocalDay, pointsOf } from "../history/day.ts"
-import { type Point, UNKNOWN, zoneOf } from "../history/points.ts"
+import { timelineOf } from "../history/timeline.ts"
+import "./DayPage.css"
+
+const DayMap = lazy(() => import("../components/DayMap.tsx").then(({ DayMap }) => ({ default: DayMap })))
 
 const today = () => new Date().toLocaleDateString("en-CA")
 
@@ -22,13 +24,13 @@ function shift(date: string, days: number): string {
   return day.toISOString().slice(0, 10)
 }
 
-const timeOf = (point: Point) =>
-  new Date(point.at * 1000).toLocaleTimeString(undefined, { timeStyle: "short", timeZone: zoneOf(point) })
-
-function placeOf(point: Point): string {
-  const place = `${(point.lat / 1e7).toFixed(5)}, ${(point.lon / 1e7).toFixed(5)}`
-  return point.accuracy === UNKNOWN ? place : `${place} ±${point.accuracy} m`
-}
+const longDate = (date: string) =>
+  new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC"
+  })
 
 type Props = { recoveryKey: Uint8Array; onLock: () => void; onBack: () => void }
 
@@ -37,10 +39,12 @@ export function DayPage({ recoveryKey, onLock, onBack }: Props) {
   const [day, setDay] = useState<LocalDay | null>(null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [selected, setSelected] = useState<number | null>(null)
 
   useEffect(() => {
     const loading = new AbortController()
     setDay(null)
+    setSelected(null)
     setFailed(false)
     pointsOf(recoveryKey, date, (from, to) => readDays(from, to, loading.signal)).then(
       (found) => !loading.signal.aborted && setDay(found),
@@ -49,27 +53,41 @@ export function DayPage({ recoveryKey, onLock, onBack }: Props) {
     return () => loading.abort()
   }, [recoveryKey, date, attempt])
 
-  const points = day?.points ?? []
+  const timeline = useMemo(() => timelineOf(day?.points ?? []), [day])
+
   return (
     <>
-      <PageHeading title="History" />
-      <Card>
-        <TextField
-          label="Day"
-          type="date"
-          value={date}
-          max={today()}
-          onChange={(event) => event.target.value && setDate(event.target.value)}
-        />
-        <div className="actions">
-          <Button variant="outlined" onClick={() => setDate(shift(date, -1))}>
-            Previous day
+      <div className="day-header">
+        <h1>History</h1>
+        <div className="day-picker">
+          <Button variant="outlined" aria-label="Previous day" onClick={() => setDate(shift(date, -1))}>
+            <ChevronLeftIcon />
           </Button>
-          <Button variant="outlined" onClick={() => setDate(shift(date, 1))} disabled={date >= today()}>
-            Next day
+          <input
+            type="date"
+            aria-label="Day"
+            value={date}
+            max={today()}
+            onChange={(event) => event.target.value && setDate(event.target.value)}
+          />
+          <Button
+            variant="outlined"
+            aria-label="Next day"
+            onClick={() => setDate(shift(date, 1))}
+            disabled={date >= today()}
+          >
+            <ChevronRightIcon />
           </Button>
         </div>
-      </Card>
+        <div className="actions">
+          <Button variant="outlined" onClick={onBack}>
+            Back
+          </Button>
+          <Button variant="outlined" onClick={onLock}>
+            Lock
+          </Button>
+        </div>
+      </div>
       {failed && (
         <ErrorMessage>
           Loading this day didn't work.{" "}
@@ -84,24 +102,21 @@ export function DayPage({ recoveryKey, onLock, onBack }: Props) {
           opened, so some points may be missing.
         </ErrorMessage>
       )}
-      {!day && !failed && <p role="status">Loading…</p>}
-      {day && (
-        <Rows label={points.length === 1 ? "1 point" : `${points.length} points`} titled>
-          {points.length === 0 && <Row label="Nothing was recorded on this day" />}
-          {points.map((point, i) => (
-            <Row key={i} label={timeOf(point)}>
-              <span>{placeOf(point)}</span>
-            </Row>
-          ))}
-        </Rows>
-      )}
-      <div className="actions">
-        <Button variant="outlined" onClick={onBack}>
-          Back
-        </Button>
-        <Button variant="outlined" onClick={onLock}>
-          Lock
-        </Button>
+      <div className="day">
+        <ErrorBoundary
+          fallback={
+            <div className="day-map day-map-failed" role="alert">
+              The map couldn't load. Reload the page to try again.
+            </div>
+          }
+        >
+          <Suspense fallback={<div className="day-map" />}>
+            <DayMap timeline={timeline} selected={selected} onSelect={setSelected} />
+          </Suspense>
+        </ErrorBoundary>
+        {!failed && (
+          <DaySummary title={longDate(date)} timeline={day && timeline} selected={selected} onSelect={setSelected} />
+        )}
       </div>
     </>
   )
