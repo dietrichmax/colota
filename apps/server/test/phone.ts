@@ -7,8 +7,9 @@ import { buildApp } from "../src/app.ts"
 import { migrate } from "../src/db/database.ts"
 import { frame, readerId } from "../src/keys.ts"
 import { createDatabase } from "./database.ts"
+import { loginKey } from "./loginKey.ts"
 
-export const anna = { name: "Anna", email: "anna@example.com", password: "correct horse battery" }
+export const anna = { name: "Anna", email: "anna@example.com", password: loginKey("correct horse battery") }
 export const TODAY = Math.floor(Date.now() / 86_400_000)
 
 export const keyPair = () => {

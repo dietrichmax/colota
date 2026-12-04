@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto"
 import { test } from "node:test"
 import type { Pool } from "pg"
 import { inHousehold } from "../src/db/database.ts"
+import { loginKey } from "./loginKey.ts"
 import {
   anna,
   deleteRequest,
@@ -83,7 +84,7 @@ test("the server stores no password, token or code in any column and shows no ro
     ["stored", "stored"]
   )
 
-  const ben = { name: "Ben", email: "ben@example.com", password: "staple battery horse correct" }
+  const ben = { name: "Ben", email: "ben@example.com", password: loginKey("staple battery horse correct") }
   const accepted = await server.app.inject({
     method: "POST",
     url: "/api/invites/accept",
@@ -107,8 +108,8 @@ test("the server stores no password, token or code in any column and shows no ro
   }
   const bensSession = accepted.cookies.find((cookie) => cookie.name === "__Host-session")!.value
   const secrets = new Map<string, Buffer[]>([
-    ["password", [Buffer.from(anna.password)]],
-    ["invited person's password", [Buffer.from(ben.password)]],
+    ["login key", [Buffer.from(anna.password), Buffer.from(anna.password, "base64")]],
+    ["invited person's login key", [Buffer.from(ben.password), Buffer.from(ben.password, "base64")]],
     ["device token", tokenForms(server.token)],
     ["new device token", tokenForms(nextToken)],
     ["invite token", tokenForms(invite.token)],

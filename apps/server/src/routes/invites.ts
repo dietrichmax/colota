@@ -11,7 +11,7 @@ import { failure } from "../errors.ts"
 import { acceptInvite, cancelInvite, createInvite, isOpenInvite, listInvites } from "../invites.ts"
 import { countNetworkAttempt, giveBackNetworkAttempt } from "../limits.ts"
 import { inPasswordQueue } from "../http/loginLimits.ts"
-import { email, idParams, name, password } from "../http/schemas.ts"
+import { email, idParams, loginKey, name } from "../http/schemas.ts"
 
 function requireAdmin(user: User) {
   if (user.role !== "admin") throw failure(403, "Only admins can do this")
@@ -47,7 +47,7 @@ export function inviteRoutes(app: FastifyInstance, pool: Pool) {
           type: "object",
           required: ["token", "name", "email", "password"],
           additionalProperties: false,
-          properties: { token: { type: "string", maxLength: 64 }, name, email, password }
+          properties: { token: { type: "string", maxLength: 64 }, name, email, password: loginKey }
         }
       }
     },

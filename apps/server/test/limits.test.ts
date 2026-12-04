@@ -15,8 +15,9 @@ import {
 } from "../src/limits.ts"
 import { createQueue } from "../src/queue.ts"
 import { createDatabase } from "./database.ts"
+import { loginKey } from "./loginKey.ts"
 
-const anna = { name: "Anna", email: "anna@example.com", password: "correct horse battery" }
+const anna = { name: "Anna", email: "anna@example.com", password: loginKey("correct horse battery") }
 
 async function start(t: TestContext, options?: Parameters<typeof buildApp>[1]) {
   const db = await createDatabase()
@@ -27,7 +28,7 @@ async function start(t: TestContext, options?: Parameters<typeof buildApp>[1]) {
 
   const post = (url: string, payload: object, remoteAddress = "192.0.2.1", headers = {}) =>
     app.inject({ method: "POST", url, payload, remoteAddress, headers })
-  const login = (remoteAddress: string, email = anna.email, password = "wrong password") =>
+  const login = (remoteAddress: string, email = anna.email, password = loginKey("wrong password")) =>
     post("/api/login", { email, password }, remoteAddress)
   /** Sets up Anna's account and returns the cookie that remembers this browser. */
   const setUp = async () => browserCookie(anna.email, browserOf(await post("/api/setup", anna, "192.0.2.200"))!)
@@ -212,7 +213,7 @@ test("a remembered browser can log in while its network and the whole account ar
     )
   const before = await counts()
 
-  assert.equal((await loginWith(cookie, "wrong password")).statusCode, 401)
+  assert.equal((await loginWith(cookie, loginKey("wrong password"))).statusCode, 401)
   assert.equal((await loginWith(cookie)).statusCode, 204)
   assert.equal((await loginWith(cookie, anna.password, "ANNA@example.com", "203.0.113.6")).statusCode, 204)
 
@@ -232,7 +233,9 @@ test("a remembered browser gets 10 attempts from all its networks, and right log
 
   for (let i = 0; i < 3; i++) assert.equal((await loginWith(cookie)).statusCode, 204)
   const results = await Promise.all(
-    Array.from({ length: 12 }, (_, host) => loginWith(cookie, "wrong password", anna.email, `198.51.100.${host}`))
+    Array.from({ length: 12 }, (_, host) =>
+      loginWith(cookie, loginKey("wrong password"), anna.email, `198.51.100.${host}`)
+    )
   )
   const sessions = await superuser.query("select 1 from sessions")
   const blocked = await loginWith(cookie)
@@ -268,7 +271,8 @@ test("only a valid token gets around the other limits, and only for the account 
   )
   for (let i = 0; i < 30; i++) await countNetworkAttempt(pool, "203.0.113.5")
   const token = cookie.split("=")[1]
-  const statusWith = async (value: string, email: string) => (await loginWith(value, "wrong", email)).statusCode
+  const statusWith = async (value: string, email: string) =>
+    (await loginWith(value, loginKey("wrong"), email)).statusCode
   const status = (value: string, email: string) => statusWith(browserCookie(email, value), email)
 
   assert.equal(await status(token, anna.email), 401)
@@ -495,7 +499,7 @@ test("a pairing code counts the network before the password queue and the accoun
   // A blocked network is refused before the queue, so it can't fill it.
   assert.equal(blocked.json().detail, "Too many attempts. Try again later")
   // The refused request used up none of the account's 10 attempts from this network.
-  for (let i = 0; i < 10; i++) assert.equal((await create("203.0.113.5", `guess ${i}`)).statusCode, 403)
+  for (let i = 0; i < 10; i++) assert.equal((await create("203.0.113.5", loginKey(`guess ${i}`))).statusCode, 403)
 })
 
 test("setup uses the same password queue, and refused setups don't use up attempts", async (t) => {
@@ -534,7 +538,8 @@ test("an address that isn't valid is refused, so a port or a closed connection c
   const { post, pool } = await start(t, { TRUST_PROXY: "10.0.0.1" })
   const through = async (forwarded: string) => {
     const headers = { "x-forwarded-for": forwarded }
-    return (await post("/api/login", { email: anna.email, password: "wrong" }, "10.0.0.1", headers)).statusCode
+    return (await post("/api/login", { email: anna.email, password: loginKey("wrong") }, "10.0.0.1", headers))
+      .statusCode
   }
 
   assert.equal(await through("203.0.113.9:40001"), 400)

@@ -16,5 +16,6 @@ export default defineConfig({
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false }
   },
+  worker: { format: "es" },
   server: { proxy: { "/api": "http://localhost:3000" } }
 })

@@ -5,9 +5,10 @@ import { buildApp } from "../src/app.ts"
 import { inScope, migrate } from "../src/db/database.ts"
 import { countAccountAttempt, countRead, countUpload } from "../src/limits.ts"
 import { createDatabase } from "./database.ts"
+import { loginKey } from "./loginKey.ts"
 
-const anna = { name: "Anna", email: "anna@example.com", password: "correct horse battery" }
-const ben = { name: "Ben", email: "ben@example.com", password: "another long password" }
+const anna = { name: "Anna", email: "anna@example.com", password: loginKey("correct horse battery") }
+const ben = { name: "Ben", email: "ben@example.com", password: loginKey("another long password") }
 
 type Response = { cookies: { name: string; value: string }[] }
 const sessionOf = (res: Response) => res.cookies.find((cookie) => cookie.name === "__Host-session")!.value
@@ -221,7 +222,7 @@ test("wrong passwords for a pairing code count like wrong logins", async (t) => 
   const { as, annaSession, app } = await start(t)
 
   for (let i = 0; i < 10; i++) {
-    assert.equal((await as(annaSession, "POST", "/api/pairings", { password: `guess ${i}` })).statusCode, 403)
+    assert.equal((await as(annaSession, "POST", "/api/pairings", { password: loginKey(`guess ${i}`) })).statusCode, 403)
   }
   const blocked = await as(annaSession, "POST", "/api/pairings", { password: anna.password })
   const login = await app.inject({ method: "POST", url: "/api/login", payload: anna })
@@ -273,7 +274,7 @@ test("a removed phone's token stops working at once, and removing asks for the p
   const { as, annaSession, code, pair, device, remove } = await start(t)
   const { id, token } = (await pair((await code()).code)).json()
 
-  assert.equal((await remove(annaSession, id, "wrong password")).statusCode, 403)
+  assert.equal((await remove(annaSession, id, loginKey("wrong password"))).statusCode, 403)
   assert.equal((await device(`Bearer ${token}`)).statusCode, 200)
   assert.equal((await remove(annaSession, id)).statusCode, 204)
 
@@ -303,7 +304,7 @@ test("wrong passwords for removing a phone count like wrong logins", async (t) =
   const { annaSession, code, pair, remove } = await start(t)
   const { id } = (await pair((await code()).code)).json()
 
-  for (let i = 0; i < 10; i++) assert.equal((await remove(annaSession, id, `guess ${i}`)).statusCode, 403)
+  for (let i = 0; i < 10; i++) assert.equal((await remove(annaSession, id, loginKey(`guess ${i}`))).statusCode, 403)
 
   assert.equal((await remove(annaSession, id)).statusCode, 429)
 })

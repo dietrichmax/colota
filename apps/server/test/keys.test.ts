@@ -6,8 +6,9 @@ import { migrate } from "../src/db/database.ts"
 import { frame, readCard, registerAccount } from "../src/keys.ts"
 import { countUpload } from "../src/limits.ts"
 import { createDatabase } from "./database.ts"
+import { loginKey } from "./loginKey.ts"
 
-const anna = { name: "Anna", email: "anna@example.com", password: "correct horse battery" }
+const anna = { name: "Anna", email: "anna@example.com", password: loginKey("correct horse battery") }
 
 const keyPair = () => {
   const { publicKey, privateKey } = generateKeyPairSync("ed25519")

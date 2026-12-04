@@ -5,6 +5,7 @@ import type { PoolClient } from "pg"
 import { readerId } from "../src/keys.ts"
 import { countRead, countUpload } from "../src/limits.ts"
 import { hashOf, keyPair, makeBlock, makeCopy, newPhone, readRequest, SERIES, start, TODAY } from "./phone.ts"
+import { loginKey } from "./loginKey.ts"
 
 type Server = Awaited<ReturnType<typeof start>>
 
@@ -118,7 +119,7 @@ test("a household member's phone learns no account ID, since the account isn't t
     url: "/api/invites",
     cookies: { "__Host-session": server.session }
   })
-  const ben = { name: "Ben", email: "ben@example.com", password: "another long password" }
+  const ben = { name: "Ben", email: "ben@example.com", password: loginKey("another long password") }
   const accepted = await server.app.inject({
     method: "POST",
     url: "/api/invites/accept",
@@ -290,7 +291,7 @@ test("another person in the household reads none of these days", async (t) => {
     url: "/api/invites",
     cookies: { "__Host-session": server.session }
   })
-  const ben = { name: "Ben", email: "ben@example.com", password: "another long password" }
+  const ben = { name: "Ben", email: "ben@example.com", password: loginKey("another long password") }
   const accepted = await server.app.inject({
     method: "POST",
     url: "/api/invites/accept",

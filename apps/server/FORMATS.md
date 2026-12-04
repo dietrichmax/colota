@@ -37,6 +37,15 @@ Each key is 32 bytes of HKDF-SHA256 with the 32 bytes as input key material and 
 | `root`     | `colota/root/v1`     | The Ed25519 seed        |
 | `recovery` | `colota/recovery/v1` | The X-Wing private seed |
 
+## Password
+
+The password never leaves the device it is typed on. The browser turns it into 32 bytes with Argon2id (version 19, 65536 KiB, 3 passes, 4 lanes, no secret and no associated data):
+
+- **Password** - its UTF-8 bytes after Unicode NFC normalization, so the same password typed on two keyboards gives the same key.
+- **Salt** - the SHA-256 of the UTF-8 bytes of `colota/password/v1:` followed by the email address as typed, in lower case. The server takes ASCII addresses only, so this maps A-Z to a-z.
+
+The login key is 32 bytes of HKDF-SHA256 with those 32 bytes as input key material, an empty salt and the info `colota/login/v1`. It goes as base64 wherever a route asks for the password, and the server hashes it like a password. The server refuses anything but base64 of 32 bytes there, so a typed password never gets stored. Because the email is the salt, changing an account's email needs the password again.
+
 ## Card
 
 Label `colota/phone/v1`, signed by `root`, one part:
