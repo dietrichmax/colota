@@ -7,9 +7,11 @@ import {
   createPairing,
   logIn,
   logOut,
+  readDays,
   readMe,
   readSetupStatus,
   removeDevice,
+  ResponseError,
   setUp
 } from "../web/src/api.ts"
 
@@ -207,4 +209,16 @@ test("cancelling a pairing code deletes it, and a failed cancel doesn't stop the
   t.mock.restoreAll()
   answer(t, new Error("offline"))
   await cancelPairing()
+})
+
+test("a refused read of the days keeps its status and a limit's wait, which the day page names", async (t) => {
+  answer(t, new Response(null, { status: 503 }))
+  await assert.rejects(
+    readDays(10, 14),
+    (error) => error instanceof ResponseError && error.status === 503 && error.retryAfterSeconds === null
+  )
+
+  t.mock.restoreAll()
+  answer(t, new Response(null, { status: 429, headers: { "retry-after": "840" } }))
+  await assert.rejects(readDays(10, 14), (error) => error instanceof ResponseError && error.retryAfterSeconds === 840)
 })

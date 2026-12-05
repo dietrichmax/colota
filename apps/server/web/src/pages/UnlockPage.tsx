@@ -35,9 +35,15 @@ function messageFor(result: Exclude<UnlockResult, { kind: "ok" }>): string {
   }
 }
 
-type Props = { email: string; onUnlocked: (recoveryKey: Uint8Array, kept: boolean) => void; onAddPhone: () => void }
+type Props = {
+  email: string
+  /** Whether this tab showed a day before it locked; which one stays unsaid to whoever sits at it now. */
+  returning: boolean
+  onUnlocked: (recoveryKey: Uint8Array, kept: boolean) => void
+  onAddPhone: () => void
+}
 
-export function UnlockPage({ email, onUnlocked, onAddPhone }: Props) {
+export function UnlockPage({ email, returning, onUnlocked, onAddPhone }: Props) {
   // A failed load shows the form, which tells the reason when it is used.
   const { data: account, failed, reload } = useLoad(readAccount)
   const mounted = useRef(true)
@@ -100,10 +106,17 @@ export function UnlockPage({ email, onUnlocked, onAddPhone }: Props) {
 
   return (
     <div className="unlock">
-      <PageHeading
-        title="Unlock your history"
-        subtitle={`Signed in as ${email}. Your password opens your history in this tab until you close or reload it, or don't use it for ${IDLE_MINUTES} minutes.`}
-      />
+      {returning ? (
+        <PageHeading
+          title="Your history is locked"
+          subtitle={`Signed in as ${email}. After unlocking you are back where you were.`}
+        />
+      ) : (
+        <PageHeading
+          title="Unlock your history"
+          subtitle={`Signed in as ${email}. Your password opens your history in this tab until you close or reload it, or don't use it for ${IDLE_MINUTES} minutes.`}
+        />
+      )}
       <Card>
         <PasswordForm email={email} submit="Unlock" busy="Unlocking…" onSubmit={submit} inline>
           <Checkbox

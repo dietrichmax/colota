@@ -1,0 +1,76 @@
+.day-status {
+  position: absolute;
+  inset: 0;
+  width: min(460px, calc(100% - 2 * var(--space-lg)));
+  height: fit-content;
+  margin: auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-20);
+  border-radius: var(--radius-lg);
+}
+
+.day-status-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.day-status-icon {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+}
+
+.day-status-icon.primary {
+  background: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+}
+
+.day-status-icon.quiet {
+  background: var(--color-well);
+  color: var(--color-text-secondary);
+}
+
+.day-status-icon.error {
+  background: color-mix(in srgb, var(--color-error) 14%, transparent);
+  color: var(--color-error);
+}
+
+.day-status-text {
+  color: var(--color-text-secondary);
+}
+
+.day-status-toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-link);
+  font: inherit;
+  font-size: var(--fs-body);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.day-status-details {
+  display: block;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-sm);
+  background: var(--color-well);
+  overflow-wrap: anywhere;
+}
+
+.day-status-loading {
+  position: absolute;
+  left: var(--space-lg);
+  bottom: var(--space-lg);
+  padding: var(--space-xs) var(--space-md);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-caption);
+}

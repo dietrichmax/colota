@@ -10,6 +10,7 @@ import { describe, distance, duration, endOf, startOf } from "./entryText.ts"
 import "./DaySummary.css"
 
 type Props = {
+  id: string
   title: string
   timeline: Timeline | null
   selected: number | null
@@ -24,10 +25,10 @@ function recorded({ entries }: Timeline): string | null {
 const withSmallUnits = (value: string) =>
   value.split(/(\p{L}+)/u).map((part, i) => (i % 2 ? <small key={i}>{part}</small> : part))
 
-export function DaySummary({ title, timeline, selected, onSelect }: Props) {
+export function DaySummary({ id, title, timeline, selected, onSelect }: Props) {
   const subtitle = timeline && recorded(timeline)
   return (
-    <aside className="day-summary" aria-label="Day summary">
+    <aside className="day-summary" id={id} aria-label="Day summary">
       <Card>
         <div>
           <h2>{title}</h2>
@@ -36,17 +37,22 @@ export function DaySummary({ title, timeline, selected, onSelect }: Props) {
         {timeline ? (
           <DayEntries timeline={timeline} selected={selected} onSelect={onSelect} />
         ) : (
-          <p className="day-quiet" role="status">
-            Loading…
-          </p>
+          <div className="day-skeleton" aria-hidden="true">
+            {Array.from({ length: 6 }, (_, i) => (
+              <span key={i} />
+            ))}
+          </div>
         )}
       </Card>
     </aside>
   )
 }
 
-function DayEntries({ timeline, selected, onSelect }: Omit<Props, "title" | "timeline"> & { timeline: Timeline }) {
-  if (!timeline.entries.length) return <p className="day-quiet">Nothing was recorded on this day.</p>
+function DayEntries({
+  timeline,
+  selected,
+  onSelect
+}: Omit<Props, "id" | "title" | "timeline"> & { timeline: Timeline }) {
   const stats = [
     { value: distance(timeline.distance), label: "distance" },
     { value: duration(timeline.moving), label: "on trips" },

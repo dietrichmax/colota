@@ -12,7 +12,7 @@ import "./SelectedEntry.css"
 export function SelectedEntry({ entry }: { entry: Entry }) {
   const { time, title, sub } = describe(entry)
   return (
-    <div className="selected-entry">
+    <div className="selected-entry floating" id="selected-entry" tabIndex={-1}>
       <EntryMark entry={entry} />
       <div>
         <p className="selected-entry-title">{title}</p>

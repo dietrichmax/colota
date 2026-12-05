@@ -87,3 +87,12 @@ export function timelineOf(points: Point[]): Timeline {
 const TRIP_COLORS = ["#3B82F6", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899"]
 
 export const tripColor = (trip: Trip) => TRIP_COLORS[(trip.index - 1) % TRIP_COLORS.length]
+
+/** When an entry starts, in Unix seconds; no two entries of a day share it. */
+export const startTime = (entry: Entry) => (entry.kind === "stay" ? entry.start : entry.trip.startTime)
+
+/** The entry that starts at `at`, or null, so a selection survives points added before it. */
+export function indexAt(entries: Entry[], at: number | null): number | null {
+  const index = entries.findIndex((entry) => startTime(entry) === at)
+  return index < 0 ? null : index
+}

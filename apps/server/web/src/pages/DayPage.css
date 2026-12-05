@@ -16,12 +16,17 @@
   gap: var(--space-lg);
 }
 
-.day-map {
-  box-sizing: border-box;
+.day-stage {
   position: relative;
   flex: 999 1 560px;
   min-width: 0;
   height: var(--day-height);
+}
+
+.day-map {
+  box-sizing: border-box;
+  position: relative;
+  height: 100%;
   border-radius: var(--radius-lg);
   overflow: hidden;
   background: var(--color-well);
@@ -36,7 +41,23 @@
 }
 
 @media (max-width: 700px) {
-  .day-map {
-    height: 420px;
+  .day {
+    --day-height: max(420px, calc(100dvh - 320px));
+  }
+
+  .day[data-view="map"] .day-summary {
+    display: none;
+  }
+
+  /* Hidden but laid out, so the map keeps its size and can still fit a day or an entry picked in the list. */
+  .day[data-view="trips"] {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .day[data-view="trips"] .day-stage {
+    position: absolute;
+    inset: 0 0 auto;
+    visibility: hidden;
   }
 }

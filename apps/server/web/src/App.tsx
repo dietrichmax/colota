@@ -7,12 +7,13 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { logOut, type Me, readMe, readSetupStatus } from "./api.ts"
 import { Button } from "./components/Button.tsx"
 import { Card } from "./components/Card.tsx"
+import { today } from "./components/dates.ts"
 import { ErrorMessage } from "./components/ErrorMessage.tsx"
 import { Header } from "./components/Header.tsx"
 import { NavRail, type Page } from "./components/NavRail.tsx"
 import { takeInviteToken } from "./inviteLink.ts"
 import { AcceptInvitePage } from "./pages/AcceptInvitePage.tsx"
-import { DayPage } from "./pages/DayPage.tsx"
+import { DayPage, type DayPlace } from "./pages/DayPage.tsx"
 import { forget } from "./history/keepUnlocked.ts"
 import { LoginPage } from "./pages/LoginPage.tsx"
 import { SettingsPage } from "./pages/SettingsPage.tsx"
@@ -41,6 +42,8 @@ export function App() {
   const [invite, setInvite] = useState<string | null>(null)
   const [recoveryKey, setRecoveryKey] = useState<Uint8Array | null>(null)
   const [kept, setKept] = useState(false)
+  // Outside the unlocked state, so unlocking again returns to the same day and entry.
+  const [place, setPlace] = useState<DayPlace | null>(null)
   const [signOutFailed, setSignOutFailed] = useState(false)
   const signingOut = useRef(false)
   const lock = useCallback(() => {
@@ -56,6 +59,7 @@ export function App() {
       return key
     })
     setKept(kept)
+    setPlace((place) => place ?? { date: today(), selected: null })
   }, [])
   useIdleLock(recoveryKey !== null && !kept, lock)
   useKeptCheck(recoveryKey !== null && kept, lock)
@@ -96,6 +100,7 @@ export function App() {
       .then(
         () => {
           lock()
+          setPlace(null)
           setState({ kind: "signedOut" })
         },
         () => setSignOutFailed(true)
@@ -120,9 +125,16 @@ export function App() {
             {page === "users" && <UsersPage />}
             {page === "settings" && <SettingsPage me={me} />}
             {page === "history" && !recoveryKey && (
-              <UnlockPage email={me.email} onUnlocked={unlocked} onAddPhone={() => open("settings")} />
+              <UnlockPage
+                email={me.email}
+                returning={place !== null}
+                onUnlocked={unlocked}
+                onAddPhone={() => open("settings")}
+              />
             )}
-            {page === "history" && recoveryKey && <DayPage recoveryKey={recoveryKey} />}
+            {page === "history" && recoveryKey && place && (
+              <DayPage recoveryKey={recoveryKey} place={place} onPlace={setPlace} onAddPhone={() => open("settings")} />
+            )}
           </main>
         </div>
       </div>
@@ -141,6 +153,7 @@ export function App() {
             onDone={() => {
               // Accepting signs this browser in to the new account, so the old one's history must close.
               stopKeeping().then(lock)
+              setPlace(null)
               setInvite(null)
               refresh()
             }}

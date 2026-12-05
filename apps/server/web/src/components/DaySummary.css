@@ -66,10 +66,6 @@
   color: var(--color-text-secondary);
 }
 
-.day-quiet {
-  color: var(--color-text-secondary);
-}
-
 .day-entries {
   margin: 0;
   padding: 0;
@@ -130,4 +126,25 @@
   font-size: var(--fs-caption);
   font-weight: 400;
   color: var(--color-text-secondary);
+}
+
+.day-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+  padding-top: var(--space-sm);
+}
+
+.day-skeleton span {
+  height: 12px;
+  border-radius: var(--radius-pill);
+  background: var(--color-well);
+}
+
+.day-skeleton span:nth-child(odd) {
+  width: 70%;
+}
+
+.day-skeleton span:nth-child(even) {
+  width: 45%;
 }

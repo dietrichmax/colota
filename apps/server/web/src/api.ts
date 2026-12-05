@@ -5,6 +5,18 @@
 
 export type Me = { name: string; email: string; role: "admin" | "user"; version: string }
 
+/** A refused request, with its status and, for a limit, how long to wait, for the message. */
+export class ResponseError extends Error {
+  readonly status: number
+  readonly retryAfterSeconds: number | null
+
+  constructor(url: string, res: Response) {
+    super(`${url} answered ${res.status}`)
+    this.status = res.status
+    this.retryAfterSeconds = res.status === 429 ? limited(res).retryAfterSeconds : null
+  }
+}
+
 export type LoginResult =
   { kind: "ok" } | { kind: "wrong" } | { kind: "limited"; retryAfterSeconds: number } | { kind: "failed" }
 
@@ -150,7 +162,7 @@ export type Account = {
 export async function readAccount(): Promise<Account | null> {
   const res = await fetch("/api/account")
   if (res.status === 404) return null
-  if (!res.ok) throw new Error(`/api/account answered ${res.status}`)
+  if (!res.ok) throw new ResponseError("/api/account", res)
   return res.json()
 }
 
@@ -217,7 +229,7 @@ export async function readDays(from: number, to: number, signal?: AbortSignal): 
   const days: StoredDay[] = []
   for (let next: number | null = from; next !== null;) {
     const res = await fetch(`/api/days?from=${next}&to=${to}&blocks=true`, { signal })
-    if (!res.ok) throw new Error(`/api/days answered ${res.status}`)
+    if (!res.ok) throw new ResponseError("/api/days", res)
     const page: { days: StoredDay[]; next: number | null } = await res.json()
     days.push(...page.days)
     next = page.next

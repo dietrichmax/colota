@@ -53,6 +53,12 @@ code {
   max-width: calc(460px + 2 * var(--space-xl));
 }
 
+/* A surface over the map tiles. */
+.floating {
+  background: var(--color-surface-raised);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--color-overlay) 40%, transparent);
+}
+
 .content[hidden] {
   display: none;
 }
