@@ -12,7 +12,7 @@ import { RefreshIcon } from "../components/icons.tsx"
 import { PageHeading } from "../components/PageHeading.tsx"
 import { Steps } from "../components/Steps.tsx"
 import { onlyThisComputer } from "../pairingLink.ts"
-import { type CheckResult, PHONE_BODY_BYTES, setupChecks } from "../setupChecks.ts"
+import { type CheckResult, checkNote, PHONE_BODY_BYTES, setupChecks } from "../setupChecks.ts"
 import "./SetupCheckStep.css"
 
 type Props = { steps: string[]; onDone: () => void }
@@ -52,14 +52,13 @@ export function SetupCheckStep({ steps, onDone }: Props) {
   }, [run])
 
   const passed = checks?.filter((check) => check.ok === true).length ?? 0
-  const failedChecks = checks?.filter((check) => check.ok === false) ?? []
   const allPassed = checks !== null && passed === checks.length
   const summary = !checks
     ? "Checking how phones and browsers reach this server."
     : allPassed
       ? `All ${checks.length} checks passed.`
       : `${passed} of ${checks.length} checks passed.`
-  const note = failedChecks.length > 1 ? "Phones may not sync until these are fixed" : failedChecks[0]?.consequence
+  const note = checks && !running && !failed ? checkNote(checks) : undefined
 
   return (
     <div className="content">
@@ -76,10 +75,19 @@ export function SetupCheckStep({ steps, onDone }: Props) {
               <RefreshIcon />
               {running ? "Checking…" : "Check again"}
             </Button>
-            <Button variant="outlined" onClick={onDone} disabled={running}>
+            <Button
+              variant="outlined"
+              onClick={onDone}
+              disabled={running}
+              aria-describedby={note ? "setup-note" : undefined}
+            >
               Continue anyway
             </Button>
-            {note && <p className="check-note">{note}</p>}
+            {note && (
+              <p id="setup-note" className="setup-note">
+                {note}
+              </p>
+            )}
           </>
         )}
       </div>
