@@ -1,0 +1,85 @@
+<resources>
+    <string name="app_name" translatable="false">Colota</string>
+    <string name="shortcut_start_short">開始</string>
+    <string name="shortcut_start_long">トラッキングを開始</string>
+    <string name="shortcut_stop_short">停止</string>
+    <string name="shortcut_stop_long">トラッキングを停止</string>
+
+    <string name="channel_tracking">位置情報のトラッキング</string>
+    <string name="channel_tracking_description">有効なトラッキングの状態と同期キューを表示します</string>
+    <string name="channel_stopped">トラッキングの停止</string>
+    <string name="channel_stopped_description">意図せずトラッキングが停止したときに通知します</string>
+    <string name="channel_auto_export">自動エクスポート</string>
+    <string name="channel_auto_export_description">自動データエクスポートの通知</string>
+    <string name="channel_backup">バックアップと復元</string>
+    <string name="channel_backup_description">バックアップまたは復元の実行中に表示されます</string>
+    <string name="channel_battery_recovery">バッテリーによる再開</string>
+    <string name="channel_battery_recovery_description">バッテリー残量不足で停止した後にトラッキングを再開します</string>
+
+    <string name="status_location_off">位置情報サービスがオフです</string>
+    <string name="status_paused">一時停止中</string>
+    <string name="status_searching">GPS を検索中</string>
+    <string name="status_tracking">トラッキング中</string>
+    <string name="status_not_recording">記録していません</string>
+    <string name="status_stationary">静止中</string>
+    <string name="status_pause_wifi">ゾーンの Wi-Fi · 離れると再開します</string>
+    <string name="status_pause_motionless">動きなし · 動くと再開します</string>
+    <string name="status_pause_zone">ゾーン内 · 離れると再開します</string>
+    <string name="status_offline">オフラインモード</string>
+    <string name="status_all_sent">すべて送信済み</string>
+    <plurals name="status_queued">
+        <item quantity="one">%d件キュー待ち</item>
+        <item quantity="other">%d件キュー待ち</item>
+    </plurals>
+    <string name="status_last_sync">最終同期 %s</string>
+    <string name="sync_just_now">たった今</string>
+    <plurals name="sync_minutes_ago">
+        <item quantity="one">%d分前</item>
+        <item quantity="other">%d分前</item>
+    </plurals>
+    <plurals name="sync_hours_ago">
+        <item quantity="one">%d時間前</item>
+        <item quantity="other">%d時間前</item>
+    </plurals>
+    <plurals name="sync_days_ago">
+        <item quantity="one">%d日前</item>
+        <item quantity="other">%d日前</item>
+    </plurals>
+
+    <string name="stopped_title">トラッキングを停止しました</string>
+    <string name="stop_reason_battery" formatted="false">バッテリーが5%を下回りました · 充電すると再開します</string>
+    <string name="stop_reason_location_off">位置情報サービスがオフです · タップするとすぐに再開します。オンにしてから10分以内なら自動でも再開します</string>
+    <string name="stop_reason_permission">位置情報の権限がありません</string>
+    <string name="stop_reason_provider">位置情報プロバイダーのエラー</string>
+    <string name="stop_reason_killed">トラッキングサービスが終了されました - タップして再開</string>
+    <string name="stop_reason_shortcut">ショートカットで停止しました</string>
+    <string name="stop_reason_automation">オートメーションの intent で停止しました</string>
+    <string name="stop_reason_other">停止しました</string>
+
+    <string name="toast_tracking_started">Colota のトラッキングを開始しました</string>
+    <string name="toast_tracking_stopped">Colota のトラッキングを停止しました</string>
+
+    <string name="auto_export_title">自動エクスポート</string>
+    <string name="auto_export_running">位置情報をエクスポート中...</string>
+    <string name="auto_export_nothing_new">エクスポートする新しい位置情報はありません。</string>
+    <string name="auto_export_complete">自動エクスポート完了</string>
+    <plurals name="auto_export_done">
+        <item quantity="one">%1$d件の位置情報を%2$sにエクスポートしました</item>
+        <item quantity="other">%1$d件の位置情報を%2$sにエクスポートしました</item>
+    </plurals>
+    <string name="auto_export_failed">自動エクスポート失敗</string>
+    <string name="auto_export_permission_lost">フォルダの権限が失われました。エクスポート先フォルダを選び直してください。</string>
+    <string name="auto_export_invalid_config">エクスポート設定が無効です：%s</string>
+    <string name="auto_export_directory_failed">エクスポート先フォルダにアクセスできませんでした：%s</string>
+    <string name="auto_export_read_failed">位置情報を読み取れませんでした。再試行します。</string>
+    <string name="auto_export_save_failed">エクスポートファイルを保存できませんでした。再試行します。</string>
+    <string name="auto_export_gave_up">複数回試行しましたが、エクスポートに失敗しました。設定を確認してください。</string>
+
+    <string name="backup_title">Colota バックアップ</string>
+    <string name="backup_working">処理中...</string>
+    <string name="backup_encrypting">バックアップを暗号化中...</string>
+    <string name="backup_restoring">バックアップを復元中...</string>
+
+    <string name="battery_recovery_title">トラッキングを再開しています</string>
+    <string name="battery_recovery_text">充電器が接続されました - 位置情報のトラッキングを再開しています</string>
+</resources>
