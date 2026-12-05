@@ -63,3 +63,19 @@ test("an old database and a clock more than five minutes off fail, a small diffe
   assert.deepEqual(failedTitles({ clockOffsetMs: 299_000 }), [])
   assert.deepEqual(failedTitles({ clockOffsetMs: 301_000 }), ["Server clock"])
 })
+
+test("every failed check says what it breaks, since the setup shows that sentence beside Continue anyway", () => {
+  const failures = [
+    { origin: "http://colota.example.com" },
+    { server: { ...healthy.server, proxy: "none" } },
+    { server: { ...healthy.server, proxy: "untrusted", proxyAddress: "192.168.1.20" } },
+    { upload: "tooLarge" },
+    { upload: "cutOff" },
+    { server: { ...healthy.server, database: "15.8" } },
+    { clockOffsetMs: 301_000 }
+  ] as const
+  for (const failure of failures) {
+    const [check] = setupChecks({ ...healthy, ...failure }).filter((check) => check.ok === false)
+    assert.ok(check.consequence, check.title)
+  }
+})

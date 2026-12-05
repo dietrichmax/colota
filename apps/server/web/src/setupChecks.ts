@@ -10,19 +10,31 @@ export const PHONE_BODY_BYTES = 4 * 1024 * 1024
 const OLDEST_POSTGRES = 16
 const CLOCK_TOLERANCE_MS = 5 * 60_000
 
-/** `ok` is missing when the check couldn't tell, so it counts neither way. */
-export type CheckResult = { title: string; detail: string; ok?: boolean; fix?: { text: string; code: string } }
+/** `ok` is missing when the check couldn't tell, so it counts neither way. `consequence` says what a failure breaks. */
+export type CheckResult = {
+  title: string
+  detail: string
+  ok?: boolean
+  consequence?: string
+  fix?: { text: string; code: string }
+}
 
 type Input = { origin: string; local: boolean; server: ServerChecks; clockOffsetMs: number; upload: UploadCheck }
 
 const SHARED_LIMIT = "so everyone who signs in through it shares one limit for wrong passwords."
+const LOCKED_OUT = "Wrong passwords from anyone lock out everyone behind your proxy"
 const nginx = (code: string) => ({ text: "If you use nginx, add this line to your site config and check again:", code })
 
 function secureConnection({ origin, local }: Input): CheckResult {
   const title = "Secure connection"
   if (local) return { title, detail: `${origin} only works on this computer. Phones need its HTTPS address.`, ok: true }
   if (origin.startsWith("https:")) return { title, detail: `${origin} uses HTTPS`, ok: true }
-  return { title, detail: "Phones need an HTTPS address.", ok: false }
+  return {
+    title,
+    detail: "Phones need an HTTPS address.",
+    ok: false,
+    consequence: "Phones can't connect until the server has an HTTPS address"
+  }
 }
 
 function reverseProxy({ local, server }: Input): CheckResult {
@@ -35,6 +47,7 @@ function reverseProxy({ local, server }: Input): CheckResult {
       title,
       detail: `Colota Server doesn't trust your reverse proxy yet, ${SHARED_LIMIT}`,
       ok: false,
+      consequence: LOCKED_OUT,
       fix: {
         text: docker
           ? "Your reverse proxy seems to run in Docker, where its address can change. Set this environment variable and restart Colota Server:"
@@ -48,6 +61,7 @@ function reverseProxy({ local, server }: Input): CheckResult {
     title,
     detail: `Your reverse proxy doesn't tell Colota Server who connects, ${SHARED_LIMIT}`,
     ok: false,
+    consequence: LOCKED_OUT,
     fix: nginx("proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;")
   }
 }
@@ -56,16 +70,18 @@ function uploadLimit({ upload }: Input): CheckResult {
   const title = "Upload limit"
   const why = "Phones send up to 4 MB at a time, for example when they catch up after days offline."
   const fix = nginx("client_max_body_size 5m;")
+  const consequence = "Phones can't catch up until you raise the limit"
   switch (upload) {
     case "ok":
       return { title, detail: "Phones can send 4 MB at a time", ok: true }
     case "tooLarge":
-      return { title, detail: `Your reverse proxy refuses uploads of 4 MB. ${why}`, ok: false, fix }
+      return { title, detail: `Your reverse proxy refuses uploads of 4 MB. ${why}`, ok: false, consequence, fix }
     case "cutOff":
       return {
         title,
         detail: `An upload of 4 MB was cut off, often by a reverse proxy's limit. ${why}`,
         ok: false,
+        consequence,
         fix
       }
     case "limited":
@@ -81,7 +97,8 @@ function database({ server }: Input): CheckResult {
   return {
     title: "Database",
     detail: `${detail}. Colota Server needs PostgreSQL ${OLDEST_POSTGRES} or newer.`,
-    ok: false
+    ok: false,
+    consequence: `Colota Server isn't tested on PostgreSQL ${server.database}`
   }
 }
 
@@ -91,8 +108,9 @@ function serverClock({ clockOffsetMs }: Input): CheckResult {
   const minutes = Math.round(Math.abs(clockOffsetMs) / 60_000)
   return {
     title,
-    detail: `${minutes} minutes off from this computer's. Let the server set its time automatically. An hour or more off, it refuses phones that read or delete history.`,
-    ok: false
+    detail: `${minutes} minutes off from this computer's. Let the server set its time automatically.`,
+    ok: false,
+    consequence: "Phones can't read or delete history once the clock is an hour off"
   }
 }
 

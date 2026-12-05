@@ -25,6 +25,13 @@ export const WarningIcon = () => (
   </svg>
 )
 
+export const RefreshIcon = () => (
+  <svg {...stroke} width={16} height={16} strokeWidth={2.5}>
+    <path d="M4 12a8 8 0 1 0 2.34-5.66L4 9" />
+    <path d="M4 4v5h5" />
+  </svg>
+)
+
 export const LockIcon = () => (
   <svg {...stroke} width={20} height={20} strokeWidth={2}>
     <rect x="5" y="11" width="14" height="10" rx="2" />

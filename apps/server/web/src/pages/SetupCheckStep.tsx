@@ -8,10 +8,12 @@ import { checkUpload, readChecks } from "../api.ts"
 import { Button } from "../components/Button.tsx"
 import { CheckResults } from "../components/CheckResults.tsx"
 import { ErrorMessage } from "../components/ErrorMessage.tsx"
+import { RefreshIcon } from "../components/icons.tsx"
 import { PageHeading } from "../components/PageHeading.tsx"
 import { Steps } from "../components/Steps.tsx"
 import { onlyThisComputer } from "../pairingLink.ts"
 import { type CheckResult, PHONE_BODY_BYTES, setupChecks } from "../setupChecks.ts"
+import "./SetupCheckStep.css"
 
 type Props = { steps: string[]; onDone: () => void }
 
@@ -50,15 +52,14 @@ export function SetupCheckStep({ steps, onDone }: Props) {
   }, [run])
 
   const passed = checks?.filter((check) => check.ok === true).length ?? 0
-  const failedChecks = checks?.filter((check) => check.ok === false).length ?? 0
+  const failedChecks = checks?.filter((check) => check.ok === false) ?? []
   const allPassed = checks !== null && passed === checks.length
   const summary = !checks
     ? "Checking how phones and browsers reach this server."
     : allPassed
       ? `All ${checks.length} checks passed.`
-      : failedChecks
-        ? `${passed} of ${checks.length} checks passed. Phones may not sync until the rest is fixed.`
-        : `${passed} of ${checks.length} checks passed.`
+      : `${passed} of ${checks.length} checks passed.`
+  const note = failedChecks.length > 1 ? "Phones may not sync until these are fixed" : failedChecks[0]?.consequence
 
   return (
     <div className="content">
@@ -72,11 +73,13 @@ export function SetupCheckStep({ steps, onDone }: Props) {
         ) : (
           <>
             <Button onClick={run} disabled={running}>
+              <RefreshIcon />
               {running ? "Checking…" : "Check again"}
             </Button>
             <Button variant="outlined" onClick={onDone} disabled={running}>
               Continue anyway
             </Button>
+            {note && <p className="check-note">{note}</p>}
           </>
         )}
       </div>
