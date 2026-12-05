@@ -123,13 +123,15 @@ Single points are deleted by replacing the day's block. A day from before a phon
 
 The browser gets the wrapped key back only with the password, because whoever holds it can guess the password offline.
 
+A password reset deletes the wrapped key and leaves every device paired, so the phone keeps uploading. The browser can't read again until the phone wraps the key with the new password, and a wrap with the old password gets 403. When `GET /v1/account` answers `"wrappedKey": false`, the recording phone asks the user for the password and stores the wrapped key again.
+
 ### Reading
 
 The recording phone reads with the copies for its card's `kem`. A phone that sent a read request signed by the root key reads with the recovery copies until the request's `until`, at most an hour; the grant wins over the recording phone's own copies, so a phone can get its day keys back after a crash. Any other device gets 403. An account without keys answers 404.
 
 `POST /v1/account/read {"request": "…"}` answers 204, 400 for a request that is not valid, 403 for a device that may not ask and 404 without keys. A newly paired phone and the recording phone may ask.
 
-`GET /v1/account` answers `{"account", "generation", "cards", "firstDay", "lastDay"}`. `cards` is the base64 cards, oldest generation first. `firstDay` and `lastDay` are the first and last day with blocks, null without any.
+`GET /v1/account` answers `{"account", "generation", "cards", "firstDay", "lastDay", "wrappedKey"}`. `cards` is the base64 cards, oldest generation first. `firstDay` and `lastDay` are the first and last day with blocks, null without any. `wrappedKey` is false until the recording phone stores a wrapped key and again after a password reset.
 
 `GET /v1/days?from=&to=` answers `{"days": […], "next": …}`, 400 when `from` is after `to`. Each day holds `day`, its `inventory` (`hash`, `generation`, `series`, `first`, `last`, `key`, and `block` with `blocks=true`), the reader's `keyCopies` and the day's `adoption` (null without one). Days without data are left out. A page holds whole days; a page with blocks carries about 2 MiB of them, and a bigger day comes alone. `next` is the first day not sent, null at the end. Always ask again with `from=<next>` and the same `to`. Each page is read from one snapshot.
 

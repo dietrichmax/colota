@@ -116,9 +116,21 @@ test("the server stores no password, token or code in any column and shows no ro
     payload: { token: (await asAnna("/api/invites")).json().token, ...ben }
   })
   assert.equal(accepted.statusCode, 204)
+  const users = await server.app.inject({ url: "/api/users", cookies: { "__Host-session": server.session } })
+  const bensId = users.json().find((user: { email: string }) => user.email === ben.email).id
+  const usedReset = (await asAnna(`/api/users/${bensId}/password-reset`, { password: anna.password })).json()
+  const bensNewPassword = loginKey("horse staple correct battery")
+  const reset = await server.app.inject({
+    method: "POST",
+    url: "/api/password-reset",
+    headers: { "user-agent": userAgent },
+    payload: { token: usedReset.token, password: bensNewPassword }
+  })
+  assert.equal(reset.statusCode, 204)
   // Open links and codes, so their tables hold data too.
   const invite = (await asAnna("/api/invites")).json()
   const pairing = (await asAnna("/api/pairings", { password: anna.password })).json()
+  const openReset = (await asAnna(`/api/users/${bensId}/password-reset`, { password: anna.password })).json()
 
   const { stored, unset } = await everythingStored(server.superuser)
   assert.deepEqual(unset, [], "every column holds a value, so the search covers all of them")
@@ -131,17 +143,22 @@ test("the server stores no password, token or code in any column and shows no ro
     const bytes = Buffer.from(token, "base64url")
     return [Buffer.from(token), bytes, Buffer.from(bytes.toString("hex"))]
   }
-  const bensSession = accepted.cookies.find((cookie) => cookie.name === "__Host-session")!.value
+  const bensSession = reset.cookies.find((cookie) => cookie.name === "__Host-session")!.value
+  const bensBrowser = reset.cookies.find((cookie) => cookie.name.startsWith("__Host-browser-"))!.value
   const secrets = new Map<string, Buffer[]>([
     ["login key", [Buffer.from(anna.password), Buffer.from(anna.password, "base64")]],
     ["invited person's login key", [Buffer.from(ben.password), Buffer.from(ben.password, "base64")]],
     ["device token", tokenForms(server.token)],
     ["new device token", tokenForms(nextToken)],
+    ["invited person's new login key", [Buffer.from(bensNewPassword), Buffer.from(bensNewPassword, "base64")]],
     ["invite token", tokenForms(invite.token)],
+    ["used reset token", tokenForms(usedReset.token)],
+    ["open reset token", tokenForms(openReset.token)],
     ["pairing code", tokenForms(pairing.code)],
     ["session cookie", tokenForms(server.session)],
     ["browser cookie", tokenForms(server.browser)],
-    ["invited person's session cookie", tokenForms(bensSession)],
+    ["invited person's session cookie after the reset", tokenForms(bensSession)],
+    ["invited person's browser cookie after the reset", tokenForms(bensBrowser)],
     ["User-Agent", [Buffer.from(userAgent), Buffer.from("Gecko")]]
   ])
   for (const [name, forms] of secrets) {

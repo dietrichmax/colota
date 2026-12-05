@@ -11,15 +11,16 @@ import { today } from "./components/dates.ts"
 import { ErrorMessage } from "./components/ErrorMessage.tsx"
 import { Header } from "./components/Header.tsx"
 import { NavRail, type Page } from "./components/NavRail.tsx"
-import { takeInviteToken } from "./inviteLink.ts"
 import { AcceptInvitePage } from "./pages/AcceptInvitePage.tsx"
 import { DayPage, type DayPlace } from "./pages/DayPage.tsx"
 import { forget } from "./history/keepUnlocked.ts"
 import { LoginPage } from "./pages/LoginPage.tsx"
+import { ResetPasswordPage } from "./pages/ResetPasswordPage.tsx"
 import { SettingsPage } from "./pages/SettingsPage.tsx"
 import { SetupPage } from "./pages/SetupPage.tsx"
 import { UnlockPage } from "./pages/UnlockPage.tsx"
 import { UsersPage } from "./pages/UsersPage.tsx"
+import { takeToken, type TokenLink } from "./tokenLink.ts"
 import { useIdleLock } from "./useIdleLock.ts"
 import { useSessionCheck } from "./useSessionCheck.ts"
 
@@ -39,7 +40,7 @@ async function readState(): Promise<State> {
 
 export function App() {
   const [state, setState] = useState<State>({ kind: "loading" })
-  const [invite, setInvite] = useState<string | null>(null)
+  const [link, setLink] = useState<TokenLink | null>(null)
   const [recoveryKey, setRecoveryKey] = useState<Uint8Array | null>(null)
   const [kept, setKept] = useState(false)
   // Outside the unlocked state, so unlocking again returns to the same day and entry.
@@ -76,15 +77,15 @@ export function App() {
 
   useEffect(() => {
     const take = () => {
-      const token = takeInviteToken(location, history)
-      if (token) setInvite(token)
+      const taken = takeToken(location, history)
+      if (taken) setLink(taken)
     }
     take()
     addEventListener("hashchange", take)
     return () => removeEventListener("hashchange", take)
   }, [])
 
-  const showInvite = invite !== null && (state.kind === "signedIn" || state.kind === "signedOut")
+  const showLink = link !== null && (state.kind === "signedIn" || state.kind === "signedOut")
   const open = (page: Page) => {
     setSignOutFailed(false)
     setState((s) => (s.kind === "signedIn" ? { ...s, page } : s))
@@ -113,7 +114,15 @@ export function App() {
       .finally(() => (signingOut.current = false))
   }
 
-  if (!showInvite && state.kind === "signedIn") {
+  // Both links sign this browser in to the link's account, so the old one's history must close.
+  function linkDone() {
+    stopKeeping().then(lock)
+    setPlace(null)
+    setLink(null)
+    refresh()
+  }
+
+  if (!showLink && state.kind === "signedIn") {
     const { me, page } = state
     return (
       <div className="shell">
@@ -127,7 +136,7 @@ export function App() {
         <div className={`page ${page === "users" ? "narrow" : page === "history" && recoveryKey ? "wide" : ""}`}>
           <main className="content">
             {signOutFailed && <ErrorMessage>Signing out didn't work. Try again.</ErrorMessage>}
-            {page === "users" && <UsersPage />}
+            {page === "users" && <UsersPage email={me.email} />}
             {page === "settings" && <SettingsPage me={me} onLockHere={() => stopKeeping().then(lock)} />}
             {page === "history" && !recoveryKey && (
               <UnlockPage
@@ -154,25 +163,28 @@ export function App() {
   }
 
   return (
-    <div className={`page ${state.kind === "setup" || showInvite ? "" : "narrow"}`}>
+    <div className={`page ${state.kind === "setup" || showLink ? "" : "narrow"}`}>
       <Header title={state.kind === "setup" ? "Set up Colota Server" : undefined} />
       <main className="content">
         {state.kind === "setup" && <SetupPage needsToken={state.needsToken} version={state.version} onDone={refresh} />}
-        {showInvite && invite && (
+        {showLink && link.kind === "invite" && (
           <AcceptInvitePage
-            token={invite}
+            token={link.token}
             signedInAs={state.kind === "signedIn" ? state.me.email : undefined}
-            onDone={() => {
-              // Accepting signs this browser in to the new account, so the old one's history must close.
-              stopKeeping().then(lock)
-              setPlace(null)
-              setInvite(null)
-              refresh()
-            }}
-            onCancel={() => setInvite(null)}
+            onDone={linkDone}
+            onCancel={() => setLink(null)}
           />
         )}
-        {!showInvite && state.kind === "signedOut" && <LoginPage onSignedIn={refresh} />}
+        {showLink && link.kind === "reset" && (
+          <ResetPasswordPage
+            key={link.token}
+            token={link.token}
+            signedInAs={state.kind === "signedIn" ? state.me.email : undefined}
+            onDone={linkDone}
+            onCancel={() => setLink(null)}
+          />
+        )}
+        {!showLink && state.kind === "signedOut" && <LoginPage onSignedIn={refresh} />}
         {state.kind === "unreachable" && (
           <Card role="alert">
             <p>Colota Server can't be reached.</p>

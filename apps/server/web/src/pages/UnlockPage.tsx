@@ -8,7 +8,7 @@ import { readAccount } from "../api.ts"
 import { Button } from "../components/Button.tsx"
 import { Card } from "../components/Card.tsx"
 import { Checkbox } from "../components/Checkbox.tsx"
-import { CheckIcon } from "../components/icons.tsx"
+import { Facts } from "../components/Facts.tsx"
 import { PageHeading } from "../components/PageHeading.tsx"
 import { PasswordForm } from "../components/PasswordForm.tsx"
 import { keepUnlocked, reopen } from "../history/keepUnlocked.ts"
@@ -17,7 +17,6 @@ import { passwordKeys } from "../password/index.ts"
 import { passwordMessage } from "../passwordMessage.ts"
 import { IDLE_MINUTES } from "../useIdleLock.ts"
 import { useLoad } from "../useLoad.ts"
-import "./UnlockPage.css"
 
 const SERVER_CAN_READ = "https://colota.app/docs/integrations/colota-server-reference/#what-the-server-can-read"
 
@@ -81,7 +80,7 @@ export function UnlockPage({ email, returning, onUnlocked, onAddPhone }: Props) 
 
   if (account === null) {
     return (
-      <div className="unlock-alone">
+      <div className="alone">
         <PageHeading
           title="Connect your phone"
           subtitle="Your history comes from Colota on your phone. Pairing it creates the keys that encrypt your history."
@@ -95,7 +94,7 @@ export function UnlockPage({ email, returning, onUnlocked, onAddPhone }: Props) 
 
   if (account && !account.unlockable) {
     return (
-      <div className="unlock-alone">
+      <div className="alone">
         <PageHeading title="Unlock your history" subtitle={NOT_SET_UP} />
         <div className="actions">
           <Button onClick={reload}>Check again</Button>
@@ -105,7 +104,7 @@ export function UnlockPage({ email, returning, onUnlocked, onAddPhone }: Props) 
   }
 
   return (
-    <div className="unlock">
+    <div className="split">
       {returning ? (
         <PageHeading
           title="Your history is locked"
@@ -127,21 +126,15 @@ export function UnlockPage({ email, returning, onUnlocked, onAddPhone }: Props) 
           />
         </PasswordForm>
       </Card>
-      <ul className="unlock-facts" role="list">
-        <li>
-          <CheckIcon />
-          <span>Your phone keeps recording while your history is locked.</span>
-        </li>
-        <li>
-          <CheckIcon />
-          <span>
-            Your history is stored encrypted on the server.{" "}
-            <a href={SERVER_CAN_READ} target="_blank" rel="noreferrer">
-              What the server can read
-            </a>
-          </span>
-        </li>
-      </ul>
+      <Facts>
+        {"Your phone keeps recording while your history is locked."}
+        <>
+          Your history is stored encrypted on the server.{" "}
+          <a href={SERVER_CAN_READ} target="_blank" rel="noreferrer">
+            What the server can read
+          </a>
+        </>
+      </Facts>
     </div>
   )
 }

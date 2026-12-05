@@ -5,15 +5,19 @@ import {
   cancelInvite,
   cancelPairing,
   createPairing,
+  createPasswordReset,
+  listUsers,
   logIn,
   logOut,
   readAccount,
   readDays,
   readKeptKey,
   readMe,
+  readResetEmail,
   readSetupStatus,
   removeDevice,
   RequestError,
+  resetPassword,
   setUp,
   SignedOut,
   signOutSession
@@ -313,4 +317,61 @@ test("a session ended elsewhere reads as signed out, so the open history locks; 
 test("a session ended while an empty day reads the account signs out too", async (t) => {
   answer(t, new Response(null, { status: 401 }))
   await assert.rejects(readAccount(), SignedOut)
+})
+
+test("a reset link sends the login key as the password, and a used link reads apart from a limit or a fault", async (t) => {
+  const calls = answer(t, Response.json({ email: "ben@example.com" }))
+  assert.deepEqual(await readResetEmail("reset-token"), { kind: "ok", email: "ben@example.com" })
+  assert.equal(calls[0].url, "/api/password-reset/email")
+  assert.deepEqual(JSON.parse(String(calls[0].init?.body)), { token: "reset-token" })
+
+  t.mock.restoreAll()
+  const sent = answer(t, new Response(null, { status: 204 }))
+  assert.deepEqual(await resetPassword("reset-token", "key"), { kind: "ok" })
+  assert.equal(sent[0].url, "/api/password-reset")
+  assert.deepEqual(JSON.parse(String(sent[0].init?.body)), { token: "reset-token", password: "key" })
+
+  const answers: [Response | Error, object][] = [
+    [new Response(null, { status: 404 }), { kind: "gone" }],
+    [
+      new Response(null, { status: 429, headers: { "retry-after": "300" } }),
+      { kind: "limited", retryAfterSeconds: 300 }
+    ],
+    [new Response(null, { status: 500 }), { kind: "failed" }],
+    [new TypeError("Failed to fetch"), { kind: "failed" }]
+  ]
+  for (const [response, result] of answers) {
+    t.mock.restoreAll()
+    answer(t, response)
+    assert.deepEqual(await resetPassword("reset-token", "key"), result)
+    t.mock.restoreAll()
+    answer(t, response instanceof Response ? response.clone() : response)
+    assert.deepEqual(await readResetEmail("reset-token"), result)
+  }
+
+  t.mock.restoreAll()
+  answer(t, new Response("<html>bad gateway</html>", { status: 200 }))
+  assert.deepEqual(await readResetEmail("reset-token"), { kind: "failed" })
+})
+
+test("an admin creates a reset link for one account with their own login key, and a wrong password reads as one", async (t) => {
+  const calls = answer(
+    t,
+    Response.json({ token: "reset-token", expiresAt: "2026-12-05T13:00:00.000Z" }, { status: 201 })
+  )
+  assert.deepEqual(await createPasswordReset("a/b", "key"), { kind: "ok", token: "reset-token" })
+  assert.equal(calls[0].url, "/api/users/a%2Fb/password-reset")
+  assert.deepEqual(JSON.parse(String(calls[0].init?.body)), { password: "key" })
+
+  t.mock.restoreAll()
+  answer(t, new Response(null, { status: 403 }))
+  assert.deepEqual(await createPasswordReset("a", "key"), { kind: "wrong" })
+
+  t.mock.restoreAll()
+  answer(t, new Response("<html>bad gateway</html>", { status: 200 }))
+  assert.deepEqual(await createPasswordReset("a", "key"), { kind: "failed" })
+
+  t.mock.restoreAll()
+  answer(t, new Response(null, { status: 403 }))
+  await assert.rejects(listUsers())
 })

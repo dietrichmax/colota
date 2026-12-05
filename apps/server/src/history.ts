@@ -103,18 +103,28 @@ export function allowReading(pool: Pool, device: Device, bytes: Buffer): Promise
   })
 }
 
+/** `wrappedKey` says whether the browser can unlock: a password reset deletes it until the phone wraps it again. */
 export function readAccount(
   pool: Pool,
   asker: Asker
-): Promise<{ account: string; generation: number; cards: string[]; firstDay: number | null; lastDay: number | null }> {
+): Promise<{
+  account: string
+  generation: number
+  cards: string[]
+  firstDay: number | null
+  lastDay: number | null
+  wrappedKey: boolean
+}> {
   return inHouseholdSnapshot(pool, asker.householdId, async (client) => {
     const { accountId, generation } = await readerOf(client, asker)
     const { rows } = await client.query<{ card: Buffer }>(
       "select card from cards where user_id = $1 order by generation",
       [asker.userId]
     )
-    const { rows: span } = await client.query<{ first: number | null; last: number | null }>(
-      "select min(day) as first, max(day) as last from blocks where user_id = $1",
+    const { rows: span } = await client.query<{ first: number | null; last: number | null; wrapped: boolean }>(
+      `select min(day) as first, max(day) as last,
+         (select wrapped_key is not null from account_keys where user_id = $1) as wrapped
+       from blocks where user_id = $1`,
       [asker.userId]
     )
     return {
@@ -122,7 +132,8 @@ export function readAccount(
       generation,
       cards: rows.map((row) => row.card.toString("base64")),
       firstDay: span[0].first,
-      lastDay: span[0].last
+      lastDay: span[0].last,
+      wrappedKey: span[0].wrapped
     }
   })
 }

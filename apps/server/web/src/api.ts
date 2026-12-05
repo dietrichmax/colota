@@ -369,3 +369,47 @@ export async function removeDevice(id: string, loginKey: string): Promise<{ kind
   // 404: removed meanwhile, from another tab or by a phone switch.
   return res?.ok || res?.status === 404 ? { kind: "ok" } : refusalOf(res)
 }
+
+export type User = { id: string; name: string; email: string; role: "admin" | "user" }
+
+export async function listUsers(): Promise<User[]> {
+  const res = await fetch("/api/users")
+  if (!res.ok) throw new Error(`/api/users answered ${res.status}`)
+  return res.json()
+}
+
+/** A link that sets a new password for the user. Takes the admin's login key, never the password itself. */
+export async function createPasswordReset(
+  id: string,
+  loginKey: string
+): Promise<{ kind: "ok"; token: string } | PasswordRefusal> {
+  const res = await sendJson(`/api/users/${encodeURIComponent(id)}/password-reset`, { password: loginKey })
+  if (!res?.ok) return refusalOf(res)
+  try {
+    return { kind: "ok", token: (await res.json()).token }
+  } catch {
+    return { kind: "failed" }
+  }
+}
+
+export type ResetRefusal = { kind: "gone" } | { kind: "limited"; retryAfterSeconds: number } | { kind: "failed" }
+
+const resetRefusalOf = (res: Response | null): ResetRefusal =>
+  res?.status === 404 ? { kind: "gone" } : res?.status === 429 ? limited(res) : { kind: "failed" }
+
+/** The email the reset link is for, which the login key needs. */
+export async function readResetEmail(token: string): Promise<{ kind: "ok"; email: string } | ResetRefusal> {
+  const res = await sendJson("/api/password-reset/email", { token })
+  if (!res?.ok) return resetRefusalOf(res)
+  try {
+    return { kind: "ok", email: (await res.json()).email }
+  } catch {
+    return { kind: "failed" }
+  }
+}
+
+/** Sets the new password and signs this browser in. Takes the login key, never the password itself. */
+export async function resetPassword(token: string, loginKey: string): Promise<{ kind: "ok" } | ResetRefusal> {
+  const res = await sendJson("/api/password-reset", { token, password: loginKey })
+  return res?.ok ? { kind: "ok" } : resetRefusalOf(res)
+}

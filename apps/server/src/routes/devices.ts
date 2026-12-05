@@ -28,10 +28,11 @@ export function deviceRoutes(app: FastifyInstance, pool: Pool) {
     async (request, reply) => {
       const { user, body } = request
       // A device survives a password change, so a session alone must not add one.
-      if (!(await withLoginLimits(pool, request, user.email, () => checkPassword(pool, user, body.password)))) {
-        throw failure(403, "Wrong password")
-      }
-      return reply.code(201).send(await createPairing(pool, user))
+      const checked = await withLoginLimits(pool, request, user.email, () => checkPassword(pool, user, body.password))
+      if (!checked) throw failure(403, "Wrong password")
+      const pairing = await createPairing(pool, user, checked)
+      if (!pairing) throw failure(409, "The password changed meanwhile")
+      return reply.code(201).send(pairing)
     }
   )
 

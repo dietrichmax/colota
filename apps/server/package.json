@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "node --env-file-if-exists=.env --watch src/server.ts",
     "dev:web": "vite --config web/vite.config.ts",
-    "build": "vite build --config web/vite.config.ts && esbuild src/server.ts --bundle --platform=node --target=node26 --define:import.meta.dirname=__dirname --outfile=dist/server.cjs",
+    "build": "vite build --config web/vite.config.ts && esbuild src/server.ts src/admin.ts --bundle --platform=node --target=node26 --define:import.meta.dirname=__dirname --outdir=dist --out-extension:.js=.cjs",
     "start": "node dist/server.cjs",
     "tokens": "node web/scripts/tokens.ts",
     "typecheck": "tsc && tsc -p web",

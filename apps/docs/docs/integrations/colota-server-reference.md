@@ -15,8 +15,9 @@ Every setting is an environment variable of the server's container. [Colota Serv
 | `TRUST_PROXY` | - | Reverse proxies whose `X-Forwarded-For` the server believes, separated by commas: addresses, ranges such as `172.18.0.0/16`, `loopback`, `linklocal` or `uniquelocal` |
 | `COLOTA_SETUP_TOKEN` | - | Token the setup form asks for. At most 256 characters |
 | `COLOTA_USER_STORAGE_MB` | - | Storage per user in whole MiB, encrypted history and its keys together. No limit when unset |
+| `COLOTA_URL` | - | The address you open the server at, such as `https://colota.example.com`, without a path. HTTP only for `localhost`, `127.0.0.1` or `[::1]`. The reset command prints its link with it |
 
-The server refuses to start when `TRUST_PROXY`, `COLOTA_SETUP_TOKEN` or `COLOTA_USER_STORAGE_MB` is malformed.
+The server refuses to start when `TRUST_PROXY`, `COLOTA_SETUP_TOKEN`, `COLOTA_USER_STORAGE_MB` or `COLOTA_URL` is malformed.
 
 ## Behind a Reverse Proxy
 
@@ -34,24 +35,43 @@ Without `TRUST_PROXY` the server sees the proxy's address on every request, so a
 
 ## Limits
 
-| Limit                                                               | Value                         |
-| ------------------------------------------------------------------- | ----------------------------- |
-| Logins, setup, invites and pairing per network                      | 30 attempts in 15 minutes     |
-| Logins per account and network                                      | 10 attempts in 15 minutes     |
-| Logins per account                                                  | 100 attempts in 15 minutes    |
-| Logins from a browser that logged in to the account before          | 10 attempts in 15 minutes     |
-| Password checks                                                     | 2 at once, 20 waiting         |
-| Uploads per phone, including registration, phone switch and deletes | 180 in 15 minutes, 4 MiB each |
-| History reads per phone                                             | 300 in 15 minutes             |
-| Reads and sign-outs of a signed-in browser, per user                | 300 in 15 minutes             |
-| Stored per user and day                                             | 8 MiB                         |
-| Upload checks of the setup per admin                                | 10 in 15 minutes, 4 MiB each  |
+| Limit                                                                 | Value                         |
+| --------------------------------------------------------------------- | ----------------------------- |
+| Logins, setup, invites, reset links and pairing per network           | 30 attempts in 15 minutes     |
+| Logins per account and network                                        | 10 attempts in 15 minutes     |
+| Logins per account                                                    | 100 attempts in 15 minutes    |
+| Logins from a browser that logged in to the account before            | 10 attempts in 15 minutes     |
+| Password checks                                                       | 2 at once, 20 waiting         |
+| Uploads per phone, including registration, phone switch and deletes   | 180 in 15 minutes, 4 MiB each |
+| History reads per phone                                               | 300 in 15 minutes             |
+| History reads, the user list and browser sign-outs per signed-in user | 300 in 15 minutes             |
+| Stored per user and day                                               | 8 MiB                         |
+| Upload checks of the setup per admin                                  | 10 in 15 minutes, 4 MiB each  |
 
 A network is one IPv4 address or one IPv6 /64. A refused request gets `429` with `Retry-After`. An upload past `COLOTA_USER_STORAGE_MB` or the daily size gets `over_quota` instead.
 
 ## Errors
 
 When a request fails on the server, its log line starts with an error ID such as `Error 0a1b2c3d:`. Show details on the History page shows the same ID, so an ID from a bug report leads to the matching log line.
+
+## Resetting a Password
+
+Colota Server sends no email, so a password is reset with a link that works once and for 1 hour. A newer link for the same account replaces the older one.
+
+- An admin opens Users, picks Reset password on the account and enters their own password. The link is shown once. Admins can reset each other's passwords too.
+- If the only admin forgot their password, run the reset command with the account's email. `colota` is the server's service in your Compose file:
+
+```sh
+docker compose run --rm colota admin.cjs reset-password anna@example.com
+```
+
+With `COLOTA_URL` set, the command prints the whole link. Without it, it prints the part from `/#reset=` on, and you put your server's address in front.
+
+Opening the link asks for a new password. Setting it signs out every browser of that account, ends a pairing code that is still open and signs the browser that set it in. Paired phones stay paired and keep recording. The history stays, but the browser can't open it until Colota on the phone has the new password.
+
+After a reset, check Devices in Settings and remove any phone you don't know.
+
+Whoever has the link can take over the account in the browser, so send it only to its owner. An admin can't read someone else's history with it: the history opens with the password the phone wraps it with.
 
 ## What the Server Can Read
 
