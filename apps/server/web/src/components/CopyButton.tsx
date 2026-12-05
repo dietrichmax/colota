@@ -7,7 +7,7 @@ import { useState } from "react"
 import { Button } from "./Button.tsx"
 import { ErrorMessage } from "./ErrorMessage.tsx"
 
-type Props = { text: string; variant?: "outlined"; label?: string }
+type Props = { text: string; variant?: "plain"; label?: string }
 
 export function CopyButton({ text, variant, label = "Copy link" }: Props) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle")

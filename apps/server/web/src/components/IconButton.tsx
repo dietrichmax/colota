@@ -10,5 +10,5 @@ import "./IconButton.css"
 type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className" | "aria-label"> & { label: string }
 
 export function IconButton({ label, type = "button", ...props }: Props) {
-  return <button type={type} className="button outlined icon-button" aria-label={label} {...props} />
+  return <button type={type} className="button plain icon-button" aria-label={label} {...props} />
 }

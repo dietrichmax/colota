@@ -40,7 +40,7 @@ export function BrowserList({ onLockHere }: Props) {
     return (
       <ErrorMessage>
         Loading your browsers didn't work.{" "}
-        <Button variant="outlined" onClick={reload}>
+        <Button variant="plain" onClick={reload}>
           Try again
         </Button>
       </ErrorMessage>
@@ -67,7 +67,7 @@ export function BrowserList({ onLockHere }: Props) {
               session.current ? (
                 session.keptUntil && (
                   <Button
-                    variant="outlined"
+                    variant="plain"
                     disabled={busy}
                     aria-label="Lock this browser"
                     onClick={() => run(onLockHere, "Locking didn't work. Try again.")}
@@ -77,7 +77,7 @@ export function BrowserList({ onLockHere }: Props) {
                 )
               ) : (
                 <Button
-                  variant="outlined"
+                  variant="plain"
                   disabled={busy}
                   aria-label={`Sign out ${browserName(session)}`}
                   onClick={() =>

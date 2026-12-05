@@ -50,7 +50,7 @@ export function PhoneList({ email, devices, onRemoved, action }: Props) {
           dot={device.recording}
           actions={
             removing !== device.id && (
-              <Button variant="outlined" aria-label={`Remove ${device.name}`} onClick={() => setRemoving(device.id)}>
+              <Button variant="plain" aria-label={`Remove ${device.name}`} onClick={() => setRemoving(device.id)}>
                 Remove
               </Button>
             )

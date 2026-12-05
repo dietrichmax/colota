@@ -60,7 +60,7 @@ export function AddPhone({ email, onPaired, onClose }: Props) {
           onNewCode={() => setStep({ kind: "password" })}
         >
           <Button
-            variant="outlined"
+            variant="plain"
             onClick={() => {
               cancelPairing()
               onClose()

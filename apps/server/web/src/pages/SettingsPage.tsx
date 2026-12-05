@@ -46,7 +46,7 @@ export function SettingsPage({ me, onLockHere }: Props) {
       {loadFailed && (
         <ErrorMessage>
           Loading your phones didn't work.{" "}
-          <Button variant="outlined" onClick={load}>
+          <Button variant="plain" onClick={load}>
             Try again
           </Button>
         </ErrorMessage>
