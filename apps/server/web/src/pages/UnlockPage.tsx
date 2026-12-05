@@ -22,14 +22,14 @@ import "./UnlockPage.css"
 const SERVER_CAN_READ = "https://colota.app/docs/integrations/colota-server-reference/#what-the-server-can-read"
 
 const NOT_SET_UP =
-  "Your phone hasn't set up reading in the browser yet. Open Colota on your phone. It asks for your password once."
+  "Your phone hasn't set up password unlock yet. Open Colota on your phone. It asks for your password once."
 
 function messageFor(result: Exclude<UnlockResult, { kind: "ok" }>): string {
   switch (result.kind) {
     case "none":
       return NOT_SET_UP
     case "stale":
-      return "This password doesn't open your history. Open Colota on your phone to set up reading in the browser again."
+      return "This password doesn't open your history. Open Colota on your phone to set up password unlock again."
     default:
       return passwordMessage(result, "Unlocking")
   }

@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useRef, useState } from "react"
-import { type Account, createPairing, type Device, readAccount } from "../api.ts"
+import { type Account, cancelPairing, createPairing, type Device, readAccount } from "../api.ts"
 import { Button } from "../components/Button.tsx"
 import { Card } from "../components/Card.tsx"
 import { CheckRows } from "../components/CheckRows.tsx"
@@ -50,6 +50,11 @@ export function SetupPhoneStep({ email, takeKey, steps, onDone }: Props) {
   async function createWithPassword(password: string): Promise<string | null> {
     const result = await withLoginKey(email, password, loginKey, create)
     return typeof result === "object" && result !== null ? passwordMessage(result, "Creating the code") : result
+  }
+
+  function leave() {
+    if (code && !paired) cancelPairing().catch(() => {})
+    onDone()
   }
 
   useEffect(() => {
@@ -106,15 +111,15 @@ export function SetupPhoneStep({ email, takeKey, steps, onDone }: Props) {
                 ? { label: "Recovery key", value: "Created on the phone", ok: true }
                 : { label: "Recovery key", value: "Not yet" },
               ready
-                ? { label: "Reading in the browser", value: "Set up", ok: true }
-                : { label: "Reading in the browser", value: "Not yet" }
+                ? { label: "Password unlock", value: "Ready", ok: true }
+                : { label: "Password unlock", value: "Not yet" }
             ]}
           />
         </>
       )}
       <div className="actions">
-        <Button disabled={!local && !ready} onClick={onDone}>
-          {local ? "Skip for now" : "Continue"}
+        <Button variant={ready ? "filled" : "outlined"} onClick={leave}>
+          {ready ? "Continue" : "Skip for now"}
         </Button>
       </div>
     </div>
