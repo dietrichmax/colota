@@ -108,6 +108,20 @@ export const migrations = [
   create policy pairing on pairings for select
     using (code_hash = decode(current_setting('app.pairing_hash', true), 'hex'));
 
+  create table password_resets (
+    token_hash bytea primary key,
+    household_id uuid not null,
+    user_id uuid not null unique,
+    expires_at timestamptz not null,
+    foreign key (household_id, user_id) references users (household_id, id) on delete cascade
+  );
+  alter table password_resets enable row level security;
+  alter table password_resets force row level security;
+  create policy household on password_resets
+    using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
+  create policy reset on password_resets for select
+    using (token_hash = decode(current_setting('app.reset_hash', true), 'hex'));
+
   create table devices (
     id uuid primary key,
     token_hash bytea not null unique,

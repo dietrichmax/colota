@@ -113,6 +113,20 @@ export const BrowserIcon = () => (
   </svg>
 )
 
+export const UserIcon = () => (
+  <svg {...stroke} width={20} height={20} strokeWidth={2}>
+    <circle cx="12" cy="8" r="3.5" />
+    <path d="M5.5 20a6.5 6.5 0 0 1 13 0" />
+  </svg>
+)
+
+export const EyeIcon = () => (
+  <svg {...stroke} width={20} height={20} strokeWidth={2}>
+    <path d="M2.5 12.5a11 11 0 0 1 19 0a11 11 0 0 1-19 0" />
+    <circle cx="12" cy="12.5" r="2.5" fill="currentColor" stroke="none" />
+  </svg>
+)
+
 export const SettingsIcon = () => (
   <svg {...stroke} width={20} height={20} strokeWidth={2}>
     <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />

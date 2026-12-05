@@ -11,6 +11,17 @@
   color: var(--color-text-secondary);
 }
 
+.field-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.field-row .field-input {
+  flex: 1;
+  min-width: 0;
+}
+
 .field-input {
   height: 44px;
   padding: 0 var(--space-md);

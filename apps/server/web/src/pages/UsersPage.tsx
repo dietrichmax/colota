@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useId, useRef, useState } from "react"
-import { cancelInvite, createInvite, listInvites } from "../api.ts"
+import { cancelInvite, createInvite, listInvites, listUsers, type User } from "../api.ts"
 import { Button } from "../components/Button.tsx"
 import { Card } from "../components/Card.tsx"
 import { CopyButton } from "../components/CopyButton.tsx"
@@ -12,12 +12,14 @@ import { dayOf } from "../components/dates.ts"
 import { ErrorMessage } from "../components/ErrorMessage.tsx"
 import { PageHeading } from "../components/PageHeading.tsx"
 import { Row, Rows } from "../components/Rows.tsx"
-import { inviteLink } from "../inviteLink.ts"
+import { UserList } from "../components/UserList.tsx"
+import { tokenLink } from "../tokenLink.ts"
 import { useLoad } from "../useLoad.ts"
 
-export function UsersPage() {
+export function UsersPage({ email }: { email: string }) {
+  const { data: users, failed: usersFailed, reload: loadUsers } = useLoad(listUsers)
   const { data: invites, failed: loadFailed, reload: load } = useLoad(listInvites)
-  const [created, setCreated] = useState<{ id: string; link: string } | null>(null)
+  const [created, setCreated] = useState<{ title: string; text: string; link: string; invite?: string } | null>(null)
   const [busy, setBusy] = useState<"create" | "cancel" | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const linkHeading = useRef<HTMLHeadingElement>(null)
@@ -30,7 +32,12 @@ export function UsersPage() {
     setFailed(null)
     try {
       const invite = await createInvite()
-      setCreated({ id: invite.id, link: inviteLink(location.origin, invite.token) })
+      setCreated({
+        title: "Invite link",
+        text: "It works once, for 7 days. Copy it now: it isn't shown again.",
+        link: tokenLink(location.origin, { kind: "invite", token: invite.token }),
+        invite: invite.id
+      })
       load()
     } catch {
       setFailed("Creating the invite link didn't work. Try again.")
@@ -43,7 +50,7 @@ export function UsersPage() {
     setFailed(null)
     try {
       await cancelInvite(id)
-      if (created?.id === id) setCreated(null)
+      if (created?.invite === id) setCreated(null)
       load()
     } catch {
       setFailed("Cancelling the invite didn't work. Try again.")
@@ -51,18 +58,38 @@ export function UsersPage() {
     setBusy(null)
   }
 
+  function resetCreated(user: User, token: string) {
+    setCreated({
+      title: `Reset link for ${user.name}`,
+      text: "It works once, for 1 hour. Copy it now: it isn't shown again.",
+      link: tokenLink(location.origin, { kind: "reset", token })
+    })
+  }
+
   return (
     <>
-      <PageHeading title="Users" subtitle="Invite people to this server with a link. Each gets their own account." />
+      <PageHeading
+        title="Users"
+        subtitle="Invite people to this server with a link. Each gets their own account. A reset link sets a new password for someone who forgot theirs."
+      />
       {created && (
         <Card tight aria-labelledby={linkId}>
           <h2 id={linkId} ref={linkHeading} tabIndex={-1}>
-            Invite link
+            {created.title}
           </h2>
           <code className="link-text">{created.link}</code>
-          <p className="card-text">It works once, for 7 days. Copy it now: it isn't shown again.</p>
+          <p className="card-text">{created.text}</p>
           <CopyButton key={created.link} text={created.link} />
         </Card>
+      )}
+      {users && <UserList email={email} users={users} onCreated={resetCreated} />}
+      {usersFailed && (
+        <ErrorMessage>
+          Loading the users didn't work.{" "}
+          <Button variant="plain" onClick={loadUsers}>
+            Try again
+          </Button>
+        </ErrorMessage>
       )}
       {invites && (
         <Rows label="Open invites" titled>

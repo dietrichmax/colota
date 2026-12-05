@@ -6,16 +6,29 @@
 import { type InputHTMLAttributes, type ReactNode, useId } from "react"
 import "./TextField.css"
 
-type Props = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode }
+type Props = InputHTMLAttributes<HTMLInputElement> & {
+  label: string
+  hint?: ReactNode
+  /** A control beside the input, as the show-password button. */
+  trailing?: ReactNode
+}
 
-export function TextField({ label, hint, ...input }: Props) {
+export function TextField({ label, hint, trailing, ...input }: Props) {
   const id = useId()
+  const field = <input id={id} className="field-input" aria-describedby={hint ? `${id}-hint` : undefined} {...input} />
   return (
     <div className="field">
       <label className="field-label" htmlFor={id}>
         {label}
       </label>
-      <input id={id} className="field-input" aria-describedby={hint ? `${id}-hint` : undefined} {...input} />
+      {trailing ? (
+        <div className="field-row">
+          {field}
+          {trailing}
+        </div>
+      ) : (
+        field
+      )}
       {hint && (
         <span id={`${id}-hint`} className="field-hint">
           {hint}

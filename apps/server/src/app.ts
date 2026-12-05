@@ -12,8 +12,10 @@ import { deviceRoutes } from "./routes/devices.ts"
 import { historyRoutes } from "./routes/history.ts"
 import { inviteRoutes } from "./routes/invites.ts"
 import { keptKeyRoutes } from "./routes/keptKey.ts"
+import { passwordResetRoutes } from "./routes/passwordReset.ts"
 import { phoneRoutes } from "./routes/phone.ts"
 import { sessionRoutes } from "./routes/sessions.ts"
+import { userRoutes } from "./routes/users.ts"
 import { webRoutes } from "./routes/web.ts"
 import { readSettings, type Settings } from "./settings.ts"
 import type { WebFiles } from "./web/files.ts"
@@ -28,6 +30,8 @@ export function buildApp(pool: Pool, settings: Settings = {}, web?: WebFiles) {
   app.get("/health", { config: { public: true } }, async () => ({ status: "ok" }))
   accountRoutes(app, pool, setupToken)
   inviteRoutes(app, pool)
+  userRoutes(app, pool)
+  passwordResetRoutes(app, pool)
   deviceRoutes(app, pool)
   phoneRoutes(app, pool, userLimit)
   historyRoutes(app, pool)

@@ -16,16 +16,27 @@ function checkProxies(trustProxy: string) {
   }
 }
 
+const isLoopback = (host: string) => host === "localhost" || host === "[::1]" || /^127(\.\d+){3}$/.test(host)
+
+/** The origin, or undefined when it isn't one: only HTTPS, or HTTP to this machine, and nothing after the host. */
+function originOf(value: string): string | undefined {
+  const url = URL.parse(value)
+  if (!url || url.href !== `${url.origin}/`) return undefined
+  return url.protocol === "https:" || (url.protocol === "http:" && isLoopback(url.hostname)) ? url.origin : undefined
+}
+
 export type Settings = {
   /** Addresses or ranges of the reverse proxies, separated by commas. */
   TRUST_PROXY?: string
   COLOTA_SETUP_TOKEN?: string
   /** Most a user may store, blocks and key copies together. No limit when unset. */
   COLOTA_USER_STORAGE_MB?: string
+  /** The address the browser opens, which links the server prints start with. */
+  COLOTA_URL?: string
 }
 
 /** What `buildApp` reads from the settings, checked so that nothing is misread. */
-export function readSettings({ TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_USER_STORAGE_MB }: Settings) {
+export function readSettings({ TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_USER_STORAGE_MB, COLOTA_URL }: Settings) {
   if (TRUST_PROXY) checkProxies(TRUST_PROXY)
   if (COLOTA_USER_STORAGE_MB && !/^[1-9][0-9]{0,6}$/.test(COLOTA_USER_STORAGE_MB)) {
     throw new Error("COLOTA_USER_STORAGE_MB needs a whole number of megabytes")
@@ -34,5 +45,11 @@ export function readSettings({ TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_USER_STOR
   if (COLOTA_SETUP_TOKEN && COLOTA_SETUP_TOKEN.length > SETUP_TOKEN_MAX) {
     throw new Error(`COLOTA_SETUP_TOKEN can have at most ${SETUP_TOKEN_MAX} characters`)
   }
-  return { trustProxy: TRUST_PROXY || false, setupToken: COLOTA_SETUP_TOKEN, userLimit }
+  const url = COLOTA_URL ? originOf(COLOTA_URL) : undefined
+  if (COLOTA_URL && !url) {
+    throw new Error(
+      "COLOTA_URL needs an https:// address without a path, such as https://colota.example.com, or http:// to this machine"
+    )
+  }
+  return { trustProxy: TRUST_PROXY || false, setupToken: COLOTA_SETUP_TOKEN, userLimit, url }
 }

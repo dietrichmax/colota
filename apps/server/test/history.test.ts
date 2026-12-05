@@ -42,7 +42,8 @@ test("the recording phone reads its cards and its days, with its own key copies 
     generation: 1,
     cards: [phone.cardBytes.toString("base64")],
     firstDay: TODAY - 3,
-    lastDay: TODAY
+    lastDay: TODAY,
+    wrappedKey: false
   })
   assert.deepEqual(
     days.days.map((day: { day: number }) => day.day),
@@ -122,7 +123,8 @@ test("a signed-in browser reads the cards and days with the recovery copies, the
   const account = await browse(server, "/api/account")
   const days = await browse(server, `/api/days?from=${TODAY - 1}&to=${TODAY}&blocks=true`)
 
-  assert.deepEqual(account.json(), { ...(await get(server, "/v1/account")).json(), unlockable: false })
+  const { wrappedKey, ...phoneAnswer } = (await get(server, "/v1/account")).json()
+  assert.deepEqual(account.json(), { ...phoneAnswer, unlockable: wrappedKey })
   const [day] = days.json().days
   assert.deepEqual(day.keyCopies, [recovery.toString("base64")])
   assert.deepEqual(

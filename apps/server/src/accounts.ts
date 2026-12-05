@@ -133,16 +133,31 @@ export async function logIn(
   })
   const correct = await verifyPassword(password, user?.password_hash)
   if (!user || !correct) return undefined
-  return inHousehold(pool, user.household_id, (client) =>
-    createLogin(client, user.household_id, user.id, label, knownBrowser)
+  return inHousehold(pool, user.household_id, async (client) =>
+    (await holdPassword(client, user.id, user.password_hash))
+      ? createLogin(client, user.household_id, user.id, label, knownBrowser)
+      : undefined
   )
 }
 
-export async function checkPassword(pool: Pool, user: User, password: string): Promise<boolean> {
+/** The hash the password matched, for `holdPassword`, or undefined when it is wrong. */
+export async function checkPassword(pool: Pool, user: User, password: string): Promise<string | undefined> {
   const { rows } = await inHousehold(pool, user.householdId, (client) =>
     client.query<{ password_hash: string }>("select password_hash from users where id = $1", [user.id])
   )
-  return verifyPassword(password, rows[0]?.password_hash)
+  return (await verifyPassword(password, rows[0]?.password_hash)) ? rows[0].password_hash : undefined
+}
+
+/**
+ * Keeps the user's password from changing until the transaction ends, if it is still the one checked. Run it before
+ * acting on a checked password, or a reset that commits during the check would not stop it.
+ */
+export async function holdPassword(client: PoolClient, userId: string, passwordHash: string): Promise<boolean> {
+  const { rowCount } = await client.query("select 1 from users where id = $1 and password_hash = $2 for share", [
+    userId,
+    passwordHash
+  ])
+  return rowCount === 1
 }
 
 /** Whether this browser has logged in to this account before. */
@@ -184,6 +199,13 @@ export function findSession(pool: Pool, token: string): Promise<{ user: User; re
     )
     return { user: rows[0], renewed: rowCount === 1 }
   })
+}
+
+export async function listUsers(pool: Pool, admin: User): Promise<Omit<User, "householdId">[]> {
+  const { rows } = await inHousehold(pool, admin.householdId, (client) =>
+    client.query<Omit<User, "householdId">>("select id, name, email, role from users order by created_at")
+  )
+  return rows
 }
 
 export async function logOut(pool: Pool, user: User, token: string): Promise<void> {

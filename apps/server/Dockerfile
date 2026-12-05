@@ -9,7 +9,7 @@ FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:077050cf9333a4f9e51239fa
 LABEL org.opencontainers.image.source="https://github.com/dietrichmax/colota"
 WORKDIR /app
 ENV NODE_ENV=production
-COPY --from=builder /app/dist/server.cjs ./
+COPY --from=builder /app/dist/server.cjs /app/dist/admin.cjs ./
 COPY --from=builder /app/dist/web ./web
 EXPOSE 3000
 CMD ["server.cjs"]
