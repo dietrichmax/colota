@@ -70,7 +70,7 @@ export function UsersPage() {
           {invites.map((invite) => (
             <Row key={invite.id} label={`Expires ${dayOf(invite.expiresAt)}`}>
               <Button
-                variant="outlined"
+                variant="plain"
                 disabled={busy !== null}
                 aria-label={`Cancel the invite that expires ${dayOf(invite.expiresAt)}`}
                 onClick={() => cancel(invite.id)}
@@ -84,7 +84,7 @@ export function UsersPage() {
       {loadFailed && (
         <ErrorMessage>
           Loading the invites didn't work.{" "}
-          <Button variant="outlined" onClick={load}>
+          <Button variant="plain" onClick={load}>
             Try again
           </Button>
         </ErrorMessage>

@@ -22,25 +22,22 @@
 }
 
 .step-mark {
-  box-sizing: border-box;
   width: 26px;
   height: 26px;
-  border: 2px solid var(--color-border);
   border-radius: var(--radius-pill);
+  background-color: var(--color-card);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: var(--fs-description);
 }
 
-.step.current .step-mark {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-  font-weight: 700;
+.step.current .step-mark,
+.step.done .step-mark {
+  background-color: var(--color-primary);
+  color: var(--color-text-on-primary);
 }
 
-.step.done .step-mark {
-  border: 0;
-  background: var(--color-primary);
-  color: var(--color-text-on-primary);
+.step.current .step-mark {
+  font-weight: 700;
 }

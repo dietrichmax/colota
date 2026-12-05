@@ -58,12 +58,23 @@
 
 .day-map .button.icon-button {
   background-color: var(--color-surface-raised);
+  box-shadow: var(--shadow-floating);
 }
 
-.day-map-zoom {
+.day-map:fullscreen {
+  border-radius: 0;
+}
+
+.day-map-controls {
   position: absolute;
   top: var(--space-lg);
   right: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.day-map-zoom {
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);

@@ -17,7 +17,7 @@ export function PairingCode({ link, until }: { link: string; until: number }) {
       <code className="link-text">
         <a href={link}>{link}</a>
       </code>
-      <CopyButton text={link} variant="outlined" />
+      <CopyButton text={link} variant="plain" />
     </>
   )
 }

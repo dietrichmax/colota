@@ -66,7 +66,7 @@ export function AcceptInvitePage({ token, signedInAs, onDone, onCancel }: Props)
         <Button type="submit" disabled={busy || !window.isSecureContext}>
           {busy ? "Creating account…" : "Continue"}
         </Button>
-        <Button variant="outlined" onClick={onCancel} disabled={busy}>
+        <Button variant="plain" onClick={onCancel} disabled={busy}>
           Cancel
         </Button>
       </div>

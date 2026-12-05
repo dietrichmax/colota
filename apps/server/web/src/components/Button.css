@@ -5,6 +5,7 @@
   gap: var(--space-sm);
   height: 40px;
   padding: 0 var(--space-20);
+  border: 0;
   border-radius: var(--radius-pill);
   font: inherit;
   font-size: var(--fs-body);
@@ -14,7 +15,6 @@
 
 .button.filled,
 .button.danger {
-  border: 0;
   color: var(--color-text-on-primary);
 }
 
@@ -26,10 +26,17 @@
   background-color: var(--color-error);
 }
 
-.button.outlined {
-  border: 1px solid var(--color-border);
+.button.plain {
   background-color: var(--color-card);
-  color: var(--color-primary-dark);
+  color: var(--color-text);
+}
+
+/* On a card, a row list or a floating card the card fill would vanish, so the button takes the well's. */
+.card .button.plain,
+.rows .button.plain,
+.check-results .button.plain,
+.floating .button.plain {
+  background-color: var(--color-well);
 }
 
 .button:disabled {

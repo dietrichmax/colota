@@ -76,7 +76,7 @@ export function SetupCheckStep({ steps, onDone }: Props) {
               {running ? "Checking…" : "Check again"}
             </Button>
             <Button
-              variant="outlined"
+              variant="plain"
               onClick={onDone}
               disabled={running}
               aria-describedby={note ? "setup-note" : undefined}

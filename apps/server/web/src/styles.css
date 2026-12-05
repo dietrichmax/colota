@@ -2,6 +2,7 @@
   --space-6: calc(var(--space-xs) + var(--space-xxs));
   --space-20: calc(var(--space-lg) + var(--space-xs));
   /* currentColor resolves where the variable is used, so the layer takes each element's content colour. */
+  --shadow-floating: 0 1px 3px color-mix(in srgb, var(--color-overlay) 40%, transparent);
   --hover-layer: linear-gradient(color-mix(in srgb, currentColor 8%, transparent) 0 0);
   --press-layer: linear-gradient(color-mix(in srgb, currentColor 10%, transparent) 0 0);
   font-family: var(--font);
@@ -56,7 +57,7 @@ code {
 /* A surface over the map tiles. */
 .floating {
   background: var(--color-surface-raised);
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--color-overlay) 40%, transparent);
+  box-shadow: var(--shadow-floating);
 }
 
 .content[hidden] {

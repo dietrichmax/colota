@@ -69,7 +69,7 @@ function FailureCard({ failure, version, onRetry }: { failure: Failed; version: 
       {details && (
         <div id="day-status-details" className="day-status-details">
           <pre>{report}</pre>
-          <CopyButton text={report} variant="outlined" label="Copy error report" />
+          <CopyButton text={report} variant="plain" label="Copy error report" />
         </div>
       )}
     </StatusCard>
@@ -109,13 +109,13 @@ export function DayStatus({ state, date, version, onPick, onRetry, onAddPhone }:
           {(state.earlier || state.later) && (
             <div className="actions">
               {state.earlier && (
-                <Button variant="outlined" onClick={() => onPick(state.earlier!)}>
+                <Button variant="plain" onClick={() => onPick(state.earlier!)}>
                   <ChevronLeftIcon />
                   {shortDate(state.earlier)}
                 </Button>
               )}
               {state.later && (
-                <Button variant="outlined" onClick={() => onPick(state.later!)}>
+                <Button variant="plain" onClick={() => onPick(state.later!)}>
                   {shortDate(state.later)}
                   <ChevronRightIcon />
                 </Button>

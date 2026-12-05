@@ -120,3 +120,15 @@ export const SettingsIcon = () => (
     <circle cx="9" cy="17" r="2" />
   </svg>
 )
+
+export const FullScreenIcon = () => (
+  <svg {...stroke} width={20} height={20} strokeWidth={2}>
+    <path d="M3.5 8.5V5a1.5 1.5 0 0 1 1.5-1.5h3.5M15.5 3.5H19a1.5 1.5 0 0 1 1.5 1.5v3.5M20.5 15.5V19a1.5 1.5 0 0 1-1.5 1.5h-3.5M8.5 20.5H5a1.5 1.5 0 0 1-1.5-1.5v-3.5" />
+  </svg>
+)
+
+export const ExitFullScreenIcon = () => (
+  <svg {...stroke} width={20} height={20} strokeWidth={2}>
+    <path d="M9.5 3.5V8a1.5 1.5 0 0 1-1.5 1.5H3.5M20.5 9.5H16a1.5 1.5 0 0 1-1.5-1.5V3.5M14.5 20.5V16a1.5 1.5 0 0 1 1.5-1.5h4.5M3.5 14.5H8a1.5 1.5 0 0 1 1.5 1.5v4.5" />
+  </svg>
+)

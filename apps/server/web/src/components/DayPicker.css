@@ -14,7 +14,7 @@
   gap: var(--space-sm);
   height: 40px;
   padding: 0 var(--space-lg);
-  border: 1px solid var(--color-border);
+  border: 0;
   border-radius: var(--radius-pill);
   background-color: var(--color-card);
   color: var(--color-text);

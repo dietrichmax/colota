@@ -61,7 +61,7 @@ export function PasswordForm({ email, submit, busy, onSubmit, onCancel, danger, 
         <div className="actions">
           {button}
           {onCancel && (
-            <Button variant="outlined" onClick={onCancel} disabled={working}>
+            <Button variant="plain" onClick={onCancel} disabled={working}>
               Cancel
             </Button>
           )}

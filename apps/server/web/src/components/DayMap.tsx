@@ -15,9 +15,10 @@ import {
 import type { FeatureCollection } from "geojson"
 import "maplibre-gl/dist/maplibre-gl.css"
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { type Entry, type Timeline, tripColor } from "../history/timeline.ts"
 import { mapPolicy } from "../trustedTypes.ts"
+import { FullScreenButton } from "./FullScreenButton.tsx"
 import { IconButton } from "./IconButton.tsx"
 import { InfoIcon, MinusIcon, PlusIcon } from "./icons.tsx"
 import { SelectedEntry } from "./SelectedEntry.tsx"
@@ -129,9 +130,16 @@ function highlight(map: MapLibre, selected: number | null) {
   map.setPaintProperty("trip-casing", "line-width", selected === null ? 8 : ["case", picked, 11, 8])
 }
 
+/** Fits the map to the picked entry, or else to the whole day. */
+function fitTo(map: MapLibre, entries: Entry[], picked: Entry | undefined, animate: boolean) {
+  const bounds = boundsOf(picked ? [picked] : entries)
+  if (bounds) map.fitBounds(bounds, { padding: picked ? SELECTED_PADDING : PADDING, maxZoom: 16, animate })
+}
+
 type Props = { timeline: Timeline; selected: number | null; onSelect: (entry: number | null) => void }
 
 export function DayMap({ timeline, selected, onSelect }: Props) {
+  const frame = useRef<HTMLElement>(null)
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibre | null>(null)
   const [creditsOpen, setCreditsOpen] = useState(false)
@@ -183,21 +191,31 @@ export function DayMap({ timeline, selected, onSelect }: Props) {
   useEffect(() => {
     const current = map.current!
     if (current.getLayer("stay")) highlight(current, selected)
-    const bounds = boundsOf(picked ? [picked] : timeline.entries)
-    if (bounds) current.fitBounds(bounds, { padding: picked ? SELECTED_PADDING : PADDING, maxZoom: 16 })
+    fitTo(current, timeline.entries, picked, true)
   }, [selected])
 
+  const refit = useCallback(() => {
+    const current = map.current
+    if (!current) return
+    const { timeline, selected } = latest.current
+    current.resize()
+    fitTo(current, timeline.entries, selected === null ? undefined : timeline.entries[selected], false)
+  }, [])
+
   return (
-    <section className="day-map" aria-label="Map of the day">
+    <section ref={frame} className="day-map" aria-label="Map of the day">
       <div ref={container} className="day-map-canvas" />
       {picked && <SelectedEntry entry={picked} />}
-      <div className="day-map-zoom">
-        <IconButton label="Zoom in" onClick={() => map.current!.zoomIn()}>
-          <PlusIcon />
-        </IconButton>
-        <IconButton label="Zoom out" onClick={() => map.current!.zoomOut()}>
-          <MinusIcon />
-        </IconButton>
+      <div className="day-map-controls">
+        {timeline.entries.length > 0 && <FullScreenButton target={frame} onChange={refit} />}
+        <div className="day-map-zoom">
+          <IconButton label="Zoom in" onClick={() => map.current!.zoomIn()}>
+            <PlusIcon />
+          </IconButton>
+          <IconButton label="Zoom out" onClick={() => map.current!.zoomOut()}>
+            <MinusIcon />
+          </IconButton>
+        </div>
       </div>
       <div className={creditsOpen ? "day-map-credits open" : "day-map-credits"}>
         <p id="day-map-credits">
