@@ -16,6 +16,9 @@ import { verifyPassword } from "../passwords.ts"
 import { switchPhone } from "../switch.ts"
 import { loginOf, storeWrappedKey } from "../wrappedKey.ts"
 
+/** The largest body a phone sends: an upload or a phone switch. */
+export const PHONE_BODY_BYTES = 4 * 1024 * 1024
+
 /** The routes a paired phone calls with its device token. */
 export function phoneRoutes(app: FastifyInstance, pool: Pool, userLimit: number | undefined) {
   app.post<{ Body: { card: string } }>(
@@ -46,7 +49,7 @@ export function phoneRoutes(app: FastifyInstance, pool: Pool, userLimit: number 
     "/v1/batches",
     {
       config: { device: "upload" },
-      bodyLimit: 4 * 1024 * 1024,
+      bodyLimit: PHONE_BODY_BYTES,
       schema: {
         body: {
           type: "object",
@@ -84,7 +87,7 @@ export function phoneRoutes(app: FastifyInstance, pool: Pool, userLimit: number 
     "/v1/account/switch",
     {
       config: { device: "upload" },
-      bodyLimit: 4 * 1024 * 1024,
+      bodyLimit: PHONE_BODY_BYTES,
       schema: {
         body: {
           type: "object",

@@ -5,17 +5,13 @@
 
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
-import type { User } from "../accounts.ts"
+import { requireAdmin } from "../accounts.ts"
 import { setLoginCookies } from "../http/cookies.ts"
 import { failure } from "../errors.ts"
 import { acceptInvite, cancelInvite, createInvite, isOpenInvite, listInvites } from "../invites.ts"
 import { countNetworkAttempt, giveBackNetworkAttempt } from "../limits.ts"
 import { inPasswordQueue } from "../http/loginLimits.ts"
 import { email, idParams, loginKey, name } from "../http/schemas.ts"
-
-function requireAdmin(user: User) {
-  if (user.role !== "admin") throw failure(403, "Only admins can do this")
-}
 
 export function inviteRoutes(app: FastifyInstance, pool: Pool) {
   app.post("/api/invites", async ({ user }, reply) => {

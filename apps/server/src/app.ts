@@ -7,6 +7,7 @@ import Fastify from "fastify"
 import type { Pool } from "pg"
 import { checkRequests } from "./http/requestChecks.ts"
 import { accountRoutes } from "./routes/accounts.ts"
+import { checkRoutes } from "./routes/checks.ts"
 import { deviceRoutes } from "./routes/devices.ts"
 import { historyRoutes } from "./routes/history.ts"
 import { inviteRoutes } from "./routes/invites.ts"
@@ -30,6 +31,7 @@ export function buildApp(pool: Pool, settings: Settings = {}, web?: WebFiles) {
   phoneRoutes(app, pool, userLimit)
   historyRoutes(app, pool)
   keptKeyRoutes(app, pool)
+  checkRoutes(app, pool)
   if (web) webRoutes(app, web)
 
   return app

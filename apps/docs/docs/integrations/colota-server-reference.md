@@ -44,6 +44,7 @@ Without `TRUST_PROXY` the server sees the proxy's address on every request, so a
 | Uploads per phone, including registration, phone switch and deletes | 180 in 15 minutes, 4 MiB each |
 | History reads per phone                                             | 300 in 15 minutes             |
 | Stored per user and day                                             | 8 MiB                         |
+| Upload checks of the setup per admin                                | 10 in 15 minutes, 4 MiB each  |
 
 A network is one IPv4 address or one IPv6 /64. A refused request gets `429` with `Retry-After`. An upload past `COLOTA_USER_STORAGE_MB` or the daily size gets `over_quota` instead.
 

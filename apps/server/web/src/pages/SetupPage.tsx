@@ -14,13 +14,14 @@ import { Note } from "../components/Note.tsx"
 import { PageHeading } from "../components/PageHeading.tsx"
 import { Steps } from "../components/Steps.tsx"
 import { TextField } from "../components/TextField.tsx"
+import { SetupCheckStep } from "./SetupCheckStep.tsx"
 import { SetupPhoneStep } from "./SetupPhoneStep.tsx"
 import { loginKey } from "../password/index.ts"
 import { isShortPassword, SHORT_PASSWORD_MESSAGE } from "../password/rules.ts"
 import { withLoginKey } from "../signIn.ts"
 import { tooManyAttempts } from "../tooManyAttempts.ts"
 
-const STEPS = ["Welcome", "Account", "Phone"]
+const STEPS = ["Welcome", "Account", "Check", "Phone"]
 
 function messageFor(result: Exclude<SetupResult, { kind: "ok" | "wrongToken" }>): string {
   switch (result.kind) {
@@ -77,7 +78,9 @@ export function SetupPage({ needsToken, version, onDone }: Props) {
 
   const secure = window.isSecureContext
 
-  if (step === 2) {
+  if (step === 2) return <SetupCheckStep steps={STEPS} onDone={() => setStep(3)} />
+
+  if (step === 3) {
     const takeKey = () => {
       const taken = key.current
       key.current = null
@@ -99,8 +102,7 @@ export function SetupPage({ needsToken, version, onDone }: Props) {
           label="This server"
           checks={[
             { label: "Address", value: location.origin, ok: secure },
-            ...(version ? [{ label: "Version", value: version, ok: true }] : []),
-            { label: "Database", value: "Connected", ok: true }
+            ...(version ? [{ label: "Version", value: version, ok: true }] : [])
           ]}
         />
         {!secure && <ErrorMessage>Setting up needs HTTPS. Open this page through your HTTPS address.</ErrorMessage>}

@@ -1,0 +1,7 @@
+.check-note {
+  flex: 1;
+  min-width: 200px;
+  margin: 0;
+  font-size: var(--fs-description);
+  color: var(--color-text-secondary);
+}

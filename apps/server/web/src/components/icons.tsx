@@ -25,10 +25,17 @@ export const WarningIcon = () => (
   </svg>
 )
 
+export const RefreshIcon = () => (
+  <svg {...stroke} width={16} height={16} strokeWidth={2.5}>
+    <path d="M4 12a8 8 0 1 0 2.34-5.66L4 9" />
+    <path d="M4 4v5h5" />
+  </svg>
+)
+
 export const LockIcon = () => (
   <svg {...stroke} width={20} height={20} strokeWidth={2}>
-    <rect x="5" y="11" width="14" height="10" rx="2" />
-    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    <rect x="4" y="10" width="16" height="11" rx="3" />
+    <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14.5v2" />
   </svg>
 )
 
@@ -80,8 +87,8 @@ export const UsersIcon = () => (
 
 export const SignOutIcon = () => (
   <svg {...stroke} width={20} height={20} strokeWidth={2}>
-    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-    <path d="M16 17l5-5-5-5M21 12H9" />
+    <path d="M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4" />
+    <path d="M16.5 8.5 20 12l-3.5 3.5M20 12h-9" />
   </svg>
 )
 
