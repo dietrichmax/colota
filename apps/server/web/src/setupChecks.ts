@@ -10,19 +10,15 @@ export const PHONE_BODY_BYTES = 4 * 1024 * 1024
 const OLDEST_POSTGRES = 16
 const CLOCK_TOLERANCE_MS = 5 * 60_000
 
-/** `ok` is missing when the check couldn't tell, so it counts neither way. `consequence` says what a failure breaks. */
-export type CheckResult = {
-  title: string
-  detail: string
-  ok?: boolean
-  consequence?: string
-  fix?: { text: string; code: string }
-}
+/** `ok` is missing when the check couldn't tell, so it counts neither way. A failure says what it breaks. */
+export type CheckResult = { title: string; detail: string; fix?: { text: string; code: string } } & (
+  { ok?: true } | { ok: false; consequence: string }
+)
 
 type Input = { origin: string; local: boolean; server: ServerChecks; clockOffsetMs: number; upload: UploadCheck }
 
 const SHARED_LIMIT = "so everyone who signs in through it shares one limit for wrong passwords."
-const LOCKED_OUT = "Wrong passwords from anyone lock out everyone behind your proxy"
+const LOCKED_OUT = "Wrong passwords from anyone lock out everyone behind your proxy."
 const nginx = (code: string) => ({ text: "If you use nginx, add this line to your site config and check again:", code })
 
 function secureConnection({ origin, local }: Input): CheckResult {
@@ -33,7 +29,7 @@ function secureConnection({ origin, local }: Input): CheckResult {
     title,
     detail: "Phones need an HTTPS address.",
     ok: false,
-    consequence: "Phones can't connect until the server has an HTTPS address"
+    consequence: "Phones outside your network can't connect without HTTPS."
   }
 }
 
@@ -70,7 +66,7 @@ function uploadLimit({ upload }: Input): CheckResult {
   const title = "Upload limit"
   const why = "Phones send up to 4 MB at a time, for example when they catch up after days offline."
   const fix = nginx("client_max_body_size 5m;")
-  const consequence = "Phones can't catch up until you raise the limit"
+  const consequence = "Phones can't catch up until you raise the limit."
   switch (upload) {
     case "ok":
       return { title, detail: "Phones can send 4 MB at a time", ok: true }
@@ -98,7 +94,7 @@ function database({ server }: Input): CheckResult {
     title: "Database",
     detail: `${detail}. Colota Server needs PostgreSQL ${OLDEST_POSTGRES} or newer.`,
     ok: false,
-    consequence: `Colota Server isn't tested on PostgreSQL ${server.database}`
+    consequence: `Colota Server may not work on PostgreSQL ${server.database}.`
   }
 }
 
@@ -108,10 +104,17 @@ function serverClock({ clockOffsetMs }: Input): CheckResult {
   const minutes = Math.round(Math.abs(clockOffsetMs) / 60_000)
   return {
     title,
-    detail: `${minutes} minutes off from this computer's. Let the server set its time automatically.`,
+    detail: `${minutes} minutes off from this computer's. Let the server set its time automatically. An hour or more off, phones can't restore or delete history.`,
     ok: false,
-    consequence: "Phones can't read or delete history once the clock is an hour off"
+    consequence: "Phones can't restore or delete history once the clock is an hour off."
   }
+}
+
+/** What the failed checks break, shown beside the buttons: one check says it, several share one line. */
+export function checkNote(checks: CheckResult[]): string | undefined {
+  const failed = checks.filter((check) => check.ok === false)
+  if (failed.length > 1) return "Phones may not sync until these are fixed."
+  return failed[0]?.consequence
 }
 
 export function setupChecks(input: Input): CheckResult[] {

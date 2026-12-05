@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { PHONE_BODY_BYTES } from "../src/routes/phone.ts"
-import { PHONE_BODY_BYTES as BROWSER_BYTES, setupChecks } from "../web/src/setupChecks.ts"
+import { checkNote, PHONE_BODY_BYTES as BROWSER_BYTES, setupChecks } from "../web/src/setupChecks.ts"
 
 const healthy = {
   origin: "https://colota.example.com",
@@ -64,18 +64,18 @@ test("an old database and a clock more than five minutes off fail, a small diffe
   assert.deepEqual(failedTitles({ clockOffsetMs: 301_000 }), ["Server clock"])
 })
 
-test("every failed check says what it breaks, since the setup shows that sentence beside Continue anyway", () => {
-  const failures = [
-    { origin: "http://colota.example.com" },
-    { server: { ...healthy.server, proxy: "none" } },
-    { server: { ...healthy.server, proxy: "untrusted", proxyAddress: "192.168.1.20" } },
-    { upload: "tooLarge" },
-    { upload: "cutOff" },
-    { server: { ...healthy.server, database: "15.8" } },
-    { clockOffsetMs: 301_000 }
-  ] as const
-  for (const failure of failures) {
-    const [check] = setupChecks({ ...healthy, ...failure }).filter((check) => check.ok === false)
-    assert.ok(check.consequence, check.title)
-  }
+test("one failed check says beside the buttons what it breaks, several share one line", () => {
+  const note = (input: object) => checkNote(setupChecks({ ...healthy, ...input }))
+
+  assert.equal(note({}), undefined)
+  assert.equal(note({ upload: "tooLarge" }), "Phones can't catch up until you raise the limit.")
+  assert.equal(note({ upload: "limited" }), undefined, "a check that couldn't tell breaks nothing yet")
+  assert.equal(note({ upload: "tooLarge", clockOffsetMs: 7_200_000 }), "Phones may not sync until these are fixed.")
+})
+
+test("the clock row itself says what an hour off breaks, since the note only names it when the clock fails alone", () => {
+  const clock = setupChecks({ ...healthy, upload: "tooLarge", clockOffsetMs: 7_200_000 }).find(
+    (check) => check.title === "Server clock"
+  )!
+  assert.match(clock.detail, /hour/)
 })
