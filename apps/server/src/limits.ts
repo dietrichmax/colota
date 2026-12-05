@@ -17,6 +17,8 @@ const PER_BROWSER = 10
 const UPLOADS_PER_DEVICE = 180
 // A phone reads its history back in pages; a few hundred a quarter hour is far more than a full restore needs.
 const READS_PER_DEVICE = 300
+// The setup check sends 4 MB each time; a few rounds of fixing the proxy and checking again.
+const CHECK_UPLOADS_PER_USER = 10
 const CLEANUP_BATCH = 1000
 
 /** One home or server often has a whole IPv6 /64, so all its addresses count as one. */
@@ -83,6 +85,10 @@ export function countRead(pool: Pool, deviceId: string): Promise<void> {
 /** A browser's reads, counted per user with the same limit as a device's. */
 export function countSessionRead(pool: Pool, userId: string): Promise<void> {
   return count(pool, keyOf("session read", userId), READS_PER_DEVICE)
+}
+
+export function countCheckUpload(pool: Pool, userId: string): Promise<void> {
+  return count(pool, keyOf("check upload", userId), CHECK_UPLOADS_PER_USER)
 }
 
 export function giveBackBrowserAttempt(pool: Pool, token: string): Promise<void> {

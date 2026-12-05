@@ -173,6 +173,43 @@ export async function forgetKeptKey(): Promise<void> {
   if (!res.ok) throw new Error(`/api/session/kept-key answered ${res.status}`)
 }
 
+export type ServerChecks = {
+  proxy: "none" | "trusted" | "untrusted"
+  proxyAddress?: string
+  database: string
+  /** The server's and the database's clock. */
+  times: number[]
+}
+
+/** The server's side of the setup check, with when it was asked and answered, to compare the clocks. */
+export async function readChecks(): Promise<{ server: ServerChecks; sentAt: number; receivedAt: number }> {
+  const sentAt = Date.now()
+  const res = await fetch("/api/checks")
+  if (!res.ok) throw new Error(`/api/checks answered ${res.status}`)
+  const server: ServerChecks = await res.json()
+  return { server, sentAt, receivedAt: Date.now() }
+}
+
+export type UploadCheck = "ok" | "tooLarge" | "cutOff" | "limited" | "failed"
+
+/** Sends `bytes` that the server drops, to see whether a reverse proxy lets an upload that large through. */
+export async function checkUpload(bytes: number): Promise<UploadCheck> {
+  try {
+    const res = await fetch("/api/checks/upload", {
+      method: "POST",
+      headers: { "content-type": "application/octet-stream" },
+      body: new Uint8Array(bytes)
+    })
+    if (res.ok) return "ok"
+    if (res.status === 413) return "tooLarge"
+    if (res.status === 429) return "limited"
+    return "failed"
+  } catch {
+    // A proxy that refuses a large body often closes the connection instead of answering 413.
+    return "cutOff"
+  }
+}
+
 export type StoredDay = { day: number; inventory: { block?: string }[]; keyCopies: string[] }
 
 /** Every page of the UTC days from `from` to `to`, with their blocks. */

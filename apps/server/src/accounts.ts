@@ -6,6 +6,7 @@
 import { createHash, randomBytes, randomUUIDv7 } from "node:crypto"
 import type { Pool, PoolClient } from "pg"
 import { inHousehold, inScope, setScope } from "./db/database.ts"
+import { failure } from "./errors.ts"
 import { hashPassword, verifyPassword } from "./passwords.ts"
 
 export const SESSION_DAYS = 30
@@ -16,6 +17,10 @@ export type User = { id: string; householdId: string; name: string; email: strin
 
 /** Tokens for two cookies. `browser` only gives this browser its own login limit. */
 export type Login = { session: string; browser: string }
+
+export function requireAdmin(user: User) {
+  if (user.role !== "admin") throw failure(403, "Only admins can do this")
+}
 
 export const createToken = () => randomBytes(32).toString("base64url")
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex")

@@ -1,0 +1,101 @@
+/**
+ * Copyright (C) 2026 Max Dietrich
+ * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
+ */
+
+import type { ServerChecks, UploadCheck } from "./api.ts"
+
+/** The server's `PHONE_BODY_BYTES`: the largest body a phone sends. */
+export const PHONE_BODY_BYTES = 4 * 1024 * 1024
+const OLDEST_POSTGRES = 16
+const CLOCK_TOLERANCE_MS = 5 * 60_000
+
+/** `ok` is missing when the check couldn't tell, so it counts neither way. */
+export type CheckResult = { title: string; detail: string; ok?: boolean; fix?: { text: string; code: string } }
+
+type Input = { origin: string; local: boolean; server: ServerChecks; clockOffsetMs: number; upload: UploadCheck }
+
+const SHARED_LIMIT = "so everyone who signs in through it shares one limit for wrong passwords."
+const nginx = (code: string) => ({ text: "If you use nginx, add this line to your site config and check again:", code })
+
+function secureConnection({ origin, local }: Input): CheckResult {
+  const title = "Secure connection"
+  if (local) return { title, detail: `${origin} only works on this computer. Phones need its HTTPS address.`, ok: true }
+  if (origin.startsWith("https:")) return { title, detail: `${origin} uses HTTPS`, ok: true }
+  return { title, detail: "Phones need an HTTPS address.", ok: false }
+}
+
+function reverseProxy({ local, server }: Input): CheckResult {
+  const title = "Reverse proxy"
+  if (server.proxy === "trusted") return { title, detail: "Set up correctly", ok: true }
+  if (server.proxy === "untrusted") {
+    // Docker hands out addresses from 172.16.0.0/12 at start, so a recreated proxy container may get another one.
+    const docker = /^172\.(1[6-9]|2\d|3[01])\./.test(server.proxyAddress ?? "")
+    return {
+      title,
+      detail: `Colota Server doesn't trust your reverse proxy yet, ${SHARED_LIMIT}`,
+      ok: false,
+      fix: {
+        text: docker
+          ? "Your reverse proxy seems to run in Docker, where its address can change. Set this environment variable and restart Colota Server:"
+          : "Set this environment variable and restart Colota Server:",
+        code: `TRUST_PROXY=${docker ? "172.16.0.0/12" : server.proxyAddress}`
+      }
+    }
+  }
+  if (local) return { title, detail: "Not used", ok: true }
+  return {
+    title,
+    detail: `Your reverse proxy doesn't tell Colota Server who connects, ${SHARED_LIMIT}`,
+    ok: false,
+    fix: nginx("proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;")
+  }
+}
+
+function uploadLimit({ upload }: Input): CheckResult {
+  const title = "Upload limit"
+  const why = "Phones send up to 4 MB at a time, for example when they catch up after days offline."
+  const fix = nginx("client_max_body_size 5m;")
+  switch (upload) {
+    case "ok":
+      return { title, detail: "Phones can send 4 MB at a time", ok: true }
+    case "tooLarge":
+      return { title, detail: `Your reverse proxy refuses uploads of 4 MB. ${why}`, ok: false, fix }
+    case "cutOff":
+      return {
+        title,
+        detail: `An upload of 4 MB was cut off, often by a reverse proxy's limit. ${why}`,
+        ok: false,
+        fix
+      }
+    case "limited":
+      return { title, detail: "Checked too often. Check again in 15 minutes." }
+    case "failed":
+      return { title, detail: "The upload check didn't work. Check again." }
+  }
+}
+
+function database({ server }: Input): CheckResult {
+  const detail = `PostgreSQL ${server.database}`
+  if (Number.parseInt(server.database) >= OLDEST_POSTGRES) return { title: "Database", detail, ok: true }
+  return {
+    title: "Database",
+    detail: `${detail}. Colota Server needs PostgreSQL ${OLDEST_POSTGRES} or newer.`,
+    ok: false
+  }
+}
+
+function serverClock({ clockOffsetMs }: Input): CheckResult {
+  const title = "Server clock"
+  if (Math.abs(clockOffsetMs) <= CLOCK_TOLERANCE_MS) return { title, detail: "Matches this computer's", ok: true }
+  const minutes = Math.round(Math.abs(clockOffsetMs) / 60_000)
+  return {
+    title,
+    detail: `${minutes} minutes off from this computer's. Let the server set its time automatically. An hour or more off, it refuses phones that read or delete history.`,
+    ok: false
+  }
+}
+
+export function setupChecks(input: Input): CheckResult[] {
+  return [secureConnection, reverseProxy, uploadLimit, database, serverClock].map((check) => check(input))
+}
