@@ -6,6 +6,7 @@
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
 import { requireAdmin } from "../accounts.ts"
+import { browserLabel } from "../browserLabel.ts"
 import { setLoginCookies } from "../http/cookies.ts"
 import { failure } from "../errors.ts"
 import { acceptInvite, cancelInvite, createInvite, isOpenInvite, listInvites } from "../invites.ts"
@@ -47,12 +48,12 @@ export function inviteRoutes(app: FastifyInstance, pool: Pool) {
         }
       }
     },
-    async ({ body, ip }, reply) => {
+    async ({ body, ip, headers }, reply) => {
       await countNetworkAttempt(pool, ip)
       const gone = () => failure(404, "This invite doesn't exist or has expired")
       if (!(await isOpenInvite(pool, body.token))) throw gone()
       const login = await inPasswordQueue(
-        () => acceptInvite(pool, body.token, body.name, body.email, body.password),
+        () => acceptInvite(pool, body.token, body.name, body.email, body.password, browserLabel(headers["user-agent"])),
         () => giveBackNetworkAttempt(pool, ip)
       )
       if (!login) throw gone()

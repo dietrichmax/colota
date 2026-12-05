@@ -5,6 +5,9 @@
 
 export type Me = { name: string; email: string; role: "admin" | "user"; version: string }
 
+/** This browser's session ended: signed out here or from another browser, or expired. */
+export class SignedOut extends Error {}
+
 /** The problem details of an error response; `errorId` starts the server's log line for it. */
 export type Problem = { title?: string; detail?: string; errorId?: string }
 
@@ -206,6 +209,7 @@ export type Account = {
 export async function readAccount(): Promise<Account | null> {
   const request = "GET /api/account"
   const res = await get(request, "/api/account")
+  if (res.status === 401) throw new SignedOut()
   if (res.status === 404) return null
   if (!res.ok) throw await refusal(request, res)
   return bodyOf<Account>(request, res, (body) => typeof body === "object" && body !== null)
@@ -220,6 +224,7 @@ export async function storeKeptKey(keptKey: string): Promise<boolean> {
 /** Null when this session keeps no key, or no longer: Lock and 7 days end it. */
 export async function readKeptKey(): Promise<string | null> {
   const res = await fetch("/api/session/kept-key")
+  if (res.status === 401) throw new SignedOut()
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`/api/session/kept-key answered ${res.status}`)
   return (await res.json()).keptKey
@@ -228,6 +233,28 @@ export async function readKeptKey(): Promise<string | null> {
 export async function forgetKeptKey(): Promise<void> {
   const res = await fetch("/api/session/kept-key", { method: "DELETE" })
   if (!res.ok) throw new Error(`/api/session/kept-key answered ${res.status}`)
+}
+
+/** A browser signed in to this account. `id` names it for signing it out and signs nothing in. */
+export type BrowserSession = {
+  id: string
+  label: string | null
+  current: boolean
+  lastUsedAt: string
+  keptUntil: string | null
+}
+
+export async function listSessions(): Promise<BrowserSession[]> {
+  const res = await fetch("/api/sessions")
+  if (!res.ok) throw new Error(`/api/sessions answered ${res.status}`)
+  return res.json()
+}
+
+/** Signs another browser out at once; its kept key goes with it. */
+export async function signOutSession(id: string): Promise<void> {
+  const res = await fetch(`/api/sessions/${encodeURIComponent(id)}`, { method: "DELETE" })
+  // 404: it signed out or expired meanwhile, so it is gone either way.
+  if (!res.ok && res.status !== 404) throw new Error(`/api/sessions answered ${res.status}`)
 }
 
 export type ServerChecks = {
@@ -275,6 +302,7 @@ export async function readDays(from: number, to: number, signal?: AbortSignal): 
   for (let next: number | null = from; next !== null;) {
     const request = "GET /api/days"
     const res = await get(request, `/api/days?from=${next}&to=${to}&blocks=true`, signal)
+    if (res.status === 401) throw new SignedOut()
     if (!res.ok) throw await refusal(request, res)
     const page = await bodyOf<{ days: StoredDay[]; next: number | null }>(
       request,

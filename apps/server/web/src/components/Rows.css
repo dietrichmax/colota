@@ -21,6 +21,16 @@
   color: var(--color-text-secondary);
 }
 
-.rows-title {
+.rows-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
   padding: var(--space-md) 0 var(--space-xs);
+}
+
+.rows-footer {
+  font-size: var(--fs-description);
+  color: var(--color-text-secondary);
 }

@@ -44,6 +44,10 @@ export const migrations = [
     expires_at timestamptz not null,
     kept_key bytea check (length(kept_key) = 60),
     kept_until timestamptz,
+    -- Names the session in the user's list of browsers, where the token hash must not appear.
+    id uuid not null unique default gen_random_uuid(),
+    -- Like "Firefox on Linux", never the whole User-Agent.
+    label text,
     check ((kept_key is null) = (kept_until is null)),
     foreign key (household_id, user_id) references users (household_id, id) on delete cascade
   );

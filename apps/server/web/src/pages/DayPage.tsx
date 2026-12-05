@@ -4,7 +4,7 @@
  */
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
-import { type Account, readAccount, readDays } from "../api.ts"
+import { type Account, readAccount, readDays, SignedOut } from "../api.ts"
 import { longDate, today } from "../components/dates.ts"
 import { DayPicker } from "../components/DayPicker.tsx"
 import { DayStatus } from "../components/DayStatus.tsx"
@@ -28,9 +28,10 @@ type Props = {
   place: DayPlace
   onPlace: (place: DayPlace) => void
   onAddPhone: () => void
+  onSignedOut: () => void
 }
 
-export function DayPage({ recoveryKey, version, place, onPlace, onAddPhone }: Props) {
+export function DayPage({ recoveryKey, version, place, onPlace, onAddPhone, onSignedOut }: Props) {
   const { date, selected } = place
   const [state, setState] = useState<DayState>({ kind: "loading" })
   const [attempt, setAttempt] = useState(0)
@@ -46,9 +47,12 @@ export function DayPage({ recoveryKey, version, place, onPlace, onAddPhone }: Pr
     loadDay(date, today(), {
       points: () => pointsOf(recoveryKey, date, (from, to) => readDays(from, to, signal)),
       account: () => (account.current ??= readAccount())
-    }).then((found) => !signal.aborted && setState(found))
+    }).then(
+      (found) => !signal.aborted && setState(found),
+      (error) => !signal.aborted && error instanceof SignedOut && onSignedOut()
+    )
     return () => loading.abort()
-  }, [recoveryKey, date, attempt])
+  }, [recoveryKey, date, attempt, onSignedOut])
 
   useEffect(() => {
     if (view !== "map" || !focusPicked.current) return

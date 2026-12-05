@@ -82,7 +82,7 @@ export function countRead(pool: Pool, deviceId: string): Promise<void> {
   return count(pool, keyOf("read", deviceId), READS_PER_DEVICE)
 }
 
-/** A browser's reads, counted per user with the same limit as a device's. */
+/** A browser's reads and changes to its own sessions, counted per user with the same limit as a device's reads. */
 export function countSessionRead(pool: Pool, userId: string): Promise<void> {
   return count(pool, keyOf("session read", userId), READS_PER_DEVICE)
 }

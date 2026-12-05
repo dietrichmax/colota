@@ -3,25 +3,22 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { useState } from "react"
+import { type ReactNode, useState } from "react"
 import { type Device, removeDevice } from "../api.ts"
 import { loginKey } from "../password/index.ts"
 import { passwordMessage } from "../passwordMessage.ts"
 import { withLoginKey } from "../signIn.ts"
+import { phoneStatus } from "./accessText.ts"
 import { Button } from "./Button.tsx"
+import { PhoneIcon } from "./icons.tsx"
+import { ListRow } from "./ListRow.tsx"
 import { PasswordForm } from "./PasswordForm.tsx"
-import { dayOf } from "./dates.ts"
 import { Row, Rows } from "./Rows.tsx"
 import "./PhoneList.css"
 
-const seen = (device: Device) =>
-  device.lastUsedAt
-    ? `last seen ${new Date(device.lastUsedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`
-    : "not connected yet"
+type Props = { email: string; devices: Device[]; onRemoved: () => void; action?: ReactNode }
 
-type Props = { email: string; devices: Device[]; onRemoved: () => void }
-
-export function PhoneList({ email, devices, onRemoved }: Props) {
+export function PhoneList({ email, devices, onRemoved, action }: Props) {
   const [removing, setRemoving] = useState<string | null>(null)
 
   async function remove(device: Device, password: string): Promise<string | null> {
@@ -35,25 +32,32 @@ export function PhoneList({ email, devices, onRemoved }: Props) {
   }
 
   return (
-    <Rows label="Phones" titled>
+    <Rows
+      label="Devices"
+      titled
+      action={action}
+      footer={
+        devices.length > 0 && "Lost a phone? Remove it here, so it can't send or read any more. Its history stays."
+      }
+    >
       {devices.length === 0 && <Row label="No phone is paired yet." />}
       {devices.map((device) => (
-        <div key={device.id} className="row phone-row">
-          <div className="phone-row-head">
-            <span className="phone-text">
-              <span>{device.name}</span>
-              <span>
-                {device.recording && "Records your history · "}Paired {dayOf(device.createdAt)} · {seen(device)}
-              </span>
-            </span>
-            {removing !== device.id && (
+        <ListRow
+          key={device.id}
+          icon={<PhoneIcon />}
+          title={device.name}
+          status={phoneStatus(device)}
+          dot={device.recording}
+          actions={
+            removing !== device.id && (
               <Button variant="outlined" aria-label={`Remove ${device.name}`} onClick={() => setRemoving(device.id)}>
                 Remove
               </Button>
-            )}
-          </div>
+            )
+          }
+        >
           {removing === device.id && (
-            <>
+            <div className="phone-remove">
               <p className="card-text">
                 After removal, {device.name} can't send or read. Its history stays.{" "}
                 {device.recording &&
@@ -68,9 +72,9 @@ export function PhoneList({ email, devices, onRemoved }: Props) {
                 onCancel={() => setRemoving(null)}
                 danger
               />
-            </>
+            </div>
           )}
-        </div>
+        </ListRow>
       ))}
     </Rows>
   )

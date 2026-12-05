@@ -25,14 +25,19 @@ export function requireAdmin(user: User) {
 export const createToken = () => randomBytes(32).toString("base64url")
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex")
 
-async function createSession(client: PoolClient, householdId: string, userId: string): Promise<string> {
+async function createSession(
+  client: PoolClient,
+  householdId: string,
+  userId: string,
+  label: string | null
+): Promise<string> {
   const token = createToken()
   await client.query("delete from sessions where expires_at <= now()")
   await client.query("update sessions set kept_key = null, kept_until = null where kept_until <= now()")
   await client.query(
-    `insert into sessions (token_hash, household_id, user_id, expires_at)
-     values (decode($1, 'hex'), $2, $3, now() + make_interval(days => $4))`,
-    [hashToken(token), householdId, userId, SESSION_DAYS]
+    `insert into sessions (token_hash, household_id, user_id, expires_at, label)
+     values (decode($1, 'hex'), $2, $3, now() + make_interval(days => $4), $5)`,
+    [hashToken(token), householdId, userId, SESSION_DAYS, label]
   )
   return token
 }
@@ -66,14 +71,16 @@ async function rememberBrowser(
   return token
 }
 
+/** `label` names the browser, like "Firefox on Linux", in the user's list of browsers. */
 export async function createLogin(
   client: PoolClient,
   householdId: string,
   userId: string,
+  label: string | null,
   knownBrowser?: string
 ): Promise<Login> {
   return {
-    session: await createSession(client, householdId, userId),
+    session: await createSession(client, householdId, userId, label),
     browser: await rememberBrowser(client, householdId, userId, knownBrowser)
   }
 }
@@ -82,7 +89,13 @@ export async function isSetUp(pool: Pool): Promise<boolean> {
   return Boolean((await pool.query("select 1 from setup")).rowCount)
 }
 
-export async function setUp(pool: Pool, name: string, email: string, password: string): Promise<Login | undefined> {
+export async function setUp(
+  pool: Pool,
+  name: string,
+  email: string,
+  password: string,
+  label: string | null
+): Promise<Login | undefined> {
   if (await isSetUp(pool)) return undefined
 
   const passwordHash = await hashPassword(password)
@@ -99,7 +112,7 @@ export async function setUp(pool: Pool, name: string, email: string, password: s
        values ($1, $2, $3, $4, $5, 'admin')`,
       [userId, householdId, name, email.toLowerCase(), passwordHash]
     )
-    return createLogin(client, householdId, userId)
+    return createLogin(client, householdId, userId, label)
   })
 }
 
@@ -107,6 +120,7 @@ export async function logIn(
   pool: Pool,
   email: string,
   password: string,
+  label: string | null,
   knownBrowser?: string
 ): Promise<Login | undefined> {
   const address = email.toLowerCase()
@@ -119,7 +133,9 @@ export async function logIn(
   })
   const correct = await verifyPassword(password, user?.password_hash)
   if (!user || !correct) return undefined
-  return inHousehold(pool, user.household_id, (client) => createLogin(client, user.household_id, user.id, knownBrowser))
+  return inHousehold(pool, user.household_id, (client) =>
+    createLogin(client, user.household_id, user.id, label, knownBrowser)
+  )
 }
 
 export async function checkPassword(pool: Pool, user: User, password: string): Promise<boolean> {
