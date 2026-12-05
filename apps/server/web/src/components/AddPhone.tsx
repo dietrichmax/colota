@@ -7,25 +7,21 @@ import { useCallback, useState } from "react"
 import { cancelPairing, createPairing, type Device, listDevices } from "../api.ts"
 import { loginKey } from "../password/index.ts"
 import { passwordMessage } from "../passwordMessage.ts"
-import { onlyThisComputer, pairingLink } from "../pairingLink.ts"
+import { pairingLink } from "../pairingLink.ts"
 import { withLoginKey } from "../signIn.ts"
 import type { Waiting } from "../useNewPhone.ts"
 import { Button } from "./Button.tsx"
 import { Card } from "./Card.tsx"
-import { LoopbackNote } from "./LoopbackNote.tsx"
 import { PairingCard } from "./PairingCard.tsx"
 import { PasswordForm } from "./PasswordForm.tsx"
 
-type Step =
-  | { kind: "idle" }
-  | { kind: "password" }
-  | { kind: "code"; link: string; waiting: Waiting }
-  | { kind: "paired"; name: string }
+type Step = { kind: "password" } | { kind: "code"; link: string; waiting: Waiting } | { kind: "paired"; name: string }
 
-type Props = { email: string; onPaired: () => void }
+type Props = { email: string; onPaired: () => void; onClose: () => void }
 
-export function AddPhone({ email, onPaired }: Props) {
-  const [step, setStep] = useState<Step>({ kind: "idle" })
+/** Asks the password, shows the code and waits for the phone. The caller shows it only where a phone can connect. */
+export function AddPhone({ email, onPaired, onClose }: Props) {
+  const [step, setStep] = useState<Step>({ kind: "password" })
 
   const paired = useCallback(
     (phone: Device) => {
@@ -34,8 +30,6 @@ export function AddPhone({ email, onPaired }: Props) {
     },
     [onPaired]
   )
-
-  if (onlyThisComputer(location.hostname)) return <LoopbackNote />
 
   async function create(password: string): Promise<string | null> {
     // Listed before the code exists, so no phone can pair in between and count as known.
@@ -49,24 +43,12 @@ export function AddPhone({ email, onPaired }: Props) {
   }
 
   switch (step.kind) {
-    case "idle":
-      return (
-        <div className="actions">
-          <Button onClick={() => setStep({ kind: "password" })}>Add a phone</Button>
-        </div>
-      )
     case "password":
       return (
         <Card tight>
           <h2>Add a phone</h2>
           <p className="card-text">Enter your password to show a code the phone can pair with.</p>
-          <PasswordForm
-            email={email}
-            submit="Show code"
-            busy="Creating…"
-            onSubmit={create}
-            onCancel={() => setStep({ kind: "idle" })}
-          />
+          <PasswordForm email={email} submit="Show code" busy="Creating…" onSubmit={create} onCancel={onClose} />
         </Card>
       )
     case "code":
@@ -81,7 +63,7 @@ export function AddPhone({ email, onPaired }: Props) {
             variant="outlined"
             onClick={() => {
               cancelPairing()
-              setStep({ kind: "idle" })
+              onClose()
             }}
           >
             Cancel
@@ -94,7 +76,7 @@ export function AddPhone({ email, onPaired }: Props) {
           <h2>Add a phone</h2>
           <p role="status">{step.name} is paired.</p>
           <div className="actions">
-            <Button onClick={() => setStep({ kind: "idle" })}>Done</Button>
+            <Button onClick={onClose}>Done</Button>
           </div>
         </Card>
       )

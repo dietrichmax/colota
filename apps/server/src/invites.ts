@@ -62,7 +62,8 @@ export async function acceptInvite(
   token: string,
   name: string,
   email: string,
-  password: string
+  password: string,
+  label: string | null
 ): Promise<Login | undefined> {
   const passwordHash = await hashPassword(password)
   const hash = hashToken(token)
@@ -92,6 +93,6 @@ export async function acceptInvite(
       }
       throw error
     }
-    return createLogin(client, householdId, userId)
+    return createLogin(client, householdId, userId, label)
   })
 }

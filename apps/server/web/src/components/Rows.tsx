@@ -6,17 +6,21 @@
 import { type ReactNode, useId } from "react"
 import "./Rows.css"
 
-/** A card of rows; `titled` shows the label as its heading. */
-export function Rows({ label, titled, children }: { label: string; titled?: boolean; children: ReactNode }) {
+type Props = { label: string; titled?: boolean; action?: ReactNode; footer?: ReactNode; children: ReactNode }
+
+/** A card of rows; `titled` shows the label as its heading, with `action` beside it. `footer` is a note below. */
+export function Rows({ label, titled, action, footer, children }: Props) {
   const id = useId()
   return (
     <section className="rows" aria-label={titled ? undefined : label} aria-labelledby={titled ? id : undefined}>
       {titled && (
-        <h2 id={id} className="rows-title">
-          {label}
-        </h2>
+        <div className="rows-head">
+          <h2 id={id}>{label}</h2>
+          {action}
+        </div>
       )}
       {children}
+      {footer && <p className="row rows-footer">{footer}</p>}
     </section>
   )
 }

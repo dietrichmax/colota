@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type Account, type Problem, RequestError } from "../api.ts"
+import { type Account, type Problem, RequestError, SignedOut } from "../api.ts"
 import type { LocalDay } from "./day.ts"
 
 export type DayState =
@@ -40,7 +40,7 @@ export function nearestDates(date: string, today: string, firstDay: number, last
   return { earlier, later: laterOrToday && laterOrToday > date ? laterOrToday : null }
 }
 
-/** Reads a day, and the account only for a day without points. */
+/** Reads a day, and the account only for a day without points. Rejects only with `SignedOut`. */
 export async function loadDay(date: string, today: string, sources: Sources): Promise<DayState> {
   try {
     const day = await sources.points()
@@ -53,6 +53,7 @@ export async function loadDay(date: string, today: string, sources: Sources): Pr
       ...nearestDates(date, today, account.firstDay, account.lastDay)
     }
   } catch (error) {
+    if (error instanceof SignedOut) throw error
     const failed = error instanceof RequestError ? error : null
     return {
       kind: "failed",

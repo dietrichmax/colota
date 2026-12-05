@@ -21,7 +21,7 @@ import { SetupPage } from "./pages/SetupPage.tsx"
 import { UnlockPage } from "./pages/UnlockPage.tsx"
 import { UsersPage } from "./pages/UsersPage.tsx"
 import { useIdleLock } from "./useIdleLock.ts"
-import { useKeptCheck } from "./useKeptCheck.ts"
+import { useSessionCheck } from "./useSessionCheck.ts"
 
 type State =
   | { kind: "loading" }
@@ -61,8 +61,12 @@ export function App() {
     setKept(kept)
     setPlace((place) => place ?? { date: today(), selected: null })
   }, [])
+  const signedOut = useCallback(() => {
+    lock()
+    setState({ kind: "signedOut" })
+  }, [lock])
   useIdleLock(recoveryKey !== null && !kept, lock)
-  useKeptCheck(recoveryKey !== null && kept, lock)
+  useSessionCheck(recoveryKey !== null, kept, lock, signedOut)
 
   const refresh = useCallback(() => {
     readState().then(setState, () => setState({ kind: "unreachable" }))
@@ -86,9 +90,10 @@ export function App() {
     setState((s) => (s.kind === "signedIn" ? { ...s, page } : s))
   }
 
-  // Waits for the server, or the unlock page would open the kept key again at once.
+  // Waits for the server, or the unlock page would open the kept key again at once. Also without `kept`: the server
+  // may keep a key this tab never reopened, which Settings shows.
   async function stopKeeping() {
-    if (kept && state.kind === "signedIn") await forget(state.me.email)
+    if (state.kind === "signedIn") await forget(state.me.email)
   }
 
   function signOut() {
@@ -119,11 +124,11 @@ export function App() {
           onLock={recoveryKey ? () => stopKeeping().then(lock) : undefined}
           onSignOut={signOut}
         />
-        <div className={`page ${page !== "history" ? "narrow" : recoveryKey ? "wide" : ""}`}>
+        <div className={`page ${page === "users" ? "narrow" : page === "history" && recoveryKey ? "wide" : ""}`}>
           <main className="content">
             {signOutFailed && <ErrorMessage>Signing out didn't work. Try again.</ErrorMessage>}
             {page === "users" && <UsersPage />}
-            {page === "settings" && <SettingsPage me={me} />}
+            {page === "settings" && <SettingsPage me={me} onLockHere={() => stopKeeping().then(lock)} />}
             {page === "history" && !recoveryKey && (
               <UnlockPage
                 email={me.email}
@@ -139,6 +144,7 @@ export function App() {
                 place={place}
                 onPlace={setPlace}
                 onAddPhone={() => open("settings")}
+                onSignedOut={signedOut}
               />
             )}
           </main>

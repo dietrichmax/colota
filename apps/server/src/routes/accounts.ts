@@ -7,6 +7,7 @@ import { createHash, timingSafeEqual } from "node:crypto"
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
 import { checkPassword, isSetUp, logIn, logOut, setUp } from "../accounts.ts"
+import { browserLabel } from "../browserLabel.ts"
 import { readCookie, SESSION_COOKIE, setCookie, setLoginCookies } from "../http/cookies.ts"
 import { failure } from "../errors.ts"
 import { countNetworkAttempt, giveBackNetworkAttempt } from "../limits.ts"
@@ -47,11 +48,11 @@ export function accountRoutes(app: FastifyInstance, pool: Pool, setupToken: stri
         }
       }
     },
-    async ({ body, ip }, reply) => {
+    async ({ body, ip, headers }, reply) => {
       await countNetworkAttempt(pool, ip)
       if (setupToken && !sameSecret(body.token ?? "", setupToken)) throw failure(403, "Wrong setup token")
       const login = await inPasswordQueue(
-        () => setUp(pool, body.name, body.email, body.password),
+        () => setUp(pool, body.name, body.email, body.password, browserLabel(headers["user-agent"])),
         () => giveBackNetworkAttempt(pool, ip)
       )
       if (!login) throw failure(409, "This server is already set up")
@@ -76,7 +77,7 @@ export function accountRoutes(app: FastifyInstance, pool: Pool, setupToken: stri
     async (request, reply) => {
       const { body } = request
       const login = await withLoginLimits(pool, request, body.email, (known) =>
-        logIn(pool, body.email, body.password, known)
+        logIn(pool, body.email, body.password, browserLabel(request.headers["user-agent"]), known)
       )
       if (!login) throw failure(401, "Wrong email or password")
       setLoginCookies(reply, body.email, login)

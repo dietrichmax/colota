@@ -7,12 +7,16 @@ import {
   createPairing,
   logIn,
   logOut,
+  readAccount,
   readDays,
+  readKeptKey,
   readMe,
   readSetupStatus,
   removeDevice,
   RequestError,
-  setUp
+  setUp,
+  SignedOut,
+  signOutSession
 } from "../web/src/api.ts"
 
 function answer(t: TestContext, response: Response | Error) {
@@ -272,4 +276,41 @@ test("only a rejected fetch counts as no response; an unusable 200 keeps its sta
     readDays(10, 14),
     (error) => error instanceof RequestError && error.status === 200 && error.errorName === "TypeError"
   )
+})
+
+test("signing out a browser that is already gone counts as done, a server fault doesn't", async (t) => {
+  const calls = answer(t, new Response(null, { status: 204 }))
+  await signOutSession("0193a3f1-0000-7000-8000-000000000000")
+  assert.deepEqual(
+    calls.map(({ url, init }) => [init?.method, url]),
+    [["DELETE", "/api/sessions/0193a3f1-0000-7000-8000-000000000000"]]
+  )
+
+  t.mock.restoreAll()
+  answer(t, new Response(null, { status: 404 }))
+  await signOutSession("x")
+
+  t.mock.restoreAll()
+  answer(t, new Response(null, { status: 500 }))
+  await assert.rejects(signOutSession("x"))
+})
+
+test("a session ended elsewhere reads as signed out, so the open history locks; other faults don't", async (t) => {
+  answer(t, new Response(null, { status: 401 }))
+  await assert.rejects(readKeptKey(), SignedOut)
+  await assert.rejects(readDays(0, 1), SignedOut)
+
+  t.mock.restoreAll()
+  answer(t, new Response(null, { status: 404 }))
+  assert.equal(await readKeptKey(), null)
+
+  t.mock.restoreAll()
+  answer(t, new Response(null, { status: 500 }))
+  await assert.rejects(readKeptKey(), (error) => !(error instanceof SignedOut))
+  await assert.rejects(readDays(0, 1), (error) => !(error instanceof SignedOut))
+})
+
+test("a session ended while an empty day reads the account signs out too", async (t) => {
+  answer(t, new Response(null, { status: 401 }))
+  await assert.rejects(readAccount(), SignedOut)
 })

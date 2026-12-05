@@ -43,6 +43,7 @@ Without `TRUST_PROXY` the server sees the proxy's address on every request, so a
 | Password checks                                                     | 2 at once, 20 waiting         |
 | Uploads per phone, including registration, phone switch and deletes | 180 in 15 minutes, 4 MiB each |
 | History reads per phone                                             | 300 in 15 minutes             |
+| Reads and sign-outs of a signed-in browser, per user                | 300 in 15 minutes             |
 | Stored per user and day                                             | 8 MiB                         |
 | Upload checks of the setup per admin                                | 10 in 15 minutes, 4 MiB each  |
 
@@ -57,6 +58,7 @@ When a request fails on the server, its log line starts with an error ID such as
 The phone encrypts the history before it uploads it, so the server never sees a position or an exact time. It does see:
 
 - each user's email and name, their phones' names and when each phone was paired and last used
+- each signed-in browser's kind, like Firefox on Linux, and the day it was last used, but not its full User-Agent
 - which days hold history, how many points and encrypted blocks each day has, how large they are and when the phone sealed them, which roughly follows when it moved
 - which days were deleted and when
 - the IP address of every request, also the phone's on each upload, which tells roughly where it is. Colota Server writes no access log, but a reverse proxy in front of it may
@@ -64,6 +66,8 @@ The phone encrypts the history before it uploads it, so the server never sees a 
 For reading in the browser the server also keeps each user's recovery key, encrypted with a key derived from their password. Anyone with a copy of the database can try passwords against it offline. A long password makes that slow, and the browser asks for at least 12 characters when an account is created.
 
 A browser can keep the history unlocked for 7 days. The server then also keeps the recovery key for that browser's session, encrypted with a key that never leaves the browser. Lock and signing out delete it. After 7 days the server no longer hands it out and deletes it at the next login. Anyone who uses that browser in the meantime sees the whole history.
+
+Settings lists every browser signed in to your account. Sign out there ends that browser's session at once, and a tab of it with the history open locks within a minute. Like signing out in that browser itself, it doesn't forget the browser: its next login still counts against the limit of a browser that logged in before.
 
 > [!WARNING]
 >

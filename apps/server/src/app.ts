@@ -13,6 +13,7 @@ import { historyRoutes } from "./routes/history.ts"
 import { inviteRoutes } from "./routes/invites.ts"
 import { keptKeyRoutes } from "./routes/keptKey.ts"
 import { phoneRoutes } from "./routes/phone.ts"
+import { sessionRoutes } from "./routes/sessions.ts"
 import { webRoutes } from "./routes/web.ts"
 import { readSettings, type Settings } from "./settings.ts"
 import type { WebFiles } from "./web/files.ts"
@@ -31,6 +32,7 @@ export function buildApp(pool: Pool, settings: Settings = {}, web?: WebFiles) {
   phoneRoutes(app, pool, userLimit)
   historyRoutes(app, pool)
   keptKeyRoutes(app, pool)
+  sessionRoutes(app, pool)
   checkRoutes(app, pool)
   if (web) webRoutes(app, web)
 

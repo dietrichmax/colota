@@ -107,9 +107,12 @@ test("the server stores no password, token or code in any column and shows no ro
   )
 
   const ben = { name: "Ben", email: "ben@example.com", password: loginKey("staple battery horse correct") }
+  // A User-Agent like no browser's, so a stored copy of it can't be mistaken for the label.
+  const userAgent = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0 leak-check"
   const accepted = await server.app.inject({
     method: "POST",
     url: "/api/invites/accept",
+    headers: { "user-agent": userAgent },
     payload: { token: (await asAnna("/api/invites")).json().token, ...ben }
   })
   assert.equal(accepted.statusCode, 204)
@@ -138,7 +141,8 @@ test("the server stores no password, token or code in any column and shows no ro
     ["pairing code", tokenForms(pairing.code)],
     ["session cookie", tokenForms(server.session)],
     ["browser cookie", tokenForms(server.browser)],
-    ["invited person's session cookie", tokenForms(bensSession)]
+    ["invited person's session cookie", tokenForms(bensSession)],
+    ["User-Agent", [Buffer.from(userAgent), Buffer.from("Gecko")]]
   ])
   for (const [name, forms] of secrets) {
     for (const form of forms) {

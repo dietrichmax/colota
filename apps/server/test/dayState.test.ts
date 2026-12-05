@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { type Account, RequestError } from "../web/src/api.ts"
+import { type Account, RequestError, SignedOut } from "../web/src/api.ts"
 import type { LocalDay } from "../web/src/history/day.ts"
 import { loadDay, nearestDates } from "../web/src/history/dayState.ts"
 import { localDate, type Point } from "../web/src/history/points.ts"
@@ -147,4 +147,11 @@ test("a failure after the requests succeeded is no connection problem and keeps 
     problem: {},
     errorName: "TypeError"
   })
+})
+
+test("an ended session isn't a failed day: it passes through, so the tab signs out instead of offering Try again", async () => {
+  const signedOut = () => Promise.reject(new SignedOut())
+
+  await assert.rejects(loadDay(TODAY, TODAY, { points: signedOut, account: never }), SignedOut)
+  await assert.rejects(loadDay(TODAY, TODAY, { points: async () => empty, account: signedOut }), SignedOut)
 })
