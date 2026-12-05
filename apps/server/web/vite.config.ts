@@ -19,5 +19,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 1100
   },
   worker: { format: "es" },
+  // The scan doesn't follow `?worker` imports, so Vite would find Argon2 at the first password and reload the page.
+  optimizeDeps: { entries: ["index.html", "src/password/worker.ts"] },
   server: { proxy: { "/api": "http://localhost:3000" } }
 })
