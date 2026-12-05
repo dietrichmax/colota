@@ -19,6 +19,7 @@ internal class WireServer : AutoCloseable {
     private val cards = mutableListOf<ByteArray>()
     private val blocks = mutableMapOf<String, Pair<BlockHeader, ByteArray>>()
     private val copies = mutableListOf<ByteArray>()
+    private var wrappedKey = false
 
     private val server = LocalServer(::answer)
     val url = server.url
@@ -43,8 +44,10 @@ internal class WireServer : AutoCloseable {
                     .put("cards", JSONArray(cards.map(::base64)))
                     .put("firstDay", blocks.values.minOf { it.first.day })
                     .put("lastDay", blocks.values.maxOf { it.first.day })
+                    .put("wrappedKey", wrappedKey)
             )
-            "POST /v1/account/read", "PUT /v1/account/wrapped-key" -> LocalServer.reply(204)
+            "POST /v1/account/read" -> LocalServer.reply(204)
+            "PUT /v1/account/wrapped-key" -> LocalServer.reply(204).also { wrappedKey = true }
             "GET /v1/days" -> days(request.target)
             "POST /v1/batches" -> batch(body)
             else -> error("No route ${request.method} $path")

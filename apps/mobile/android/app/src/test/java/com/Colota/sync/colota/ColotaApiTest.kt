@@ -10,6 +10,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -159,11 +160,16 @@ class ColotaApiTest {
 
     @Test
     fun `account and days are read with nulls for what the server leaves empty`() = runBlocking {
-        reply = Reply(200, """{"account":"YWNj","generation":2,"cards":["AQ==","Ag=="],"firstDay":null,"lastDay":null}""")
+        val info = """{"account":"YWNj","generation":2,"cards":["AQ==","Ag=="],"firstDay":null,"lastDay":null"""
+        reply = Reply(200, "$info,\"wrappedKey\":false}")
         val account = (api.account() as Answer.Ok).value
         assertEquals(2, account.generation)
         assertArrayEquals(byteArrayOf(2), account.cards[1])
         assertNull(account.firstDay)
+        assertFalse("The phone asks for the password again", account.wrappedKey)
+        // A server that doesn't say is not taken as holding one, nor as missing one.
+        reply = Reply(200, "$info}")
+        assertEquals(Answer.Retry(200), api.account())
 
         reply = Reply(200, page(20425, next = "20426"))
         val page = (api.days(20000, 20500, blocks = true) as Answer.Ok).value

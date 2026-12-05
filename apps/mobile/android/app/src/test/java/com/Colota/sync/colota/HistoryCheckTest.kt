@@ -18,7 +18,7 @@ class HistoryCheckTest {
     private val cards = mapOf(1 to earlier.card, 2 to current.card)
 
     private fun info(vararg phones: TestAccount.Phone, generation: Int = phones.size) =
-        AccountInfo(account.id, generation, phones.map { it.bytes }, null, null)
+        AccountInfo(account.id, generation, phones.map { it.bytes }, null, null, true)
 
     /** The message pins which check refused, so an earlier one throwing first can't hide a removed check. */
     private fun refuses(message: String, block: () -> Unit) {

@@ -18,33 +18,57 @@ class BrowserReading(
     private val storage: SecureStorageHelper,
     private val keys: ColotaKeys,
     private val sync: ColotaSync,
-    private val api: (baseUrl: String, token: String?) -> ColotaApi,
-    private val now: () -> Long = { System.currentTimeMillis() / 1000 }
+    private val api: (baseUrl: String, token: String?) -> ColotaApi
 ) {
 
     /**
-     * Resolves with the time it turned on, or null when this phone has no recovery words. Call it right after the owner
-     * unlocked: it reads the words first and throws `UserNotAuthenticatedException` outside the window, before anything
-     * is sent. Refused(403) is a wrong password, Refused(409) a password changed meanwhile.
+     * Whether the server holds the recovery key wrapped with the password, false until this phone stores it and again
+     * after a password reset; null before the server took the card, when it can't hold one.
      */
-    suspend fun turnOn(password: String): Answer<Long>? {
+    suspend fun stored(): Answer<Boolean>? {
         val client = checkNotNull(storage.pairedClient(api)) { "Not paired" }
-        val entropy = keys.words() ?: return null
-        // Before the server took the card it answers 403, which would read as a wrong password.
-        val card = sync.registeredCard() ?: return Answer.Retry(0)
-        val email = when (val answer = client.device()) {
-            is Answer.Ok -> answer.value.email
-            is Answer.Refused -> return answer
-            is Answer.RateLimited -> return answer
-            is Answer.Retry -> return answer
-        }
-        val password = withContext(Dispatchers.Default) { PasswordKeys.derive(password, email) }
-        val wrapped = password.wrap(RecoveryWords.recoverySeed(entropy), Base64.getDecoder().decode(card.account))
-        return when (val answer = client.storeWrappedKey(password.login, wrapped)) {
-            is Answer.Ok -> Answer.Ok(now().also { sync.markWrapped(card.account, it) })
+        sync.registeredCard() ?: return null
+        return when (val answer = client.account()) {
+            is Answer.Ok -> Answer.Ok(answer.value.wrappedKey)
             is Answer.Refused -> answer
             is Answer.RateLimited -> answer
             is Answer.Retry -> answer
+        }
+    }
+
+    /**
+     * Stores the recovery key wrapped with [password], or returns null when this phone has no recovery words. Call it
+     * right after the owner unlocked: it reads the words first and throws `UserNotAuthenticatedException` outside the
+     * window, before anything is sent. Throws when the words are not the account's. Refused(409) is a password changed
+     * meanwhile. Refused(403) is a wrong password or a phone that isn't the recording one; the screen shows both as a
+     * wrong password.
+     */
+    suspend fun turnOn(password: String): Answer<Unit>? {
+        val client = checkNotNull(storage.pairedClient(api)) { "Not paired" }
+        val entropy = keys.words() ?: return null
+        val seed = RecoveryWords.recoverySeed(entropy)
+        var derived: PasswordKeys? = null
+        try {
+            // Before the server took the card it answers 403, which would read as a wrong password.
+            val card = sync.registeredCard() ?: return Answer.Retry(0)
+            // A wrapped seed of other words would lock the browser out with the right password.
+            check(ColotaObjects.readerPublic(seed).contentEquals(Base64.getDecoder().decode(card.recovery))) {
+                "The recovery words are not the account's"
+            }
+            val email = when (val answer = client.device()) {
+                is Answer.Ok -> answer.value.email
+                is Answer.Refused -> return answer
+                is Answer.RateLimited -> return answer
+                is Answer.Retry -> return answer
+            }
+            val passwordKeys = withContext(Dispatchers.Default) { PasswordKeys.derive(password, email) }
+            derived = passwordKeys
+            val wrapped = passwordKeys.wrap(seed, Base64.getDecoder().decode(card.account))
+            return client.storeWrappedKey(passwordKeys.login, wrapped)
+        } finally {
+            entropy.fill(0)
+            seed.fill(0)
+            derived?.clear()
         }
     }
 }

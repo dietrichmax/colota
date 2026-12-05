@@ -253,7 +253,7 @@ class ColotaRestoreTest {
         }
         assertEquals(Answer.Retry(0), restore.restore(entropy))
         val sent = sync.pendingSwitch()!!.second
-        coEvery { api.account() } returns Answer.Ok(AccountInfo(account, 2, listOf(old.bytes, sent), null, null))
+        coEvery { api.account() } returns Answer.Ok(AccountInfo(account, 2, listOf(old.bytes, sent), null, null, true))
 
         assertEquals(Answer.Ok(Unit), restore.restore(entropy))
 
@@ -296,7 +296,7 @@ class ColotaRestoreTest {
             }
             restore.restore(entropy)
             val taken = switches.single().first
-            coEvery { api.account() } returns Answer.Ok(AccountInfo(account, 2, listOf(old.bytes, taken), day, day))
+            coEvery { api.account() } returns Answer.Ok(AccountInfo(account, 2, listOf(old.bytes, taken), day, day, true))
 
             assertEquals(Answer.Ok(Unit), restore.restore(entropy))
 
@@ -530,7 +530,7 @@ class ColotaRestoreTest {
     private fun serve(phones: List<TestAccount.Phone>, vararg days: StoredDay) {
         val first = days.minOfOrNull { it.day }
         val last = days.maxOfOrNull { it.day }
-        val info = AccountInfo(account, phones.size, phones.map { it.bytes }, first, last)
+        val info = AccountInfo(account, phones.size, phones.map { it.bytes }, first, last, true)
         coEvery { api.account() } returns Answer.Ok(info)
         if (first != null && last != null) {
             coEvery { api.days(first, last, true) } returns Answer.Ok(DaysPage(days.toList(), null))

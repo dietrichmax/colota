@@ -75,11 +75,6 @@ internal object ColotaState {
         db.update(STATE, ContentValues().apply { put("uploaded_at", nowSeconds) }, null, null)
     }
 
-    /** When the phone last stored the recovery key of [account] wrapped with the password, for the browser. */
-    fun markWrapped(db: SQLiteDatabase, account: String, nowSeconds: Long) {
-        db.update(STATE, ContentValues().apply { put("wrapped_at", nowSeconds) }, "account = ?", arrayOf(account))
-    }
-
     fun markRegistered(db: SQLiteDatabase, cardBytes: ByteArray) {
         val update = db.compileStatement("UPDATE $STATE SET registered = 1 WHERE card_bytes = ?")
         update.bindBlob(1, cardBytes)

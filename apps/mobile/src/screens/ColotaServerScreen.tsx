@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import React, { useCallback, useRef, useState } from "react"
+import React, { useCallback, useEffect, useRef, useState } from "react"
 import { ActivityIndicator, DeviceEventEmitter, ScrollView, StyleSheet, Text, View } from "react-native"
 import { useFocusEffect } from "@react-navigation/native"
 import { useTheme } from "../hooks/useTheme"
@@ -44,6 +44,19 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
   const busyRef = useRef(false)
   const [recovery, setRecovery] = useState<{ words: string[]; mustCheck: boolean } | null>(null)
   const [status, setStatus] = useState<SyncStatus | null>(null)
+  // Whether the server holds the password-wrapped recovery key, null until it says.
+  const [wrappedKey, setWrappedKey] = useState<boolean | null>(null)
+  // Bumped by every read and change of it, so an answer that lands after a newer one is dropped.
+  const wrappedKeyTurn = useRef(0)
+  // The sync listener reads these without subscribing again on every change.
+  const wrappedKeyNow = useRef<boolean | null>(null)
+  const accountNow = useRef(account)
+  // Right after a new account's word check, the screen asks for the password before it goes on.
+  const [askPassword, setAskPassword] = useState(false)
+
+  useEffect(() => {
+    accountNow.current = account
+  }, [account])
 
   const readStatus = useCallback(async () => {
     try {
@@ -52,6 +65,26 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
       logger.error("[ColotaServer] Failed to read the sync status:", err)
     }
   }, [])
+
+  const putWrappedKey = useCallback((value: boolean | null) => {
+    wrappedKeyTurn.current++
+    wrappedKeyNow.current = value
+    setWrappedKey(value)
+  }, [])
+
+  const readWrappedKey = useCallback(async () => {
+    const turn = ++wrappedKeyTurn.current
+    const value = await ColotaServerService.hasWrappedKey().catch((err) => {
+      logger.error("[ColotaServer] Failed to read the account:", err?.code)
+      return null
+    })
+    if (turn === wrappedKeyTurn.current) putWrappedKey(value)
+  }, [putWrappedKey])
+
+  const onSync = useCallback(() => {
+    readStatus()
+    if (accountNow.current === "own" && wrappedKeyNow.current !== true) readWrappedKey()
+  }, [readStatus, readWrappedKey])
 
   const readServer = useCallback(async () => {
     try {
@@ -72,6 +105,8 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
       setAccount(hasAccount ? "own" : hasKeys ? "other" : "none")
       setServer(paired)
       readStatus()
+      if (hasAccount) readWrappedKey()
+      else putWrappedKey(null)
       // Asked after the screen shows, so an offline phone doesn't wait for the server's timeout.
       setRemoved(
         paired
@@ -85,14 +120,14 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
       logger.error("[ColotaServer] Failed to read the pairing:", err)
       setServer(null)
     }
-  }, [readStatus])
+  }, [readStatus, readWrappedKey, putWrappedKey])
 
   useFocusEffect(
     useCallback(() => {
       readServer()
-      const sub = DeviceEventEmitter.addListener("onColotaSync", readStatus)
+      const sub = DeviceEventEmitter.addListener("onColotaSync", onSync)
       return () => sub.remove()
-    }, [readServer, readStatus])
+    }, [readServer, onSync])
   )
 
   const failAccount = (step: string, err: unknown) => {
@@ -101,6 +136,16 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
     if (!key) return
     logger.error(`[ColotaServer] ${step} failed:`, code)
     showAlert(translate("common.error"), translate(key), "error")
+  }
+
+  const passwordSet = () => {
+    putWrappedKey(true)
+    setAskPassword(false)
+  }
+
+  const skipPassword = () => {
+    setAskPassword(false)
+    readWrappedKey()
   }
 
   const startBusy = () => {
@@ -137,6 +182,7 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
     // The service starts the upload loop only on a full start, so a running one is restarted.
     await restartTracking().catch((err) => logger.error("[ColotaServer] Restart failed:", err))
     await NativeLocationService.manualFlush().catch((err) => logger.error("[ColotaServer] First sync failed:", err))
+    readWrappedKey()
   }
 
   const handleShowWords = async () => {
@@ -178,7 +224,24 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
     <Container>
       <ScrollView contentContainerStyle={styles.content}>
         {recovery ? (
-          <RecoveryWordsView words={recovery.words} mustCheck={recovery.mustCheck} onDone={() => setRecovery(null)} />
+          <RecoveryWordsView
+            words={recovery.words}
+            mustCheck={recovery.mustCheck}
+            onDone={() => {
+              setRecovery(null)
+              setAskPassword(recovery.mustCheck)
+            }}
+          />
+        ) : askPassword ? (
+          <>
+            <BrowserReadingCard waiting={wrappedKey === null} primary onTurnedOn={passwordSet} />
+            <Button
+              title={t("colotaServer.browser.skip")}
+              variant="ghost"
+              onPress={skipPassword}
+              testID="browser-skip-btn"
+            />
+          </>
         ) : server && removed ? (
           <>
             {pairedCard}
@@ -189,7 +252,7 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
           <>
             {pairedCard}
             <SyncNowButton />
-            {status?.registered && <BrowserReadingCard wrappedAt={status.wrappedAt} onTurnedOn={readStatus} />}
+            {wrappedKey === false && <BrowserReadingCard onTurnedOn={passwordSet} />}
             <Button
               title={t("colotaServer.words.show")}
               variant="secondary"

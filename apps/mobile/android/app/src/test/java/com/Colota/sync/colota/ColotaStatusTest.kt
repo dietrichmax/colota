@@ -80,24 +80,11 @@ class ColotaStatusTest {
     }
 
     @Test
-    fun `reading in the browser shows as on only for the account it was turned on for`() {
-        assertNull(sync.status()!!.wrappedAt)
-        assertNull("Before the server took the card", sync.registeredCard())
-        assertEquals(false, sync.status()!!.registered)
+    fun `the card counts as registered only once the server took it, since before that it refuses a wrapped key`() {
+        assertNull(sync.registeredCard())
 
         sync.registered(phone.bytes)
-        assertEquals(phone.card.account, sync.registeredCard()!!.account)
-        assertEquals(true, sync.status()!!.registered)
-        sync.markWrapped(phone.card.account, 1_800_000_000L)
-        assertEquals(1_800_000_000L, ColotaSync(db, keys).status()!!.wrappedAt)
-
-        sync.forget()
-        assertNull("Unpairing forgets it", sync.status())
-        val next = TestAccount().Phone(1, 40, account = "QW5vdGhlciBhY2NvdW50IQ==")
-        sync.start(next.card, next.bytes)
-        // An answer for the old account that lands after the phone created a new one.
-        sync.markWrapped(phone.card.account, 1_800_000_100L)
-        assertNull(sync.status()!!.wrappedAt)
+        assertEquals(phone.card.account, ColotaSync(db, keys).registeredCard()!!.account)
     }
 
     @Test

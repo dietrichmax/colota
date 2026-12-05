@@ -19,10 +19,6 @@ export type SyncStatus = {
   failure: "refused" | "retry" | "rate_limited" | "other_keys" | null
   httpStatus: number | null
   held: Record<string, number>
-  /** Whether the server took this phone's card; until then it refuses the wrapped key. */
-  registered: boolean
-  /** When this phone last stored the recovery key wrapped with the password (Unix seconds), null if never. */
-  wrappedAt: number | null
 }
 
 class ColotaServerService {
@@ -39,8 +35,8 @@ class ColotaServerService {
   }
 
   /**
-   * Rejects with `E_REFUSED` (the status as message), `E_RATE_LIMITED`, `E_UNTRUSTED` for a certificate this phone
-   * doesn't trust, `E_RETRY` without an answer, or `E_PAIR`.
+   * Rejects with `E_REFUSED` (the status as message), `E_RATE_LIMITED` (the wait in seconds as message when the server
+   * gave one), `E_UNTRUSTED` for a certificate this phone doesn't trust, `E_RETRY` without an answer, or `E_PAIR`.
    */
   static async pair(server: string, code: string): Promise<void> {
     this.ensureModule()
@@ -86,11 +82,20 @@ class ColotaServerService {
   }
 
   /**
-   * Asks for the screen lock with `title`, then stores the recovery key wrapped with `password`, so a browser reads the
-   * history with the password, and resolves with the time in Unix seconds. Rejects like `createAccount` for the unlock
-   * and like `pair` for the server's answer: `E_REFUSED` 403 for a wrong password, 409 for one changed meanwhile.
+   * Whether the server holds the recovery key wrapped with the password, false until this phone stores it and again
+   * after a password reset; null before the server took the card. Rejects like `accountHasKeys`.
    */
-  static async turnOnBrowserReading(password: string, title: string): Promise<number> {
+  static async hasWrappedKey(): Promise<boolean | null> {
+    this.ensureModule()
+    return ColotaServerModule.hasWrappedKey()
+  }
+
+  /**
+   * Asks for the screen lock with `title`, then stores the recovery key wrapped with `password`, so a browser reads the
+   * history with the password. Rejects like `createAccount` for the unlock and like `pair` for the server's answer:
+   * `E_REFUSED` 403 for a wrong password, 409 for one changed meanwhile.
+   */
+  static async turnOnBrowserReading(password: string, title: string): Promise<void> {
     this.ensureModule()
     return ColotaServerModule.turnOnBrowserReading(password, title)
   }

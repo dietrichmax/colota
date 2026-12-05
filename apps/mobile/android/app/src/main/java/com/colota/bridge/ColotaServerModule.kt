@@ -166,8 +166,6 @@ class ColotaServerModule internal constructor(
                     val held = Arguments.createMap()
                     status.held.forEach { (result, days) -> held.putInt(result, days) }
                     putMap("held", held)
-                    putBoolean("registered", status.registered)
-                    status.wrappedAt?.let { putDouble("wrappedAt", it.toDouble()) } ?: putNull("wrappedAt")
                 })
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Reading the sync status failed", e)
@@ -230,9 +228,26 @@ class ColotaServerModule internal constructor(
     }
 
     /**
-     * Stores the recovery key wrapped with [password] after an unlock, so a browser reads with the password, and
-     * resolves with the time in Unix seconds. Rejects like [createAccount], or like [pair] for the answer: `E_REFUSED`
-     * with 403 for a wrong password and 409 for one changed meanwhile.
+     * Whether the server holds the recovery key wrapped with the password, so the screen asks for it while it doesn't;
+     * null before the server took the card. Rejects like [pair], or with `E_ACCOUNT`.
+     */
+    @ReactMethod
+    fun hasWrappedKey(promise: Promise) {
+        scope.launch {
+            try {
+                val answer = browserReading.stored() ?: return@launch promise.resolve(null)
+                settle(answer, promise) { it }
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "Reading the account failed", e)
+                promise.reject("E_ACCOUNT", e.message ?: "Could not read the account", e)
+            }
+        }
+    }
+
+    /**
+     * Stores the recovery key wrapped with [password] after an unlock, so a browser reads with the password. Rejects
+     * like [createAccount], or like [pair] for the answer: `E_REFUSED` with 403 for a wrong password and 409 for one
+     * changed meanwhile. Words that are not the account's reject `E_ACCOUNT` before anything is sent.
      */
     @ReactMethod
     fun turnOnBrowserReading(password: String, title: String, promise: Promise) {
@@ -241,10 +256,10 @@ class ColotaServerModule internal constructor(
                 if (!unlocked(title, promise)) return@launch
                 val answer = browserReading.turnOn(password)
                     ?: return@launch promise.reject("E_NO_WORDS", "No recovery words on this phone")
-                settle(answer, promise) { it.toDouble() }
+                settle(answer, promise) { null }
             } catch (e: Exception) {
-                AppLogger.e(TAG, "Turning on reading in the browser failed", e)
-                promise.reject("E_ACCOUNT", e.message ?: "Could not turn on reading in the browser", e)
+                AppLogger.e(TAG, "Storing the wrapped key failed", e)
+                promise.reject("E_ACCOUNT", e.message ?: "Could not store the wrapped key", e)
             } catch (e: OutOfMemoryError) {
                 // Argon2 takes 64 MiB of heap, more than a small phone may have free.
                 AppLogger.e(TAG, "Not enough memory to derive the password keys")
@@ -314,7 +329,9 @@ class ColotaServerModule internal constructor(
         when (answer) {
             is Answer.Ok -> promise.resolve(value(answer.value))
             is Answer.Refused -> promise.reject("E_REFUSED", answer.status.toString())
-            is Answer.RateLimited -> promise.reject("E_RATE_LIMITED", "Too many attempts")
+            // The wait in seconds when the server gave one, so the screen can say how long.
+            is Answer.RateLimited ->
+                promise.reject("E_RATE_LIMITED", answer.retryAfterSeconds?.toString() ?: "Too many attempts")
             is Answer.Retry -> promise.reject(if (answer.untrusted) "E_UNTRUSTED" else "E_RETRY", answer.status.toString())
         }
     }

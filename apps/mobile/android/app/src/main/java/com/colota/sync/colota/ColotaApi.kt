@@ -66,7 +66,15 @@ enum class UploadResult(val wire: String) {
 /** One result per item, in the order the items were sent. */
 class Uploaded(val keyCopies: List<UploadResult>, val blocks: List<UploadResult>)
 
-class AccountInfo(val account: String, val generation: Int, val cards: List<ByteArray>, val firstDay: Int?, val lastDay: Int?)
+/** [wrappedKey] says whether the server holds the recovery key wrapped with the password, so the browser can read. */
+class AccountInfo(
+    val account: String,
+    val generation: Int,
+    val cards: List<ByteArray>,
+    val firstDay: Int?,
+    val lastDay: Int?,
+    val wrappedKey: Boolean
+)
 
 /** A stored block; [block] is its bytes when the days were read with blocks. */
 class StoredBlock(
@@ -143,7 +151,7 @@ class ColotaApi(
     suspend fun account(): Answer<AccountInfo> = call("/v1/account", null, 200) { json ->
         AccountInfo(
             json.getString("account"), json.getInt("generation"), json.getJSONArray("cards").bytesList(),
-            json.optIntOrNull("firstDay"), json.optIntOrNull("lastDay")
+            json.optIntOrNull("firstDay"), json.optIntOrNull("lastDay"), json.getBoolean("wrappedKey")
         )
     }
 

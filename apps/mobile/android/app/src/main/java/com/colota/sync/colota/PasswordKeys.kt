@@ -39,10 +39,15 @@ class PasswordKeys private constructor(val login: ByteArray, private val unlock:
                 .withParallelism(4)
                 .withSalt(salt)
                 .build()
+            val input = Normalizer.normalize(password, Normalizer.Form.NFC).toByteArray()
             val bytes = ByteArray(KEY_BYTES)
-            Argon2BytesGenerator().apply { init(params) }
-                .generateBytes(Normalizer.normalize(password, Normalizer.Form.NFC).toByteArray(), bytes)
-            return PasswordKeys(hkdf(bytes, "colota/login/v1"), hkdf(bytes, "colota/unlock/v1"))
+            try {
+                Argon2BytesGenerator().apply { init(params) }.generateBytes(input, bytes)
+                return PasswordKeys(hkdf(bytes, "colota/login/v1"), hkdf(bytes, "colota/unlock/v1"))
+            } finally {
+                input.fill(0)
+                bytes.fill(0)
+            }
         }
 
         private fun hkdf(input: ByteArray, info: String): ByteArray {
@@ -60,5 +65,11 @@ class PasswordKeys private constructor(val login: ByteArray, private val unlock:
             updateAAD(Signed.frame(listOf("colota/wrapped-key/v1".toByteArray(), account)))
         }
         return iv + cipher.doFinal(recoverySeed)
+    }
+
+    /** Overwrites both keys once they are sent and used. */
+    fun clear() {
+        login.fill(0)
+        unlock.fill(0)
     }
 }

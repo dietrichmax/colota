@@ -101,6 +101,7 @@ class ColotaLeakTest {
         old.record(3_600, note)
         // The next day the day's points go up again as one day block under a new day key.
         old.send(at(86_400 + 3_600))
+        assertEquals(Answer.Ok(false), old.browserReading.stored())
         assertTrue(old.browserReading.turnOn(password) is Answer.Ok)
         val entropy = old.keys.words()!!
         val oldKeys = old.keys.phone()!!
@@ -109,6 +110,7 @@ class ColotaLeakTest {
         assertEquals(Answer.Ok(Unit), new.pairing.pair(server.url, "pairing-code", "Pixel"))
         assertEquals(Answer.Ok(true), new.pairing.accountHasKeys())
         assertEquals(Answer.Ok(Unit), new.restore.restore(entropy))
+        assertEquals("The new phone asks for no password", Answer.Ok(true), new.browserReading.stored())
         new.record(86_400 + 7_200)
         val newKeys = new.keys.phone()!!
         assertTrue(new.unpairing.unpair())

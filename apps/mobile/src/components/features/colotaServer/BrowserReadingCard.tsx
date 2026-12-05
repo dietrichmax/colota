@@ -10,41 +10,43 @@ import { useTheme } from "../../../hooks/useTheme"
 import { fontSizes, fonts } from "../../../styles/typography"
 import { space } from "../../../constants"
 import { useTranslation } from "../../../i18n/useTranslation"
-import type { TranslationKey } from "../../../i18n/options"
 import { t as translate } from "../../../i18n/t"
 import ColotaServerService from "../../../services/ColotaServerService"
 import { showAlert } from "../../../services/modalService"
-import { formatDateWithYear } from "../../../utils/geo"
+import { formatWait } from "../../../utils/dashboardState"
 import { logger } from "../../../utils/logger"
 import { accountError } from "./accountErrors"
 
-/** What the password field says about a refusal; the server's status comes as the message of `E_REFUSED`. */
-function passwordError(code: string | undefined, status: string | undefined): TranslationKey | null {
-  if (code === "E_REFUSED" && status === "403") return "colotaServer.browser.err.wrong"
-  if (code === "E_REFUSED" && status === "409") return "colotaServer.browser.err.changed"
+/** What the password field says about a refusal; `E_REFUSED` carries the status and `E_RATE_LIMITED` the wait. */
+function passwordError(code: string | undefined, message: string | undefined): string | null {
+  if (code === "E_REFUSED" && message === "403") return translate("colotaServer.browser.err.wrong")
+  if (code === "E_REFUSED" && message === "409") return translate("colotaServer.browser.err.changed")
   // Wrong passwords count like wrong logins of the account.
-  if (code === "E_RATE_LIMITED") return "colotaServer.browser.err.limited"
+  if (code === "E_RATE_LIMITED") {
+    const s = Number(message)
+    if (!Number.isFinite(s) || s <= 0) return translate("colotaServer.browser.err.limitedLater")
+    return translate("colotaServer.browser.err.limited", { duration: formatWait(s) })
+  }
   return null
 }
 
 type Props = {
-  /** When this phone last turned it on, in Unix seconds, null if never. */
-  wrappedAt: number | null
+  /** Until the server says it holds no wrapped key, the card says it waits instead of asking. */
+  waiting?: boolean
+  /** Set up as the step's only action. */
+  primary?: boolean
   onTurnedOn: () => void
 }
 
 /** Lets a browser read the history with the password, by storing the recovery key wrapped with it on the server. */
-export function BrowserReadingCard({ wrappedAt, onTurnedOn }: Props) {
+export function BrowserReadingCard({ waiting = false, primary = false, onTurnedOn }: Props) {
   const { colors } = useTheme()
   const { t } = useTranslation()
-  const [again, setAgain] = useState(false)
   const [password, setPassword] = useState("")
-  const [error, setError] = useState<TranslationKey | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   // A second tap before the re-render would otherwise open a second unlock prompt.
   const busyRef = useRef(false)
-  const since = wrappedAt === null || again ? null : formatDateWithYear(wrappedAt)
-  const asking = since === null
 
   const handleTurnOn = async () => {
     if (busyRef.current) return
@@ -54,7 +56,6 @@ export function BrowserReadingCard({ wrappedAt, onTurnedOn }: Props) {
     try {
       await ColotaServerService.turnOnBrowserReading(password, translate("colotaServer.unlock"))
       setPassword("")
-      setAgain(false)
       onTurnedOn()
     } catch (err) {
       const { code, message } = err as { code?: string; message?: string }
@@ -65,7 +66,7 @@ export function BrowserReadingCard({ wrappedAt, onTurnedOn }: Props) {
       }
       const key = accountError(code)
       if (!key) return
-      logger.error("[ColotaServer] Turning on reading in the browser failed:", code)
+      logger.error("[ColotaServer] Storing the wrapped key failed:", code)
       showAlert(translate("common.error"), translate(key), "error")
     } finally {
       busyRef.current = false
@@ -77,10 +78,12 @@ export function BrowserReadingCard({ wrappedAt, onTurnedOn }: Props) {
     <>
       <SectionTitle>{t("colotaServer.browser")}</SectionTitle>
       <Card>
-        <Text style={[styles.body, { color: colors.textSecondary }]}>
-          {since ? t("colotaServer.browser.on", { date: since }) : t("colotaServer.browser.hint")}
-        </Text>
-        {asking && (
+        <Text style={[styles.body, { color: colors.textSecondary }]}>{t("colotaServer.browser.hint")}</Text>
+        {waiting ? (
+          <Text style={[styles.body, { color: colors.textSecondary }]} testID="browser-waiting">
+            {t("colotaServer.browser.waiting")}
+          </Text>
+        ) : (
           <TextField
             label={t("colotaServer.browser.password")}
             value={password}
@@ -88,7 +91,7 @@ export function BrowserReadingCard({ wrappedAt, onTurnedOn }: Props) {
               setPassword(value)
               setError(null)
             }}
-            error={error ? t(error) : undefined}
+            error={error ?? undefined}
             autoCapitalize="none"
             autoCorrect={false}
             autoComplete="password"
@@ -97,21 +100,14 @@ export function BrowserReadingCard({ wrappedAt, onTurnedOn }: Props) {
           />
         )}
       </Card>
-      {asking ? (
+      {!waiting && (
         <Button
-          title={t("colotaServer.browser.turnOn")}
-          variant="secondary"
+          title={t("colotaServer.browser.setUp")}
+          variant={primary ? "primary" : "secondary"}
           onPress={handleTurnOn}
           disabled={password.length === 0}
           loading={busy}
-          testID="browser-turn-on-btn"
-        />
-      ) : (
-        <Button
-          title={t("colotaServer.browser.again")}
-          variant="ghost"
-          onPress={() => setAgain(true)}
-          testID="browser-again-btn"
+          testID="browser-set-up-btn"
         />
       )}
     </>
