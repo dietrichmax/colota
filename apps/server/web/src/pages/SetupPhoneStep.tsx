@@ -114,7 +114,7 @@ export function SetupPhoneStep({ email, takeKey, steps, onDone }: Props) {
       )}
       <div className="actions">
         <Button disabled={!local && !ready} onClick={onDone}>
-          Continue
+          {local ? "Skip for now" : "Continue"}
         </Button>
       </div>
     </div>
