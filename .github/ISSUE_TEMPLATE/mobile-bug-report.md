@@ -18,7 +18,7 @@ assignees: ""
 
 **Screenshots** If applicable, add screenshots to help explain the problem.
 
-**Crash details** If the app crashed (Colota 1.23.0 or later), reopen it, tap Settings > Logging > Save log file, read the file and attach it.
+**Crash details** If the app crashed (Colota 1.22.1 or later), reopen it, tap Settings > Logging > Save log file, read the file and attach it.
 
 **Device info**
 
