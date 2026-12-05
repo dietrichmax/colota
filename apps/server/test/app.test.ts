@@ -407,7 +407,7 @@ test("a login, session or browser check only opens its own row, and can't change
       household,
       ben
     ])
-    await client.query("insert into browsers select * from sessions")
+    await client.query("insert into browsers select token_hash, household_id, user_id, expires_at from sessions")
   })
 
   const login = await inScope(pool, "login_email", "ben@example.com", async (client) => ({

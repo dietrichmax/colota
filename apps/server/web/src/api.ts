@@ -154,6 +154,25 @@ export async function readAccount(): Promise<Account | null> {
   return res.json()
 }
 
+/** Keeps the sealed recovery key with this session, so the browser opens the history without the password. */
+export async function storeKeptKey(keptKey: string): Promise<boolean> {
+  const res = await sendJson("/api/session/kept-key", { keptKey }, "PUT")
+  return res?.ok ?? false
+}
+
+/** Null when this session keeps no key, or no longer: Lock and 7 days end it. */
+export async function readKeptKey(): Promise<string | null> {
+  const res = await fetch("/api/session/kept-key")
+  if (res.status === 404) return null
+  if (!res.ok) throw new Error(`/api/session/kept-key answered ${res.status}`)
+  return (await res.json()).keptKey
+}
+
+export async function forgetKeptKey(): Promise<void> {
+  const res = await fetch("/api/session/kept-key", { method: "DELETE" })
+  if (!res.ok) throw new Error(`/api/session/kept-key answered ${res.status}`)
+}
+
 export type StoredDay = { day: number; inventory: { block?: string }[]; keyCopies: string[] }
 
 /** Every page of the UTC days from `from` to `to`, with their blocks. */

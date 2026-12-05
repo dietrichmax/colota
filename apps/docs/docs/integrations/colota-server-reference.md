@@ -58,9 +58,11 @@ The phone encrypts the history before it uploads it, so the server never sees a 
 
 For reading in the browser the server also keeps each user's recovery key, encrypted with a key derived from their password. Anyone with a copy of the database can try passwords against it offline. A long password makes that slow, and the browser asks for at least 12 characters when an account is created.
 
+A browser can keep the history unlocked for 7 days. The server then also keeps the recovery key for that browser's session, encrypted with a key that never leaves the browser. Lock and signing out delete it. After 7 days the server no longer hands it out and deletes it at the next login. Anyone who uses that browser in the meantime sees the whole history.
+
 > [!WARNING]
 >
-> The encryption protects the history from anyone with a copy of the server's data, such as a backup or a stolen disk. It doesn't fully protect it from whoever runs the server or breaks into it: they control the web page you sign in on and can change it to capture your password and read your history. If you run the server, that's you, so keep it updated. If someone invited you, you trust them with your history.
+> The encryption protects the history from anyone with a copy of the server's data, such as a backup or a stolen disk. It doesn't fully protect it from whoever runs the server or breaks into it: they control the web page you sign in on and can change it to capture your password and read your history. In a browser kept unlocked they don't even need the password. If you run the server, that's you, so keep it updated. If someone invited you, you trust them with your history.
 
 The browser loads the map tiles, fonts and icons straight from `maps.mxd.codes`, so Colota Server never learns which areas are viewed. The tile server sees the viewer's IP address, the address of your Colota Server and the areas around the shown day.
 
