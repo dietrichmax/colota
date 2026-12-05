@@ -78,7 +78,7 @@ export async function resetPassword(
   token: string,
   password: string,
   label: string | null
-): Promise<{ email: string; login: Login } | undefined> {
+): Promise<Login | undefined> {
   const passwordHash = await hashPassword(password)
   const hash = hashToken(token)
   return inScope(pool, "reset_hash", hash, async (client) => {
@@ -95,13 +95,10 @@ export async function resetPassword(
     if (!used.rowCount) return undefined
     // account_keys before users, as a wrapped key store locks them, or the two could deadlock.
     await client.query("update account_keys set wrapped_key = null where user_id = $1", [user_id])
-    const { rows: users } = await client.query<{ email: string }>(
-      "update users set password_hash = $2 where id = $1 returning email",
-      [user_id, passwordHash]
-    )
+    await client.query("update users set password_hash = $2 where id = $1", [user_id, passwordHash])
     for (const table of ["sessions", "browsers", "pairings"]) {
       await client.query(`delete from ${table} where user_id = $1`, [user_id])
     }
-    return { email: users[0].email, login: await createLogin(client, household_id, user_id, label) }
+    return createLogin(client, household_id, user_id, label)
   })
 }

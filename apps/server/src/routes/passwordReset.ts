@@ -48,13 +48,14 @@ export function passwordResetRoutes(app: FastifyInstance, pool: Pool) {
     },
     async ({ body, ip, headers }, reply) => {
       await countNetworkAttempt(pool, ip)
-      if (!(await resetEmail(pool, body.token))) throw gone()
-      const reset = await inPasswordQueue(
+      const email = await resetEmail(pool, body.token)
+      if (!email) throw gone()
+      const login = await inPasswordQueue(
         () => resetPassword(pool, body.token, body.password, browserLabel(headers["user-agent"])),
         () => giveBackNetworkAttempt(pool, ip)
       )
-      if (!reset) throw gone()
-      setLoginCookies(reply, reset.email, reset.login)
+      if (!login) throw gone()
+      setLoginCookies(reply, email, login)
       return reply.code(204).send()
     }
   )
