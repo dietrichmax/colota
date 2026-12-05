@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react"
 import { readAccount } from "../api.ts"
 import { Button } from "../components/Button.tsx"
 import { Card } from "../components/Card.tsx"
+import { CheckIcon } from "../components/icons.tsx"
 import { PageHeading } from "../components/PageHeading.tsx"
 import { PasswordForm } from "../components/PasswordForm.tsx"
 import { unlock, type UnlockResult } from "../history/unlock.ts"
@@ -14,6 +15,9 @@ import { passwordKeys } from "../password/index.ts"
 import { passwordMessage } from "../passwordMessage.ts"
 import { IDLE_MINUTES } from "../useIdleLock.ts"
 import { useLoad } from "../useLoad.ts"
+import "./UnlockPage.css"
+
+const SERVER_CAN_READ = "https://colota.app/docs/integrations/colota-server-reference/#what-the-server-can-read"
 
 const NOT_SET_UP =
   "Your phone hasn't set up reading in the browser yet. Open Colota on your phone. It asks for your password once."
@@ -55,7 +59,7 @@ export function UnlockPage({ email, onUnlocked, onAddPhone }: Props) {
 
   if (account === null) {
     return (
-      <>
+      <div className="unlock-alone">
         <PageHeading
           title="Connect your phone"
           subtitle="Your history comes from Colota on your phone. Pairing it creates the keys that encrypt your history."
@@ -63,31 +67,45 @@ export function UnlockPage({ email, onUnlocked, onAddPhone }: Props) {
         <div className="actions">
           <Button onClick={onAddPhone}>Add a phone</Button>
         </div>
-      </>
+      </div>
     )
   }
 
   if (account && !account.unlockable) {
     return (
-      <>
+      <div className="unlock-alone">
         <PageHeading title="Unlock your history" subtitle={NOT_SET_UP} />
         <div className="actions">
           <Button onClick={reload}>Check again</Button>
         </div>
-      </>
+      </div>
     )
   }
 
   return (
-    <>
+    <div className="unlock">
       <PageHeading
         title="Unlock your history"
-        subtitle={`Your history is encrypted. Your password opens it in this tab until you close or reload it, or don't use it for ${IDLE_MINUTES} minutes.`}
+        subtitle={`Signed in as ${email}. Your password opens your history in this tab until you close or reload it, or don't use it for ${IDLE_MINUTES} minutes.`}
       />
       <Card>
-        <p className="card-text">Signed in as {email}.</p>
-        <PasswordForm email={email} submit="Unlock" busy="Unlocking…" onSubmit={submit} />
+        <PasswordForm email={email} submit="Unlock" busy="Unlocking…" onSubmit={submit} inline />
       </Card>
-    </>
+      <ul className="unlock-facts" role="list">
+        <li>
+          <CheckIcon />
+          <span>Your phone keeps recording while your history is locked.</span>
+        </li>
+        <li>
+          <CheckIcon />
+          <span>
+            Your history is stored encrypted on the server.{" "}
+            <a href={SERVER_CAN_READ} target="_blank" rel="noreferrer">
+              What the server can read
+            </a>
+          </span>
+        </li>
+      </ul>
+    </div>
   )
 }
