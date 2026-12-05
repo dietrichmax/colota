@@ -98,7 +98,7 @@ export function App() {
           onLock={recoveryKey ? lock : undefined}
           onSignOut={signOut}
         />
-        <div className={`page ${page === "history" && recoveryKey ? "wide" : "narrow"}`}>
+        <div className={`page ${page !== "history" ? "narrow" : recoveryKey ? "wide" : ""}`}>
           <main className="content">
             {signOutFailed && <ErrorMessage>Signing out didn't work. Try again.</ErrorMessage>}
             {page === "users" && <UsersPage />}

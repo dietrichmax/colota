@@ -17,9 +17,10 @@ type Props = {
   onSubmit: (password: string) => Promise<string | null>
   onCancel?: () => void
   danger?: boolean
+  inline?: boolean
 }
 
-export function PasswordForm({ email, submit, busy, onSubmit, onCancel, danger }: Props) {
+export function PasswordForm({ email, submit, busy, onSubmit, onCancel, danger, inline }: Props) {
   const [working, setWorking] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
 
@@ -33,21 +34,37 @@ export function PasswordForm({ email, submit, busy, onSubmit, onCancel, danger }
     setMessage(failed)
   }
 
+  const field = (
+    <TextField label="Password" name="password" type="password" autoComplete="current-password" required autoFocus />
+  )
+  const button = (
+    <Button type="submit" variant={danger ? "danger" : "filled"} disabled={working}>
+      {working ? busy : submit}
+    </Button>
+  )
+
   return (
     <form className="password-form" onSubmit={send}>
       <input type="hidden" name="username" autoComplete="username" value={email} />
-      <TextField label="Password" name="password" type="password" autoComplete="current-password" required autoFocus />
+      {inline ? (
+        <div className="password-inline">
+          {field}
+          {button}
+        </div>
+      ) : (
+        field
+      )}
       {message && <ErrorMessage>{message}</ErrorMessage>}
-      <div className="actions">
-        <Button type="submit" variant={danger ? "danger" : "filled"} disabled={working}>
-          {working ? busy : submit}
-        </Button>
-        {onCancel && (
-          <Button variant="outlined" onClick={onCancel} disabled={working}>
-            Cancel
-          </Button>
-        )}
-      </div>
+      {!inline && (
+        <div className="actions">
+          {button}
+          {onCancel && (
+            <Button variant="outlined" onClick={onCancel} disabled={working}>
+              Cancel
+            </Button>
+          )}
+        </div>
+      )}
     </form>
   )
 }
