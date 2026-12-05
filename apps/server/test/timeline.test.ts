@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import type { Point } from "../web/src/history/points.ts"
-import { type Stay, timelineOf } from "../web/src/history/timeline.ts"
+import { indexAt, type Stay, startTime, timelineOf } from "../web/src/history/timeline.ts"
 
 const HOME = [52.52, 13.405]
 const OFFICE = [52.545, 13.36]
@@ -169,4 +169,17 @@ test("a place is measured from its first stay, so small steps away don't drag it
   detour(points, north(OFFICE_STAY, 80), north(OFFICE_STAY, 160))
 
   assert.deepEqual(placesOf(points), [1, 2, 2, 3])
+})
+
+test("a selection kept by start time stays on its entry when earlier points arrive, and ends when the entry is gone", () => {
+  const before = timelineOf(day()).entries
+  const trip = startTime(before[1])
+  const drive = Array.from({ length: 31 }, (_, i) => point(i - 120, north(HOME, 3000 - i * 100)))
+  const after = timelineOf([...drive, ...day()]).entries
+
+  assert.equal(indexAt(before, trip), 1)
+  assert.equal(indexAt(after, trip), 2)
+  assert.equal(after[0].kind, "trip")
+  assert.equal(indexAt(after, trip + 60), null)
+  assert.equal(indexAt(after, null), null)
 })

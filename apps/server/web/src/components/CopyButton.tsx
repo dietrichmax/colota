@@ -7,7 +7,9 @@ import { useState } from "react"
 import { Button } from "./Button.tsx"
 import { ErrorMessage } from "./ErrorMessage.tsx"
 
-export function CopyButton({ text, variant }: { text: string; variant?: "outlined" }) {
+type Props = { text: string; variant?: "outlined"; label?: string }
+
+export function CopyButton({ text, variant, label = "Copy link" }: Props) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle")
   return (
     <>
@@ -21,13 +23,13 @@ export function CopyButton({ text, variant }: { text: string; variant?: "outline
             )
           }
         >
-          {state === "copied" ? "Copied" : "Copy link"}
+          {state === "copied" ? "Copied" : label}
         </Button>
         <span className="visually-hidden" role="status">
-          {state === "copied" ? "Link copied" : ""}
+          {state === "copied" ? "Copied" : ""}
         </span>
       </div>
-      {state === "failed" && <ErrorMessage>Copying didn't work. Select the link and copy it yourself.</ErrorMessage>}
+      {state === "failed" && <ErrorMessage>Copying didn't work. Select the text and copy it yourself.</ErrorMessage>}
     </>
   )
 }

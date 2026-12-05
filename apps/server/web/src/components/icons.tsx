@@ -99,6 +99,13 @@ export const InfoIcon = () => (
   </svg>
 )
 
+export const PhoneIcon = () => (
+  <svg {...stroke} width={20} height={20} strokeWidth={2}>
+    <rect x="7" y="3" width="10" height="18" rx="2" />
+    <path d="M11 18h2" />
+  </svg>
+)
+
 export const SettingsIcon = () => (
   <svg {...stroke} width={20} height={20} strokeWidth={2}>
     <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />

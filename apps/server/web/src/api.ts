@@ -5,6 +5,62 @@
 
 export type Me = { name: string; email: string; role: "admin" | "user"; version: string }
 
+/** The problem details of an error response; `errorId` starts the server's log line for it. */
+export type Problem = { title?: string; detail?: string; errorId?: string }
+
+type Failure = { status: number | null; retryAfterSeconds?: number | null; problem?: Problem; errorName?: string }
+
+/** A failed request, such as `GET /api/days`, for the page's message and the error report. */
+export class RequestError extends Error {
+  readonly request: string
+  /** Null when fetch rejected, so there was no response. */
+  readonly status: number | null
+  readonly retryAfterSeconds: number | null
+  readonly problem: Problem
+  /** Why a successful response couldn't be used, by name only: the message can quote the body. */
+  readonly errorName: string | null
+
+  constructor(request: string, { status, retryAfterSeconds = null, problem = {}, errorName }: Failure) {
+    super(`${request}: ${status ?? "no response"}`)
+    this.request = request
+    this.status = status
+    this.retryAfterSeconds = retryAfterSeconds
+    this.problem = problem
+    this.errorName = errorName ?? null
+  }
+}
+
+async function get(request: string, url: string, signal?: AbortSignal): Promise<Response> {
+  try {
+    return await fetch(url, { signal })
+  } catch {
+    throw new RequestError(request, { status: null })
+  }
+}
+
+/** The problem details of an error response, if the server sent them and not a proxy's page. */
+async function refusal(request: string, res: Response): Promise<RequestError> {
+  const isProblem = res.headers.get("content-type")?.startsWith("application/problem+json")
+  const body: Record<string, unknown> = isProblem ? await res.json().catch(() => ({})) : {}
+  const text = (key: keyof Problem) => (typeof body[key] === "string" ? { [key]: body[key] } : {})
+  return new RequestError(request, {
+    status: res.status,
+    retryAfterSeconds: res.status === 429 ? limited(res).retryAfterSeconds : null,
+    problem: { ...text("title"), ...text("detail"), ...text("errorId") }
+  })
+}
+
+/** The JSON body of a successful response, if it has the shape `valid` expects. */
+async function bodyOf<T>(request: string, res: Response, valid: (body: T) => boolean): Promise<T> {
+  try {
+    const body: T = await res.json()
+    if (!valid(body)) throw new TypeError("Unexpected response")
+    return body
+  } catch (error) {
+    throw new RequestError(request, { status: res.status, errorName: error instanceof Error ? error.name : "Error" })
+  }
+}
+
 export type LoginResult =
   { kind: "ok" } | { kind: "wrong" } | { kind: "limited"; retryAfterSeconds: number } | { kind: "failed" }
 
@@ -148,10 +204,11 @@ export type Account = {
 
 /** Null while the account has no keys, before the phone set it up. */
 export async function readAccount(): Promise<Account | null> {
-  const res = await fetch("/api/account")
+  const request = "GET /api/account"
+  const res = await get(request, "/api/account")
   if (res.status === 404) return null
-  if (!res.ok) throw new Error(`/api/account answered ${res.status}`)
-  return res.json()
+  if (!res.ok) throw await refusal(request, res)
+  return bodyOf<Account>(request, res, (body) => typeof body === "object" && body !== null)
 }
 
 /** Keeps the sealed recovery key with this session, so the browser opens the history without the password. */
@@ -216,9 +273,16 @@ export type StoredDay = { day: number; inventory: { block?: string }[]; keyCopie
 export async function readDays(from: number, to: number, signal?: AbortSignal): Promise<StoredDay[]> {
   const days: StoredDay[] = []
   for (let next: number | null = from; next !== null;) {
-    const res = await fetch(`/api/days?from=${next}&to=${to}&blocks=true`, { signal })
-    if (!res.ok) throw new Error(`/api/days answered ${res.status}`)
-    const page: { days: StoredDay[]; next: number | null } = await res.json()
+    const request = "GET /api/days"
+    const res = await get(request, `/api/days?from=${next}&to=${to}&blocks=true`, signal)
+    if (!res.ok) throw await refusal(request, res)
+    const page = await bodyOf<{ days: StoredDay[]; next: number | null }>(
+      request,
+      res,
+      (body) =>
+        Array.isArray(body?.days) &&
+        body.days.every((day) => Array.isArray(day?.inventory) && Array.isArray(day?.keyCopies))
+    )
     days.push(...page.days)
     next = page.next
   }

@@ -9,8 +9,6 @@
   gap: var(--space-md);
   padding: var(--space-md) var(--space-lg);
   border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--color-overlay) 40%, transparent);
 }
 
 .selected-entry-title {
