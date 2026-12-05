@@ -24,12 +24,13 @@ export type DayPlace = { date: string; selected: number | null }
 
 type Props = {
   recoveryKey: Uint8Array
+  version: string
   place: DayPlace
   onPlace: (place: DayPlace) => void
   onAddPhone: () => void
 }
 
-export function DayPage({ recoveryKey, place, onPlace, onAddPhone }: Props) {
+export function DayPage({ recoveryKey, version, place, onPlace, onAddPhone }: Props) {
   const { date, selected } = place
   const [state, setState] = useState<DayState>({ kind: "loading" })
   const [attempt, setAttempt] = useState(0)
@@ -110,6 +111,7 @@ export function DayPage({ recoveryKey, place, onPlace, onAddPhone }: Props) {
               key={state.kind === "failed" ? state.at : state.kind}
               state={state}
               date={date}
+              version={version}
               onPick={pick}
               onRetry={retry}
               onAddPhone={onAddPhone}

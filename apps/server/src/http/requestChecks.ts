@@ -3,6 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
+import { randomBytes } from "node:crypto"
 import { STATUS_CODES } from "node:http"
 import type { FastifyInstance, FastifyRequest } from "fastify"
 import type { Pool } from "pg"
@@ -37,12 +38,17 @@ export function checkRequests(app: FastifyInstance, pool: Pool) {
   app.decorateRequest("device")
 
   app.setErrorHandler((error: Failure, _request, reply) => {
-    const status = error.statusCode ?? 500
+    const status = error?.statusCode ?? 500
+    // The user reports it from the response, and the admin finds the log line by it.
+    const errorId = status >= 500 ? randomBytes(4).toString("hex") : undefined
     // Other fields of a PostgreSQL error can hold row values.
-    if (status >= 500) console.error(error.stack)
+    if (errorId) console.error(`Error ${errorId}: ${error?.stack ?? String(error)}`)
     const detail = status < 500 ? error.message : undefined
-    if (error.retryAfter) reply.header("retry-after", error.retryAfter)
-    return reply.code(status).type("application/problem+json").send({ title: STATUS_CODES[status], status, detail })
+    if (error?.retryAfter) reply.header("retry-after", error.retryAfter)
+    return reply
+      .code(status)
+      .type("application/problem+json")
+      .send({ title: STATUS_CODES[status], status, detail, errorId })
   })
   app.setNotFoundHandler(async () => {
     throw failure(404, "Not found")

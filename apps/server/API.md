@@ -16,7 +16,7 @@ Two IDs name a phone. The **server device ID** is a UUID from `/v1/pair` and `GE
 | 429    | Too many requests. `Retry-After` gives the seconds to wait                                           |
 | 5xx    | The server failed. Each write is one transaction, so nothing of it was kept                          |
 
-Errors are `application/problem+json` with `title`, `status` and, below 500, a `detail` text for people. Clients act on the status, never on the text. The device routes refuse body fields they do not know with 400; `/v1/pair` drops them.
+Errors are `application/problem+json` with `title`, `status` and, below 500, a `detail` text for people; from 500 on, an `errorId` that starts the server's log line. Clients act on the status, never on the text. The device routes refuse body fields they do not know with 400; `/v1/pair` drops them.
 
 Every write can be sent again with the same bytes after a timeout or a 5xx: registering and switching answer 200, a batch answers `already_stored`, a read grant answers 204. A phone keeps the bytes it sent until it has an answer and never seals a block again in between, because a new block has a new hash and meets the first one as `overlap`. A retried delete is the exception, see [Deleting](#deleting).
 

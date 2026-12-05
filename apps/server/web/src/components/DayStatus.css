@@ -59,10 +59,18 @@
 }
 
 .day-status-details {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.day-status-details pre {
+  margin: 0;
   padding: var(--space-sm) var(--space-md);
   border-radius: var(--radius-sm);
   background: var(--color-well);
+  font-size: var(--fs-caption);
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 

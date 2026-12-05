@@ -133,7 +133,13 @@ export function App() {
               />
             )}
             {page === "history" && recoveryKey && place && (
-              <DayPage recoveryKey={recoveryKey} place={place} onPlace={setPlace} onAddPhone={() => open("settings")} />
+              <DayPage
+                recoveryKey={recoveryKey}
+                version={me.version}
+                place={place}
+                onPlace={setPlace}
+                onAddPhone={() => open("settings")}
+              />
             )}
           </main>
         </div>

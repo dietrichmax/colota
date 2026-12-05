@@ -48,6 +48,10 @@ Without `TRUST_PROXY` the server sees the proxy's address on every request, so a
 
 A network is one IPv4 address or one IPv6 /64. A refused request gets `429` with `Retry-After`. An upload past `COLOTA_USER_STORAGE_MB` or the daily size gets `over_quota` instead.
 
+## Errors
+
+When a request fails on the server, its log line starts with an error ID such as `Error 0a1b2c3d:`. Show details on the History page shows the same ID, so an ID from a bug report leads to the matching log line.
+
 ## What the Server Can Read
 
 The phone encrypts the history before it uploads it, so the server never sees a position or an exact time. It does see:

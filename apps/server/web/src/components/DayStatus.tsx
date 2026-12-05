@@ -7,13 +7,16 @@ import { type ReactNode, useState } from "react"
 import type { DayState } from "../history/dayState.ts"
 import { Button } from "./Button.tsx"
 import { longDate, shortDate } from "./dates.ts"
-import { failureText } from "./dayStatusText.ts"
+import { CopyButton } from "./CopyButton.tsx"
+import { failureReport, failureText } from "./dayStatusText.ts"
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, PhoneIcon, RefreshIcon, WarningIcon } from "./icons.tsx"
 import "./DayStatus.css"
 
 type Props = {
   state: Exclude<DayState, { kind: "points" }>
   date: string
+  /** The server's version, for the error report. */
+  version: string
   onPick: (date: string) => void
   onRetry: () => void
   onAddPhone: () => void
@@ -40,10 +43,41 @@ function StatusCard({ tone, icon, title, text, children }: CardProps) {
   )
 }
 
-/** What the map area shows instead of a day's points: loading, nothing recorded yet, an empty day or a failed load. */
-export function DayStatus({ state, date, onPick, onRetry, onAddPhone }: Props) {
-  const [details, setDetails] = useState(false)
+type Failed = Extract<DayState, { kind: "failed" }>
 
+function FailureCard({ failure, version, onRetry }: { failure: Failed; version: string; onRetry: () => void }) {
+  const [details, setDetails] = useState(false)
+  // Once per failure, which remounts the card.
+  const [report] = useState(() => failureReport(failure, version))
+  return (
+    <StatusCard tone="error" icon={<WarningIcon />} title="This day couldn't be loaded" text={failureText(failure)}>
+      <div className="actions">
+        <Button onClick={onRetry}>
+          <RefreshIcon />
+          Try again
+        </Button>
+        <button
+          type="button"
+          className="day-status-toggle"
+          aria-expanded={details}
+          aria-controls="day-status-details"
+          onClick={() => setDetails(!details)}
+        >
+          {details ? "Hide details" : "Show details"}
+        </button>
+      </div>
+      {details && (
+        <div id="day-status-details" className="day-status-details">
+          <pre>{report}</pre>
+          <CopyButton text={report} variant="outlined" label="Copy error report" />
+        </div>
+      )}
+    </StatusCard>
+  )
+}
+
+/** What the map area shows instead of a day's points: loading, nothing recorded yet, an empty day or a failed load. */
+export function DayStatus({ state, date, version, onPick, onRetry, onAddPhone }: Props) {
   switch (state.kind) {
     case "loading":
       return (
@@ -91,29 +125,6 @@ export function DayStatus({ state, date, onPick, onRetry, onAddPhone }: Props) {
         </StatusCard>
       )
     case "failed":
-      return (
-        <StatusCard tone="error" icon={<WarningIcon />} title="This day couldn't be loaded" text={failureText(state)}>
-          <div className="actions">
-            <Button onClick={onRetry}>
-              <RefreshIcon />
-              Try again
-            </Button>
-            <button
-              type="button"
-              className="day-status-toggle"
-              aria-expanded={details}
-              aria-controls="day-status-details"
-              onClick={() => setDetails(!details)}
-            >
-              {details ? "Hide details" : "Show details"}
-            </button>
-          </div>
-          {details && (
-            <code id="day-status-details" className="day-status-details">
-              {state.detail}
-            </code>
-          )}
-        </StatusCard>
-      )
+      return <FailureCard failure={state} version={version} onRetry={onRetry} />
   }
 }

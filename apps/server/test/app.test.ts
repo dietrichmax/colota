@@ -489,10 +489,46 @@ test("errors are problem details, and neither the answer nor the log holds what 
   assert.match(String(short.headers["content-type"]), /^application\/problem\+json/)
   assert.equal(short.headers["cache-control"], "no-store")
   assert.ok(!short.body.includes("too short"))
-  assert.deepEqual(failed.json(), { title: "Internal Server Error", status: 500 })
+  const { errorId, ...problem } = failed.json()
+  assert.deepEqual(problem, { title: "Internal Server Error", status: 500 })
+  assert.match(errorId, /^[0-9a-f]{8}$/)
   assert.equal(log.mock.callCount(), 1)
   // As console.error would print it.
   const logged = format(...log.mock.calls[0].arguments)
   assert.match(logged, /broken/)
   assert.ok(!logged.includes(anna.email))
+})
+
+test("a server error carries an ID that starts its log line, so a user's report leads the admin to it", async (t) => {
+  const { post, pool } = await start(t)
+  const log = t.mock.method(console, "error", () => {})
+  const refused = (await post("/api/setup", { ...anna, password: "too short" })).json()
+  t.mock.method(pool, "query", async () => {
+    throw new Error("broken")
+  })
+
+  const first = (await post("/api/login", anna)).json()
+  const second = (await post("/api/login", anna)).json()
+
+  assert.match(first.errorId, /^[0-9a-f]{8}$/)
+  assert.notEqual(first.errorId, second.errorId)
+  assert.ok(format(...log.mock.calls[0].arguments).startsWith(`Error ${first.errorId}: Error: broken`))
+  assert.ok(format(...log.mock.calls[1].arguments).startsWith(`Error ${second.errorId}:`))
+  assert.equal(refused.status, 400)
+  assert.equal("errorId" in refused, false)
+})
+
+test("a thrown value that isn't an Error still gets problem details and an ID in its log line", async (t) => {
+  const { post, pool } = await start(t)
+  const log = t.mock.method(console, "error", () => {})
+  t.mock.method(pool, "query", async () => {
+    throw null
+  })
+
+  const res = await post("/api/login", anna)
+  const { errorId, ...problem } = res.json()
+
+  assert.match(String(res.headers["content-type"]), /^application\/problem\+json/)
+  assert.deepEqual(problem, { title: "Internal Server Error", status: 500 })
+  assert.equal(format(...log.mock.calls[0].arguments), `Error ${errorId}: null`)
 })

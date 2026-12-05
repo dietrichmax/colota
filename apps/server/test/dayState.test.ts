@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { type Account, ResponseError } from "../web/src/api.ts"
+import { type Account, RequestError } from "../web/src/api.ts"
 import type { LocalDay } from "../web/src/history/day.ts"
 import { loadDay, nearestDates } from "../web/src/history/dayState.ts"
 import { localDate, type Point } from "../web/src/history/points.ts"
@@ -99,16 +99,16 @@ test("a step forward never goes past today, and today has none", () => {
   assert.deepEqual(nearestDates(TODAY, TODAY, tomorrow, tomorrow), { earlier: null, later: null })
 })
 
-test("a failed read keeps the status and a limit's wait, so the page can name them, and a lost connection has none", async (t) => {
+test("a failed read keeps the status, the problem details and a limit's wait; a lost connection has no status", async (t) => {
   t.mock.method(Date, "now", () => 1_000)
-  const limit = new Response(null, { status: 429, headers: { "retry-after": "120" } })
+  const problem = { title: "Too Many Requests", errorId: "0a1b2c3d" }
   const limited = await loadDay("2026-11-22", TODAY, {
-    points: () => Promise.reject(new ResponseError("/api/days", limit)),
+    points: () => Promise.reject(new RequestError("GET /api/days", { status: 429, retryAfterSeconds: 120, problem })),
     account: never
   })
   const lost = await loadDay("2026-11-22", TODAY, {
     points: async () => empty,
-    account: () => Promise.reject(new TypeError("Failed to fetch"))
+    account: () => Promise.reject(new RequestError("GET /api/account", { status: null }))
   })
 
   assert.deepEqual(limited, {
@@ -116,13 +116,35 @@ test("a failed read keeps the status and a limit's wait, so the page can name th
     status: 429,
     retryAfterSeconds: 120,
     at: 1_000,
-    detail: "/api/days answered 429"
+    request: "GET /api/days",
+    problem,
+    errorName: null
   })
   assert.deepEqual(lost, {
     kind: "failed",
     status: null,
     retryAfterSeconds: null,
     at: 1_000,
-    detail: "Failed to fetch"
+    request: "GET /api/account",
+    problem: {},
+    errorName: null
+  })
+})
+
+test("a failure after the requests succeeded is no connection problem and keeps only the error's name", async (t) => {
+  t.mock.method(Date, "now", () => 1_000)
+  const broken = await loadDay("2026-11-22", TODAY, {
+    points: () => Promise.reject(new TypeError("Cannot read properties of undefined (reading 'secret')")),
+    account: never
+  })
+
+  assert.deepEqual(broken, {
+    kind: "failed",
+    status: 200,
+    retryAfterSeconds: null,
+    at: 1_000,
+    request: null,
+    problem: {},
+    errorName: "TypeError"
   })
 })

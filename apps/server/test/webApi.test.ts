@@ -11,7 +11,7 @@ import {
   readMe,
   readSetupStatus,
   removeDevice,
-  ResponseError,
+  RequestError,
   setUp
 } from "../web/src/api.ts"
 
@@ -215,10 +215,61 @@ test("a refused read of the days keeps its status and a limit's wait, which the 
   answer(t, new Response(null, { status: 503 }))
   await assert.rejects(
     readDays(10, 14),
-    (error) => error instanceof ResponseError && error.status === 503 && error.retryAfterSeconds === null
+    (error) => error instanceof RequestError && error.status === 503 && error.retryAfterSeconds === null
   )
 
   t.mock.restoreAll()
   answer(t, new Response(null, { status: 429, headers: { "retry-after": "840" } }))
-  await assert.rejects(readDays(10, 14), (error) => error instanceof ResponseError && error.retryAfterSeconds === 840)
+  await assert.rejects(readDays(10, 14), (error) => error instanceof RequestError && error.retryAfterSeconds === 840)
+})
+
+test("a refused read keeps the server's problem details and error ID, but nothing from a proxy's page", async (t) => {
+  const problem = { title: "Internal Server Error", status: 500, detail: 7, errorId: "0a1b2c3d" }
+  answer(
+    t,
+    new Response(JSON.stringify(problem), { status: 500, headers: { "content-type": "application/problem+json" } })
+  )
+  await assert.rejects(
+    readDays(10, 14),
+    (error) =>
+      error instanceof RequestError &&
+      error.request === "GET /api/days" &&
+      JSON.stringify(error.problem) === JSON.stringify({ title: "Internal Server Error", errorId: "0a1b2c3d" })
+  )
+
+  t.mock.restoreAll()
+  answer(t, Response.json({ title: "Bad Gateway", errorId: "proxy" }, { status: 502 }))
+  await assert.rejects(
+    readDays(10, 14),
+    (error) => error instanceof RequestError && Object.keys(error.problem).length === 0
+  )
+
+  t.mock.restoreAll()
+  answer(t, new Response("{ broken", { status: 500, headers: { "content-type": "application/problem+json" } }))
+  await assert.rejects(
+    readDays(10, 14),
+    (error) => error instanceof RequestError && error.status === 500 && Object.keys(error.problem).length === 0
+  )
+})
+
+test("only a rejected fetch counts as no response; an unusable 200 keeps its status and the error's name", async (t) => {
+  answer(t, new TypeError("Failed to fetch"))
+  await assert.rejects(readDays(10, 14), (error) => error instanceof RequestError && error.status === null)
+
+  t.mock.restoreAll()
+  answer(
+    t,
+    new Response("<html>Sign in to the proxy</html>", { status: 200, headers: { "content-type": "text/html" } })
+  )
+  await assert.rejects(
+    readDays(10, 14),
+    (error) => error instanceof RequestError && error.status === 200 && error.errorName === "SyntaxError"
+  )
+
+  t.mock.restoreAll()
+  answer(t, Response.json({ days: [{ day: 10 }], next: null }))
+  await assert.rejects(
+    readDays(10, 14),
+    (error) => error instanceof RequestError && error.status === 200 && error.errorName === "TypeError"
+  )
 })

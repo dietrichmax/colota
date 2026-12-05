@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type Account, ResponseError } from "../api.ts"
+import { type Account, type Problem, RequestError } from "../api.ts"
 import type { LocalDay } from "./day.ts"
 
 export type DayState =
@@ -11,7 +11,16 @@ export type DayState =
   | { kind: "points"; day: LocalDay }
   | { kind: "empty"; unreadable: number; earlier: string | null; later: string | null }
   | { kind: "none" }
-  | { kind: "failed"; status: number | null; retryAfterSeconds: number | null; at: number; detail: string }
+  | {
+      kind: "failed"
+      /** Null when there was no response. */
+      status: number | null
+      retryAfterSeconds: number | null
+      at: number
+      request: string | null
+      problem: Problem
+      errorName: string | null
+    }
 
 type Sources = { points: () => Promise<LocalDay>; account: () => Promise<Account | null> }
 
@@ -44,13 +53,16 @@ export async function loadDay(date: string, today: string, sources: Sources): Pr
       ...nearestDates(date, today, account.firstDay, account.lastDay)
     }
   } catch (error) {
-    const refused = error instanceof ResponseError ? error : null
+    const failed = error instanceof RequestError ? error : null
     return {
       kind: "failed",
-      status: refused?.status ?? null,
-      retryAfterSeconds: refused?.retryAfterSeconds ?? null,
+      // Anything else broke after the requests, which all succeeded.
+      status: failed ? failed.status : 200,
+      retryAfterSeconds: failed?.retryAfterSeconds ?? null,
       at: Date.now(),
-      detail: error instanceof Error ? error.message : String(error)
+      request: failed?.request ?? null,
+      problem: failed?.problem ?? {},
+      errorName: failed ? failed.errorName : error instanceof Error ? error.name : "Error"
     }
   }
 }
