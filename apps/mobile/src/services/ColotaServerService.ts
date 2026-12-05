@@ -34,7 +34,10 @@ class ColotaServerService {
     return ColotaServerModule.getServer()
   }
 
-  /** Rejects with `E_REFUSED` (the status as message), `E_RATE_LIMITED`, `E_RETRY` without an answer, or `E_PAIR`. */
+  /**
+   * Rejects with `E_REFUSED` (the status as message), `E_RATE_LIMITED`, `E_UNTRUSTED` for a certificate this phone
+   * doesn't trust, `E_RETRY` without an answer, or `E_PAIR`.
+   */
   static async pair(server: string, code: string): Promise<void> {
     this.ensureModule()
     return ColotaServerModule.pair(server, code)

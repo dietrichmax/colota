@@ -35,9 +35,10 @@ sealed class Answer<out T> {
 
     /**
      * No answer, a 5xx, a redirect, an answer this app can't read or a 4xx from something other than the server:
-     * send the same bytes again later. [status] is 0 without one.
+     * send the same bytes again later. [status] is 0 without one. [untrusted] means this phone doesn't trust the
+     * server's certificate, which no retry fixes until its CA is imported.
      */
-    data class Retry(val status: Int) : Answer<Nothing>()
+    data class Retry(val status: Int, val untrusted: Boolean = false) : Answer<Nothing>()
 }
 
 class Paired(val id: String, val token: String)
@@ -189,7 +190,7 @@ class ColotaApi(
                     else -> e.javaClass.simpleName
                 }
                 AppLogger.w(TAG, "$route: no answer: $reason")
-                Answer.Retry(0)
+                Answer.Retry(0, untrusted = e is SSLHandshakeException && TlsFailure.serverNotTrusted(e))
             } finally {
                 connection?.disconnect()
             }

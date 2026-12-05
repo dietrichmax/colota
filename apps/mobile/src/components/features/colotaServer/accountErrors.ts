@@ -12,6 +12,7 @@ export function accountError(code: string | undefined): TranslationKey | null {
   if (code === "E_NO_WORDS") return "colotaServer.err.noWords"
   if (code === "E_REFUSED") return "colotaServer.err.removed"
   if (code === "E_RATE_LIMITED") return "colotaServer.err.busy"
+  if (code === "E_UNTRUSTED") return "colotaServer.err.untrusted"
   if (code === "E_RETRY") return "colotaServer.err.offline"
   return "colotaServer.err.account"
 }
