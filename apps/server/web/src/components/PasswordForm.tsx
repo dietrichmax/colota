@@ -16,9 +16,10 @@ type Props = {
   /** Resolves with the message to show, or null when it worked. */
   onSubmit: (password: string) => Promise<string | null>
   onCancel?: () => void
+  danger?: boolean
 }
 
-export function PasswordForm({ email, submit, busy, onSubmit, onCancel }: Props) {
+export function PasswordForm({ email, submit, busy, onSubmit, onCancel, danger }: Props) {
   const [working, setWorking] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
 
@@ -38,7 +39,7 @@ export function PasswordForm({ email, submit, busy, onSubmit, onCancel }: Props)
       <TextField label="Password" name="password" type="password" autoComplete="current-password" required autoFocus />
       {message && <ErrorMessage>{message}</ErrorMessage>}
       <div className="actions">
-        <Button type="submit" disabled={working}>
+        <Button type="submit" variant={danger ? "danger" : "filled"} disabled={working}>
           {working ? busy : submit}
         </Button>
         {onCancel && (

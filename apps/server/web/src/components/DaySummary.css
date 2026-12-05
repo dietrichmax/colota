@@ -92,7 +92,17 @@
 }
 
 .day-entries button[aria-pressed="true"] {
-  background: var(--color-primary-container);
+  background-color: var(--color-primary-container);
+}
+
+@media (hover: hover) {
+  .day-entries button:hover {
+    background-image: var(--hover-layer);
+  }
+}
+
+.day-entries button:active {
+  background-image: var(--press-layer);
 }
 
 .day-entries button:focus-visible {
