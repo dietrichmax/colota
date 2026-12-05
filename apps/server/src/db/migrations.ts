@@ -42,6 +42,9 @@ export const migrations = [
     household_id uuid not null,
     user_id uuid not null,
     expires_at timestamptz not null,
+    kept_key bytea check (length(kept_key) = 60),
+    kept_until timestamptz,
+    check ((kept_key is null) = (kept_until is null)),
     foreign key (household_id, user_id) references users (household_id, id) on delete cascade
   );
   create index on sessions (household_id, user_id);

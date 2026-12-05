@@ -13,12 +13,14 @@ import { NavRail, type Page } from "./components/NavRail.tsx"
 import { takeInviteToken } from "./inviteLink.ts"
 import { AcceptInvitePage } from "./pages/AcceptInvitePage.tsx"
 import { DayPage } from "./pages/DayPage.tsx"
+import { forget } from "./history/keepUnlocked.ts"
 import { LoginPage } from "./pages/LoginPage.tsx"
 import { SettingsPage } from "./pages/SettingsPage.tsx"
 import { SetupPage } from "./pages/SetupPage.tsx"
 import { UnlockPage } from "./pages/UnlockPage.tsx"
 import { UsersPage } from "./pages/UsersPage.tsx"
 import { useIdleLock } from "./useIdleLock.ts"
+import { useKeptCheck } from "./useKeptCheck.ts"
 
 type State =
   | { kind: "loading" }
@@ -38,17 +40,25 @@ export function App() {
   const [state, setState] = useState<State>({ kind: "loading" })
   const [invite, setInvite] = useState<string | null>(null)
   const [recoveryKey, setRecoveryKey] = useState<Uint8Array | null>(null)
+  const [kept, setKept] = useState(false)
   const [signOutFailed, setSignOutFailed] = useState(false)
   const signingOut = useRef(false)
-  const lock = useCallback(
-    () =>
-      setRecoveryKey((key) => {
-        key?.fill(0)
-        return null
-      }),
-    []
-  )
-  useIdleLock(recoveryKey !== null, lock)
+  const lock = useCallback(() => {
+    setKept(false)
+    setRecoveryKey((key) => {
+      key?.fill(0)
+      return null
+    })
+  }, [])
+  const unlocked = useCallback((key: Uint8Array, kept: boolean) => {
+    setRecoveryKey((old) => {
+      if (old !== key) old?.fill(0)
+      return key
+    })
+    setKept(kept)
+  }, [])
+  useIdleLock(recoveryKey !== null && !kept, lock)
+  useKeptCheck(recoveryKey !== null && kept, lock)
 
   const refresh = useCallback(() => {
     readState().then(setState, () => setState({ kind: "unreachable" }))
@@ -72,10 +82,16 @@ export function App() {
     setState((s) => (s.kind === "signedIn" ? { ...s, page } : s))
   }
 
+  // Waits for the server, or the unlock page would open the kept key again at once.
+  async function stopKeeping() {
+    if (kept && state.kind === "signedIn") await forget(state.me.email)
+  }
+
   function signOut() {
     if (signingOut.current) return
     signingOut.current = true
     setSignOutFailed(false)
+    // Logout deletes the session and the kept key with it.
     logOut()
       .then(
         () => {
@@ -95,7 +111,7 @@ export function App() {
           page={page}
           admin={me.role === "admin"}
           onOpen={open}
-          onLock={recoveryKey ? lock : undefined}
+          onLock={recoveryKey ? () => stopKeeping().then(lock) : undefined}
           onSignOut={signOut}
         />
         <div className={`page ${page !== "history" ? "narrow" : recoveryKey ? "wide" : ""}`}>
@@ -104,7 +120,7 @@ export function App() {
             {page === "users" && <UsersPage />}
             {page === "settings" && <SettingsPage me={me} />}
             {page === "history" && !recoveryKey && (
-              <UnlockPage email={me.email} onUnlocked={setRecoveryKey} onAddPhone={() => open("settings")} />
+              <UnlockPage email={me.email} onUnlocked={unlocked} onAddPhone={() => open("settings")} />
             )}
             {page === "history" && recoveryKey && <DayPage recoveryKey={recoveryKey} />}
           </main>
@@ -124,7 +140,7 @@ export function App() {
             signedInAs={state.kind === "signedIn" ? state.me.email : undefined}
             onDone={() => {
               // Accepting signs this browser in to the new account, so the old one's history must close.
-              lock()
+              stopKeeping().then(lock)
               setInvite(null)
               refresh()
             }}

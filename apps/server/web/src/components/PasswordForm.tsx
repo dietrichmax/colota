@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type FormEvent, useState } from "react"
+import { type FormEvent, type ReactNode, useState } from "react"
 import { Button } from "./Button.tsx"
 import { ErrorMessage } from "./ErrorMessage.tsx"
 import { TextField } from "./TextField.tsx"
@@ -18,9 +18,10 @@ type Props = {
   onCancel?: () => void
   danger?: boolean
   inline?: boolean
+  children?: ReactNode
 }
 
-export function PasswordForm({ email, submit, busy, onSubmit, onCancel, danger, inline }: Props) {
+export function PasswordForm({ email, submit, busy, onSubmit, onCancel, danger, inline, children }: Props) {
   const [working, setWorking] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
 
@@ -54,6 +55,7 @@ export function PasswordForm({ email, submit, busy, onSubmit, onCancel, danger, 
       ) : (
         field
       )}
+      {children}
       {message && <ErrorMessage>{message}</ErrorMessage>}
       {!inline && (
         <div className="actions">

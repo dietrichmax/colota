@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { fromBase64 } from "../web/src/history/bytes.ts"
+import { openSealedKey, sealKey } from "../web/src/history/keptKey.ts"
 import { type DayKeys, openKeyCopy, openWrappedKey } from "../web/src/history/keys.ts"
 import { pointsOf } from "../web/src/history/day.ts"
 import { decodePoints, localDate, openBlock, type Point } from "../web/src/history/points.ts"
@@ -126,4 +127,18 @@ test("a point belongs to the local date in its own zone, so a late evening in Be
 
   assert.equal(localDate(point(at, "Europe/Berlin")), "2026-07-01")
   assert.equal(localDate(point(at, "America/New_York")), "2026-06-30")
+})
+
+test("a kept recovery key is 60 bytes, as the server takes it, and only this browser's key opens it", async () => {
+  const opened = (await recoveryKey())!
+  const { key, sealed } = await sealKey(opened)
+  assert.equal(sealed.length, 60)
+  assert.equal(key.extractable, false)
+  assert.deepEqual(await openSealedKey(key, sealed), opened)
+
+  const other = await sealKey(opened)
+  assert.equal(await openSealedKey(other.key, sealed), null)
+  const changed = sealed.slice()
+  changed[20] ^= 1
+  assert.equal(await openSealedKey(key, changed), null)
 })

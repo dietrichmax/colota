@@ -1,0 +1,27 @@
+.checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-md);
+}
+
+.checkbox input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: var(--space-xxs) 0 0;
+  accent-color: var(--color-primary);
+}
+
+.checkbox-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  font-size: var(--fs-body);
+  color: var(--color-text);
+}
+
+.checkbox-hint {
+  font-size: var(--fs-description);
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+}

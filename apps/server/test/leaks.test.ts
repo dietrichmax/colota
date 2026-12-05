@@ -79,6 +79,13 @@ test("the server stores no password, token or code in any column and shows no ro
     payload: { password: anna.password }
   })
   assert.equal(unlocked.statusCode, 200)
+  const kept = await server.app.inject({
+    method: "PUT",
+    url: "/api/session/kept-key",
+    cookies: { "__Host-session": server.session },
+    payload: { keptKey: base64(randomBytes(60)) }
+  })
+  assert.equal(kept.statusCode, 204)
 
   const next = nextPhone(phone)
   const nextToken = await server.pairPhone("New phone")

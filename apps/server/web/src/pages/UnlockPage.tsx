@@ -3,13 +3,15 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { readAccount } from "../api.ts"
 import { Button } from "../components/Button.tsx"
 import { Card } from "../components/Card.tsx"
+import { Checkbox } from "../components/Checkbox.tsx"
 import { CheckIcon } from "../components/icons.tsx"
 import { PageHeading } from "../components/PageHeading.tsx"
 import { PasswordForm } from "../components/PasswordForm.tsx"
+import { keepUnlocked, reopen } from "../history/keepUnlocked.ts"
 import { unlock, type UnlockResult } from "../history/unlock.ts"
 import { passwordKeys } from "../password/index.ts"
 import { passwordMessage } from "../passwordMessage.ts"
@@ -33,12 +35,14 @@ function messageFor(result: Exclude<UnlockResult, { kind: "ok" }>): string {
   }
 }
 
-type Props = { email: string; onUnlocked: (recoveryKey: Uint8Array) => void; onAddPhone: () => void }
+type Props = { email: string; onUnlocked: (recoveryKey: Uint8Array, kept: boolean) => void; onAddPhone: () => void }
 
 export function UnlockPage({ email, onUnlocked, onAddPhone }: Props) {
   // A failed load shows the form, which tells the reason when it is used.
   const { data: account, failed, reload } = useLoad(readAccount)
   const mounted = useRef(true)
+  const [keep, setKeep] = useState(false)
+  const [reopening, setReopening] = useState(true)
   useEffect(() => {
     mounted.current = true
     return () => {
@@ -46,16 +50,28 @@ export function UnlockPage({ email, onUnlocked, onAddPhone }: Props) {
     }
   }, [])
 
+  useEffect(() => {
+    reopen(email).then((key) => {
+      if (!mounted.current) key?.fill(0)
+      else if (key) onUnlocked(key, true)
+      else setReopening(false)
+    })
+  }, [email, onUnlocked])
+
   async function submit(password: string): Promise<string | null> {
     const result = await unlock(email, password, passwordKeys)
     if (result.kind !== "ok") return messageFor(result)
+    if (keep && !(await keepUnlocked(email, result.recoveryKey))) {
+      result.recoveryKey.fill(0)
+      return "This browser couldn't stay unlocked. Try again, or unlock without keeping it."
+    }
     // Signing out or leaving meanwhile must not hand the key to whoever uses the tab next.
-    if (mounted.current) onUnlocked(result.recoveryKey)
+    if (mounted.current) onUnlocked(result.recoveryKey, keep)
     else result.recoveryKey.fill(0)
     return null
   }
 
-  if (account === undefined && !failed) return null
+  if (reopening || (account === undefined && !failed)) return null
 
   if (account === null) {
     return (
@@ -89,7 +105,14 @@ export function UnlockPage({ email, onUnlocked, onAddPhone }: Props) {
         subtitle={`Signed in as ${email}. Your password opens your history in this tab until you close or reload it, or don't use it for ${IDLE_MINUTES} minutes.`}
       />
       <Card>
-        <PasswordForm email={email} submit="Unlock" busy="Unlocking…" onSubmit={submit} inline />
+        <PasswordForm email={email} submit="Unlock" busy="Unlocking…" onSubmit={submit} inline>
+          <Checkbox
+            label="Keep unlocked on this browser for 7 days"
+            hint="It stays open after reloading or closing the tab, until you lock it or sign out. Use this only on a computer nobody else uses."
+            checked={keep}
+            onChange={(event) => setKeep(event.target.checked)}
+          />
+        </PasswordForm>
       </Card>
       <ul className="unlock-facts" role="list">
         <li>
