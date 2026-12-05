@@ -39,7 +39,7 @@ export function UserList({ email, users, onCreated }: Props) {
             user.email !== email &&
             resetting !== user.id && (
               <Button
-                variant="outlined"
+                variant="plain"
                 aria-label={`Reset the password of ${user.name}`}
                 onClick={() => setResetting(user.id)}
               >

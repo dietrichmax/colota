@@ -52,7 +52,7 @@ export function ResetPasswordPage({ token, signedInAs, onDone, onCancel }: Props
         <ErrorMessage>{messageFor(found, "Opening the reset link")}</ErrorMessage>
         <div className="actions">
           {found.kind !== "gone" && <Button onClick={reload}>Try again</Button>}
-          <Button variant="outlined" onClick={onCancel}>
+          <Button variant="plain" onClick={onCancel}>
             Close
           </Button>
         </div>

@@ -5,7 +5,6 @@
 }
 
 .button.icon-button[aria-pressed="true"] {
-  border-color: transparent;
   background-color: var(--color-primary-container);
   color: var(--color-on-primary-container);
 }

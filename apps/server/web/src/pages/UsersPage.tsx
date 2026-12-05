@@ -86,7 +86,7 @@ export function UsersPage({ email }: { email: string }) {
       {usersFailed && (
         <ErrorMessage>
           Loading the users didn't work.{" "}
-          <Button variant="outlined" onClick={loadUsers}>
+          <Button variant="plain" onClick={loadUsers}>
             Try again
           </Button>
         </ErrorMessage>
