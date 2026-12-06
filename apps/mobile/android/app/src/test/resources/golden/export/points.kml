@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Colota Location Export</name>
+    <description>Exported tracks from Colota Tracking</description>
+    <Style id="pathStyle">
+      <LineStyle>
+        <color>ff0000ff</color>
+        <width>4</width>
+      </LineStyle>
+    </Style>
+    <Placemark>
+      <TimeStamp><when>2023-11-14T22:13:20.000Z</when></TimeStamp>
+      <description>Accuracy: 8.5m, Speed: 1.4m/s</description>
+      <ExtendedData>
+        <Data name="accuracy"><value>8.5</value></Data>
+        <Data name="altitude"><value>520.2</value></Data>
+        <Data name="speed"><value>1.4</value></Data>
+        <Data name="bearing"><value>270.5</value></Data>
+        <Data name="battery"><value>91</value></Data>
+        <Data name="battery_status"><value>Charging</value></Data>
+        <Data name="note"><value></value></Data>
+      </ExtendedData>
+      <Point>
+        <coordinates>11.576124,48.137154,520.2</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <TimeStamp><when>2023-11-14T22:14:20.000Z</when></TimeStamp>
+      <description>Accuracy: 12m, Speed: 2m/s</description>
+      <ExtendedData>
+        <Data name="accuracy"><value>12</value></Data>
+        <Data name="altitude"><value>525</value></Data>
+        <Data name="speed"><value>2</value></Data>
+        <Data name="bearing"><value>275</value></Data>
+        <Data name="battery"><value>90</value></Data>
+        <Data name="battery_status"><value>Full</value></Data>
+        <Data name="note"><value></value></Data>
+      </ExtendedData>
+      <Point>
+        <coordinates>11.577003,48.138001,525</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <TimeStamp><when>2023-11-14T22:30:00.000Z</when></TimeStamp>
+      <description>Accuracy: 5m, Speed: 3m/s</description>
+      <ExtendedData>
+        <Data name="accuracy"><value>5</value></Data>
+        <Data name="altitude"><value>530</value></Data>
+        <Data name="speed"><value>3</value></Data>
+        <Data name="bearing"><value>10</value></Data>
+        <Data name="battery"><value>88</value></Data>
+        <Data name="battery_status"><value>Unplugged/Discharging</value></Data>
+        <Data name="note"><value></value></Data>
+      </ExtendedData>
+      <Point>
+        <coordinates>11.58,48.14,530</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <TimeStamp><when>2023-11-14T22:31:00.000Z</when></TimeStamp>
+      <description>Accuracy: 6.2m, Speed: 0m/s</description>
+      <ExtendedData>
+        <Data name="accuracy"><value>6.2</value></Data>
+        <Data name="altitude"><value>0</value></Data>
+        <Data name="speed"><value>0</value></Data>
+        <Data name="bearing"><value>0</value></Data>
+        <Data name="battery"><value>87</value></Data>
+        <Data name="battery_status"><value>Unknown</value></Data>
+        <Data name="note"><value></value></Data>
+      </ExtendedData>
+      <Point>
+        <coordinates>11.5811,48.1405,0</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <TimeStamp><when>2023-11-14T22:13:20.000Z</when></TimeStamp>
+      <description>Accuracy: 4.5m, Speed: 0.8m/s</description>
+      <ExtendedData>
+        <Data name="accuracy"><value>4.5</value></Data>
+        <Data name="altitude"><value>34.1</value></Data>
+        <Data name="speed"><value>0.8</value></Data>
+        <Data name="bearing"><value>90</value></Data>
+        <Data name="battery"><value>64</value></Data>
+        <Data name="battery_status"><value>Unplugged/Discharging</value></Data>
+        <Data name="note"><value>Café 🦌, &quot;big&quot; &lt;antlers&gt; &amp; more</value></Data>
+      </ExtendedData>
+      <Point>
+        <coordinates>13.404954,52.520008,34.1</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <TimeStamp><when>2023-11-14T22:15:20.000Z</when></TimeStamp>
+      <description>Accuracy: 0m, Speed: 0m/s</description>
+      <ExtendedData>
+        <Data name="accuracy"><value>0</value></Data>
+        <Data name="altitude"><value>0</value></Data>
+        <Data name="speed"><value>0</value></Data>
+        <Data name="bearing"><value>0</value></Data>
+        <Data name="battery"><value>0</value></Data>
+        <Data name="battery_status"><value></value></Data>
+        <Data name="note"><value></value></Data>
+      </ExtendedData>
+      <Point>
+        <coordinates>13.4061,52.5205,0</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <name>Track Path</name>
+      <styleUrl>#pathStyle</styleUrl>
+      <LineString>
+        <tessellate>1</tessellate>
+        <coordinates>
+          11.576124,48.137154,520.2
+          11.577003,48.138001,525
+          11.58,48.14,530
+          11.5811,48.1405,0
+          13.404954,52.520008,34.1
+          13.4061,52.5205,0
+        </coordinates>
+      </LineString>
+    </Placemark>
+  </Document>
+</kml>

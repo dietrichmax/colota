@@ -577,6 +577,16 @@ class ExportConvertersTest {
         }
     }
 
+    /** Every point of both trip fixtures, the note and the point without fixes included. */
+    private val pointFixture = tripFixture.flatMap { it.rows } + noteFixture.flatMap { it.rows }
+
+    @Test
+    fun `convert matches the golden files the browser also reads`() {
+        for (format in listOf("csv", "geojson", "gpx", "kml")) {
+            assertEquals(format, norm(golden("points.$format")), norm(ExportConverters.convert(format, pointFixture)))
+        }
+    }
+
     // --- Trip-export edge cases (no trips / empty trip) ---
 
     @Test

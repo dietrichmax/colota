@@ -6,37 +6,19 @@
 // The app's TripConverters.kt written again, so a file from the browser reads like one from the app; the app's golden
 // files in golden/export/ pin both.
 
-export type ExportFormat = "geojson" | "gpx" | "kml" | "csv"
-
-/** A point as the app's export reads it: degrees, metres, metres per second; null when unknown. */
-export type ExportRow = {
-  timestamp: number
-  latitude: number
-  longitude: number
-  accuracy: number | null
-  altitude: number | null
-  speed: number | null
-  bearing: number | null
-  battery: number | null
-  batteryStatus: number | null
-  note: string | null
-}
+import {
+  csvField,
+  type ExportFormat,
+  type ExportRow,
+  isoTime,
+  jsonNum,
+  jsonText,
+  numOrZero,
+  statusLabel,
+  xmlEscape
+} from "./exportText.ts"
 
 export type TripExport = { index: number; color: string; rows: ExportRow[] }
-
-const isoTime = (seconds: number) => new Date(seconds * 1000).toISOString()
-const numOrZero = (value: number | null) => String(value ?? 0)
-const jsonNum = (value: number | null) => (value === null ? "null" : String(value))
-const jsonText = (value: string | null) => (value === null ? "null" : JSON.stringify(value))
-
-const STATUS = ["Unknown", "Unplugged/Discharging", "Charging", "Full"]
-const statusLabel = (status: number | null) => (status === null ? null : (STATUS[status] ?? `Unknown (${status})`))
-
-const XML: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }
-const xmlEscape = (text: string) => text.replace(/[&<>"']/g, (char) => XML[char])
-
-const csvField = (text: string | null) =>
-  text === null ? "" : /[,"\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
 
 /** #RRGGBB as KML's ffBBGGRR. */
 const kmlColor = (hex: string) => {
