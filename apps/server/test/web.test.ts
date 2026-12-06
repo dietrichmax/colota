@@ -112,12 +112,3 @@ test("the web UI shows the app's logo", () => {
   const logo = (path: string) => readFileSync(new URL(path, import.meta.url))
   assert.deepEqual(logo("../web/public/logo.svg"), logo("../../../packages/shared/logo/logo.svg"))
 })
-
-test("the browser cuts trips by the app's own rule, a byte copy because the image build sees only apps/server", () => {
-  const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8")
-  assert.equal(
-    source("../web/src/history/trips.ts"),
-    source("../../../packages/shared/src/trips.ts"),
-    "copy packages/shared/src/trips.ts to web/src/history/trips.ts"
-  )
-})

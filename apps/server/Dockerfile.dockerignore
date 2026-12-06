@@ -1,0 +1,8 @@
+*
+!apps/server
+!packages/shared/src
+apps/server/node_modules
+apps/server/dist
+apps/server/test
+apps/server/.dev-tls
+**/.env
