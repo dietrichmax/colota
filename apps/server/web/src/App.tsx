@@ -48,6 +48,8 @@ export function App() {
   const [place, setPlace] = useState<DayPlace | null>(null)
   const [signOutFailed, setSignOutFailed] = useState(false)
   const signingOut = useRef(false)
+  // The settings section that sent the user to unlock, to return to once unlocked.
+  const unlockFor = useRef<SettingsTab | null>(null)
   const lock = useCallback(() => {
     setKept(false)
     setRecoveryKey((key) => {
@@ -62,6 +64,9 @@ export function App() {
     })
     setKept(kept)
     setPlace((place) => place ?? { from: today(), to: today(), selected: null, day: null })
+    const tab = unlockFor.current
+    unlockFor.current = null
+    if (tab) setState((s) => (s.kind === "signedIn" ? { ...s, page: "settings", tab } : s))
   }, [])
   const signedOut = useCallback(() => {
     lock()
@@ -88,6 +93,7 @@ export function App() {
 
   const showLink = link !== null && (state.kind === "signedIn" || state.kind === "signedOut")
   const open = (page: Page, tab: SettingsTab | null = null) => {
+    unlockFor.current = null
     setSignOutFailed(false)
     setState((s) => (s.kind === "signedIn" ? { ...s, page, tab } : s))
   }
@@ -146,9 +152,14 @@ export function App() {
                 me={me}
                 tab={tab}
                 accountMenu={account}
+                recoveryKey={recoveryKey}
                 onTab={(tab) => open("settings", tab)}
                 onAddPhone={addPhone}
                 onLockHere={() => stopKeeping().then(lock)}
+                onUnlock={() => {
+                  open("history")
+                  unlockFor.current = "backups"
+                }}
               />
             )}
             {page === "addPhone" && (

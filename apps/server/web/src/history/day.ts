@@ -29,6 +29,17 @@ export async function pointsOf(
   signal?: AbortSignal
 ): Promise<LocalDay> {
   const days = await read(dayNumber(from) - 1, dayNumber(to) + 1)
+  const opened = await openDays(recoveryKey, days, signal)
+  const localDate = dateReader()
+  const points = opened.points.filter((point) => {
+    const date = localDate(point)
+    return date >= from && date <= to
+  })
+  return { points, unreadable: opened.unreadable }
+}
+
+/** The points of stored days in time order, and how many of their blocks couldn't be opened. */
+export async function openDays(recoveryKey: Uint8Array, days: StoredDay[], signal?: AbortSignal): Promise<LocalDay> {
   // Opening keys and blocks is the slow part; a range left meanwhile shouldn't hold the next one up.
   signal?.throwIfAborted()
   const copies = days.flatMap((stored) => stored.keyCopies)
@@ -37,13 +48,6 @@ export async function pointsOf(
   const keys = new Map(opened.flatMap((copy) => (copy ? [[copy.id, copy.key] as const] : [])))
   const blocks = days.flatMap((stored) => stored.inventory.flatMap((entry) => (entry.block ? [entry.block] : [])))
   const results = await Promise.all(blocks.map((block) => settled(openBlock(keys, fromBase64(block)))))
-  const localDate = dateReader()
-  const points = results
-    .flatMap((found) => found ?? [])
-    .filter((point) => {
-      const date = localDate(point)
-      return date >= from && date <= to
-    })
-    .sort((a, b) => a.at - b.at)
+  const points = results.flatMap((found) => found ?? []).sort((a, b) => a.at - b.at)
   return { points, unreadable: results.filter((found) => !found).length }
 }

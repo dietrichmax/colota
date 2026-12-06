@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
-import { convertTrips, type ExportFormat, type ExportRow, type TripExport } from "../web/src/history/tripExport.ts"
+import type { ExportFormat, ExportRow } from "../web/src/history/exportText.ts"
+import { convertTrips, type TripExport } from "../web/src/history/tripExport.ts"
 
 const golden = (name: string) =>
   readFileSync(new URL(`../../mobile/android/app/src/test/resources/golden/export/${name}`, import.meta.url), "utf8")

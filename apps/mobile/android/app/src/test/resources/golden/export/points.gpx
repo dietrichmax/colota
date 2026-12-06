@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Colota" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata>
+    <name>Colota Location Export</name>
+    <time>2026-12-06T12:59:31.000Z</time>
+  </metadata>
+  <trk>
+    <name>Colota Track Export</name>
+    <trkseg>
+      <trkpt lat="48.137154" lon="11.576124">
+        <ele>520.2</ele>
+        <time>2023-11-14T22:13:20.000Z</time>
+        <extensions>
+          <accuracy>8.5</accuracy>
+          <speed>1.4</speed>
+          <bearing>270.5</bearing>
+          <battery>91</battery>
+          <battery_status>Charging</battery_status>
+          <note></note>
+        </extensions>
+      </trkpt>
+      <trkpt lat="48.138001" lon="11.577003">
+        <ele>525</ele>
+        <time>2023-11-14T22:14:20.000Z</time>
+        <extensions>
+          <accuracy>12</accuracy>
+          <speed>2</speed>
+          <bearing>275</bearing>
+          <battery>90</battery>
+          <battery_status>Full</battery_status>
+          <note></note>
+        </extensions>
+      </trkpt>
+      <trkpt lat="48.140000" lon="11.580000">
+        <ele>530</ele>
+        <time>2023-11-14T22:30:00.000Z</time>
+        <extensions>
+          <accuracy>5</accuracy>
+          <speed>3</speed>
+          <bearing>10</bearing>
+          <battery>88</battery>
+          <battery_status>Unplugged/Discharging</battery_status>
+          <note></note>
+        </extensions>
+      </trkpt>
+      <trkpt lat="48.140500" lon="11.581100">
+        <ele>0</ele>
+        <time>2023-11-14T22:31:00.000Z</time>
+        <extensions>
+          <accuracy>6.2</accuracy>
+          <speed>0</speed>
+          <bearing>0</bearing>
+          <battery>87</battery>
+          <battery_status>Unknown</battery_status>
+          <note></note>
+        </extensions>
+      </trkpt>
+      <trkpt lat="52.520008" lon="13.404954">
+        <ele>34.1</ele>
+        <time>2023-11-14T22:13:20.000Z</time>
+        <extensions>
+          <accuracy>4.5</accuracy>
+          <speed>0.8</speed>
+          <bearing>90</bearing>
+          <battery>64</battery>
+          <battery_status>Unplugged/Discharging</battery_status>
+          <note>Café 🦌, &quot;big&quot; &lt;antlers&gt; &amp; more</note>
+        </extensions>
+      </trkpt>
+      <trkpt lat="52.520500" lon="13.406100">
+        <ele>0</ele>
+        <time>2023-11-14T22:15:20.000Z</time>
+        <extensions>
+          <accuracy>0</accuracy>
+          <speed>0</speed>
+          <bearing>0</bearing>
+          <battery>0</battery>
+          <battery_status></battery_status>
+          <note></note>
+        </extensions>
+      </trkpt>
+    </trkseg>
+  </trk>
+</gpx>

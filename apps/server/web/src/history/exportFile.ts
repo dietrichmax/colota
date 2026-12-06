@@ -6,7 +6,8 @@
 import { type Point, UNKNOWN } from "./points.ts"
 import type { DateRange } from "./range.ts"
 import { colorAt, type TrackPoint } from "./timeline.ts"
-import { convertTrips, type ExportFormat, type ExportRow } from "./tripExport.ts"
+import type { ExportFormat, ExportRow } from "./exportText.ts"
+import { convertTrips } from "./tripExport.ts"
 import type { Trip } from "../../../../../packages/shared/src/trips.ts"
 
 /** The app's export formats in the app's words, in the order of its export dialog. */
@@ -80,4 +81,15 @@ export function exportFile(format: ExportFormat, trips: Trip<TrackPoint>[], { fr
     type,
     text: convertTrips(format, exported, now)
   }
+}
+
+/** Hands a file to the browser's downloads, so the points never leave it. */
+export function saveFile(file: Blob, name: string) {
+  const url = URL.createObjectURL(file)
+  const link = document.createElement("a")
+  link.href = url
+  link.download = name
+  link.click()
+  // Firefox can drop a download whose address is revoked at once.
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

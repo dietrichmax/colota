@@ -9,6 +9,7 @@ import { BackLink } from "../components/BackLink.tsx"
 import { ChevronRightIcon } from "../components/icons.tsx"
 import { Row, Rows } from "../components/Rows.tsx"
 import { panelId, tabId, Tabs } from "../components/Tabs.tsx"
+import { BackupsTab } from "./BackupsTab.tsx"
 import { DevicesTab } from "./DevicesTab.tsx"
 import { UsersTab } from "./UsersTab.tsx"
 import "./SettingsPage.css"
@@ -38,13 +39,16 @@ type Props = {
   /** Null until a section is picked: a phone then shows the list of sections, a wider screen Account. */
   tab: SettingsTab | null
   accountMenu: ReactNode
+  /** Null while the history is locked. */
+  recoveryKey: Uint8Array | null
   onTab: (tab: SettingsTab | null) => void
   onAddPhone: () => void
   onLockHere: () => Promise<void>
+  onUnlock: () => void
 }
 
 /** Tabs on a wide screen; on a phone a list of the sections, each opening on its own with a way back. */
-export function SettingsPage({ me, tab, accountMenu, onTab, onAddPhone, onLockHere }: Props) {
+export function SettingsPage({ me, tab, accountMenu, recoveryKey, onTab, onAddPhone, onLockHere, onUnlock }: Props) {
   const admin = me.role === "admin"
   const tabs = TABS.filter((entry) => entry.id !== "users" || admin)
   const shown = tabs.find((entry) => entry.id === tab) ?? tabs[0]
@@ -91,14 +95,7 @@ export function SettingsPage({ me, tab, accountMenu, onTab, onAddPhone, onLockHe
         )}
         {shown.id === "devices" && <DevicesTab email={me.email} onAddPhone={onAddPhone} onLockHere={onLockHere} />}
         {shown.id === "users" && <UsersTab email={me.email} />}
-        {shown.id === "backups" && (
-          <>
-            <Rows label="This server" titled>
-              <Row label="Version">{me.version}</Row>
-            </Rows>
-            <Later />
-          </>
-        )}
+        {shown.id === "backups" && <BackupsTab version={me.version} recoveryKey={recoveryKey} onUnlock={onUnlock} />}
         {(shown.id === "storage" ||
           shown.id === "map" ||
           shown.id === "photos" ||
