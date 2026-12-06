@@ -12,6 +12,8 @@ export const clock = (at: number, zone: string) =>
 export function duration(seconds: number): string {
   const minutes = Math.round(seconds / 60)
   if (minutes < 60) return `${minutes} min`
+  // A year's time on trips; its minutes would only push the number out of its tile.
+  if (minutes >= 100 * 60) return `${Math.round(minutes / 60)} h`
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`
 }
 

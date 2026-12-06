@@ -107,7 +107,7 @@ Label `colota/block/v1`, signed by the phone's `sign` key, three parts: the head
 | -------------- | ------------------------------------------------------------------------------------------------- |
 | `series`       | 16 bytes, one series of blocks from one phone                                                     |
 | `first`/`last` | The upload numbers of the first and last point, 1 to 2^31 - 1, `first` not after `last`           |
-| `kind`         | `sync` for a block sent while recording, `day` for the final block of a day                       |
+| `kind`         | `sync` for a block sent while recording, `day` for the final block of a day, `summary` below      |
 | `key`          | The ID of the day key                                                                             |
 | `replaces`     | Hashes of the blocks this one replaces                                                            |
 | `sealed`       | Unix seconds when the phone sealed the block, from 2000-01-01 to one day after the server's clock |
@@ -140,6 +140,17 @@ The encoded points are unsigned LEB128 varints:
 Values are rounded to the nearest integer, halves towards positive infinity, as Kotlin's `roundToInt` and JavaScript's `Math.round` do. An unknown value is -2^31.
 
 A point belongs to the local date of its time in its own zone. Apps and the browser show days by that rule, so a reader showing one local day reads the UTC days around it.
+
+### Summary
+
+A `summary` block holds the points of its UTC day thinned, so a year opens a few hundred points a day instead of thousands. It covers the points the phone sealed into the day's other blocks of its generation. It sits in a series of its own per card, and its `first` and `last` are 1 and 2^31 - 1, so it overlaps the day's earlier summary and replaces it through `replaces`. Its points are encoded as above, with two more columns after `upload` in the same form:
+
+| Column  | Unit                                                                                          |
+| ------- | --------------------------------------------------------------------------------------------- |
+| `count` | How many points it stands for: itself and the dropped ones before it                          |
+| `path`  | Centimetres from the kept point before it along the dropped ones, 0 for the day's first point |
+
+The phone keeps the points `thinPoints` in `web/src/history/thin.ts` keeps, which `fixtures/thin` pins. It cuts the day into pieces at every gap of 15 minutes or more and at every change of local date. Each piece keeps its first and last point, its northernmost, southernmost, easternmost and westernmost point, the points Douglas-Peucker needs for 25 m and enough points that no two kept ones lie 15 minutes apart. The trip rule then cuts the same trips from the kept points, with the same start, end and extent, and through `path` the same distance; the counts add up to the day's points. A stay's place can move by a few metres. For each generation of a day, a reader takes its summaries where it has one and its other blocks where it doesn't.
 
 ## Key Copy
 

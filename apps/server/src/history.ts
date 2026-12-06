@@ -150,6 +150,19 @@ type Stored = {
 type Day = { day: number; inventory: Stored[]; adoption: string | null; keyCopies: string[] }
 
 /**
+ * Which blocks a read takes: all of them for a phone, which vouches for each at a switch; the points for the browser;
+ * or, for a year, each phone's summaries of a day where it sealed one, since a summary sums up only its own phone's
+ * points, and its other blocks where it didn't.
+ */
+export type Pick = "all" | "points" | "summaries"
+const PICKS: Record<Pick, string> = {
+  all: "true",
+  points: "not b.summary",
+  summaries: `b.summary = exists (select from blocks s
+    where s.user_id = b.user_id and s.day = b.day and s.generation = b.generation and s.summary)`
+}
+
+/**
  * Whole UTC days from one snapshot, so a combine during the read can't make points disappear. A page stops before the
  * day that would take it past `PAGE_BYTES`, and `next` names that day; only the days of the page are loaded.
  */
@@ -158,7 +171,8 @@ export async function readDays(
   asker: Asker,
   from: number,
   to: number,
-  withBlocks: boolean
+  withBlocks: boolean,
+  pick: Pick
 ): Promise<{ days: Day[]; next: number | null }> {
   if (from > to) throw failure(400, "This range of days is not valid")
   return inHouseholdSnapshot(pool, asker.householdId, async (client) => {
@@ -167,7 +181,7 @@ export async function readDays(
     const { rows: costs } = await client.query<{ day: number; bytes: string }>(
       `select day, sum(bytes) as bytes from (
          select day, $5 + case when $6 then octet_length(block) else 0 end as bytes
-         from blocks where user_id = $1 and day between $3 and $4
+         from blocks b where user_id = $1 and day between $3 and $4 and ${PICKS[pick]}
          union all
          select day, octet_length(copy) from key_copies where user_id = $1 and reader = $2 and day between $3 and $4
          union all
@@ -198,15 +212,16 @@ export async function readDays(
       key_id: Buffer
       block: Buffer | null
     }>(
-      `select day, hash, generation, series, first, last, key_id, case when $4 then block end as block from blocks
-       where user_id = $1 and day between $2 and $3 order by day, device_identity, generation, series, first`,
+      `select day, hash, generation, series, first, last, key_id, case when $4 then block end as block from blocks b
+       where user_id = $1 and day between $2 and $3 and ${PICKS[pick]}
+       order by day, device_identity, generation, series, first`,
       [user, from, last, withBlocks]
     )
     // A key serves its whole month, so the page also gets the copies of keys first used before it.
     const { rows: copies } = await client.query<{ day: number; key_id: Buffer; copy: Buffer }>(
       `select day, key_id, copy from key_copies k where user_id = $1 and reader = $2
          and (day between $3 and $4
-           or key_id in (select key_id from blocks where user_id = $1 and day between $3 and $4))
+           or key_id in (select key_id from blocks b where user_id = $1 and day between $3 and $4 and ${PICKS[pick]}))
        order by key_id`,
       [user, reader, from, last]
     )

@@ -85,5 +85,6 @@ server:
           - 'apps/server/**'
           - 'apps/docs/docs/integrations/colota-server*.md'
           - 'fixtures/server/**'
+          - 'fixtures/thin/**'
           - '.github/workflows/server-*.yml'
           - '.github/server-codeql-config.yml'

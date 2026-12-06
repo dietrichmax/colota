@@ -11,7 +11,8 @@ import {
   spanRange,
   stepLabel,
   stepRange,
-  startOfWeek
+  startOfWeek,
+  unitOf
 } from "../web/src/history/range.ts"
 
 // A Sunday, so the week and the last 7 days are the same days.
@@ -102,4 +103,16 @@ test("switching span keeps the day picked in a range, else today while the range
   assert.equal(anchorOf(thisMonth, SUNDAY, "2026-12-02"), "2026-12-02")
   assert.equal(anchorOf(thisMonth, SUNDAY, null), SUNDAY)
   assert.equal(anchorOf({ from: "2026-10-01", to: "2026-10-31" }, SUNDAY, null), "2026-10-31")
+})
+
+test("a year is the whole calendar year: Year opens the one around the date, the arrows step a year, the pill names it", () => {
+  const year = spanRange("year", "2026-11-18")
+
+  assert.deepEqual(year, { from: "2026-01-01", to: "2026-12-31" })
+  assert.deepEqual(stepRange(year, -1), { from: "2025-01-01", to: "2025-12-31" })
+  assert.deepEqual(stepRange({ from: "2028-01-01", to: "2028-12-31" }, 1), { from: "2029-01-01", to: "2029-12-31" })
+  assert.equal(spanOf(year, SUNDAY), "2026")
+  assert.equal(stepLabel(year, 1), "Next year")
+  assert.deepEqual(rangeAround(year, "2025-03-04"), { from: "2025-01-01", to: "2025-12-31" })
+  assert.equal(unitOf({ from: "2026-01-01", to: "2026-12-30" }), "days")
 })

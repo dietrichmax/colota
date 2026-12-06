@@ -488,3 +488,79 @@ test("a combine that lands between the inventory and the blocks doesn't show in 
     parts.map((block) => block.toString("base64"))
   )
 })
+
+const SUMMARIES = randomBytes(16).toString("base64")
+
+test("a year reads a day's summary in place of its points, and the points of a day without one", async (t) => {
+  const server = await start(t)
+  const { key, sent } = await fillDay(server, TODAY - 1, 2)
+  const summary = makeBlock(server.phone, {
+    day: TODAY - 1,
+    key,
+    kind: "summary",
+    series: SUMMARIES,
+    first: 1,
+    last: 2
+  })
+  assert.deepEqual(await server.results([summary]), ["stored"])
+  const { sent: today } = await fillDay(server, TODAY)
+  const hashes = async (url: string, read = (url: string) => browse(server, url)) =>
+    ((await read(url)).json().days as { inventory: { hash: string }[] }[]).map((day) =>
+      day.inventory.map((entry) => entry.hash)
+    )
+  const hash = (block: Buffer) => hashOf(block).toString("base64")
+
+  assert.deepEqual(await hashes(`/api/days?from=${TODAY - 1}&to=${TODAY}&summary=true`), [
+    [hash(summary)],
+    today.map(hash)
+  ])
+  assert.deepEqual(await hashes(`/api/days?from=${TODAY - 1}&to=${TODAY}`), [sent.map(hash), today.map(hash)])
+  assert.deepEqual(
+    (await hashes(`/v1/days?from=${TODAY - 1}&to=${TODAY}`, (url) => get(server, url))).map((day) => day.toSorted()),
+    [[...sent, summary].map(hash).toSorted(), today.map(hash)]
+  )
+})
+
+test("a year pages by the summaries it sends, so a page holds many days of big points", async (t) => {
+  const server = await start(t)
+  for (const day of [TODAY - 2, TODAY - 1, TODAY]) {
+    const { key } = await fillDay(server, day, 1, 900 * 1024)
+    const summary = makeBlock(server.phone, { day, key, kind: "summary", series: SUMMARIES })
+    assert.deepEqual(await server.results([summary]), ["stored"])
+  }
+  const next = async (summary: boolean) =>
+    (await browse(server, `/api/days?from=${TODAY - 2}&to=${TODAY}&blocks=true&summary=${summary}`)).json().next
+
+  assert.equal(await next(true), null)
+  assert.equal(await next(false), TODAY)
+})
+
+test("after a switch a year takes each phone's own summary of a day, else its points, since a summary holds only its phone's points", async (t) => {
+  const server = await start(t)
+  const { key } = await fillDay(server, TODAY)
+  const summary = makeBlock(server.phone, { day: TODAY, key, kind: "summary", series: SUMMARIES })
+  assert.deepEqual(await server.results([summary]), ["stored"])
+  // What a switch leaves: the new phone's blocks beside the old phone's, which it can't replace.
+  const newPhoneBlock = async (summary: boolean) => {
+    const hash = randomBytes(32)
+    await server.superuser.query(
+      `insert into blocks (user_id, household_id, day, device_identity, generation, series, first, last, summary,
+         key_id, hash, block)
+       select user_id, household_id, day, '\\x01', 2, series, first, last, summary, key_id, $1, block
+       from blocks where summary = $2 and generation = 1`,
+      [hash, summary]
+    )
+    return hash.toString("base64")
+  }
+  const year = async () =>
+    (await browse(server, `/api/days?from=${TODAY}&to=${TODAY}&summary=true`))
+      .json()
+      .days[0].inventory.map((entry: { hash: string }) => entry.hash)
+      .toSorted()
+  const oldSummary = hashOf(summary).toString("base64")
+
+  const points = await newPhoneBlock(false)
+  assert.deepEqual(await year(), [oldSummary, points].toSorted())
+  const newSummary = await newPhoneBlock(true)
+  assert.deepEqual(await year(), [oldSummary, newSummary].toSorted())
+})

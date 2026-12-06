@@ -95,7 +95,7 @@ test("only the recording phone's signature over the exact header counts", async 
       header({ account: other.card.account }),
       header({ device: other.card.device }),
       header({ generation: 2 }),
-      header({ kind: "summary" }),
+      header({ kind: "week" }),
       header({ replaces: ["AAAA"] }),
       signed(
         "colota/block/v1",

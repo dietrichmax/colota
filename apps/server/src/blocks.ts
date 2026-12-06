@@ -40,7 +40,7 @@ type BlockHeader = {
   day: number
   first: number
   last: number
-  kind: "sync" | "day"
+  kind: "sync" | "day" | "summary"
   key: string
   replaces: string[]
   sealed: number
@@ -111,7 +111,7 @@ function readBlock(bytes: Buffer, recording: Recording): Block | Result {
     header.generation === recording.generation &&
     isKey(header.series, 16) &&
     isKey(header.key, 16) &&
-    (header.kind === "sync" || header.kind === "day") &&
+    ["sync", "day", "summary"].includes(header.kind) &&
     Number.isInteger(header.sealed) &&
     Array.isArray(header.replaces) &&
     header.replaces.every((hash) => isKey(hash, 32)) &&
@@ -244,9 +244,9 @@ async function storeBlock(
     [user, device.householdId, old, header.day]
   )
   await client.query(
-    `insert into blocks (user_id, household_id, day, device_identity, generation, series, first, last, key_id, hash,
-       block)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+    `insert into blocks (user_id, household_id, day, device_identity, generation, series, first, last, summary, key_id,
+       hash, block)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
     [
       user,
       device.householdId,
@@ -256,6 +256,7 @@ async function storeBlock(
       series,
       header.first,
       header.last,
+      header.kind === "summary",
       Buffer.from(header.key, "base64"),
       hash,
       bytes

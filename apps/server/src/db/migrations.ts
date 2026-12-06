@@ -201,6 +201,8 @@ export const migrations = [
     series bytea not null,
     first int not null,
     last int not null check (first between 1 and last),
+    -- A summary holds the day's points thinned (FORMATS.md), so a year reads a few hundred points a day.
+    summary boolean not null default false,
     key_id bytea not null,
     hash bytea not null,
     block bytea not null,

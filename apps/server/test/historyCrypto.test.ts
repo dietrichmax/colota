@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
-import { fromBase64 } from "../web/src/history/bytes.ts"
+import { deflateRawSync } from "node:zlib"
+import { frame, fromBase64 } from "../web/src/history/bytes.ts"
 import { openSealedKey, sealKey } from "../web/src/history/keptKey.ts"
 import { type DayKeys, openKeyCopy, openWrappedKey } from "../web/src/history/keys.ts"
 import { keyCopiesOf, pointsOf } from "../web/src/history/day.ts"
@@ -200,4 +201,54 @@ test("a kept recovery key is 60 bytes, as the server takes it, and only this bro
   const changed = sealed.slice()
   changed[20] ^= 1
   assert.equal(await openSealedKey(key, changed), null)
+})
+
+/** Points as FORMATS.md encodes them, each column as zigzag differences, zones UTC. */
+function encodePoints(columns: number[][]): Uint8Array {
+  const bytes: number[] = []
+  const varint = (value: number) => {
+    for (; value >= 128; value = Math.floor(value / 128)) bytes.push((value % 128) + 128)
+    bytes.push(value)
+  }
+  varint(columns[0].length)
+  varint(1)
+  varint(3)
+  bytes.push(...new TextEncoder().encode("UTC"))
+  varint(0)
+  for (const column of columns) {
+    let previous = 0
+    for (const value of column) {
+      const step = value - previous
+      varint(step < 0 ? -step * 2 - 1 : step * 2)
+      previous = value
+    }
+  }
+  return Uint8Array.from(bytes)
+}
+
+test("a summary block's points say how many points each stands for and the path to it, the first one's left out", async () => {
+  const columns = [[60, 120, 600], [1, 2, 3], [4, 5, 6], ...Array.from({ length: 9 }, () => [0, 0, 0])]
+  const compressed = deflateRawSync(encodePoints([...columns, [1, 5, 2], [0, 31_250, 120_005]]))
+  const plaintext = new Uint8Array(128)
+  new DataView(plaintext.buffer).setUint32(0, compressed.length)
+  plaintext.set(compressed, 4)
+  const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"])
+  const sealIn = async (kind: string) => {
+    const header = new TextEncoder().encode(JSON.stringify({ day: DAY, key: "id", kind }))
+    const iv = crypto.getRandomValues(new Uint8Array(12))
+    const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: header }, key, plaintext)
+    return frame([frame([header, iv, new Uint8Array(sealed)]), new Uint8Array(64)])
+  }
+  const keys: DayKeys = new Map([["id", key]])
+
+  const points = (await openBlock(keys, await sealIn("summary")))!
+  assert.deepEqual(
+    points.map((point) => [point.at - DAY * 86_400, point.count, point.path]),
+    [
+      [60, 1, undefined],
+      [120, 5, 312.5],
+      [600, 2, 1200.05]
+    ]
+  )
+  await assert.rejects(openBlock(keys, await sealIn("day")), /longer than their count/)
 })

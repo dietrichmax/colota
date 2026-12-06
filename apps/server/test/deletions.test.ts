@@ -137,8 +137,8 @@ test("another person in the household keeps their days", async (t) => {
   const ben = randomUUID()
   for (const sql of [
     "insert into users select $1, household_id, 'Ben', 'ben@example.com', password_hash, 'user' from users",
-    `insert into blocks select $1, household_id, day, device_identity, generation, series, first, last, key_id, '\\x01',
-       block from blocks`,
+    `insert into blocks select $1, household_id, day, device_identity, generation, series, first, last, summary,
+       key_id, '\\x01', block from blocks`,
     "insert into key_copies select $1, household_id, key_id, reader, day, generation, copy from key_copies",
     "insert into adoptions select $1, household_id, day, '\\x00' from blocks where user_id = $1"
   ]) {

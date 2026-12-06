@@ -134,7 +134,7 @@ export function phoneRoutes(app: FastifyInstance, pool: Pool, userLimit: number 
       config: { device: "read" },
       schema: { querystring: dayRange }
     },
-    ({ device, query }) => readDays(pool, device, query.from, query.to, query.blocks ?? false)
+    ({ device, query }) => readDays(pool, device, query.from, query.to, query.blocks ?? false, "all")
   )
 
   app.delete("/v1/device", { config: { device: "upload" } }, async ({ device }, reply) => {

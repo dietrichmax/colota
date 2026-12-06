@@ -25,6 +25,12 @@ test("a duration reads in minutes under an hour and in hours and minutes above, 
   assert.equal(duration(2 * 3600 + 9 * 60), "2 h 9 min")
 })
 
+test("a duration drops its minutes from 100 h on, so a year on trips still fits its stat tile", () => {
+  assert.equal(duration(99 * 3600 + 59 * 60), "99 h 59 min")
+  assert.equal(duration(353 * 3600 + 20 * 60), "353 h")
+  assert.equal(duration(353 * 3600 + 40 * 60), "354 h")
+})
+
 test("a distance drops its decimal from 100 km on, so a week with a flight still fits its stat tile on one line", () => {
   const km = (value: number, digits: number) =>
     `${value.toLocaleString(undefined, { maximumFractionDigits: digits })} km`

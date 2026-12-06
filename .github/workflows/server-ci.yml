@@ -6,6 +6,7 @@ on:
     paths:
       - "apps/server/**"
       - "fixtures/server/**"
+      - "fixtures/thin/**"
       - "packages/shared/src/**"
       - "packages/shared/logo/logo.svg"
       - "apps/mobile/android/app/src/test/resources/golden/export/**"

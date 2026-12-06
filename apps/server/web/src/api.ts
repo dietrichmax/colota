@@ -351,12 +351,19 @@ export async function checkUpload(bytes: number): Promise<UploadCheck> {
 
 export type StoredDay = { day: number; inventory: { block?: string }[]; keyCopies: string[] }
 
-/** Every page of the UTC days from `from` to `to`, with their blocks. */
-export async function readDays(from: number, to: number, signal?: AbortSignal): Promise<StoredDay[]> {
+/**
+ * Every page of the UTC days from `from` to `to`, with their blocks. With `summary`, a day with a summary sends that
+ * instead of its points, as a year reads them.
+ */
+export async function readDays(from: number, to: number, signal?: AbortSignal, summary = false): Promise<StoredDay[]> {
   const days: StoredDay[] = []
   for (let next: number | null = from; next !== null;) {
     const request = "GET /api/days"
-    const res = await get(request, `/api/days?from=${next}&to=${to}&blocks=true`, signal)
+    const res = await get(
+      request,
+      `/api/days?from=${next}&to=${to}&blocks=true${summary ? "&summary=true" : ""}`,
+      signal
+    )
     if (res.status === 401) throw new SignedOut()
     if (!res.ok) throw await refusal(request, res)
     const page = await bodyOf<{ days: StoredDay[]; next: number | null }>(
