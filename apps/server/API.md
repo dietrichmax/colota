@@ -120,9 +120,9 @@ The user moves local dates to the trash in the browser. Their points stay in the
 
 The recording phone removes each due entry for good:
 
-1. It deletes its own points of those dates up to `trashedAt`.
-2. It uploads the UTC days that held them again without them, as single points are deleted (see Deleting), and waits until every one is stored.
-3. It sends `DELETE /v1/trash/:id`. The entry goes, so the points would show again if a block still held them.
+1. It reads the UTC days around those dates back and drops its own points of the entry.
+2. It deletes every UTC day that held a point of the entry (see Deleting) and uploads the day again without them: its own points as usual, the points it read and doesn't hold itself in a block of a series of their own, all sealed at `deletedAt` or later.
+3. It sends `DELETE /v1/trash/:id` once every delete is answered. The entry goes, so the points would show again if a block still held them.
 
 | Status | Meaning                                           |
 | ------ | ------------------------------------------------- |
