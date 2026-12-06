@@ -147,6 +147,12 @@ export const FullScreenIcon = () => (
   </svg>
 )
 
+export const UploadIcon = () => (
+  <svg {...stroke} width={16} height={16} strokeWidth={2.5}>
+    <path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" />
+  </svg>
+)
+
 export const ExitFullScreenIcon = () => (
   <svg {...stroke} width={20} height={20} strokeWidth={2}>
     <path d="M9.5 3.5V8a1.5 1.5 0 0 1-1.5 1.5H3.5M20.5 9.5H16a1.5 1.5 0 0 1-1.5-1.5V3.5M14.5 20.5V16a1.5 1.5 0 0 1 1.5-1.5h4.5M3.5 14.5H8a1.5 1.5 0 0 1 1.5 1.5v4.5" />

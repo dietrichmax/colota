@@ -12,6 +12,7 @@ import { DaySummary } from "../components/DaySummary.tsx"
 import { DayTabs, type DayView } from "../components/DayTabs.tsx"
 import { ErrorBoundary } from "../components/ErrorBoundary.tsx"
 import { ErrorMessage } from "../components/ErrorMessage.tsx"
+import { ExportButton } from "../components/ExportButton.tsx"
 import { RangeSummary } from "../components/RangeSummary.tsx"
 import { SelectedDay } from "../components/SelectedDay.tsx"
 import { SelectedEntry } from "../components/SelectedEntry.tsx"
@@ -80,6 +81,13 @@ export function DayPage({ recoveryKey, version, place, onPlace, onAddPhone, onSi
   const found = state.kind === "points" ? state.day : null
   const timeline = useMemo(() => timelineOf(single ? (found?.points ?? []) : []), [found, single])
   const days = useMemo(() => (single || !found ? null : rangeDaysOf(found.points)), [found, single])
+  const trips = useMemo(
+    () =>
+      (single ? timeline.entries : (days?.entries ?? []))
+        .flatMap((entry) => (entry.kind === "trip" ? [entry.trip] : []))
+        .sort((a, b) => a.startTime - b.startTime),
+    [single, timeline, days]
+  )
   const shown = indexAt(timeline.entries, selected)
   const shownDay = days?.days.findIndex((day) => day.date === place.day) ?? -1
   const unreadable = found?.unreadable ?? (state.kind === "empty" ? state.unreadable : 0)
@@ -116,6 +124,7 @@ export function DayPage({ recoveryKey, version, place, onPlace, onAddPhone, onSi
       <div className="day-header">
         <h1>History</h1>
         <DayPicker range={named} today={now} onChange={pick} />
+        {trips.length > 0 && <ExportButton trips={trips} range={range} today={now} />}
       </div>
       <p className="visually-hidden" role="status">
         {state.kind === "loading" ? `Loading ${rangeText(range, now)}` : ""}
