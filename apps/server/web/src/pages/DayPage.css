@@ -9,6 +9,12 @@
   flex: 1 1 auto;
 }
 
+/* Last on a wide screen; on a phone beside the title, above the dates. */
+.day-account {
+  order: 1;
+  display: flex;
+}
+
 .day {
   --day-height: 720px;
   display: flex;
@@ -41,6 +47,10 @@
 }
 
 @media (max-width: 700px) {
+  .day-account {
+    order: 0;
+  }
+
   .day {
     --day-height: max(420px, calc(100dvh - 320px));
   }

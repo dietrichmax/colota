@@ -5,6 +5,14 @@
   gap: var(--space-sm);
 }
 
+.add-phone-title {
+  align-self: stretch;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
 .app-choice {
   display: flex;
   flex-direction: column;

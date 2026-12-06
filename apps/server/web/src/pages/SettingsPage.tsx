@@ -3,6 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
+import type { ReactNode } from "react"
 import type { Me } from "../api.ts"
 import { BackLink } from "../components/BackLink.tsx"
 import { ChevronRightIcon } from "../components/icons.tsx"
@@ -36,13 +37,14 @@ type Props = {
   me: Me
   /** Null until a section is picked: a phone then shows the list of sections, a wider screen Account. */
   tab: SettingsTab | null
+  accountMenu: ReactNode
   onTab: (tab: SettingsTab | null) => void
   onAddPhone: () => void
   onLockHere: () => Promise<void>
 }
 
 /** Tabs on a wide screen; on a phone a list of the sections, each opening on its own with a way back. */
-export function SettingsPage({ me, tab, onTab, onAddPhone, onLockHere }: Props) {
+export function SettingsPage({ me, tab, accountMenu, onTab, onAddPhone, onLockHere }: Props) {
   const admin = me.role === "admin"
   const tabs = TABS.filter((entry) => entry.id !== "users" || admin)
   const shown = tabs.find((entry) => entry.id === tab) ?? tabs[0]
@@ -62,10 +64,13 @@ export function SettingsPage({ me, tab, onTab, onAddPhone, onLockHere }: Props) 
         <span className="settings-back">
           <BackLink label="Settings" onClick={backToList} />
         </span>
-        <h1 className="settings-title">Settings</h1>
-        <h1 className="settings-section-title" id="settings-section-title" tabIndex={-1}>
-          {shown.label}
-        </h1>
+        <div className="settings-title-row">
+          <h1 className="settings-title">Settings</h1>
+          <h1 className="settings-section-title" id="settings-section-title" tabIndex={-1}>
+            {shown.label}
+          </h1>
+          {accountMenu}
+        </div>
       </div>
       <Tabs label="Settings" tabs={tabs} current={shown.id} onChange={onTab} />
       <ul className="settings-list" aria-label="Settings">

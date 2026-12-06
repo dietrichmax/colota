@@ -4,19 +4,13 @@
  */
 
 import type { ReactNode } from "react"
-import { HistoryIcon, LockIcon, SettingsIcon, SignOutIcon } from "./icons.tsx"
+import { HistoryIcon, SettingsIcon } from "./icons.tsx"
 import { Logo } from "./Logo.tsx"
 import "./NavRail.css"
 
 export type Page = "history" | "settings" | "addPhone"
 
-type Props = {
-  page: Page
-  onOpen: (page: Page) => void
-  /** Only while the history is unlocked. */
-  onLock?: () => void
-  onSignOut: () => void
-}
+type Props = { page: Page; onOpen: (page: Page) => void }
 
 type ItemProps = { icon: ReactNode; label: string; current?: boolean; onClick: () => void }
 
@@ -30,7 +24,7 @@ function Item({ icon, label, current, onClick }: ItemProps) {
 }
 
 /** The signed-in navigation: a rail on the left, a bar at the bottom on a phone. */
-export function NavRail({ page, onOpen, onLock, onSignOut }: Props) {
+export function NavRail({ page, onOpen }: Props) {
   return (
     <nav className="rail" aria-label="Main">
       <span className="rail-logo" title="Colota Server">
@@ -38,9 +32,6 @@ export function NavRail({ page, onOpen, onLock, onSignOut }: Props) {
       </span>
       <Item icon={<HistoryIcon />} label="History" current={page === "history"} onClick={() => onOpen("history")} />
       <Item icon={<SettingsIcon />} label="Settings" current={page !== "history"} onClick={() => onOpen("settings")} />
-      <span className="rail-gap" />
-      {onLock && <Item icon={<LockIcon />} label="Lock" onClick={onLock} />}
-      <Item icon={<SignOutIcon />} label="Sign out" onClick={onSignOut} />
     </nav>
   )
 }

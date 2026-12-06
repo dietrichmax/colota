@@ -17,10 +17,6 @@
   margin-bottom: var(--space-md);
 }
 
-.rail-gap {
-  flex: 1;
-}
-
 .rail-item {
   display: flex;
   flex-direction: column;
@@ -77,8 +73,7 @@
     padding: var(--space-md) 0;
   }
 
-  .rail-logo,
-  .rail-gap {
+  .rail-logo {
     display: none;
   }
 }
