@@ -89,14 +89,26 @@ internal class DaySealer(private val keys: ColotaKeys, private val maxPendingByt
     }
 
     /**
-     * The size of the sealed block, or null when the day has nothing to seal now. Reading, the Keystore and sealing
-     * run outside the write lock so recording isn't held up, which is safe because only one pass runs at a time.
+     * The size of the sealed blocks, or null when the day has nothing to seal now. Reading, the Keystore and sealing
+     * run outside the write lock so recording isn't held up, which is safe because only one pass runs at a time. A
+     * block sealed once the day is over comes with a new summary of all its points, unless the day holds points of
+     * another series the phone no longer has, as after a trash purge, which a summary would hide.
      */
     private fun sealDay(db: SQLiteDatabase, card: Card, phone: PhoneKeys, day: Int, nowSeconds: Long): Int? {
         val row = dayRow(db, day)
-        val blocks = blocks(db, day, row.series)
+        val (own, others) = blocks(db, day).partition { it.second == row.series }
+        val (summaries, foreign) = others.partition { it.first.kind == BlockHeader.SUMMARY }
         val dayOver = DayBlocks.isOver(day, nowSeconds)
-        val next = DayBlocks.next(dayOver, blocks, PointRows.day(db, day, row.uploadBase), row.edits > 0)
+        val points = PointRows.day(db, day, row.uploadBase)
+        // A new summary replaces the stored one, so nothing is planned while one is unsent.
+        val next = if (summaries.all { it.first.stored }) {
+            DayBlocks.next(dayOver, own.map { it.first }, points, row.edits > 0)
+        } else {
+            null
+        }
+        val summary = next?.takeIf { dayOver && foreign.isEmpty() }
+            ?.let { DaySummary.of(day, points, summaries.map { it.first.hash }) }
+        val summarySeries = summaries.firstOrNull()?.second ?: ColotaObjects.newSeries()
         val kept = if (next != null) monthKeys.find(db, day) else null
         val key = kept?.key ?: ColotaObjects.newDayKey()
         val newKey = next != null && kept == null
@@ -104,9 +116,11 @@ internal class DaySealer(private val keys: ColotaKeys, private val maxPendingByt
         val sealedKey = if (newKey) keys.sealDayKey(key) else kept?.sealed
         val sealedAt = maxOf(nowSeconds, row.notBefore)
         val bytes = next?.let { DayBlocks.seal(it, card, row.series, day, key, sealedAt, phone.sign) }
+        val summaryBytes = summary?.let { DayBlocks.seal(it, card, summarySeries, day, key, sealedAt, phone.sign) }
         return db.inTransaction {
             if (next != null && bytes != null) {
                 saveBlock(db, day, row.series, next, bytes)
+                if (summary != null && summaryBytes != null) saveBlock(db, day, summarySeries, summary, summaryBytes)
                 for ((reader, copy) in listOf(card.kem, card.recovery).zip(copies)) {
                     ColotaOutbox.insert(db, ColotaOutbox.Copy(key.id, reader, day, copy))
                 }
@@ -123,7 +137,7 @@ internal class DaySealer(private val keys: ColotaKeys, private val maxPendingByt
                 "UPDATE $DAYS SET dirty = edits > ?, over = ?, edits = edits - ? WHERE day = ?",
                 arrayOf<Any>(row.edits, if (dayOver) 1 else 0, sealedEdits, day)
             )
-            bytes?.size
+            bytes?.let { it.size + (summaryBytes?.size ?: 0) }
         }
     }
 
@@ -136,21 +150,22 @@ internal class DaySealer(private val keys: ColotaKeys, private val maxPendingByt
             Day(it.getString(0), it.getLong(1), it.getString(2), it.getInt(3), it.getLong(4))
         }
 
-    private fun blocks(db: SQLiteDatabase, day: Int, series: String): List<LocalBlock> = db.rawQuery(
-        "SELECT hash, first, last, count, kind, replaces, state FROM $BLOCKS WHERE day = ? AND series = ?",
-        arrayOf(day.toString(), series)
-    ).use {
-        buildList {
-            while (it.moveToNext()) {
-                val kind = it.getString(4)
-                add(
-                    LocalBlock(
+    /** Every block of [day], each with its series. */
+    private fun blocks(db: SQLiteDatabase, day: Int): List<Pair<LocalBlock, String>> =
+        db.rawQuery(
+            "SELECT hash, first, last, count, kind, replaces, state, series FROM $BLOCKS WHERE day = ?",
+            arrayOf(day.toString())
+        ).use {
+            buildList {
+                while (it.moveToNext()) {
+                    val kind = it.getString(4)
+                    val block = LocalBlock(
                         hash = it.getString(0), first = it.getInt(1), last = it.getInt(2), count = it.getInt(3),
                         kind = kind, combined = kind == BlockHeader.SYNC && it.getString(5).isNotEmpty(),
                         stored = it.getInt(6) == STORED
                     )
-                )
+                    add(block to it.getString(7))
+                }
             }
         }
-    }
 }

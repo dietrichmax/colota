@@ -43,7 +43,9 @@ object BlockPoints {
     // A day of one point a second encodes to about 5 MiB at worst.
     private const val MAX_ENCODED = 8 * 1024 * 1024
 
-    fun encode(points: List<BlockPoint>): ByteArray {
+    /** [extra] are a summary's columns after `upload`, one value per point. */
+    fun encode(points: List<BlockPoint>, extra: List<IntArray> = emptyList()): ByteArray {
+        require(extra.all { it.size == points.size }) { "A column per point" }
         val zones = points.map { it.zone }.distinct()
         val notes = points.mapNotNull { it.note }.distinct()
         val out = ByteArrayOutputStream()
@@ -66,7 +68,7 @@ object BlockPoints {
         varint(points.size)
         strings(zones)
         strings(notes)
-        for (column in columnsOf(points, zones, notes)) {
+        for (column in columnsOf(points, zones, notes) + extra.map { it.toList() }) {
             var previous = 0
             for (value in column) {
                 val delta = value - previous
@@ -77,7 +79,10 @@ object BlockPoints {
         return out.toByteArray()
     }
 
-    fun decode(encoded: ByteArray): List<BlockPoint> {
+    fun decode(encoded: ByteArray): List<BlockPoint> = decodeColumns(encoded, 0).first
+
+    /** The points and the [extra] columns after `upload` that a summary carries. */
+    fun decodeColumns(encoded: ByteArray, extra: Int): Pair<List<BlockPoint>, List<IntArray>> {
         var at = 0
         val remaining = { encoded.size - at }
         fun varint(): Int {
@@ -102,8 +107,8 @@ object BlockPoints {
         val count = varint()
         val zones = strings()
         val notes = strings()
-        require(count in 0..remaining() / COLUMNS) { "Impossible point count $count" }
-        val columns = Array(COLUMNS) {
+        require(count in 0..remaining() / (COLUMNS + extra)) { "Impossible point count $count" }
+        val columns = Array(COLUMNS + extra) {
             var previous = 0
             IntArray(count) {
                 val zigzag = varint()
@@ -112,7 +117,7 @@ object BlockPoints {
             }
         }
         require(at == encoded.size) { "Bytes after the last column" }
-        return List(count) { i ->
+        val points = List(count) { i ->
             val c = columns.map { it[i] }
             require(c[9] in zones.indices && c[10] in 0..notes.size) { "Zone or note out of range" }
             BlockPoint(
@@ -121,6 +126,7 @@ object BlockPoints {
                 upload = c[11]
             )
         }
+        return points to columns.drop(COLUMNS)
     }
 
     /** The deflated points with their length in front, padded with zeros to a power of two. */

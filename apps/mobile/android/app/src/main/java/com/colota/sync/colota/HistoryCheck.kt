@@ -58,8 +58,8 @@ internal class HistoryCheck(
 
     /**
      * Checks [day]'s blocks, each signed by its card's phone, opened with a key from [copies] and, from an older
-     * generation, adopted by the card of [generation], and hands each block's points to [take] once it passed, so a
-     * day of many blocks never sits in memory whole. Returns the day keys of its blocks by key ID.
+     * generation, adopted by the card of [generation], and hands each block's points but a summary's to [take] once
+     * it passed, so a day of many blocks never sits in memory whole. Returns the day keys of its blocks by key ID.
      */
     fun day(
         day: StoredDay,
@@ -83,7 +83,8 @@ internal class HistoryCheck(
             if (!matches) throw HistoryMismatch("A block doesn't match its listing")
             // Only the current phone vouches for blocks of earlier phones, which a server could bring back.
             if (entry.generation < generation && entry.hash !in adopted) throw HistoryMismatch("A block isn't adopted")
-            take(pointsOf(plaintext))
+            // A summary repeats points of the day's other blocks, thinned.
+            if (header.kind != BlockHeader.SUMMARY) take(pointsOf(plaintext))
         }
         return day.inventory.associate { it.key to keys.getValue(it.key) }
     }

@@ -1,10 +1,10 @@
 # Server fixtures
 
-Test vectors for the objects a phone sends to Colota Server, described in `apps/server/FORMATS.md`. `v1.json` holds one account with two phones: the first uploads a sync block and the day block that replaces it, with copies of both day keys, and the second takes over with an adoption, then deletes the day.
+Test vectors for the objects a phone sends to Colota Server, described in `apps/server/FORMATS.md`. `v1.json` holds one account with two phones: the first uploads a sync block, the day block that replaces it and the day's summary, with copies of both day keys, and the second takes over with an adoption of both, then deletes the day.
 
 - `keys` - the recovery `words` (`root` and `recovery` derive from them), Ed25519 keys as their 32-byte `seed`, X-Wing keys as their 32-byte `seed` and the `reader` a key copy names them by, each with its `public` key, and the day keys
 - `cards`, `keyCopies`, `blocks`, `adoptions`, `readRequest`, `deleteRequest` - each object's `header` and its signed `bytes`
-- `blocks` - also the hash, the `points`, the `zones` and `notes` lists, the encoded points (`encoded`) and the padded `plaintext`
+- `blocks` - also the hash, the `points` (a summary's with `count` and `path`), the `zones` and `notes` lists, the encoded points (`encoded`) and the padded `plaintext`
 - `keyCopies` - also `eseed`, the 64 bytes X-Wing encapsulated with, for libraries that accept one in tests
 - `now` - the time the read and delete requests were made
 - `unlock` - a phone unlock: the request `id`, the browser's one-time X-Wing key as its `seed` and `public` key, the QR `code`, the `eseed` it was encapsulated with and the `sealed` answer, which holds `keys.recovery.seed`

@@ -103,9 +103,12 @@ class ColotaObjectsTest {
     fun `points encode exactly, pack to the padded size and blocks seal from their plaintext`() {
         for (block in blocks) {
             val points = pointsOf(block)
+            val extra = extraOf(block)
             val encoded = bytes(block, "encoded")
-            assertArrayEquals(encoded, BlockPoints.encode(points))
-            assertEquals(points, BlockPoints.decode(encoded))
+            assertArrayEquals(encoded, BlockPoints.encode(points, extra))
+            val (decoded, columns) = BlockPoints.decodeColumns(encoded, extra.size)
+            assertEquals(points, decoded)
+            assertEquals(extra.map { it.toList() }, columns.map { it.toList() })
             // Deflate output may differ between implementations, its padded size here does not.
             val packed = BlockPoints.pack(encoded)
             assertEquals(bytes(block, "plaintext").size, packed.size)
@@ -190,7 +193,8 @@ class ColotaObjectsTest {
         for (block in blocks) {
             val (header, plaintext) = ColotaObjects.openBlock(bytes(block, "bytes"), signer, dayKeys::get)!!
             assertEquals(block.getJSONObject("header").getString("key"), header.key)
-            assertEquals(pointsOf(block), BlockPoints.decode(BlockPoints.unpack(plaintext)))
+            val (points) = BlockPoints.decodeColumns(BlockPoints.unpack(plaintext), extraOf(block).size)
+            assertEquals(pointsOf(block), points)
 
             val changed = bytes(block, "bytes").also { it[it.size - 100] = (it[it.size - 100].toInt() xor 1).toByte() }
             assertNull(ColotaObjects.openBlock(changed, signer, dayKeys::get))
@@ -229,6 +233,13 @@ class ColotaObjectsTest {
     private fun JSONArray.strings() = (0 until length()).map { getString(it) }
     private fun headerFromBytes(signed: ByteArray) =
         BlockHeader.fromJson(Signed.unframe(Signed.unframe(signed, 2)!![0], 3)!![0])!!
+
+    /** A summary's count and path columns, nothing for any other block. */
+    private fun extraOf(block: JSONObject): List<IntArray> {
+        if (block.getJSONObject("header").getString("kind") != BlockHeader.SUMMARY) return emptyList()
+        val points = block.getJSONArray("points").objects()
+        return listOf("count", "path").map { column -> points.map { it.getInt(column) }.toIntArray() }
+    }
 
     private fun pointsOf(block: JSONObject) = block.getJSONArray("points").objects().map { json ->
         BlockPoint(

@@ -77,6 +77,16 @@ class HistoryCheckTest {
     }
 
     @Test
+    fun `a summary passes the checks of every block but hands over no point, since it repeats the day's others`() {
+        val key = ColotaObjects.newDayKey()
+        val points = current.sealed(day, 0, key)
+        val thinned = BlockPoints.encode(listOf(account.point(0)), listOf(intArrayOf(1), intArrayOf(0)))
+        val summary = current.sealed(day, 1, key, plaintext = BlockPoints.pack(thinned), kind = BlockHeader.SUMMARY)
+
+        assertEquals(listOf(listOf(account.point(0))), day(listOf(points, summary), listOf(current.copy(key, day))))
+    }
+
+    @Test
     fun `a day's points come block by block, so a day of many blocks never sits in memory whole`() {
         val morning = listOf(account.point(0), account.point(60, note = "Lunch"))
         val (first, firstCopy) = current.block(day, 0, morning)

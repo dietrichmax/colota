@@ -16,7 +16,8 @@ internal class RuleServer(
     private val cardBytes: ByteArray = ByteArray(0)
 ) : AutoCloseable {
 
-    class Stored(val header: BlockHeader, val points: List<BlockPoint>, val bytes: ByteArray)
+    /** A block not replaced; a summary's [counts] say how many points each of its points stands for. */
+    class Stored(val header: BlockHeader, val points: List<BlockPoint>, val bytes: ByteArray, val counts: IntArray?)
 
     class Copy(val header: KeyCopyHeader, val bytes: ByteArray)
 
@@ -96,10 +97,22 @@ internal class RuleServer(
     /** Every block stored since [restore], as its kind and how many blocks it replaced. */
     @Synchronized fun stored() = stored.toList()
 
-    /** The points the server holds for [day], from every block not replaced. */
-    @Synchronized fun points(day: Int) = live.values.filter { it.header.day == day }.flatMap { it.points }
+    /** The points the server holds for [day], from every block not replaced but a summary. */
+    @Synchronized fun points(day: Int) = blocksOf(day).flatMap { it.points }
 
-    @Synchronized fun blocks(day: Int) = live.values.filter { it.header.day == day }.map { it.header }
+    @Synchronized fun blocks(day: Int) = blocksOf(day).map { it.header }
+
+    /** The summaries of [day] not replaced, with their kept points. */
+    @Synchronized fun summaries(day: Int) =
+        live.values.filter { it.header.day == day && it.header.kind == BlockHeader.SUMMARY }
+
+    /** Every summary that doesn't stand for exactly the points of its day, which a year would show instead. */
+    @Synchronized fun wrongSummaries() = live.values.filter { it.header.kind == BlockHeader.SUMMARY }
+        .filter { it.counts!!.sum() != points(it.header.day).size }
+        .map { "day ${it.header.day}: ${it.counts!!.sum()} of ${points(it.header.day).size} points" }
+
+    private fun blocksOf(day: Int) =
+        live.values.filter { it.header.day == day && it.header.kind != BlockHeader.SUMMARY }
 
     @Synchronized fun trash() = trash.toList()
 
@@ -219,7 +232,9 @@ internal class RuleServer(
 
     private fun storeBlock(bytes: ByteArray): String {
         val hash = ColotaObjects.hash(bytes)
-        val header = BlockHeader.fromJson(firstPart(bytes)) ?: return note("invalid")
+        val header = BlockHeader.fromJson(firstPart(bytes))
+            ?.takeIf { it.kind in listOf(BlockHeader.SYNC, BlockHeader.DAY, BlockHeader.SUMMARY) }
+            ?: return note("invalid")
         val overlapping = live.filter { (_, it) ->
             it.header.device == header.device && it.header.generation == header.generation &&
                 it.header.series == header.series && it.header.day == header.day &&
@@ -236,14 +251,16 @@ internal class RuleServer(
                 overlapping.keys.sorted() != header.replaces.sorted() -> "overlap"
             !hasCopy(kemReader) || !hasCopy(recoveryReader) -> "missing_key_copy"
             else -> {
-                val points = open(bytes) ?: return note("invalid")
+                val (points, counts) = open(bytes) ?: return note("invalid")
                 val kept = points.map { it.upload to it.time }.toSet()
                 for ((old, block) in overlapping) {
-                    if (!block.points.all { (it.upload to it.time) in kept }) lost += "$hash dropped a point of $old"
+                    // A summary thins the day's points again, so it keeps others than the one it replaces.
+                    val dropped = !block.points.all { (it.upload to it.time) in kept }
+                    if (header.kind != BlockHeader.SUMMARY && dropped) lost += "$hash dropped a point of $old"
                     live.remove(old)
                     replaced += old
                 }
-                live[hash] = Stored(header, points, bytes)
+                live[hash] = Stored(header, points, bytes, counts)
                 stored += header.kind to overlapping.size
                 "stored"
             }
@@ -255,11 +272,14 @@ internal class RuleServer(
         if (it != "stored" && it != "already_stored") refusals += it
     }
 
-    private fun open(block: ByteArray): List<BlockPoint>? {
-        val (_, plaintext) = ColotaObjects.openBlock(block, signer) { id ->
+    private fun open(block: ByteArray): Pair<List<BlockPoint>, IntArray?>? {
+        val (header, plaintext) = ColotaObjects.openBlock(block, signer) { id ->
             copies[id to kemReader]?.let { ColotaObjects.openKeyCopy(it.bytes, signer, kemSeed)?.second }
         } ?: return null
-        return BlockPoints.decode(BlockPoints.unpack(plaintext))
+        // A summary's count and path follow the columns of every block.
+        val extra = if (header.kind == BlockHeader.SUMMARY) 2 else 0
+        val (points, columns) = BlockPoints.decodeColumns(BlockPoints.unpack(plaintext), extra)
+        return points to columns.firstOrNull()
     }
 
     override fun close() = server.close()
