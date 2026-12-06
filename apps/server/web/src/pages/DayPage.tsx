@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
+import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { type Account, readAccount, readDays, SignedOut } from "../api.ts"
 import { longDate, rangeText, today } from "../components/dates.ts"
 import { DayPicker } from "../components/DayPicker.tsx"
@@ -38,12 +38,13 @@ type Props = {
   recoveryKey: Uint8Array
   version: string
   place: DayPlace
+  accountMenu: ReactNode
   onPlace: (place: DayPlace) => void
   onAddPhone: () => void
   onSignedOut: () => void
 }
 
-export function DayPage({ recoveryKey, version, place, onPlace, onAddPhone, onSignedOut }: Props) {
+export function DayPage({ recoveryKey, version, place, accountMenu, onPlace, onAddPhone, onSignedOut }: Props) {
   const { from, to, preset, selected } = place
   const range = useMemo(() => ({ from, to }), [from, to])
   // The preset only names the range, so picking another one for the same dates reloads nothing.
@@ -125,6 +126,7 @@ export function DayPage({ recoveryKey, version, place, onPlace, onAddPhone, onSi
     <>
       <div className="day-header">
         <h1>History</h1>
+        <span className="day-account">{accountMenu}</span>
         <DayPicker range={named} today={now} onChange={pick} />
         <SpanSwitch range={range} onPick={switchSpan} />
         <ExportButton trips={trips} range={range} today={now} />

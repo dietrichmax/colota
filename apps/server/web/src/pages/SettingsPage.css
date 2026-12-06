@@ -5,6 +5,14 @@
   gap: var(--space-sm);
 }
 
+.settings-title-row {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
 .settings-back,
 .settings-section-title,
 .settings-list {

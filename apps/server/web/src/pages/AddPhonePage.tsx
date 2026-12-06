@@ -3,6 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
+import type { ReactNode } from "react"
 import {
   FDROID_URL,
   GITHUB_RELEASES_URL,
@@ -21,9 +22,9 @@ import "./AddPhonePage.css"
 
 const LATER = ["OwnTracks", "Overland"]
 
-type Props = { email: string; onBack: () => void }
+type Props = { email: string; accountMenu: ReactNode; onBack: () => void }
 
-export function AddPhonePage({ email, onBack }: Props) {
+export function AddPhonePage({ email, accountMenu, onBack }: Props) {
   const local = onlyThisComputer(location.hostname)
 
   // Ends a code still on screen, so nobody who saw it can pair once the page is left.
@@ -36,7 +37,10 @@ export function AddPhonePage({ email, onBack }: Props) {
     <>
       <div className="add-phone-head">
         <BackLink label="Devices & access" onClick={back} />
-        <PageHeading title="Add a phone" subtitle="Pick the app on the phone, then pair it with a code." />
+        <div className="add-phone-title">
+          <PageHeading title="Add a phone" subtitle="Pick the app on the phone, then pair it with a code." />
+          {accountMenu}
+        </div>
       </div>
       <div className="app-choice">
         <span className="field-label" id="app-choice-label">

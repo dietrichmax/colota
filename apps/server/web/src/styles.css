@@ -50,6 +50,13 @@ code {
   max-width: calc(1440px + 2 * var(--space-xl));
 }
 
+/* The unlock page keeps the width of a plain page inside the wide one, so the account menu stays at the edge. */
+.locked {
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+}
+
 .page.narrow {
   max-width: calc(460px + 2 * var(--space-xl));
 }

@@ -10,6 +10,7 @@ import { Card } from "./components/Card.tsx"
 import { today } from "./components/dates.ts"
 import { ErrorMessage } from "./components/ErrorMessage.tsx"
 import { Header } from "./components/Header.tsx"
+import { AccountMenu } from "./components/AccountMenu.tsx"
 import { NavRail, type Page } from "./components/NavRail.tsx"
 import { AcceptInvitePage } from "./pages/AcceptInvitePage.tsx"
 import { AddPhonePage } from "./pages/AddPhonePage.tsx"
@@ -125,35 +126,45 @@ export function App() {
 
   if (!showLink && state.kind === "signedIn") {
     const { me, page, tab } = state
+    const account = (
+      <AccountMenu
+        me={me}
+        onLock={recoveryKey ? () => stopKeeping().then(lock) : undefined}
+        onLostPhone={() => open("settings", "devices")}
+        onSignOut={signOut}
+      />
+    )
     return (
       <div className="shell">
-        <NavRail
-          page={page}
-          onOpen={open}
-          onLock={recoveryKey ? () => stopKeeping().then(lock) : undefined}
-          onSignOut={signOut}
-        />
-        <div className={`page ${page !== "history" || recoveryKey ? "wide" : ""}`}>
+        <NavRail page={page} onOpen={open} />
+        <div className="page wide">
           <main className="content">
+            {page === "history" && !recoveryKey && <div className="account-row">{account}</div>}
             {signOutFailed && <ErrorMessage>Signing out didn't work. Try again.</ErrorMessage>}
             {page === "settings" && (
               <SettingsPage
                 me={me}
                 tab={tab}
+                accountMenu={account}
                 onTab={(tab) => open("settings", tab)}
                 onAddPhone={addPhone}
                 onLockHere={() => stopKeeping().then(lock)}
               />
             )}
-            {page === "addPhone" && <AddPhonePage email={me.email} onBack={() => open("settings", "devices")} />}
+            {page === "addPhone" && (
+              <AddPhonePage email={me.email} accountMenu={account} onBack={() => open("settings", "devices")} />
+            )}
             {page === "history" && !recoveryKey && (
-              <UnlockPage email={me.email} returning={place !== null} onUnlocked={unlocked} onAddPhone={addPhone} />
+              <div className="locked">
+                <UnlockPage email={me.email} returning={place !== null} onUnlocked={unlocked} onAddPhone={addPhone} />
+              </div>
             )}
             {page === "history" && recoveryKey && place && (
               <DayPage
                 recoveryKey={recoveryKey}
                 version={me.version}
                 place={place}
+                accountMenu={account}
                 onPlace={setPlace}
                 onAddPhone={addPhone}
                 onSignedOut={signedOut}
