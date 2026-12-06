@@ -102,7 +102,7 @@ export function DayPicker({ range, today, onChange }: Props) {
                 key={preset}
                 type="button"
                 aria-current={!custom && current === preset ? "true" : undefined}
-                onClick={() => choose(presetRange(preset, today))}
+                onClick={() => choose({ ...presetRange(preset, today), preset })}
               >
                 {label}
               </button>

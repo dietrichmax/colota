@@ -5,7 +5,7 @@
 
 import { type ReactNode, useState } from "react"
 import type { DayState } from "../history/dayState.ts"
-import type { DateRange } from "../history/range.ts"
+import { type DateRange, rangeAround, spanOf } from "../history/range.ts"
 import { Button } from "./Button.tsx"
 import { rangeText, shortDate } from "./dates.ts"
 import { CopyButton } from "./CopyButton.tsx"
@@ -19,7 +19,7 @@ type Props = {
   today: string
   /** The server's version, for the error report. */
   version: string
-  onPick: (date: string) => void
+  onPick: (range: DateRange) => void
   onRetry: () => void
   onAddPhone: () => void
 }
@@ -109,7 +109,10 @@ export function DayStatus({ state, range, today, version, onPick, onRetry, onAdd
           </div>
         </StatusCard>
       )
-    case "empty":
+    case "empty": {
+      const earlier = state.earlier && rangeAround(range, state.earlier)
+      const later = state.later && rangeAround(range, state.later)
+      const pickText = (next: DateRange) => (next.from === next.to ? shortDate(next.from) : spanOf(next, today))
       return (
         <StatusCard
           tone="quiet"
@@ -119,17 +122,17 @@ export function DayStatus({ state, range, today, version, onPick, onRetry, onAdd
             single ? "Nothing from this day has reached the server." : "Nothing from these days has reached the server."
           }
         >
-          {(state.earlier || state.later) && (
+          {(earlier || later) && (
             <div className="actions">
-              {state.earlier && (
-                <Button variant="plain" onClick={() => onPick(state.earlier!)}>
+              {earlier && (
+                <Button variant="plain" onClick={() => onPick(earlier)}>
                   <ChevronLeftIcon />
-                  {shortDate(state.earlier)}
+                  {pickText(earlier)}
                 </Button>
               )}
-              {state.later && (
-                <Button variant="plain" onClick={() => onPick(state.later!)}>
-                  {shortDate(state.later)}
+              {later && (
+                <Button variant="plain" onClick={() => onPick(later)}>
+                  {pickText(later)}
                   <ChevronRightIcon />
                 </Button>
               )}
@@ -137,6 +140,7 @@ export function DayStatus({ state, range, today, version, onPick, onRetry, onAdd
           )}
         </StatusCard>
       )
+    }
     case "failed":
       return <FailureCard failure={state} single={single} version={version} onRetry={onRetry} />
   }

@@ -42,8 +42,10 @@ type Props = {
 }
 
 export function DayPage({ recoveryKey, version, place, onPlace, onAddPhone, onSignedOut }: Props) {
-  const { from, to, selected } = place
+  const { from, to, preset, selected } = place
   const range = useMemo(() => ({ from, to }), [from, to])
+  // The preset only names the range, so picking another one for the same dates reloads nothing.
+  const named = { from, to, preset }
   const single = from === to
   const now = today()
   // Kept with the range it belongs to, so a new range never shows the last one's points for a render.
@@ -113,7 +115,7 @@ export function DayPage({ recoveryKey, version, place, onPlace, onAddPhone, onSi
     <>
       <div className="day-header">
         <h1>History</h1>
-        <DayPicker range={range} today={now} onChange={pick} />
+        <DayPicker range={named} today={now} onChange={pick} />
       </div>
       <p className="visually-hidden" role="status">
         {state.kind === "loading" ? `Loading ${rangeText(range, now)}` : ""}
@@ -173,7 +175,7 @@ export function DayPage({ recoveryKey, version, place, onPlace, onAddPhone, onSi
               range={range}
               today={now}
               version={version}
-              onPick={openDay}
+              onPick={pick}
               onRetry={retry}
               onAddPhone={onAddPhone}
             />
@@ -191,7 +193,7 @@ export function DayPage({ recoveryKey, version, place, onPlace, onAddPhone, onSi
           ) : (
             <RangeSummary
               id="day-view-trips"
-              range={range}
+              range={named}
               today={now}
               found={days}
               selected={shownDay >= 0 ? place.day : null}

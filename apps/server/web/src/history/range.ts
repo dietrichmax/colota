@@ -3,10 +3,10 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-/** Local dates as YYYY-MM-DD, both ends included; one day when they are equal. */
-export type DateRange = { from: string; to: string }
-
 export type Preset = "today" | "last7" | "thisWeek" | "lastWeek" | "thisMonth" | "lastMonth"
+
+/** Local dates as YYYY-MM-DD, both ends included; one day when they are equal. `preset` is the one it was picked as. */
+export type DateRange = { from: string; to: string; preset?: Preset }
 
 /** The longest range a browser loads point by point, until the phone uploads summaries. */
 export const MAX_DAYS = 31
@@ -84,8 +84,12 @@ export const PRESETS: { preset: Preset; label: string }[] = [
   { preset: "lastMonth", label: "Last month" }
 ]
 
-/** The preset that gives exactly this range today; a week wins over the last 7 days on a Sunday. */
+/**
+ * The preset that gives exactly this range today: the one it was picked as while that still holds, else the first
+ * that fits, where a week wins over the last 7 days on a Sunday.
+ */
 export function presetOf(range: DateRange, today: string): Preset | null {
+  if (range.preset && sameRange(presetRange(range.preset, today), range)) return range.preset
   const order: Preset[] = ["today", "thisWeek", "lastWeek", "thisMonth", "lastMonth", "last7"]
   return order.find((preset) => sameRange(presetRange(preset, today), range)) ?? null
 }
@@ -116,6 +120,18 @@ export function stepRange(range: DateRange, direction: -1 | 1): DateRange {
       const length = lengthOf(range)
       return { from: addDays(range.from, length * direction), to: addDays(range.to, length * direction) }
     }
+  }
+}
+
+/** The range of this one's kind that holds `date`: its week or month, else the day alone. */
+export function rangeAround(range: DateRange, date: string): DateRange {
+  switch (unitOf(range)) {
+    case "week":
+      return { from: startOfWeek(date), to: addDays(startOfWeek(date), 6) }
+    case "month":
+      return { from: startOfMonth(date), to: endOfMonth(date) }
+    default:
+      return { from: date, to: date }
   }
 }
 

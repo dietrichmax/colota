@@ -4,6 +4,7 @@ import {
   daysSoFar,
   presetOf,
   presetRange,
+  rangeAround,
   rangeName,
   spanOf,
   stepLabel,
@@ -28,10 +29,33 @@ test("the presets cover whole months, with February in a leap year and the turn 
   assert.deepEqual(presetRange("last7", "2026-03-02"), { from: "2026-02-24", to: "2026-03-02" })
 })
 
-test("on a Sunday the range reads as this week, the name the app gives it, not as the last 7 days", () => {
+test("a picked preset keeps its name, so Last 7 days on a Sunday isn't marked as This week", () => {
+  assert.equal(presetOf({ ...presetRange("last7", SUNDAY), preset: "last7" }, SUNDAY), "last7")
+  assert.equal(presetOf({ ...presetRange("thisWeek", SUNDAY), preset: "thisWeek" }, SUNDAY), "thisWeek")
+  assert.match(rangeName({ ...presetRange("last7", SUNDAY), preset: "last7" }, SUNDAY), /^Last 7 days · /)
+})
+
+test("dates reached without a preset, or a preset that no longer fits them, take the first preset that does", () => {
   assert.equal(presetOf(presetRange("last7", SUNDAY), SUNDAY), "thisWeek")
+  assert.equal(presetOf({ ...presetRange("last7", SUNDAY), preset: "last7" }, "2026-12-07"), "lastWeek")
   assert.equal(presetOf(presetRange("last7", "2026-12-03"), "2026-12-03"), "last7")
   assert.equal(presetOf({ from: "2026-11-02", to: "2026-11-05" }, SUNDAY), null)
+})
+
+test("an empty week or month offers the week or month around the nearest points, so the kind of range stays", () => {
+  assert.deepEqual(rangeAround({ from: "2026-11-30", to: SUNDAY }, "2026-11-18"), {
+    from: "2026-11-16",
+    to: "2026-11-22"
+  })
+  assert.deepEqual(rangeAround({ from: "2026-12-01", to: "2026-12-31" }, "2026-10-09"), {
+    from: "2026-10-01",
+    to: "2026-10-31"
+  })
+  assert.deepEqual(rangeAround({ from: SUNDAY, to: SUNDAY }, "2026-11-18"), { from: "2026-11-18", to: "2026-11-18" })
+  assert.deepEqual(rangeAround({ from: "2026-11-02", to: "2026-11-11" }, "2026-10-09"), {
+    from: "2026-10-09",
+    to: "2026-10-09"
+  })
 })
 
 test("the arrows keep the kind of range: a week steps by a week, a month by a whole month, a custom range by its length", () => {
