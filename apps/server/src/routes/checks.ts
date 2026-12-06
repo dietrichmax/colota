@@ -7,6 +7,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify"
 import type { Pool } from "pg"
 import { requireAdmin } from "../accounts.ts"
 import { countCheckUpload, countSessionRead } from "../limits.ts"
+import { checkMail, type Mailer } from "../mail.ts"
 import { PHONE_BODY_BYTES } from "./phone.ts"
 
 /**
@@ -23,7 +24,7 @@ function proxyOf(request: FastifyRequest): { proxy: "none" | "trusted" | "untrus
 }
 
 /** What the setup check asks the server: how requests reach it, its database and its clock. */
-export function checkRoutes(app: FastifyInstance, pool: Pool) {
+export function checkRoutes(app: FastifyInstance, pool: Pool, mailer: Mailer | undefined) {
   app.get("/api/checks", async (request) => {
     requireAdmin(request.user)
     await countSessionRead(pool, request.user.id)
@@ -32,6 +33,13 @@ export function checkRoutes(app: FastifyInstance, pool: Pool) {
     )
     // Uploads read Node's clock, deletions the database's, so both count.
     return { ...proxyOf(request), database: rows[0].version.split(" ")[0], times: [Date.now(), rows[0].time] }
+  })
+
+  // Apart from the clocks above, since a mail server can take seconds to answer.
+  app.get("/api/checks/mail", async (request) => {
+    requireAdmin(request.user)
+    await countSessionRead(pool, request.user.id)
+    return checkMail(mailer)
   })
 
   app.register(async (scoped) => {

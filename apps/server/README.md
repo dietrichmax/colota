@@ -111,7 +111,7 @@ Not released yet. Until the first release the database schema changes without a 
    ```
 
 7. Open `https://<your domain>` and enter the setup token (`grep SETUP_TOKEN .env`). Create the admin account.
-8. The check step tests HTTPS, the proxy, the upload limit, the database and the clocks. If the proxy row fails, put the `TRUST_PROXY` value it shows into `compose.yml` and run `docker compose up -d`.
+8. The check step tests HTTPS, the proxy, the upload limit, the database, the clocks and, with `COLOTA_SMTP_HOST` set, the login at the mail server. If the proxy row fails, put the `TRUST_PROXY` value it shows into `compose.yml` and run `docker compose up -d`.
 9. Scan the QR code of the last step with the Colota app. Later phones are added under **Settings** › **Add a phone**.
 
 Only Caddy is reachable from outside. Don't add `ports` to `colota` or `db`: Docker opens published ports past firewalls such as ufw, and the server speaks plain HTTP.
@@ -126,6 +126,11 @@ Only Caddy is reachable from outside. Don't add `ports` to `colota` or `db`: Doc
 | `COLOTA_SETUP_TOKEN` | none | Asked for at the first setup. Without it, whoever opens the server first creates the admin account |
 | `COLOTA_USER_STORAGE_MB` | no limit | Most a user may store |
 | `COLOTA_URL` | none | The server's `https://` address. The reset command prints whole links with it |
+| `COLOTA_SMTP_HOST` | none | Mail server for the email each account gets when a phone is paired with it. Without it no mail is sent |
+| `COLOTA_SMTP_PORT` | by security | `587` for `starttls`, `465` for `tls`, `25` for `off` |
+| `COLOTA_SMTP_SECURITY` | `starttls` | `starttls`, `tls` or `off` |
+| `COLOTA_SMTP_USERNAME`, `COLOTA_SMTP_PASSWORD` | none | Login at the mail server, both or neither |
+| `COLOTA_SMTP_FROM` | none | Required with a host, such as `Colota <colota@example.com>` |
 
 ## Forgotten Password
 

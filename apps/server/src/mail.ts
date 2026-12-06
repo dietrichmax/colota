@@ -1,0 +1,64 @@
+/**
+ * Copyright (C) 2026 Max Dietrich
+ * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
+ */
+
+import { createTransport } from "nodemailer"
+import type { MailSettings } from "./mailSettings.ts"
+
+export type Mail = { to: string; subject: string; text: string }
+export type Mailer = { send: (mail: Mail) => Promise<unknown>; verify: () => Promise<unknown> }
+
+type MailError = { code?: string; responseCode?: number }
+
+export function smtpMailer({ host, port, security, auth, from }: MailSettings): Mailer {
+  const transport = createTransport({
+    host,
+    port,
+    secure: security === "tls",
+    requireTLS: security === "starttls",
+    ignoreTLS: security === "off",
+    auth,
+    // The setup check waits for verify(), so a mail server that never answers must not hold it for minutes.
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 20_000
+  })
+  return { send: (mail) => transport.sendMail({ from, ...mail }), verify: () => transport.verify() }
+}
+
+/** The owner's warning that a phone joined the account, which only someone with the password can make happen. */
+export function newPhoneMail(to: string, phone: string, at: Date, url: string | undefined): Mail {
+  const time = at.toLocaleString("en-GB", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" })
+  const where = url ? `${url}, Settings › Devices & access` : "Settings › Devices & access"
+  return {
+    to,
+    subject: "New phone on your Colota Server",
+    text:
+      `"${phone}" was paired with your account on ${time} UTC.\n\n` +
+      `If this wasn't you, remove it in ${where}. Pairing needs your password, so also ask an admin for a password reset.\n`
+  }
+}
+
+/** Sends without holding up the request. The log names only the kind of failure: an SMTP answer can carry the address. */
+export function sendLater(mailer: Mailer | undefined, mail: Mail) {
+  if (!mailer) return
+  mailer
+    .send(mail)
+    .catch((error: MailError) =>
+      console.error(`Mail not sent: ${error.code ?? "error"}${error.responseCode ? ` ${error.responseCode}` : ""}`)
+    )
+}
+
+/** Whether the mail server takes the connection and the login, without sending; a failure gives only its code. */
+export async function checkMail(
+  mailer: Mailer | undefined
+): Promise<{ mail: "off" | "ok" | "failed"; mailError?: string }> {
+  if (!mailer) return { mail: "off" }
+  try {
+    await mailer.verify()
+    return { mail: "ok" }
+  } catch (error) {
+    return { mail: "failed", mailError: (error as MailError).code ?? "error" }
+  }
+}

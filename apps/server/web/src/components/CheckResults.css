@@ -19,6 +19,7 @@
 .check-icon {
   display: flex;
   flex: none;
+  width: 16px;
   margin-top: var(--space-xxs);
 }
 

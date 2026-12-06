@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { checkUpload, readChecks } from "../api.ts"
+import { checkMail, checkUpload, readChecks } from "../api.ts"
 import { Button } from "../components/Button.tsx"
 import { CheckResults } from "../components/CheckResults.tsx"
 import { ErrorMessage } from "../components/ErrorMessage.tsx"
@@ -12,7 +12,7 @@ import { RefreshIcon } from "../components/icons.tsx"
 import { PageHeading } from "../components/PageHeading.tsx"
 import { Steps } from "../components/Steps.tsx"
 import { onlyThisComputer } from "../pairingLink.ts"
-import { type CheckResult, checkNote, PHONE_BODY_BYTES, setupChecks } from "../setupChecks.ts"
+import { type CheckResult, checkNote, countChecks, PHONE_BODY_BYTES, setupChecks } from "../setupChecks.ts"
 import "./SetupCheckStep.css"
 
 type Props = { steps: string[]; onDone: () => void }
@@ -28,14 +28,19 @@ export function SetupCheckStep({ steps, onDone }: Props) {
     setRunning(true)
     setFailed(false)
     try {
-      const [{ server, sentAt, receivedAt }, upload] = await Promise.all([readChecks(), checkUpload(PHONE_BODY_BYTES)])
+      const [{ server, sentAt, receivedAt }, upload, mail] = await Promise.all([
+        readChecks(),
+        checkUpload(PHONE_BODY_BYTES),
+        checkMail()
+      ])
       setChecks(
         setupChecks({
           origin: location.origin,
           local: onlyThisComputer(location.hostname),
           server,
           clockOffsetMs: Math.max(...server.times.map((time) => Math.abs(time - (sentAt + receivedAt) / 2))),
-          upload
+          upload,
+          mail
         })
       )
     } catch {
@@ -51,13 +56,13 @@ export function SetupCheckStep({ steps, onDone }: Props) {
     run()
   }, [run])
 
-  const passed = checks?.filter((check) => check.ok === true).length ?? 0
-  const allPassed = checks !== null && passed === checks.length
+  const { passed, total } = countChecks(checks ?? [])
+  const allPassed = checks !== null && passed === total
   const summary = !checks
     ? "Checking how phones and browsers reach this server."
     : allPassed
-      ? `All ${checks.length} checks passed.`
-      : `${passed} of ${checks.length} checks passed.`
+      ? `All ${total} checks passed.`
+      : `${passed} of ${total} checks passed.`
   const note = checks && !running && !failed ? checkNote(checks) : undefined
 
   return (
