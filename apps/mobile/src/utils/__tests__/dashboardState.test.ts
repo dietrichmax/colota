@@ -3,6 +3,7 @@ import {
   formatDuration,
   formatInterval,
   formatLastFix,
+  formatWait,
   intervalLines,
   pickBannerCondition,
   recordingPhrase,
@@ -260,6 +261,16 @@ describe("trackingSummary", () => {
     expect(syncSummary(0)).toBe("syncs each fix")
     expect(syncSummary(900)).toBe("syncs every 15 min")
     expect(formatDuration(90)).toBe("90 s")
+  })
+})
+
+describe("formatWait", () => {
+  it("rounds a wait up to whole minutes, so a retry before it ends is never suggested", () => {
+    expect(formatWait(45)).toBe("45 s")
+    expect(formatWait(60)).toBe("1 min")
+    expect(formatWait(61)).toBe("2 min")
+    expect(formatWait(840)).toBe("14 min")
+    expect(formatWait(3600)).toBe("1 h")
   })
 })
 

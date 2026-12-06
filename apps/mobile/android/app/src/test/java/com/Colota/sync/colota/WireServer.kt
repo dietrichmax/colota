@@ -10,11 +10,16 @@ import java.util.Base64
  */
 internal class WireServer : AutoCloseable {
 
+    companion object {
+        const val EMAIL = "anna@example.com"
+    }
+
     private val requests = mutableListOf<LocalServer.Request>()
     private val devices = mutableMapOf<String, String>()
     private val cards = mutableListOf<ByteArray>()
     private val blocks = mutableMapOf<String, Pair<BlockHeader, ByteArray>>()
     private val copies = mutableListOf<ByteArray>()
+    private var wrappedKey = false
 
     private val server = LocalServer(::answer)
     val url = server.url
@@ -28,7 +33,8 @@ internal class WireServer : AutoCloseable {
         if (request.method == "POST" && path == "/v1/pair") return pair()
         val device = devices.getValue(request.headers.getValue("authorization").removePrefix("Bearer "))
         return when ("${request.method} $path") {
-            "GET /v1/device" -> ok(JSONObject().put("id", device).put("name", "Phone").put("account", account()))
+            "GET /v1/device" -> ok(JSONObject().put("id", device).put("name", "Phone").put("email", EMAIL)
+                .put("account", account()))
             "DELETE /v1/device" -> LocalServer.reply(204)
             "POST /v1/account", "POST /v1/account/switch" -> LocalServer.reply(201, "{}").also {
                 cards += b64(body.getString("card"))
@@ -38,8 +44,10 @@ internal class WireServer : AutoCloseable {
                     .put("cards", JSONArray(cards.map(::base64)))
                     .put("firstDay", blocks.values.minOf { it.first.day })
                     .put("lastDay", blocks.values.maxOf { it.first.day })
+                    .put("wrappedKey", wrappedKey)
             )
             "POST /v1/account/read" -> LocalServer.reply(204)
+            "PUT /v1/account/wrapped-key" -> LocalServer.reply(204).also { wrappedKey = true }
             "GET /v1/days" -> days(request.target)
             "POST /v1/batches" -> batch(body)
             else -> error("No route ${request.method} $path")

@@ -10,6 +10,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -104,12 +105,14 @@ class ColotaApiTest {
         reply = Reply(200)
         assertEquals(Answer.Ok(Unit), api.switchPhone(card, listOf(byteArrayOf(6), byteArrayOf(7))))
         reply = Reply(204)
+        assertEquals(Answer.Ok(Unit), api.storeWrappedKey(byteArrayOf(8), byteArrayOf(9)))
+        reply = Reply(204)
         assertEquals(Answer.Ok(Unit), api.unpair())
 
         assertEquals(
             listOf(
                 "POST /v1/account", "POST /v1/deletions", "POST /v1/account/read", "POST /v1/account/switch",
-                "DELETE /v1/device"
+                "PUT /v1/account/wrapped-key", "DELETE /v1/device"
             ),
             requests.map { "${it.method} ${it.path}" }
         )
@@ -118,7 +121,9 @@ class ColotaApiTest {
         assertEquals(b64(byteArrayOf(4)), requests[1].body!!.getString("request"))
         assertEquals(b64(byteArrayOf(5)), requests[2].body!!.getString("request"))
         assertEquals(listOf(b64(byteArrayOf(6)), b64(byteArrayOf(7))), requests[3].body!!.getJSONArray("adoptions").toList())
-        assertNull(requests[4].body)
+        assertEquals(b64(byteArrayOf(8)), requests[4].body!!.getString("password"))
+        assertEquals(b64(byteArrayOf(9)), requests[4].body!!.getString("wrappedKey"))
+        assertNull(requests[5].body)
     }
 
     @Test
@@ -155,11 +160,16 @@ class ColotaApiTest {
 
     @Test
     fun `account and days are read with nulls for what the server leaves empty`() = runBlocking {
-        reply = Reply(200, """{"account":"YWNj","generation":2,"cards":["AQ==","Ag=="],"firstDay":null,"lastDay":null}""")
+        val info = """{"account":"YWNj","generation":2,"cards":["AQ==","Ag=="],"firstDay":null,"lastDay":null"""
+        reply = Reply(200, "$info,\"wrappedKey\":false}")
         val account = (api.account() as Answer.Ok).value
         assertEquals(2, account.generation)
         assertArrayEquals(byteArrayOf(2), account.cards[1])
         assertNull(account.firstDay)
+        assertFalse("The phone asks for the password again", account.wrappedKey)
+        // A server that doesn't say is not taken as holding one, nor as missing one.
+        reply = Reply(200, "$info}")
+        assertEquals(Answer.Retry(200), api.account())
 
         reply = Reply(200, page(20425, next = "20426"))
         val page = (api.days(20000, 20500, blocks = true) as Answer.Ok).value
@@ -174,12 +184,17 @@ class ColotaApiTest {
     @Test
     fun `the device's answer names the account, which a new phone's read request needs and its words don't hold`() =
         runBlocking {
+            reply = Reply(200, """{"id":"dev","name":"Pixel","email":"anna@example.com","account":"YWNj"}""")
+            val device = (api.device() as Answer.Ok).value
+            assertEquals("YWNj", device.account)
+            assertEquals("anna@example.com", device.email)
+            reply = Reply(200, """{"id":"dev","name":"Pixel","email":"anna@example.com","account":null}""")
+            assertNull((api.device() as Answer.Ok).value.account)
+            reply = Reply(200, """{"id":"dev","name":"Pixel","email":"anna@example.com"}""")
+            assertNull((api.device() as Answer.Ok).value.account)
+            // Without the email the phone can't salt the password, so the answer isn't taken.
             reply = Reply(200, """{"id":"dev","name":"Pixel","account":"YWNj"}""")
-            assertEquals("YWNj", (api.device() as Answer.Ok).value.account)
-            reply = Reply(200, """{"id":"dev","name":"Pixel","account":null}""")
-            assertNull((api.device() as Answer.Ok).value.account)
-            reply = Reply(200, """{"id":"dev","name":"Pixel"}""")
-            assertNull((api.device() as Answer.Ok).value.account)
+            assertEquals(Answer.Retry(200), api.device())
         }
 
     @Test

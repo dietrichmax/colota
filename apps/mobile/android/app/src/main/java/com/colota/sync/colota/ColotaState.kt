@@ -17,14 +17,16 @@ internal object ColotaState {
 
     fun started(db: SQLiteDatabase): Boolean = db.rawQuery("SELECT 1 FROM $STATE", null).use { it.moveToFirst() }
 
-    fun card(db: SQLiteDatabase): Card? =
-        db.rawQuery("SELECT account, device, generation, root, recovery, kem, sign FROM $STATE", null).use {
+    fun card(db: SQLiteDatabase, registered: Boolean = false): Card? {
+        val where = if (registered) " WHERE registered = 1" else ""
+        return db.rawQuery("SELECT account, device, generation, root, recovery, kem, sign FROM $STATE$where", null).use {
             if (!it.moveToFirst()) return null
             Card(
                 it.getString(0), it.getString(1), it.getInt(2), it.getString(3), it.getString(4), it.getString(5),
                 it.getString(6)
             )
         }
+    }
 
     /** The signed bytes of a first card or, with [switch], of a phone switch's card, while the server hasn't it. */
     fun unregistered(db: SQLiteDatabase, switch: Boolean): ByteArray? {

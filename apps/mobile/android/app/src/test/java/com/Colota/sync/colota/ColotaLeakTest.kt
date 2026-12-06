@@ -44,6 +44,7 @@ class ColotaLeakTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val day = 20787
     private val note = "Gartenhaus hinter der Isarbruecke"
+    private val password = "Lindwurm am Viktualienmarkt"
     private val server = WireServer()
     private lateinit var db: DatabaseHelper
 
@@ -61,6 +62,7 @@ class ColotaLeakTest {
         val pairing: ColotaPairing
         val restore: ColotaRestore
         val unpairing: ColotaUnpairing
+        val browserReading: BrowserReading
 
         init {
             if (::db.isInitialized) db.close()
@@ -71,6 +73,7 @@ class ColotaLeakTest {
             pairing = ColotaPairing(storage, keys, sync, api)
             restore = ColotaRestore(storage, keys, sync, api) { at(86_400 + 3_600) }
             unpairing = ColotaUnpairing(storage, keys, sync, api)
+            browserReading = BrowserReading(storage, keys, sync, api)
         }
 
         suspend fun record(offset: Long, note: String? = null) {
@@ -98,6 +101,8 @@ class ColotaLeakTest {
         old.record(3_600, note)
         // The next day the day's points go up again as one day block under a new day key.
         old.send(at(86_400 + 3_600))
+        assertEquals(Answer.Ok(false), old.browserReading.stored())
+        assertTrue(old.browserReading.turnOn(password) is Answer.Ok)
         val entropy = old.keys.words()!!
         val oldKeys = old.keys.phone()!!
 
@@ -105,6 +110,7 @@ class ColotaLeakTest {
         assertEquals(Answer.Ok(Unit), new.pairing.pair(server.url, "pairing-code", "Pixel"))
         assertEquals(Answer.Ok(true), new.pairing.accountHasKeys())
         assertEquals(Answer.Ok(Unit), new.restore.restore(entropy))
+        assertEquals("The new phone asks for no password", Answer.Ok(true), new.browserReading.stored())
         new.record(86_400 + 7_200)
         val newKeys = new.keys.phone()!!
         assertTrue(new.unpairing.unpair())
@@ -114,7 +120,8 @@ class ColotaLeakTest {
             "Every route of the flow was used, so a flow that stopped early can't pass",
             setOf(
                 "POST /v1/pair", "GET /v1/account", "POST /v1/account", "POST /v1/batches", "GET /v1/device",
-                "POST /v1/account/read", "GET /v1/days", "POST /v1/account/switch", "DELETE /v1/device"
+                "POST /v1/account/read", "GET /v1/days", "POST /v1/account/switch", "PUT /v1/account/wrapped-key",
+                "DELETE /v1/device"
             ),
             requests.map { "${it.method} ${it.target.substringBefore('?')}" }.toSet()
         )
@@ -157,6 +164,7 @@ class ColotaLeakTest {
             listOf(name to key) + (0..key.size - 8).map { "8 bytes of $name" to key.copyOfRange(it, it + 8) }
         } + listOf(
             "the recovery words" to words.joinToString(" ").toByteArray(),
+            "the password" to password.toByteArray(),
             "the note" to note.toByteArray(),
             "the latitude" to "48.1371".toByteArray(),
             "the longitude" to "11.5754".toByteArray(),

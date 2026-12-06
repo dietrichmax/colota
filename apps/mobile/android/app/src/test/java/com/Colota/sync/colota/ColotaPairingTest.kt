@@ -102,7 +102,7 @@ class ColotaPairingTest {
         runBlocking {
             stored[KEY_COLOTA_SERVER_URL] = "https://colota.example"
             stored[KEY_COLOTA_DEVICE_TOKEN] = "token"
-            val own = AccountInfo("account", 1, emptyList(), null, null)
+            val own = AccountInfo("account", 1, emptyList(), null, null, false)
             coEvery { api.account() } returnsMany
                 listOf(Answer.Refused(403), Answer.Refused(404), Answer.Retry(0), Answer.Ok(own))
 

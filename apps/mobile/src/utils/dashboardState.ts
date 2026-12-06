@@ -105,6 +105,11 @@ export function formatDuration(seconds: number): string {
   return `${seconds} ${t("unit.s")}`
 }
 
+/** A server's wait: seconds under a minute, else rounded up to whole minutes, so it never reads shorter than it is. */
+export function formatWait(seconds: number): string {
+  return formatDuration(seconds >= 60 ? Math.ceil(seconds / 60) * 60 : seconds)
+}
+
 /** "Instant" for 0, the duration otherwise: the sync-interval rows and the profile editor's default. */
 export function syncIntervalLabel(seconds: number): string {
   return seconds === 0 ? t("syncInterval.instant") : formatDuration(seconds)

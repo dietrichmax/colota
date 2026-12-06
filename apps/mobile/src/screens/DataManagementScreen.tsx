@@ -40,7 +40,7 @@ import { parseWholeNumber, wholeNumberError } from "../utils/settingsValidation"
 import { formatWhen } from "../utils/geo"
 import { logger } from "../utils/logger"
 import { formatBytes } from "../utils/format"
-import { formatDuration } from "../utils/dashboardState"
+import { formatWait } from "../utils/dashboardState"
 import { useTranslation } from "../i18n/useTranslation"
 
 /** Only a placeholder in the custom field. Nothing is selected until the user selects it. */
@@ -298,8 +298,7 @@ export function DataManagementScreen({ navigation }: RootScreenProps<"Data Manag
           total: queuedBefore.toLocaleString()
         })
         if (event.retryAfterSeconds) {
-          const s = event.retryAfterSeconds
-          const wait = t("data.sync.rateLimited", { duration: formatDuration(s >= 60 ? Math.ceil(s / 60) * 60 : s) })
+          const wait = t("data.sync.rateLimited", { duration: formatWait(event.retryAfterSeconds) })
           finish({ text: event.sent > 0 ? `${sent} ${wait}` : wait, warning: true })
           return
         }

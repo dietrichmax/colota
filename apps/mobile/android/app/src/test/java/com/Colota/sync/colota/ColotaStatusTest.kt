@@ -80,6 +80,14 @@ class ColotaStatusTest {
     }
 
     @Test
+    fun `the card counts as registered only once the server took it, since before that it refuses a wrapped key`() {
+        assertNull(sync.registeredCard())
+
+        sync.registered(phone.bytes)
+        assertEquals(phone.card.account, ColotaSync(db, keys).registeredCard()!!.account)
+    }
+
+    @Test
     fun `a takeover waiting for its switch has no status, since its passes send nothing`() {
         sync.forget()
         val next = TestAccount().Phone(2, 30)
