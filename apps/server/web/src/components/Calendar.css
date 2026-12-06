@@ -1,0 +1,181 @@
+/* Six weeks of days under the 40px head, so every month and pane keeps the popover's size. */
+.calendar {
+  --calendar-grid: 286px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-height: calc(40px + var(--space-sm) + var(--calendar-grid));
+}
+
+.calendar-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.calendar-title {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  height: 40px;
+  padding: 0 var(--space-md);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.calendar-title svg {
+  transition: transform 150ms;
+}
+
+.calendar-title[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.calendar-pane {
+  box-sizing: border-box;
+  min-width: 280px;
+  height: var(--calendar-grid);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-content: start;
+  gap: var(--space-sm);
+  padding: var(--space-xs);
+}
+
+.calendar-years {
+  overflow-y: auto;
+}
+
+.calendar-months {
+  grid-auto-rows: 1fr;
+  align-content: stretch;
+  align-items: center;
+}
+
+.calendar-pane button {
+  min-height: 40px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--fs-body);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.calendar-pane button[aria-current="true"] {
+  background-color: var(--color-primary);
+  color: var(--color-text-on-primary);
+}
+
+.calendar-pane button:disabled {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .calendar-title:hover,
+  .calendar-pane button:not(:disabled):hover {
+    background-image: var(--hover-layer);
+  }
+}
+
+.calendar-title:active,
+.calendar-pane button:not(:disabled):active {
+  background-image: var(--press-layer);
+}
+
+.calendar-title:focus-visible,
+.calendar-pane button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.calendar-head .button.plain {
+  background-color: transparent;
+}
+
+.calendar table {
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.calendar th {
+  height: 32px;
+  font-size: var(--fs-caption);
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+.calendar td {
+  padding: 1px 0;
+  text-align: center;
+}
+
+.calendar td.in-range {
+  background: var(--color-primary-container) content-box;
+}
+
+.calendar td.range-start {
+  background: linear-gradient(to right, transparent 50%, var(--color-primary-container) 50%) content-box;
+}
+
+.calendar td.range-end {
+  background: linear-gradient(to left, transparent 50%, var(--color-primary-container) 50%) content-box;
+}
+
+.calendar td button {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--fs-body);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.calendar td.in-range button {
+  color: var(--color-on-primary-container);
+}
+
+.calendar td button.today {
+  font-weight: 700;
+}
+
+.calendar td button.chosen {
+  background-color: var(--color-primary);
+  color: var(--color-text-on-primary);
+}
+
+.calendar td button[aria-disabled="true"] {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .calendar td button:not([aria-disabled="true"]):hover {
+    background-image: var(--hover-layer);
+  }
+}
+
+.calendar td button:not([aria-disabled="true"]):active {
+  background-image: var(--press-layer);
+}
+
+.calendar td button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}

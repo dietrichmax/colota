@@ -51,6 +51,12 @@ export const ChevronRightIcon = () => (
   </svg>
 )
 
+export const ChevronDownIcon = () => (
+  <svg {...stroke} width={18} height={18} strokeWidth={2}>
+    <path d="M6 9l6 6 6-6" />
+  </svg>
+)
+
 export const CalendarIcon = () => (
   <svg {...stroke} width={18} height={18} strokeWidth={2}>
     <rect x="4" y="5" width="16" height="15" rx="2" />

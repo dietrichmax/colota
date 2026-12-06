@@ -6,7 +6,8 @@
 import type { StoredDay } from "../api.ts"
 import { fromBase64 } from "./bytes.ts"
 import { openKeyCopy } from "./keys.ts"
-import { localDate, openBlock, type Point } from "./points.ts"
+import { dateReader, openBlock, type Point } from "./points.ts"
+import { type DateRange, dayNumber } from "./range.ts"
 
 export type LocalDay = { points: Point[]; unreadable: number }
 
@@ -17,24 +18,32 @@ const settled = <T>(work: Promise<T>) =>
   )
 
 /**
- * The points of a local date (YYYY-MM-DD), each in its own zone. A zone is at most 14 hours from UTC, so they all lie
- * in the UTC days around it. A block that can't be opened is counted, so the page doesn't call the day empty.
+ * The points of local dates (YYYY-MM-DD), each date in the point's own zone. A zone is at most 14 hours from UTC, so
+ * they all lie in the UTC days from the one before to the one after. A block that can't be opened is counted, so the
+ * page doesn't call the days empty.
  */
 export async function pointsOf(
   recoveryKey: Uint8Array,
-  date: string,
-  read: (from: number, to: number) => Promise<StoredDay[]>
+  { from, to }: DateRange,
+  read: (from: number, to: number) => Promise<StoredDay[]>,
+  signal?: AbortSignal
 ): Promise<LocalDay> {
-  const day = Date.parse(`${date}T00:00:00Z`) / 86_400_000
-  const days = await read(day - 1, day + 1)
+  const days = await read(dayNumber(from) - 1, dayNumber(to) + 1)
+  // Opening keys and blocks is the slow part; a range left meanwhile shouldn't hold the next one up.
+  signal?.throwIfAborted()
   const copies = days.flatMap((stored) => stored.keyCopies)
   const opened = await Promise.all(copies.map((copy) => settled(openKeyCopy(recoveryKey, fromBase64(copy)))))
+  signal?.throwIfAborted()
   const keys = new Map(opened.flatMap((copy) => (copy ? [[copy.id, copy.key] as const] : [])))
   const blocks = days.flatMap((stored) => stored.inventory.flatMap((entry) => (entry.block ? [entry.block] : [])))
   const results = await Promise.all(blocks.map((block) => settled(openBlock(keys, fromBase64(block)))))
+  const localDate = dateReader()
   const points = results
     .flatMap((found) => found ?? [])
-    .filter((point) => localDate(point) === date)
+    .filter((point) => {
+      const date = localDate(point)
+      return date >= from && date <= to
+    })
     .sort((a, b) => a.at - b.at)
   return { points, unreadable: results.filter((found) => !found).length }
 }

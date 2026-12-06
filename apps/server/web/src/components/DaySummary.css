@@ -40,6 +40,7 @@
 
 .day-stats dd {
   margin: 0;
+  white-space: nowrap;
   font-size: var(--fs-stat-value);
   line-height: 1.2;
   font-weight: 600;

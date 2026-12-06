@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { describe, duration, endOf, startOf } from "../web/src/components/entryText.ts"
+import { describe, distance, duration, endOf, startOf } from "../web/src/components/entryText.ts"
 import type { Point } from "../web/src/history/points.ts"
 import { type Entry, timelineOf } from "../web/src/history/timeline.ts"
 
@@ -23,6 +23,14 @@ test("a duration reads in minutes under an hour and in hours and minutes above, 
   assert.equal(duration(29), "0 min")
   assert.equal(duration(59 * 60 + 29), "59 min")
   assert.equal(duration(2 * 3600 + 9 * 60), "2 h 9 min")
+})
+
+test("a distance drops its decimal from 100 km on, so a week with a flight still fits its stat tile on one line", () => {
+  const km = (value: number, digits: number) =>
+    `${value.toLocaleString(undefined, { maximumFractionDigits: digits })} km`
+  assert.equal(distance(999), "999 m")
+  assert.equal(distance(99_950), km(99.95, 1))
+  assert.equal(distance(2_813_800), km(2814, 0))
 })
 
 test("an entry starts and ends in the zone of its own first and last point, as the phone saw it", () => {

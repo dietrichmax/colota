@@ -7,16 +7,17 @@ import "./DayTabs.css"
 
 export type DayView = "map" | "trips"
 
-const VIEWS: [DayView, string][] = [
-  ["map", "Map"],
-  ["trips", "Trips"]
-]
+type Props = { view: DayView; listLabel: string; onChange: (view: DayView) => void }
 
-/** Map or list of the day on a phone, where the two don't fit side by side; wider screens show both and no tabs. */
-export function DayTabs({ view, onChange }: { view: DayView; onChange: (view: DayView) => void }) {
+/** Map or list of the days on a phone, where the two don't fit side by side; wider screens show both and no tabs. */
+export function DayTabs({ view, listLabel, onChange }: Props) {
+  const views: [DayView, string][] = [
+    ["map", "Map"],
+    ["trips", listLabel]
+  ]
   return (
-    <div className="day-tabs" role="group" aria-label="Show the day as">
-      {VIEWS.map(([value, label]) => (
+    <div className="day-tabs" role="group" aria-label="View">
+      {views.map(([value, label]) => (
         <button
           key={value}
           type="button"

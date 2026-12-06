@@ -1,0 +1,66 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import {
+  daysSoFar,
+  presetOf,
+  presetRange,
+  rangeName,
+  spanOf,
+  stepLabel,
+  stepRange,
+  startOfWeek
+} from "../web/src/history/range.ts"
+
+// A Sunday, so the week and the last 7 days are the same days.
+const SUNDAY = "2026-12-06"
+
+test("a week starts on Monday, as in the app, so this week means the same days on phone and browser", () => {
+  assert.equal(startOfWeek(SUNDAY), "2026-11-30")
+  assert.equal(startOfWeek("2026-11-30"), "2026-11-30")
+  assert.deepEqual(presetRange("thisWeek", SUNDAY), { from: "2026-11-30", to: SUNDAY })
+  assert.deepEqual(presetRange("lastWeek", "2026-01-01"), { from: "2025-12-22", to: "2025-12-28" })
+})
+
+test("the presets cover whole months, with February in a leap year and the turn of the year", () => {
+  assert.deepEqual(presetRange("thisMonth", "2028-02-10"), { from: "2028-02-01", to: "2028-02-29" })
+  assert.deepEqual(presetRange("lastMonth", "2027-01-15"), { from: "2026-12-01", to: "2026-12-31" })
+  assert.deepEqual(presetRange("lastMonth", "2026-03-31"), { from: "2026-02-01", to: "2026-02-28" })
+  assert.deepEqual(presetRange("last7", "2026-03-02"), { from: "2026-02-24", to: "2026-03-02" })
+})
+
+test("on a Sunday the range reads as this week, the name the app gives it, not as the last 7 days", () => {
+  assert.equal(presetOf(presetRange("last7", SUNDAY), SUNDAY), "thisWeek")
+  assert.equal(presetOf(presetRange("last7", "2026-12-03"), "2026-12-03"), "last7")
+  assert.equal(presetOf({ from: "2026-11-02", to: "2026-11-05" }, SUNDAY), null)
+})
+
+test("the arrows keep the kind of range: a week steps by a week, a month by a whole month, a custom range by its length", () => {
+  assert.deepEqual(stepRange({ from: "2026-11-30", to: SUNDAY }, -1), { from: "2026-11-23", to: "2026-11-29" })
+  assert.deepEqual(stepRange({ from: "2026-03-01", to: "2026-03-31" }, -1), { from: "2026-02-01", to: "2026-02-28" })
+  assert.deepEqual(stepRange({ from: "2026-02-01", to: "2026-02-28" }, 1), { from: "2026-03-01", to: "2026-03-31" })
+  assert.deepEqual(stepRange({ from: "2026-11-02", to: "2026-11-11" }, 1), { from: "2026-11-12", to: "2026-11-21" })
+  assert.deepEqual(stepRange({ from: SUNDAY, to: SUNDAY }, 1), { from: "2026-12-07", to: "2026-12-07" })
+  assert.equal(stepLabel({ from: "2026-11-02", to: "2026-11-11" }, -1), "Previous 10 days")
+  assert.equal(stepLabel({ from: "2026-03-01", to: "2026-03-31" }, 1), "Next month")
+})
+
+test("active days count only the days up to today, so this month isn't measured against days still to come", () => {
+  assert.equal(daysSoFar(presetRange("thisMonth", SUNDAY), SUNDAY), 6)
+  assert.equal(daysSoFar(presetRange("lastMonth", SUNDAY), SUNDAY), 30)
+  assert.equal(daysSoFar({ from: "2026-12-07", to: "2026-12-09" }, SUNDAY), 0)
+})
+
+test("the picker names a preset with its dates, and a range no preset gives by its dates alone", () => {
+  assert.match(rangeName(presetRange("thisWeek", SUNDAY), SUNDAY), /^This week · /)
+  assert.match(rangeName(presetRange("lastMonth", SUNDAY), SUNDAY), /^Last month · /)
+  assert.doesNotMatch(rangeName({ from: "2026-11-02", to: "2026-11-05" }, SUNDAY), /·/)
+})
+
+test("a span names the year only when it leaves this one, so dates of last year aren't read as this year's", () => {
+  assert.doesNotMatch(spanOf({ from: "2026-11-02", to: "2026-11-05" }, SUNDAY), /2026/)
+  const turn = spanOf({ from: "2025-12-29", to: "2026-01-04" }, SUNDAY)
+  assert.match(turn, /2025/)
+  assert.match(turn, /2026/)
+  assert.match(spanOf({ from: "2025-03-01", to: "2025-03-31" }, SUNDAY), /2025/)
+  assert.doesNotMatch(spanOf({ from: "2025-03-01", to: "2025-03-31" }, SUNDAY), / - /)
+})

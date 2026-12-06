@@ -5,8 +5,9 @@
 
 import { type ReactNode, useState } from "react"
 import type { DayState } from "../history/dayState.ts"
+import type { DateRange } from "../history/range.ts"
 import { Button } from "./Button.tsx"
-import { longDate, shortDate } from "./dates.ts"
+import { rangeText, shortDate } from "./dates.ts"
 import { CopyButton } from "./CopyButton.tsx"
 import { failureReport, failureText } from "./dayStatusText.ts"
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, PhoneIcon, RefreshIcon, WarningIcon } from "./icons.tsx"
@@ -14,7 +15,8 @@ import "./DayStatus.css"
 
 type Props = {
   state: Exclude<DayState, { kind: "points" }>
-  date: string
+  range: DateRange
+  today: string
   /** The server's version, for the error report. */
   version: string
   onPick: (date: string) => void
@@ -45,12 +47,19 @@ function StatusCard({ tone, icon, title, text, children }: CardProps) {
 
 type Failed = Extract<DayState, { kind: "failed" }>
 
-function FailureCard({ failure, version, onRetry }: { failure: Failed; version: string; onRetry: () => void }) {
+type FailureProps = { failure: Failed; single: boolean; version: string; onRetry: () => void }
+
+function FailureCard({ failure, single, version, onRetry }: FailureProps) {
   const [details, setDetails] = useState(false)
   // Once per failure, which remounts the card.
   const [report] = useState(() => failureReport(failure, version))
   return (
-    <StatusCard tone="error" icon={<WarningIcon />} title="This day couldn't be loaded" text={failureText(failure)}>
+    <StatusCard
+      tone="error"
+      icon={<WarningIcon />}
+      title={single ? "This day couldn't be loaded" : "These days couldn't be loaded"}
+      text={failureText(failure)}
+    >
       <div className="actions">
         <Button onClick={onRetry}>
           <RefreshIcon />
@@ -76,13 +85,15 @@ function FailureCard({ failure, version, onRetry }: { failure: Failed; version: 
   )
 }
 
-/** What the map area shows instead of a day's points: loading, nothing recorded yet, an empty day or a failed load. */
-export function DayStatus({ state, date, version, onPick, onRetry, onAddPhone }: Props) {
+/** What the map area shows instead of points: loading, nothing recorded yet, empty days or a failed load. */
+export function DayStatus({ state, range, today, version, onPick, onRetry, onAddPhone }: Props) {
+  const single = range.from === range.to
+  const name = rangeText(range, today)
   switch (state.kind) {
     case "loading":
       return (
         <p className="day-status-loading floating" aria-hidden="true">
-          Loading {longDate(date)}
+          Loading {name}
         </p>
       )
     case "none":
@@ -103,8 +114,10 @@ export function DayStatus({ state, date, version, onPick, onRetry, onAddPhone }:
         <StatusCard
           tone="quiet"
           icon={<CalendarIcon />}
-          title={`No points on ${longDate(date)}`}
-          text="Nothing from this day has reached the server."
+          title={single ? `No points on ${name}` : `No points in ${name}`}
+          text={
+            single ? "Nothing from this day has reached the server." : "Nothing from these days has reached the server."
+          }
         >
           {(state.earlier || state.later) && (
             <div className="actions">
@@ -125,6 +138,6 @@ export function DayStatus({ state, date, version, onPick, onRetry, onAddPhone }:
         </StatusCard>
       )
     case "failed":
-      return <FailureCard failure={state} version={version} onRetry={onRetry} />
+      return <FailureCard failure={state} single={single} version={version} onRetry={onRetry} />
   }
 }

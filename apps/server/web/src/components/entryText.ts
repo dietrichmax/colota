@@ -18,7 +18,7 @@ export function duration(seconds: number): string {
 export const distance = (meters: number) =>
   meters < 1000
     ? `${Math.round(meters)} m`
-    : `${(meters / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} km`
+    : `${(meters / 1000).toLocaleString(undefined, { maximumFractionDigits: meters < 100_000 ? 1 : 0 })} km`
 
 /** When an entry starts, as a clock time in the zone of its first point. */
 export const startOf = (entry: Entry) =>
@@ -46,3 +46,7 @@ export function describe(entry: Entry) {
     sub: `${distance(trip.distance)} · ${duration(trip.endTime - trip.startTime)}`
   }
 }
+
+/** A day in a range's list: "34 km · 5 trips · 2 h 10 min on trips". */
+export const daySub = (meters: number, trips: number, moving: number) =>
+  `${distance(meters)} · ${trips === 1 ? "1 trip" : `${trips} trips`} · ${duration(moving)} on trips`

@@ -19,3 +19,8 @@
   font-size: var(--fs-caption);
   color: var(--color-text-secondary);
 }
+
+.selected-entry .button {
+  flex: none;
+  white-space: nowrap;
+}

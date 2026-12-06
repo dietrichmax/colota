@@ -5,22 +5,32 @@
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { type Account, readAccount, readDays, SignedOut } from "../api.ts"
-import { longDate, today } from "../components/dates.ts"
+import { longDate, rangeText, today } from "../components/dates.ts"
 import { DayPicker } from "../components/DayPicker.tsx"
 import { DayStatus } from "../components/DayStatus.tsx"
 import { DaySummary } from "../components/DaySummary.tsx"
 import { DayTabs, type DayView } from "../components/DayTabs.tsx"
 import { ErrorBoundary } from "../components/ErrorBoundary.tsx"
 import { ErrorMessage } from "../components/ErrorMessage.tsx"
+import { RangeSummary } from "../components/RangeSummary.tsx"
+import { SelectedDay } from "../components/SelectedDay.tsx"
+import { SelectedEntry } from "../components/SelectedEntry.tsx"
 import { pointsOf } from "../history/day.ts"
 import { type DayState, loadDay } from "../history/dayState.ts"
-import { indexAt, startTime, timelineOf } from "../history/timeline.ts"
+import type { DateRange } from "../history/range.ts"
+import { rangeDaysOf } from "../history/rangeDays.ts"
+import { type Entry, indexAt, startTime, timelineOf } from "../history/timeline.ts"
 import "./DayPage.css"
 
 const DayMap = lazy(() => import("../components/DayMap.tsx").then(({ DayMap }) => ({ default: DayMap })))
 
-/** The open day and the start time of the selected entry, which outlive a lock; they hold no point. */
-export type DayPlace = { date: string; selected: number | null }
+/**
+ * The open days, the start time of the selected entry on a single day and the selected day of a range, which outlive
+ * a lock; they hold no point.
+ */
+export type DayPlace = DateRange & { selected: number | null; day: string | null }
+
+const NO_ENTRIES: Entry[] = []
 
 type Props = {
   recoveryKey: Uint8Array
@@ -32,8 +42,12 @@ type Props = {
 }
 
 export function DayPage({ recoveryKey, version, place, onPlace, onAddPhone, onSignedOut }: Props) {
-  const { date, selected } = place
-  const [state, setState] = useState<DayState>({ kind: "loading" })
+  const { from, to, selected } = place
+  const range = useMemo(() => ({ from, to }), [from, to])
+  const single = from === to
+  const now = today()
+  // Kept with the range it belongs to, so a new range never shows the last one's points for a render.
+  const [loaded, setLoaded] = useState<{ range: DateRange; state: DayState } | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [view, setView] = useState<DayView>("map")
   // Read once, and again on Try again, so stepping through empty days costs one read each.
@@ -43,16 +57,16 @@ export function DayPage({ recoveryKey, version, place, onPlace, onAddPhone, onSi
   useEffect(() => {
     const loading = new AbortController()
     const { signal } = loading
-    setState({ kind: "loading" })
-    loadDay(date, today(), {
-      points: () => pointsOf(recoveryKey, date, (from, to) => readDays(from, to, signal)),
+    setLoaded(null)
+    loadDay(range, today(), {
+      points: () => pointsOf(recoveryKey, range, (from, to) => readDays(from, to, signal), signal),
       account: () => (account.current ??= readAccount())
     }).then(
-      (found) => !signal.aborted && setState(found),
+      (state) => !signal.aborted && setLoaded({ range, state }),
       (error) => !signal.aborted && error instanceof SignedOut && onSignedOut()
     )
     return () => loading.abort()
-  }, [recoveryKey, date, attempt, onSignedOut])
+  }, [recoveryKey, range, attempt, onSignedOut])
 
   useEffect(() => {
     if (view !== "map" || !focusPicked.current) return
@@ -60,18 +74,32 @@ export function DayPage({ recoveryKey, version, place, onPlace, onAddPhone, onSi
     document.getElementById("selected-entry")?.focus()
   }, [view])
 
-  const day = state.kind === "points" ? state.day : null
-  const timeline = useMemo(() => timelineOf(day?.points ?? []), [day])
+  const state: DayState = loaded?.range === range ? loaded.state : { kind: "loading" }
+  const found = state.kind === "points" ? state.day : null
+  const timeline = useMemo(() => timelineOf(single ? (found?.points ?? []) : []), [found, single])
+  const days = useMemo(() => (single || !found ? null : rangeDaysOf(found.points)), [found, single])
   const shown = indexAt(timeline.entries, selected)
-  const unreadable = day?.unreadable ?? (state.kind === "empty" ? state.unreadable : 0)
-  const listed = day !== null || state.kind === "loading"
+  const shownDay = days?.days.findIndex((day) => day.date === place.day) ?? -1
+  const unreadable = found?.unreadable ?? (state.kind === "empty" ? state.unreadable : 0)
+  const listed = found !== null || state.kind === "loading"
 
-  const pick = (date: string) => onPlace({ date, selected: null })
+  const pick = (next: DateRange) => onPlace({ ...next, selected: null, day: null })
+  const openDay = (date: string) => pick({ from: date, to: date })
   const select = (entry: number | null) =>
-    onPlace({ date, selected: entry === null ? null : startTime(timeline.entries[entry]) })
+    onPlace({ ...place, selected: entry === null ? null : startTime(timeline.entries[entry]) })
+  const selectDay = (date: string | null) => onPlace({ ...place, day: date })
+  const selectOnMap = (entry: number | null) => selectDay(entry === null ? null : days!.days[days!.dayOf[entry]].date)
   function selectInList(entry: number | null) {
     select(entry)
     if (entry === null) return
+    showOnMap()
+  }
+  function selectDayInList(date: string | null) {
+    selectDay(date)
+    if (date === null) return
+    showOnMap()
+  }
+  function showOnMap() {
     // Under 700px the list hides the map; the move tells a screen reader where the entry went.
     focusPicked.current = view === "trips"
     setView("map")
@@ -85,18 +113,18 @@ export function DayPage({ recoveryKey, version, place, onPlace, onAddPhone, onSi
     <>
       <div className="day-header">
         <h1>History</h1>
-        <DayPicker date={date} onChange={pick} />
+        <DayPicker range={range} today={now} onChange={pick} />
       </div>
       <p className="visually-hidden" role="status">
-        {state.kind === "loading" ? `Loading ${longDate(date)}` : ""}
+        {state.kind === "loading" ? `Loading ${rangeText(range, now)}` : ""}
       </p>
       {unreadable > 0 && (
         <ErrorMessage>
-          {unreadable === 1 ? "1 part" : `${unreadable} parts`} of your history around this day couldn't be opened, so
-          some points may be missing.
+          {unreadable === 1 ? "1 part" : `${unreadable} parts`} of your history around{" "}
+          {single ? "this day" : "these days"} couldn't be opened, so some points may be missing.
         </ErrorMessage>
       )}
-      {listed && <DayTabs view={view} onChange={setView} />}
+      {listed && <DayTabs view={view} listLabel={single ? "Trips" : "Days"} onChange={setView} />}
       <div className="day" data-view={listed ? view : "map"}>
         <div className="day-stage" id="day-view-map">
           <ErrorBoundary
@@ -107,30 +135,69 @@ export function DayPage({ recoveryKey, version, place, onPlace, onAddPhone, onSi
             }
           >
             <Suspense fallback={<div className="day-map" />}>
-              <DayMap timeline={timeline} selected={shown} onSelect={select} />
+              {single ? (
+                <DayMap
+                  entries={timeline.entries}
+                  selected={shown === null ? [] : [shown]}
+                  label="Map of the day"
+                  onSelect={select}
+                >
+                  {shown !== null && <SelectedEntry entry={timeline.entries[shown]} />}
+                </DayMap>
+              ) : (
+                <DayMap
+                  entries={days?.entries ?? NO_ENTRIES}
+                  selected={days ? days.dayOf.flatMap((day, entry) => (day === shownDay ? [entry] : [])) : []}
+                  oneColor
+                  label="Map of these days"
+                  onSelect={selectOnMap}
+                >
+                  {shownDay >= 0 && (
+                    <SelectedDay
+                      day={days!.days[shownDay]}
+                      onOpen={() => {
+                        openDay(place.day!)
+                        // The card leaves with the range, so the focus moves to the dates, which now name the day.
+                        document.getElementById("day-picker-pill")?.focus()
+                      }}
+                    />
+                  )}
+                </DayMap>
+              )}
             </Suspense>
           </ErrorBoundary>
           {state.kind !== "points" && (
             <DayStatus
               key={state.kind === "failed" ? state.at : state.kind}
               state={state}
-              date={date}
+              range={range}
+              today={now}
               version={version}
-              onPick={pick}
+              onPick={openDay}
               onRetry={retry}
               onAddPhone={onAddPhone}
             />
           )}
         </div>
-        {listed && (
-          <DaySummary
-            id="day-view-trips"
-            title={longDate(date)}
-            timeline={day && timeline}
-            selected={shown}
-            onSelect={selectInList}
-          />
-        )}
+        {listed &&
+          (single ? (
+            <DaySummary
+              id="day-view-trips"
+              title={longDate(from)}
+              timeline={found && timeline}
+              selected={shown}
+              onSelect={selectInList}
+            />
+          ) : (
+            <RangeSummary
+              id="day-view-trips"
+              range={range}
+              today={now}
+              found={days}
+              selected={shownDay >= 0 ? place.day : null}
+              onSelect={selectDayInList}
+            />
+          ))}
       </div>
     </>
   )

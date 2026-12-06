@@ -128,3 +128,17 @@ export function localDate(point: Point): string {
   }
   return format.format(point.at * 1000)
 }
+
+/**
+ * `localDate` for many points at once. Every zone's offset is a whole number of quarter hours, so all points of a
+ * quarter hour share a date. Kept per call, so no trace of the points outlives it.
+ */
+export function dateReader(): (point: Point) => string {
+  const seen = new Map<string, string>()
+  return (point) => {
+    const key = `${point.zoneName}/${Math.floor(point.at / 900)}`
+    let date = seen.get(key)
+    if (!date) seen.set(key, (date = localDate(point)))
+    return date
+  }
+}

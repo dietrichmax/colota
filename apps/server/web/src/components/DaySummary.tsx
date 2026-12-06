@@ -4,10 +4,9 @@
  */
 
 import type { Timeline } from "../history/timeline.ts"
-import { Card } from "./Card.tsx"
 import { EntryMark } from "./EntryMark.tsx"
 import { describe, distance, duration, endOf, startOf } from "./entryText.ts"
-import "./DaySummary.css"
+import { Stats, SummaryCard } from "./SummaryCard.tsx"
 
 type Props = {
   id: string
@@ -22,29 +21,11 @@ function recorded({ entries }: Timeline): string | null {
   return first && last ? `First point ${startOf(first)} · last point ${endOf(last)}` : null
 }
 
-const withSmallUnits = (value: string) =>
-  value.split(/(\p{L}+)/u).map((part, i) => (i % 2 ? <small key={i}>{part}</small> : part))
-
 export function DaySummary({ id, title, timeline, selected, onSelect }: Props) {
-  const subtitle = timeline && recorded(timeline)
   return (
-    <aside className="day-summary" id={id} aria-label="Day summary">
-      <Card>
-        <div>
-          <h2>{title}</h2>
-          {subtitle && <p className="day-subtitle">{subtitle}</p>}
-        </div>
-        {timeline ? (
-          <DayEntries timeline={timeline} selected={selected} onSelect={onSelect} />
-        ) : (
-          <div className="day-skeleton" aria-hidden="true">
-            {Array.from({ length: 6 }, (_, i) => (
-              <span key={i} />
-            ))}
-          </div>
-        )}
-      </Card>
-    </aside>
+    <SummaryCard id={id} label="Day summary" title={title} subtitle={timeline && recorded(timeline)}>
+      {timeline && <DayEntries timeline={timeline} selected={selected} onSelect={onSelect} />}
+    </SummaryCard>
   )
 }
 
@@ -60,14 +41,7 @@ function DayEntries({
   ]
   return (
     <>
-      <dl className="day-stats">
-        {stats.map(({ value, label }) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{withSmallUnits(value)}</dd>
-          </div>
-        ))}
-      </dl>
+      <Stats stats={stats} />
       <h3>Stays and trips</h3>
       <ol className="day-entries">
         {timeline.entries.map((entry, i) => {

@@ -60,7 +60,7 @@ export function App() {
       return key
     })
     setKept(kept)
-    setPlace((place) => place ?? { date: today(), selected: null })
+    setPlace((place) => place ?? { from: today(), to: today(), selected: null, day: null })
   }, [])
   const signedOut = useCallback(() => {
     lock()

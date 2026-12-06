@@ -3,16 +3,9 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-// A local date as YYYY-MM-DD, read at noon UTC so no zone moves it to another day.
-const noon = (date: string) => new Date(`${date}T12:00:00Z`)
+import { type DateRange, noon, spanOf } from "../history/range.ts"
 
 export const today = () => new Date().toLocaleDateString("en-CA")
-
-export function shift(date: string, days: number): string {
-  const day = noon(date)
-  day.setUTCDate(day.getUTCDate() + days)
-  return day.toISOString().slice(0, 10)
-}
 
 export const shortDate = (date: string) =>
   noon(date).toLocaleDateString(undefined, {
@@ -25,6 +18,10 @@ export const shortDate = (date: string) =>
 
 export const longDate = (date: string) =>
   noon(date).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })
+
+/** A day by its long name, a range by its span. */
+export const rangeText = (range: DateRange, today: string) =>
+  range.from === range.to ? longDate(range.from) : spanOf(range, today)
 
 export const dayOf = (at: string) =>
   new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })

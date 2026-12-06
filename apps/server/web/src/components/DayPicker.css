@@ -5,10 +5,6 @@
 }
 
 .day-picker-pill {
-  position: relative;
-}
-
-.day-picker-pill button {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
@@ -23,23 +19,158 @@
   cursor: pointer;
 }
 
-/* The input stays in the layout under the pill, so the browser opens its picker there. */
-.day-picker-pill input {
-  position: absolute;
-  inset: auto 0 0;
-  height: 0;
-  padding: 0;
-  border: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-
 @media (hover: hover) {
-  .day-picker-pill button:hover {
+  .day-picker-pill:hover {
     background-image: var(--hover-layer);
   }
 }
 
-.day-picker-pill button:active {
+.day-picker-pill:active {
   background-image: var(--press-layer);
+}
+
+/* A popover under the pill: modal for the focus and Esc, but without a scrim. */
+.day-picker-dialog {
+  position: fixed;
+  inset: var(--anchor-top, 96px) var(--anchor-right, 24px) auto auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg);
+  color: var(--color-text);
+}
+
+.day-picker-dialog::backdrop {
+  background: transparent;
+}
+
+/* The padding sits here, so a click on the dialog itself is always outside the card. */
+.day-picker-body {
+  display: flex;
+  gap: var(--space-lg);
+  padding: var(--space-lg);
+}
+
+.day-picker-presets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  min-width: 152px;
+}
+
+.day-picker-presets button {
+  height: 40px;
+  padding: 0 var(--space-md);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--fs-body);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.day-picker-presets button[aria-current="true"],
+.day-picker-presets button[aria-pressed="true"] {
+  background-color: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+}
+
+@media (hover: hover) {
+  .day-picker-presets button:hover {
+    background-image: var(--hover-layer);
+  }
+}
+
+.day-picker-presets button:active {
+  background-image: var(--press-layer);
+}
+
+.day-picker-presets button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.day-picker-calendar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.day-picker-hint {
+  font-size: var(--fs-caption);
+  color: var(--color-text-secondary);
+}
+
+.day-picker-calendar .actions {
+  justify-content: flex-end;
+}
+
+/* A bottom sheet on a phone: the presets become chips above the calendar, and a long range name is cut. */
+@media (max-width: 700px) {
+  .day-picker {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .day-picker-pill {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: center;
+  }
+
+  .day-picker-pill span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .day-picker-dialog {
+    inset: auto 0 0;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+
+  .day-picker-dialog::backdrop {
+    background: var(--color-overlay);
+  }
+
+  .day-picker-body {
+    flex-direction: column;
+    padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom));
+  }
+
+  .day-picker-presets {
+    flex-flow: row wrap;
+    gap: var(--space-sm);
+    min-width: 0;
+  }
+
+  .day-picker-presets button {
+    flex: none;
+    height: var(--size-chip);
+    background-color: var(--color-well);
+  }
+
+  .day-picker-calendar {
+    align-items: center;
+  }
+
+  .day-picker-calendar .actions {
+    align-self: stretch;
+  }
+}
+
+.range-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-md);
+}
+
+.day-picker-hint.error {
+  color: var(--color-error);
 }
