@@ -137,9 +137,13 @@ export function rangeAround(range: DateRange, date: string): DateRange {
 
 /** "Previous week", "Next 10 days": what the arrows beside the picker do. */
 export function stepLabel(range: DateRange, direction: -1 | 1): string {
-  const word = direction < 0 ? "Previous" : "Next"
+  return `${direction < 0 ? "Previous" : "Next"} ${kindOf(range)}`
+}
+
+/** "day", "week", "month" or "10 days". */
+export function kindOf(range: DateRange): string {
   const unit = unitOf(range)
-  return unit === "days" ? `${word} ${lengthOf(range)} days` : `${word} ${unit}`
+  return unit === "days" ? `${lengthOf(range)} days` : unit
 }
 
 /** The days of a range up to today, the ones that can hold points. */
