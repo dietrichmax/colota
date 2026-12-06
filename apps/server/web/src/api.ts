@@ -401,6 +401,40 @@ export async function removeDevice(id: string, loginKey: string): Promise<{ kind
   return res?.ok || res?.status === 404 ? { kind: "ok" } : refusalOf(res)
 }
 
+/** Local dates whose points are hidden until the phone removes them for good at `purgeAt`. */
+export type TrashEntry = { id: string; from: string; to: string; points: number; trashedAt: string; purgeAt: string }
+
+export async function readTrash(): Promise<TrashEntry[]> {
+  const request = "GET /api/trash"
+  const res = await get(request, "/api/trash")
+  if (res.status === 401) throw new SignedOut()
+  if (!res.ok) throw await refusal(request, res)
+  return bodyOf<TrashEntry[]>(request, res, Array.isArray)
+}
+
+/** The new entry, or null when it didn't work. */
+export async function moveToTrash(from: string, to: string, points: number): Promise<TrashEntry | null> {
+  const res = await sendJson("/api/trash", { from, to, points })
+  return res?.ok ? ((await res.json()) as TrashEntry) : null
+}
+
+/** "due" once the phone may be removing them, so they can't come back. */
+/** False when it didn't reach the server or was refused for a limit; 404 and 409 show in the reloaded list. */
+export async function restoreTrash(id: string): Promise<boolean> {
+  try {
+    const res = await fetch(`/api/trash/${encodeURIComponent(id)}`, { method: "DELETE" })
+    return res.ok || res.status === 404 || res.status === 409
+  } catch {
+    return false
+  }
+}
+
+/** Takes the login key, never the password itself. */
+export async function emptyTrash(loginKey: string): Promise<{ kind: "ok" } | PasswordRefusal> {
+  const res = await sendJson("/api/trash/empty", { password: loginKey })
+  return res?.ok ? { kind: "ok" } : refusalOf(res)
+}
+
 export type User = { id: string; name: string; email: string; role: "admin" | "user" }
 
 export async function listUsers(): Promise<User[]> {

@@ -8,6 +8,7 @@ import { openDays } from "./day.ts"
 import { EXPORT_FORMATS, exportRow } from "./exportFile.ts"
 import type { ExportFormat } from "./exportText.ts"
 import { pointWriter } from "./pointExport.ts"
+import { type Trashed, withoutTrash } from "./trash.ts"
 
 /** UTC days read and written at a time, so the whole history is never in memory at once. */
 export const STEP_DAYS = 31
@@ -29,13 +30,13 @@ export const exportName = (format: ExportFormat, now: Date) =>
   EXPORT_FORMATS.find((entry) => entry.format === format)!.extension
 
 /**
- * Every point from `firstDay` to `lastDay` (UTC days) as one file, read and written a step at a time. A rate limit
- * waits and reads the step again; a block that can't be opened is counted, not fatal.
+ * Every point from `firstDay` to `lastDay` (UTC days) outside the trash as one file, read and written a step at a time.
+ * A rate limit waits and reads the step again; a block that can't be opened is counted, not fatal.
  */
 export async function exportHistory(
   format: ExportFormat,
   recoveryKey: Uint8Array,
-  { firstDay, lastDay }: { firstDay: number; lastDay: number },
+  { firstDay, lastDay, trash }: { firstDay: number; lastDay: number; trash: Trashed[] },
   { read, wait }: Sources,
   onProgress: (progress: ExportProgress) => void,
   signal: AbortSignal,
@@ -52,9 +53,10 @@ export async function exportHistory(
     const days = await readStep(from, to)
     const opened = await openDays(recoveryKey, days, signal)
     signal.throwIfAborted()
+    const kept = withoutTrash(opened.points, trash)
     // A Blob per step lets the browser keep the text out of the tab's memory.
-    parts.push(new Blob([writer.rows(opened.points.map(exportRow))]))
-    points += opened.points.length
+    parts.push(new Blob([writer.rows(kept.map(exportRow))]))
+    points += kept.length
     unreadable += opened.unreadable
   }
   parts.push(writer.footer())

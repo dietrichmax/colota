@@ -1,7 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { type Account, RequestError, SignedOut } from "../web/src/api.ts"
-import type { LocalDay } from "../web/src/history/day.ts"
 import { loadDay, nearestDates } from "../web/src/history/dayState.ts"
 import { localDate, type Point } from "../web/src/history/points.ts"
 
@@ -16,7 +15,7 @@ const account = (firstDay: number | null, lastDay: number | null): Account => ({
   lastDay,
   unlockable: true
 })
-const empty: LocalDay = { points: [], unreadable: 0 }
+const empty = { points: [], unreadable: 0, trashed: 0 }
 const never = () => Promise.reject(new Error("not asked"))
 
 /** Follows the offered steps from `date` as a user would, and returns the first date with points. */
@@ -32,7 +31,7 @@ function walk(date: string, toward: "earlier" | "later", withPoints: string, fir
 }
 
 test("a day with points reads nothing else, so paging through recorded days costs one read each", async () => {
-  const day: LocalDay = { points: [{ at: 1 } as Point], unreadable: 0 }
+  const day = { points: [{ at: 1 } as Point], unreadable: 0, trashed: 0 }
 
   const state = await loadDay(on("2026-11-22"), TODAY, { points: async () => day, account: never })
 
@@ -51,11 +50,11 @@ test("an account without stored points says so instead of calling one day empty,
 test("an empty day keeps its unreadable count and gets the steps toward the account's points", async () => {
   const last = utcDay("2026-11-20")
   const state = await loadDay(on("2026-11-25"), TODAY, {
-    points: async () => ({ points: [], unreadable: 2 }),
+    points: async () => ({ points: [], unreadable: 2, trashed: 0 }),
     account: async () => account(last - 30, last)
   })
 
-  assert.deepEqual(state, { kind: "empty", unreadable: 2, earlier: "2026-11-21", later: null })
+  assert.deepEqual(state, { kind: "empty", unreadable: 2, trashed: 0, earlier: "2026-11-21", later: null })
 })
 
 test("an evening in New York sits on the UTC day after it, and the steps back still reach it", () => {
@@ -93,6 +92,16 @@ test("an empty day between the first and last points offers no step, since the a
   })
 })
 
+test("a day whose points are all in the trash says so, so it isn't mistaken for a day the phone never sent", async () => {
+  const last = utcDay("2026-11-20")
+  const state = await loadDay(on("2026-11-20"), TODAY, {
+    points: async () => ({ points: [], unreadable: 0, trashed: 40 }),
+    account: async () => account(last - 30, last)
+  })
+
+  assert.equal(state.kind === "empty" && state.trashed, 40)
+})
+
 test("an empty range offers the last day before its first date and the first day after its last", async () => {
   const account = (firstDay: number, lastDay: number) => async (): Promise<Account> => ({
     account: "a",
@@ -112,8 +121,8 @@ test("an empty range offers the last day before its first date and the first day
     account: account(utcDay("2026-11-25"), utcDay("2026-11-28"))
   })
 
-  assert.deepEqual(after, { kind: "empty", unreadable: 0, earlier: "2026-11-11", later: null })
-  assert.deepEqual(before, { kind: "empty", unreadable: 0, earlier: null, later: "2026-11-24" })
+  assert.deepEqual(after, { kind: "empty", unreadable: 0, trashed: 0, earlier: "2026-11-11", later: null })
+  assert.deepEqual(before, { kind: "empty", unreadable: 0, trashed: 0, earlier: null, later: "2026-11-24" })
 })
 
 test("a step forward never goes past today, and today has none", () => {

@@ -3,8 +3,8 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react"
-import { type Account, readAccount, readDays, SignedOut } from "../api.ts"
+import { lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { type Account, readAccount, readDays, readTrash, restoreTrash, SignedOut, type TrashEntry } from "../api.ts"
 import { longDate, rangeText, today } from "../components/dates.ts"
 import { DayPicker } from "../components/DayPicker.tsx"
 import { DayStatus } from "../components/DayStatus.tsx"
@@ -12,13 +12,16 @@ import { DaySummary } from "../components/DaySummary.tsx"
 import { DayTabs, type DayView } from "../components/DayTabs.tsx"
 import { ErrorBoundary } from "../components/ErrorBoundary.tsx"
 import { ErrorMessage } from "../components/ErrorMessage.tsx"
+import { DayMenu } from "../components/DayMenu.tsx"
 import { ExportButton } from "../components/ExportButton.tsx"
+import { Snackbar } from "../components/Snackbar.tsx"
 import { SpanSwitch } from "../components/SpanSwitch.tsx"
 import { RangeSummary } from "../components/RangeSummary.tsx"
 import { SelectedDay } from "../components/SelectedDay.tsx"
 import { SelectedEntry } from "../components/SelectedEntry.tsx"
 import { pointsOf } from "../history/day.ts"
 import { type DayState, loadDay } from "../history/dayState.ts"
+import { withoutTrash } from "../history/trash.ts"
 import { anchorOf, type DateRange, type Span, spanRange } from "../history/range.ts"
 import { rangeDaysOf } from "../history/rangeDays.ts"
 import { type Entry, indexAt, startTime, timelineOf } from "../history/timeline.ts"
@@ -41,10 +44,20 @@ type Props = {
   accountMenu: ReactNode
   onPlace: (place: DayPlace) => void
   onAddPhone: () => void
+  onOpenTrash: () => void
   onSignedOut: () => void
 }
 
-export function DayPage({ recoveryKey, version, place, accountMenu, onPlace, onAddPhone, onSignedOut }: Props) {
+export function DayPage({
+  recoveryKey,
+  version,
+  place,
+  accountMenu,
+  onPlace,
+  onAddPhone,
+  onOpenTrash,
+  onSignedOut
+}: Props) {
   const { from, to, preset, selected } = place
   const range = useMemo(() => ({ from, to }), [from, to])
   // The preset only names the range, so picking another one for the same dates reloads nothing.
@@ -57,14 +70,25 @@ export function DayPage({ recoveryKey, version, place, accountMenu, onPlace, onA
   const [view, setView] = useState<DayView>("map")
   // Read once, and again on Try again, so stepping through empty days costs one read each.
   const account = useRef<Promise<Account | null> | null>(null)
+  // The trash changes only from this page, which reloads it then, or from Settings, which remounts the page.
+  const trash = useRef<Promise<TrashEntry[]> | null>(null)
   const focusPicked = useRef(false)
+  const [note, setNote] = useState<{ key: string; message: string; undo?: string } | null>(null)
+  const closeNote = useCallback(() => setNote(null), [])
 
   useEffect(() => {
     const loading = new AbortController()
     const { signal } = loading
     setLoaded(null)
     loadDay(range, today(), {
-      points: () => pointsOf(recoveryKey, range, (from, to) => readDays(from, to, signal), signal),
+      points: async () => {
+        const [day, hidden] = await Promise.all([
+          pointsOf(recoveryKey, range, (from, to) => readDays(from, to, signal), signal),
+          (trash.current ??= readTrash())
+        ])
+        const points = withoutTrash(day.points, hidden)
+        return { ...day, points, trashed: day.points.length - points.length }
+      },
       account: () => (account.current ??= readAccount())
     }).then(
       (state) => !signal.aborted && setLoaded({ range, state }),
@@ -119,7 +143,13 @@ export function DayPage({ recoveryKey, version, place, accountMenu, onPlace, onA
   }
   function retry() {
     account.current = null
+    trash.current = null
     setAttempt((n) => n + 1)
+  }
+  async function undo(id: string) {
+    setNote(null)
+    if (await restoreTrash(id)) return retry()
+    setNote({ key: `${id}-failed`, message: "Undo didn't work. Restore it under Settings › Trash." })
   }
 
   return (
@@ -130,6 +160,19 @@ export function DayPage({ recoveryKey, version, place, accountMenu, onPlace, onA
         <DayPicker range={named} today={now} onChange={pick} />
         <SpanSwitch range={range} onPick={switchSpan} />
         <ExportButton trips={trips} range={range} today={now} />
+        <DayMenu
+          range={range}
+          today={now}
+          points={found?.points.length ?? 0}
+          onMoved={(entry) => {
+            setNote({
+              key: entry.id,
+              message: entry.from === entry.to ? "Day moved to trash" : "Days moved to trash",
+              undo: entry.id
+            })
+            retry()
+          }}
+        />
       </div>
       <p className="visually-hidden" role="status">
         {state.kind === "loading" ? `Loading ${rangeText(range, now)}` : ""}
@@ -192,6 +235,7 @@ export function DayPage({ recoveryKey, version, place, accountMenu, onPlace, onA
               onPick={pick}
               onRetry={retry}
               onAddPhone={onAddPhone}
+              onOpenTrash={onOpenTrash}
             />
           )}
         </div>
@@ -215,6 +259,14 @@ export function DayPage({ recoveryKey, version, place, accountMenu, onPlace, onA
             />
           ))}
       </div>
+      {note && (
+        <Snackbar
+          key={note.key}
+          message={note.message}
+          action={note.undo ? { label: "Undo", onClick: () => undo(note.undo!) } : undefined}
+          onClose={closeNote}
+        />
+      )}
     </>
   )
 }
