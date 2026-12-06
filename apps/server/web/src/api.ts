@@ -215,6 +215,24 @@ export async function readAccount(): Promise<Account | null> {
   return bodyOf<Account>(request, res, (body) => typeof body === "object" && body !== null)
 }
 
+export type Usage = { id: string; name: string; email: string; used: number; days: number }
+
+/** Bytes as the upload limit counts them; `household` only for admins. */
+export type Storage = {
+  used: number
+  days: number
+  limit: number | null
+  household: { users: Usage[]; database: number } | null
+}
+
+export async function readStorage(): Promise<Storage> {
+  const request = "GET /api/storage"
+  const res = await get(request, "/api/storage")
+  if (res.status === 401) throw new SignedOut()
+  if (!res.ok) throw await refusal(request, res)
+  return bodyOf<Storage>(request, res, (body) => typeof body === "object" && body !== null)
+}
+
 /** Keeps the sealed recovery key with this session, so the browser opens the history without the password. */
 export async function storeKeptKey(keptKey: string): Promise<boolean> {
   const res = await sendJson("/api/session/kept-key", { keptKey }, "PUT")
