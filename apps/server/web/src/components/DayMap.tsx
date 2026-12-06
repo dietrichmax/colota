@@ -40,6 +40,8 @@ const CREDITS = [
 ]
 const DARK = matchMedia("(prefers-color-scheme: dark)")
 const PADDING = { top: 48, right: 72, bottom: 48, left: 48 }
+// Where stays collide, the picked ones win, then the lower place number.
+const PLACE_FIRST: ExpressionSpecification = ["get", "place"]
 // Keeps the selected entry clear of the card that names it.
 const SELECTED_PADDING = { ...PADDING, top: 112 }
 
@@ -56,8 +58,7 @@ function featuresOf(entries: Entry[], oneColor: boolean): FeatureCollection {
       properties: {
         entry: i,
         color: entry.kind === "trip" ? (oneColor ? RANGE_COLOR : tripColor(entry.trip)) : null,
-        // Place numbers count per day, so a range draws its stays as rings without one.
-        place: entry.kind === "stay" && !oneColor ? String(entry.place) : null
+        place: entry.kind === "stay" ? entry.place : null
       },
       geometry:
         entry.kind === "trip"
@@ -95,28 +96,39 @@ function addLayers(map: MapLibre) {
     layout: { "line-cap": "round", "line-join": "round" },
     paint: { "line-color": ["get", "color"], "line-width": 5 }
   })
+  map.addImage("stay-ring", ring(card, primary), { pixelRatio: devicePixelRatio })
+  // A symbol and not a circle, so a stay that would cover another hides until the map zooms in.
   map.addLayer({
     id: "stay",
-    type: "circle",
-    source: "day",
-    filter: ["==", ["geometry-type"], "Point"],
-    paint: { "circle-radius": 12, "circle-color": card, "circle-stroke-color": primary, "circle-stroke-width": 3 }
-  })
-  map.addLayer({
-    id: "stay-number",
     type: "symbol",
     source: "day",
     filter: ["==", ["geometry-type"], "Point"],
     // The styles on maps.mxd.codes serve only the Noto Sans glyphs.
     layout: {
-      "text-field": ["coalesce", ["get", "place"], ""],
+      "icon-image": "stay-ring",
+      "text-field": ["to-string", ["get", "place"]],
       "text-font": ["Noto Sans Bold"],
       "text-size": 13,
-      "text-allow-overlap": true,
-      "text-ignore-placement": true
+      "symbol-sort-key": PLACE_FIRST
     },
     paint: { "text-color": text }
   })
+}
+
+/** The stay's ring: 12 px to the middle of a 3 px line. */
+function ring(fill: string, line: string): ImageData {
+  const size = Math.ceil(28 * devicePixelRatio)
+  const canvas = document.createElement("canvas")
+  canvas.width = canvas.height = size
+  const context = canvas.getContext("2d")!
+  context.scale(devicePixelRatio, devicePixelRatio)
+  context.arc(14, 14, 12, 0, 2 * Math.PI)
+  context.fillStyle = fill
+  context.fill()
+  context.lineWidth = 3
+  context.strokeStyle = line
+  context.stroke()
+  return context.getImageData(0, 0, size, size)
 }
 
 function highlight(map: MapLibre, selected: number[]) {
@@ -124,9 +136,9 @@ function highlight(map: MapLibre, selected: number[]) {
   const picked: ExpressionSpecification = ["in", ["get", "entry"], ["literal", selected]]
   const opacity: ExpressionSpecification | number = none ? 1 : ["case", picked, 1, 0.3]
   for (const layer of ["trip-casing", "trip-line"]) map.setPaintProperty(layer, "line-opacity", opacity)
-  map.setPaintProperty("stay", "circle-opacity", opacity)
-  map.setPaintProperty("stay", "circle-stroke-opacity", opacity)
-  map.setPaintProperty("stay-number", "text-opacity", opacity)
+  map.setPaintProperty("stay", "icon-opacity", opacity)
+  map.setPaintProperty("stay", "text-opacity", opacity)
+  map.setLayoutProperty("stay", "symbol-sort-key", none ? PLACE_FIRST : ["case", picked, 0, PLACE_FIRST])
   map.setPaintProperty("trip-line", "line-width", none ? 5 : ["case", picked, 8, 5])
   map.setPaintProperty("trip-casing", "line-width", none ? 8 : ["case", picked, 11, 8])
 }
@@ -144,7 +156,7 @@ type Props = {
   selected: number[]
   /** Names the selection over the map's top left corner. */
   children: ReactNode
-  /** Draws every trip in one colour and no place numbers, for a range whose entries come from many days. */
+  /** Draws every trip in one colour, for a range whose entries come from many days. */
   oneColor?: boolean
   label: string
   onSelect: (entry: number | null) => void

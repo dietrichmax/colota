@@ -3,8 +3,9 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
+import { haversine } from "../../../../../packages/shared/src/trips.ts"
 import { dateReader, type Point } from "./points.ts"
-import { type Entry, type Timeline, timelineOf } from "./timeline.ts"
+import { type Entry, SAME_PLACE_METERS, type Timeline, timelineOf } from "./timeline.ts"
 
 export type RangeDay = { date: string; timeline: Timeline; trips: number }
 
@@ -20,7 +21,8 @@ export type RangeDays = {
 
 /**
  * Cuts each day into trips on its own, so the totals add up the days as the app's summary does and a trip over
- * midnight counts in part on each day. Points must be sorted by time.
+ * midnight counts in part on each day. Places count across the whole range from its oldest day, so a number means
+ * the same spot on every day, on the map and beside the bars. Points must be sorted by time.
  */
 export function rangeDaysOf(points: Point[]): RangeDays {
   const localDate = dateReader()
@@ -37,6 +39,7 @@ export function rangeDaysOf(points: Point[]): RangeDays {
       const timeline = timelineOf(points)
       return { date, timeline, trips: timeline.entries.filter((entry) => entry.kind === "trip").length }
     })
+  numberPlaces(days.toReversed())
   const entries: Entry[] = []
   const dayOf: number[] = []
   days.forEach((day, index) => {
@@ -51,5 +54,19 @@ export function rangeDaysOf(points: Point[]): RangeDays {
     moving: days.reduce((sum, day) => sum + day.timeline.moving, 0),
     entries,
     dayOf
+  }
+}
+
+/** A stay within 100 m of a place's first stay takes its number, as the day view counts them. */
+function numberPlaces(oldestFirst: RangeDay[]) {
+  const places: { latitude: number; longitude: number }[] = []
+  for (const day of oldestFirst) {
+    day.timeline.entries = day.timeline.entries.map((entry) => {
+      if (entry.kind !== "stay") return entry
+      const known = places.findIndex(
+        (at) => haversine(at.latitude, at.longitude, entry.latitude, entry.longitude) <= SAME_PLACE_METERS
+      )
+      return { ...entry, place: known < 0 ? places.push(entry) : known + 1 }
+    })
   }
 }
