@@ -7,15 +7,26 @@ import java.util.Base64
 /**
  * `POST /v1/account`, which takes any card, and `POST /v1/batches` with the rules of `storeBlock` and `storeKeyCopy`
  * in `apps/server/src/blocks.ts` that a phone can break by itself, copied by hand. It opens every block with the
- * phone's `kem` copies, so it notices a replace that would drop a point the server held.
+ * phone's `kem` copies, so it notices a replace that would drop a point the server held. For the trash it also reads
+ * back (`GET /v1/account`, one page of `GET /v1/days`), deletes days as `deleteDays` does and keeps [trash].
  */
-internal class RuleServer(private val card: Card, private val kemSeed: ByteArray) : AutoCloseable {
+internal class RuleServer(
+    private val card: Card,
+    private val kemSeed: ByteArray,
+    private val cardBytes: ByteArray = ByteArray(0)
+) : AutoCloseable {
 
-    class Stored(val header: BlockHeader, val points: List<BlockPoint>)
+    class Stored(val header: BlockHeader, val points: List<BlockPoint>, val bytes: ByteArray)
 
     class Copy(val header: KeyCopyHeader, val bytes: ByteArray)
 
-    class State(val copies: Map<Pair<String, String>, Copy>, val live: Map<String, Stored>, val replaced: Set<String>)
+    class State(
+        val copies: Map<Pair<String, String>, Copy>,
+        val live: Map<String, Stored>,
+        val replaced: Set<String>,
+        val deletions: Map<Int, Long> = emptyMap(),
+        val trash: List<TrashEntry> = emptyList()
+    )
 
     private val kemReader = readerId(card.kem)
     private val recoveryReader = readerId(card.recovery)
@@ -24,7 +35,10 @@ internal class RuleServer(private val card: Card, private val kemSeed: ByteArray
     private var copies = mutableMapOf<Pair<String, String>, Copy>()
     private var live = mutableMapOf<String, Stored>()
     private var replaced = mutableSetOf<String>()
+    private var deletions = mutableMapOf<Int, Long>()
+    private var trash = mutableListOf<TrashEntry>()
     private var uploads = 0
+    private var deletes = 0
     private val refusals = mutableListOf<String>()
     private val lost = mutableListOf<String>()
     private val stored = mutableListOf<Pair<String, Int>>()
@@ -32,18 +46,40 @@ internal class RuleServer(private val card: Card, private val kemSeed: ByteArray
     /** The upload, counted from 1 after [restore], that is stored but answered 503, as when its answer is lost. */
     @Volatile var loseAnswerOf = 0
 
+    /** The delete, counted from 1 after [restore], that deletes but is answered 503. */
+    @Volatile var loseDeleteOf = 0
+
+    /** Answers every upload with 429, as when the phone used up its uploads but may still read. */
+    @Volatile var uploadsLimited = false
+
+    /** The server's clock, in Unix seconds. */
+    @Volatile var now = 0L
+
     private val server = LocalServer {
-        if (it.target == "/v1/account") LocalServer.reply(201, "{}") else upload(JSONObject(String(it.body)))
+        val path = it.target.substringBefore('?')
+        when {
+            it.method == "POST" && path == "/v1/account" -> LocalServer.reply(201, "{}")
+            path == "/v1/account" -> account()
+            path == "/v1/days" -> days(it.target.substringAfter('?'))
+            path == "/v1/deletions" -> delete(JSONObject(String(it.body)))
+            it.method == "GET" && path == "/v1/trash" -> listTrash()
+            path.startsWith("/v1/trash/") -> endTrash(path.substringAfterLast('/'))
+            uploadsLimited -> LocalServer.reply(429, "{}", "Retry-After: 60\r\n")
+            else -> upload(JSONObject(String(it.body)))
+        }
     }
     val api = server.api
 
-    @Synchronized fun state() = State(copies.toMap(), live.toMap(), replaced.toSet())
+    @Synchronized fun state() = State(copies.toMap(), live.toMap(), replaced.toSet(), deletions.toMap(), trash.toList())
 
     @Synchronized fun restore(state: State) {
         copies = state.copies.toMutableMap()
         live = state.live.toMutableMap()
         replaced = state.replaced.toMutableSet()
+        deletions = state.deletions.toMutableMap()
+        trash = state.trash.toMutableList()
         uploads = 0
+        deletes = 0
         refusals.clear()
         lost.clear()
         stored.clear()
@@ -64,6 +100,76 @@ internal class RuleServer(private val card: Card, private val kemSeed: ByteArray
     @Synchronized fun points(day: Int) = live.values.filter { it.header.day == day }.flatMap { it.points }
 
     @Synchronized fun blocks(day: Int) = live.values.filter { it.header.day == day }.map { it.header }
+
+    @Synchronized fun trash() = trash.toList()
+
+    @Synchronized fun trash(entries: List<TrashEntry>) {
+        trash = entries.toMutableList()
+    }
+
+    @Synchronized private fun account(): String {
+        val days = live.values.map { it.header.day }
+        val answer = JSONObject().put("account", card.account).put("generation", card.generation)
+            .put("cards", JSONArray(listOf(Base64.getEncoder().encodeToString(cardBytes))))
+            .put("firstDay", days.minOrNull() ?: JSONObject.NULL).put("lastDay", days.maxOrNull() ?: JSONObject.NULL)
+            .put("wrappedKey", false)
+        return LocalServer.reply(200, answer.toString())
+    }
+
+    /** Every day of the range in one page, with the `kem` copies only, as for the recording phone. */
+    @Synchronized private fun days(query: String): String {
+        val params = query.split('&').associate { it.substringBefore('=') to it.substringAfter('=') }
+        val range = params.getValue("from").toInt()..params.getValue("to").toInt()
+        val days = (live.values.map { it.header.day } + copies.values.map { it.header.day }).filter { it in range }
+        val answer = JSONArray(days.distinct().sorted().map { day ->
+            val inventory = live.filterValues { it.header.day == day }.map { (hash, block) ->
+                JSONObject().put("hash", hash).put("generation", block.header.generation)
+                    .put("series", block.header.series).put("first", block.header.first)
+                    .put("last", block.header.last).put("key", block.header.key)
+                    .put("block", Base64.getEncoder().encodeToString(block.bytes))
+            }
+            val dayCopies = copies.values.filter { it.header.day == day && it.header.reader == kemReader }
+                .map { Base64.getEncoder().encodeToString(it.bytes) }
+            JSONObject().put("day", day).put("inventory", JSONArray(inventory)).put("keyCopies", JSONArray(dayCopies))
+                .put("adoption", JSONObject.NULL)
+        })
+        return LocalServer.reply(200, JSONObject().put("days", answer).put("next", JSONObject.NULL).toString())
+    }
+
+    /** `deleteDays`: every block and key copy of the days, each day marked at a whole second. */
+    @Synchronized private fun delete(json: JSONObject): String {
+        val signed = Base64.getDecoder().decode(json.getString("request"))
+        val request = Signed.verify(b64(card.sign), "colota/delete/v1", signed, 1)?.let { JSONObject(String(it[0])) }
+        if (request == null || request.getLong("until") <= now || request.getLong("until") > now + 3600) {
+            refusals += "delete refused"
+            return LocalServer.reply(400, "{}", LocalServer.PROBLEM)
+        }
+        for (day in request.getInt("from")..request.getInt("to")) {
+            deletions[day] = now
+            for (hash in live.filterValues { it.header.day == day }.keys) {
+                live.remove(hash)
+                replaced += hash
+            }
+            copies.entries.removeAll { it.value.header.day == day }
+        }
+        if (++deletes == loseDeleteOf) return LocalServer.reply(503)
+        return LocalServer.reply(200, JSONObject().put("deletedAt", now).toString())
+    }
+
+    @Synchronized private fun listTrash(): String {
+        val entries = trash.map {
+            JSONObject().put("id", it.id).put("from", it.from.toString()).put("to", it.to.toString())
+                .put("trashedAt", it.trashedAt).put("due", it.due)
+        }
+        return LocalServer.reply(200, JSONObject().put("trash", JSONArray(entries)).toString())
+    }
+
+    @Synchronized private fun endTrash(id: String): String {
+        val entry = trash.firstOrNull { it.id == id } ?: return LocalServer.reply(404, "{}", LocalServer.PROBLEM)
+        if (!entry.due) return LocalServer.reply(409, "{}", LocalServer.PROBLEM)
+        trash.remove(entry)
+        return LocalServer.reply(204)
+    }
 
     /** One transaction, as on the server: an upload that throws keeps nothing and answers 500. */
     @Synchronized private fun upload(json: JSONObject): String {
@@ -113,6 +219,7 @@ internal class RuleServer(private val card: Card, private val kemSeed: ByteArray
             ?.let { it.day == header.day && it.generation == header.generation } == true
         val result = when {
             hash in live || hash in replaced -> "already_stored"
+            deletions[header.day]?.let { it > header.sealed } == true -> "deleted"
             overlapping.values.any { it.header.first < header.first || it.header.last > header.last } ||
                 overlapping.keys.sorted() != header.replaces.sorted() -> "overlap"
             !hasCopy(kemReader) || !hasCopy(recoveryReader) -> "missing_key_copy"
@@ -124,7 +231,7 @@ internal class RuleServer(private val card: Card, private val kemSeed: ByteArray
                     live.remove(old)
                     replaced += old
                 }
-                live[hash] = Stored(header, points)
+                live[hash] = Stored(header, points, bytes)
                 stored += header.kind to overlapping.size
                 "stored"
             }

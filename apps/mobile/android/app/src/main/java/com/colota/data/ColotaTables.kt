@@ -10,7 +10,8 @@ import com.Colota.data.DatabaseHelper.Companion.TABLE_LOCATIONS
 
 /**
  * What this phone keeps of its Colota Server sync: the card the state belongs to, per UTC day the series and day key,
- * the sealed blocks, the key copies still to send and the points in the account's trash.
+ * the sealed blocks, the key copies still to send, the points in the account's trash and the trash entry being deleted
+ * for good.
  */
 internal object ColotaTables {
 
@@ -20,6 +21,8 @@ internal object ColotaTables {
     const val KEY_COPIES = "colota_key_copies"
     const val HISTORY = "colota_history"
     const val TRASH = "colota_trash"
+    const val PURGE = "colota_purge"
+    const val PURGE_DAYS = "colota_purge_days"
 
     const val PENDING = 0
     const val STORED = 1
@@ -75,7 +78,8 @@ internal object ColotaTables {
     // A point's upload number is its id minus `upload_base`. `sealed_key` is the day key sealed by ColotaKeys. `dirty`
     // is cleared when the day is planned and set again by new points, an edit and a block the server stored; `over`
     // says whether the day was last planned as over. `edits` counts point edits that no `day` block holds yet.
-    // `refused` holds the result that stopped the day, at `refused_at`.
+    // `refused` holds the result that stopped the day, at `refused_at`. Blocks are sealed at `not_before` or later, the
+    // server's time of the day's last delete, so a phone clock behind the server's doesn't seal them as deleted.
     private const val CREATE_DAYS = """
         CREATE TABLE $DAYS (
             day INTEGER PRIMARY KEY,
@@ -87,7 +91,8 @@ internal object ColotaTables {
             over INTEGER NOT NULL,
             edits INTEGER NOT NULL,
             refused TEXT,
-            refused_at INTEGER
+            refused_at INTEGER,
+            not_before INTEGER NOT NULL DEFAULT 0
         )
     """
 
@@ -144,8 +149,18 @@ internal object ColotaTables {
         )
     """
 
+    // The due trash entry this phone deletes for good, one at a time; `read` once every day of it was read back.
+    private const val CREATE_PURGE = "CREATE TABLE $PURGE (entry TEXT PRIMARY KEY, read INTEGER NOT NULL)"
+
+    // The UTC days of that entry still to delete. `points` are the day's other points the phone doesn't send itself,
+    // encoded as in a block, sealed again once the day is deleted.
+    private const val CREATE_PURGE_DAYS = "CREATE TABLE $PURGE_DAYS (day INTEGER PRIMARY KEY, points BLOB NOT NULL)"
+
     fun create(db: SQLiteDatabase) {
-        val tables = listOf(CREATE_STATE, CREATE_DAYS, CREATE_BLOCKS, CREATE_KEY_COPIES, CREATE_HISTORY, CREATE_TRASH)
+        val tables = listOf(
+            CREATE_STATE, CREATE_DAYS, CREATE_BLOCKS, CREATE_KEY_COPIES, CREATE_HISTORY, CREATE_TRASH, CREATE_PURGE,
+            CREATE_PURGE_DAYS
+        )
         for (statement in tables) {
             db.execSQL(statement)
         }

@@ -790,7 +790,7 @@ class DatabaseHelperSQLiteTest {
             buildList { while (it.moveToNext()) add(it.getString(1)) }
         }
         SQLiteDatabase.openDatabase(candidate.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { migrated ->
-            assertEquals(8, schema(db.readableDatabase).size)
+            assertEquals(10, schema(db.readableDatabase).size)
             assertEquals(schema(db.readableDatabase), schema(migrated))
             assertEquals(columns(db.readableDatabase), columns(migrated))
         }

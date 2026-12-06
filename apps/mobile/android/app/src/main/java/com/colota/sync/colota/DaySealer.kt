@@ -22,6 +22,21 @@ internal class DaySealer(private val keys: ColotaKeys, private val maxPendingByt
         private const val TAG = "DaySealer"
         // About one upload, held days included, so a full account doesn't seal its whole history to wait here.
         const val MAX_PENDING_BYTES = 4 * 1024 * 1024
+
+        fun saveBlock(db: SQLiteDatabase, day: Int, series: String, next: NextBlock, bytes: ByteArray) {
+            db.insertOrThrow(BLOCKS, null, ContentValues().apply {
+                put("hash", ColotaObjects.hash(bytes))
+                put("day", day)
+                put("series", series)
+                put("first", next.first)
+                put("last", next.last)
+                put("count", next.points.size)
+                put("kind", next.kind)
+                put("replaces", next.replaces.joinToString(" "))
+                put("bytes", bytes)
+                put("state", PENDING)
+            })
+        }
     }
 
     private class Day(
@@ -29,7 +44,8 @@ internal class DaySealer(private val keys: ColotaKeys, private val maxPendingByt
         val uploadBase: Long,
         val keyId: String?,
         val sealedKey: String?,
-        val edits: Int
+        val edits: Int,
+        val notBefore: Long
     )
 
     /** See [ColotaSync.seal]; the caller holds the pass lock. */
@@ -84,7 +100,8 @@ internal class DaySealer(private val keys: ColotaKeys, private val maxPendingByt
         val newKey = next != null && oldKey == null
         val copies = if (newKey) DayBlocks.keyCopies(card, day, key, phone.sign) else emptyList()
         val sealedKey = if (newKey) keys.sealDayKey(key) else null
-        val bytes = next?.let { DayBlocks.seal(it, card, row.series, day, key, nowSeconds, phone.sign) }
+        val sealedAt = maxOf(nowSeconds, row.notBefore)
+        val bytes = next?.let { DayBlocks.seal(it, card, row.series, day, key, sealedAt, phone.sign) }
         return db.inTransaction {
             if (next != null && bytes != null) {
                 saveBlock(db, day, row.series, next, bytes)
@@ -110,23 +127,12 @@ internal class DaySealer(private val keys: ColotaKeys, private val maxPendingByt
 
     private fun dayRow(db: SQLiteDatabase, day: Int): Day =
         db.rawQuery(
-            "SELECT series, upload_base, key_id, sealed_key, edits FROM $DAYS WHERE day = ?", arrayOf(day.toString())
-        ).use { it.moveToFirst(); Day(it.getString(0), it.getLong(1), it.getString(2), it.getString(3), it.getInt(4)) }
-
-    private fun saveBlock(db: SQLiteDatabase, day: Int, series: String, next: NextBlock, bytes: ByteArray) {
-        db.insertOrThrow(BLOCKS, null, ContentValues().apply {
-            put("hash", ColotaObjects.hash(bytes))
-            put("day", day)
-            put("series", series)
-            put("first", next.first)
-            put("last", next.last)
-            put("count", next.points.size)
-            put("kind", next.kind)
-            put("replaces", next.replaces.joinToString(" "))
-            put("bytes", bytes)
-            put("state", PENDING)
-        })
-    }
+            "SELECT series, upload_base, key_id, sealed_key, edits, not_before FROM $DAYS WHERE day = ?",
+            arrayOf(day.toString())
+        ).use {
+            it.moveToFirst()
+            Day(it.getString(0), it.getLong(1), it.getString(2), it.getString(3), it.getInt(4), it.getLong(5))
+        }
 
     private fun blocks(db: SQLiteDatabase, day: Int, series: String): List<LocalBlock> = db.rawQuery(
         "SELECT hash, first, last, count, kind, replaces, state FROM $BLOCKS WHERE day = ? AND series = ?",

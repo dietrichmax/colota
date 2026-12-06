@@ -65,23 +65,21 @@ internal object TrashedPoints {
         return db.delete(TRASH, "entry = ?", arrayOf(entry))
     }
 
+    /** Whether a point of [entry] is still in `locations`, as one no block holds yet. */
+    fun waiting(db: SQLiteDatabase, entry: TrashEntry): Boolean = matching(db, entry, movable = false).isNotEmpty()
+
+    /** Drops the points of [entry], which the server deletes for good. */
+    fun drop(db: SQLiteDatabase, entry: String) = db.delete(TRASH, "entry = ?", arrayOf(entry))
+
+    /** Whether a point at [timestamp] in [zone] lies in [entry], by the browser's rule. */
+    fun covers(entry: TrashEntry, timestamp: Long, zone: ZoneId): Boolean =
+        timestamp <= entry.trashedAt &&
+            Instant.ofEpochSecond(timestamp).atZone(zone).toLocalDate() in entry.from..entry.to
+
+    fun zoneOf(name: String?): ZoneId = ZoneId.of(PointRows.ianaZone(name))
+
     private fun hide(db: SQLiteDatabase, entry: TrashEntry): Int {
-        val start = entry.from.toEpochDay() * SECONDS_PER_DAY - ZONE_SECONDS
-        val end = minOf((entry.to.toEpochDay() + 1) * SECONDS_PER_DAY + ZONE_SECONDS, entry.trashedAt + 1)
-        val zones = HashMap<String?, ZoneId>()
-        val ids = db.rawQuery(
-            "SELECT id, timestamp, time_zone FROM $TABLE_LOCATIONS WHERE timestamp >= ? AND timestamp < ? AND $MOVABLE",
-            arrayOf(start.toString(), end.toString())
-        ).use { cursor ->
-            buildList {
-                while (cursor.moveToNext()) {
-                    val name = cursor.getString(2)
-                    val zone = zones.getOrPut(name) { ZoneId.of(PointRows.ianaZone(name)) }
-                    val date = Instant.ofEpochSecond(cursor.getLong(1)).atZone(zone).toLocalDate()
-                    if (date in entry.from..entry.to) add(cursor.getLong(0))
-                }
-            }
-        }
+        val ids = matching(db, entry, movable = true)
         for (chunk in ids.chunked(IDS_PER_STATEMENT)) {
             val marks = chunk.joinToString { "?" }
             val args = chunk.map { it.toString() }.toTypedArray()
@@ -93,5 +91,24 @@ internal object TrashedPoints {
             db.delete(TABLE_LOCATIONS, "id IN ($marks)", args)
         }
         return ids.size
+    }
+
+    /** The ids of the `locations` rows [entry] covers, with [movable] only those that may move now. */
+    private fun matching(db: SQLiteDatabase, entry: TrashEntry, movable: Boolean): List<Long> {
+        val start = entry.from.toEpochDay() * SECONDS_PER_DAY - ZONE_SECONDS
+        val end = minOf((entry.to.toEpochDay() + 1) * SECONDS_PER_DAY + ZONE_SECONDS, entry.trashedAt + 1)
+        val zones = HashMap<String?, ZoneId>()
+        val which = if (movable) MOVABLE else "NOT $MOVABLE"
+        return db.rawQuery(
+            "SELECT id, timestamp, time_zone FROM $TABLE_LOCATIONS WHERE timestamp >= ? AND timestamp < ? AND $which",
+            arrayOf(start.toString(), end.toString())
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val zone = zones.getOrPut(cursor.getString(2)) { zoneOf(cursor.getString(2)) }
+                    if (covers(entry, cursor.getLong(1), zone)) add(cursor.getLong(0))
+                }
+            }
+        }
     }
 }

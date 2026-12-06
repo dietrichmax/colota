@@ -44,6 +44,7 @@ class ColotaUploadsTest {
         every { AppLogger.e(any(), any(), any()) } just Runs
         coEvery { sync.sync(any(), any()) } returns Answer.Ok(Unit)
         coEvery { api.trash() } returns Answer.Ok(emptyList())
+        coEvery { sync.purge(any(), any(), any()) } returns Answer.Ok(Unit)
     }
 
     @After
@@ -216,7 +217,7 @@ class ColotaUploadsTest {
     }
 
     @Test
-    fun `each pass applies the trash after sealing, so points sealed in the pass can be hidden too`() = runBlocking {
+    fun `each pass applies the trash after sealing, so points sealed in it hide too, then purges`() = runBlocking {
         pair()
         val trash = listOf(TrashEntry("t", LocalDate.of(2026, 11, 30), LocalDate.of(2026, 11, 30), 1, due = false))
         coEvery { api.trash() } returns Answer.Ok(trash)
@@ -227,6 +228,7 @@ class ColotaUploadsTest {
             sync.sync(api, any())
             api.trash()
             sync.applyTrash(trash)
+            sync.purge(api, trash, any())
         }
     }
 
