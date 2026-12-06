@@ -1,0 +1,201 @@
+package com.Colota.sync.colota
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.Colota.data.DatabaseHelper
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.time.LocalDate
+import java.util.Base64
+import java.util.TimeZone
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import kotlin.random.Random
+
+/** Software AES keys stand in for the Keystore, which Robolectric doesn't have. */
+@RunWith(RobolectricTestRunner::class)
+class ColotaTrashTest {
+
+    private class FakeKeystore : ColotaKeys.Keystore {
+        val keys = mutableMapOf<String, SecretKey>()
+        override fun key(alias: String): SecretKey? = keys[alias]
+        override fun create(alias: String, needsUnlock: Boolean): SecretKey =
+            KeyGenerator.getInstance("AES").apply { init(256) }.generateKey().also { keys[alias] = it }
+        override fun delete(alias: String) {
+            keys.remove(alias)
+        }
+    }
+
+    // 2026-11-30, a Monday.
+    private val day = 20422
+    private val date = LocalDate.ofEpochDay(day.toLong())
+    private val phoneZone = TimeZone.getDefault()
+    private val signSeed = Random(1).nextBytes(32)
+    private val kemPrivate = Random(2).nextBytes(32)
+    private val phone = PhoneKeys(kemPrivate, signSeed)
+    private val card = Card(
+        account = base64(Random(4).nextBytes(16)), device = base64(Random(5).nextBytes(16)), generation = 1,
+        root = base64(Random(6).nextBytes(32)), recovery = base64(ColotaObjects.readerPublic(Random(3).nextBytes(32))),
+        kem = phone.kemPublic(), sign = phone.signPublic()
+    )
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val colotaKeys =
+        ColotaKeys(context.getSharedPreferences("colota_trash_test", Context.MODE_PRIVATE), FakeKeystore())
+    private lateinit var db: DatabaseHelper
+    private lateinit var sync: ColotaSync
+
+    @Before
+    fun setUp() {
+        resetSingleton()
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+        db = DatabaseHelper.getInstance(ApplicationProvider.getApplicationContext())
+        colotaKeys.savePhone(phone)
+        sync = ColotaSync(db, colotaKeys)
+        sync.start(card, card.signed(Random(6).nextBytes(32)))
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+        resetSingleton()
+        TimeZone.setDefault(phoneZone)
+    }
+
+    @Test
+    fun `a trashed date leaves every screen and comes back whole once the entry is restored`() {
+        val morning = save(8 * 3600, note = "breakfast")
+        val nextDay = save(30 * 3600)
+        sync.seal(nowSeconds())
+        val before = row(morning)
+
+        assertEquals(1, sync.applyTrash(listOf(entry(date, date))))
+        assertEquals(listOf(nextDay), ids())
+
+        assertEquals(1, sync.applyTrash(emptyList()))
+        assertEquals(listOf(morning, nextDay), ids())
+        assertEquals("every column comes back as it was", before, row(morning))
+    }
+
+    @Test
+    fun `a point counts by its local date in its own zone, as the browser decides it`() {
+        // 23:30 UTC on the day before is already the trashed date in Berlin, but not in New York.
+        val berlin = save(-1800, zone = "Europe/Berlin")
+        val newYork = save(-1800, zone = "America/New_York")
+        sync.seal(nowSeconds())
+
+        sync.applyTrash(listOf(entry(date, date)))
+
+        assertEquals(listOf(newYork), ids())
+        assertTrue(berlin !in ids())
+    }
+
+    @Test
+    fun `points recorded after the trashing stay, so a trashed today fills again`() {
+        val before = save(8 * 3600)
+        val after = save(9 * 3600)
+        sync.seal(nowSeconds())
+
+        sync.applyTrash(listOf(entry(date, date, trashedAt = day * 86_400L + 8 * 3600)))
+
+        assertEquals(listOf(after), ids())
+        assertTrue(before !in ids())
+    }
+
+    @Test
+    fun `a point no block holds yet waits for its block, or it would come back with a number that is never sent`() {
+        save(8 * 3600)
+        sync.seal(nowSeconds())
+        val unsealed = save(9 * 3600)
+
+        sync.applyTrash(listOf(entry(date, date)))
+        assertEquals(listOf(unsealed), ids())
+
+        storeAll()
+        sync.seal(nowSeconds())
+        sync.applyTrash(listOf(entry(date, date)))
+        assertEquals(emptyList<Long>(), ids())
+    }
+
+    @Test
+    fun `a point two entries cover stays hidden until both are restored`() {
+        val point = save(8 * 3600)
+        sync.seal(nowSeconds())
+        val day = entry(date, date, id = "day")
+        val week = entry(date.minusDays(3), date.plusDays(3), id = "week")
+        sync.applyTrash(listOf(day, week))
+
+        sync.applyTrash(listOf(week))
+        assertEquals(emptyList<Long>(), ids())
+
+        sync.applyTrash(emptyList())
+        assertEquals(listOf(point), ids())
+    }
+
+    @Test
+    fun `an unpairing phone gets its trashed points back, since no server is left to restore or delete them`() {
+        val point = save(8 * 3600)
+        sync.seal(nowSeconds())
+        sync.applyTrash(listOf(entry(date, date)))
+
+        sync.forget()
+
+        assertEquals(listOf(point), ids())
+        assertEquals(0, count("colota_trash"))
+    }
+
+    @Test
+    fun `a restored entry plans its day again, so a block left unreplaced while points were away gets replaced`() {
+        save(8 * 3600)
+        sync.seal(nowSeconds())
+        sync.applyTrash(listOf(entry(date, date)))
+        db.writableDatabase.execSQL("UPDATE colota_days SET dirty = 0")
+
+        sync.applyTrash(emptyList())
+
+        assertEquals(1, count("colota_days WHERE dirty = 1"))
+    }
+
+    private fun entry(from: LocalDate, to: LocalDate, trashedAt: Long = nowSeconds(), id: String = "entry") =
+        TrashEntry(id, from, to, trashedAt, due = false)
+
+    /** What the upload pass does once the server holds a block. */
+    private fun storeAll() = db.writableDatabase.run {
+        execSQL("UPDATE colota_blocks SET state = 1")
+        execSQL("UPDATE colota_days SET dirty = 1")
+    }
+
+    private fun nowSeconds() = (day + 2) * 86_400L
+
+    private fun save(offset: Long, zone: String = "UTC", note: String? = null): Long {
+        val id = db.saveLocation(latitude = 48.0, longitude = 11.5, timestamp = day * 86_400L + offset)
+        db.writableDatabase.execSQL(
+            "UPDATE locations SET time_zone = ?, note = ? WHERE id = ?", arrayOf<Any?>(zone, note, id)
+        )
+        return id
+    }
+
+    private fun ids(): List<Long> = db.readableDatabase.rawQuery("SELECT id FROM locations ORDER BY id", null).use {
+        buildList { while (it.moveToNext()) add(it.getLong(0)) }
+    }
+
+    private fun row(id: Long): List<String?> =
+        db.readableDatabase.rawQuery("SELECT * FROM locations WHERE id = ?", arrayOf(id.toString())).use { cursor ->
+            cursor.moveToFirst()
+            List(cursor.columnCount) { cursor.getString(it) }
+        }
+
+    private fun count(from: String): Int =
+        db.readableDatabase.rawQuery("SELECT COUNT(*) FROM $from", null).use { it.moveToFirst(); it.getInt(0) }
+
+    private fun resetSingleton() {
+        DatabaseHelper::class.java.getDeclaredField("INSTANCE").apply { isAccessible = true }.set(null, null)
+        ApplicationProvider.getApplicationContext<Context>().deleteDatabase(DatabaseHelper.DATABASE_NAME)
+    }
+
+    private fun base64(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)
+}

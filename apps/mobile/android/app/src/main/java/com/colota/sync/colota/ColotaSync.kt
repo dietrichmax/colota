@@ -202,11 +202,28 @@ class ColotaSync(
         dbHelper.writableDatabase.execSQL("UPDATE $DAYS SET refused = NULL, refused_at = NULL")
     }
 
-    /** Drops the sync state and everything still to be sent, for a phone that unpairs. */
+    /**
+     * Drops the sync state and everything still to be sent, for a phone that unpairs. Trashed points come back, since
+     * no server is left to restore or delete them.
+     */
     fun forget() = PASS.withLock {
         dbHelper.requireNotRestoring()
         val db = dbHelper.writableDatabase
-        db.inTransaction { for (table in listOf(KEY_COPIES, BLOCKS, DAYS, STATE, HISTORY)) db.execSQL("DELETE FROM $table") }
+        db.inTransaction {
+            TrashedPoints.restoreAll(db)
+            for (table in listOf(KEY_COPIES, BLOCKS, DAYS, STATE, HISTORY)) db.execSQL("DELETE FROM $table")
+        }
+    }
+
+    /**
+     * Hides the points of the account's [trash] on this phone and brings back those of entries it no longer lists.
+     * Returns how many points moved. Does nothing without a sync state.
+     */
+    fun applyTrash(trash: List<TrashEntry>): Int = PASS.withLock {
+        dbHelper.requireNotRestoring()
+        val db = dbHelper.writableDatabase
+        if (!ColotaState.started(db)) return@withLock 0
+        db.inTransaction { TrashedPoints.apply(db, trash) }
     }
 
     /**
