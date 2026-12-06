@@ -6,7 +6,7 @@ import type { Pool } from "pg"
 import { buildApp } from "../src/app.ts"
 import { migrate } from "../src/db/database.ts"
 import { frame, readerId } from "../src/keys.ts"
-import type { SendMail } from "../src/mail.ts"
+import type { Mailer } from "../src/mail.ts"
 import { createDatabase } from "./database.ts"
 import { loginKey } from "./loginKey.ts"
 
@@ -148,12 +148,12 @@ export async function start(
   t: TestContext,
   options?: Parameters<typeof buildApp>[1],
   phone = newPhone(),
-  sendMail?: SendMail
+  mailer?: Mailer
 ) {
   const db = await createDatabase()
   t.after(db.drop)
   await migrate(db.pool)
-  const app = buildApp(db.pool, options, undefined, sendMail)
+  const app = buildApp(db.pool, options, undefined, mailer)
   t.after(() => app.close())
 
   const setup = await app.inject({ method: "POST", url: "/api/setup", payload: anna })

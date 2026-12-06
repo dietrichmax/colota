@@ -3,19 +3,29 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { ServerChecks, UploadCheck } from "./api.ts"
+import type { MailCheck, ServerChecks, UploadCheck } from "./api.ts"
 
 /** The server's `PHONE_BODY_BYTES`: the largest body a phone sends. */
 export const PHONE_BODY_BYTES = 4 * 1024 * 1024
 const OLDEST_POSTGRES = 16
 const CLOCK_TOLERANCE_MS = 5 * 60_000
 
-/** `ok` is missing when the check couldn't tell, so it counts neither way. A failure says what it breaks. */
+/**
+ * `ok` is missing when the check couldn't tell, so it counts neither way. A failure says what it breaks. `off` marks
+ * something not set up on purpose, which the count leaves out.
+ */
 export type CheckResult = { title: string; detail: string; fix?: { text: string; code: string } } & (
-  { ok?: true } | { ok: false; consequence: string }
+  { ok?: true; off?: true } | { ok: false; consequence: string }
 )
 
-type Input = { origin: string; local: boolean; server: ServerChecks; clockOffsetMs: number; upload: UploadCheck }
+type Input = {
+  origin: string
+  local: boolean
+  server: ServerChecks
+  clockOffsetMs: number
+  upload: UploadCheck
+  mail: MailCheck | null
+}
 
 const SHARED_LIMIT = "so everyone who signs in through it shares one limit for wrong passwords."
 const LOCKED_OUT = "Wrong passwords from anyone lock out everyone behind your proxy."
@@ -110,6 +120,32 @@ function serverClock({ clockOffsetMs }: Input): CheckResult {
   }
 }
 
+const MAIL_ERRORS: Record<string, string> = {
+  EAUTH: "The mail server refused the login. Check COLOTA_SMTP_USERNAME and COLOTA_SMTP_PASSWORD.",
+  ETLS: "The secure connection to the mail server failed. Check COLOTA_SMTP_SECURITY and COLOTA_SMTP_PORT."
+}
+
+function email({ mail }: Input): CheckResult {
+  const title = "Email"
+  if (!mail) return { title, detail: "The email check didn't work. Check again." }
+  if (mail.mail === "off") {
+    return {
+      title,
+      detail: "Off. Set COLOTA_SMTP_HOST to get an email when a phone is paired with your account.",
+      off: true
+    }
+  }
+  if (mail.mail === "ok") return { title, detail: "Colota Server can sign in to the mail server", ok: true }
+  return {
+    title,
+    detail:
+      MAIL_ERRORS[mail.mailError ?? ""] ??
+      `Colota Server can't reach the mail server (${mail.mailError}). Check COLOTA_SMTP_HOST, COLOTA_SMTP_PORT and COLOTA_SMTP_SECURITY.`,
+    ok: false,
+    consequence: "No email arrives when a phone is paired."
+  }
+}
+
 /** What the failed checks break, shown beside the buttons: one check says it, several share one line. */
 export function checkNote(checks: CheckResult[]): string | undefined {
   const failed = checks.filter((check) => check.ok === false)
@@ -117,6 +153,12 @@ export function checkNote(checks: CheckResult[]): string | undefined {
   return failed[0]?.consequence
 }
 
+/** Passed checks out of those that count: something off on purpose is neither. */
+export function countChecks(checks: CheckResult[]): { passed: number; total: number } {
+  const counted = checks.filter((check) => !("off" in check))
+  return { passed: counted.filter((check) => check.ok === true).length, total: counted.length }
+}
+
 export function setupChecks(input: Input): CheckResult[] {
-  return [secureConnection, reverseProxy, uploadLimit, database, serverClock].map((check) => check(input))
+  return [secureConnection, reverseProxy, uploadLimit, database, serverClock, email].map((check) => check(input))
 }

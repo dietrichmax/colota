@@ -292,6 +292,19 @@ export async function readChecks(): Promise<{ server: ServerChecks; sentAt: numb
   return { server, sentAt, receivedAt: Date.now() }
 }
 
+/** Whether the server's mail settings work; `mailError` is the mail server's error code. */
+export type MailCheck = { mail: "off" | "ok" | "failed"; mailError?: string }
+
+/** Null when the check itself didn't run, so it tells nothing. */
+export async function checkMail(): Promise<MailCheck | null> {
+  try {
+    const res = await fetch("/api/checks/mail")
+    return res.ok ? await res.json() : null
+  } catch {
+    return null
+  }
+}
+
 export type UploadCheck = "ok" | "tooLarge" | "cutOff" | "limited" | "failed"
 
 /** Sends `bytes` that the server drops, to see whether a reverse proxy lets an upload that large through. */

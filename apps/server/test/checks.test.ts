@@ -3,10 +3,11 @@ import { test, type TestContext } from "node:test"
 import { PHONE_BODY_BYTES } from "../src/routes/phone.ts"
 import { countSessionRead } from "../src/limits.ts"
 import { loginKey } from "./loginKey.ts"
+import type { Mailer } from "../src/mail.ts"
 import { start } from "./phone.ts"
 
-async function checking(t: TestContext, settings?: Parameters<typeof start>[1]) {
-  const server = await start(t, settings)
+async function checking(t: TestContext, settings?: Parameters<typeof start>[1], mailer?: Mailer) {
+  const server = await start(t, settings, undefined, mailer)
   const read = (
     headers: Record<string, string> = {},
     remoteAddress?: string,
@@ -26,7 +27,9 @@ async function checking(t: TestContext, settings?: Parameters<typeof start>[1]) 
       payload: Buffer.alloc(bytes),
       cookies: session ? { "__Host-session": session } : undefined
     })
-  return { ...server, read, upload }
+  const mail = (session: string | null = server.session) =>
+    server.app.inject({ url: "/api/checks/mail", cookies: session ? { "__Host-session": session } : undefined })
+  return { ...server, read, upload, mail }
 }
 
 test("the setup check learns how requests reach the server, its database and its clock", async (t) => {
@@ -81,7 +84,7 @@ test("the upload check takes as much as a phone sends at once, so a proxy limit 
 })
 
 test("only an admin runs the setup check, since it tells how the server is set up", async (t) => {
-  const { app, read, upload, session } = await checking(t)
+  const { app, read, upload, mail, session } = await checking(t)
   const ben = { name: "Ben", email: "ben@example.com", password: loginKey("another long password") }
   const { token } = (
     await app.inject({ method: "POST", url: "/api/invites", cookies: { "__Host-session": session } })
@@ -91,6 +94,7 @@ test("only an admin runs the setup check, since it tells how the server is set u
 
   assert.equal((await read({}, undefined, bensSession)).statusCode, 403)
   assert.equal((await upload(PHONE_BODY_BYTES, bensSession)).statusCode, 403)
+  assert.equal((await mail(bensSession)).statusCode, 403)
   assert.equal((await read({}, undefined, null)).statusCode, 401)
   assert.equal((await upload(PHONE_BODY_BYTES, null)).statusCode, 401)
 })
@@ -104,11 +108,24 @@ test("upload checks have their own small limit, counted before the body, since e
 })
 
 test("reading the checks counts as a session read", async (t) => {
-  const { read, pool, superuser } = await checking(t)
+  const { read, mail, pool, superuser } = await checking(t)
   const { rows } = await superuser.query("select id from users")
   await assert.rejects(async () => {
     for (;;) await countSessionRead(pool, rows[0].id)
   })
 
   assert.equal((await read()).statusCode, 429)
+  assert.equal((await mail()).statusCode, 429)
+})
+
+test("the mail check tells off, a working login and a failure by its code alone, so no address shows", async (t) => {
+  const mail = async (mailer?: Mailer) => (await (await checking(t, undefined, mailer)).mail()).json()
+  const refused = Object.assign(new Error("535 anna@example.com: bad login"), { code: "EAUTH" })
+
+  assert.deepEqual(await mail(), { mail: "off" })
+  assert.deepEqual(await mail({ send: async () => {}, verify: async () => true }), { mail: "ok" })
+  assert.deepEqual(await mail({ send: async () => {}, verify: () => Promise.reject(refused) }), {
+    mail: "failed",
+    mailError: "EAUTH"
+  })
 })

@@ -7,18 +7,24 @@ import { createTransport } from "nodemailer"
 import type { MailSettings } from "./mailSettings.ts"
 
 export type Mail = { to: string; subject: string; text: string }
-export type SendMail = (mail: Mail) => Promise<unknown>
+export type Mailer = { send: (mail: Mail) => Promise<unknown>; verify: () => Promise<unknown> }
 
-export function smtpSender({ host, port, security, auth, from }: MailSettings): SendMail {
+type MailError = { code?: string; responseCode?: number }
+
+export function smtpMailer({ host, port, security, auth, from }: MailSettings): Mailer {
   const transport = createTransport({
     host,
     port,
     secure: security === "tls",
     requireTLS: security === "starttls",
     ignoreTLS: security === "off",
-    auth
+    auth,
+    // The setup check waits for verify(), so a mail server that never answers must not hold it for minutes.
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 20_000
   })
-  return (mail) => transport.sendMail({ from, ...mail })
+  return { send: (mail) => transport.sendMail({ from, ...mail }), verify: () => transport.verify() }
 }
 
 /** The owner's warning that a phone joined the account, which only someone with the password can make happen. */
@@ -35,9 +41,24 @@ export function newPhoneMail(to: string, phone: string, at: Date, url: string | 
 }
 
 /** Sends without holding up the request. The log names only the kind of failure: an SMTP answer can carry the address. */
-export function sendLater(send: SendMail | undefined, mail: Mail) {
-  if (!send) return
-  send(mail).catch((error: { code?: string; responseCode?: number }) =>
-    console.error(`Mail not sent: ${error.code ?? "error"}${error.responseCode ? ` ${error.responseCode}` : ""}`)
-  )
+export function sendLater(mailer: Mailer | undefined, mail: Mail) {
+  if (!mailer) return
+  mailer
+    .send(mail)
+    .catch((error: MailError) =>
+      console.error(`Mail not sent: ${error.code ?? "error"}${error.responseCode ? ` ${error.responseCode}` : ""}`)
+    )
+}
+
+/** Whether the mail server takes the connection and the login, without sending; a failure gives only its code. */
+export async function checkMail(
+  mailer: Mailer | undefined
+): Promise<{ mail: "off" | "ok" | "failed"; mailError?: string }> {
+  if (!mailer) return { mail: "off" }
+  try {
+    await mailer.verify()
+    return { mail: "ok" }
+  } catch (error) {
+    return { mail: "failed", mailError: (error as MailError).code ?? "error" }
+  }
 }

@@ -10,10 +10,10 @@ import { cancelPairing, createPairing, listDevices, pair, removeDevice } from ".
 import { failure } from "../errors.ts"
 import { countNetworkAttempt } from "../limits.ts"
 import { withLoginLimits } from "../http/loginLimits.ts"
-import { newPhoneMail, sendLater, type SendMail } from "../mail.ts"
+import { type Mailer, newPhoneMail, sendLater } from "../mail.ts"
 import { idParams, loginKey, name } from "../http/schemas.ts"
 
-export function deviceRoutes(app: FastifyInstance, pool: Pool, send: SendMail | undefined, url: string | undefined) {
+export function deviceRoutes(app: FastifyInstance, pool: Pool, mailer: Mailer | undefined, url: string | undefined) {
   app.post<{ Body: { password: string } }>(
     "/api/pairings",
     {
@@ -86,7 +86,7 @@ export function deviceRoutes(app: FastifyInstance, pool: Pool, send: SendMail | 
       const paired = await pair(pool, body.code, body.name)
       if (!paired) throw failure(404, "This code doesn't exist or has expired")
       const { email, ...device } = paired
-      sendLater(send, newPhoneMail(email, body.name, new Date(), url))
+      sendLater(mailer, newPhoneMail(email, body.name, new Date(), url))
       return reply.code(201).send(device)
     }
   )

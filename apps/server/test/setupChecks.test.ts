@@ -1,14 +1,16 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { PHONE_BODY_BYTES } from "../src/routes/phone.ts"
-import { checkNote, PHONE_BODY_BYTES as BROWSER_BYTES, setupChecks } from "../web/src/setupChecks.ts"
+import type { MailCheck } from "../web/src/api.ts"
+import { checkNote, countChecks, PHONE_BODY_BYTES as BROWSER_BYTES, setupChecks } from "../web/src/setupChecks.ts"
 
 const healthy = {
   origin: "https://colota.example.com",
   local: false,
   server: { proxy: "trusted" as const, database: "19.0", times: [0, 0] },
   clockOffsetMs: 0,
-  upload: "ok" as const
+  upload: "ok" as const,
+  mail: { mail: "ok" } as MailCheck | null
 }
 
 const failedTitles = (input: Partial<typeof healthy> | object) =>
@@ -78,4 +80,32 @@ test("the clock row itself says what an hour off breaks, since the note only nam
     (check) => check.title === "Server clock"
   )!
   assert.match(clock.detail, /hour/)
+})
+
+const emailRow = (mail: MailCheck | null) => setupChecks({ ...healthy, mail }).find((check) => check.title === "Email")!
+
+test("mail left off is said but not counted, since the server works without it", () => {
+  const checks = setupChecks({ ...healthy, mail: { mail: "off" } })
+
+  assert.equal(emailRow({ mail: "off" }).ok, undefined)
+  assert.match(emailRow({ mail: "off" }).detail, /COLOTA_SMTP_HOST/)
+  assert.deepEqual(countChecks(checks), { passed: 5, total: 5 })
+  assert.equal(checkNote(checks), undefined)
+})
+
+test("mail set up but failing fails, naming the settings to look at by the mail server's error code", () => {
+  assert.match(emailRow({ mail: "failed", mailError: "EAUTH" }).detail, /COLOTA_SMTP_USERNAME and COLOTA_SMTP_PASSWORD/)
+  assert.match(emailRow({ mail: "failed", mailError: "ECONNECTION" }).detail, /\(ECONNECTION\).*COLOTA_SMTP_HOST/)
+  assert.deepEqual(failedTitles({ mail: { mail: "failed", mailError: "EAUTH" } }), ["Email"])
+  assert.equal(
+    checkNote(setupChecks({ ...healthy, mail: { mail: "failed" } })),
+    "No email arrives when a phone is paired."
+  )
+})
+
+test("a mail check that didn't run tells nothing either way, but still counts as not passed", () => {
+  const checks = setupChecks({ ...healthy, mail: null })
+
+  assert.equal(emailRow(null).ok, undefined)
+  assert.deepEqual(countChecks(checks), { passed: 5, total: 6 })
 })

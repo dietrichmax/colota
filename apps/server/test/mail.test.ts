@@ -2,18 +2,18 @@ import assert from "node:assert/strict"
 import { createServer } from "node:net"
 import { test } from "node:test"
 import { setImmediate } from "node:timers/promises"
-import { type Mail, newPhoneMail, smtpSender } from "../src/mail.ts"
+import { type Mail, newPhoneMail, smtpMailer } from "../src/mail.ts"
 import { readMailSettings } from "../src/mailSettings.ts"
 import { anna, newPhone, start } from "./phone.ts"
 
 const collect = () => {
   const sent: Mail[] = []
-  return { sent, send: async (mail: Mail) => void sent.push(mail) }
+  return { sent, mailer: { send: async (mail: Mail) => void sent.push(mail), verify: async () => {} } }
 }
 
 test("every paired phone mails the account's owner, so a phone paired with a stolen password doesn't go unseen", async (t) => {
-  const { sent, send } = collect()
-  const server = await start(t, undefined, newPhone(), send)
+  const { sent, mailer } = collect()
+  const server = await start(t, undefined, newPhone(), mailer)
 
   await server.pairPhone("Work phone")
 
@@ -28,8 +28,8 @@ test("every paired phone mails the account's owner, so a phone paired with a sto
 })
 
 test("the phone's answer stays the same, so the account's email reaches the phone only through /v1/device", async (t) => {
-  const { send } = collect()
-  const server = await start(t, undefined, newPhone(), send)
+  const { mailer } = collect()
+  const server = await start(t, undefined, newPhone(), mailer)
   const { code } = (
     await server.app.inject({
       method: "POST",
@@ -47,7 +47,10 @@ test("the phone's answer stays the same, so the account's email reaches the phon
 test("a mail that fails doesn't fail the pairing, and its log line names no address", async (t) => {
   const logged = t.mock.method(console, "error", () => {})
   const refused = Object.assign(new Error("550 <anna@example.com> rejected"), { code: "EENVELOPE", responseCode: 550 })
-  const server = await start(t, undefined, newPhone(), () => Promise.reject(refused))
+  const server = await start(t, undefined, newPhone(), {
+    send: () => Promise.reject(refused),
+    verify: async () => {}
+  })
 
   const token = await server.pairPhone("Work phone")
   await setImmediate()
@@ -71,7 +74,7 @@ test("the mail tells where to remove the phone, with the server's address when i
   assert.match(newPhoneMail(anna.email, "Pixel 7", at, undefined).text, /remove it in Settings › Devices & access\./)
 })
 
-test("the sender hands sender, recipient and text to the SMTP server", async (t) => {
+test("the mailer reaches the SMTP server and hands it sender, recipient and text", async (t) => {
   const lines: string[] = []
   const smtp = createServer((socket) => {
     socket.write("220 test\r\n")
@@ -108,7 +111,10 @@ test("the sender hands sender, recipient and text to the SMTP server", async (t)
     COLOTA_SMTP_FROM: "Colota <colota@example.com>"
   })!
 
-  await smtpSender(settings)(newPhoneMail(anna.email, "Pixel 7", new Date(), undefined))
+  const mailer = smtpMailer(settings)
+
+  await mailer.verify()
+  await mailer.send(newPhoneMail(anna.email, "Pixel 7", new Date(), undefined))
 
   assert.ok(lines.includes("MAIL FROM:<colota@example.com>"))
   assert.ok(lines.includes(`RCPT TO:<${anna.email}>`))
