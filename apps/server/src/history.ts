@@ -151,16 +151,15 @@ type Day = { day: number; inventory: Stored[]; adoption: string | null; keyCopie
 
 /**
  * Which blocks a read takes: all of them for a phone, which vouches for each at a switch; the points for the browser;
- * or, for a year, a day's summaries of the newest generation that has one, since that phone summed up the whole day,
- * and the points of a day without any.
+ * or, for a year, each phone's summaries of a day where it sealed one, since a summary sums up only its own phone's
+ * points, and its other blocks where it didn't.
  */
 export type Pick = "all" | "points" | "summaries"
 const PICKS: Record<Pick, string> = {
   all: "true",
   points: "not b.summary",
-  summaries: `b.summary = exists (select from blocks s where s.user_id = b.user_id and s.day = b.day and s.summary)
-    and (not b.summary
-      or b.generation = (select max(generation) from blocks s where s.user_id = b.user_id and s.day = b.day and s.summary))`
+  summaries: `b.summary = exists (select from blocks s
+    where s.user_id = b.user_id and s.day = b.day and s.generation = b.generation and s.summary)`
 }
 
 /**

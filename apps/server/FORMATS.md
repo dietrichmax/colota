@@ -143,14 +143,14 @@ A point belongs to the local date of its time in its own zone. Apps and the brow
 
 ### Summary
 
-A `summary` block holds the points of its UTC day thinned, so a year opens a few hundred points a day instead of thousands. It covers every point of the day, whichever phone recorded it, sits in a series of its own per card and replaces the day's earlier summary through `replaces`. Its points are encoded as above, with two more columns after `upload` in the same form:
+A `summary` block holds the points of its UTC day thinned, so a year opens a few hundred points a day instead of thousands. It covers the points the phone sealed into the day's other blocks of its generation. It sits in a series of its own per card, and its `first` and `last` are 1 and 2^31 - 1, so it overlaps the day's earlier summary and replaces it through `replaces`. Its points are encoded as above, with two more columns after `upload` in the same form:
 
 | Column  | Unit                                                                                          |
 | ------- | --------------------------------------------------------------------------------------------- |
 | `count` | How many points it stands for: itself and the dropped ones before it                          |
 | `path`  | Centimetres from the kept point before it along the dropped ones, 0 for the day's first point |
 
-The phone keeps the points `thinPoints` in `web/src/history/thin.ts` keeps, which `fixtures/thin` pins. It cuts the day into pieces at every gap of 15 minutes or more and at every change of local date. Each piece keeps its first and last point, its northernmost, southernmost, easternmost and westernmost point, the points Douglas-Peucker needs for 25 m and enough points that no two kept ones lie 15 minutes apart. The trip rule then cuts the same trips from the kept points, with the same start, end and extent, and through `path` the same distance; the counts add up to the day's points. A stay's place can move by a few metres. A reader takes the summaries of the newest generation that has one for the day and leaves the day's other blocks.
+The phone keeps the points `thinPoints` in `web/src/history/thin.ts` keeps, which `fixtures/thin` pins. It cuts the day into pieces at every gap of 15 minutes or more and at every change of local date. Each piece keeps its first and last point, its northernmost, southernmost, easternmost and westernmost point, the points Douglas-Peucker needs for 25 m and enough points that no two kept ones lie 15 minutes apart. The trip rule then cuts the same trips from the kept points, with the same start, end and extent, and through `path` the same distance; the counts add up to the day's points. A stay's place can move by a few metres. For each generation of a day, a reader takes its summaries where it has one and its other blocks where it doesn't.
 
 ## Key Copy
 
