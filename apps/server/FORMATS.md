@@ -149,7 +149,7 @@ Label `colota/key-copy/v1`, signed by the phone's `sign` key, three parts: the h
 { "v": 1, "account": "…", "device": "…", "generation": 1, "key": "…", "day": 20787, "reader": "…" }
 ```
 
-`reader` names the key that can open the copy, the card's `kem` or `recovery`: the base64 SHA-256 of `frame(["colota/reader/v1", public key])`. Every day key needs a copy for both. The encryption is HPKE (RFC 9180) in base mode with X-Wing (KEM ID `0x647a`), HKDF-SHA256 and AES-256-GCM. The info is the bytes of `colota/key-copy/v1` followed by the SHA-256 of the header. The additional data is empty.
+`reader` names the key that can open the copy, the card's `kem` or `recovery`: the base64 SHA-256 of `frame(["colota/reader/v1", public key])`. Every day key needs a copy for both. A day key may serve every UTC day of its calendar month, so a reader opens one key per month instead of one per day; its copies name the first day it serves. The encryption is HPKE (RFC 9180) in base mode with X-Wing (KEM ID `0x647a`), HKDF-SHA256 and AES-256-GCM. The info is the bytes of `colota/key-copy/v1` followed by the SHA-256 of the header. The additional data is empty.
 
 ## Adoption
 

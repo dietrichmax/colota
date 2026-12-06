@@ -26,9 +26,9 @@ test("a block is stored once both readers hold a copy of its key, and sending it
   const block = makeBlock(phone)
 
   assert.deepEqual(await results([block]), ["missing_key_copy"])
-  // Copies of the same key for another day don't count.
+  // Copies of the same key for another month don't count.
   await send({ keyCopies: copies(KEY, TODAY) })
-  assert.deepEqual(await results([makeBlock(phone, { day: TODAY - 1 })]), ["missing_key_copy"])
+  assert.deepEqual(await results([makeBlock(phone, { day: TODAY - 40 })]), ["missing_key_copy"])
   await superuser.query("delete from key_copies")
   await send({ keyCopies: [copies()[0]] })
   assert.deepEqual(await results([block]), ["missing_key_copy"])
@@ -39,6 +39,15 @@ test("a block is stored once both readers hold a copy of its key, and sending it
   assert.deepEqual(again, ["already_stored"])
   const stored = await superuser.query("select block from blocks")
   assert.ok(stored.rows[0].block.equals(block))
+})
+
+test("a key serves every day of its UTC month and no day of the next, so a reader opens one key per month", async (t) => {
+  const { phone, send, results, copies } = await start(t)
+  const january = Date.UTC(2026, 0, 1) / 86_400_000
+  await send({ keyCopies: copies(KEY, january) })
+
+  const sealed = [january, january + 30, january + 31].map((day) => makeBlock(phone, { day }))
+  assert.deepEqual(await results(sealed), ["stored", "stored", "missing_key_copy"])
 })
 
 test("a key copy is never overwritten, and all copies of one key are for one day", async (t) => {

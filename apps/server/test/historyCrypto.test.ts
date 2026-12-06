@@ -4,7 +4,7 @@ import { test } from "node:test"
 import { fromBase64 } from "../web/src/history/bytes.ts"
 import { openSealedKey, sealKey } from "../web/src/history/keptKey.ts"
 import { type DayKeys, openKeyCopy, openWrappedKey } from "../web/src/history/keys.ts"
-import { pointsOf } from "../web/src/history/day.ts"
+import { keyCopiesOf, pointsOf } from "../web/src/history/day.ts"
 import { decodePoints, localDate, openBlock, type Point } from "../web/src/history/points.ts"
 
 const fixture = JSON.parse(readFileSync(new URL("../../../fixtures/server/v1.json", import.meta.url), "utf8"))
@@ -148,6 +148,14 @@ test("a range left before its blocks are opened stops there instead of opening t
   await assert.rejects(pointsOf(secretKey, { from: dateOf(DAY), to: dateOf(DAY) }, read, left.signal), {
     name: "AbortError"
   })
+})
+
+test("a month key's copy that several days and pages repeat is opened once, since opening one is the slow part", () => {
+  const days = [
+    { day: 1, inventory: [], keyCopies: ["month", "other"] },
+    { day: 2, inventory: [], keyCopies: ["month"] }
+  ]
+  assert.deepEqual(keyCopiesOf(days), ["month", "other"])
 })
 
 test("a block whose day key the browser doesn't have opens as nothing", async () => {

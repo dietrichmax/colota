@@ -202,8 +202,12 @@ export async function readDays(
        where user_id = $1 and day between $2 and $3 order by day, device_identity, generation, series, first`,
       [user, from, last, withBlocks]
     )
-    const { rows: copies } = await client.query<{ day: number; copy: Buffer }>(
-      "select day, copy from key_copies where user_id = $1 and reader = $2 and day between $3 and $4 order by key_id",
+    // A key serves its whole month, so the page also gets the copies of keys first used before it.
+    const { rows: copies } = await client.query<{ day: number; key_id: Buffer; copy: Buffer }>(
+      `select day, key_id, copy from key_copies k where user_id = $1 and reader = $2
+         and (day between $3 and $4
+           or key_id in (select key_id from blocks where user_id = $1 and day between $3 and $4))
+       order by key_id`,
       [user, reader, from, last]
     )
 
@@ -228,7 +232,12 @@ export async function readDays(
         ...(row.block && { block: row.block.toString("base64") })
       })
     }
-    for (const row of copies) dayOf(row.day).keyCopies.push(row.copy.toString("base64"))
+    const firstUse = new Map<string, number>()
+    for (const row of stored.toReversed()) firstUse.set(row.key_id.toString("hex"), row.day)
+    for (const row of copies) {
+      const day = row.day >= from && row.day <= last ? row.day : firstUse.get(row.key_id.toString("hex"))!
+      dayOf(day).keyCopies.push(row.copy.toString("base64"))
+    }
     for (const row of adoptions) dayOf(row.day).adoption = row.adoption.toString("base64")
     return { days: [...byDay.values()].sort((a, b) => a.day - b.day), next }
   })

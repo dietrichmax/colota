@@ -38,11 +38,14 @@ export async function pointsOf(
   return { points, unreadable: opened.unreadable }
 }
 
+/** Each copy once: a key serves its whole month, so pages repeat its copy, and opening one is the slow part. */
+export const keyCopiesOf = (days: StoredDay[]) => [...new Set(days.flatMap((stored) => stored.keyCopies))]
+
 /** The points of stored days in time order, and how many of their blocks couldn't be opened. */
 export async function openDays(recoveryKey: Uint8Array, days: StoredDay[], signal?: AbortSignal): Promise<LocalDay> {
   // Opening keys and blocks is the slow part; a range left meanwhile shouldn't hold the next one up.
   signal?.throwIfAborted()
-  const copies = days.flatMap((stored) => stored.keyCopies)
+  const copies = keyCopiesOf(days)
   const opened = await Promise.all(copies.map((copy) => settled(openKeyCopy(recoveryKey, fromBase64(copy)))))
   signal?.throwIfAborted()
   const keys = new Map(opened.flatMap((copy) => (copy ? [[copy.id, copy.key] as const] : [])))

@@ -43,6 +43,19 @@ test("the recording phone deletes whole days: blocks, key copies and adoptions o
   assert.deepEqual(await rows(server, "replaced_hashes"), [TODAY - 2, TODAY - 1])
 })
 
+test("a month key keeps its copies while another day still uses it, and loses them with its last block", async (t) => {
+  const server = await start(t)
+  const first = Date.UTC(2026, 0, 1) / 86_400_000
+  const later = first + 27
+  const { key } = await fill(server, first)
+  assert.deepEqual(await server.results([makeBlock(server.phone, { day: later, key })]), ["stored"])
+
+  assert.equal((await remove(server, first, first)).statusCode, 200)
+  assert.deepEqual(await rows(server, "key_copies"), [first, first], "the 28th still needs the key")
+  assert.equal((await remove(server, later, later)).statusCode, 200)
+  assert.deepEqual(await rows(server, "key_copies"), [], "its last block went, so nothing needs the key any more")
+})
+
 test("a deleted day stays deleted, whatever the phone's clock says, and takes new points right after", async (t) => {
   const server = await start(t)
   // Sealed by a phone whose clock runs ahead of the server.

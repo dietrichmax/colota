@@ -66,6 +66,23 @@ test("the recording phone reads its cards and its days, with its own key copies 
   assert.equal(days.next, null)
 })
 
+test("a page gets the copy of a month key first used before it, once, so every block it lists opens", async (t) => {
+  const server = await start(t)
+  const first = Date.UTC(2026, 0, 1) / 86_400_000
+  const { key, own } = await fillDay(server, first)
+  assert.deepEqual(await server.results([makeBlock(server.phone, { day: first + 19, key })]), ["stored"])
+  const copiesOf = async (from: number, to: number) =>
+    (await get(server, `/v1/days?from=${from}&to=${to}`))
+      .json()
+      .days.map((day: { day: number; keyCopies: string[] }) => [day.day, day.keyCopies])
+
+  assert.deepEqual(await copiesOf(first + 9, first + 30), [[first + 19, [own.toString("base64")]]])
+  assert.deepEqual(await copiesOf(first, first + 30), [
+    [first, [own.toString("base64")]],
+    [first + 19, []]
+  ])
+})
+
 test("the blocks themselves come only when asked for, exactly as stored", async (t) => {
   const server = await start(t)
   const { sent } = await fillDay(server, TODAY, 3)
