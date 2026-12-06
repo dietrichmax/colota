@@ -55,6 +55,18 @@ code {
   width: 100%;
   max-width: 880px;
   margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+/* The unlock page sits in the middle of the window, as in the mockup. */
+.content:has(> .locked) {
+  flex: 1;
+}
+
+.content:has(> .locked) > .locked {
+  flex: 1;
 }
 
 .page.narrow {
@@ -122,6 +134,25 @@ code {
 .split > .card {
   grid-column: 2;
   grid-row: 1 / span 2;
+}
+
+.unlock > .card {
+  padding: calc(var(--space-xl) + var(--space-xs));
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  font-size: var(--fs-card-title);
+  font-weight: 600;
+}
+
+/* Heading and facts stay together, as tall as they are, beside the card. */
+.unlock-intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-20);
 }
 
 .split .subtitle {

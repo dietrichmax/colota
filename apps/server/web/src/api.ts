@@ -253,6 +253,30 @@ export async function forgetKeptKey(): Promise<void> {
   if (!res.ok) throw new Error(`/api/session/kept-key answered ${res.status}`)
 }
 
+/** Opens this session's QR code for a phone, replacing the one it had. */
+export async function openUnlockRequest(publicKey: string): Promise<{ id: string }> {
+  const request = "POST /api/unlock-request"
+  const res = await sendJson("/api/unlock-request", { publicKey })
+  if (!res) throw new RequestError(request, { status: null })
+  if (res.status === 401) throw new SignedOut()
+  if (!res.ok) throw await refusal(request, res)
+  return bodyOf<{ id: string }>(request, res, (body) => typeof body?.id === "string")
+}
+
+/** The phone's sealed answer, which the server hands over once; `gone` once the code expired or another replaced it. */
+export type UnlockAnswer = { kind: "sealed"; sealed: string } | { kind: "waiting" } | { kind: "gone" }
+
+export async function readUnlockAnswer(id: string): Promise<UnlockAnswer> {
+  const request = "GET /api/unlock-request/:id"
+  const res = await get(request, `/api/unlock-request/${encodeURIComponent(id)}`)
+  if (res.status === 401) throw new SignedOut()
+  if (res.status === 404) return { kind: "gone" }
+  if (res.status === 204) return { kind: "waiting" }
+  if (!res.ok) throw await refusal(request, res)
+  const { sealed } = await bodyOf<{ sealed: string }>(request, res, (body) => typeof body?.sealed === "string")
+  return { kind: "sealed", sealed }
+}
+
 /** A browser signed in to this account. `id` names it for signing it out and signs nothing in. */
 export type BrowserSession = {
   id: string

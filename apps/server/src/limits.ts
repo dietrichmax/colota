@@ -19,6 +19,8 @@ const UPLOADS_PER_DEVICE = 180
 const READS_PER_DEVICE = 300
 // The setup check sends 4 MB each time; a few rounds of fixing the proxy and checking again.
 const CHECK_UPLOADS_PER_USER = 10
+// A browser waiting for its phone asks every 2 s, apart from its history reads.
+const UNLOCK_POLLS_PER_USER = 600
 const CLEANUP_BATCH = 1000
 
 /** One home or server often has a whole IPv6 /64, so all its addresses count as one. */
@@ -85,6 +87,10 @@ export function countRead(pool: Pool, deviceId: string): Promise<void> {
 /** A browser's reads and changes to its own sessions, counted per user with the same limit as a device's reads. */
 export function countSessionRead(pool: Pool, userId: string): Promise<void> {
   return count(pool, keyOf("session read", userId), READS_PER_DEVICE)
+}
+
+export function countUnlockPoll(pool: Pool, userId: string): Promise<void> {
+  return count(pool, keyOf("unlock poll", userId), UNLOCK_POLLS_PER_USER)
 }
 
 export function countCheckUpload(pool: Pool, userId: string): Promise<void> {
