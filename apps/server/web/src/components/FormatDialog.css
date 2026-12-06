@@ -1,34 +1,3 @@
-.export-dialog {
-  width: min(440px, calc(100vw - 2 * var(--space-lg)));
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-lg);
-  color: var(--color-text);
-}
-
-.export-dialog::backdrop {
-  background: var(--color-overlay);
-}
-
-/* The padding sits here, so a click on the dialog itself is always outside the card. */
-.export-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-  padding: var(--space-xl);
-}
-
-.export-body h2 {
-  margin: 0;
-  font-size: var(--fs-heading);
-}
-
-.export-subtitle {
-  margin: var(--space-xs) 0 0;
-  font-size: var(--fs-description);
-  color: var(--color-text-secondary);
-}
-
 .export-formats {
   margin: 0;
   padding: 0;
@@ -89,8 +58,4 @@
 .export-formats button:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
-}
-
-.export-body .actions {
-  justify-content: flex-end;
 }

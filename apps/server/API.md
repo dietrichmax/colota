@@ -52,9 +52,11 @@ Every route below answers 401 for an unknown token. Each request counts before i
 | `GET /v1/days?from=&to=&blocks=true` | read | 200, one page of days |
 | `POST /v1/account/switch` | upload | 201, or 200 for the same switch again |
 | `PUT /v1/account/wrapped-key` | upload | 204 |
+| `GET /v1/trash` | read | 200 `{"trash": […]}` |
+| `DELETE /v1/trash/:id` | upload | 204 |
 | `DELETE /v1/device` | upload | 204 |
 
-A phone is the recording phone after a 201 or 200 from `POST /v1/account` or the switch, until it gets a 401. Uploads and `POST /v1/deletions` from any other device answer 403, also before the account has keys.
+A phone is the recording phone after a 201 or 200 from `POST /v1/account` or the switch, until it gets a 401. Uploads, `POST /v1/deletions` and `DELETE /v1/trash/:id` from any other device answer 403, also before the account has keys.
 
 ### Registering
 
@@ -109,6 +111,24 @@ The phone:
 4. Sends the day's key copies again before its next blocks.
 
 Single points are deleted by replacing the day's block. A day from before a phone switch can't be replaced, so it is deleted and uploaded again.
+
+### Trash
+
+The user moves local dates to the trash in the browser. Their points stay in their blocks: every reader hides the points whose local date, in the point's own zone, lies from `from` to `to` of an entry and whose time is at most its `trashedAt`. Points recorded later on those dates, as on a trashed today, stay. The browser restores an entry by deleting it until it is due, 30 days after it was trashed or at once when the user empties the trash.
+
+`GET /v1/trash` answers `{"trash": [{"id", "from", "to", "trashedAt", "due"}]}`, oldest dates first, to every device of the account. `from` and `to` are dates as `YYYY-MM-DD`, `trashedAt` is Unix seconds.
+
+The recording phone removes each due entry for good:
+
+1. It deletes its own points of those dates up to `trashedAt`.
+2. It uploads the UTC days that held them again without them, as single points are deleted (see Deleting), and waits until every one is stored.
+3. It sends `DELETE /v1/trash/:id`. The entry goes, so the points would show again if a block still held them.
+
+| Status | Meaning                                           |
+| ------ | ------------------------------------------------- |
+| 403    | The device is not the recording phone             |
+| 404    | No such entry, or it went already                 |
+| 409    | The entry is not due, so it can still be restored |
 
 ### Wrapping the Recovery Key
 

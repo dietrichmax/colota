@@ -22,6 +22,7 @@ type Props = {
   onPick: (range: DateRange) => void
   onRetry: () => void
   onAddPhone: () => void
+  onOpenTrash: () => void
 }
 
 type CardProps = {
@@ -86,7 +87,7 @@ function FailureCard({ failure, single, version, onRetry }: FailureProps) {
 }
 
 /** What the map area shows instead of points: loading, nothing recorded yet, empty days or a failed load. */
-export function DayStatus({ state, range, today, version, onPick, onRetry, onAddPhone }: Props) {
+export function DayStatus({ state, range, today, version, onPick, onRetry, onAddPhone, onOpenTrash }: Props) {
   const single = range.from === range.to
   const name = rangeText(range, today)
   switch (state.kind) {
@@ -119,11 +120,16 @@ export function DayStatus({ state, range, today, version, onPick, onRetry, onAdd
           icon={<CalendarIcon />}
           title={single ? `No points on ${name}` : `No points in ${name}`}
           text={
-            single ? "Nothing from this day has reached the server." : "Nothing from these days has reached the server."
+            state.trashed
+              ? `${single ? "This day is" : "These days are"} in the trash.`
+              : single
+                ? "Nothing from this day has reached the server."
+                : "Nothing from these days has reached the server."
           }
         >
-          {(earlier || later) && (
+          {(earlier || later || state.trashed > 0) && (
             <div className="actions">
+              {state.trashed > 0 && <Button onClick={onOpenTrash}>Open trash</Button>}
               {earlier && (
                 <Button variant="plain" onClick={() => onPick(earlier)}>
                   <ChevronLeftIcon />

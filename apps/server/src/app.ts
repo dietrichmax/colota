@@ -17,6 +17,7 @@ import { passwordResetRoutes } from "./routes/passwordReset.ts"
 import { phoneRoutes } from "./routes/phone.ts"
 import { sessionRoutes } from "./routes/sessions.ts"
 import { storageRoutes } from "./routes/storage.ts"
+import { trashRoutes } from "./routes/trash.ts"
 import { userRoutes } from "./routes/users.ts"
 import { webRoutes } from "./routes/web.ts"
 import { readSettings, type Settings } from "./settings.ts"
@@ -40,6 +41,7 @@ export function buildApp(pool: Pool, settings: Settings = {}, web?: WebFiles, ma
   phoneRoutes(app, pool, userLimit)
   historyRoutes(app, pool)
   storageRoutes(app, pool, userLimit)
+  trashRoutes(app, pool)
   keptKeyRoutes(app, pool)
   sessionRoutes(app, pool)
   checkRoutes(app, pool, mails)

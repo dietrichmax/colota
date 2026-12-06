@@ -10,7 +10,7 @@ import { type DateRange, dateOf, dayNumber } from "./range.ts"
 export type DayState =
   | { kind: "loading" }
   | { kind: "points"; day: LocalDay }
-  | { kind: "empty"; unreadable: number; earlier: string | null; later: string | null }
+  | { kind: "empty"; unreadable: number; trashed: number; earlier: string | null; later: string | null }
   | { kind: "none" }
   | {
       kind: "failed"
@@ -23,7 +23,8 @@ export type DayState =
       errorName: string | null
     }
 
-type Sources = { points: () => Promise<LocalDay>; account: () => Promise<Account | null> }
+/** `trashed` counts the points of the range that the trash hides. */
+type Sources = { points: () => Promise<LocalDay & { trashed: number }>; account: () => Promise<Account | null> }
 
 /**
  * Where to look from an empty date at or beyond the first or last UTC day with points. A UTC day's points can lie on
@@ -51,6 +52,7 @@ export async function loadDay({ from, to }: DateRange, today: string, sources: S
     return {
       kind: "empty",
       unreadable: day.unreadable,
+      trashed: day.trashed,
       earlier: nearestDates(from, today, account.firstDay, account.lastDay).earlier,
       later: nearestDates(to, today, account.firstDay, account.lastDay).later
     }

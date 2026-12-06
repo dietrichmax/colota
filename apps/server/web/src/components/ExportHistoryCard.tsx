@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useRef, useState } from "react"
-import { readAccount, readDays } from "../api.ts"
+import { readAccount, readDays, readTrash } from "../api.ts"
 import { saveFile } from "../history/exportFile.ts"
 import { exportHistory, type ExportProgress } from "../history/exportHistory.ts"
 import type { ExportFormat } from "../history/exportText.ts"
@@ -54,9 +54,9 @@ export function ExportHistoryCard({ recoveryKey, onUnlock }: Props) {
     running.current = controller
     setState({ kind: "running", progress: null })
     try {
-      const account = await readAccount()
+      const [account, trash] = await Promise.all([readAccount(), readTrash()])
       if (account?.firstDay == null || account.lastDay == null) return setState({ kind: "empty" })
-      const range = { firstDay: account.firstDay, lastDay: account.lastDay }
+      const range = { firstDay: account.firstDay, lastDay: account.lastDay, trash }
       const result = await exportHistory(
         format,
         recoveryKey,

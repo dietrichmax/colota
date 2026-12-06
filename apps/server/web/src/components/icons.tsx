@@ -150,3 +150,17 @@ export const ExitFullScreenIcon = () => (
     <path d="M9.5 3.5V8a1.5 1.5 0 0 1-1.5 1.5H3.5M20.5 9.5H16a1.5 1.5 0 0 1-1.5-1.5V3.5M14.5 20.5V16a1.5 1.5 0 0 1 1.5-1.5h4.5M3.5 14.5H8a1.5 1.5 0 0 1 1.5 1.5v4.5" />
   </svg>
 )
+
+export const MoreIcon = () => (
+  <svg aria-hidden="true" viewBox="0 0 24 24" width={20} height={20} fill="currentColor">
+    <circle cx="12" cy="5.5" r="1.75" />
+    <circle cx="12" cy="12" r="1.75" />
+    <circle cx="12" cy="18.5" r="1.75" />
+  </svg>
+)
+
+export const TrashIcon = () => (
+  <svg {...stroke} width={16} height={16} strokeWidth={2.5}>
+    <path d="M4 6.5h16M9.5 6.5V4.5h5v2M6 6.5l1 12.5A1.5 1.5 0 0 0 8.5 20.5h7a1.5 1.5 0 0 0 1.5-1.5L18 6.5M10 10.5v6M14 10.5v6" />
+  </svg>
+)

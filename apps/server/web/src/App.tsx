@@ -178,6 +178,7 @@ export function App() {
                 accountMenu={account}
                 onPlace={setPlace}
                 onAddPhone={addPhone}
+                onOpenTrash={() => open("settings", "trash")}
                 onSignedOut={signedOut}
               />
             )}

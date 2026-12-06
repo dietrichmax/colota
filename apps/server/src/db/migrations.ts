@@ -256,5 +256,23 @@ export const migrations = [
   alter table replaced_hashes force row level security;
   create policy household on replaced_hashes
     using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
+
+  -- Local dates whose points every reader hides until the recording phone removes them for good.
+  create table trash (
+    id uuid primary key,
+    user_id uuid not null,
+    household_id uuid not null,
+    from_date date not null,
+    to_date date not null check (from_date <= to_date),
+    points int not null check (points >= 0),
+    trashed_at timestamptz not null default now(),
+    purge_at timestamptz not null,
+    foreign key (household_id, user_id) references users (household_id, id) on delete cascade
+  );
+  create index on trash (user_id, from_date);
+  alter table trash enable row level security;
+  alter table trash force row level security;
+  create policy household on trash
+    using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
   `
 ]

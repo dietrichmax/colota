@@ -5,6 +5,7 @@ import { RequestError } from "../web/src/api.ts"
 import { fromBase64 } from "../web/src/history/bytes.ts"
 import { exportHistory, exportName, type ExportProgress, STEP_DAYS } from "../web/src/history/exportHistory.ts"
 import { openWrappedKey } from "../web/src/history/keys.ts"
+import { dateOf } from "../web/src/history/range.ts"
 
 const fixture = JSON.parse(readFileSync(new URL("../../../fixtures/server/v1.json", import.meta.url), "utf8"))
 const [card] = fixture.cards
@@ -38,7 +39,7 @@ test("the whole history is read a step at a time and written as one file of ever
   const result = await exportHistory(
     "csv",
     await recoveryKey(),
-    { firstDay: DAY - 40, lastDay: DAY + 5 },
+    { firstDay: DAY - 40, lastDay: DAY + 5, trash: [] },
     { read, wait: async () => {} },
     (step) => progress.push(step),
     new AbortController().signal,
@@ -67,6 +68,28 @@ test("the whole history is read a step at a time and written as one file of ever
   assert.equal(exportName("geojson", NOW), "colota_export_2026-12-06_1430.geojson")
 })
 
+test("trashed dates stay out of the export, since the trash hides them everywhere until it is restored", async () => {
+  const exported = async (trash: { from: string; to: string; trashedAt: string }[]) =>
+    exportHistory(
+      "csv",
+      await recoveryKey(),
+      { firstDay: DAY, lastDay: DAY, trash },
+      { read: async (from, to) => stored(from, to), wait: async () => {} },
+      () => {},
+      new AbortController().signal,
+      NOW
+    )
+
+  // A UTC day's points lie on the local dates from the one before to the one after.
+  const trashedAt = NOW.toISOString()
+  const hidden = await exported([{ from: dateOf(DAY - 1), to: dateOf(DAY + 1), trashedAt }])
+  const elsewhere = await exported([{ from: dateOf(DAY + 2), to: dateOf(DAY + 2), trashedAt }])
+
+  assert.equal(hidden.points, 0)
+  assert.equal((await hidden.file.text()).trim().split("\n").length, 1, "the header alone")
+  assert.ok(elsewhere.points > 0)
+})
+
 test("a rate limit waits as long as the server asks and reads the same step again, so no days go missing", async () => {
   const waited: number[] = []
   const progress: ExportProgress[] = []
@@ -79,7 +102,7 @@ test("a rate limit waits as long as the server asks and reads the same step agai
   const result = await exportHistory(
     "geojson",
     await recoveryKey(),
-    { firstDay: DAY, lastDay: DAY },
+    { firstDay: DAY, lastDay: DAY, trash: [] },
     { read, wait: async (seconds) => void waited.push(seconds) },
     (step) => progress.push(step),
     new AbortController().signal,
@@ -101,7 +124,7 @@ test("any other failure ends the export instead of writing a file with days left
     exportHistory(
       "csv",
       await recoveryKey(),
-      { firstDay: DAY, lastDay: DAY },
+      { firstDay: DAY, lastDay: DAY, trash: [] },
       { read, wait: async () => {} },
       () => {},
       new AbortController().signal
@@ -123,7 +146,7 @@ test("leaving the page stops the export before the next step is read", async () 
     exportHistory(
       "csv",
       await recoveryKey(),
-      { firstDay: DAY - 40, lastDay: DAY },
+      { firstDay: DAY - 40, lastDay: DAY, trash: [] },
       { read, wait: async () => {} },
       () => {},
       controller.signal
