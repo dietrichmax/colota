@@ -17,19 +17,13 @@ import { PasswordForm } from "./PasswordForm.tsx"
 
 type Step = { kind: "password" } | { kind: "code"; link: string; waiting: Waiting } | { kind: "paired"; name: string }
 
-type Props = { email: string; onPaired: () => void; onClose: () => void }
+type Props = { email: string; onClose: () => void }
 
 /** Asks the password, shows the code and waits for the phone. The caller shows it only where a phone can connect. */
-export function AddPhone({ email, onPaired, onClose }: Props) {
+export function AddPhone({ email, onClose }: Props) {
   const [step, setStep] = useState<Step>({ kind: "password" })
 
-  const paired = useCallback(
-    (phone: Device) => {
-      setStep({ kind: "paired", name: phone.name })
-      onPaired()
-    },
-    [onPaired]
-  )
+  const paired = useCallback((phone: Device) => setStep({ kind: "paired", name: phone.name }), [])
 
   async function create(password: string): Promise<string | null> {
     // Listed before the code exists, so no phone can pair in between and count as known.
@@ -46,7 +40,7 @@ export function AddPhone({ email, onPaired, onClose }: Props) {
     case "password":
       return (
         <Card tight>
-          <h2>Add a phone</h2>
+          <h2>Pairing code</h2>
           <p className="card-text">Enter your password to show a code the phone can pair with.</p>
           <PasswordForm email={email} submit="Show code" busy="Creating…" onSubmit={create} onCancel={onClose} />
         </Card>
@@ -73,7 +67,7 @@ export function AddPhone({ email, onPaired, onClose }: Props) {
     case "paired":
       return (
         <Card tight>
-          <h2>Add a phone</h2>
+          <h2>Paired</h2>
           <p role="status">{step.name} is paired.</p>
           <div className="actions">
             <Button onClick={onClose}>Done</Button>

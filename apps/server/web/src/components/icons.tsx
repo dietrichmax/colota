@@ -83,14 +83,6 @@ export const HistoryIcon = () => (
   </svg>
 )
 
-export const UsersIcon = () => (
-  <svg {...stroke} width={20} height={20} strokeWidth={2}>
-    <circle cx="9" cy="8" r="3.5" />
-    <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
-    <path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14a6.5 6.5 0 0 1 3 6" />
-  </svg>
-)
-
 export const SignOutIcon = () => (
   <svg {...stroke} width={20} height={20} strokeWidth={2}>
     <path d="M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4" />
