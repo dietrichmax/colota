@@ -92,25 +92,34 @@ for (const [format, file] of [
   })
 }
 
-test("a note reaches every format, escaped as each one needs, and an unknown value is left out or written as 0", () => {
-  const trips = [
-    {
-      index: 1,
-      color: "#3B82F6",
-      rows: [
-        row({ latitude: 52.52, longitude: 13.405, timestamp: 1700000000, note: 'deer, "big" <antlers>' }),
-        row({ latitude: 48.8566, longitude: 2.3522, timestamp: 1700003600 })
-      ]
-    }
-  ]
-  assert.match(convertTrips("csv", trips), /"deer, ""big"" <antlers>"/)
-  const geoJson = convertTrips("geojson", trips)
-  assert.equal(JSON.parse(geoJson).features[0].properties.note, 'deer, "big" <antlers>')
-  assert.equal(JSON.parse(geoJson).features[1].properties.speed, undefined)
-  assert.match(convertTrips("gpx", trips), /<note>deer, &quot;big&quot; &lt;antlers&gt;<\/note>/)
-  assert.match(convertTrips("gpx", trips), /<speed>0<\/speed>/)
-  assert.match(convertTrips("kml", trips), /&lt;antlers&gt;/)
-})
+// The app's noteFixture: a note each format escapes differently and a point with nothing but its position.
+const NOTE_TRIPS: TripExport[] = [
+  {
+    index: 1,
+    color: "#3B82F6",
+    rows: [
+      row({
+        latitude: 52.520008,
+        longitude: 13.404954,
+        timestamp: 1700000000,
+        accuracy: 4.5,
+        altitude: 34.1,
+        speed: 0.8,
+        bearing: 90,
+        battery: 64,
+        batteryStatus: 1,
+        note: 'Café 🦌, "big" <antlers> & more'
+      }),
+      row({ latitude: 52.5205, longitude: 13.4061, timestamp: 1700000120 })
+    ]
+  }
+]
+
+for (const format of ["csv", "geojson", "gpx", "kml"] as ExportFormat[]) {
+  test(`a ${format} export with a note and unknown values is the app's too, so neither drifts where the fixture is thin`, () => {
+    assert.equal(norm(convertTrips(format, NOTE_TRIPS)), norm(golden(`trip-note.${format}`)))
+  })
+}
 
 test("no trips still give a file each tool opens", () => {
   assert.equal(convertTrips("csv", []).trim().split("\n").length, 1)

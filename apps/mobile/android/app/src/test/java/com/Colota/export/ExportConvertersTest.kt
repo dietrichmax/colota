@@ -562,26 +562,19 @@ class ExportConvertersTest {
         assertEquals(norm(golden("trip.kml")), norm(TripConverters.convertTrips("kml", tripFixture)))
     }
 
+    /** A note each format escapes differently and a point with nothing but its position, as a phone without fixes for them records. */
+    private val noteFixture = listOf(
+        TripExport(1, "#3B82F6", listOf(
+            mapOf("latitude" to 52.520008, "longitude" to 13.404954, "timestamp" to 1700000000L, "accuracy" to 4.5, "altitude" to 34.1, "speed" to 0.8, "bearing" to 90.0, "battery" to 64L, "battery_status" to 1L, "note" to "Café 🦌, \"big\" <antlers> & more"),
+            mapOf("latitude" to 52.5205, "longitude" to 13.4061, "timestamp" to 1700000120L)
+        ))
+    )
+
     @Test
-    fun `convertTrips writes the note in every format and escapes per format`() {
-        // Trip serializers are separate from the flat writers and the golden fixture is note-free,
-        // so cover note placement and per-format escaping here.
-        val trips = listOf(TripExport(1, "#3B82F6", listOf(
-            mapOf("latitude" to 52.52, "longitude" to 13.405, "timestamp" to 1700000000L, "note" to "deer, \"big\" <antlers>"),
-            mapOf("latitude" to 48.8566, "longitude" to 2.3522, "timestamp" to 1700003600L)
-        )))
-        val csv = TripConverters.convertTrips("csv", trips)
-        assertTrue(csv.contains("\"deer, \"\"big\"\" <antlers>\""))
-        val gj = TripConverters.convertTrips("geojson", trips)
-        assertTrue(gj.contains("\\\"big\\\""))
-        assertEquals(1, Regex("\"note\":").findAll(gj).count())
-        val gpx = TripConverters.convertTrips("gpx", trips)
-        assertTrue(gpx.contains("<note>deer, &quot;big&quot; &lt;antlers&gt;</note>"))
-        assertTrue(gpx.contains("<note></note>"))
-        assertEquals(2, Regex("<note>").findAll(gpx).count())
-        val kml = TripConverters.convertTrips("kml", trips)
-        assertTrue(kml.contains("&lt;antlers&gt;"))
-        assertEquals(2, Regex("<Data name=\"note\">").findAll(kml).count())
+    fun `convertTrips with a note and unknown values matches the golden files the browser also reads`() {
+        for (format in listOf("csv", "geojson", "gpx", "kml")) {
+            assertEquals(format, norm(golden("trip-note.$format")), norm(TripConverters.convertTrips(format, noteFixture)))
+        }
     }
 
     // --- Trip-export edge cases (no trips / empty trip) ---

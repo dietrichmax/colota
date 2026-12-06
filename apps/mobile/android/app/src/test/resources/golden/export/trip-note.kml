@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Colota Trip Export</name>
+    <description>Exported trips from Colota</description>
+    <Style id="tripStyle1">
+      <LineStyle>
+        <color>ffF6823B</color>
+        <width>4</width>
+      </LineStyle>
+    </Style>
+    <Folder>
+      <name>Trip 1</name>
+      <Placemark>
+        <name>Trip 1 Path</name>
+        <styleUrl>#tripStyle1</styleUrl>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+            13.404954,52.520008,34.1
+            13.4061,52.5205,0
+          </coordinates>
+        </LineString>
+      </Placemark>
+      <Placemark>
+        <TimeStamp><when>2023-11-14T22:13:20.000Z</when></TimeStamp>
+        <description>Trip 1 - Accuracy: 4.5m, Speed: 0.8m/s</description>
+        <ExtendedData>
+          <Data name="accuracy"><value>4.5</value></Data>
+          <Data name="altitude"><value>34.1</value></Data>
+          <Data name="speed"><value>0.8</value></Data>
+          <Data name="bearing"><value>90</value></Data>
+          <Data name="battery"><value>64</value></Data>
+          <Data name="battery_status"><value>Unplugged/Discharging</value></Data>
+          <Data name="note"><value>Café 🦌, &quot;big&quot; &lt;antlers&gt; &amp; more</value></Data>
+        </ExtendedData>
+        <Point>
+          <coordinates>13.404954,52.520008,34.1</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <TimeStamp><when>2023-11-14T22:15:20.000Z</when></TimeStamp>
+        <description>Trip 1 - Accuracy: 0m, Speed: 0m/s</description>
+        <ExtendedData>
+          <Data name="accuracy"><value>0</value></Data>
+          <Data name="altitude"><value>0</value></Data>
+          <Data name="speed"><value>0</value></Data>
+          <Data name="bearing"><value>0</value></Data>
+          <Data name="battery"><value>0</value></Data>
+          <Data name="battery_status"><value></value></Data>
+          <Data name="note"><value></value></Data>
+        </ExtendedData>
+        <Point>
+          <coordinates>13.4061,52.5205,0</coordinates>
+        </Point>
+      </Placemark>
+    </Folder>
+  </Document>
+</kml>
