@@ -22,7 +22,7 @@ const pointsText = (points: number) => (points === 1 ? "1 point" : `${points.toL
 
 function statusOf(entry: TrashEntry, now: number) {
   const due = Date.parse(entry.purgeAt) <= now
-  return `${pointsText(entry.points)} · ${due ? "Your phone deletes them next time it syncs" : `Deleted for good on ${dayOf(entry.purgeAt)}`}`
+  return `${pointsText(entry.points)} · ${due ? "Waiting for your phone to delete them" : `Deleted for good on ${dayOf(entry.purgeAt)}`}`
 }
 
 export function TrashTab({ email }: { email: string }) {
@@ -77,8 +77,8 @@ export function TrashTab({ email }: { email: string }) {
         {emptying && (
           <div className="row trash-empty">
             <p className="card-text">
-              Emptying can't be undone: your phone deletes these points the next time it syncs. Enter your password to
-              empty the trash.
+              Emptying can't be undone: your phone then deletes these points for good. Enter your password to empty the
+              trash.
             </p>
             <PasswordForm
               email={email}
