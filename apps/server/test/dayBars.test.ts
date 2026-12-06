@@ -41,15 +41,18 @@ test("a week has a bar for every day, oldest first, and a day without points can
   )
 })
 
-test("places count across the range, so the same spot has the same number on every day, unlike the day view", () => {
+test("places count across the range from its oldest day, so a number on the map is the place beside the bars", () => {
   // Wednesday goes the other way, so the day view would number the office 1 there and home 2.
-  const days = rangeDaysOf([...commute("2026-11-30", 6), ...commute("2026-12-02", 6, OFFICE, HOME)]).days
+  const found = rangeDaysOf([...commute("2026-11-30", 6), ...commute("2026-12-02", 6, OFFICE, HOME)])
 
-  const [monday, , wednesday] = dayBarsOf(WEEK, days)
+  const [monday, , wednesday] = dayBarsOf(WEEK, found.days)
 
   const places = (bar: typeof monday) => bar.segments.flatMap((s) => (s.kind === "stay" ? [s.place] : []))
   assert.deepEqual(places(monday), [1, 2])
   assert.deepEqual(places(wednesday), [2, 1])
+  // The map lists the newest day first.
+  const onMap = found.entries.flatMap((entry) => (entry.kind === "stay" ? [entry.place] : []))
+  assert.deepEqual(onMap, [2, 1, 1, 2])
 })
 
 test("a segment sits at the local time of day in the point's own zone, so the bar reads as the phone's clock did", () => {

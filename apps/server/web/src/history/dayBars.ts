@@ -3,11 +3,10 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { haversine } from "../../../../../packages/shared/src/trips.ts"
 import { zoneOf } from "./points.ts"
 import { addDays, type DateRange } from "./range.ts"
 import type { RangeDay } from "./rangeDays.ts"
-import { SAME_PLACE_METERS, type TrackPoint } from "./timeline.ts"
+import type { TrackPoint } from "./timeline.ts"
 
 /** A stay or a trip as a share of its local day, from 0 at midnight to 1 at the next. */
 export type Segment =
@@ -37,19 +36,9 @@ export function shareOfDay(at: number, zone: string): number {
 
 const shareAt = (point: TrackPoint) => shareOfDay(point.timestamp, zoneOf(point.point))
 
-/**
- * One bar per date of the range, oldest first. Places count across the whole range, so a number means the same spot
- * on every day: a stay within 100 m of a place's first stay takes its number, as the day view counts them.
- */
+/** One bar per date of the range, oldest first, with the range's place numbers from `rangeDaysOf`. */
 export function dayBarsOf(range: DateRange, days: RangeDay[]): DayBar[] {
   const byDate = new Map(days.map((day) => [day.date, day]))
-  const places: { latitude: number; longitude: number }[] = []
-  const placeOf = (at: { latitude: number; longitude: number }) => {
-    const known = places.findIndex(
-      (place) => haversine(place.latitude, place.longitude, at.latitude, at.longitude) <= SAME_PLACE_METERS
-    )
-    return (known < 0 ? places.push(at) - 1 : known) + 1
-  }
   const bars: DayBar[] = []
   for (let date = range.from; date <= range.to; date = addDays(date, 1)) {
     const day = byDate.get(date)
@@ -57,7 +46,7 @@ export function dayBarsOf(range: DateRange, days: RangeDay[]): DayBar[] {
     let longest: DayBar["longest"] = null
     for (const entry of day?.timeline.entries ?? []) {
       if (entry.kind === "stay") {
-        const place = placeOf(entry)
+        const place = entry.place
         const from = shareOfDay(entry.start, entry.startZone)
         segments.push({ kind: "stay", from, to: Math.max(from, shareOfDay(entry.end, entry.endZone)), place })
         const seconds = entry.end - entry.start
