@@ -151,7 +151,7 @@ function readKeyCopy(bytes: Buffer, recording: Recording): KeyCopy | Result {
 }
 
 /** Blocks and key copies of the user, against the limit the admin may set. */
-async function storedBytes(client: PoolClient, user: string): Promise<number> {
+export async function storedBytes(client: PoolClient, user: string): Promise<number> {
   const { rows } = await client.query<{ size: string }>(
     `select (select coalesce(sum(octet_length(block)), 0) from blocks where user_id = $1)
        + (select coalesce(sum(octet_length(copy)), 0) from key_copies where user_id = $1) as size`,

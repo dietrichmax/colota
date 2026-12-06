@@ -11,6 +11,7 @@ import { Row, Rows } from "../components/Rows.tsx"
 import { panelId, tabId, Tabs } from "../components/Tabs.tsx"
 import { BackupsTab } from "./BackupsTab.tsx"
 import { DevicesTab } from "./DevicesTab.tsx"
+import { StorageTab } from "./StorageTab.tsx"
 import { UsersTab } from "./UsersTab.tsx"
 import "./SettingsPage.css"
 
@@ -96,11 +97,8 @@ export function SettingsPage({ me, tab, accountMenu, recoveryKey, onTab, onAddPh
         {shown.id === "devices" && <DevicesTab email={me.email} onAddPhone={onAddPhone} onLockHere={onLockHere} />}
         {shown.id === "users" && <UsersTab email={me.email} />}
         {shown.id === "backups" && <BackupsTab version={me.version} recoveryKey={recoveryKey} onUnlock={onUnlock} />}
-        {(shown.id === "storage" ||
-          shown.id === "map" ||
-          shown.id === "photos" ||
-          shown.id === "transfer" ||
-          shown.id === "trash") && <Later />}
+        {shown.id === "storage" && <StorageTab />}
+        {(shown.id === "map" || shown.id === "photos" || shown.id === "transfer" || shown.id === "trash") && <Later />}
       </div>
     </div>
   )
