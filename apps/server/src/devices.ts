@@ -42,8 +42,15 @@ export async function cancelPairing(pool: Pool, user: User): Promise<void> {
   )
 }
 
-/** Trades a pairing code for a device token. Undefined if the code is wrong, used or has expired. */
-export function pair(pool: Pool, code: string, name: string): Promise<{ id: string; token: string } | undefined> {
+/**
+ * Trades a pairing code for a device token, with the email of the account it joins. Undefined if the code is wrong,
+ * used or has expired.
+ */
+export function pair(
+  pool: Pool,
+  code: string,
+  name: string
+): Promise<{ id: string; token: string; email: string } | undefined> {
   const hash = hashToken(code)
   return inScope(pool, "pairing_hash", hash, async (client) => {
     const { rows } = await client.query<{ household_id: string; user_id: string }>(
@@ -64,7 +71,8 @@ export function pair(pool: Pool, code: string, name: string): Promise<{ id: stri
        values ($1, decode($2, 'hex'), $3, $4, $5)`,
       [id, hashToken(token), household_id, user_id, name]
     )
-    return { id, token }
+    const user = await client.query<{ email: string }>("select email from users where id = $1", [user_id])
+    return { id, token, email: user.rows[0].email }
   })
 }
 

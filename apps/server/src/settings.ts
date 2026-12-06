@@ -4,6 +4,7 @@
  */
 
 import { isIP } from "node:net"
+import { readMailSettings, type SmtpVariables } from "./mailSettings.ts"
 
 export const SETUP_TOKEN_MAX = 256
 
@@ -33,10 +34,11 @@ export type Settings = {
   COLOTA_USER_STORAGE_MB?: string
   /** The address the browser opens, which links the server prints start with. */
   COLOTA_URL?: string
-}
+} & SmtpVariables
 
 /** What `buildApp` reads from the settings, checked so that nothing is misread. */
-export function readSettings({ TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_USER_STORAGE_MB, COLOTA_URL }: Settings) {
+export function readSettings(settings: Settings) {
+  const { TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_USER_STORAGE_MB, COLOTA_URL } = settings
   if (TRUST_PROXY) checkProxies(TRUST_PROXY)
   if (COLOTA_USER_STORAGE_MB && !/^[1-9][0-9]{0,6}$/.test(COLOTA_USER_STORAGE_MB)) {
     throw new Error("COLOTA_USER_STORAGE_MB needs a whole number of megabytes")
@@ -51,5 +53,6 @@ export function readSettings({ TRUST_PROXY, COLOTA_SETUP_TOKEN, COLOTA_USER_STOR
       "COLOTA_URL needs an https:// address without a path, such as https://colota.example.com, or http:// to this machine"
     )
   }
-  return { trustProxy: TRUST_PROXY || false, setupToken: COLOTA_SETUP_TOKEN, userLimit, url }
+  const mail = readMailSettings(settings)
+  return { trustProxy: TRUST_PROXY || false, setupToken: COLOTA_SETUP_TOKEN, userLimit, url, mail }
 }

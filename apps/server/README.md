@@ -126,6 +126,11 @@ Only Caddy is reachable from outside. Don't add `ports` to `colota` or `db`: Doc
 | `COLOTA_SETUP_TOKEN` | none | Asked for at the first setup. Without it, whoever opens the server first creates the admin account |
 | `COLOTA_USER_STORAGE_MB` | no limit | Most a user may store |
 | `COLOTA_URL` | none | The server's `https://` address. The reset command prints whole links with it |
+| `COLOTA_SMTP_HOST` | none | Mail server for the email each account gets when a phone is paired with it. Without it no mail is sent |
+| `COLOTA_SMTP_PORT` | by security | `587` for `starttls`, `465` for `tls`, `25` for `off` |
+| `COLOTA_SMTP_SECURITY` | `starttls` | `starttls`, `tls` or `off` |
+| `COLOTA_SMTP_USERNAME`, `COLOTA_SMTP_PASSWORD` | none | Login at the mail server, both or neither |
+| `COLOTA_SMTP_FROM` | none | Required with a host, such as `Colota <colota@example.com>` |
 
 ## Forgotten Password
 

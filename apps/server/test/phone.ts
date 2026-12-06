@@ -6,6 +6,7 @@ import type { Pool } from "pg"
 import { buildApp } from "../src/app.ts"
 import { migrate } from "../src/db/database.ts"
 import { frame, readerId } from "../src/keys.ts"
+import type { SendMail } from "../src/mail.ts"
 import { createDatabase } from "./database.ts"
 import { loginKey } from "./loginKey.ts"
 
@@ -143,11 +144,16 @@ export const KEY = randomBytes(16).toString("base64")
 export const hashOf = (bytes: Buffer) => createHash("sha256").update(bytes).digest()
 
 /** Anna sets up the server, pairs her phone and registers its keys. */
-export async function start(t: TestContext, options?: Parameters<typeof buildApp>[1], phone = newPhone()) {
+export async function start(
+  t: TestContext,
+  options?: Parameters<typeof buildApp>[1],
+  phone = newPhone(),
+  sendMail?: SendMail
+) {
   const db = await createDatabase()
   t.after(db.drop)
   await migrate(db.pool)
-  const app = buildApp(db.pool, options)
+  const app = buildApp(db.pool, options, undefined, sendMail)
   t.after(() => app.close())
 
   const setup = await app.inject({ method: "POST", url: "/api/setup", payload: anna })

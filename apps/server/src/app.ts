@@ -6,6 +6,7 @@
 import Fastify from "fastify"
 import type { Pool } from "pg"
 import { checkRequests } from "./http/requestChecks.ts"
+import { type SendMail, smtpSender } from "./mail.ts"
 import { accountRoutes } from "./routes/accounts.ts"
 import { checkRoutes } from "./routes/checks.ts"
 import { deviceRoutes } from "./routes/devices.ts"
@@ -21,8 +22,10 @@ import { webRoutes } from "./routes/web.ts"
 import { readSettings, type Settings } from "./settings.ts"
 import type { WebFiles } from "./web/files.ts"
 
-export function buildApp(pool: Pool, settings: Settings = {}, web?: WebFiles) {
-  const { trustProxy, setupToken, userLimit } = readSettings(settings)
+/** `send` replaces the SMTP settings' sender, for tests. */
+export function buildApp(pool: Pool, settings: Settings = {}, web?: WebFiles, send?: SendMail) {
+  const { trustProxy, setupToken, userLimit, url, mail } = readSettings(settings)
+  const sendMail = send ?? (mail && smtpSender(mail))
 
   // Fastify's request log would write URLs and client addresses.
   const app = Fastify({ logger: false, trustProxy })
@@ -33,7 +36,7 @@ export function buildApp(pool: Pool, settings: Settings = {}, web?: WebFiles) {
   inviteRoutes(app, pool)
   userRoutes(app, pool)
   passwordResetRoutes(app, pool)
-  deviceRoutes(app, pool)
+  deviceRoutes(app, pool, sendMail, url)
   phoneRoutes(app, pool, userLimit)
   historyRoutes(app, pool)
   storageRoutes(app, pool, userLimit)
