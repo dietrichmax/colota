@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Colota" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata>
+    <name>Colota Trip Export</name>
+    <time>2026-12-06T11:25:04.000Z</time>
+  </metadata>
+  <trk>
+    <name>Trip 1</name>
+    <trkseg>
+      <trkpt lat="52.520008" lon="13.404954">
+        <ele>34.1</ele>
+        <time>2023-11-14T22:13:20.000Z</time>
+        <extensions>
+          <accuracy>4.5</accuracy>
+          <speed>0.8</speed>
+          <bearing>90</bearing>
+          <battery>64</battery>
+          <battery_status>Unplugged/Discharging</battery_status>
+          <note>Café 🦌, &quot;big&quot; &lt;antlers&gt; &amp; more</note>
+        </extensions>
+      </trkpt>
+      <trkpt lat="52.520500" lon="13.406100">
+        <ele>0</ele>
+        <time>2023-11-14T22:15:20.000Z</time>
+        <extensions>
+          <accuracy>0</accuracy>
+          <speed>0</speed>
+          <bearing>0</bearing>
+          <battery>0</battery>
+          <battery_status></battery_status>
+          <note></note>
+        </extensions>
+      </trkpt>
+    </trkseg>
+  </trk>
+</gpx>

@@ -1,0 +1,25 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.404954, 52.520008]
+      },
+      "properties": {
+        "trip": 1, "time": "2023-11-14T22:13:20.000Z", "accuracy": 4.5, "altitude": 34.1, "speed": 0.8, "bearing": 90, "battery": 64, "battery_status": "Unplugged/Discharging", "note": "Café 🦌, \"big\" <antlers> & more"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.4061, 52.5205]
+      },
+      "properties": {
+        "trip": 1, "time": "2023-11-14T22:15:20.000Z"
+      }
+    }
+  ]
+}
