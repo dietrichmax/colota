@@ -28,9 +28,8 @@ class NextBlock(val kind: String, val points: List<BlockPoint>, val replaces: Li
 
 /**
  * Decides and seals the blocks of one UTC day and series. New points go into a `sync` block, [SINGLES_PER_COMBINE]
- * stored single blocks become one, and once the day is over or a point changed a `day` block under a new key replaces
- * them all. A block is sealed once and its bytes are sent until the server holds them, so nothing is planned while one
- * is unsent.
+ * stored single blocks become one, and once the day is over or a point changed a `day` block replaces them all. A
+ * block is sealed once and its bytes are sent until the server holds them, so nothing is planned while one is unsent.
  */
 object DayBlocks {
 

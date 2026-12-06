@@ -164,7 +164,7 @@ class ColotaSyncTest {
     }
 
     @Test
-    fun `an over day gets one day block under a new key that replaces its sync blocks`() {
+    fun `an over day gets one day block under the month's key that replaces its sync blocks`() {
         save(100)
         sync.seal(noon)
         storeAll()
@@ -179,7 +179,7 @@ class ColotaSyncTest {
         val (header, _) = ColotaObjects.openBlock(block, b64(card.sign)) { dayKey(it) }!!
         assertEquals(DAY, header.kind)
         assertEquals(2, header.replaces.size)
-        assertNotEquals(syncKey, header.key)
+        assertEquals(syncKey, header.key)
         assertEquals(listOf(1, 2), open(block).map { it.upload })
     }
 
@@ -376,7 +376,7 @@ class ColotaSyncTest {
     }
 
     @Test
-    fun `stored items leave the outbox, and a stored day block replaces the sync blocks here as on the server`() =
+    fun `stored items leave the outbox, a stored day block replaces the sync blocks here and the day keeps its key`() =
         bounded {
             save(100)
             assertEquals(Answer.Ok(Unit), sync.sync(server.api) { noon })
@@ -386,7 +386,7 @@ class ColotaSyncTest {
             assertEquals(Answer.Ok(Unit), sync.sync(server.api) { (day + 1) * 86_400L + 3_600 })
             assertEquals(listOf(DAY), server.blocks.map { headerOf(it).kind }.drop(1))
             assertEquals(1, count("SELECT COUNT(*) FROM colota_blocks"))
-            assertEquals(1, count("SELECT COUNT(*) FROM colota_days WHERE key_id IS NULL AND sealed_key IS NULL"))
+            assertEquals(1, count("SELECT COUNT(*) FROM colota_days WHERE sealed_key IS NOT NULL"))
         }
 
     @Test
@@ -630,12 +630,48 @@ class ColotaSyncTest {
         }
 
     @Test
-    fun `a block that waits for its key copies doesn't keep the pass going`() = bounded {
+    fun `a block the server keeps missing copies for gets them once more a pass, then holds its day`() = bounded {
         save(100)
         server.result = { block, _ -> if (block) "missing_key_copy" else "stored" }
         assertEquals(Answer.Ok(Unit), sync.sync(server.api) { noon })
-        assertEquals(2, server.batches.size)
+        assertEquals(listOf(2 to 1, 2 to 1), server.batches.map { it.first.size to it.second.size })
         assertEquals(1, pendingBlocks().size)
+        assertEquals(listOf("missing_key_copy"), refusals())
+    }
+
+    @Test
+    fun `a block whose key the server lost to a delete gets new copies of that key and is stored`() = bounded {
+        save(100)
+        sync.sync(server.api) { noon }
+        val key = headerOf(server.blocks.single()).key
+        var copiesAgain = false
+        server.result = { block, _ ->
+            if (!block) copiesAgain = true
+            if (block && !copiesAgain) "missing_key_copy" else "stored"
+        }
+        save(200)
+
+        assertEquals(Answer.Ok(Unit), sync.sync(server.api) { noon })
+
+        val resent = server.batches.last().first.map(::copyHeaderOf)
+        assertEquals(listOf(key to day, key to day), resent.map { it.key to it.day })
+        assertEquals(key, headerOf(server.blocks.last()).key)
+        assertEquals(0, pendingBlocks().size)
+        assertEquals(emptyList<String>(), refusals())
+    }
+
+    @Test
+    fun `the days of one UTC month share one key and its two copies, and the next month draws its own`() {
+        for (offset in listOf(-2 * 86_400L, -86_400L, 100L, 86_400L)) save(100 + offset)
+
+        assertEquals(4, sync.seal(noon))
+
+        val keys = pendingBlocks().map(::headerOf).associate { it.day to it.key }
+        assertEquals(1, keys.filterKeys { it < day + 1 }.values.distinct().size)
+        assertNotEquals(keys[day], keys[day + 1])
+        assertEquals(4, keyCopies().size)
+        val copyDays = rows("SELECT DISTINCT day FROM colota_key_copies ORDER BY day").map { it.toInt() }
+        assertEquals(listOf(day, day + 1), copyDays)
     }
 
     @Test

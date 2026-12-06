@@ -285,6 +285,21 @@ class ColotaRestoreTest {
         }
 
     @Test
+    fun `a month key read on two days waits as one copy naming the day its other copies name`() = runBlocking {
+        val old = testAccount.Phone(1, 10)
+        val key = ColotaObjects.newDayKey()
+        serve(
+            listOf(old),
+            StoredDay(day - 1, listOf(old.sealed(day - 1, 0, key)), listOf(old.copy(key, day - 1)), null),
+            StoredDay(day, listOf(old.sealed(day, 0, key)), emptyList(), null)
+        )
+
+        assertEquals(Answer.Ok(Unit), restore.restore(entropy))
+
+        assertEquals(listOf(key.id to day - 1), copies().map { it.keyId to it.day })
+    }
+
+    @Test
     fun `copies stay waiting when the switch's answer got lost, so finishing it later still sends them`() =
         runBlocking {
             val old = testAccount.Phone(1, 10)

@@ -27,7 +27,13 @@ class HistoryCheckTest {
 
     /** The points the check handed over, one list per block. */
     private fun day(blocks: List<StoredBlock>, copies: List<ByteArray>, adoption: ByteArray? = null) =
-        buildList { check.day(StoredDay(day, blocks, copies, adoption), 2, cards) { add(it) } }
+        buildList { read(StoredDay(day, blocks, copies, adoption)) { add(it) } }
+
+    /** One page of [stored] alone: its copies first, then its blocks. */
+    private fun read(stored: StoredDay, take: (List<BlockPoint>) -> Unit = {}): Map<String, ReadKey> {
+        check.copies(listOf(stored), cards)
+        return check.day(stored, 2, cards, take)
+    }
 
     private fun otherKey() = Base64.getEncoder().encodeToString(
         Ed25519PrivateKeyParameters(Random(5).nextBytes(32), 0).generatePublicKey().encoded
@@ -87,9 +93,32 @@ class HistoryCheckTest {
         val unused = ColotaObjects.newDayKey()
         val stored = StoredDay(day, listOf(current.sealed(day, 0, key)), listOf(current.copy(key, day), current.copy(unused, day)), null)
 
-        val keys = check.day(stored, 2, cards) {}
+        val keys = read(stored)
 
-        assertEquals(mapOf(key.id to key.bytes.toList()), keys.mapValues { it.value.toList() })
+        val read = keys.mapValues { it.value.day to it.value.bytes.toList() }
+        assertEquals(mapOf(key.id to (day to key.bytes.toList())), read)
+    }
+
+    @Test
+    fun `a month key's copy sent with a later day of the page opens the earlier day's block`() {
+        val key = ColotaObjects.newDayKey()
+        val earlierDay = StoredDay(day - 1, listOf(current.sealed(day - 1, 3600, key)), emptyList(), null)
+        val copyDay = StoredDay(day, listOf(current.sealed(day, 0, key)), listOf(current.copy(key, day)), null)
+        check.copies(listOf(earlierDay, copyDay), cards)
+
+        val points = buildList { check.day(earlierDay, 2, cards) { add(it) } }
+
+        assertEquals(listOf(listOf(account.point(3600))), points)
+    }
+
+    @Test
+    fun `a key read on an earlier page opens a later page's block, which the server sends without its copy`() {
+        val key = ColotaObjects.newDayKey()
+        read(StoredDay(day - 20, listOf(current.sealed(day - 20, 0, key)), listOf(current.copy(key, day - 20)), null))
+
+        val keys = read(StoredDay(day, listOf(current.sealed(day, 0, key)), emptyList(), null))
+
+        assertEquals(day - 20, keys.getValue(key.id).day)
     }
 
     @Test
@@ -137,7 +166,7 @@ class HistoryCheckTest {
     }
 
     @Test
-    fun `a key copy for another day, device, account or generation is refused, or a day key could be moved`() {
+    fun `a key copy for another month, device, account or generation is refused, or a day key could be moved`() {
         val key = ColotaObjects.newDayKey()
         val block = current.sealed(day, 0, key)
         val copies = listOf(
@@ -147,7 +176,7 @@ class HistoryCheckTest {
             current.copy(key, day, generation = 1)
         )
         for (copy in copies) {
-            refuses("A key copy is for another day") { day(listOf(block), listOf(copy)) }
+            refuses("A key copy is for another month") { day(listOf(block), listOf(copy)) }
         }
     }
 

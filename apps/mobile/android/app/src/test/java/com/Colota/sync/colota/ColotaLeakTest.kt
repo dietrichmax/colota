@@ -110,7 +110,7 @@ class ColotaLeakTest {
         // Noon UTC lies on the same date in the phone zone of any test run.
         old.record(-43_200)
         old.record(3_600, note)
-        // The next day the day's points go up again as one day block under a new day key.
+        // The next day the day's points go up again as one day block under the month's key.
         old.send(at(86_400 + 3_600))
         val trashed = LocalDate.ofEpochDay(day - 1L)
         server.trash = listOf(TrashEntry(TRASH_ID, trashed, trashed, at(86_400 + 3_600), due = true))
@@ -149,9 +149,12 @@ class ColotaLeakTest {
                 signers.firstNotNullOfOrNull { ColotaObjects.openKeyCopy(copy, it, seed) }?.let { reader to it }
             } ?: throw AssertionError("A sent key copy doesn't open")
         }
+        val oldDayKey = sent(requests, "blocks")
+            .map { BlockHeader.fromJson(Signed.unframe(Signed.unframe(it, 2)!![0], 3)!![0])!! }
+            .first { it.day == day && it.generation == 1 }.key
         assertEquals(
-            "Each reader got the old phone's day keys, the new phone through its takeover",
-            readers.keys, opened.filter { (_, it) -> it.first.day == day }.map { it.first }.toSet()
+            "Each reader got the old phone's day key, the new phone through its takeover",
+            readers.keys, opened.filter { (_, it) -> it.first.key == oldDayKey }.map { it.first }.toSet()
         )
         val dayKeys = opened.associate { (_, it) -> it.first.key to it.second }
         val blocks = sent(requests, "blocks")

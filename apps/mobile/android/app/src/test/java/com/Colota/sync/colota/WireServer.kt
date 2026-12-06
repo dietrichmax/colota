@@ -78,7 +78,11 @@ internal class WireServer : AutoCloseable {
         val query = target.substringAfter('?').split('&').associate { it.substringBefore('=') to it.substringAfter('=') }
         val key = if (device in granted) "recovery" else "kem"
         val reader = ColotaObjects.readerId(b64(card(cards.last()).getString(key)))
-        val days = (query.getValue("from").toInt()..query.getValue("to").toInt()).map { day ->
+        val range = query.getValue("from").toInt()..query.getValue("to").toInt()
+        // A copy goes with its own day in the range, else with the range's first day that uses its key.
+        fun copyDay(copy: KeyCopyHeader) = if (copy.day in range) copy.day
+        else blocks.values.filter { it.first.key == copy.key && it.first.day in range }.minOfOrNull { it.first.day }
+        val days = range.map { day ->
             JSONObject().put("day", day)
                 .put("inventory", JSONArray(blocks.filterValues { it.first.day == day }.map { (hash, block) ->
                     val (header, bytes) = block
@@ -87,7 +91,8 @@ internal class WireServer : AutoCloseable {
                         .put("block", base64(bytes))
                 }))
                 .put("keyCopies", JSONArray(copies.filter {
-                    KeyCopyHeader.fromJson(firstPart(it))!!.let { copy -> copy.day == day && copy.reader == reader }
+                    KeyCopyHeader.fromJson(firstPart(it))!!
+                        .let { copy -> copyDay(copy) == day && copy.reader == reader }
                 }.map(::base64)))
                 .put("adoption", JSONObject.NULL)
         }
@@ -109,12 +114,19 @@ internal class WireServer : AutoCloseable {
         return ok(JSONObject().put("keyCopies", results(sentCopies)).put("blocks", results(sentBlocks)))
     }
 
-    /** Every block and key copy of the request's days, unsigned as everything here. */
+    /**
+     * Every block of the request's days and the copies of a key no block uses any more that name one of the days or
+     * lost a block, unsigned as everything here.
+     */
     private fun delete(body: JSONObject): String {
         val request = card(b64(body.getString("request")))
         val days = request.getInt("from")..request.getInt("to")
+        val gone = blocks.values.filter { it.first.day in days }.map { it.first.key }.toSet()
         blocks.values.removeAll { it.first.day in days }
-        copies.removeAll { KeyCopyHeader.fromJson(firstPart(it))!!.day in days }
+        copies.removeAll { bytes ->
+            val copy = KeyCopyHeader.fromJson(firstPart(bytes))!!
+            (copy.day in days || copy.key in gone) && blocks.values.none { it.first.key == copy.key }
+        }
         return ok(JSONObject().put("deletedAt", 0))
     }
 

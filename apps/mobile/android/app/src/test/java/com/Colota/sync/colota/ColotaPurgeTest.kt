@@ -136,6 +136,25 @@ class ColotaPurgeTest {
     }
 
     @Test
+    fun `a delete that takes a month key's last stored block leaves a waiting block of that key readable`() {
+        val (kept, _) = recordAndTrash()
+        val early = at(day - 20, 12 * 3600)
+        db.saveLocation(latitude = 48.2, longitude = 11.7, timestamp = early)
+        server.uploadsLimited = true
+        runBlocking { pass(recorded + 60) }
+
+        server.uploadsLimited = false
+        settle()
+
+        val refusals = server.refusals()
+        assertTrue("the delete took the key's copies: $refusals", refusals.isNotEmpty())
+        assertTrue(refusals.all { it == "missing_key_copy" })
+        assertEquals(listOf(12 * 3600), server.points(day - 20).map { it.time })
+        assertEquals(kept, serverTimes())
+        assertCleanedUp()
+    }
+
+    @Test
     fun `a purge killed at any write or with a delete answer lost finishes later and loses nothing`() {
         val (kept, gone) = recordAndTrash()
         val writes = scenario(crashAt = 0).first
@@ -155,7 +174,10 @@ class ColotaPurgeTest {
         val late = at(day - 1, 20 * 3600)
         db.saveLocation(latitude = 48.1, longitude = 11.6, timestamp = late)
         settle()
-        assertServerHolds((kept + late).sorted())
+        val refusals = server.refusals()
+        assertEquals("the lost delete took the month key's copies", listOf("missing_key_copy"), refusals)
+        assertEquals(emptyList<String>(), server.lost())
+        assertEquals((kept + late).sorted(), serverTimes())
         assertCleanedUp()
     }
 
