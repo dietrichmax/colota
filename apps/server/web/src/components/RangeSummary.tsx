@@ -5,8 +5,8 @@
 
 import { type DateRange, daysSoFar, presetLabel, spanOf } from "../history/range.ts"
 import type { RangeDays } from "../history/rangeDays.ts"
-import { longDate } from "./dates.ts"
-import { daySub, distance, duration } from "./entryText.ts"
+import { DayBars } from "./DayBars.tsx"
+import { distance, duration } from "./entryText.ts"
 import { Stats, SummaryCard } from "./SummaryCard.tsx"
 
 type Props = {
@@ -18,7 +18,7 @@ type Props = {
   onSelect: (date: string | null) => void
 }
 
-/** The totals of a range and the days that hold points, newest first, as the app's summary lists a period. */
+/** The totals of a range, as the app's summary shows a period, over its days as bars. */
 export function RangeSummary({ id, range, today, found, selected, onSelect }: Props) {
   const label = presetLabel(range, today)
   const span = spanOf(range, today)
@@ -38,22 +38,7 @@ export function RangeSummary({ id, range, today, found, selected, onSelect }: Pr
             ]}
           />
           <h3>Days</h3>
-          <ol className="day-entries">
-            {found.days.map((day) => (
-              <li key={day.date}>
-                <button
-                  type="button"
-                  aria-pressed={day.date === selected}
-                  onClick={() => onSelect(day.date === selected ? null : day.date)}
-                >
-                  <span className="day-entry-text">
-                    <span>{longDate(day.date)}</span>
-                    <span>{daySub(day.timeline.distance, day.trips, day.timeline.moving)}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ol>
+          <DayBars range={range} found={found} selected={selected} onSelect={onSelect} />
         </>
       )}
     </SummaryCard>
