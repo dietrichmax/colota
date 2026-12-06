@@ -1,12 +1,14 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
+  anchorOf,
   daysSoFar,
   presetOf,
   presetRange,
   rangeAround,
   rangeName,
   spanOf,
+  spanRange,
   stepLabel,
   stepRange,
   startOfWeek
@@ -87,4 +89,17 @@ test("a span names the year only when it leaves this one, so dates of last year 
   assert.match(turn, /2026/)
   assert.match(spanOf({ from: "2025-03-01", to: "2025-03-31" }, SUNDAY), /2025/)
   assert.doesNotMatch(spanOf({ from: "2025-03-01", to: "2025-03-31" }, SUNDAY), / - /)
+})
+
+test("the span switch keeps the date in view: Week opens the week around it, Month the month, Day the day itself", () => {
+  assert.deepEqual(spanRange("week", "2026-11-18"), { from: "2026-11-16", to: "2026-11-22" })
+  assert.deepEqual(spanRange("month", "2028-02-10"), { from: "2028-02-01", to: "2028-02-29" })
+  assert.deepEqual(spanRange("day", "2026-11-18"), { from: "2026-11-18", to: "2026-11-18" })
+})
+
+test("switching span keeps the day picked in a range, else today while the range holds it, else the range's last day", () => {
+  const thisMonth = { from: "2026-12-01", to: "2026-12-31" }
+  assert.equal(anchorOf(thisMonth, SUNDAY, "2026-12-02"), "2026-12-02")
+  assert.equal(anchorOf(thisMonth, SUNDAY, null), SUNDAY)
+  assert.equal(anchorOf({ from: "2026-10-01", to: "2026-10-31" }, SUNDAY, null), "2026-10-31")
 })

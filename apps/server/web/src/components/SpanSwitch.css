@@ -1,0 +1,71 @@
+/* Material's segmented button: equal segments wide enough for the check, so picking one moves nothing. */
+.span-switch {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-card);
+}
+
+.span-switch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  min-width: 96px;
+  height: 40px;
+  padding: 0 var(--space-md);
+  border: 0;
+  background-color: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--fs-body);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.span-switch button + button {
+  border-left: 1px solid var(--color-divider);
+}
+
+.span-switch button[aria-pressed="true"] {
+  background-color: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+}
+
+.span-switch button:disabled {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .span-switch button:enabled:hover {
+    background-image: var(--hover-layer);
+  }
+}
+
+.span-switch button:enabled:active {
+  background-image: var(--press-layer);
+}
+
+.span-switch button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+/* A phone gives the switch its own row; the fill alone marks the current span there, so four fit in 360px. */
+@media (max-width: 700px) {
+  .span-switch {
+    flex: 1 1 100%;
+  }
+
+  .span-switch button {
+    min-width: 0;
+    padding: 0 var(--space-sm);
+  }
+
+  .span-switch svg {
+    display: none;
+  }
+}

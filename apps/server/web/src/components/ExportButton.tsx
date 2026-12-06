@@ -39,7 +39,7 @@ export function ExportButton({ trips, range, today }: Props) {
   return (
     <>
       <span className="export-trigger">
-        <Button variant="plain" onClick={() => dialog.current!.showModal()}>
+        <Button variant="plain" disabled={trips.length === 0} onClick={() => dialog.current!.showModal()}>
           <UploadIcon />
           <span className="export-label">Export</span>
         </Button>
