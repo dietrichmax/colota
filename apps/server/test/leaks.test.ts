@@ -132,6 +132,14 @@ test("the server stores no password, token or code in any column and shows no ro
   const invite = (await asAnna("/api/invites")).json()
   const pairing = (await asAnna("/api/pairings", { password: anna.password })).json()
   const openReset = (await asAnna(`/api/users/${bensId}/password-reset`, { password: anna.password })).json()
+  const unlock = (await asAnna("/api/unlock-request", { publicKey: base64(randomBytes(1216)) })).json()
+  const answered = await post(
+    server,
+    `/v1/unlock-requests/${unlock.id}`,
+    { sealed: base64(randomBytes(1176)) },
+    nextToken
+  )
+  assert.equal(answered.statusCode, 204)
 
   const { stored, unset } = await everythingStored(server.superuser)
   assert.deepEqual(unset, [], "every column holds a value, so the search covers all of them")

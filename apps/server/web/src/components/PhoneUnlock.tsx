@@ -1,0 +1,108 @@
+/**
+ * Copyright (C) 2026 Max Dietrich
+ * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
+ */
+
+import { useEffect, useState } from "react"
+import { type Account, readUnlockAnswer } from "../api.ts"
+import { newPhoneCode, openPhoneAnswer, type PhoneCode } from "../history/phoneUnlock.ts"
+import { cardRecovery } from "../history/unlock.ts"
+import { Button } from "./Button.tsx"
+import { QrCode } from "./QrCode.tsx"
+import "./PhoneUnlock.css"
+
+const POLL_MS = 2000
+/** The server's 120 s, so a session that ended meanwhile stops polling too. */
+const CODE_MS = 120_000
+
+type State = { kind: "making" } | { kind: "waiting"; text: string } | { kind: "ended"; message: string }
+
+const EXPIRED = "The code expired before your phone answered."
+
+type Props = {
+  account: Account
+  /** The recording phone's name, as the user named it when pairing. */
+  phone: string | null
+  /** Resolves with the message to show, or null when it worked. */
+  onUnlocked: (recoveryKey: Uint8Array) => Promise<string | null>
+  /** The smaller code of the dialog over the locked history. */
+  compact?: boolean
+}
+
+/** A one-time code a phone of the same account scans to open the history here, without the password. */
+export function PhoneUnlock({ account, phone, onUnlocked, compact }: Props) {
+  const [round, setRound] = useState(0)
+  const [state, setState] = useState<State>({ kind: "making" })
+
+  useEffect(() => {
+    let mounted = true
+    let polling = true
+    let code: PhoneCode | null = null
+    let timer: ReturnType<typeof setInterval> | undefined
+    let expiry: ReturnType<typeof setTimeout> | undefined
+    const stop = () => {
+      polling = false
+      clearInterval(timer)
+      clearTimeout(expiry)
+    }
+    const end = (message: string) => {
+      stop()
+      code?.secretKey.fill(0)
+      if (mounted) setState({ kind: "ended", message })
+    }
+    async function take(sealed: string) {
+      stop()
+      const key = await openPhoneAnswer(code!, sealed, cardRecovery(account))
+      code!.secretKey.fill(0)
+      if (!key) return end("Your phone's answer doesn't open your history. Try a new code.")
+      // Signing out or leaving meanwhile must not hand the key to whoever uses the tab next.
+      if (!mounted) return key.fill(0)
+      const failed = await onUnlocked(key)
+      if (failed) end(failed)
+    }
+    async function poll() {
+      const answer = await readUnlockAnswer().catch(() => null)
+      if (!polling || !answer || answer.kind === "waiting") return
+      if (answer.kind === "gone") end(EXPIRED)
+      else await take(answer.sealed)
+    }
+
+    setState({ kind: "making" })
+    newPhoneCode().then(
+      (made) => {
+        if (!mounted) return made.secretKey.fill(0)
+        code = made
+        setState({ kind: "waiting", text: made.text })
+        timer = setInterval(poll, POLL_MS)
+        expiry = setTimeout(() => end(EXPIRED), CODE_MS)
+      },
+      () => end("The code couldn't be created. Try again.")
+    )
+    return () => {
+      mounted = false
+      stop()
+      code?.secretKey.fill(0)
+    }
+  }, [round, account, onUnlocked])
+
+  return (
+    <div className={compact ? "phone-unlock compact" : "phone-unlock"}>
+      <div className="phone-unlock-code">
+        {state.kind === "waiting" && <QrCode text={state.text} label="QR code to unlock from your phone" margin={2} />}
+        {state.kind === "ended" && (
+          <Button variant="plain" onClick={() => setRound((n) => n + 1)}>
+            New code
+          </Button>
+        )}
+      </div>
+      <div className="phone-unlock-text">
+        <p className="phone-unlock-title">Or unlock from your phone</p>
+        <p className="card-text" role="status">
+          {state.kind === "ended"
+            ? state.message
+            : `Open Colota on ${phone ? `your ${phone}` : "your phone"} and scan this code.`}
+        </p>
+      </div>
+    </div>
+  )
+}

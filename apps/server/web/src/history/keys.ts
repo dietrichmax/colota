@@ -37,6 +37,11 @@ export async function openWrappedKey(
   } catch {
     return null
   }
+  return recoveryKeyOf(seed, cardRecovery)
+}
+
+/** The X-Wing private key of a recovery seed, or null when the seed isn't the one on the card. */
+export function recoveryKeyOf(seed: Uint8Array, cardRecovery: Uint8Array): Uint8Array | null {
   const { publicKey, secretKey } = xwing.keygen(seed)
   return sameBytes(publicKey, cardRecovery) ? secretKey : null
 }
@@ -45,11 +50,14 @@ const SUITE = concat(text.encode("HPKE"), Uint8Array.of(0x64, 0x7a, 0x00, 0x01, 
 const labeled = (label: string, value: Uint8Array) => concat(text.encode("HPKE-v1"), SUITE, text.encode(label), value)
 const NONE = new Uint8Array()
 
-/** Opens a key copy as RFC 9180 base mode with X-Wing, HKDF-SHA256 and AES-256-GCM, as FORMATS.md describes it. */
-export async function openKeyCopy(secretKey: Uint8Array, copy: Bytes): Promise<{ id: string; key: CryptoKey }> {
-  const [header, encapsulated, sealed] = partsOf(copy)
+/** Opens RFC 9180 base mode with X-Wing, HKDF-SHA256 and AES-256-GCM and no additional data, as FORMATS.md uses it. */
+export async function openHpke(
+  secretKey: Uint8Array,
+  encapsulated: Uint8Array,
+  info: Uint8Array,
+  sealed: Bytes
+): Promise<Bytes> {
   const shared = xwing.decapsulate(encapsulated, secretKey)
-  const info = concat(text.encode("colota/key-copy/v1"), sha256(header))
   const context = concat(
     Uint8Array.of(0),
     extract(sha256, labeled("psk_id_hash", NONE), NONE),
@@ -58,10 +66,22 @@ export async function openKeyCopy(secretKey: Uint8Array, copy: Bytes): Promise<{
   const secret = extract(sha256, labeled("secret", NONE), shared)
   const derive = (label: string, length: number) =>
     concat(expand(sha256, secret, concat(Uint8Array.of(0, length), labeled(label, context)), length))
-  const dayKey = await crypto.subtle.decrypt(
+  const opened = await crypto.subtle.decrypt(
     { name: "AES-GCM", iv: derive("base_nonce", 12) },
     await aesKey(derive("key", 32)),
     sealed
   )
-  return { id: jsonOf<{ key: string }>(header).key, key: await aesKey(new Uint8Array(dayKey)) }
+  return new Uint8Array(opened)
+}
+
+/** Opens a key copy, whose info binds it to its header. */
+export async function openKeyCopy(secretKey: Uint8Array, copy: Bytes): Promise<{ id: string; key: CryptoKey }> {
+  const [header, encapsulated, sealed] = partsOf(copy)
+  const dayKey = await openHpke(
+    secretKey,
+    encapsulated,
+    concat(text.encode("colota/key-copy/v1"), sha256(header)),
+    sealed
+  )
+  return { id: jsonOf<{ key: string }>(header).key, key: await aesKey(dayKey) }
 }

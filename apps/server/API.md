@@ -54,6 +54,8 @@ Every route below answers 401 for an unknown token. Each request counts before i
 | `PUT /v1/account/wrapped-key` | upload | 204 |
 | `GET /v1/trash` | read | 200 `{"trash": […]}` |
 | `DELETE /v1/trash/:id` | upload | 204 |
+| `GET /v1/unlock-requests/:id` | read | 200 `{"publicKey": "…", "browser": "…"}` |
+| `POST /v1/unlock-requests/:id` | upload | 204 |
 | `DELETE /v1/device` | upload | 204 |
 
 A phone is the recording phone after a 201 or 200 from `POST /v1/account` or the switch, until it gets a 401. Uploads, `POST /v1/deletions` and `DELETE /v1/trash/:id` from any other device answer 403, also before the account has keys.
@@ -144,6 +146,19 @@ The recording phone removes each due entry for good:
 The browser gets the wrapped key back only with the password, because whoever holds it can guess the password offline.
 
 A password reset deletes the wrapped key and leaves every device paired, so the phone keeps uploading. The browser can't read again until the phone wraps the key with the new password, and a wrap with the old password gets 403. When `GET /v1/account` answers `"wrappedKey": false`, the recording phone asks the user for the password and stores the wrapped key again.
+
+### Unlocking a Browser
+
+A browser shows a QR code for 2 minutes (`FORMATS.md`, Phone Unlock), and any device of the same user may answer it once.
+
+`GET /v1/unlock-requests/:id` answers `{"publicKey", "browser"}`: the browser's one-time public key and its session's name, such as `Firefox on Linux`, or null. The phone checks `publicKey` against the code, names the browser and asks for the screen lock before it answers.
+
+`POST /v1/unlock-requests/:id {"sealed": "…"}` stores the answer, which the browser takes once.
+
+| Status | Meaning                                                                                     |
+| ------ | ------------------------------------------------------------------------------------------- |
+| 400    | `sealed` is not 1176 bytes                                                                  |
+| 404    | The code expired, was answered or replaced, its session ended or it belongs to another user |
 
 ### Reading
 

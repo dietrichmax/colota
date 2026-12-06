@@ -15,6 +15,7 @@ import {
   readMe,
   readResetEmail,
   readSetupStatus,
+  readUnlockAnswer,
   removeDevice,
   RequestError,
   resetPassword,
@@ -374,4 +375,18 @@ test("an admin creates a reset link for one account with their own login key, an
   t.mock.restoreAll()
   answer(t, new Response(null, { status: 403 }))
   await assert.rejects(listUsers())
+})
+
+test("the unlock poll tells waiting from an ended code and hands the answer on once it came", async (t) => {
+  answer(t, new Response(null, { status: 204 }))
+  assert.deepEqual(await readUnlockAnswer(), { kind: "waiting" })
+  t.mock.reset()
+  answer(t, Response.json({ type: "about:blank", title: "Not Found" }, { status: 404 }))
+  assert.deepEqual(await readUnlockAnswer(), { kind: "gone" })
+  t.mock.reset()
+  answer(t, Response.json({ sealed: "AAAA" }))
+  assert.deepEqual(await readUnlockAnswer(), { kind: "sealed", sealed: "AAAA" })
+  t.mock.reset()
+  answer(t, new Response(null, { status: 401 }))
+  await assert.rejects(readUnlockAnswer(), SignedOut)
 })

@@ -17,10 +17,12 @@
   flex-direction: column;
   gap: var(--space-xxs);
   font-size: var(--fs-body);
+  font-weight: 600;
   color: var(--color-text);
 }
 
 .checkbox-hint {
+  font-weight: 400;
   font-size: var(--fs-description);
   line-height: 1.45;
   color: var(--color-text-secondary);
