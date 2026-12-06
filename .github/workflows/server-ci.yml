@@ -64,7 +64,7 @@ jobs:
         run: npm test
 
       - name: Build image
-        run: docker build --tag colota-server:ci .
+        run: docker build --file Dockerfile --tag colota-server:ci ../..
 
       - name: Check that the container starts
         run: |

@@ -4,7 +4,7 @@
  */
 
 import { type Point, zoneOf } from "./points.ts"
-import { haversine, segmentTrips, type Trip, type TripPoint } from "./trips.ts"
+import { haversine, segmentTrips, type Trip, type TripPoint } from "../../../../../packages/shared/src/trips.ts"
 
 export type TrackPoint = TripPoint & { timestamp: number; point: Point }
 

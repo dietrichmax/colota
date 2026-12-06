@@ -7,7 +7,7 @@ import { type Point, UNKNOWN } from "./points.ts"
 import type { DateRange } from "./range.ts"
 import { colorAt, type TrackPoint } from "./timeline.ts"
 import { convertTrips, type ExportFormat, type ExportRow } from "./tripExport.ts"
-import type { Trip } from "./trips.ts"
+import type { Trip } from "../../../../../packages/shared/src/trips.ts"
 
 /** The app's export formats in the app's words, in the order of its export dialog. */
 export const EXPORT_FORMATS: {

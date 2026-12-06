@@ -37,7 +37,9 @@ Not released yet. Until the first release the database schema changes without a 
    ```yaml
    services:
      colota:
-       build: ../colota/apps/server
+       build:
+         context: ../colota
+         dockerfile: apps/server/Dockerfile
        restart: unless-stopped
        environment:
          DATABASE_URL: postgres://colota:${DB_PASSWORD}@db:5432/colota
