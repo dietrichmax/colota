@@ -83,6 +83,8 @@ class ColotaLeakTest {
         }
 
         suspend fun send(now: Long) = assertEquals(Answer.Ok(Unit), sync.sync(storage.pairedClient(api)!!) { now })
+
+        suspend fun applyTrash() = sync.applyTrash((storage.pairedClient(api)!!.trash() as Answer.Ok).value)
     }
 
     @After
@@ -101,6 +103,7 @@ class ColotaLeakTest {
         old.record(3_600, note)
         // The next day the day's points go up again as one day block under a new day key.
         old.send(at(86_400 + 3_600))
+        old.applyTrash()
         assertEquals(Answer.Ok(false), old.browserReading.stored())
         assertTrue(old.browserReading.turnOn(password) is Answer.Ok)
         val entropy = old.keys.words()!!
@@ -121,7 +124,7 @@ class ColotaLeakTest {
             setOf(
                 "POST /v1/pair", "GET /v1/account", "POST /v1/account", "POST /v1/batches", "GET /v1/device",
                 "POST /v1/account/read", "GET /v1/days", "POST /v1/account/switch", "PUT /v1/account/wrapped-key",
-                "DELETE /v1/device"
+                "DELETE /v1/device", "GET /v1/trash"
             ),
             requests.map { "${it.method} ${it.target.substringBefore('?')}" }.toSet()
         )

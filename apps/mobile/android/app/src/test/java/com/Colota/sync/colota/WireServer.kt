@@ -5,7 +5,7 @@ import org.json.JSONObject
 import java.util.Base64
 
 /**
- * The routes of Colota Server that pairing, sync, a takeover and unpairing use, for one account. It keeps what it is
+ * The routes of Colota Server that pairing, sync, the trash, a takeover and unpairing use, for one account. It keeps what it is
  * sent without checking signatures or the upload rules (that is [RuleServer]) and records every request as it came.
  */
 internal class WireServer : AutoCloseable {
@@ -50,6 +50,7 @@ internal class WireServer : AutoCloseable {
             "PUT /v1/account/wrapped-key" -> LocalServer.reply(204).also { wrappedKey = true }
             "GET /v1/days" -> days(request.target)
             "POST /v1/batches" -> batch(body)
+            "GET /v1/trash" -> ok(JSONObject().put("trash", JSONArray()))
             else -> error("No route ${request.method} $path")
         }
     }

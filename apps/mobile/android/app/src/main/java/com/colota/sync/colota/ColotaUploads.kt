@@ -13,7 +13,7 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Runs [ColotaSync] on a paired phone, beside any endpoint, keeps how each pass ended and holds the next periodic pass
- * after a failed one. [onPass] runs after each pass.
+ * after a failed one, then applies the account's trash. [onPass] runs after each pass.
  */
 class ColotaUploads(
     private val sync: ColotaSync,
@@ -39,7 +39,7 @@ class ColotaUploads(
         val answer = try {
             val client = storage.pairedClient(api) ?: return
             if (userAsked) sync.release()
-            sync.sync(client)
+            sync.sync(client).also { applyTrash(client) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -61,6 +61,23 @@ class ColotaUploads(
             is Answer.Retry -> now + SyncSchedule.backoffSeconds(++failures) * 1000
             // The same request gets the same answer, so only the user asking sends it again.
             is Answer.Refused -> Long.MAX_VALUE
+        }
+    }
+
+    /** After sealing, so points sealed in this pass can be hidden; a failure here leaves the pass's answer alone. */
+    private suspend fun applyTrash(client: ColotaApi) {
+        try {
+            when (val trash = client.trash()) {
+                is Answer.Ok -> {
+                    val moved = sync.applyTrash(trash.value)
+                    if (moved > 0) AppLogger.i(TAG, "Trash: $moved points moved")
+                }
+                else -> AppLogger.w(TAG, "Reading the trash stopped: $trash")
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLogger.e(TAG, "Applying the trash failed", e)
         }
     }
 }

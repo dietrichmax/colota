@@ -20,6 +20,8 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.DateTimeException
+import java.time.LocalDate
 import java.util.Base64
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLSocketFactory
@@ -93,6 +95,12 @@ class StoredDay(val day: Int, val inventory: List<StoredBlock>, val keyCopies: L
 class DaysPage(val days: List<StoredDay>, val next: Int?)
 
 /**
+ * Local dates the user moved to the trash, [from] to [to], hiding the points recorded until [trashedAt] (Unix seconds).
+ * [due] says the recording phone may delete them for good.
+ */
+data class TrashEntry(val id: String, val from: LocalDate, val to: LocalDate, val trashedAt: Long, val due: Boolean)
+
+/**
  * The phone's routes of Colota Server. [baseUrl] is the server's address, [token] the device token from [pair] (null
  * before pairing). Bodies, answers and tokens are never logged, since they hold the pairing code and signed objects.
  */
@@ -164,6 +172,17 @@ class ColotaApi(
             require(days.all { it.day in from..to } && (next == null || next in from + 1..to)) { "Days out of range" }
             DaysPage(days, next)
         }
+
+    suspend fun trash(): Answer<List<TrashEntry>> = call("/v1/trash", null, 200) { json ->
+        val list = json.getJSONArray("trash")
+        List(list.length()) { i ->
+            val entry = list.getJSONObject(i)
+            val from = date(entry.getString("from"))
+            val to = date(entry.getString("to"))
+            require(from <= to) { "Trash dates out of order" }
+            TrashEntry(entry.getString("id"), from, to, entry.getLong("trashedAt"), entry.getBoolean("due"))
+        }
+    }
 
     /** Switching again with the same card is answered like the first time. */
     suspend fun switchPhone(card: ByteArray, adoptions: List<ByteArray>): Answer<Unit> {
@@ -252,6 +271,12 @@ class ColotaApi(
             }
             UploadResult.of(answer.getString("result"))
         }
+    }
+
+    private fun date(text: String): LocalDate = try {
+        LocalDate.parse(text)
+    } catch (e: DateTimeException) {
+        throw IllegalArgumentException("Not a date")
     }
 
     private fun dayOf(json: JSONObject): StoredDay {

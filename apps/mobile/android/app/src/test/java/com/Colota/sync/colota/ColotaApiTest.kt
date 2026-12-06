@@ -20,6 +20,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
 import java.security.MessageDigest
+import java.time.LocalDate
 import java.util.Base64
 import java.util.Collections
 import javax.net.ssl.SSLHandshakeException
@@ -196,6 +197,22 @@ class ColotaApiTest {
             reply = Reply(200, """{"id":"dev","name":"Pixel","account":"YWNj"}""")
             assertEquals(Answer.Retry(200), api.device())
         }
+
+    @Test
+    fun `the trash is read with its dates, and dates that aren't real or in order are not taken`() = runBlocking {
+        reply = Reply(
+            200,
+            """{"trash":[{"id":"t1","from":"2026-11-30","to":"2026-12-01","trashedAt":1764500000,"due":false}]}"""
+        )
+        val entry = (api.trash() as Answer.Ok).value.single()
+        assertEquals("GET /v1/trash", requests.last().let { "${it.method} ${it.path}" })
+        assertEquals(TrashEntry("t1", LocalDate.of(2026, 11, 30), LocalDate.of(2026, 12, 1), 1764500000, false), entry)
+        // Hiding by a misread range would hide the wrong points, so such an answer is not taken.
+        for ((from, to) in listOf("2026-02-30" to "2026-03-01", "2026-12-02" to "2026-12-01")) {
+            reply = Reply(200, """{"trash":[{"id":"t1","from":"$from","to":"$to","trashedAt":1,"due":false}]}""")
+            assertEquals(Answer.Retry(200), api.trash())
+        }
+    }
 
     @Test
     fun `a page whose next doesn't move forward is not taken, so paging can't loop without end`() = runBlocking {

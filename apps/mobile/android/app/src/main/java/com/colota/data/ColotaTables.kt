@@ -10,7 +10,7 @@ import com.Colota.data.DatabaseHelper.Companion.TABLE_LOCATIONS
 
 /**
  * What this phone keeps of its Colota Server sync: the card the state belongs to, per UTC day the series and day key,
- * the sealed blocks and the key copies still to send.
+ * the sealed blocks, the key copies still to send and the points in the account's trash.
  */
 internal object ColotaTables {
 
@@ -19,6 +19,7 @@ internal object ColotaTables {
     const val BLOCKS = "colota_blocks"
     const val KEY_COPIES = "colota_key_copies"
     const val HISTORY = "colota_history"
+    const val TRASH = "colota_trash"
 
     const val PENDING = 0
     const val STORED = 1
@@ -120,10 +121,35 @@ internal object ColotaTables {
     private const val CREATE_HISTORY =
         "CREATE TABLE $HISTORY (id INTEGER PRIMARY KEY, edited INTEGER NOT NULL DEFAULT 0)"
 
+    // The locations rows the user moved to the trash, by the server's `entry`, with every column, so they go back as
+    // they were when the entry is restored.
+    private const val CREATE_TRASH = """
+        CREATE TABLE $TRASH (
+            entry TEXT NOT NULL,
+            id INTEGER PRIMARY KEY,
+            latitude REAL NOT NULL,
+            longitude REAL NOT NULL,
+            accuracy INTEGER,
+            altitude INTEGER,
+            speed INTEGER,
+            bearing REAL,
+            battery INTEGER,
+            battery_status INTEGER,
+            timestamp INTEGER NOT NULL,
+            endpoint TEXT,
+            sent INTEGER NOT NULL,
+            note TEXT,
+            created_at INTEGER NOT NULL,
+            time_zone TEXT
+        )
+    """
+
     fun create(db: SQLiteDatabase) {
-        for (statement in listOf(CREATE_STATE, CREATE_DAYS, CREATE_BLOCKS, CREATE_KEY_COPIES, CREATE_HISTORY)) {
+        val tables = listOf(CREATE_STATE, CREATE_DAYS, CREATE_BLOCKS, CREATE_KEY_COPIES, CREATE_HISTORY, CREATE_TRASH)
+        for (statement in tables) {
             db.execSQL(statement)
         }
         db.execSQL("CREATE INDEX idx_colota_blocks_day ON $BLOCKS(day, series)")
+        db.execSQL("CREATE INDEX idx_colota_trash_entry ON $TRASH(entry)")
     }
 }

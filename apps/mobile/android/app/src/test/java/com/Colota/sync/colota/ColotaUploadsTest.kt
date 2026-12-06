@@ -23,6 +23,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.LocalDate
 
 class ColotaUploadsTest {
 
@@ -42,6 +43,7 @@ class ColotaUploadsTest {
         every { AppLogger.w(any(), any()) } just Runs
         every { AppLogger.e(any(), any(), any()) } just Runs
         coEvery { sync.sync(any(), any()) } returns Answer.Ok(Unit)
+        coEvery { api.trash() } returns Answer.Ok(emptyList())
     }
 
     @After
@@ -212,4 +214,33 @@ class ColotaUploadsTest {
 
         assertEquals(1, passes)
     }
+
+    @Test
+    fun `each pass applies the trash after sealing, so points sealed in the pass can be hidden too`() = runBlocking {
+        pair()
+        val trash = listOf(TrashEntry("t", LocalDate.of(2026, 11, 30), LocalDate.of(2026, 11, 30), 1, due = false))
+        coEvery { api.trash() } returns Answer.Ok(trash)
+
+        uploads.run(userAsked = false)
+
+        coVerifyOrder {
+            sync.sync(api, any())
+            api.trash()
+            sync.applyTrash(trash)
+        }
+    }
+
+    @Test
+    fun `a trash that can't be read or applied leaves the pass's answer alone, so uploads don't back off for it`() =
+        runBlocking {
+            pair()
+            coEvery { api.trash() } returns Answer.RateLimited(60)
+            uploads.run(userAsked = false)
+            coEvery { api.trash() } returns Answer.Ok(emptyList())
+            every { sync.applyTrash(any()) } throws IllegalStateException("The database is being restored")
+            uploads.run(userAsked = false)
+
+            verify(exactly = 2) { sync.recordOutcome(Answer.Ok(Unit)) }
+            coVerify(exactly = 2) { sync.sync(any(), any()) }
+        }
 }
