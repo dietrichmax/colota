@@ -6,6 +6,7 @@ import { loadDay, nearestDates } from "../web/src/history/dayState.ts"
 import { localDate, type Point } from "../web/src/history/points.ts"
 
 const TODAY = "2026-11-30"
+const on = (date: string) => ({ from: date, to: date })
 const utcDay = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000
 
 const account = (firstDay: number | null, lastDay: number | null): Account => ({
@@ -33,13 +34,13 @@ function walk(date: string, toward: "earlier" | "later", withPoints: string, fir
 test("a day with points reads nothing else, so paging through recorded days costs one read each", async () => {
   const day: LocalDay = { points: [{ at: 1 } as Point], unreadable: 0 }
 
-  const state = await loadDay("2026-11-22", TODAY, { points: async () => day, account: never })
+  const state = await loadDay(on("2026-11-22"), TODAY, { points: async () => day, account: never })
 
   assert.deepEqual(state, { kind: "points", day })
 })
 
 test("an account without stored points says so instead of calling one day empty, so the page can offer a phone", async () => {
-  const state = await loadDay("2026-11-22", TODAY, {
+  const state = await loadDay(on("2026-11-22"), TODAY, {
     points: async () => empty,
     account: async () => account(null, null)
   })
@@ -49,7 +50,7 @@ test("an account without stored points says so instead of calling one day empty,
 
 test("an empty day keeps its unreadable count and gets the steps toward the account's points", async () => {
   const last = utcDay("2026-11-20")
-  const state = await loadDay("2026-11-25", TODAY, {
+  const state = await loadDay(on("2026-11-25"), TODAY, {
     points: async () => ({ points: [], unreadable: 2 }),
     account: async () => account(last - 30, last)
   })
@@ -92,6 +93,29 @@ test("an empty day between the first and last points offers no step, since the a
   })
 })
 
+test("an empty range offers the last day before its first date and the first day after its last", async () => {
+  const account = (firstDay: number, lastDay: number) => async (): Promise<Account> => ({
+    account: "a",
+    cards: [],
+    firstDay,
+    lastDay,
+    unlockable: true
+  })
+  const week = { from: "2026-11-16", to: "2026-11-22" }
+
+  const after = await loadDay(week, TODAY, {
+    points: async () => empty,
+    account: account(utcDay("2026-11-01"), utcDay("2026-11-10"))
+  })
+  const before = await loadDay(week, TODAY, {
+    points: async () => empty,
+    account: account(utcDay("2026-11-25"), utcDay("2026-11-28"))
+  })
+
+  assert.deepEqual(after, { kind: "empty", unreadable: 0, earlier: "2026-11-11", later: null })
+  assert.deepEqual(before, { kind: "empty", unreadable: 0, earlier: null, later: "2026-11-24" })
+})
+
 test("a step forward never goes past today, and today has none", () => {
   const tomorrow = utcDay("2026-12-01")
 
@@ -102,11 +126,11 @@ test("a step forward never goes past today, and today has none", () => {
 test("a failed read keeps the status, the problem details and a limit's wait; a lost connection has no status", async (t) => {
   t.mock.method(Date, "now", () => 1_000)
   const problem = { title: "Too Many Requests", errorId: "0a1b2c3d" }
-  const limited = await loadDay("2026-11-22", TODAY, {
+  const limited = await loadDay(on("2026-11-22"), TODAY, {
     points: () => Promise.reject(new RequestError("GET /api/days", { status: 429, retryAfterSeconds: 120, problem })),
     account: never
   })
-  const lost = await loadDay("2026-11-22", TODAY, {
+  const lost = await loadDay(on("2026-11-22"), TODAY, {
     points: async () => empty,
     account: () => Promise.reject(new RequestError("GET /api/account", { status: null }))
   })
@@ -133,7 +157,7 @@ test("a failed read keeps the status, the problem details and a limit's wait; a 
 
 test("a failure after the requests succeeded is no connection problem and keeps only the error's name", async (t) => {
   t.mock.method(Date, "now", () => 1_000)
-  const broken = await loadDay("2026-11-22", TODAY, {
+  const broken = await loadDay(on("2026-11-22"), TODAY, {
     points: () => Promise.reject(new TypeError("Cannot read properties of undefined (reading 'secret')")),
     account: never
   })
@@ -152,6 +176,6 @@ test("a failure after the requests succeeded is no connection problem and keeps 
 test("an ended session isn't a failed day: it passes through, so the tab signs out instead of offering Try again", async () => {
   const signedOut = () => Promise.reject(new SignedOut())
 
-  await assert.rejects(loadDay(TODAY, TODAY, { points: signedOut, account: never }), SignedOut)
-  await assert.rejects(loadDay(TODAY, TODAY, { points: async () => empty, account: signedOut }), SignedOut)
+  await assert.rejects(loadDay(on(TODAY), TODAY, { points: signedOut, account: never }), SignedOut)
+  await assert.rejects(loadDay(on(TODAY), TODAY, { points: async () => empty, account: signedOut }), SignedOut)
 })

@@ -15,13 +15,12 @@ import {
 import type { FeatureCollection } from "geojson"
 import "maplibre-gl/dist/maplibre-gl.css"
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"
-import { useCallback, useEffect, useRef, useState } from "react"
-import { type Entry, type Timeline, tripColor } from "../history/timeline.ts"
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
+import { type Entry, RANGE_COLOR, tripColor } from "../history/timeline.ts"
 import { mapPolicy } from "../trustedTypes.ts"
 import { FullScreenButton } from "./FullScreenButton.tsx"
 import { IconButton } from "./IconButton.tsx"
 import { InfoIcon, MinusIcon, PlusIcon } from "./icons.tsx"
-import { SelectedEntry } from "./SelectedEntry.tsx"
 import "./DayMap.css"
 
 setTrustedTypesPolicy(mapPolicy)
@@ -49,15 +48,16 @@ const coordinatesOf = (entry: Entry): [number, number][] =>
     ? entry.trip.locations.map((point) => [point.longitude, point.latitude])
     : [[entry.longitude, entry.latitude]]
 
-function featuresOf(entries: Entry[]): FeatureCollection {
+function featuresOf(entries: Entry[], oneColor: boolean): FeatureCollection {
   return {
     type: "FeatureCollection",
     features: entries.map((entry, i) => ({
       type: "Feature",
       properties: {
         entry: i,
-        color: entry.kind === "trip" ? tripColor(entry.trip) : null,
-        place: entry.kind === "stay" ? String(entry.place) : null
+        color: entry.kind === "trip" ? (oneColor ? RANGE_COLOR : tripColor(entry.trip)) : null,
+        // Place numbers count per day, so a range draws its stays as rings without one.
+        place: entry.kind === "stay" && !oneColor ? String(entry.place) : null
       },
       geometry:
         entry.kind === "trip"
@@ -77,7 +77,7 @@ function boundsOf(entries: Entry[]): LngLatBounds | null {
 function addLayers(map: MapLibre) {
   const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
   const [card, primary, text] = [token("--color-card"), token("--color-primary"), token("--color-text")]
-  map.addSource("day", { type: "geojson", data: featuresOf([]) })
+  map.addSource("day", { type: "geojson", data: featuresOf([], false) })
   const trips: FilterSpecification = ["==", ["geometry-type"], "LineString"]
   map.addLayer({
     id: "trip-casing",
@@ -109,7 +109,7 @@ function addLayers(map: MapLibre) {
     filter: ["==", ["geometry-type"], "Point"],
     // The styles on maps.mxd.codes serve only the Noto Sans glyphs.
     layout: {
-      "text-field": ["get", "place"],
+      "text-field": ["coalesce", ["get", "place"], ""],
       "text-font": ["Noto Sans Bold"],
       "text-size": 13,
       "text-allow-overlap": true,
@@ -119,33 +119,44 @@ function addLayers(map: MapLibre) {
   })
 }
 
-function highlight(map: MapLibre, selected: number | null) {
-  const picked: ExpressionSpecification = ["==", ["get", "entry"], selected ?? -1]
-  const opacity: ExpressionSpecification | number = selected === null ? 1 : ["case", picked, 1, 0.3]
+function highlight(map: MapLibre, selected: number[]) {
+  const none = selected.length === 0
+  const picked: ExpressionSpecification = ["in", ["get", "entry"], ["literal", selected]]
+  const opacity: ExpressionSpecification | number = none ? 1 : ["case", picked, 1, 0.3]
   for (const layer of ["trip-casing", "trip-line"]) map.setPaintProperty(layer, "line-opacity", opacity)
   map.setPaintProperty("stay", "circle-opacity", opacity)
   map.setPaintProperty("stay", "circle-stroke-opacity", opacity)
   map.setPaintProperty("stay-number", "text-opacity", opacity)
-  map.setPaintProperty("trip-line", "line-width", selected === null ? 5 : ["case", picked, 8, 5])
-  map.setPaintProperty("trip-casing", "line-width", selected === null ? 8 : ["case", picked, 11, 8])
+  map.setPaintProperty("trip-line", "line-width", none ? 5 : ["case", picked, 8, 5])
+  map.setPaintProperty("trip-casing", "line-width", none ? 8 : ["case", picked, 11, 8])
 }
 
-/** Fits the map to the picked entry, or else to the whole day. */
-function fitTo(map: MapLibre, entries: Entry[], picked: Entry | undefined, animate: boolean) {
-  const bounds = boundsOf(picked ? [picked] : entries)
-  if (bounds) map.fitBounds(bounds, { padding: picked ? SELECTED_PADDING : PADDING, maxZoom: 16, animate })
+/** Fits the map to the picked entries, or else to all of them. */
+function fitTo(map: MapLibre, entries: Entry[], selected: number[], animate: boolean) {
+  const picked = selected.flatMap((index) => entries[index] ?? [])
+  const bounds = boundsOf(picked.length ? picked : entries)
+  if (bounds) map.fitBounds(bounds, { padding: picked.length ? SELECTED_PADDING : PADDING, maxZoom: 16, animate })
 }
 
-type Props = { timeline: Timeline; selected: number | null; onSelect: (entry: number | null) => void }
+type Props = {
+  entries: Entry[]
+  /** The entries to bring forward and zoom to; the rest dim. */
+  selected: number[]
+  /** Names the selection over the map's top left corner. */
+  children: ReactNode
+  /** Draws every trip in one colour and no place numbers, for a range whose entries come from many days. */
+  oneColor?: boolean
+  label: string
+  onSelect: (entry: number | null) => void
+}
 
-export function DayMap({ timeline, selected, onSelect }: Props) {
+export function DayMap({ entries, selected, children, oneColor = false, label, onSelect }: Props) {
   const frame = useRef<HTMLElement>(null)
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibre | null>(null)
   const [creditsOpen, setCreditsOpen] = useState(false)
-  const picked = selected === null ? undefined : timeline.entries[selected]
-  const latest = useRef({ timeline, selected, onSelect })
-  latest.current = { timeline, selected, onSelect }
+  const latest = useRef({ entries, selected, oneColor, onSelect })
+  latest.current = { entries, selected, oneColor, onSelect }
 
   useEffect(() => {
     const created = new MapLibre({
@@ -158,15 +169,15 @@ export function DayMap({ timeline, selected, onSelect }: Props) {
     map.current = created
     created.on("style.load", () => {
       addLayers(created)
-      const { timeline, selected } = latest.current
-      ;(created.getSource("day") as GeoJSONSource).setData(featuresOf(timeline.entries))
+      const { entries, selected, oneColor } = latest.current
+      ;(created.getSource("day") as GeoJSONSource).setData(featuresOf(entries, oneColor))
       highlight(created, selected)
     })
     created.on("click", (event) => {
       const [hit] = created.queryRenderedFeatures(event.point, { layers: ["stay", "trip-line"] })
       const entry = hit?.properties.entry as number | undefined
       // Right after a day change the map can still show the old day's features.
-      latest.current.onSelect(entry !== undefined && entry < latest.current.timeline.entries.length ? entry : null)
+      latest.current.onSelect(entry !== undefined && entry < latest.current.entries.length ? entry : null)
     })
     for (const layer of ["stay", "trip-line"]) {
       created.on("mouseenter", layer, () => (created.getCanvas().style.cursor = "pointer"))
@@ -183,31 +194,32 @@ export function DayMap({ timeline, selected, onSelect }: Props) {
 
   useEffect(() => {
     const current = map.current!
-    ;(current.getSource("day") as GeoJSONSource | undefined)?.setData(featuresOf(timeline.entries))
-    const bounds = boundsOf(timeline.entries)
+    ;(current.getSource("day") as GeoJSONSource | undefined)?.setData(featuresOf(entries, oneColor))
+    const bounds = boundsOf(entries)
     if (bounds) current.fitBounds(bounds, { padding: PADDING, maxZoom: 16, animate: false })
-  }, [timeline])
+  }, [entries, oneColor])
 
+  const selectedKey = selected.join()
   useEffect(() => {
     const current = map.current!
     if (current.getLayer("stay")) highlight(current, selected)
-    fitTo(current, timeline.entries, picked, true)
-  }, [selected])
+    fitTo(current, entries, selected, true)
+  }, [selectedKey])
 
   const refit = useCallback(() => {
     const current = map.current
     if (!current) return
-    const { timeline, selected } = latest.current
+    const { entries, selected } = latest.current
     current.resize()
-    fitTo(current, timeline.entries, selected === null ? undefined : timeline.entries[selected], false)
+    fitTo(current, entries, selected, false)
   }, [])
 
   return (
-    <section ref={frame} className="day-map" aria-label="Map of the day">
+    <section ref={frame} className="day-map" aria-label={label}>
       <div ref={container} className="day-map-canvas" />
-      {picked && <SelectedEntry entry={picked} />}
+      {children}
       <div className="day-map-controls">
-        {timeline.entries.length > 0 && <FullScreenButton target={frame} onChange={refit} />}
+        {entries.length > 0 && <FullScreenButton target={frame} onChange={refit} />}
         <div className="day-map-zoom">
           <IconButton label="Zoom in" onClick={() => map.current!.zoomIn()}>
             <PlusIcon />

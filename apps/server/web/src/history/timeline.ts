@@ -88,6 +88,9 @@ const TRIP_COLORS = ["#3B82F6", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#EC
 
 export const tripColor = (trip: Trip) => TRIP_COLORS[(trip.index - 1) % TRIP_COLORS.length]
 
+/** The colour of every trip on a range's map, where the cycle of a day's colours would mean nothing. */
+export const RANGE_COLOR = TRIP_COLORS[0]
+
 /** When an entry starts, in Unix seconds; no two entries of a day share it. */
 export const startTime = (entry: Entry) => (entry.kind === "stay" ? entry.start : entry.trip.startTime)
 

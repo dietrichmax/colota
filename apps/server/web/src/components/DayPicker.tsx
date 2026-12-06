@@ -3,42 +3,147 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { useRef } from "react"
-import { shift, shortDate, today } from "./dates.ts"
+import { useRef, useState } from "react"
+import {
+  daysBetween,
+  type DateRange,
+  EARLIEST_DATE,
+  MAX_DAYS,
+  presetOf,
+  presetRange,
+  PRESETS,
+  rangeName,
+  stepLabel,
+  stepRange
+} from "../history/range.ts"
+import { appliable, type CustomRange, markedOf, outOfReach, pickDay, rangeError } from "../history/customRange.ts"
+import { Button } from "./Button.tsx"
+import { Calendar } from "./Calendar.tsx"
+import { RangeFields } from "./RangeFields.tsx"
+import { shortDate } from "./dates.ts"
 import { IconButton } from "./IconButton.tsx"
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx"
 import "./DayPicker.css"
 
-type Props = { date: string; onChange: (date: string) => void }
+type Props = { range: DateRange; today: string; onChange: (range: DateRange) => void }
 
-/** The day as a pill between previous and next; the pill opens the browser's own date picker. */
-export function DayPicker({ date, onChange }: Props) {
-  const input = useRef<HTMLInputElement>(null)
-  const last = today()
+/** The shown day or range as a pill between previous and next; the pill opens the presets and a calendar. */
+export function DayPicker({ range, today, onChange }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const pill = useRef<HTMLButtonElement>(null)
+  // Raised on every open, so the calendar starts afresh at the shown range.
+  const [opens, setOpens] = useState(0)
+  const [custom, setCustom] = useState<CustomRange | null>(null)
+  // The month the calendar shows: the shown range's end, then a date typed into a field.
+  const [shown, setShown] = useState(today)
+  const name = range.from === range.to ? shortDate(range.from) : rangeName(range, today)
+  const current = presetOf(range, today)
+  const ready = custom && appliable(custom, today)
+  const error = custom && rangeError(custom, today)
+
+  function show() {
+    const box = pill.current!.getBoundingClientRect()
+    dialog.current!.style.setProperty("--anchor-top", `${box.bottom + 8}px`)
+    dialog.current!.style.setProperty("--anchor-right", `${document.documentElement.clientWidth - box.right}px`)
+    setCustom(null)
+    setShown(range.to < today ? range.to : today)
+    setOpens((n) => n + 1)
+    dialog.current!.showModal()
+  }
+  const close = () => dialog.current!.close()
+  function choose(next: DateRange) {
+    onChange(next)
+    close()
+  }
+  function startCustom() {
+    // A range already shown opens for editing; a single day starts empty.
+    const fits = range.from !== range.to && appliable({ first: range.from, last: range.to, hovered: null }, today)
+    setCustom(custom ? null : { first: fits ? range.from : "", last: fits ? range.to : "", hovered: null })
+  }
+  function typed(next: CustomRange, date: string) {
+    setCustom(next)
+    if (date >= EARLIEST_DATE && date <= today) setShown(date)
+  }
 
   return (
     <div className="day-picker">
-      <IconButton label="Previous day" onClick={() => onChange(shift(date, -1))}>
+      <IconButton label={stepLabel(range, -1)} onClick={() => onChange(stepRange(range, -1))}>
         <ChevronLeftIcon />
       </IconButton>
-      <span className="day-picker-pill">
-        <button type="button" aria-label={`Pick a day, ${shortDate(date)}`} onClick={() => input.current!.showPicker()}>
-          <CalendarIcon />
-          {shortDate(date)}
-        </button>
-        <input
-          ref={input}
-          type="date"
-          tabIndex={-1}
-          aria-hidden="true"
-          value={date}
-          max={last}
-          onChange={(event) => event.target.value && onChange(event.target.value)}
-        />
-      </span>
-      <IconButton label="Next day" onClick={() => onChange(shift(date, 1))} disabled={date >= last}>
+      <button
+        ref={pill}
+        type="button"
+        id="day-picker-pill"
+        className="day-picker-pill"
+        aria-haspopup="dialog"
+        aria-label={`Choose dates, ${name}`}
+        onClick={show}
+      >
+        <CalendarIcon />
+        <span>{name}</span>
+      </button>
+      <IconButton
+        label={stepLabel(range, 1)}
+        onClick={() => onChange(stepRange(range, 1))}
+        disabled={range.to >= today}
+      >
         <ChevronRightIcon />
       </IconButton>
+      <dialog
+        ref={dialog}
+        className="day-picker-dialog floating"
+        aria-label="Choose dates"
+        onClick={(event) => event.target === dialog.current && close()}
+      >
+        <div className="day-picker-body" key={opens}>
+          <div className="day-picker-presets">
+            {PRESETS.map(({ preset, label }) => (
+              <button
+                key={preset}
+                type="button"
+                aria-current={!custom && current === preset ? "true" : undefined}
+                onClick={() => choose({ ...presetRange(preset, today), preset })}
+              >
+                {label}
+              </button>
+            ))}
+            <button type="button" aria-pressed={custom !== null} onClick={startCustom}>
+              Custom range
+            </button>
+          </div>
+          <div className="day-picker-calendar">
+            {custom && <RangeFields custom={custom} today={today} onChange={typed} />}
+            <Calendar
+              marked={custom ? markedOf(custom, today) : range}
+              today={today}
+              start={shown}
+              isDisabled={(date) => (custom ? outOfReach(custom, date, today) : date > today)}
+              onPick={(date) => (custom ? setCustom(pickDay(custom, date)) : choose({ from: date, to: date }))}
+              onHover={(date) => custom?.first && !custom.last && setCustom({ ...custom, hovered: date })}
+            />
+            <p className={error ? "day-picker-hint error" : "day-picker-hint"} role="status">
+              {error ??
+                (!custom
+                  ? "Pick a day or a range"
+                  : !custom.first
+                    ? "Pick or type the first day"
+                    : !custom.last
+                      ? `Pick the last day, up to ${MAX_DAYS} days`
+                      : `${daysBetween(custom.first, custom.last) + 1} days`)}
+            </p>
+            <div className="actions">
+              <Button variant="plain" onClick={close}>
+                Cancel
+              </Button>
+              {custom && (
+                <Button disabled={!ready} onClick={() => ready && choose(ready)}>
+                  Apply
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      </dialog>
     </div>
   )
 }

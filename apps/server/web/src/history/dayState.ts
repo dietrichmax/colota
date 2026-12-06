@@ -5,6 +5,7 @@
 
 import { type Account, type Problem, RequestError, SignedOut } from "../api.ts"
 import type { LocalDay } from "./day.ts"
+import { type DateRange, dateOf, dayNumber } from "./range.ts"
 
 export type DayState =
   | { kind: "loading" }
@@ -24,9 +25,6 @@ export type DayState =
 
 type Sources = { points: () => Promise<LocalDay>; account: () => Promise<Account | null> }
 
-const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000
-const dateOf = (day: number) => new Date(day * 86_400_000).toISOString().slice(0, 10)
-
 /**
  * Where to look from an empty date at or beyond the first or last UTC day with points. A UTC day's points can lie on
  * the local day before or after it, so a step never skips a day with points and lands at worst on one empty
@@ -40,8 +38,11 @@ export function nearestDates(date: string, today: string, firstDay: number, last
   return { earlier, later: laterOrToday && laterOrToday > date ? laterOrToday : null }
 }
 
-/** Reads a day, and the account only for a day without points. Rejects only with `SignedOut`. */
-export async function loadDay(date: string, today: string, sources: Sources): Promise<DayState> {
+/**
+ * Reads a range of days, and the account only when it holds no points; an empty range offers the nearest dates before
+ * and after it. Rejects only with `SignedOut`.
+ */
+export async function loadDay({ from, to }: DateRange, today: string, sources: Sources): Promise<DayState> {
   try {
     const day = await sources.points()
     if (day.points.length) return { kind: "points", day }
@@ -50,7 +51,8 @@ export async function loadDay(date: string, today: string, sources: Sources): Pr
     return {
       kind: "empty",
       unreadable: day.unreadable,
-      ...nearestDates(date, today, account.firstDay, account.lastDay)
+      earlier: nearestDates(from, today, account.firstDay, account.lastDay).earlier,
+      later: nearestDates(to, today, account.firstDay, account.lastDay).later
     }
   } catch (error) {
     if (error instanceof SignedOut) throw error

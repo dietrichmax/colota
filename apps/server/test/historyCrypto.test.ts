@@ -11,6 +11,7 @@ const fixture = JSON.parse(readFileSync(new URL("../../../fixtures/server/v1.jso
 const [card] = fixture.cards
 const account = fromBase64(card.header.account)
 const DAY = fixture.blocks[0].header.day
+const dateOf = (day: number) => new Date(day * 86_400_000).toISOString().slice(0, 10)
 
 const recoveryKey = () =>
   openWrappedKey(
@@ -89,7 +90,7 @@ test("a day shows every point it can open and counts the blocks it can't, so mis
     .map((point: Point) => point.at)
     .sort((a: number, b: number) => a - b)
 
-  const day = await pointsOf(secretKey, "2026-11-30", read)
+  const day = await pointsOf(secretKey, { from: "2026-11-30", to: "2026-11-30" }, read)
 
   assert.ok(expected.length > 0)
   assert.deepEqual(
@@ -97,6 +98,56 @@ test("a day shows every point it can open and counts the blocks it can't, so mis
     expected
   )
   assert.equal(day.unreadable, 1)
+})
+
+test("a range reads from the UTC day before its first date to the one after its last and keeps only its own dates", async () => {
+  const secretKey = (await recoveryKey())!
+  const blocks = fixture.blocks.map((block: { bytes: string }) => ({ block: block.bytes }))
+  const keyCopies = fixture.keyCopies.map((copy: { bytes: string }) => copy.bytes)
+  const asked: number[][] = []
+  // Answers with the fixture's day whatever is asked, so only the date filter decides what comes back.
+  const read = async (from: number, to: number) => {
+    asked.push([from, to])
+    return [{ day: DAY, inventory: blocks, keyCopies }]
+  }
+  const keys = await dayKeys()
+  const opened = await Promise.all(
+    fixture.blocks.map((block: { bytes: string }) => openBlock(keys, fromBase64(block.bytes)))
+  )
+  const all = opened.flat().filter(Boolean) as Point[]
+
+  const around = await pointsOf(secretKey, { from: dateOf(DAY - 1), to: dateOf(DAY + 1) }, read)
+  const later = await pointsOf(secretKey, { from: dateOf(DAY + 2), to: dateOf(DAY + 5) }, read)
+
+  assert.deepEqual(asked, [
+    [DAY - 2, DAY + 2],
+    [DAY + 1, DAY + 6]
+  ])
+  assert.ok(all.length > 0)
+  assert.equal(around.points.length, all.length)
+  assert.deepEqual(later.points, [])
+})
+
+test("a range left before its blocks are opened stops there instead of opening them for nothing", async () => {
+  const secretKey = (await recoveryKey())!
+  const left = new AbortController()
+  const read = async () => {
+    left.abort()
+    return [
+      {
+        day: DAY,
+        inventory: [],
+        // Touched only by a pointsOf that went on to open the key copies.
+        get keyCopies(): string[] {
+          throw new Error("opened")
+        }
+      }
+    ]
+  }
+
+  await assert.rejects(pointsOf(secretKey, { from: dateOf(DAY), to: dateOf(DAY) }, read, left.signal), {
+    name: "AbortError"
+  })
 })
 
 test("a block whose day key the browser doesn't have opens as nothing", async () => {
