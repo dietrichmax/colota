@@ -19,6 +19,13 @@ test("the browser opens the phone's answer in fixtures/server and gets the accou
   assert.deepEqual(opened, xwing.keygen(fromBase64(fixture.keys.recovery.seed)).secretKey)
 })
 
+test("an id from the server can't add a key to the link, so the phone still checks the browser's own key", () => {
+  const link = new URL(codeText("x&key=AAAA", browser.publicKey))
+
+  assert.equal(link.searchParams.get("id"), "x&key=AAAA")
+  assert.deepEqual(link.searchParams.getAll("key"), [new URL(unlock.code).searchParams.get("key")])
+})
+
 test("an answer opens only for the request it was sealed for and only to the card's recovery key", async () => {
   // A server that moves an answer to another of the user's requests gets nothing opened there.
   assert.equal(await openPhoneAnswer(code("0f5c3d2e-8a71-4b6c-9e10-2d4f6a8b0c1e"), unlock.sealed, recovery), null)

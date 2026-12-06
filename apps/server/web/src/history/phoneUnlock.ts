@@ -14,8 +14,9 @@ export type PhoneCode = { id: string; text: string; secretKey: Uint8Array }
 
 const base64url = (bytes: Uint8Array) => toBase64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
 
-/** What the QR code says: the request and the SHA-256 of the key the phone must seal for. */
-export const codeText = (id: string, publicKey: Uint8Array) => `colota-unlock:1:${id}:${base64url(sha256(publicKey))}`
+/** The link the QR code holds, opened by the phone's camera: the request and the SHA-256 of the key to seal for. */
+export const codeText = (id: string, publicKey: Uint8Array) =>
+  `colota://unlock?id=${encodeURIComponent(id)}&key=${base64url(sha256(publicKey))}`
 
 /** Opens a request with a new one-time key; the phone seals for this key only, whatever key the server hands it. */
 export async function newPhoneCode(): Promise<PhoneCode> {

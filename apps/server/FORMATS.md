@@ -58,7 +58,7 @@ A wrapped key opens only with the password and email it was made with, so changi
 
 ## Phone Unlock
 
-A phone of the account opens the history in a browser without the password. The browser makes a one-time X-Wing key pair and shows a QR code with the text `colota-unlock:1:<id>:<hash>`: `id` is the request ID the server gave, `hash` the SHA-256 of the 1216-byte public key as base64url without padding. Before it seals, the phone checks the public key the server hands it against `hash`, so a server that swaps the key gets nothing it can open.
+A phone of the account opens the history in a browser without the password. The browser makes a one-time X-Wing key pair and shows a QR code with the link `colota://unlock?id=<id>&key=<hash>`, which the phone's camera opens in the app: `id` is the request ID the server gave, URL-encoded, `hash` the SHA-256 of the 1216-byte public key as base64url without padding. Before it seals, the phone checks the public key the server hands it against `hash`, so a server that swaps the key gets nothing it can open.
 
 The answer is `frame([encapsulated key, encrypted seed])`, 1176 bytes: the 1120-byte encapsulated key and the 32-byte `recovery` seed encrypted, 48 bytes with the tag. The encryption is HPKE as for a key copy, with the info the bytes of `colota/phone-unlock/v1` followed by the request ID as text, so an answer moved to another request doesn't open. It is not signed: the browser drops a seed whose X-Wing public key isn't the card's `recovery`.
 
