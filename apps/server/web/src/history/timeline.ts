@@ -31,7 +31,7 @@ const trackPoint = (point: Point): TrackPoint => ({
   point
 })
 
-const SAME_PLACE_METERS = 100
+export const SAME_PLACE_METERS = 100
 
 // A trip's ends belong to the trip, so a stay between two far-apart trips stays where the first one ended.
 function stayOf(from: TrackPoint, to: TrackPoint, between: TrackPoint[]): Omit<Stay, "place"> {

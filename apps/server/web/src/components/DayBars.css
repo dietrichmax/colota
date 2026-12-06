@@ -1,0 +1,135 @@
+.day-bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.day-bars ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day-bars-hours {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 var(--space-sm);
+  font-size: var(--fs-micro);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.day-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  width: 100%;
+  padding: var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.day-bar[aria-pressed="true"] {
+  background-color: var(--color-well);
+}
+
+.day-bar[aria-pressed="true"] .day-bar-track {
+  background-color: var(--color-card);
+}
+
+.day-bar:disabled {
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .day-bar:enabled:hover {
+    background-image: var(--hover-layer);
+  }
+}
+
+.day-bar:enabled:active {
+  background-image: var(--press-layer);
+}
+
+.day-bar:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.day-bar-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  font-size: var(--fs-description);
+}
+
+.day-bar-date {
+  font-weight: 600;
+}
+
+.day-bar:disabled .day-bar-date {
+  color: var(--color-text-disabled);
+}
+
+.day-bar-note {
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.day-bar-track {
+  position: relative;
+  height: 24px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-well);
+}
+
+.day-bar-stay,
+.day-bar-trip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 2px;
+}
+
+.day-bar-stay {
+  box-sizing: border-box;
+  padding: 0 var(--space-xs);
+  overflow: hidden;
+  /* Apart from the track and the trips in both themes, which the container colour isn't in dark. */
+  background-color: color-mix(in srgb, var(--color-primary) 35%, var(--color-card));
+  color: var(--color-text);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  line-height: 24px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.day-bars-legend {
+  display: flex;
+  gap: var(--space-lg);
+  padding: 0 var(--space-sm);
+  font-size: var(--fs-caption);
+  color: var(--color-text-secondary);
+}
+
+.day-bars-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.day-bars-legend .day-bar-stay,
+.day-bars-legend .day-bar-trip {
+  position: static;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border-radius: var(--radius-xs);
+}
