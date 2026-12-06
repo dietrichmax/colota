@@ -4,10 +4,13 @@
   gap: var(--space-sm);
 }
 
+/* Wide enough for every name but a week across New Year, so stepping doesn't move the arrows. */
 .day-picker-pill {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-sm);
+  min-width: 256px;
   height: 40px;
   padding: 0 var(--space-lg);
   border: 0;
@@ -112,14 +115,13 @@
 /* A bottom sheet on a phone: the presets become chips above the calendar, and a long range name is cut. */
 @media (max-width: 700px) {
   .day-picker {
-    flex: 1 1 auto;
+    flex: 1 1 100%;
     min-width: 0;
   }
 
   .day-picker-pill {
     flex: 1 1 auto;
     min-width: 0;
-    justify-content: center;
   }
 
   .day-picker-pill span {
