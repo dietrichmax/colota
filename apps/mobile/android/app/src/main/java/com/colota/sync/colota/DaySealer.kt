@@ -18,6 +18,8 @@ import com.Colota.util.AppLogger
 /** Seals the next block of each day that needs one and keeps it, with a new key's copies, until it is sent. */
 internal class DaySealer(private val keys: ColotaKeys, private val maxPendingBytes: Int) {
 
+    private val monthKeys = MonthKeys(keys)
+
     companion object {
         private const val TAG = "DaySealer"
         // About one upload, held days included, so a full account doesn't seal its whole history to wait here.
@@ -43,13 +45,13 @@ internal class DaySealer(private val keys: ColotaKeys, private val maxPendingByt
         val series: String,
         val uploadBase: Long,
         val keyId: String?,
-        val sealedKey: String?,
         val edits: Int,
         val notBefore: Long
     )
 
-    /** See [ColotaSync.seal]; the caller holds the pass lock. */
-    fun seal(db: SQLiteDatabase, card: Card, phone: PhoneKeys, nowSeconds: Long): Int {
+    /** See [ColotaSync.seal]; the caller holds the pass lock. [resent] is [MonthKeys.resend]'s, one per pass. */
+    fun seal(db: SQLiteDatabase, card: Card, phone: PhoneKeys, nowSeconds: Long, resent: MutableSet<String>): Int {
+        monthKeys.resend(db, card, phone, resent)
         var pending = pendingBytes(db)
         var sealed = 0
         for (day in daysToSeal(db, nowSeconds)) {
@@ -95,11 +97,11 @@ internal class DaySealer(private val keys: ColotaKeys, private val maxPendingByt
         val blocks = blocks(db, day, row.series)
         val dayOver = DayBlocks.isOver(day, nowSeconds)
         val next = DayBlocks.next(dayOver, blocks, PointRows.day(db, day, row.uploadBase), row.edits > 0)
-        val oldKey = if (next?.kind == BlockHeader.SYNC) dayKey(row) else null
-        val key = oldKey ?: ColotaObjects.newDayKey()
-        val newKey = next != null && oldKey == null
+        val kept = if (next != null) monthKeys.find(db, day) else null
+        val key = kept?.key ?: ColotaObjects.newDayKey()
+        val newKey = next != null && kept == null
         val copies = if (newKey) DayBlocks.keyCopies(card, day, key, phone.sign) else emptyList()
-        val sealedKey = if (newKey) keys.sealDayKey(key) else null
+        val sealedKey = if (newKey) keys.sealDayKey(key) else kept?.sealed
         val sealedAt = maxOf(nowSeconds, row.notBefore)
         val bytes = next?.let { DayBlocks.seal(it, card, row.series, day, key, sealedAt, phone.sign) }
         return db.inTransaction {
@@ -108,7 +110,7 @@ internal class DaySealer(private val keys: ColotaKeys, private val maxPendingByt
                 for ((reader, copy) in listOf(card.kem, card.recovery).zip(copies)) {
                     ColotaOutbox.insert(db, ColotaOutbox.Copy(key.id, reader, day, copy))
                 }
-                if (sealedKey != null) {
+                if (sealedKey != null && key.id != row.keyId) {
                     db.execSQL(
                         "UPDATE $DAYS SET key_id = ?, sealed_key = ? WHERE day = ?",
                         arrayOf<Any>(key.id, sealedKey, day)
@@ -127,11 +129,11 @@ internal class DaySealer(private val keys: ColotaKeys, private val maxPendingByt
 
     private fun dayRow(db: SQLiteDatabase, day: Int): Day =
         db.rawQuery(
-            "SELECT series, upload_base, key_id, sealed_key, edits, not_before FROM $DAYS WHERE day = ?",
+            "SELECT series, upload_base, key_id, edits, not_before FROM $DAYS WHERE day = ?",
             arrayOf(day.toString())
         ).use {
             it.moveToFirst()
-            Day(it.getString(0), it.getLong(1), it.getString(2), it.getString(3), it.getInt(4), it.getLong(5))
+            Day(it.getString(0), it.getLong(1), it.getString(2), it.getInt(3), it.getLong(4))
         }
 
     private fun blocks(db: SQLiteDatabase, day: Int, series: String): List<LocalBlock> = db.rawQuery(
@@ -150,12 +152,5 @@ internal class DaySealer(private val keys: ColotaKeys, private val maxPendingByt
                 )
             }
         }
-    }
-
-    /** The day's key for another sync block, or null when there is none or the Keystore no longer opens it. */
-    private fun dayKey(row: Day): DayKey? {
-        val id = row.keyId ?: return null
-        val sealed = row.sealedKey ?: return null
-        return keys.openDayKey(id, sealed)?.let { DayKey(id, it) }
     }
 }

@@ -11,6 +11,9 @@ import java.util.Base64
 /** The server's history doesn't match what the recovery words and the account's cards allow. */
 class HistoryMismatch(message: String) : Exception(message)
 
+/** A day key as a reader got it, with the day its copies name. */
+class ReadKey(val day: Int, val bytes: ByteArray)
+
 /** Checks what the server holds of [account] against the recovery words' [root] and [recovery] keys. */
 internal class HistoryCheck(
     private val account: String,
@@ -18,6 +21,9 @@ internal class HistoryCheck(
     private val recovery: String,
     private val recoverySeed: ByteArray
 ) {
+
+    // Keys of earlier pages stay, since the server sends a copy once per page.
+    private val keys = mutableMapOf<String, ReadKey>()
 
     /** The account's cards by generation, each signed by the words' root key and naming the words' keys. */
     fun cards(info: AccountInfo): Map<Int, Card> {
@@ -32,7 +38,26 @@ internal class HistoryCheck(
     }
 
     /**
-     * Checks [day]'s blocks, each signed by its card's phone, opened with a recovery copy and, from an older
+     * Opens the key copies of a page with the recovery key, each signed by its card's phone and sent with a day of
+     * the month it serves. A month key's copy can come with a later day than a block that uses it, so this runs for
+     * the whole page before [day].
+     */
+    fun copies(days: List<StoredDay>, cards: Map<Int, Card>) = days.forEach { day ->
+        for (bytes in day.keyCopies) {
+            val (card, opened) = cards.values.firstNotNullOfOrNull { card ->
+                ColotaObjects.openKeyCopy(bytes, decode(card.sign), recoverySeed)?.let { card to it }
+            } ?: throw HistoryMismatch("A key copy doesn't open with the recovery key")
+            val (copy, key) = opened
+            val ours = copy.account == account && copy.device == card.device && copy.generation == card.generation
+            if (!ours || MonthKeys.monthOf(copy.day) != MonthKeys.monthOf(day.day)) {
+                throw HistoryMismatch("A key copy is for another month")
+            }
+            keys[copy.key] = ReadKey(copy.day, key)
+        }
+    }
+
+    /**
+     * Checks [day]'s blocks, each signed by its card's phone, opened with a key from [copies] and, from an older
      * generation, adopted by the card of [generation], and hands each block's points to [take] once it passed, so a
      * day of many blocks never sits in memory whole. Returns the day keys of its blocks by key ID.
      */
@@ -41,19 +66,7 @@ internal class HistoryCheck(
         generation: Int,
         cards: Map<Int, Card>,
         take: (List<BlockPoint>) -> Unit
-    ): Map<String, ByteArray> {
-        val dayKeys = mutableMapOf<String, ByteArray>()
-        for (bytes in day.keyCopies) {
-            val (card, opened) = cards.values.firstNotNullOfOrNull { card ->
-                ColotaObjects.openKeyCopy(bytes, decode(card.sign), recoverySeed)?.let { card to it }
-            } ?: throw HistoryMismatch("A key copy doesn't open with the recovery key")
-            val (copy, key) = opened
-            val ours = copy.account == account && copy.device == card.device && copy.generation == card.generation
-            if (!ours || copy.day != day.day) {
-                throw HistoryMismatch("A key copy is for another day")
-            }
-            dayKeys[copy.key] = key
-        }
+    ): Map<String, ReadKey> {
         val adopted = day.adoption?.let { adoption ->
             ColotaObjects.adoptedBlocks(adoption, cards.getValue(generation), day.day)
                 ?: throw HistoryMismatch("An adoption isn't signed by the current phone")
@@ -62,7 +75,7 @@ internal class HistoryCheck(
             val bytes = entry.block ?: throw HistoryMismatch("A block was not sent")
             val card = cards[entry.generation] ?: throw HistoryMismatch("A block has no card")
             if (ColotaObjects.hash(bytes) != entry.hash) throw HistoryMismatch("A block doesn't match its hash")
-            val (header, plaintext) = ColotaObjects.openBlock(bytes, decode(card.sign), dayKeys::get)
+            val (header, plaintext) = ColotaObjects.openBlock(bytes, decode(card.sign)) { keys[it]?.bytes }
                 ?: throw HistoryMismatch("A block doesn't open")
             val matches = header.account == account && header.device == card.device &&
                 header.generation == entry.generation && header.day == day.day && header.series == entry.series &&
@@ -72,7 +85,7 @@ internal class HistoryCheck(
             if (entry.generation < generation && entry.hash !in adopted) throw HistoryMismatch("A block isn't adopted")
             take(pointsOf(plaintext))
         }
-        return day.inventory.associate { it.key to dayKeys.getValue(it.key) }
+        return day.inventory.associate { it.key to keys.getValue(it.key) }
     }
 
     private fun pointsOf(plaintext: ByteArray): List<BlockPoint> {

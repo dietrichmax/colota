@@ -128,7 +128,7 @@ internal class RuleServer(
                     .put("last", block.header.last).put("key", block.header.key)
                     .put("block", Base64.getEncoder().encodeToString(block.bytes))
             }
-            val dayCopies = copies.values.filter { it.header.day == day && it.header.reader == kemReader }
+            val dayCopies = copies.values.filter { it.header.reader == kemReader && copyDay(it, range) == day }
                 .map { Base64.getEncoder().encodeToString(it.bytes) }
             JSONObject().put("day", day).put("inventory", JSONArray(inventory)).put("keyCopies", JSONArray(dayCopies))
                 .put("adoption", JSONObject.NULL)
@@ -136,7 +136,16 @@ internal class RuleServer(
         return LocalServer.reply(200, JSONObject().put("days", answer).put("next", JSONObject.NULL).toString())
     }
 
-    /** `deleteDays`: every block and key copy of the days, each day marked at a whole second. */
+    /** `readDays`: a copy goes with its own day in the range, else with the range's first day that uses its key. */
+    private fun copyDay(copy: Copy, range: IntRange): Int? =
+        if (copy.header.day in range) copy.header.day
+        else live.values.filter { it.header.key == copy.header.key && it.header.day in range }
+            .minOfOrNull { it.header.day }
+
+    /**
+     * `deleteDays`: every block of the days, each day marked at a whole second, and the copies of a key no block uses
+     * any more that name one of the days or lost a block.
+     */
     @Synchronized private fun delete(json: JSONObject): String {
         val signed = Base64.getDecoder().decode(json.getString("request"))
         val request = Signed.verify(b64(card.sign), "colota/delete/v1", signed, 1)?.let { JSONObject(String(it[0])) }
@@ -144,13 +153,14 @@ internal class RuleServer(
             refusals += "delete refused"
             return LocalServer.reply(400, "{}", LocalServer.PROBLEM)
         }
-        for (day in request.getInt("from")..request.getInt("to")) {
-            deletions[day] = now
-            for (hash in live.filterValues { it.header.day == day }.keys) {
-                live.remove(hash)
-                replaced += hash
-            }
-            copies.entries.removeAll { it.value.header.day == day }
+        val days = request.getInt("from")..request.getInt("to")
+        val gone = live.filterValues { it.header.day in days }
+        for (day in days) deletions[day] = now
+        live.keys.removeAll(gone.keys)
+        replaced += gone.keys
+        val lostBlocks = gone.values.map { it.header.key }.toSet()
+        copies.entries.removeAll { (key, copy) ->
+            (copy.header.day in days || key.first in lostBlocks) && live.values.none { it.header.key == key.first }
         }
         if (++deletes == loseDeleteOf) return LocalServer.reply(503)
         return LocalServer.reply(200, JSONObject().put("deletedAt", now).toString())
@@ -215,8 +225,10 @@ internal class RuleServer(
                 it.header.series == header.series && it.header.day == header.day &&
                 it.header.first <= header.last && it.header.last >= header.first
         }
-        fun hasCopy(reader: String) = copies[header.key to reader]?.header
-            ?.let { it.day == header.day && it.generation == header.generation } == true
+        // A key serves every day of its UTC month.
+        fun hasCopy(reader: String) = copies[header.key to reader]?.header?.let {
+            MonthKeys.monthOf(it.day) == MonthKeys.monthOf(header.day) && it.generation == header.generation
+        } == true
         val result = when {
             hash in live || hash in replaced -> "already_stored"
             deletions[header.day]?.let { it > header.sealed } == true -> "deleted"

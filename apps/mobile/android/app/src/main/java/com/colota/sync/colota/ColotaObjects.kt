@@ -84,7 +84,7 @@ data class BlockHeader(
     }
 }
 
-/** A random AES-256 key and its 16-byte ID, both drawn for one day and one card. */
+/** A random AES-256 key and its 16-byte ID, both drawn for one UTC month and one card. */
 class DayKey(val id: String, val bytes: ByteArray)
 
 data class KeyCopyHeader(

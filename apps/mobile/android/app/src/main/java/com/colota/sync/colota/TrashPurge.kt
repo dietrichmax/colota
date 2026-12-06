@@ -81,6 +81,7 @@ internal class TrashPurge(
                 is Answer.RateLimited -> return answer
                 is Answer.Retry -> return answer
             }
+            check.copies(page.days, cards)
             for (day in page.days) {
                 val points = mutableListOf<BlockPoint>()
                 check.day(day, info.generation, cards) { points += it }

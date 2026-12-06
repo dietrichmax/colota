@@ -110,7 +110,7 @@ The phone:
 1. Holds uploads of those days before it sends the request, because a retried delete also removes what arrived in between.
 2. Sends the request and waits for the answer.
 3. Seals later blocks of those days at `deletedAt` or later. A block sealed earlier and never stored is `deleted`.
-4. Sends a key's copies again before its next blocks with that key, since a key that lost all its blocks loses its copies.
+4. Sends a key's copies again when a block with that key comes back `missing_key_copy` and none of its copies is still waiting, since a key that lost all its blocks loses its copies.
 
 Single points are deleted by replacing the day's block. A day from before a phone switch can't be replaced, so it is deleted and uploaded again.
 

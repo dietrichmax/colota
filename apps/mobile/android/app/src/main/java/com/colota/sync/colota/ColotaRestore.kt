@@ -124,7 +124,7 @@ class ColotaRestore(
     }
 
     /** A day's block hashes and the day keys of its blocks by key ID. */
-    private class ReadDay(val hashes: List<String>, val keys: Map<String, ByteArray>)
+    private class ReadDay(val hashes: List<String>, val keys: Map<String, ReadKey>)
 
     /**
      * Every day with blocks, each day checked by [HistoryCheck.day] and its points kept on the phone block by block,
@@ -156,6 +156,7 @@ class ColotaRestore(
                 is Answer.RateLimited -> return answer
                 is Answer.Retry -> return answer
             }
+            account.check.copies(page.days, cards)
             for (day in page.days) {
                 // A day can hold key copies whose blocks aren't stored yet; only days with blocks are adopted.
                 val keys = account.check.day(day, info.generation, cards) { sync.takeHistory(day.day, it, now()) }
@@ -186,12 +187,14 @@ class ColotaRestore(
         return card to bytes
     }
 
-    /** Copies of every day key read for the new card's `kem`, so the phone reads those days without the words. */
+    /**
+     * One copy of every day key read for the new card's `kem`, so the phone reads those days without the words. It
+     * names the day the key's other copies name, since a month key serves many days and the server keeps one day.
+     */
     private fun kemCopies(card: Card, sign: ByteArray, history: Map<Int, ReadDay>) =
-        history.flatMap { (day, read) ->
-            read.keys.map { (id, key) ->
-                ColotaOutbox.Copy(id, card.kem, day, DayBlocks.keyCopy(card, day, DayKey(id, key), sign, card.kem))
-            }
+        history.values.flatMap { it.keys.entries }.distinctBy { it.key }.map { (id, key) ->
+            val copy = DayBlocks.keyCopy(card, key.day, DayKey(id, key.bytes), sign, card.kem)
+            ColotaOutbox.Copy(id, card.kem, key.day, copy)
         }
 
     private fun ownedByPhone(card: Card) = keys.phone()?.owns(card) == true

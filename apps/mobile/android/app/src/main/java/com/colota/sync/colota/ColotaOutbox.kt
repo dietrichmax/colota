@@ -39,7 +39,7 @@ internal class ColotaOutbox(private val maxBodyBytes: Int) {
     /** A key copy waiting for the server; [ownsDay] when its key is its day's current one, so refusals hold the day. */
     class Copy(val keyId: String, val reader: String, val day: Int, val bytes: ByteArray, val ownsDay: Boolean = false)
 
-    class Block(val hash: String, val day: Int, val kind: String, val replaces: String, val bytes: ByteArray)
+    class Block(val hash: String, val day: Int, val replaces: String, val bytes: ByteArray)
 
     class Batch(val copies: List<Copy>, val blocks: List<Block>)
 
@@ -65,16 +65,16 @@ internal class ColotaOutbox(private val maxBodyBytes: Int) {
             }
         }
         val blocks = db.rawQuery(
-            "SELECT b.hash, b.day, b.kind, b.replaces, b.bytes FROM $BLOCKS b JOIN $DAYS d ON d.day = b.day " +
+            "SELECT b.hash, b.day, b.replaces, b.bytes FROM $BLOCKS b JOIN $DAYS d ON d.day = b.day " +
                 "WHERE b.state = $PENDING AND $sendable ORDER BY b.day DESC LIMIT $BLOCKS_PER_BATCH",
             null
         ).use {
             buildList {
                 while (it.moveToNext()) {
-                    val bytes = it.getBlob(4)
+                    val bytes = it.getBlob(3)
                     room -= sentBytes(bytes)
                     if (room < 0 && isNotEmpty()) break
-                    add(Block(it.getString(0), it.getInt(1), it.getString(2), it.getString(3), bytes))
+                    add(Block(it.getString(0), it.getInt(1), it.getString(2), bytes))
                 }
             }
         }
@@ -110,7 +110,10 @@ internal class ColotaOutbox(private val maxBodyBytes: Int) {
         for ((block, result) in batch.blocks.zip(uploaded.blocks)) {
             when (result) {
                 UploadResult.STORED, UploadResult.ALREADY_STORED -> markStored(db, block)
-                UploadResult.MISSING_KEY_COPY -> {
+                UploadResult.MISSING_KEY_COPY -> if (lostKey(db, block)) {
+                    // MonthKeys.resend sends the copies again and frees the day.
+                    hold(db, block.day, result, nowSeconds)
+                } else {
                     AppLogger.w(TAG, "Day ${block.day}: the block waits for its key")
                     continue
                 }
@@ -130,14 +133,21 @@ internal class ColotaOutbox(private val maxBodyBytes: Int) {
                 arrayOf<Any>(block.day, *replaced.toTypedArray())
             )
         }
-        // A day block's key is never used again: later points make a new day block under a new key.
-        if (block.kind == BlockHeader.DAY) {
-            db.execSQL("UPDATE $DAYS SET key_id = NULL, sealed_key = NULL WHERE day = ?", arrayOf(block.day))
-        }
         db.execSQL(
             "UPDATE $DAYS SET dirty = 1, refused = NULL, refused_at = NULL WHERE day = ?",
             arrayOf(block.day)
         )
+    }
+
+    /** Whether the server lost the copies of the day's key: none waits here, so a delete took them. */
+    private fun lostKey(db: SQLiteDatabase, block: Block): Boolean {
+        val key = Signed.unframe(block.bytes, 2)?.let { Signed.unframe(it[0], 3) }
+            ?.let { BlockHeader.fromJson(it[0]) }?.key
+        return db.rawQuery(
+            "SELECT 1 FROM $DAYS d WHERE d.day = ? AND d.key_id = ? " +
+                "AND NOT EXISTS (SELECT 1 FROM $KEY_COPIES c WHERE c.key_id = d.key_id)",
+            arrayOf(block.day.toString(), key)
+        ).use { it.moveToFirst() }
     }
 
     private fun delete(db: SQLiteDatabase, copy: Copy) =

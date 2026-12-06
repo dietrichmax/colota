@@ -97,7 +97,7 @@ class ColotaSync(
      * Seals the next block of each day that has new points, blocks to combine or is over, newest day first, until
      * the pending bytes reach the limit. Returns how many blocks it sealed. Throws on a Keystore failure; retry later.
      */
-    fun seal(nowSeconds: Long): Int {
+    fun seal(nowSeconds: Long, resent: MutableSet<String> = mutableSetOf()): Int {
         PASS.withLock {
             dbHelper.requireNotRestoring()
             val db = dbHelper.writableDatabase
@@ -108,7 +108,7 @@ class ColotaSync(
                 return 0
             }
             NewPointDays.mark(db, newestPoint())
-            return sealer.seal(db, card, phone, nowSeconds)
+            return sealer.seal(db, card, phone, nowSeconds, resent)
         }
     }
 
@@ -160,10 +160,11 @@ class ColotaSync(
     }
 
     private suspend fun rounds(api: ColotaApi, now: () -> Long): Answer<Unit> {
+        val resent = mutableSetOf<String>()
         while (true) {
             val nowSeconds = now()
             val batch = withContext(Dispatchers.IO) {
-                seal(nowSeconds)
+                seal(nowSeconds, resent)
                 outbox.next(dbHelper.readableDatabase, nowSeconds)
             }
             if (batch.copies.isEmpty() && batch.blocks.isEmpty()) return Answer.Ok(Unit)
