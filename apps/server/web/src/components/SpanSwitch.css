@@ -54,7 +54,7 @@
   outline-offset: -2px;
 }
 
-/* A phone gives the switch its own row; the fill alone marks the current span there, so four fit in 360px. */
+/* A phone gives the switch its own row, with less padding so four fit in 360px with the check. */
 @media (max-width: 700px) {
   .span-switch {
     flex: 1 1 100%;
@@ -62,10 +62,6 @@
 
   .span-switch button {
     min-width: 0;
-    padding: 0 var(--space-sm);
-  }
-
-  .span-switch svg {
-    display: none;
+    padding: 0 var(--space-xs);
   }
 }

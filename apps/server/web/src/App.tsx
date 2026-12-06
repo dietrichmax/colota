@@ -28,12 +28,12 @@ type State =
   | { kind: "loading" }
   | { kind: "setup"; needsToken: boolean; version?: string }
   | { kind: "signedOut" }
-  | { kind: "signedIn"; me: Me; page: Page; tab: SettingsTab }
+  | { kind: "signedIn"; me: Me; page: Page; tab: SettingsTab | null }
   | { kind: "unreachable" }
 
 async function readState(): Promise<State> {
   const me = await readMe()
-  if (me) return { kind: "signedIn", me, page: "history", tab: "account" }
+  if (me) return { kind: "signedIn", me, page: "history", tab: null }
   const setup = await readSetupStatus()
   return setup.needed ? { kind: "setup", needsToken: setup.needsToken, version: setup.version } : { kind: "signedOut" }
 }
@@ -86,9 +86,9 @@ export function App() {
   }, [])
 
   const showLink = link !== null && (state.kind === "signedIn" || state.kind === "signedOut")
-  const open = (page: Page, tab?: SettingsTab) => {
+  const open = (page: Page, tab: SettingsTab | null = null) => {
     setSignOutFailed(false)
-    setState((s) => (s.kind === "signedIn" ? { ...s, page, tab: tab ?? s.tab } : s))
+    setState((s) => (s.kind === "signedIn" ? { ...s, page, tab } : s))
   }
   const addPhone = () => open("addPhone")
 

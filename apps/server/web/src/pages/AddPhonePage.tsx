@@ -11,8 +11,9 @@ import {
 } from "../../../../../packages/shared/src/links.ts"
 import { cancelPairing } from "../api.ts"
 import { AddPhone } from "../components/AddPhone.tsx"
+import { BackLink } from "../components/BackLink.tsx"
 import { Card } from "../components/Card.tsx"
-import { CheckIcon, ChevronLeftIcon } from "../components/icons.tsx"
+import { CheckIcon } from "../components/icons.tsx"
 import { LoopbackNote } from "../components/LoopbackNote.tsx"
 import { PageHeading } from "../components/PageHeading.tsx"
 import { onlyThisComputer } from "../pairingLink.ts"
@@ -34,10 +35,7 @@ export function AddPhonePage({ email, onBack }: Props) {
   return (
     <>
       <div className="add-phone-head">
-        <button type="button" className="back-link" onClick={back}>
-          <ChevronLeftIcon />
-          Devices & access
-        </button>
+        <BackLink label="Devices & access" onClick={back} />
         <PageHeading title="Add a phone" subtitle="Pick the app on the phone, then pair it with a code." />
       </div>
       <div className="app-choice">

@@ -4,11 +4,13 @@
  */
 
 import type { Me } from "../api.ts"
-import { PageHeading } from "../components/PageHeading.tsx"
+import { BackLink } from "../components/BackLink.tsx"
+import { ChevronRightIcon } from "../components/icons.tsx"
 import { Row, Rows } from "../components/Rows.tsx"
 import { panelId, tabId, Tabs } from "../components/Tabs.tsx"
 import { DevicesTab } from "./DevicesTab.tsx"
 import { UsersTab } from "./UsersTab.tsx"
+import "./SettingsPage.css"
 
 export type SettingsTab =
   "account" | "devices" | "users" | "backups" | "storage" | "map" | "photos" | "transfer" | "trash"
@@ -25,32 +27,66 @@ const TABS: { id: SettingsTab; label: string }[] = [
   { id: "trash", label: "Trash" }
 ]
 
+const itemId = (id: SettingsTab) => `settings-item-${id}`
+
+// The list and the section swap by CSS, so focus moves once the new one shows.
+const focusLater = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus())
+
 type Props = {
   me: Me
-  tab: SettingsTab
-  onTab: (tab: SettingsTab) => void
+  /** Null until a section is picked: a phone then shows the list of sections, a wider screen Account. */
+  tab: SettingsTab | null
+  onTab: (tab: SettingsTab | null) => void
   onAddPhone: () => void
   onLockHere: () => Promise<void>
 }
 
+/** Tabs on a wide screen; on a phone a list of the sections, each opening on its own with a way back. */
 export function SettingsPage({ me, tab, onTab, onAddPhone, onLockHere }: Props) {
   const admin = me.role === "admin"
   const tabs = TABS.filter((entry) => entry.id !== "users" || admin)
-  const shown = tabs.some((entry) => entry.id === tab) ? tab : "account"
+  const shown = tabs.find((entry) => entry.id === tab) ?? tabs[0]
+
+  function openSection(id: SettingsTab) {
+    onTab(id)
+    focusLater("settings-section-title")
+  }
+  function backToList() {
+    onTab(null)
+    focusLater(itemId(shown.id))
+  }
 
   return (
-    <>
-      <PageHeading title="Settings" />
-      <Tabs label="Settings" tabs={tabs} current={shown} onChange={onTab} />
-      <div className="content" role="tabpanel" id={panelId(shown)} aria-labelledby={tabId(shown)}>
-        {shown === "account" && (
+    <div className={tab ? "content settings settings-open" : "content settings"}>
+      <div className="settings-head">
+        <span className="settings-back">
+          <BackLink label="Settings" onClick={backToList} />
+        </span>
+        <h1 className="settings-title">Settings</h1>
+        <h1 className="settings-section-title" id="settings-section-title" tabIndex={-1}>
+          {shown.label}
+        </h1>
+      </div>
+      <Tabs label="Settings" tabs={tabs} current={shown.id} onChange={onTab} />
+      <ul className="settings-list" aria-label="Settings">
+        {tabs.map((entry) => (
+          <li key={entry.id}>
+            <button type="button" id={itemId(entry.id)} onClick={() => openSection(entry.id)}>
+              {entry.label}
+              <ChevronRightIcon />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="content settings-panel" role="tabpanel" id={panelId(shown.id)} aria-labelledby={tabId(shown.id)}>
+        {shown.id === "account" && (
           <Rows label="Account" titled>
             <Row label="Email">{me.email}</Row>
           </Rows>
         )}
-        {shown === "devices" && <DevicesTab email={me.email} onAddPhone={onAddPhone} onLockHere={onLockHere} />}
-        {shown === "users" && <UsersTab email={me.email} />}
-        {shown === "backups" && (
+        {shown.id === "devices" && <DevicesTab email={me.email} onAddPhone={onAddPhone} onLockHere={onLockHere} />}
+        {shown.id === "users" && <UsersTab email={me.email} />}
+        {shown.id === "backups" && (
           <>
             <Rows label="This server" titled>
               <Row label="Version">{me.version}</Row>
@@ -58,13 +94,13 @@ export function SettingsPage({ me, tab, onTab, onAddPhone, onLockHere }: Props) 
             <Later />
           </>
         )}
-        {(shown === "storage" ||
-          shown === "map" ||
-          shown === "photos" ||
-          shown === "transfer" ||
-          shown === "trash") && <Later />}
+        {(shown.id === "storage" ||
+          shown.id === "map" ||
+          shown.id === "photos" ||
+          shown.id === "transfer" ||
+          shown.id === "trash") && <Later />}
       </div>
-    </>
+    </div>
   )
 }
 
