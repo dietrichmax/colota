@@ -13,12 +13,13 @@ import { DayTabs, type DayView } from "../components/DayTabs.tsx"
 import { ErrorBoundary } from "../components/ErrorBoundary.tsx"
 import { ErrorMessage } from "../components/ErrorMessage.tsx"
 import { ExportButton } from "../components/ExportButton.tsx"
+import { SpanSwitch } from "../components/SpanSwitch.tsx"
 import { RangeSummary } from "../components/RangeSummary.tsx"
 import { SelectedDay } from "../components/SelectedDay.tsx"
 import { SelectedEntry } from "../components/SelectedEntry.tsx"
 import { pointsOf } from "../history/day.ts"
 import { type DayState, loadDay } from "../history/dayState.ts"
-import type { DateRange } from "../history/range.ts"
+import { anchorOf, type DateRange, type Span, spanRange } from "../history/range.ts"
 import { rangeDaysOf } from "../history/rangeDays.ts"
 import { type Entry, indexAt, startTime, timelineOf } from "../history/timeline.ts"
 import "./DayPage.css"
@@ -95,6 +96,7 @@ export function DayPage({ recoveryKey, version, place, onPlace, onAddPhone, onSi
 
   const pick = (next: DateRange) => onPlace({ ...next, selected: null, day: null })
   const openDay = (date: string) => pick({ from: date, to: date })
+  const switchSpan = (span: Span) => pick(spanRange(span, anchorOf(range, now, place.day)))
   const select = (entry: number | null) =>
     onPlace({ ...place, selected: entry === null ? null : startTime(timeline.entries[entry]) })
   const selectDay = (date: string | null) => onPlace({ ...place, day: date })
@@ -124,7 +126,8 @@ export function DayPage({ recoveryKey, version, place, onPlace, onAddPhone, onSi
       <div className="day-header">
         <h1>History</h1>
         <DayPicker range={named} today={now} onChange={pick} />
-        {trips.length > 0 && <ExportButton trips={trips} range={range} today={now} />}
+        <SpanSwitch range={range} onPick={switchSpan} />
+        <ExportButton trips={trips} range={range} today={now} />
       </div>
       <p className="visually-hidden" role="status">
         {state.kind === "loading" ? `Loading ${rangeText(range, now)}` : ""}

@@ -96,9 +96,12 @@ export function presetOf(range: DateRange, today: string): Preset | null {
 
 const sameRange = (a: DateRange, b: DateRange) => a.from === b.from && a.to === b.to
 
-type Unit = "day" | "week" | "month" | "days"
+type Unit = Span | "days"
 
-function unitOf({ from, to }: DateRange): Unit {
+/** What the Day, Week and Month switch shows. */
+export type Span = "day" | "week" | "month"
+
+export function unitOf({ from, to }: DateRange): Unit {
   if (from === to) return "day"
   if (from === startOfWeek(from) && to === addDays(from, 6)) return "week"
   if (from === startOfMonth(from) && to === endOfMonth(from)) return "month"
@@ -123,17 +126,27 @@ export function stepRange(range: DateRange, direction: -1 | 1): DateRange {
   }
 }
 
-/** The range of this one's kind that holds `date`: its week or month, else the day alone. */
-export function rangeAround(range: DateRange, date: string): DateRange {
-  switch (unitOf(range)) {
+/** The day, week or month that holds `date`. */
+export function spanRange(span: Span, date: string): DateRange {
+  switch (span) {
+    case "day":
+      return { from: date, to: date }
     case "week":
       return { from: startOfWeek(date), to: addDays(startOfWeek(date), 6) }
     case "month":
       return { from: startOfMonth(date), to: endOfMonth(date) }
-    default:
-      return { from: date, to: date }
   }
 }
+
+/** The range of this one's kind that holds `date`: its week or month, else the day alone. */
+export function rangeAround(range: DateRange, date: string): DateRange {
+  const unit = unitOf(range)
+  return spanRange(unit === "days" ? "day" : unit, date)
+}
+
+/** The date a switch to another span keeps: the picked day, else today while the range holds it, else its last day. */
+export const anchorOf = (range: DateRange, today: string, picked: string | null) =>
+  picked ?? (range.from <= today && today <= range.to ? today : range.to)
 
 /** "Previous week", "Next 10 days": what the arrows beside the picker do. */
 export function stepLabel(range: DateRange, direction: -1 | 1): string {
