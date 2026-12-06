@@ -217,10 +217,12 @@ async function storeBlock(
   const named = overlapping.map((row) => row.hash.toString("base64")).sort()
   if (!inside || JSON.stringify(named) !== JSON.stringify([...header.replaces].sort())) return "overlap"
 
+  // A key serves the days of one UTC month, so a reader opens 12 keys for a year instead of 365.
   const readers = [recording.card.kem, recording.card.recovery].map(readerId)
   const copies = await client.query(
     `select 1 from key_copies
-     where user_id = $1 and key_id = $2 and day = $3 and generation = $4 and reader = any($5::bytea[])`,
+     where user_id = $1 and key_id = $2 and generation = $4 and reader = any($5::bytea[])
+       and date_trunc('month', date '1970-01-01' + day) = date_trunc('month', date '1970-01-01' + $3::int)`,
     [user, Buffer.from(header.key, "base64"), header.day, header.generation, readers]
   )
   if (copies.rowCount !== 2) return "missing_key_copy"
@@ -337,15 +339,21 @@ export function deleteDays(pool: Pool, device: Device, bytes: Buffer): Promise<{
          on conflict (user_id, day) do update set deleted_at = excluded.deleted_at`,
         [user, device.householdId, from, to, deletedAt]
       )
-      await client.query(
+      const { rows: keys } = await client.query<{ key_id: Buffer }>(
         `with gone as (delete from blocks where user_id = $1 and day between $2 and $3
-           returning user_id, household_id, hash, day)
-         insert into replaced_hashes (user_id, household_id, hash, day) select * from gone`,
+           returning user_id, household_id, hash, day, key_id),
+         moved as (insert into replaced_hashes (user_id, household_id, hash, day)
+           select user_id, household_id, hash, day from gone)
+         select distinct key_id from gone`,
         [user, from, to]
       )
-      for (const table of ["key_copies", "adoptions"]) {
-        await client.query(`delete from ${table} where user_id = $1 and day between $2 and $3`, [user, from, to])
-      }
+      await client.query("delete from adoptions where user_id = $1 and day between $2 and $3", [user, from, to])
+      // A key serves its whole month, so its copies go only once no other day uses it.
+      await client.query(
+        `delete from key_copies k where user_id = $1 and (day between $2 and $3 or key_id = any($4::bytea[]))
+           and not exists (select 1 from blocks b where b.user_id = $1 and b.key_id = k.key_id)`,
+        [user, from, to, keys.map((row) => row.key_id)]
+      )
     }
     return { deletedAt }
   })

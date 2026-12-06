@@ -87,7 +87,7 @@ Each list keeps the order sent. `hash` is the base64 SHA-256 of the item's bytes
 | `already_stored` | both | Stored before, maybe since replaced or deleted. Don't send it again |
 | `deleted` | blocks | Its day was deleted after the block was sealed, and it was never stored |
 | `overlap` | blocks | Stored blocks of the same card device ID, generation, series and day overlap its range and are not exactly the ones it replaces. Read the day again |
-| `missing_key_copy` | blocks | The copies of its key for `kem` and `recovery` are not both stored for its generation |
+| `missing_key_copy` | blocks | The copies of its key for `kem` and `recovery` are not both stored for its generation and UTC month |
 | `over_quota` | both | Past 8 MiB for the day or the user's storage limit |
 | `too_big` | blocks | Over 2 MiB |
 | `out_of_range` | blocks | A day, seal time or upload number outside its range |
@@ -98,7 +98,7 @@ Hashes of replaced and deleted blocks are kept at least 30 days. The same bytes 
 
 ### Deleting
 
-`POST /v1/deletions {"request": "…"}` with a delete request from `FORMATS.md`. It deletes whole UTC days: blocks, key copies and adoptions. The range is cut to the days a block can have, so `from` 0 and `to` 2147483647 is the whole history.
+`POST /v1/deletions {"request": "…"}` with a delete request from `FORMATS.md`. It deletes whole UTC days: blocks and adoptions. A day key serves its whole month, so its copies go only once no block uses it, and only if they name a deleted day or the key had blocks in the range. The range is cut to the days a block can have, so `from` 0 and `to` 2147483647 is the whole history.
 
 | Status | Meaning                                                               |
 | ------ | --------------------------------------------------------------------- |
@@ -110,7 +110,7 @@ The phone:
 1. Holds uploads of those days before it sends the request, because a retried delete also removes what arrived in between.
 2. Sends the request and waits for the answer.
 3. Seals later blocks of those days at `deletedAt` or later. A block sealed earlier and never stored is `deleted`.
-4. Sends the day's key copies again before its next blocks.
+4. Sends a key's copies again before its next blocks with that key, since a key that lost all its blocks loses its copies.
 
 Single points are deleted by replacing the day's block. A day from before a phone switch can't be replaced, so it is deleted and uploaded again.
 
@@ -168,7 +168,7 @@ The recording phone reads with the copies for its card's `kem`. A phone that sen
 
 `GET /v1/account` answers `{"account", "generation", "cards", "firstDay", "lastDay", "wrappedKey"}`. `cards` is the base64 cards, oldest generation first. `firstDay` and `lastDay` are the first and last day with blocks, null without any. `wrappedKey` is false until the recording phone stores a wrapped key and again after a password reset.
 
-`GET /v1/days?from=&to=` answers `{"days": […], "next": …}`, 400 when `from` is after `to`. Each day holds `day`, its `inventory` (`hash`, `generation`, `series`, `first`, `last`, `key`, and `block` with `blocks=true`), the reader's `keyCopies` and the day's `adoption` (null without one). Days without data are left out. A page holds whole days; a page with blocks carries about 2 MiB of them, and a bigger day comes alone. `next` is the first day not sent, null at the end. Always ask again with `from=<next>` and the same `to`. Each page is read from one snapshot.
+`GET /v1/days?from=&to=` answers `{"days": […], "next": …}`, 400 when `from` is after `to`. Each day holds `day`, its `inventory` (`hash`, `generation`, `series`, `first`, `last`, `key`, and `block` with `blocks=true`), the reader's `keyCopies` and the day's `adoption` (null without one). A copy comes with the day it names, or with the first day of the page that uses its key when the named day lies before the page, so a reader opening a page can open every block in it. Days without data are left out. A page holds whole days; a page with blocks carries about 2 MiB of them, and a bigger day comes alone. `next` is the first day not sent, null at the end. Always ask again with `from=<next>` and the same `to`. Each page is read from one snapshot.
 
 ### Switching Phones
 
