@@ -1,0 +1,83 @@
+.settings-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
+}
+
+.settings-back,
+.settings-section-title,
+.settings-list {
+  display: none;
+}
+
+.settings-list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-card);
+  list-style: none;
+}
+
+.settings-list li + li {
+  border-top: 1px solid var(--color-divider);
+}
+
+.settings-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: var(--size-row);
+  padding: 0 var(--space-20);
+  border: 0;
+  background-color: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--fs-label);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-list svg {
+  color: var(--color-text-secondary);
+}
+
+@media (hover: hover) {
+  .settings-list button:hover {
+    background-image: var(--hover-layer);
+  }
+}
+
+.settings-list button:active {
+  background-image: var(--press-layer);
+}
+
+.settings-list button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+/* Where the nine tabs don't fit beside the rail: the list of sections, then one section with a way back, as
+   Android's Settings does. */
+@media (max-width: 1000px) {
+  .settings .tabs {
+    display: none;
+  }
+
+  .settings:not(.settings-open) .settings-list {
+    display: block;
+  }
+
+  .settings:not(.settings-open) .settings-panel,
+  .settings-open .settings-title {
+    display: none;
+  }
+
+  .settings-open .settings-back,
+  .settings-open .settings-section-title {
+    display: block;
+  }
+}

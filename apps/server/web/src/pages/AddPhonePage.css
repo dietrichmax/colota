@@ -5,37 +5,6 @@
   gap: var(--space-sm);
 }
 
-.back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs);
-  min-height: var(--size-chip);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-link);
-  font: inherit;
-  font-size: var(--fs-description);
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.back-link svg {
-  width: 16px;
-  height: 16px;
-}
-
-@media (hover: hover) {
-  .back-link:hover {
-    text-decoration: underline;
-  }
-}
-
-.back-link:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
 .app-choice {
   display: flex;
   flex-direction: column;
