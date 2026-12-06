@@ -21,3 +21,6 @@ export const dayRange = {
     blocks: { type: "boolean" }
   }
 }
+
+/** The browser may also ask for summaries. */
+export const browserDayRange = { ...dayRange, properties: { ...dayRange.properties, summary: { type: "boolean" } } }

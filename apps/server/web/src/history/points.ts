@@ -21,17 +21,28 @@ const COLUMNS = [
   "upload"
 ] as const
 
+const SUMMARY_COLUMNS = [...COLUMNS, "count", "path"] as const
+
 export type Columns = Record<(typeof COLUMNS)[number], number>
+type Decoded = Columns & { count?: number; path?: number }
 /** An unknown value. */
 export const UNKNOWN = -(2 ** 31)
 
-export type Point = Columns & { at: number; zoneName: string; noteText: string | null }
+/**
+ * A summary block's point also says how many points it stands for and the length in meters of the path from the point
+ * before it, which the first point of a block leaves out.
+ */
+export type Point = Columns & { at: number; zoneName: string; noteText: string | null; count?: number; path?: number }
 
 /**
  * The encoded points of a block, read as FORMATS.md describes them. Throws on anything else, so a broken block can't
  * hang or exhaust the tab.
  */
-export function decodePoints(encoded: Uint8Array): { zones: string[]; notes: string[]; points: Columns[] } {
+export function decodePoints(
+  encoded: Uint8Array,
+  summary = false
+): { zones: string[]; notes: string[]; points: Decoded[] } {
+  const columns = summary ? SUMMARY_COLUMNS : COLUMNS
   let at = 0
   const varint = () => {
     let value = 0
@@ -55,9 +66,9 @@ export function decodePoints(encoded: Uint8Array): { zones: string[]; notes: str
   const count = varint()
   const [zones, notes] = [strings(), strings()]
   // Each point takes at least one byte per column.
-  if (count * COLUMNS.length > left()) throw new Error("The points end too early")
-  const points = Array.from({ length: count }, () => ({}) as Columns)
-  for (const column of COLUMNS) {
+  if (count * columns.length > left()) throw new Error("The points end too early")
+  const points = Array.from({ length: count }, () => ({}) as Decoded)
+  for (const column of columns) {
     let previous = 0
     for (const point of points) {
       const zigzag = varint()
@@ -68,6 +79,9 @@ export function decodePoints(encoded: Uint8Array): { zones: string[]; notes: str
   if (left()) throw new Error("The points are longer than their count")
   return { zones, notes, points }
 }
+
+/** How many recorded points these stand for. */
+export const countOf = (points: Point[]) => points.reduce((sum, point) => sum + (point.count ?? 1), 0)
 
 // Far above a day of points at one per second, far below what a deflate bomb would make of a 1 MiB block.
 const MAX_ENCODED_BYTES = 32 * 1024 * 1024
@@ -90,16 +104,18 @@ async function inflate(compressed: Bytes): Promise<Uint8Array> {
 /** A block's points, or null when no day key opens it. */
 export async function openBlock(keys: DayKeys, block: Bytes): Promise<Point[] | null> {
   const [header, iv, sealed] = partsOf(block)
-  const { day, key } = jsonOf<{ day: number; key: string }>(header)
+  const { day, key, kind } = jsonOf<{ day: number; key: string; kind: string }>(header)
   const dayKey = keys.get(key)
   if (!dayKey) return null
   const plaintext = new Uint8Array(
     await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: header }, dayKey, sealed)
   )
   const length = new DataView(plaintext.buffer).getUint32(0)
-  const { zones, notes, points } = decodePoints(await inflate(plaintext.subarray(4, 4 + length)))
-  return points.map((point) => ({
+  const { zones, notes, points } = decodePoints(await inflate(plaintext.subarray(4, 4 + length)), kind === "summary")
+  // The first point's path starts in the day before, so the reader measures that step itself.
+  return points.map(({ path, ...point }, i) => ({
     ...point,
+    ...(path !== undefined && i > 0 && { path: path / 100 }),
     at: day * 86_400 + point.time,
     zoneName: zones[point.zone],
     noteText: point.note ? notes[point.note - 1] : null

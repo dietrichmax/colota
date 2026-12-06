@@ -20,9 +20,10 @@ import { RangeSummary } from "../components/RangeSummary.tsx"
 import { SelectedDay } from "../components/SelectedDay.tsx"
 import { SelectedEntry } from "../components/SelectedEntry.tsx"
 import { pointsOf } from "../history/day.ts"
+import { countOf } from "../history/points.ts"
 import { type DayState, loadDay } from "../history/dayState.ts"
 import { withoutTrash } from "../history/trash.ts"
-import { anchorOf, type DateRange, type Span, spanRange } from "../history/range.ts"
+import { anchorOf, type DateRange, type Span, spanRange, unitOf } from "../history/range.ts"
 import { rangeDaysOf } from "../history/rangeDays.ts"
 import { type Entry, indexAt, startTime, timelineOf } from "../history/timeline.ts"
 import "./DayPage.css"
@@ -83,11 +84,11 @@ export function DayPage({
     loadDay(range, today(), {
       points: async () => {
         const [day, hidden] = await Promise.all([
-          pointsOf(recoveryKey, range, (from, to) => readDays(from, to, signal), signal),
+          pointsOf(recoveryKey, range, (from, to) => readDays(from, to, signal, unitOf(range) === "year"), signal),
           (trash.current ??= readTrash())
         ])
         const points = withoutTrash(day.points, hidden)
-        return { ...day, points, trashed: day.points.length - points.length }
+        return { ...day, points, trashed: countOf(day.points) - countOf(points) }
       },
       account: () => (account.current ??= readAccount())
     }).then(
@@ -183,7 +184,13 @@ export function DayPage({
           {single ? "this day" : "these days"} couldn't be opened, so some points may be missing.
         </ErrorMessage>
       )}
-      {listed && <DayTabs view={view} listLabel={single ? "Trips" : "Days"} onChange={setView} />}
+      {listed && (
+        <DayTabs
+          view={view}
+          listLabel={single ? "Trips" : unitOf(range) === "year" ? "Months" : "Days"}
+          onChange={setView}
+        />
+      )}
       <div className="day" data-view={listed ? view : "map"}>
         <div className="day-stage" id="day-view-map">
           <ErrorBoundary
@@ -256,6 +263,7 @@ export function DayPage({
               found={days}
               selected={shownDay >= 0 ? place.day : null}
               onSelect={selectDayInList}
+              onOpenMonth={(month) => pick(spanRange("month", month))}
             />
           ))}
       </div>

@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type Point, zoneOf } from "./points.ts"
+import { countOf, type Point, zoneOf } from "./points.ts"
 import { haversine, segmentTrips, type Trip, type TripPoint } from "../../../../../packages/shared/src/trips.ts"
 
 export type TrackPoint = TripPoint & { timestamp: number; point: Point }
@@ -54,7 +54,7 @@ function stayOf(from: TrackPoint, to: TrackPoint, between: TrackPoint[]): Omit<S
  */
 export function timelineOf(points: Point[]): Timeline {
   const track = points.map(trackPoint)
-  const trips = segmentTrips(track)
+  const trips = segmentTrips(track).map((trip) => ({ ...trip, distance: pathOf(trip.locations) }))
   const entries: Entry[] = []
   const places: Omit<Stay, "place">[] = []
   const addStay = (stay: Omit<Stay, "place">) => {
@@ -79,8 +79,18 @@ export function timelineOf(points: Point[]): Timeline {
     entries,
     distance: trips.reduce((sum, trip) => sum + trip.distance, 0),
     moving: trips.reduce((sum, trip) => sum + trip.endTime - trip.startTime, 0),
-    points: points.length
+    points: countOf(points)
   }
+}
+
+/** The trip rule's distance, where a summary's point brings the path it stands for. */
+function pathOf(track: TrackPoint[]): number {
+  let total = 0
+  for (let i = 1; i < track.length; i++) {
+    const [from, to] = [track[i - 1], track[i]]
+    total += to.point.path ?? haversine(from.latitude, from.longitude, to.latitude, to.longitude)
+  }
+  return total
 }
 
 // A copy of TRIP_COLORS in apps/mobile/src/utils/trips.ts.

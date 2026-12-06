@@ -6,7 +6,7 @@
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
 import { type Browser, readAccount, readDays } from "../history.ts"
-import { dayRange } from "../http/schemas.ts"
+import { browserDayRange } from "../http/schemas.ts"
 import { countSessionRead } from "../limits.ts"
 
 const browserOf = (user: { householdId: string; id: string }): Browser => ({
@@ -23,12 +23,13 @@ export function historyRoutes(app: FastifyInstance, pool: Pool) {
     return { ...account, unlockable: wrappedKey }
   })
 
-  app.get<{ Querystring: { from: number; to: number; blocks?: boolean } }>(
+  app.get<{ Querystring: { from: number; to: number; blocks?: boolean; summary?: boolean } }>(
     "/api/days",
-    { schema: { querystring: dayRange } },
+    { schema: { querystring: browserDayRange } },
     async ({ user, query }) => {
       await countSessionRead(pool, user.id)
-      return readDays(pool, browserOf(user), query.from, query.to, query.blocks ?? false)
+      const pick = query.summary ? "summaries" : "points"
+      return readDays(pool, browserOf(user), query.from, query.to, query.blocks ?? false, pick)
     }
   )
 }

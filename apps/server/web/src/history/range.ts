@@ -8,7 +8,7 @@ export type Preset = "today" | "last7" | "thisWeek" | "lastWeek" | "thisMonth" |
 /** Local dates as YYYY-MM-DD, both ends included; one day when they are equal. `preset` is the one it was picked as. */
 export type DateRange = { from: string; to: string; preset?: Preset }
 
-/** The longest range a browser loads point by point, until the phone uploads summaries. */
+/** The longest custom range, which the browser loads point by point; a year reads summaries. */
 export const MAX_DAYS = 31
 
 /** The server keeps nothing before 2000, the same floor as the app's year list. */
@@ -98,17 +98,21 @@ const sameRange = (a: DateRange, b: DateRange) => a.from === b.from && a.to === 
 
 type Unit = Span | "days"
 
-/** What the Day, Week and Month switch shows. */
-export type Span = "day" | "week" | "month"
+/** What the Day, Week, Month and Year switch shows. */
+export type Span = "day" | "week" | "month" | "year"
+
+const startOfYear = (date: string) => `${date.slice(0, 4)}-01-01`
+const endOfYear = (date: string) => `${date.slice(0, 4)}-12-31`
 
 export function unitOf({ from, to }: DateRange): Unit {
   if (from === to) return "day"
   if (from === startOfWeek(from) && to === addDays(from, 6)) return "week"
   if (from === startOfMonth(from) && to === endOfMonth(from)) return "month"
+  if (from === startOfYear(from) && to === endOfYear(from)) return "year"
   return "days"
 }
 
-/** The range before (-1) or after (1) this one: a day, a week, a month, or as many days as it holds. */
+/** The range before (-1) or after (1) this one: a day, a week, a month, a year, or as many days as it holds. */
 export function stepRange(range: DateRange, direction: -1 | 1): DateRange {
   switch (unitOf(range)) {
     case "day":
@@ -119,6 +123,10 @@ export function stepRange(range: DateRange, direction: -1 | 1): DateRange {
       const from = addMonths(range.from, direction)
       return { from, to: endOfMonth(from) }
     }
+    case "year": {
+      const from = `${Number(range.from.slice(0, 4)) + direction}-01-01`
+      return { from, to: endOfYear(from) }
+    }
     case "days": {
       const length = lengthOf(range)
       return { from: addDays(range.from, length * direction), to: addDays(range.to, length * direction) }
@@ -126,7 +134,7 @@ export function stepRange(range: DateRange, direction: -1 | 1): DateRange {
   }
 }
 
-/** The day, week or month that holds `date`. */
+/** The day, week, month or year that holds `date`. */
 export function spanRange(span: Span, date: string): DateRange {
   switch (span) {
     case "day":
@@ -135,10 +143,12 @@ export function spanRange(span: Span, date: string): DateRange {
       return { from: startOfWeek(date), to: addDays(startOfWeek(date), 6) }
     case "month":
       return { from: startOfMonth(date), to: endOfMonth(date) }
+    case "year":
+      return { from: startOfYear(date), to: endOfYear(date) }
   }
 }
 
-/** The range of this one's kind that holds `date`: its week or month, else the day alone. */
+/** The range of this one's kind that holds `date`: its week, month or year, else the day alone. */
 export function rangeAround(range: DateRange, date: string): DateRange {
   const unit = unitOf(range)
   return spanRange(unit === "days" ? "day" : unit, date)
@@ -153,7 +163,7 @@ export function stepLabel(range: DateRange, direction: -1 | 1): string {
   return `${direction < 0 ? "Previous" : "Next"} ${kindOf(range)}`
 }
 
-/** "day", "week", "month" or "10 days". */
+/** "day", "week", "month", "year" or "10 days". */
 export function kindOf(range: DateRange): string {
   const unit = unitOf(range)
   return unit === "days" ? `${lengthOf(range)} days` : unit
@@ -165,8 +175,9 @@ export const daysSoFar = (range: DateRange, today: string) =>
 
 const yearOf = (date: string) => date.slice(0, 4)
 
-/** "30 Nov - 6 Dec", with the year when the range leaves this one; "November 2025" for a whole month. */
+/** "30 Nov - 6 Dec", with the year when the range leaves this one; "November 2025" for a whole month, "2025" for a year. */
 export function spanOf(range: DateRange, today: string): string {
+  if (unitOf(range) === "year") return yearOf(range.from)
   const otherYear = yearOf(range.from) !== yearOf(today) || yearOf(range.to) !== yearOf(today)
   if (unitOf(range) === "month") return formatDate(range.from, { month: "long", ...(otherYear && { year: "numeric" }) })
   const day = (date: string) =>

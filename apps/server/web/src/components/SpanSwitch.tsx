@@ -10,12 +10,13 @@ import "./SpanSwitch.css"
 const SPANS: { span: Span; label: string }[] = [
   { span: "day", label: "Day" },
   { span: "week", label: "Week" },
-  { span: "month", label: "Month" }
+  { span: "month", label: "Month" },
+  { span: "year", label: "Year" }
 ]
 
 type Props = { range: DateRange; onPick: (span: Span) => void }
 
-/** Day, Week or Month around the shown dates; a custom range presses none. Year waits for summaries. */
+/** Day, Week, Month or Year around the shown dates; a custom range presses none. */
 export function SpanSwitch({ range, onPick }: Props) {
   const unit = unitOf(range)
   return (
@@ -26,9 +27,6 @@ export function SpanSwitch({ range, onPick }: Props) {
           {label}
         </button>
       ))}
-      <button type="button" disabled title="Coming later">
-        Year
-      </button>
     </div>
   )
 }
