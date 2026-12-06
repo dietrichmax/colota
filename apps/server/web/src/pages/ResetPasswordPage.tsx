@@ -75,7 +75,7 @@ export function ResetPasswordPage({ token, signedInAs, onDone, onCancel }: Props
         {!window.isSecureContext && (
           <ErrorMessage>Setting a password needs HTTPS. Open the link through your HTTPS address.</ErrorMessage>
         )}
-        <p className="card-text">Afterwards, check Devices in Settings and remove any phone you don't know.</p>
+        <p className="card-text">Afterwards, check Devices & access in Settings and remove any phone you don't know.</p>
         <PasswordForm
           email={found.email}
           submit="Set password"

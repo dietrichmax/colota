@@ -12,14 +12,14 @@ import { ErrorMessage } from "./components/ErrorMessage.tsx"
 import { Header } from "./components/Header.tsx"
 import { NavRail, type Page } from "./components/NavRail.tsx"
 import { AcceptInvitePage } from "./pages/AcceptInvitePage.tsx"
+import { AddPhonePage } from "./pages/AddPhonePage.tsx"
 import { DayPage, type DayPlace } from "./pages/DayPage.tsx"
 import { forget } from "./history/keepUnlocked.ts"
 import { LoginPage } from "./pages/LoginPage.tsx"
 import { ResetPasswordPage } from "./pages/ResetPasswordPage.tsx"
-import { SettingsPage } from "./pages/SettingsPage.tsx"
+import { SettingsPage, type SettingsTab } from "./pages/SettingsPage.tsx"
 import { SetupPage } from "./pages/SetupPage.tsx"
 import { UnlockPage } from "./pages/UnlockPage.tsx"
-import { UsersPage } from "./pages/UsersPage.tsx"
 import { takeToken, type TokenLink } from "./tokenLink.ts"
 import { useIdleLock } from "./useIdleLock.ts"
 import { useSessionCheck } from "./useSessionCheck.ts"
@@ -28,12 +28,12 @@ type State =
   | { kind: "loading" }
   | { kind: "setup"; needsToken: boolean; version?: string }
   | { kind: "signedOut" }
-  | { kind: "signedIn"; me: Me; page: Page }
+  | { kind: "signedIn"; me: Me; page: Page; tab: SettingsTab }
   | { kind: "unreachable" }
 
 async function readState(): Promise<State> {
   const me = await readMe()
-  if (me) return { kind: "signedIn", me, page: "history" }
+  if (me) return { kind: "signedIn", me, page: "history", tab: "account" }
   const setup = await readSetupStatus()
   return setup.needed ? { kind: "setup", needsToken: setup.needsToken, version: setup.version } : { kind: "signedOut" }
 }
@@ -86,10 +86,11 @@ export function App() {
   }, [])
 
   const showLink = link !== null && (state.kind === "signedIn" || state.kind === "signedOut")
-  const open = (page: Page) => {
+  const open = (page: Page, tab?: SettingsTab) => {
     setSignOutFailed(false)
-    setState((s) => (s.kind === "signedIn" ? { ...s, page } : s))
+    setState((s) => (s.kind === "signedIn" ? { ...s, page, tab: tab ?? s.tab } : s))
   }
+  const addPhone = () => open("addPhone")
 
   // Waits for the server, or the unlock page would open the kept key again at once. Also without `kept`: the server
   // may keep a key this tab never reopened, which Settings shows.
@@ -123,28 +124,30 @@ export function App() {
   }
 
   if (!showLink && state.kind === "signedIn") {
-    const { me, page } = state
+    const { me, page, tab } = state
     return (
       <div className="shell">
         <NavRail
           page={page}
-          admin={me.role === "admin"}
           onOpen={open}
           onLock={recoveryKey ? () => stopKeeping().then(lock) : undefined}
           onSignOut={signOut}
         />
-        <div className={`page ${page === "users" ? "narrow" : page === "history" && recoveryKey ? "wide" : ""}`}>
+        <div className={`page ${page !== "history" || recoveryKey ? "wide" : ""}`}>
           <main className="content">
             {signOutFailed && <ErrorMessage>Signing out didn't work. Try again.</ErrorMessage>}
-            {page === "users" && <UsersPage email={me.email} />}
-            {page === "settings" && <SettingsPage me={me} onLockHere={() => stopKeeping().then(lock)} />}
-            {page === "history" && !recoveryKey && (
-              <UnlockPage
-                email={me.email}
-                returning={place !== null}
-                onUnlocked={unlocked}
-                onAddPhone={() => open("settings")}
+            {page === "settings" && (
+              <SettingsPage
+                me={me}
+                tab={tab}
+                onTab={(tab) => open("settings", tab)}
+                onAddPhone={addPhone}
+                onLockHere={() => stopKeeping().then(lock)}
               />
+            )}
+            {page === "addPhone" && <AddPhonePage email={me.email} onBack={() => open("settings", "devices")} />}
+            {page === "history" && !recoveryKey && (
+              <UnlockPage email={me.email} returning={place !== null} onUnlocked={unlocked} onAddPhone={addPhone} />
             )}
             {page === "history" && recoveryKey && place && (
               <DayPage
@@ -152,7 +155,7 @@ export function App() {
                 version={me.version}
                 place={place}
                 onPlace={setPlace}
-                onAddPhone={() => open("settings")}
+                onAddPhone={addPhone}
                 onSignedOut={signedOut}
               />
             )}

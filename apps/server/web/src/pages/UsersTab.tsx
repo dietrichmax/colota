@@ -10,13 +10,12 @@ import { Card } from "../components/Card.tsx"
 import { CopyButton } from "../components/CopyButton.tsx"
 import { dayOf } from "../components/dates.ts"
 import { ErrorMessage } from "../components/ErrorMessage.tsx"
-import { PageHeading } from "../components/PageHeading.tsx"
 import { Row, Rows } from "../components/Rows.tsx"
 import { UserList } from "../components/UserList.tsx"
 import { tokenLink } from "../tokenLink.ts"
 import { useLoad } from "../useLoad.ts"
 
-export function UsersPage({ email }: { email: string }) {
+export function UsersTab({ email }: { email: string }) {
   const { data: users, failed: usersFailed, reload: loadUsers } = useLoad(listUsers)
   const { data: invites, failed: loadFailed, reload: load } = useLoad(listInvites)
   const [created, setCreated] = useState<{ title: string; text: string; link: string; invite?: string } | null>(null)
@@ -68,10 +67,10 @@ export function UsersPage({ email }: { email: string }) {
 
   return (
     <>
-      <PageHeading
-        title="Users"
-        subtitle="Invite people to this server with a link. Each gets their own account. A reset link sets a new password for someone who forgot theirs."
-      />
+      <p className="subtitle">
+        Invite people to this server with a link. Each gets their own account. A reset link sets a new password for
+        someone who forgot theirs.
+      </p>
       {created && (
         <Card tight aria-labelledby={linkId}>
           <h2 id={linkId} ref={linkHeading} tabIndex={-1}>
