@@ -18,6 +18,7 @@
   inset: 0;
   display: flex;
   gap: var(--space-lg);
+  opacity: 0.4;
 }
 
 .locked-map {
@@ -66,8 +67,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--color-overlay) 64%, transparent);
 }
 
 .locked-overlay > .card {
