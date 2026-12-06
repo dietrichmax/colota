@@ -7,6 +7,7 @@ import com.Colota.data.ColotaTables
 import com.Colota.data.DatabaseHelper
 import com.Colota.importer.ImportRow
 import com.Colota.sync.colota.BlockHeader.Companion.DAY
+import com.Colota.sync.colota.BlockHeader.Companion.SUMMARY
 import com.Colota.sync.colota.BlockPoint.Companion.UNKNOWN
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -145,7 +146,8 @@ class ColotaSyncTest {
         save(100 - 86_400L)
 
         assertEquals(1, sync.seal(noon))
-        assertEquals(1, count("SELECT COUNT(*) FROM colota_blocks"))
+        assertEquals(0, count("SELECT COUNT(*) FROM colota_blocks WHERE day = $day"))
+        assertEquals(1, count("SELECT COUNT(*) FROM colota_blocks WHERE day = ${day - 1} AND kind = 'day'"))
         assertEquals(2, count("SELECT COUNT(*) FROM colota_key_copies"))
         assertEquals(1, count("SELECT dirty FROM colota_days WHERE day = $day AND key_id IS NULL"))
 
@@ -219,6 +221,62 @@ class ColotaSyncTest {
         val (header, _) = ColotaObjects.openBlock(block, b64(card.sign)) { dayKey(it) }!!
         assertEquals(DAY to 1, header.kind to header.replaces.size)
         assertEquals(listOf(1, 2), open(block).map { it.upload })
+    }
+
+    @Test
+    fun `an over day's block comes with a summary of all its points, which the next one replaces`() {
+        for (offset in 0L until 600L step 5) save(36_000 + offset, lat = 48.0 + offset * 1e-4)
+        val over = (day + 1) * 86_400L + 3_600
+        sync.seal(over)
+        val (first, firstCounts) = openSummary(pendingSummaries().single())
+        assertEquals(listOf(SUMMARY, 1, Int.MAX_VALUE), listOf(first.kind, first.first, first.last))
+        assertNotEquals("a series no day block replaces", headerOf(pendingBlocks().single()).series, first.series)
+        assertEquals(120, firstCounts.sum())
+        storeAll()
+
+        save(50_000)
+        sync.seal(over)
+        val second = pendingSummaries().single()
+        val (header, counts) = openSummary(second)
+        assertEquals(first.series, header.series)
+        assertEquals(rows("SELECT hash FROM colota_blocks WHERE kind = 'summary' AND state = 1"), header.replaces)
+        assertEquals("the late point counts too", 121, counts.sum())
+    }
+
+    @Test
+    fun `a day that isn't over gets no summary, since the points after it would be missing from it`() {
+        save(100)
+        save(200)
+        sync.seal(noon)
+
+        assertEquals(0, count("SELECT COUNT(*) FROM colota_blocks WHERE kind = 'summary'"))
+    }
+
+    @Test
+    fun `nothing more is planned for a day while its summary is unsent, since the next summary replaces it`() {
+        save(100)
+        val over = (day + 1) * 86_400L + 3_600
+        sync.seal(over)
+        db.writableDatabase.execSQL("UPDATE colota_blocks SET state = 1 WHERE kind != 'summary'")
+        save(200)
+
+        assertEquals(0, sync.seal(over))
+        db.writableDatabase.execSQL("UPDATE colota_blocks SET state = 1")
+        db.writableDatabase.execSQL("UPDATE colota_days SET dirty = 1")
+        assertEquals(1, sync.seal(over))
+    }
+
+    @Test
+    fun `a day that holds a block of another series gets no summary, which would hide that block's points`() {
+        save(100)
+        db.writableDatabase.execSQL(
+            "INSERT INTO colota_blocks (hash, day, series, first, last, count, kind, replaces, state) " +
+                "VALUES ('kept', $day, 'other', 1, 1, 1, 'sync', '', 1)"
+        )
+        sync.seal((day + 1) * 86_400L + 3_600)
+
+        assertEquals(DAY, headerOf(pendingBlocks().single()).kind)
+        assertEquals(0, count("SELECT COUNT(*) FROM colota_blocks WHERE kind = 'summary'"))
     }
 
     @Test
@@ -384,8 +442,8 @@ class ColotaSyncTest {
             assertEquals(0, count("SELECT COUNT(*) FROM colota_blocks WHERE state = 0 OR bytes IS NOT NULL"))
 
             assertEquals(Answer.Ok(Unit), sync.sync(server.api) { (day + 1) * 86_400L + 3_600 })
-            assertEquals(listOf(DAY), server.blocks.map { headerOf(it).kind }.drop(1))
-            assertEquals(1, count("SELECT COUNT(*) FROM colota_blocks"))
+            assertEquals(listOf(DAY), withoutSummaries(server.blocks).map { headerOf(it).kind }.drop(1))
+            assertEquals(listOf(DAY, SUMMARY), rows("SELECT kind FROM colota_blocks ORDER BY kind"))
             assertEquals(1, count("SELECT COUNT(*) FROM colota_days WHERE sealed_key IS NOT NULL"))
         }
 
@@ -555,7 +613,7 @@ class ColotaSyncTest {
         save(200)
         save(200 - 86_400L)
         sync.sync(server.api) { noon }
-        assertEquals(listOf(day - 1), server.blocks.drop(sent).map { headerOf(it).day })
+        assertEquals(listOf(day - 1), withoutSummaries(server.blocks.drop(sent)).map { headerOf(it).day })
         assertEquals(1, count("SELECT COUNT(*) FROM colota_days WHERE day = $day AND refused = 'invalid'"))
         assertEquals(1, pendingBlocks().size)
     }
@@ -596,13 +654,14 @@ class ColotaSyncTest {
             server.result = { block, bytes -> if (block) waiting[day - headerOf(bytes).day] else "stored" }
             sync.sync(server.api) { noon }
             sync.sync(server.api) { noon + 2 * 86_400 }
-            assertEquals(4, server.blocks.size)
+            val sent = server.blocks.size
+            assertEquals(4, withoutSummaries(server.blocks).size)
             assertEquals(waiting, refusals())
 
             server.result = { _, _ -> "stored" }
             sync.release()
             sync.sync(server.api) { noon + 2 * 86_400 }
-            for (sent in 0..3) assertArrayEquals(server.blocks[sent], server.blocks[sent + 4])
+            for (i in 0 until sent) assertArrayEquals(server.blocks[i], server.blocks[i + sent])
             assertEquals(0, count("SELECT COUNT(*) FROM colota_days WHERE refused IS NOT NULL"))
         }
 
@@ -684,7 +743,8 @@ class ColotaSyncTest {
         sync.sync(server.api) { noon }
 
         assertEquals(day - 100, headerOf(server.blocks.last()).day)
-        assertEquals(1, count("SELECT COUNT(*) FROM colota_blocks WHERE state = 1"))
+        val stored = rows("SELECT DISTINCT day FROM colota_blocks WHERE state = 1").map { it.toInt() }
+        assertEquals(listOf(day - 100), stored)
     }
 
     @Test
@@ -716,12 +776,13 @@ class ColotaSyncTest {
         val copies = db.readableDatabase.rawQuery("SELECT bytes FROM colota_key_copies", null).use {
             buildList { while (it.moveToNext()) add(it.getBlob(0)) }
         }
-        val limit = 1024 + copies.sumOf { androidChars(it) } + 2 * pendingBlocks().maxOf { androidChars(it) }
+        val sealed = pendingBlocks(summaries = true)
+        val limit = 1024 + copies.sumOf { androidChars(it) } + 2 * sealed.maxOf { androidChars(it) }
         ColotaSync(db, colotaKeys, maxBodyBytes = limit).sync(server.api) { noon }
 
         assertTrue(server.bodySizes.all { it <= limit })
         assertTrue(server.batches.size >= 2)
-        assertEquals(5, server.blocks.size)
+        assertEquals(sealed.size, server.blocks.size)
     }
 
     @Test
@@ -814,10 +875,24 @@ class ColotaSyncTest {
         execSQL("UPDATE colota_days SET dirty = 1")
     }
 
-    private fun pendingBlocks(): List<ByteArray> =
-        db.readableDatabase.rawQuery("SELECT bytes FROM colota_blocks WHERE state = 0", null).use {
+    /** The blocks not sent yet, with [summaries] also the summaries. */
+    private fun pendingBlocks(summaries: Boolean = false): List<ByteArray> =
+        db.readableDatabase.rawQuery(
+            "SELECT bytes FROM colota_blocks WHERE state = 0" + if (summaries) "" else " AND kind != 'summary'",
+            null
+        ).use {
             buildList { while (it.moveToNext()) add(it.getBlob(0)) }
         }
+
+    private fun withoutSummaries(blocks: List<ByteArray>) = blocks.filter { headerOf(it).kind != SUMMARY }
+
+    private fun pendingSummaries() = pendingBlocks(summaries = true).filter { headerOf(it).kind == SUMMARY }
+
+    /** A summary's header and how many points each of its points stands for. */
+    private fun openSummary(block: ByteArray): Pair<BlockHeader, IntArray> {
+        val (header, plaintext) = ColotaObjects.openBlock(block, b64(card.sign)) { dayKey(it) }!!
+        return header to BlockPoints.decodeColumns(BlockPoints.unpack(plaintext), 2).second[0]
+    }
 
     /** (reader, key ID) of every key copy. */
     private fun keyCopies(): List<Pair<String, String>> =

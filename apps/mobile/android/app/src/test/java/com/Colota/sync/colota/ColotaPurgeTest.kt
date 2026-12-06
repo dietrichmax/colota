@@ -174,8 +174,11 @@ class ColotaPurgeTest {
         val late = at(day - 1, 20 * 3600)
         db.saveLocation(latitude = 48.1, longitude = 11.6, timestamp = late)
         settle()
+        // The late point's block came after the delete took the month key's copies, and its summary replaces one the
+        // delete took too, which it tries again each time a block of its day goes through, until the delete is resent.
         val refusals = server.refusals()
-        assertEquals("the lost delete took the month key's copies", listOf("missing_key_copy"), refusals)
+        assertEquals(listOf("missing_key_copy"), refusals.filter { it != "overlap" })
+        assertTrue("the summary of the late point", "overlap" in refusals)
         assertEquals(emptyList<String>(), server.lost())
         assertEquals((kept + late).sorted(), serverTimes())
         assertCleanedUp()
@@ -255,6 +258,7 @@ class ColotaPurgeTest {
         assertEquals(0, count("colota_purge"))
         assertEquals(0, count("colota_purge_days"))
         assertEquals(0, count("colota_trash WHERE entry = '${entry.id}'"))
+        assertEquals(emptyList<String>(), server.wrongSummaries())
     }
 
     private fun serverTimes() =

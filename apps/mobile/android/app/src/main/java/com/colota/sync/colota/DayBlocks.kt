@@ -6,6 +6,7 @@
 package com.Colota.sync.colota
 
 import com.Colota.sync.colota.BlockHeader.Companion.DAY
+import com.Colota.sync.colota.BlockHeader.Companion.SUMMARY
 import com.Colota.sync.colota.BlockHeader.Companion.SYNC
 import java.util.Base64
 
@@ -20,10 +21,16 @@ data class LocalBlock(
     val stored: Boolean
 )
 
-/** The next block to seal: its points in time order and the blocks it replaces. */
-class NextBlock(val kind: String, val points: List<BlockPoint>, val replaces: List<String>) {
-    val first get() = points.minOf { it.upload }
-    val last get() = points.maxOf { it.upload }
+/** The next block to seal: its points in time order, the blocks it replaces and a summary's [extra] columns. */
+class NextBlock(
+    val kind: String,
+    val points: List<BlockPoint>,
+    val replaces: List<String>,
+    val extra: List<IntArray> = emptyList()
+) {
+    // A summary spans every upload number, so it overlaps the day's earlier summary and replaces it.
+    val first get() = if (kind == SUMMARY) 1 else points.minOf { it.upload }
+    val last get() = if (kind == SUMMARY) Int.MAX_VALUE else points.maxOf { it.upload }
 }
 
 /**
@@ -93,7 +100,8 @@ object DayBlocks {
             first = next.first, last = next.last, kind = next.kind, key = key.id, replaces = next.replaces,
             sealed = sealedSeconds
         )
-        return ColotaObjects.sealBlock(header, BlockPoints.pack(BlockPoints.encode(next.points)), key.bytes, signSeed)
+        val plaintext = BlockPoints.pack(BlockPoints.encode(next.points, next.extra))
+        return ColotaObjects.sealBlock(header, plaintext, key.bytes, signSeed)
     }
 
     /** One copy for the phone's `kem` and one for the account's `recovery`; the server wants both before a block. */

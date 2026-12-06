@@ -47,11 +47,12 @@ internal class TestAccount(val entropy: ByteArray = Random(1).nextBytes(32)) {
             generation: Int = this.generation,
             account: String = id,
             device: String = card.device,
-            plaintext: ByteArray = BlockPoints.pack(BlockPoints.encode(listOf(point(first))))
+            plaintext: ByteArray = BlockPoints.pack(BlockPoints.encode(listOf(point(first)))),
+            kind: String = BlockHeader.SYNC
         ): StoredBlock {
             val series = ColotaObjects.newSeries()
             val header = BlockHeader(
-                account, device, generation, series, day, first, first + 60, BlockHeader.SYNC, key.id, emptyList(),
+                account, device, generation, series, day, first, first + 60, kind, key.id, emptyList(),
                 day * 86_400L
             )
             val block = ColotaObjects.sealBlock(header, plaintext, key.bytes, keys.sign)

@@ -49,7 +49,7 @@ test("every key, header and point of the test vectors matches its bytes", () => 
     assert.ok(plaintext.length >= 128 && (plaintext.length & (plaintext.length - 1)) === 0)
     const encoded = inflateRawSync(plaintext.subarray(4, 4 + plaintext.readUInt32BE(0)))
     assert.equal(encoded.toString("base64"), block.encoded)
-    assert.deepEqual(decodePoints(new Uint8Array(encoded)), {
+    assert.deepEqual(decodePoints(new Uint8Array(encoded), block.header.kind === "summary"), {
       zones: block.zones,
       notes: block.notes,
       points: block.points
@@ -111,9 +111,13 @@ test("the server takes every object of the test vectors", async (t) => {
   }
   const read = await server.app.inject({ url: `/v1/days?from=${day}&to=${day}&blocks=true`, headers: as(server.token) })
   const [stored] = read.json().days
+  // The day block replaced the sync block; the summary sits beside it.
   assert.deepEqual(
-    stored.inventory.map((entry: { block: string }) => entry.block),
-    [fixture.blocks.at(-1).bytes]
+    stored.inventory.map((entry: { block: string }) => entry.block).toSorted(),
+    fixture.blocks
+      .slice(1)
+      .map((block: { bytes: string }) => block.bytes)
+      .toSorted()
   )
   const kemCopies = fixture.keyCopies.filter(
     (copy: { header: { reader: string } }) => copy.header.reader === fixture.keys.phones[0].kem.reader

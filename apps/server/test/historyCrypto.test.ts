@@ -39,9 +39,14 @@ test("the browser opens the recovery key with the password and reads the blocks 
   assert.deepEqual([...keys.keys()].sort(), fixture.keys.days.map((day: { id: string }) => day.id).sort())
   for (const block of fixture.blocks) {
     const points = (await openBlock(keys, fromBase64(block.bytes)))!
+    // A summary's path is in centimetres, and the first point's step is the reader's to measure.
+    const columns = block.points.map(({ path, ...point }: { path?: number }, i: number) => ({
+      ...point,
+      ...(path !== undefined && i > 0 && { path: path / 100 })
+    }))
     assert.deepEqual(
       points.map(({ at, zoneName, noteText, ...columns }) => columns),
-      block.points
+      columns
     )
     assert.deepEqual(
       points.map((point) => [point.at, point.zoneName, point.noteText]),

@@ -183,6 +183,8 @@ class ColotaCrashTest {
         val times = server.points(day).map { at(it.time.toLong()) }.sorted()
         assertEquals(case, timestamps(), times)
         assertEquals(case, 1, server.blocks(day).size)
+        assertEquals(case, 1, server.summaries(day).size)
+        assertEquals(case, emptyList<String>(), server.wrongSummaries())
         assertEquals(case, 0, count("SELECT COUNT(*) FROM colota_blocks WHERE state = 0"))
         assertEquals(case, 0, count("SELECT COUNT(*) FROM colota_key_copies"))
     }

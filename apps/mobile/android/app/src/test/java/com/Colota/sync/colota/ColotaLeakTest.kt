@@ -158,11 +158,15 @@ class ColotaLeakTest {
         )
         val dayKeys = opened.associate { (_, it) -> it.first.key to it.second }
         val blocks = sent(requests, "blocks")
-        val plaintexts = blocks.map { block ->
-            signers.firstNotNullOfOrNull { ColotaObjects.openBlock(block, it, dayKeys::get)?.second }
+        val openedBlocks = blocks.map { block ->
+            signers.firstNotNullOfOrNull { ColotaObjects.openBlock(block, it, dayKeys::get) }
                 ?: throw AssertionError("A sent block doesn't open")
         }
-        val points = plaintexts.flatMap { BlockPoints.decode(BlockPoints.unpack(it)) }
+        val plaintexts = openedBlocks.map { it.second }
+        val points = openedBlocks.flatMap { (header, plaintext) ->
+            val extra = if (header.kind == BlockHeader.SUMMARY) 2 else 0
+            BlockPoints.decodeColumns(BlockPoints.unpack(plaintext), extra).first
+        }
         assertTrue("A block holds the note", points.any { it.note == note })
         assertTrue("The new phone's point went up", points.any { it.time == 7_200 })
         // A repeated IV under one day key, or a repeated encapsulation, would let the server combine two ciphertexts.

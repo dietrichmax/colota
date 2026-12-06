@@ -72,6 +72,7 @@ data class BlockHeader(
     companion object {
         const val SYNC = "sync"
         const val DAY = "day"
+        const val SUMMARY = "summary"
 
         fun fromJson(json: ByteArray): BlockHeader? = exactly(json, BlockHeader::toJson) {
             val replaces = it.getJSONArray("replaces")
