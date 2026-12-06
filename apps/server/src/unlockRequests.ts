@@ -34,22 +34,21 @@ export async function openUnlockRequest(
 
 export type UnlockState = { kind: "sealed"; sealed: string } | { kind: "waiting" } | { kind: "none" }
 
-/** Hands the session the phone's answer once, so a later read can't take it again. */
-export function readUnlockRequest(pool: Pool, user: User, session: string): Promise<UnlockState> {
+/** Hands the session's request its phone's answer once, so a later read or another tab can't take it again. */
+export function readUnlockRequest(pool: Pool, user: User, session: string, id: string): Promise<UnlockState> {
   return inHousehold(pool, user.householdId, async (client) => {
-    const { rows } = await client.query<{ sealed: Buffer | null }>(
-      `select r.sealed from unlock_requests r join sessions s on s.id = r.session_id
-       where s.token_hash = decode($1, 'hex') and r.expires_at > now()`,
-      [hashToken(session)]
+    const own = "r.id = $2 and s.token_hash = decode($1, 'hex') and r.expires_at > now()"
+    const taken = await client.query<{ sealed: Buffer }>(
+      `delete from unlock_requests r using sessions s
+       where s.id = r.session_id and ${own} and r.sealed is not null returning r.sealed`,
+      [hashToken(session), id]
     )
-    const sealed = rows[0]?.sealed
-    if (rows.length === 0) return { kind: "none" }
-    if (!sealed) return { kind: "waiting" }
-    await client.query(
-      "delete from unlock_requests r using sessions s where s.id = r.session_id and s.token_hash = decode($1, 'hex')",
-      [hashToken(session)]
+    if (taken.rows[0]) return { kind: "sealed", sealed: taken.rows[0].sealed.toString("base64") }
+    const open = await client.query(
+      `select 1 from unlock_requests r join sessions s on s.id = r.session_id where ${own}`,
+      [hashToken(session), id]
     )
-    return { kind: "sealed", sealed: sealed.toString("base64") }
+    return open.rowCount === 0 ? { kind: "none" } : { kind: "waiting" }
   })
 }
 

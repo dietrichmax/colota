@@ -14,7 +14,7 @@ function browser(server: Server, session = server.session) {
   return {
     open: (publicKey = readerKey()) =>
       server.app.inject({ method: "POST", url: "/api/unlock-request", payload: { publicKey }, cookies }),
-    poll: () => server.app.inject({ url: "/api/unlock-request", cookies })
+    poll: (id: string) => server.app.inject({ url: `/api/unlock-request/${id}`, cookies })
   }
 }
 
@@ -51,7 +51,7 @@ test("a phone of the same user reads the browser's key and answers once, and the
   assert.equal(opened.statusCode, 201)
   const { id, expiresAt } = opened.json()
   assert.ok(Math.abs(Date.parse(expiresAt) - Date.now() - 120_000) < 5_000)
-  assert.equal((await browser(server).poll()).statusCode, 204, "waiting for the phone")
+  assert.equal((await browser(server).poll(id)).statusCode, 204, "waiting for the phone")
 
   const read = await phone(server).read(id)
   assert.equal(read.statusCode, 200)
@@ -61,9 +61,9 @@ test("a phone of the same user reads the browser's key and answers once, and the
   assert.equal((await phone(server).answer(id)).statusCode, 404, "an answer can't be replaced")
   assert.equal((await phone(server).read(id)).statusCode, 404)
 
-  const taken = await browser(server).poll()
+  const taken = await browser(server).poll(id)
   assert.deepEqual(taken.json(), { sealed })
-  assert.equal((await browser(server).poll()).statusCode, 404, "a second read gets nothing")
+  assert.equal((await browser(server).poll(id)).statusCode, 404, "a second read gets nothing")
 })
 
 test("a code shown to another user's session can't be read or answered, so a scanned stranger's code unlocks nothing", async (t) => {
@@ -73,7 +73,7 @@ test("a code shown to another user's session can't be read or answered, so a sca
 
   assert.equal((await phone(server).read(id)).statusCode, 404)
   assert.equal((await phone(server).answer(id)).statusCode, 404)
-  assert.equal((await ben.poll()).statusCode, 204)
+  assert.equal((await ben.poll(id)).statusCode, 204)
 })
 
 test("only the newest code of a session works, and none after it expires or the session ends", async (t) => {
@@ -86,7 +86,7 @@ test("only the newest code of a session works, and none after it expires or the 
 
   await server.superuser.query("update unlock_requests set expires_at = now() - interval '1 second'")
   assert.equal((await phone(server).answer(second)).statusCode, 404)
-  assert.equal((await browser(server).poll()).statusCode, 404)
+  assert.equal((await browser(server).poll(second)).statusCode, 404)
 
   const third = (await browser(server).open()).json().id
   await server.app.inject({ method: "POST", url: "/api/logout", cookies: { "__Host-session": server.session } })
@@ -99,6 +99,17 @@ test("only a key and an answer of the exact sizes are taken", async (t) => {
   const { id } = (await browser(server).open()).json()
   assert.equal((await phone(server).answer(id, randomBytes(1175).toString("base64"))).statusCode, 400)
   assert.equal((await phone(server).answer(id)).statusCode, 204)
+})
+
+test("a tab whose code another tab of the session replaced gets nothing, so it can't take the other tab's answer", async (t) => {
+  const server = await start(t)
+  const first = (await browser(server).open()).json().id
+  const second = (await browser(server).open()).json().id
+  const sealed = sealedAnswer()
+  assert.equal((await phone(server).answer(second, sealed)).statusCode, 204)
+
+  assert.equal((await browser(server).poll(first)).statusCode, 404)
+  assert.deepEqual((await browser(server).poll(second)).json(), { sealed })
 })
 
 test("asking, waiting and answering count against the browser's and the phone's limits", async (t) => {
@@ -118,7 +129,7 @@ test("asking, waiting and answering count against the browser's and the phone's 
   }
 
   assert.equal((await browser(server).open()).statusCode, 429)
-  assert.equal((await browser(server).poll()).statusCode, 429)
+  assert.equal((await browser(server).poll(id)).statusCode, 429)
   assert.equal((await phone(server).read(id)).statusCode, 429)
   assert.equal((await phone(server).answer(id)).statusCode, 429)
 })

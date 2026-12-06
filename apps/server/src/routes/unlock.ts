@@ -35,13 +35,18 @@ export function unlockRoutes(app: FastifyInstance, pool: Pool) {
     }
   )
 
-  app.get("/api/unlock-request", async (request, reply) => {
-    await countUnlockPoll(pool, request.user.id)
-    const state = await readUnlockRequest(pool, request.user, readCookie(request, SESSION_COOKIE)!)
-    if (state.kind === "none") throw failure(404, "No QR code is waiting")
-    if (state.kind === "waiting") return reply.code(204).send()
-    return { sealed: state.sealed }
-  })
+  app.get<{ Params: { id: string } }>(
+    "/api/unlock-request/:id",
+    { schema: { params: idParams } },
+    async (request, reply) => {
+      await countUnlockPoll(pool, request.user.id)
+      const session = readCookie(request, SESSION_COOKIE)!
+      const state = await readUnlockRequest(pool, request.user, session, request.params.id)
+      if (state.kind === "none") throw failure(404, "No QR code is waiting")
+      if (state.kind === "waiting") return reply.code(204).send()
+      return { sealed: state.sealed }
+    }
+  )
 
   app.get<{ Params: { id: string } }>(
     "/v1/unlock-requests/:id",

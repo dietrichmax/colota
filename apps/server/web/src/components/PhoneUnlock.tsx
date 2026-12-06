@@ -7,6 +7,7 @@ import { useEffect, useState } from "react"
 import { type Account, readUnlockAnswer } from "../api.ts"
 import { newPhoneCode, openPhoneAnswer, type PhoneCode } from "../history/phoneUnlock.ts"
 import { cardRecovery } from "../history/unlock.ts"
+import { usePageVisible } from "../usePageVisible.ts"
 import { Button } from "./Button.tsx"
 import { QrCode } from "./QrCode.tsx"
 import "./PhoneUnlock.css"
@@ -33,8 +34,11 @@ type Props = {
 export function PhoneUnlock({ account, phone, onUnlocked, compact }: Props) {
   const [round, setRound] = useState(0)
   const [state, setState] = useState<State>({ kind: "making" })
+  // Tabs of one session share one code, so only the shown tab holds it and a tab shown again makes a new one.
+  const visible = usePageVisible()
 
   useEffect(() => {
+    if (!visible) return setState({ kind: "making" })
     let mounted = true
     let polling = true
     let code: PhoneCode | null = null
@@ -61,7 +65,7 @@ export function PhoneUnlock({ account, phone, onUnlocked, compact }: Props) {
       if (failed) end(failed)
     }
     async function poll() {
-      const answer = await readUnlockAnswer().catch(() => null)
+      const answer = await readUnlockAnswer(code!.id).catch(() => null)
       if (!polling || !answer || answer.kind === "waiting") return
       if (answer.kind === "gone") end(EXPIRED)
       else await take(answer.sealed)
@@ -83,7 +87,7 @@ export function PhoneUnlock({ account, phone, onUnlocked, compact }: Props) {
       stop()
       code?.secretKey.fill(0)
     }
-  }, [round, account, onUnlocked])
+  }, [round, visible, account, onUnlocked])
 
   return (
     <div className={compact ? "phone-unlock compact" : "phone-unlock"}>

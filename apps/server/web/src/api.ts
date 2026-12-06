@@ -266,9 +266,9 @@ export async function openUnlockRequest(publicKey: string): Promise<{ id: string
 /** The phone's sealed answer, which the server hands over once; `gone` once the code expired or another replaced it. */
 export type UnlockAnswer = { kind: "sealed"; sealed: string } | { kind: "waiting" } | { kind: "gone" }
 
-export async function readUnlockAnswer(): Promise<UnlockAnswer> {
-  const request = "GET /api/unlock-request"
-  const res = await get(request, "/api/unlock-request")
+export async function readUnlockAnswer(id: string): Promise<UnlockAnswer> {
+  const request = "GET /api/unlock-request/:id"
+  const res = await get(request, `/api/unlock-request/${encodeURIComponent(id)}`)
   if (res.status === 401) throw new SignedOut()
   if (res.status === 404) return { kind: "gone" }
   if (res.status === 204) return { kind: "waiting" }
