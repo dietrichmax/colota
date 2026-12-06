@@ -16,6 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.net.URLDecoder
+import java.time.LocalDate
 import java.util.Base64
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -84,7 +85,13 @@ class ColotaLeakTest {
 
         suspend fun send(now: Long) = assertEquals(Answer.Ok(Unit), sync.sync(storage.pairedClient(api)!!) { now })
 
-        suspend fun applyTrash() = sync.applyTrash((storage.pairedClient(api)!!.trash() as Answer.Ok).value)
+        /** Hides the trash and deletes what is due for good, as a pass does. */
+        suspend fun trash(now: Long) {
+            val client = storage.pairedClient(api)!!
+            val trash = (client.trash() as Answer.Ok).value
+            sync.applyTrash(trash)
+            assertEquals(Answer.Ok(Unit), sync.purge(client, trash) { now })
+        }
     }
 
     @After
@@ -100,10 +107,15 @@ class ColotaLeakTest {
         assertEquals(Answer.Ok(Unit), old.pairing.pair(server.url, "pairing-code", "Pixel"))
         assertEquals(Answer.Ok(false), old.pairing.accountHasKeys())
         val words = old.pairing.createAccount()
+        // Noon UTC lies on the same date in the phone zone of any test run.
+        old.record(-43_200)
         old.record(3_600, note)
         // The next day the day's points go up again as one day block under a new day key.
         old.send(at(86_400 + 3_600))
-        old.applyTrash()
+        val trashed = LocalDate.ofEpochDay(day - 1L)
+        server.trash = listOf(TrashEntry(TRASH_ID, trashed, trashed, at(86_400 + 3_600), due = true))
+        old.trash(at(86_400 + 3_660))
+        assertEquals("The trashed date was deleted for good", emptyList<TrashEntry>(), server.trash)
         assertEquals(Answer.Ok(false), old.browserReading.stored())
         assertTrue(old.browserReading.turnOn(password) is Answer.Ok)
         val entropy = old.keys.words()!!
@@ -124,7 +136,7 @@ class ColotaLeakTest {
             setOf(
                 "POST /v1/pair", "GET /v1/account", "POST /v1/account", "POST /v1/batches", "GET /v1/device",
                 "POST /v1/account/read", "GET /v1/days", "POST /v1/account/switch", "PUT /v1/account/wrapped-key",
-                "DELETE /v1/device", "GET /v1/trash"
+                "DELETE /v1/device", "GET /v1/trash", "POST /v1/deletions", "DELETE /v1/trash/$TRASH_ID"
             ),
             requests.map { "${it.method} ${it.target.substringBefore('?')}" }.toSet()
         )
@@ -235,5 +247,6 @@ class ColotaLeakTest {
 
     private companion object {
         val BASE64 = Regex("[A-Za-z0-9+/_-]{8,}={0,2}")
+        const val TRASH_ID = "6f1c2b8e-0d4a-4c43-9a51-2f7e8d3b1a90"
     }
 }

@@ -9,6 +9,8 @@ import com.Colota.data.ColotaTables.BLOCKS
 import com.Colota.data.ColotaTables.DAYS
 import com.Colota.data.ColotaTables.HISTORY
 import com.Colota.data.ColotaTables.KEY_COPIES
+import com.Colota.data.ColotaTables.PURGE
+import com.Colota.data.ColotaTables.PURGE_DAYS
 import com.Colota.data.ColotaTables.STATE
 import com.Colota.data.DatabaseHelper
 import com.Colota.data.DatabaseHelper.Companion.TABLE_LOCATIONS
@@ -35,6 +37,7 @@ class ColotaSync(
 
     private val sealer = DaySealer(keys, maxPendingBytes)
     private val outbox = ColotaOutbox(maxBodyBytes)
+    private val purger = TrashPurge(dbHelper, keys, PASS)
 
     companion object {
         private const val TAG = "ColotaSync"
@@ -204,14 +207,16 @@ class ColotaSync(
 
     /**
      * Drops the sync state and everything still to be sent, for a phone that unpairs. Trashed points come back, since
-     * no server is left to restore or delete them.
+     * no server is left to restore or delete them, and a purge under way stops.
      */
     fun forget() = PASS.withLock {
         dbHelper.requireNotRestoring()
         val db = dbHelper.writableDatabase
         db.inTransaction {
             TrashedPoints.restoreAll(db)
-            for (table in listOf(KEY_COPIES, BLOCKS, DAYS, STATE, HISTORY)) db.execSQL("DELETE FROM $table")
+            for (table in listOf(KEY_COPIES, BLOCKS, DAYS, STATE, HISTORY, PURGE, PURGE_DAYS)) {
+                db.execSQL("DELETE FROM $table")
+            }
         }
     }
 
@@ -224,6 +229,18 @@ class ColotaSync(
         val db = dbHelper.writableDatabase
         if (!ColotaState.started(db)) return@withLock 0
         db.inTransaction { TrashedPoints.apply(db, trash) }
+    }
+
+    /**
+     * Deletes the due entries of [trash] for good, one step or more of one entry per call (see [TrashPurge]); never
+     * beside a sync, whose uploads would race the deletes. Does nothing while a phone switch is pending.
+     */
+    suspend fun purge(
+        api: ColotaApi,
+        trash: List<TrashEntry>,
+        now: () -> Long = { System.currentTimeMillis() / 1000 }
+    ): Answer<Unit> = SENDING.withLock {
+        withContext(Dispatchers.IO) { if (pendingSwitch() != null) Answer.Ok(Unit) else purger.run(api, trash, now) }
     }
 
     /**

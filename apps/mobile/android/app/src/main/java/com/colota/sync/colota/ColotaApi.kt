@@ -115,6 +115,7 @@ class ColotaApi(
         // A day of up to 8 MiB of blocks comes alone on a page, which base64 and JSON make about 11 MiB.
         internal const val MAX_ANSWER_BYTES = 12 * 1024 * 1024
         private val TOKEN = Regex("[A-Za-z0-9_-]{1,64}")
+        private val TRASH_ID = Regex("[0-9a-f-]{36}")
     }
 
     suspend fun pair(code: String, name: String): Answer<Paired> =
@@ -180,8 +181,17 @@ class ColotaApi(
             val from = date(entry.getString("from"))
             val to = date(entry.getString("to"))
             require(from <= to) { "Trash dates out of order" }
-            TrashEntry(entry.getString("id"), from, to, entry.getLong("trashedAt"), entry.getBoolean("due"))
+            val id = entry.getString("id")
+            // It goes into a path.
+            require(id.matches(TRASH_ID)) { "Not a trash ID" }
+            TrashEntry(id, from, to, entry.getLong("trashedAt"), entry.getBoolean("due"))
         }
+    }
+
+    /** Ends a due trash entry once its points are deleted for good. */
+    suspend fun endTrash(id: String): Answer<Unit> {
+        require(id.matches(TRASH_ID)) { "Not a trash ID" }
+        return call("/v1/trash/$id", null, 204, method = "DELETE", route = "DELETE /v1/trash/:id") { }
     }
 
     /** Switching again with the same card is answered like the first time. */
@@ -195,10 +205,10 @@ class ColotaApi(
         body: JSONObject?,
         vararg success: Int,
         method: String = if (body == null) "GET" else "POST",
+        route: String = "$method ${path.substringBefore('?')}",
         read: (JSONObject) -> T
     ): Answer<T> =
         withContext(Dispatchers.IO) {
-            val route = "$method ${path.substringBefore('?')}"
             val url = baseUrl.trimEnd('/') + path
             if (!UrlSafety.isValidProtocol(url)) {
                 AppLogger.w(TAG, "$route: not sent, a server outside a private network needs HTTPS")

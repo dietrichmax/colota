@@ -64,13 +64,18 @@ class ColotaUploads(
         }
     }
 
-    /** After sealing, so points sealed in this pass can be hidden; a failure here leaves the pass's answer alone. */
+    /**
+     * After sealing, so points sealed in this pass can be hidden, then deletes what is due for good; a failure here
+     * leaves the pass's answer alone.
+     */
     private suspend fun applyTrash(client: ColotaApi) {
         try {
             when (val trash = client.trash()) {
                 is Answer.Ok -> {
                     val moved = sync.applyTrash(trash.value)
                     if (moved > 0) AppLogger.i(TAG, "Trash: $moved points moved")
+                    val purged = sync.purge(client, trash.value)
+                    if (purged !is Answer.Ok) AppLogger.w(TAG, "Deleting the trash for good stopped: $purged")
                 }
                 else -> AppLogger.w(TAG, "Reading the trash stopped: $trash")
             }

@@ -10,6 +10,8 @@ import com.Colota.data.ColotaTables.BLOCKS
 import com.Colota.data.ColotaTables.DAYS
 import com.Colota.data.ColotaTables.HISTORY
 import com.Colota.data.ColotaTables.KEY_COPIES
+import com.Colota.data.ColotaTables.PURGE
+import com.Colota.data.ColotaTables.PURGE_DAYS
 import com.Colota.data.ColotaTables.STATE
 import com.Colota.data.ColotaTables.TRASH
 import com.Colota.data.DatabaseHelper.Companion.TABLE_LOCATIONS
@@ -51,7 +53,7 @@ internal object LiveState {
     }
 
     private fun keepColotaTables(db: SQLiteDatabase) {
-        for (table in listOf(STATE, DAYS, BLOCKS, KEY_COPIES, TRASH)) {
+        for (table in listOf(STATE, DAYS, BLOCKS, KEY_COPIES, TRASH, PURGE, PURGE_DAYS)) {
             val columns = db.rawQuery("PRAGMA live.table_info($table)", null).use { cursor ->
                 generateSequence { if (cursor.moveToNext()) cursor.getString(1) else null }.joinToString()
             }

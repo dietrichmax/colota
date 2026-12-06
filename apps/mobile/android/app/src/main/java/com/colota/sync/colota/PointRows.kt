@@ -8,6 +8,7 @@ package com.Colota.sync.colota
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import com.Colota.data.ColotaTables.OWN
+import com.Colota.data.ColotaTables.TRASH
 import com.Colota.data.DatabaseHelper.Companion.TABLE_LOCATIONS
 import com.Colota.sync.colota.BlockPoint.Companion.UNKNOWN
 import com.Colota.sync.colota.DayBlocks.SECONDS_PER_DAY
@@ -27,11 +28,17 @@ internal object PointRows {
 
     private val knownZones by lazy { ZoneId.getAvailableZoneIds() }
 
-    /** The points of [day] this phone sends, each numbered by its id minus [uploadBase]. */
+    private const val COLUMNS = "id, timestamp, latitude, longitude, accuracy, altitude, speed, bearing, battery, " +
+        "battery_status, time_zone, note"
+    // The rows a day's points come from; filter them by OWN.
+    private const val OWN_ROWS = "(SELECT $COLUMNS FROM $TABLE_LOCATIONS UNION ALL SELECT $COLUMNS FROM $TRASH)"
+
+    /**
+     * The points of [day] this phone sends, each numbered by its id minus [uploadBase]. Trashed points count, since
+     * the server keeps them until their entry is due.
+     */
     fun day(db: SQLiteDatabase, day: Int, uploadBase: Long): List<BlockPoint> = db.rawQuery(
-        "SELECT id, timestamp, latitude, longitude, accuracy, altitude, speed, bearing, battery, battery_status, " +
-            "time_zone, note FROM $TABLE_LOCATIONS WHERE timestamp >= ? AND timestamp < ? " +
-            "AND $OWN ORDER BY timestamp, id",
+        "SELECT $COLUMNS FROM $OWN_ROWS WHERE timestamp >= ? AND timestamp < ? AND $OWN ORDER BY timestamp, id",
         arrayOf((day * SECONDS_PER_DAY).toString(), ((day + 1) * SECONDS_PER_DAY).toString())
     ).use { cursor ->
         buildList {
@@ -43,6 +50,30 @@ internal object PointRows {
             }
         }
     }
+
+    /** The second and position of a point, in a block's units. */
+    data class Held(val timestamp: Long, val lat: Int, val lon: Int)
+
+    /**
+     * Every point of [day] the phone holds, or with [own] those it sends, trashed ones included, so a point read from
+     * the server can be told apart from one the phone has.
+     */
+    fun held(db: SQLiteDatabase, day: Int, own: Boolean): MutableSet<Held> {
+        val rows = if (own) OWN_ROWS else TABLE_LOCATIONS
+        return db.rawQuery(
+            "SELECT timestamp, latitude, longitude FROM $rows WHERE timestamp >= ? AND timestamp < ?" +
+                if (own) " AND $OWN" else "",
+            arrayOf((day * SECONDS_PER_DAY).toString(), ((day + 1) * SECONDS_PER_DAY).toString())
+        ).use { cursor ->
+            mutableSetOf<Held>().apply {
+                while (cursor.moveToNext()) {
+                    add(Held(cursor.getLong(0), degrees(cursor.getDouble(1)), degrees(cursor.getDouble(2))))
+                }
+            }
+        }
+    }
+
+    private fun degrees(value: Double) = if (value.isFinite()) (value * DEGREES).roundToInt() else UNKNOWN
 
     /** An IANA name for a zone ID; a fixed offset becomes its `Etc/GMT` zone, or UTC without a whole hour. */
     fun ianaZone(id: String?): String {

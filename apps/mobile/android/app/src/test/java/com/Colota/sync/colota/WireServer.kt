@@ -19,7 +19,11 @@ internal class WireServer : AutoCloseable {
     private val cards = mutableListOf<ByteArray>()
     private val blocks = mutableMapOf<String, Pair<BlockHeader, ByteArray>>()
     private val copies = mutableListOf<ByteArray>()
+    private val granted = mutableSetOf<String>()
     private var wrappedKey = false
+
+    /** What `GET /v1/trash` lists; `DELETE /v1/trash/:id` removes an entry. */
+    @Volatile var trash = listOf<TrashEntry>()
 
     private val server = LocalServer(::answer)
     val url = server.url
@@ -32,6 +36,10 @@ internal class WireServer : AutoCloseable {
         val body = if (request.body.isEmpty()) JSONObject() else JSONObject(String(request.body))
         if (request.method == "POST" && path == "/v1/pair") return pair()
         val device = devices.getValue(request.headers.getValue("authorization").removePrefix("Bearer "))
+        if (request.method == "DELETE" && path.startsWith("/v1/trash/")) {
+            trash = trash.filterNot { it.id == path.substringAfterLast('/') }
+            return LocalServer.reply(204)
+        }
         return when ("${request.method} $path") {
             "GET /v1/device" -> ok(JSONObject().put("id", device).put("name", "Phone").put("email", EMAIL)
                 .put("account", account()))
@@ -46,11 +54,15 @@ internal class WireServer : AutoCloseable {
                     .put("lastDay", blocks.values.maxOf { it.first.day })
                     .put("wrappedKey", wrappedKey)
             )
-            "POST /v1/account/read" -> LocalServer.reply(204)
+            "POST /v1/account/read" -> LocalServer.reply(204).also { granted += device }
             "PUT /v1/account/wrapped-key" -> LocalServer.reply(204).also { wrappedKey = true }
-            "GET /v1/days" -> days(request.target)
+            "GET /v1/days" -> days(request.target, device)
             "POST /v1/batches" -> batch(body)
-            "GET /v1/trash" -> ok(JSONObject().put("trash", JSONArray()))
+            "GET /v1/trash" -> ok(JSONObject().put("trash", JSONArray(trash.map {
+                JSONObject().put("id", it.id).put("from", it.from.toString()).put("to", it.to.toString())
+                    .put("trashedAt", it.trashedAt).put("due", it.due)
+            })))
+            "POST /v1/deletions" -> delete(body)
             else -> error("No route ${request.method} $path")
         }
     }
@@ -61,10 +73,11 @@ internal class WireServer : AutoCloseable {
         return LocalServer.reply(201, JSONObject().put("id", "device-$n").put("token", "token$n").toString())
     }
 
-    /** Read only by a takeover, under a read grant, so with the recovery copies. */
-    private fun days(target: String): String {
+    /** With the recovery copies for a takeover under a read grant, else with the recording phone's. */
+    private fun days(target: String, device: String): String {
         val query = target.substringAfter('?').split('&').associate { it.substringBefore('=') to it.substringAfter('=') }
-        val reader = ColotaObjects.readerId(b64(card(cards.last()).getString("recovery")))
+        val key = if (device in granted) "recovery" else "kem"
+        val reader = ColotaObjects.readerId(b64(card(cards.last()).getString(key)))
         val days = (query.getValue("from").toInt()..query.getValue("to").toInt()).map { day ->
             JSONObject().put("day", day)
                 .put("inventory", JSONArray(blocks.filterValues { it.first.day == day }.map { (hash, block) ->
@@ -94,6 +107,15 @@ internal class WireServer : AutoCloseable {
         fun results(items: List<ByteArray>) =
             JSONArray(items.map { JSONObject().put("hash", ColotaObjects.hash(it)).put("result", "stored") })
         return ok(JSONObject().put("keyCopies", results(sentCopies)).put("blocks", results(sentBlocks)))
+    }
+
+    /** Every block and key copy of the request's days, unsigned as everything here. */
+    private fun delete(body: JSONObject): String {
+        val request = card(b64(body.getString("request")))
+        val days = request.getInt("from")..request.getInt("to")
+        blocks.values.removeAll { it.first.day in days }
+        copies.removeAll { KeyCopyHeader.fromJson(firstPart(it))!!.day in days }
+        return ok(JSONObject().put("deletedAt", 0))
     }
 
     private fun account() = card(cards.first()).getString("account")
