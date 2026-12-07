@@ -100,6 +100,9 @@ class DaysPage(val days: List<StoredDay>, val next: Int?)
  */
 data class TrashEntry(val id: String, val from: LocalDate, val to: LocalDate, val trashedAt: Long, val due: Boolean)
 
+/** A browser's one-time X-Wing public key and its session's name, such as `Firefox on Linux`, null without one. */
+class UnlockRequest(val publicKey: ByteArray, val browser: String?)
+
 /**
  * The phone's routes of Colota Server. [baseUrl] is the server's address, [token] the device token from [pair] (null
  * before pairing). Bodies, answers and tokens are never logged, since they hold the pairing code and signed objects.
@@ -115,7 +118,7 @@ class ColotaApi(
         // A day of up to 8 MiB of blocks comes alone on a page, which base64 and JSON make about 11 MiB.
         internal const val MAX_ANSWER_BYTES = 12 * 1024 * 1024
         private val TOKEN = Regex("[A-Za-z0-9_-]{1,64}")
-        private val TRASH_ID = Regex("[0-9a-f-]{36}")
+        private val SERVER_ID = Regex("[0-9a-f-]{36}")
     }
 
     suspend fun pair(code: String, name: String): Answer<Paired> =
@@ -183,15 +186,30 @@ class ColotaApi(
             require(from <= to) { "Trash dates out of order" }
             val id = entry.getString("id")
             // It goes into a path.
-            require(id.matches(TRASH_ID)) { "Not a trash ID" }
+            require(id.matches(SERVER_ID)) { "Not a trash ID" }
             TrashEntry(id, from, to, entry.getLong("trashedAt"), entry.getBoolean("due"))
         }
     }
 
     /** Ends a due trash entry once its points are deleted for good. */
     suspend fun endTrash(id: String): Answer<Unit> {
-        require(id.matches(TRASH_ID)) { "Not a trash ID" }
+        require(id.matches(SERVER_ID)) { "Not a trash ID" }
         return call("/v1/trash/$id", null, 204, method = "DELETE", route = "DELETE /v1/trash/:id") { }
+    }
+
+    suspend fun unlockRequest(id: String): Answer<UnlockRequest> {
+        require(id.matches(SERVER_ID)) { "Not a request ID" }
+        return call("/v1/unlock-requests/$id", null, 200, route = "GET /v1/unlock-requests/:id") { json ->
+            val browser = if (json.isNull("browser")) null else json.getString("browser")
+            UnlockRequest(bytes(json.getString("publicKey")), browser)
+        }
+    }
+
+    /** Hands the browser of request [id] the recovery seed [sealed] for its one-time key. */
+    suspend fun answerUnlock(id: String, sealed: ByteArray): Answer<Unit> {
+        require(id.matches(SERVER_ID)) { "Not a request ID" }
+        val body = JSONObject().put("sealed", base64(sealed))
+        return call("/v1/unlock-requests/$id", body, 204, route = "POST /v1/unlock-requests/:id") { }
     }
 
     /** Switching again with the same card is answered like the first time. */

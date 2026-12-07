@@ -231,6 +231,31 @@ class ColotaApiTest {
     }
 
     @Test
+    fun `an unlock request is read and answered by its ID, and an ID that would change the path is never sent`() =
+        runBlocking {
+            val id = "3b9f6c1e-7a24-4d58-9c0b-5e1f2a6d8c47"
+            reply = Reply(200, """{"publicKey":"${b64(byteArrayOf(1, 2))}","browser":null}""")
+            val request = (api.unlockRequest(id) as Answer.Ok).value
+            assertArrayEquals(byteArrayOf(1, 2), request.publicKey)
+            assertNull(request.browser)
+            reply = Reply(200, """{"publicKey":"${b64(byteArrayOf(3))}","browser":"Firefox on Linux"}""")
+            assertEquals("Firefox on Linux", (api.unlockRequest(id) as Answer.Ok).value.browser)
+            reply = Reply(204)
+            assertEquals(Answer.Ok(Unit), api.answerUnlock(id, byteArrayOf(4)))
+
+            assertEquals(
+                listOf("GET /v1/unlock-requests/$id", "GET /v1/unlock-requests/$id", "POST /v1/unlock-requests/$id"),
+                requests.map { "${it.method} ${it.path}" }
+            )
+            assertEquals(b64(byteArrayOf(4)), requests.last().body!!.getString("sealed"))
+            assertThrows(IllegalArgumentException::class.java) { runBlocking { api.unlockRequest("../device") } }
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking { api.answerUnlock("../device", byteArrayOf(4)) }
+            }
+            assertEquals(3, requests.size)
+        }
+
+    @Test
     fun `a page whose next doesn't move forward is not taken, so paging can't loop without end`() = runBlocking {
         for (next in listOf("20000", "19000", "20501")) {
             reply = Reply(200, page(20425, next))

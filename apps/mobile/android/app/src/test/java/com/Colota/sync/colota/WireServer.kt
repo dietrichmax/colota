@@ -5,8 +5,9 @@ import org.json.JSONObject
 import java.util.Base64
 
 /**
- * The routes of Colota Server that pairing, sync, the trash, a takeover and unpairing use, for one account. It keeps what it is
- * sent without checking signatures or the upload rules (that is [RuleServer]) and records every request as it came.
+ * The routes of Colota Server that pairing, sync, the trash, a browser unlock, a takeover and unpairing use, for one
+ * account. It keeps what it is sent without checking signatures or the upload rules (that is [RuleServer]) and records
+ * every request as it came.
  */
 internal class WireServer : AutoCloseable {
 
@@ -21,6 +22,9 @@ internal class WireServer : AutoCloseable {
     private val copies = mutableListOf<ByteArray>()
     private val granted = mutableSetOf<String>()
     private var wrappedKey = false
+
+    /** The browser's one-time key `GET /v1/unlock-requests/:id` hands over, for any ID. */
+    @Volatile var browserKey = ByteArray(0)
 
     /** What `GET /v1/trash` lists; `DELETE /v1/trash/:id` removes an entry. */
     @Volatile var trash = listOf<TrashEntry>()
@@ -39,6 +43,10 @@ internal class WireServer : AutoCloseable {
         if (request.method == "DELETE" && path.startsWith("/v1/trash/")) {
             trash = trash.filterNot { it.id == path.substringAfterLast('/') }
             return LocalServer.reply(204)
+        }
+        if (path.startsWith("/v1/unlock-requests/")) {
+            if (request.method == "POST") return LocalServer.reply(204)
+            return ok(JSONObject().put("publicKey", base64(browserKey)).put("browser", "Firefox on Linux"))
         }
         return when ("${request.method} $path") {
             "GET /v1/device" -> ok(JSONObject().put("id", device).put("name", "Phone").put("email", EMAIL)

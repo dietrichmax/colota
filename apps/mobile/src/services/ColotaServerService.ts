@@ -101,6 +101,25 @@ class ColotaServerService {
   }
 
   /**
+   * The name of the browser waiting on unlock request `id`, null when its session has none, once the server hands over
+   * the key `key` names. Rejects like `pair` (`E_REFUSED` 404 for a code that is gone), or with `E_ACCOUNT`.
+   */
+  static async readUnlockRequest(id: string, key: string): Promise<string | null> {
+    this.ensureModule()
+    return ColotaServerModule.readUnlockRequest(id, key)
+  }
+
+  /**
+   * Asks for the screen lock with `title`, then sends the browser of unlock request `id` the recovery key. Rejects like
+   * `createAccount` for the unlock, like `pair` for the server's answer (`E_REFUSED` 404 for a code that is gone) and
+   * with `E_ACCOUNT` for words that are not the account's or a key the code doesn't name.
+   */
+  static async unlockBrowser(id: string, key: string, title: string): Promise<void> {
+    this.ensureModule()
+    return ColotaServerModule.unlockBrowser(id, key, title)
+  }
+
+  /**
    * Whether the server removed this phone or another phone took over the account. Rejects like `pair`, or with
    * `E_ACCOUNT`, so no network or a rate limit never reads as removed.
    */

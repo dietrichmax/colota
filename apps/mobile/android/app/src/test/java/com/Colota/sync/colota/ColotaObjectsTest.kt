@@ -189,6 +189,17 @@ class ColotaObjectsTest {
     }
 
     @Test
+    fun `an unlock answer is the fixtures' bytes, so the browser's own code opens what the phone seals`() {
+        val unlock = fixture.getJSONObject("unlock")
+        val browserKey = bytes(unlock.getJSONObject("browser"), "public")
+        val recoverySeed = bytes(keys.getJSONObject("recovery"), "seed")
+        assertArrayEquals(
+            bytes(unlock, "sealed"),
+            ColotaObjects.sealUnlock(unlock.getString("id"), browserKey, recoverySeed, bytes(unlock, "eseed"))
+        )
+    }
+
+    @Test
     fun `a block opens to its points only with its signer and its day key`() {
         for (block in blocks) {
             val (header, plaintext) = ColotaObjects.openBlock(bytes(block, "bytes"), signer, dayKeys::get)!!

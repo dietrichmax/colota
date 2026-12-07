@@ -11,6 +11,7 @@ import com.Colota.sync.colota.ColotaStatus
 import com.Colota.sync.colota.ColotaSync
 import com.Colota.sync.colota.ColotaUnpairing
 import com.Colota.sync.colota.HistoryMismatch
+import com.Colota.sync.colota.PhoneUnlock
 import com.Colota.sync.colota.RecoveryWords
 import com.Colota.util.SecureStorageHelper
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_DEVICE_TOKEN
@@ -49,6 +50,7 @@ class ColotaServerModuleTest {
     private val unpairing = mockk<ColotaUnpairing>()
     private val sync = mockk<ColotaSync>()
     private val browserReading = mockk<BrowserReading>()
+    private val phoneUnlock = mockk<PhoneUnlock>()
     private val unlock = mockk<DeviceUnlock>(relaxed = true)
     private val name = ColotaServerModule.deviceName(Build.MODEL)
     private val module = ColotaServerModule(
@@ -59,6 +61,7 @@ class ColotaServerModuleTest {
         { unpairing },
         { sync },
         { browserReading },
+        { phoneUnlock },
         unlock,
         CoroutineScope(Dispatchers.Unconfined)
     )
@@ -352,5 +355,44 @@ class ColotaServerModuleTest {
         val limited = mockk<Promise>(relaxed = true)
         module.turnOnBrowserReading("limited", "Confirm", limited)
         verify { limited.reject("E_RATE_LIMITED", "840") }
+    }
+
+    @Test
+    fun `a browser is unlocked only after the owner confirmed, since its seed opens the whole history`() {
+        coEvery { phoneUnlock.answer("id", "key") } returns Answer.Ok(Unit)
+        coEvery { unlock.unlock("Confirm") } returns false
+        val cancelled = mockk<Promise>(relaxed = true)
+        module.unlockBrowser("id", "key", "Confirm", cancelled)
+        verify { cancelled.reject("E_CANCELLED", any<String>()) }
+        coVerify(exactly = 0) { phoneUnlock.answer(any(), any()) }
+
+        coEvery { unlock.unlock("Confirm") } returns true
+        val unlocked = mockk<Promise>(relaxed = true)
+        module.unlockBrowser("id", "key", "Confirm", unlocked)
+        verify { unlocked.resolve(null) }
+    }
+
+    @Test
+    fun `the browser's name, a code that is gone, no words and a swapped key each reach the screen on their own`() {
+        coEvery { phoneUnlock.browser("id", "key") } returns Answer.Ok("Firefox on Linux")
+        val named = mockk<Promise>(relaxed = true)
+        module.readUnlockRequest("id", "key", named)
+        verify { named.resolve("Firefox on Linux") }
+
+        coEvery { phoneUnlock.browser("gone", "key") } returns Answer.Refused(404)
+        val gone = mockk<Promise>(relaxed = true)
+        module.readUnlockRequest("gone", "key", gone)
+        verify { gone.reject("E_REFUSED", "404") }
+
+        coEvery { phoneUnlock.answer("id", "key") } returns null
+        val noWords = mockk<Promise>(relaxed = true)
+        module.unlockBrowser("id", "key", "Confirm", noWords)
+        verify { noWords.reject("E_NO_WORDS", any<String>()) }
+
+        val swap = IllegalStateException("The server handed over another key")
+        coEvery { phoneUnlock.answer("id", "swapped") } throws swap
+        val swapped = mockk<Promise>(relaxed = true)
+        module.unlockBrowser("id", "swapped", "Confirm", swapped)
+        verify { swapped.reject("E_ACCOUNT", "The server handed over another key", any<Throwable>()) }
     }
 }
