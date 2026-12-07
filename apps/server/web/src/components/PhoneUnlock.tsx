@@ -104,7 +104,7 @@ export function PhoneUnlock({ account, phone, onUnlocked, compact }: Props) {
         <p className="card-text" role="status">
           {state.kind === "ended"
             ? state.message
-            : `Open Colota on ${phone ? `your ${phone}` : "your phone"} and scan this code.`}
+            : `Scan this code with ${phone ? `your ${phone}'s` : "your phone's"} camera.`}
         </p>
       </div>
     </div>
