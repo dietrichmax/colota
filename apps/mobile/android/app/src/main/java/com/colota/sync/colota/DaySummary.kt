@@ -26,7 +26,7 @@ internal object DaySummary {
         val track = points.map {
             ThinPoints.Point(it.lat / PointRows.DEGREES, it.lon / PointRows.DEGREES, day * SECONDS_PER_DAY + it.time)
         }
-        val kept = ThinPoints.thin(track) { dates[it] }
+        val kept = ThinPoints.thin(track, { dates[it] })
         val columns = listOf(kept.map { it.count }.toIntArray(), kept.map { it.path }.toIntArray())
         return NextBlock(SUMMARY, kept.map { points[it.index] }, replaces, columns)
     }

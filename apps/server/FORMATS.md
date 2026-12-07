@@ -122,6 +122,7 @@ The encoded points are unsigned LEB128 varints:
 2. The zone list: a count, then each zone as its UTF-8 length and its IANA name, in the order the points first use them.
 3. The note list, in the same form and order.
 4. The twelve columns of the table below, one after the other: every point's `time`, then every point's `lat` and so on. Each value is a 32-bit integer, stored as the zigzag-encoded difference to the value before it in the same column. The first value is compared with 0. Differences wrap around in 32 bits.
+5. The trip edits, which a block without any may leave out: a count, then for each edit, sorted by point, the index of the point after the boundary as the difference to the index of the edit before it (the first one to 0), the seconds back to the point before the boundary, at least 1, and the action, 0 for merge and 1 for split.
 
 | Column          | Unit                                                       |
 | --------------- | ---------------------------------------------------------- |
@@ -141,6 +142,8 @@ Values are rounded to the nearest integer, halves towards positive infinity, as 
 
 A point belongs to the local date of its time in its own zone. Apps and the browser show days by that rule, so a reader showing one local day reads the UTC days around it.
 
+A trip edit is the app's manual change at the boundary between two points: a merge keeps a gap of the trip rule from starting a new trip, a split starts one where the rule wouldn't. A block lists the edits at the boundary before each of its points; the point before may lie in the day before. A reader applies an edit only where the point before the boundary is the one the edit names, so an edit next to a deleted or hidden point changes nothing.
+
 ### Summary
 
 A `summary` block holds the points of its UTC day thinned, so a year opens a few hundred points a day instead of thousands. It covers the points the phone sealed into the day's other blocks of its generation. It sits in a series of its own per card, and its `first` and `last` are 1 and 2^31 - 1, so it overlaps the day's earlier summary and replaces it through `replaces`. Its points are encoded as above, with two more columns after `upload` in the same form:
@@ -150,7 +153,7 @@ A `summary` block holds the points of its UTC day thinned, so a year opens a few
 | `count` | How many points it stands for: itself and the dropped ones before it                          |
 | `path`  | Centimetres from the kept point before it along the dropped ones, 0 for the day's first point |
 
-The phone keeps the points `thinPoints` in `web/src/history/thin.ts` keeps, which `fixtures/thin` pins. It cuts the day into pieces at every gap of 15 minutes or more and at every change of local date. Each piece keeps its first and last point, its northernmost, southernmost, easternmost and westernmost point, the points Douglas-Peucker needs for 25 m and enough points that no two kept ones lie 15 minutes apart. The trip rule then cuts the same trips from the kept points, with the same start, end and extent, and through `path` the same distance; the counts add up to the day's points. A stay's place can move by a few metres. For each generation of a day, a reader takes its summaries where it has one and its other blocks where it doesn't.
+The phone keeps the points `thinPoints` in `web/src/history/thin.ts` keeps, which `fixtures/thin` pins. It cuts the day into pieces at every gap of 15 minutes or more, at every change of local date and before every point a split edit starts a trip at. Each piece keeps its first and last point, its northernmost, southernmost, easternmost and westernmost point, the points Douglas-Peucker needs for 25 m and enough points that no two kept ones lie 15 minutes apart. The trip rule then cuts the same trips from the kept points, with the same start, end and extent, and through `path` the same distance; the counts add up to the day's points. A summary lists the trip edits whose two points it keeps, after the `path` column, with the indices of the kept points. A stay's place can move by a few metres. For each generation of a day, a reader takes its summaries where it has one and its other blocks where it doesn't.
 
 ## Key Copy
 

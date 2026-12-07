@@ -52,7 +52,8 @@ test("every key, header and point of the test vectors matches its bytes", () => 
     assert.deepEqual(decodePoints(new Uint8Array(encoded), block.header.kind === "summary"), {
       zones: block.zones,
       notes: block.notes,
-      points: block.points
+      points: block.points,
+      edits: block.edits ?? []
     })
   }
 })

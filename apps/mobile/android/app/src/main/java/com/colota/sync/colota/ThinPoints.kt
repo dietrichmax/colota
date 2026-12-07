@@ -13,9 +13,10 @@ import kotlin.math.roundToLong
 
 /**
  * Which points of a UTC day a summary block keeps: `thinPoints` in `apps/server/web/src/history/thin.ts` written
- * again, and `fixtures/thin` pins both. Pieces end at every gap of the trip rule and every change of local date; a
- * piece keeps its first and last point, its northern, southern, eastern and western edge, the points Douglas-Peucker
- * needs for [TOLERANCE_METERS] and enough points that no two kept ones lie a gap apart.
+ * again, and `fixtures/thin` pins both. Pieces end at every gap of the trip rule, every change of local date and
+ * before every point a split edit starts a trip at; a piece keeps its first and last point, its northern, southern,
+ * eastern and western edge, the points Douglas-Peucker needs for [TOLERANCE_METERS] and enough points that no two
+ * kept ones lie a gap apart.
  */
 internal object ThinPoints {
 
@@ -32,13 +33,16 @@ internal object ThinPoints {
      */
     data class Kept(val index: Int, val count: Int, val path: Int)
 
-    /** Thins [points] sorted by time; [dateOf] names the local date of the point at an index. */
-    fun thin(points: List<Point>, dateOf: (Int) -> Any): List<Kept> {
+    /**
+     * Thins [points] sorted by time; [dateOf] names the local date of the point at an index and [splitBefore] whether a
+     * split edit starts a trip at it.
+     */
+    fun thin(points: List<Point>, dateOf: (Int) -> Any, splitBefore: (Int) -> Boolean = { false }): List<Kept> {
         val keep = HashSet<Int>()
         var start = 0
         for (i in 1..points.size) {
             val same = i < points.size && points[i].timestamp - points[i - 1].timestamp < GAP_SECONDS &&
-                dateOf(i) == dateOf(i - 1)
+                dateOf(i) == dateOf(i - 1) && !splitBefore(i)
             if (same) continue
             piece(points, start, i - 1, keep)
             start = i

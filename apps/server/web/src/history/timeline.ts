@@ -4,7 +4,14 @@
  */
 
 import { countOf, type Point, zoneOf } from "./points.ts"
-import { haversine, segmentTrips, type Trip, type TripPoint } from "../../../../../packages/shared/src/trips.ts"
+import {
+  buildBoundaryOverrideMap,
+  DEFAULT_GAP_SECONDS,
+  haversine,
+  segmentTrips,
+  type Trip,
+  type TripPoint
+} from "../../../../../packages/shared/src/trips.ts"
 
 export type TrackPoint = TripPoint & { timestamp: number; point: Point }
 
@@ -49,12 +56,20 @@ function stayOf(from: TrackPoint, to: TrackPoint, between: TrackPoint[]): Omit<S
 }
 
 /**
- * A day's trips by the app's trip rule, and the stays around them: from the first point to the first trip, between
- * two trips and from the last trip to the last point. Points must be sorted by time.
+ * A day's trips by the app's trip rule with the trip edits the points carry, and the stays around them: from the first
+ * point to the first trip, between two trips and from the last trip to the last point. Points must be sorted by time.
  */
 export function timelineOf(points: Point[]): Timeline {
   const track = points.map(trackPoint)
-  const trips = segmentTrips(track).map((trip) => ({ ...trip, distance: pathOf(trip.locations) }))
+  const edits = buildBoundaryOverrideMap(
+    points.flatMap(({ at, edit }) =>
+      edit ? [{ before_timestamp: edit.before, after_timestamp: at, action: edit.action }] : []
+    )
+  )
+  const trips = segmentTrips(track, DEFAULT_GAP_SECONDS, edits).map((trip) => ({
+    ...trip,
+    distance: pathOf(trip.locations)
+  }))
   const entries: Entry[] = []
   const places: Omit<Stay, "place">[] = []
   const addStay = (stay: Omit<Stay, "place">) => {
