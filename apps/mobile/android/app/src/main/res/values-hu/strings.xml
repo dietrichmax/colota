@@ -1,78 +1,85 @@
 <resources>
-<string name="app_name" translatable="false">Colota</string>
-<string name="shortcut_start_short">Indítás</string>
-<string name="shortcut_start_long">Követés indítása</string>
-<string name="shortcut_stop_short">Leállítás</string>
-<string name="shortcut_stop_long">Követés leállítása</string>
-<string name="channel_tracking">Helykövetés</string>
-<string name="channel_tracking_description">A követés állapotát és a szinkronizálási sort mutatja</string>
-<string name="channel_stopped">A követés leállt</string>
-<string name="channel_stopped_description">Figyelmeztet, ha a követés a kérésed nélkül leáll</string>
-<string name="channel_auto_export">Automatikus exportálás</string>
-<string name="channel_auto_export_description">Értesítések az adatok automatikus exportálásáról</string>
-<string name="channel_backup">Biztonsági mentés és visszaállítás</string>
-<string name="channel_backup_description">Biztonsági mentés vagy visszaállítás közben látszik</string>
-<string name="channel_battery_recovery">Folytatás töltés után</string>
-<string name="channel_battery_recovery_description">A követés folytatása az alacsony akkumulátor miatti leállás után</string>
-<string name="status_location_off">A helymeghatározás ki van kapcsolva</string>
-<string name="status_paused">Szünetel</string>
-<string name="status_searching">GPS-jel keresése</string>
-<string name="status_tracking">Követés</string>
-<string name="status_not_recording">Nincs rögzítés</string>
-<string name="status_stationary">Mozdulatlan</string>
-<string name="status_pause_wifi">Zóna Wi-Fi · távozáskor folytatódik</string>
-<string name="status_pause_motionless">Nincs mozgás · mozgásra folytatódik</string>
-<string name="status_pause_zone">Zónán belül · távozáskor folytatódik</string>
-<string name="status_offline">Offline mód</string>
-<string name="status_all_sent">Minden elküldve</string>
-<plurals name="status_queued">
-<item quantity="one">%d a sorban</item>
-<item quantity="other">%d a sorban</item>
-</plurals>
-<string name="status_last_sync">utolsó szinkronizálás: %s</string>
-<string name="sync_just_now">épp most</string>
-<plurals name="sync_minutes_ago">
-<item quantity="one">%d perce</item>
-<item quantity="other">%d perce</item>
-</plurals>
-<plurals name="sync_hours_ago">
-<item quantity="one">%d órája</item>
-<item quantity="other">%d órája</item>
-</plurals>
-<plurals name="sync_days_ago">
-<item quantity="one">%d napja</item>
-<item quantity="other">%d napja</item>
-</plurals>
-<string name="stopped_title">A követés leállt</string>
-<string name="stop_reason_battery" formatted="false">Az akkumulátor 5% alá merült · töltéskor folytatódik</string>
-<string name="stop_reason_location_off">A helymeghatározás ki van kapcsolva · koppints ide a folytatáshoz, vagy a bekapcsolása után 10 percen belül magától folytatódik</string>
-<string name="stop_reason_permission">Hiányzik a helymeghatározási engedély</string>
-<string name="stop_reason_provider">Helymeghatározási hiba</string>
-<string name="stop_reason_killed">A rendszer leállította a követőszolgáltatást – koppints ide a folytatáshoz</string>
-<string name="stop_reason_shortcut">Parancsikonnal leállítva</string>
-<string name="stop_reason_automation">Automatizálással leállítva</string>
-<string name="stop_reason_other">Leállítva</string>
-<string name="toast_tracking_started">A Colota-követés elindult</string>
-<string name="toast_tracking_stopped">A Colota-követés leállt</string>
-<string name="auto_export_title">Automatikus exportálás</string>
-<string name="auto_export_running">Helyadatok exportálása...</string>
-<string name="auto_export_nothing_new">Nincs új exportálandó pont.</string>
-<string name="auto_export_complete">Az automatikus exportálás kész</string>
-<plurals name="auto_export_done">
-<item quantity="one">%1$d pont exportálva ide: %2$s</item>
-<item quantity="other">%1$d pont exportálva ide: %2$s</item>
-</plurals>
-<string name="auto_export_failed">Az automatikus exportálás nem sikerült</string>
-<string name="auto_export_permission_lost">Nincs hozzáférés a mappához. Válaszd ki újra az exportmappát.</string>
-<string name="auto_export_invalid_config">Érvénytelen exportbeállítás: %s</string>
-<string name="auto_export_directory_failed">Az exportmappa nem érhető el: %s</string>
-<string name="auto_export_read_failed">A pontokat nem sikerült beolvasni. Később újrapróbálja.</string>
-<string name="auto_export_save_failed">Az exportfájlt nem sikerült menteni. Később újrapróbálja.</string>
-<string name="auto_export_gave_up">Az exportálás több próbálkozás után sem sikerült. Ellenőrizd a beállításokat.</string>
-<string name="backup_title">Colota biztonsági mentés</string>
-<string name="backup_working">Folyamatban...</string>
-<string name="backup_encrypting">A biztonsági mentés titkosítása...</string>
-<string name="backup_restoring">A biztonsági mentés visszaállítása...</string>
-<string name="battery_recovery_title">A követés folytatódik</string>
-<string name="battery_recovery_text">Töltő csatlakoztatva – a helykövetés újraindul</string>
+    <string name="app_name" translatable="false">Colota</string>
+    <string name="shortcut_start_short">Indítás</string>
+    <string name="shortcut_start_long">Követés indítása</string>
+    <string name="shortcut_stop_short">Leállítás</string>
+    <string name="shortcut_stop_long">Követés leállítása</string>
+
+    <string name="channel_tracking">Helykövetés</string>
+    <string name="channel_tracking_description">A követés állapotát és a szinkronizálási sort mutatja</string>
+    <string name="channel_stopped">A követés leállt</string>
+    <string name="channel_stopped_description">Figyelmeztet, ha a követés a kérésed nélkül leáll</string>
+    <string name="channel_auto_export">Automatikus exportálás</string>
+    <string name="channel_auto_export_description">Értesítések az adatok automatikus exportálásáról</string>
+    <string name="channel_backup">Biztonsági mentés és visszaállítás</string>
+    <string name="channel_backup_description">Biztonsági mentés vagy visszaállítás közben látszik</string>
+    <string name="channel_battery_recovery">Folytatás töltés után</string>
+    <string name="channel_battery_recovery_description">A követés folytatása az alacsony akkumulátor miatti leállás után</string>
+
+    <string name="status_location_off">A helymeghatározás ki van kapcsolva</string>
+    <string name="status_paused">Szünetel</string>
+    <string name="status_searching">GPS-jel keresése</string>
+    <string name="status_tracking">Követés</string>
+    <string name="status_not_recording">Nincs rögzítés</string>
+    <string name="status_stationary">Mozdulatlan</string>
+    <string name="status_pause_wifi">Zóna Wi-Fi · távozáskor folytatódik</string>
+    <string name="status_pause_motionless">Nincs mozgás · mozgásra folytatódik</string>
+    <string name="status_pause_zone">Zónán belül · távozáskor folytatódik</string>
+    <string name="status_offline">Offline mód</string>
+    <string name="status_all_sent">Minden elküldve</string>
+    <plurals name="status_queued">
+        <item quantity="one">%d a sorban</item>
+        <item quantity="other">%d a sorban</item>
+    </plurals>
+    <string name="status_last_sync">utolsó szinkronizálás: %s</string>
+    <string name="sync_just_now">épp most</string>
+    <plurals name="sync_minutes_ago">
+        <item quantity="one">%d perce</item>
+        <item quantity="other">%d perce</item>
+    </plurals>
+    <plurals name="sync_hours_ago">
+        <item quantity="one">%d órája</item>
+        <item quantity="other">%d órája</item>
+    </plurals>
+    <plurals name="sync_days_ago">
+        <item quantity="one">%d napja</item>
+        <item quantity="other">%d napja</item>
+    </plurals>
+
+    <string name="stopped_title">A követés leállt</string>
+    <string name="stop_reason_battery" formatted="false">Az akkumulátor 5% alá merült · töltéskor folytatódik</string>
+    <string name="stop_reason_location_off">A helymeghatározás ki van kapcsolva · koppints ide a folytatáshoz, vagy a bekapcsolása után 10 percen belül magától folytatódik</string>
+    <string name="stop_reason_permission">Hiányzik a helymeghatározási engedély</string>
+    <string name="stop_reason_provider">Helymeghatározási hiba</string>
+    <string name="stop_reason_killed">A rendszer leállította a követőszolgáltatást – koppints ide a folytatáshoz</string>
+    <string name="stop_reason_shortcut">Parancsikonnal leállítva</string>
+    <string name="stop_reason_automation">Automatizálással leállítva</string>
+    <string name="stop_reason_other">Leállítva</string>
+
+    <string name="toast_tracking_started">A Colota-követés elindult</string>
+    <string name="toast_tracking_stopped">A Colota-követés leállt</string>
+
+    <string name="auto_export_title">Automatikus exportálás</string>
+    <string name="auto_export_running">Helyadatok exportálása...</string>
+    <string name="auto_export_nothing_new">Nincs új exportálandó pont.</string>
+    <string name="auto_export_complete">Az automatikus exportálás kész</string>
+    <plurals name="auto_export_done">
+        <item quantity="one">%1$d pont exportálva ide: %2$s</item>
+        <item quantity="other">%1$d pont exportálva ide: %2$s</item>
+    </plurals>
+    <string name="auto_export_failed">Az automatikus exportálás nem sikerült</string>
+    <string name="auto_export_permission_lost">Nincs hozzáférés a mappához. Válaszd ki újra az exportmappát.</string>
+    <string name="auto_export_invalid_config">Érvénytelen exportbeállítás: %s</string>
+    <string name="auto_export_directory_failed">Az exportmappa nem érhető el: %s</string>
+    <string name="auto_export_read_failed">A pontokat nem sikerült beolvasni. Később újrapróbálja.</string>
+    <string name="auto_export_save_failed">Az exportfájlt nem sikerült menteni. Később újrapróbálja.</string>
+    <string name="auto_export_gave_up">Az exportálás több próbálkozás után sem sikerült. Ellenőrizd a beállításokat.</string>
+
+    <string name="backup_title">Colota biztonsági mentés</string>
+    <string name="backup_working">Folyamatban...</string>
+    <string name="backup_encrypting">A biztonsági mentés titkosítása...</string>
+    <string name="backup_restoring">A biztonsági mentés visszaállítása...</string>
+
+    <string name="battery_recovery_title">A követés folytatódik</string>
+    <string name="battery_recovery_text">Töltő csatlakoztatva – a helykövetés újraindul</string>
 </resources>
