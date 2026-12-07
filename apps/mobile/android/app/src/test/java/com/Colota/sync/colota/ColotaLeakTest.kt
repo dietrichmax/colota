@@ -16,6 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.net.URLDecoder
+import java.security.MessageDigest
 import java.time.LocalDate
 import java.util.Base64
 import javax.crypto.KeyGenerator
@@ -64,6 +65,7 @@ class ColotaLeakTest {
         val restore: ColotaRestore
         val unpairing: ColotaUnpairing
         val browserReading: BrowserReading
+        val phoneUnlock: PhoneUnlock
 
         init {
             if (::db.isInitialized) db.close()
@@ -75,6 +77,7 @@ class ColotaLeakTest {
             restore = ColotaRestore(storage, keys, sync, api) { at(86_400 + 3_600) }
             unpairing = ColotaUnpairing(storage, keys, sync, api)
             browserReading = BrowserReading(storage, keys, sync, api)
+            phoneUnlock = PhoneUnlock(storage, keys, sync, api)
         }
 
         suspend fun record(offset: Long, note: String? = null) {
@@ -118,6 +121,10 @@ class ColotaLeakTest {
         assertEquals("The trashed date was deleted for good", emptyList<TrashEntry>(), server.trash)
         assertEquals(Answer.Ok(false), old.browserReading.stored())
         assertTrue(old.browserReading.turnOn(password) is Answer.Ok)
+        server.browserKey = ColotaObjects.readerPublic(ByteArray(32) { 3 })
+        val keyHash = Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(MessageDigest.getInstance("SHA-256").digest(server.browserKey))
+        assertEquals(Answer.Ok(Unit), old.phoneUnlock.answer(UNLOCK_ID, keyHash))
         val entropy = old.keys.words()!!
         val oldKeys = old.keys.phone()!!
 
@@ -136,7 +143,8 @@ class ColotaLeakTest {
             setOf(
                 "POST /v1/pair", "GET /v1/account", "POST /v1/account", "POST /v1/batches", "GET /v1/device",
                 "POST /v1/account/read", "GET /v1/days", "POST /v1/account/switch", "PUT /v1/account/wrapped-key",
-                "DELETE /v1/device", "GET /v1/trash", "POST /v1/deletions", "DELETE /v1/trash/$TRASH_ID"
+                "DELETE /v1/device", "GET /v1/trash", "POST /v1/deletions", "DELETE /v1/trash/$TRASH_ID",
+                "GET /v1/unlock-requests/$UNLOCK_ID", "POST /v1/unlock-requests/$UNLOCK_ID"
             ),
             requests.map { "${it.method} ${it.target.substringBefore('?')}" }.toSet()
         )
@@ -255,5 +263,6 @@ class ColotaLeakTest {
     private companion object {
         val BASE64 = Regex("[A-Za-z0-9+/_-]{8,}={0,2}")
         const val TRASH_ID = "6f1c2b8e-0d4a-4c43-9a51-2f7e8d3b1a90"
+        const val UNLOCK_ID = "3b9f6c1e-7a24-4d58-9c0b-5e1f2a6d8c47"
     }
 }

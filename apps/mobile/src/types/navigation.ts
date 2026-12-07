@@ -34,6 +34,7 @@ export type RootStackParamList = {
   "About Colota": undefined
   "Setup Import": undefined
   "Colota Server": { server?: string; code?: string } | undefined
+  "Unlock Browser": { id?: string; key?: string } | undefined
   "Share Setup": undefined
   "Trip Detail": { trip: Trip; trips: Trip[] }
   "Offline Maps": undefined

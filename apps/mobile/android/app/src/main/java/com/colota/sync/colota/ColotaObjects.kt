@@ -126,6 +126,7 @@ object ColotaObjects {
     private const val BLOCK = "colota/block/v1"
     private const val KEY_COPY = "colota/key-copy/v1"
     private const val ADOPTION = "colota/adoption/v1"
+    private const val PHONE_UNLOCK = "colota/phone-unlock/v1"
     private const val IV_BYTES = 12
     private const val DAY_KEY_BYTES = 32
     private const val ESEED_BYTES = 64
@@ -211,6 +212,19 @@ object ColotaObjects {
         val context = hpke.setupBaseS(hpke.deserializePublicKey(readerPublic), keyCopyInfo(json), eseed)
         val sealed = context.seal(ByteArray(0), dayKey)
         return Signed.sign(KEY_COPY, listOf(json, context.encapsulation, sealed), signSeed)
+    }
+
+    /** The answer to unlock request `id`: the recovery `seed` sealed for the browser's one-time X-Wing key. */
+    fun sealUnlock(id: String, browserKey: ByteArray, seed: ByteArray): ByteArray =
+        sealUnlock(id, browserKey, seed, randomBytes(ESEED_BYTES))
+
+    /** `eseed` is the 64 random bytes X-Wing encapsulates with, fixed only by the test vectors. */
+    @VisibleForTesting
+    internal fun sealUnlock(id: String, browserKey: ByteArray, seed: ByteArray, eseed: ByteArray): ByteArray {
+        val hpke = hpke()
+        val info = PHONE_UNLOCK.toByteArray() + id.toByteArray()
+        val context = hpke.setupBaseS(hpke.deserializePublicKey(browserKey), info, eseed)
+        return Signed.frame(listOf(context.encapsulation, context.seal(ByteArray(0), seed)))
     }
 
     /**

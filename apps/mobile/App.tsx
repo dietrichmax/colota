@@ -42,6 +42,7 @@ import {
   BluetoothDeviceScreen,
   SetupImportScreen,
   ColotaServerScreen,
+  UnlockBrowserScreen,
   ShareSetupScreen,
   TripDetailScreen,
   OfflineMapsScreen,
@@ -214,6 +215,11 @@ const SCREEN_CONFIG: readonly ScreenConfig[] = [
     name: "Colota Server",
     component: ColotaServerScreen,
     titleKey: "screen.colotaServer"
+  },
+  {
+    name: "Unlock Browser",
+    component: UnlockBrowserScreen,
+    titleKey: "screen.unlockBrowser"
   }
 ]
 
@@ -280,7 +286,8 @@ function AppNavigator() {
       config: {
         screens: {
           "Setup Import": "setup",
-          "Colota Server": "pair"
+          "Colota Server": "pair",
+          "Unlock Browser": "unlock"
         }
       }
     }),

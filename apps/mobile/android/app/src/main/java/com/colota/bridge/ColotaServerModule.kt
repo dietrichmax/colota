@@ -17,6 +17,7 @@ import com.Colota.sync.colota.ColotaRestore
 import com.Colota.sync.colota.ColotaSync
 import com.Colota.sync.colota.ColotaUnpairing
 import com.Colota.sync.colota.HistoryMismatch
+import com.Colota.sync.colota.PhoneUnlock
 import com.Colota.sync.colota.RecoveryWords
 import com.Colota.sync.http.tls.ClientCertSslContextProvider
 import com.Colota.util.AppLogger
@@ -38,8 +39,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Pairs this phone with a Colota Server, says which one it is paired with, creates the account, takes one over with its
- * recovery words and shows them, lets a browser read with the password, the last four only after [DeviceUnlock]
- * confirmed the owner, and unpairs.
+ * recovery words and shows them, lets a browser read with the password or unlocks it from its QR code, the last five
+ * only after [DeviceUnlock] confirmed the owner, and unpairs.
  */
 class ColotaServerModule internal constructor(
     reactContext: ReactApplicationContext,
@@ -49,6 +50,7 @@ class ColotaServerModule internal constructor(
     makeUnpairing: () -> ColotaUnpairing,
     makeSync: () -> ColotaSync,
     makeBrowserReading: () -> BrowserReading,
+    makePhoneUnlock: () -> PhoneUnlock,
     private val unlock: DeviceUnlock,
     private val scope: CoroutineScope
 ) : ReactContextBaseJavaModule(reactContext) {
@@ -61,6 +63,7 @@ class ColotaServerModule internal constructor(
         { unpairingFor(reactContext) },
         { syncFor(reactContext, ColotaKeys.getInstance(reactContext)) },
         { browserReadingFor(reactContext) },
+        { phoneUnlockFor(reactContext) },
         DeviceUnlock(reactContext),
         CoroutineScope(Dispatchers.IO + SupervisorJob())
     )
@@ -92,6 +95,11 @@ class ColotaServerModule internal constructor(
             return BrowserReading(SecureStorageHelper.getInstance(context), keys, syncFor(context, keys), apiFor(context))
         }
 
+        private fun phoneUnlockFor(context: Context): PhoneUnlock {
+            val keys = ColotaKeys.getInstance(context)
+            return PhoneUnlock(SecureStorageHelper.getInstance(context), keys, syncFor(context, keys), apiFor(context))
+        }
+
         private fun syncFor(context: Context, keys: ColotaKeys) = ColotaSync(DatabaseHelper.getInstance(context), keys)
 
         private fun apiFor(context: Context): (String, String?) -> ColotaApi = { url, token ->
@@ -104,6 +112,7 @@ class ColotaServerModule internal constructor(
     private val unpairing by lazy(makeUnpairing)
     private val sync by lazy(makeSync)
     private val browserReading by lazy(makeBrowserReading)
+    private val phoneUnlock by lazy(makePhoneUnlock)
 
     override fun getName(): String = "ColotaServerModule"
 
@@ -264,6 +273,42 @@ class ColotaServerModule internal constructor(
                 // Argon2 takes 64 MiB of heap, more than a small phone may have free.
                 AppLogger.e(TAG, "Not enough memory to derive the password keys")
                 promise.reject("E_ACCOUNT", "Not enough memory", e)
+            }
+        }
+    }
+
+    /**
+     * The name of the browser waiting on unlock request [id], null when its session has none, once the server hands
+     * over the key [key] names. Rejects like [pair] (`E_REFUSED` 404 for a code that is gone), or with `E_ACCOUNT`.
+     */
+    @ReactMethod
+    fun readUnlockRequest(id: String, key: String, promise: Promise) {
+        scope.launch {
+            try {
+                settle(phoneUnlock.browser(id, key), promise) { it }
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "Reading the unlock request failed", e)
+                promise.reject("E_ACCOUNT", e.message ?: "Could not read the unlock request", e)
+            }
+        }
+    }
+
+    /**
+     * Sends the browser of unlock request [id] the recovery seed after an unlock and resolves null. Rejects like
+     * [createAccount] for the unlock, `E_NO_WORDS` without words, like [pair] for the answer (`E_REFUSED` 404 for a code
+     * that is gone) and `E_ACCOUNT` for words that are not the account's or a key the code doesn't name.
+     */
+    @ReactMethod
+    fun unlockBrowser(id: String, key: String, title: String, promise: Promise) {
+        scope.launch {
+            try {
+                if (!unlocked(title, promise)) return@launch
+                val answer = phoneUnlock.answer(id, key)
+                    ?: return@launch promise.reject("E_NO_WORDS", "No recovery words on this phone")
+                settle(answer, promise) { null }
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "Unlocking the browser failed", e)
+                promise.reject("E_ACCOUNT", e.message ?: "Could not unlock the browser", e)
             }
         }
     }
