@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { deflateRawSync } from "node:zlib"
-import { frame, fromBase64 } from "../web/src/history/bytes.ts"
+import { type Bytes, frame, fromBase64 } from "../web/src/history/bytes.ts"
 import { openSealedKey, sealKey } from "../web/src/history/keptKey.ts"
 import { type DayKeys, openKeyCopy, openWrappedKey } from "../web/src/history/keys.ts"
 import { keyCopiesOf, pointsOf } from "../web/src/history/day.ts"
@@ -182,7 +182,7 @@ test("broken points stop the decoder instead of hanging or filling the tab's mem
   for (const bytes of [overlong, hugeCount, hugeName, extra, [1, 0, 0]]) {
     assert.throws(() => decodePoints(new Uint8Array(bytes)))
   }
-  assert.deepEqual(decodePoints(new Uint8Array([0, 0, 0])), { zones: [], notes: [], points: [] })
+  assert.deepEqual(decodePoints(new Uint8Array([0, 0, 0])), { zones: [], notes: [], points: [], edits: [] })
 })
 
 test("a point belongs to the local date in its own zone, so a late evening in Berlin is not the next UTC day", () => {
@@ -208,8 +208,8 @@ test("a kept recovery key is 60 bytes, as the server takes it, and only this bro
   assert.equal(await openSealedKey(key, changed), null)
 })
 
-/** Points as FORMATS.md encodes them, each column as zigzag differences, zones UTC. */
-function encodePoints(columns: number[][]): Uint8Array {
+/** Points as FORMATS.md encodes them, each column as zigzag differences, zones UTC, then the trip edits if any. */
+function encodePoints(columns: number[][], edits?: number[][]): Uint8Array {
   const bytes: number[] = []
   const varint = (value: number) => {
     for (; value >= 128; value = Math.floor(value / 128)) bytes.push((value % 128) + 128)
@@ -228,25 +228,39 @@ function encodePoints(columns: number[][]): Uint8Array {
       previous = value
     }
   }
+  if (edits) {
+    varint(edits.length)
+    for (const edit of edits) edit.forEach(varint)
+  }
   return Uint8Array.from(bytes)
 }
 
-test("a summary block's points say how many points each stands for and the path to it, the first one's left out", async () => {
-  const columns = [[60, 120, 600], [1, 2, 3], [4, 5, 6], ...Array.from({ length: 9 }, () => [0, 0, 0])]
-  const compressed = deflateRawSync(encodePoints([...columns, [1, 5, 2], [0, 31_250, 120_005]]))
+/** Encoded points as a block of `kind` sealed under the day key `id`, and the keys that open it. */
+async function sealedBlock(encoded: Uint8Array, kind: string, keys?: DayKeys): Promise<[Bytes, DayKeys]> {
+  const compressed = deflateRawSync(encoded)
   const plaintext = new Uint8Array(128)
   new DataView(plaintext.buffer).setUint32(0, compressed.length)
   plaintext.set(compressed, 4)
-  const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"])
-  const sealIn = async (kind: string) => {
-    const header = new TextEncoder().encode(JSON.stringify({ day: DAY, key: "id", kind }))
-    const iv = crypto.getRandomValues(new Uint8Array(12))
-    const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: header }, key, plaintext)
-    return frame([frame([header, iv, new Uint8Array(sealed)]), new Uint8Array(64)])
-  }
-  const keys: DayKeys = new Map([["id", key]])
+  keys ??= new Map([
+    ["id", await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"])]
+  ])
+  const header = new TextEncoder().encode(JSON.stringify({ day: DAY, key: "id", kind }))
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const sealed = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv, additionalData: header },
+    keys.get("id")!,
+    plaintext
+  )
+  return [frame([frame([header, iv, new Uint8Array(sealed)]), new Uint8Array(64)]), keys]
+}
 
-  const points = (await openBlock(keys, await sealIn("summary")))!
+const COLUMNS = [[60, 120, 600], [1, 2, 3], [4, 5, 6], ...Array.from({ length: 9 }, () => [0, 0, 0])]
+
+test("a summary block's points say how many points each stands for and the path to it, the first one's left out", async () => {
+  const encoded = encodePoints([...COLUMNS, [1, 5, 2], [0, 31_250, 120_005]])
+  const [summary, keys] = await sealedBlock(encoded, "summary")
+
+  const points = (await openBlock(keys, summary))!
   assert.deepEqual(
     points.map((point) => [point.at - DAY * 86_400, point.count, point.path]),
     [
@@ -255,5 +269,39 @@ test("a summary block's points say how many points each stands for and the path 
       [600, 2, 1200.05]
     ]
   )
-  await assert.rejects(openBlock(keys, await sealIn("day")), /longer than their count/)
+  // Read as a day block, the summary's extra columns don't make trip edits.
+  await assert.rejects(openBlock(keys, (await sealedBlock(encoded, "day", keys))[0]))
+})
+
+test("a block's trip edits land on the point after their boundary, with the time of the point before it", async () => {
+  // The first point's edit reaches into the day before; the second skips one point and merges over 480 s.
+  const edits = [
+    [0, 90, 1],
+    [2, 480, 0]
+  ]
+  const [block, keys] = await sealedBlock(encodePoints(COLUMNS, edits), "day")
+
+  const points = (await openBlock(keys, block))!
+  const start = DAY * 86_400
+  assert.deepEqual(
+    points.map((point) => point.edit),
+    [{ before: start - 30, action: 1 }, undefined, { before: start + 120, action: 0 }]
+  )
+})
+
+test("a trip edit that names no point of the block, a zero gap or an unknown action stops the decoder", () => {
+  const columns = [[60, 120], [1, 2], [4, 5], ...Array.from({ length: 9 }, () => [0, 0])]
+  const broken = [
+    [[2, 60, 1]],
+    [
+      [1, 60, 1],
+      [0, 60, 1]
+    ],
+    [[1, 0, 1]],
+    [[1, 60, 2]]
+  ]
+  for (const edits of broken) assert.throws(() => decodePoints(encodePoints(columns, edits)), /names no boundary/)
+  const tooMany = [...encodePoints(columns), 40, 1, 60]
+  assert.throws(() => decodePoints(Uint8Array.from(tooMany)), /end too early/)
+  assert.deepEqual(decodePoints(encodePoints(columns, [])).edits, [])
 })

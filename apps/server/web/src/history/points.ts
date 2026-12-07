@@ -5,6 +5,7 @@
 
 import { type Bytes, concat, jsonOf, partsOf } from "./bytes.ts"
 import type { DayKeys } from "./keys.ts"
+import type { BoundaryAction } from "../../../../../packages/shared/src/trips.ts"
 
 const COLUMNS = [
   "time",
@@ -28,11 +29,24 @@ type Decoded = Columns & { count?: number; path?: number }
 /** An unknown value. */
 export const UNKNOWN = -(2 ** 31)
 
+/** A trip edit at the boundary before a point: the time of the point before it, in Unix seconds, and the action. */
+export type Edit = { before: number; action: BoundaryAction }
+
+/** A trip edit as a block encodes it: the index of the point after the boundary, the seconds back to the one before. */
+type EncodedEdit = { index: number; gap: number; action: BoundaryAction }
+
 /**
  * A summary block's point also says how many points it stands for and the length in meters of the path from the point
- * before it, which the first point of a block leaves out.
+ * before it, which the first point of a block leaves out. A point a trip edit starts or joins a trip at carries it.
  */
-export type Point = Columns & { at: number; zoneName: string; noteText: string | null; count?: number; path?: number }
+export type Point = Columns & {
+  at: number
+  zoneName: string
+  noteText: string | null
+  count?: number
+  path?: number
+  edit?: Edit
+}
 
 /**
  * The encoded points of a block, read as FORMATS.md describes them. Throws on anything else, so a broken block can't
@@ -41,7 +55,7 @@ export type Point = Columns & { at: number; zoneName: string; noteText: string |
 export function decodePoints(
   encoded: Uint8Array,
   summary = false
-): { zones: string[]; notes: string[]; points: Decoded[] } {
+): { zones: string[]; notes: string[]; points: Decoded[]; edits: EncodedEdit[] } {
   const columns = summary ? SUMMARY_COLUMNS : COLUMNS
   let at = 0
   const varint = () => {
@@ -76,8 +90,25 @@ export function decodePoints(
       point[column] = previous
     }
   }
+  const edits: EncodedEdit[] = []
+  // A block sealed without trip edits may end here.
+  if (left()) {
+    const total = varint()
+    // Each edit takes at least three bytes.
+    if (total * 3 > left()) throw new Error("The trip edits end too early")
+    let index = 0
+    for (let i = 0; i < total; i++) {
+      const step = varint()
+      index += step
+      const [gap, action] = [varint(), varint()]
+      if ((i > 0 && step === 0) || index >= count || gap === 0 || (action !== 0 && action !== 1)) {
+        throw new Error("A trip edit names no boundary")
+      }
+      edits.push({ index, gap, action })
+    }
+  }
   if (left()) throw new Error("The points are longer than their count")
-  return { zones, notes, points }
+  return { zones, notes, points, edits }
 }
 
 /** How many recorded points these stand for. */
@@ -111,15 +142,22 @@ export async function openBlock(keys: DayKeys, block: Bytes): Promise<Point[] | 
     await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: header }, dayKey, sealed)
   )
   const length = new DataView(plaintext.buffer).getUint32(0)
-  const { zones, notes, points } = decodePoints(await inflate(plaintext.subarray(4, 4 + length)), kind === "summary")
+  const encoded = await inflate(plaintext.subarray(4, 4 + length))
+  const { zones, notes, points, edits } = decodePoints(encoded, kind === "summary")
+  const editAt = new Map(edits.map((edit) => [edit.index, edit]))
   // The first point's path starts in the day before, so the reader measures that step itself.
-  return points.map(({ path, ...point }, i) => ({
-    ...point,
-    ...(path !== undefined && i > 0 && { path: path / 100 }),
-    at: day * 86_400 + point.time,
-    zoneName: zones[point.zone],
-    noteText: point.note ? notes[point.note - 1] : null
-  }))
+  return points.map(({ path, ...point }, i) => {
+    const at = day * 86_400 + point.time
+    const edit = editAt.get(i)
+    return {
+      ...point,
+      ...(path !== undefined && i > 0 && { path: path / 100 }),
+      at,
+      zoneName: zones[point.zone],
+      noteText: point.note ? notes[point.note - 1] : null,
+      ...(edit && { edit: { before: at - edit.gap, action: edit.action } })
+    }
+  })
 }
 
 const dateFormats = new Map<string, Intl.DateTimeFormat>()

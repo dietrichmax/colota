@@ -24,7 +24,9 @@ class ThinPointsTest {
                 List(a.length()) { a.getJSONArray(it).let { k -> ThinPoints.Kept(k.getInt(0), k.getInt(1), k.getInt(2)) } }
             }
 
-            assertEquals(case.getString("name"), kept, ThinPoints.thin(points) { rows[it].getString(3) })
+            val splits = case.optJSONArray("splits")?.let { a -> List(a.length()) { a.getInt(it) }.toSet() }.orEmpty()
+
+            assertEquals(case.getString("name"), kept, ThinPoints.thin(points, { rows[it].getString(3) }, { it in splits }))
         }
     }
 }

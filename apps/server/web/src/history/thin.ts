@@ -23,19 +23,25 @@ export type ThinPoint = { latitude: number; longitude: number; timestamp: number
 export type Kept = { index: number; count: number; path: number }
 
 /**
- * Thins points sorted by time, which `dateOf` names the local date of. Pieces end at every gap of the trip rule and
- * every change of local date. A piece keeps its first and last point, the points at its northern, southern, eastern
- * and western edge, the points Douglas-Peucker needs for `THIN_TOLERANCE_METERS` and enough points that no two kept
- * ones lie a gap apart. A trip is a run of pieces, so it keeps its ends, its extent and its gaps.
+ * Thins points sorted by time, which `dateOf` names the local date of. Pieces end at every gap of the trip rule, every
+ * change of local date and before every point a split edit starts a trip at (`splitBefore`). A piece keeps its first
+ * and last point, the points at its northern, southern, eastern and western edge, the points Douglas-Peucker needs for
+ * `THIN_TOLERANCE_METERS` and enough points that no two kept ones lie a gap apart. A trip is a run of pieces, so it
+ * keeps its ends, its extent and its gaps, and every trip edit keeps both its points.
  */
-export function thinPoints(points: ThinPoint[], dateOf: (index: number) => string): Kept[] {
+export function thinPoints(
+  points: ThinPoint[],
+  dateOf: (index: number) => string,
+  splitBefore: (index: number) => boolean = () => false
+): Kept[] {
   const keep = new Set<number>()
   let start = 0
   for (let i = 1; i <= points.length; i++) {
     if (
       i < points.length &&
       points[i].timestamp - points[i - 1].timestamp < DEFAULT_GAP_SECONDS &&
-      dateOf(i) === dateOf(i - 1)
+      dateOf(i) === dateOf(i - 1) &&
+      !splitBefore(i)
     ) {
       continue
     }

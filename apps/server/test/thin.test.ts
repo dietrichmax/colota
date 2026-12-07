@@ -4,6 +4,7 @@ import { test } from "node:test"
 import { dateReader, type Point } from "../web/src/history/points.ts"
 import { thinPoints } from "../web/src/history/thin.ts"
 import { timelineOf } from "../web/src/history/timeline.ts"
+import { BOUNDARY_ACTION_MERGE, BOUNDARY_ACTION_SPLIT } from "../../../packages/shared/src/trips.ts"
 
 const DEGREE = 111_195
 
@@ -77,7 +78,9 @@ function summaries(points: Point[]): Point[] {
   const byDay = Map.groupBy(points, (point) => Math.floor(point.at / 86_400))
   return [...byDay.values()].flatMap((day) => {
     const track = day.map((point) => ({ latitude: point.lat / 1e7, longitude: point.lon / 1e7, timestamp: point.at }))
-    return thinPoints(track, (i) => localDate(day[i])).map(({ index, count, path }, i) => ({
+    const splitBefore = (i: number) =>
+      day[i].edit?.action === BOUNDARY_ACTION_SPLIT && day[i].edit?.before === day[i - 1]?.at
+    return thinPoints(track, (i) => localDate(day[i]), splitBefore).map(({ index, count, path }, i) => ({
       ...day[index],
       count,
       ...(i > 0 && { path: path / 100 })
@@ -87,9 +90,31 @@ function summaries(points: Point[]): Point[] {
 
 const byDate = (points: Point[]) => Map.groupBy(points, dateReader())
 
-for (const seed of [1, 2, 3, 4, 5]) {
-  test(`thinned days read as the same trips and stays at their times, with their distance and points (seed ${seed})`, () => {
-    const points = days(seed)
+const spans = (points: Point[]) =>
+  timelineOf(points).entries.map((entry) =>
+    entry.kind === "stay" ? [entry.start, entry.end] : [entry.trip.startTime, entry.trip.endTime]
+  )
+
+/** A split in the middle of every trip and a merge at the first gap after it, as a user edits days in the app. */
+function edited(points: Point[]): Point[] {
+  const result = [...points]
+  for (const entry of timelineOf(points).entries) {
+    if (entry.kind !== "trip") continue
+    const middle = entry.trip.startIndex + Math.floor(entry.trip.locations.length / 2)
+    result[middle] = { ...result[middle], edit: { before: result[middle - 1].at, action: BOUNDARY_ACTION_SPLIT } }
+    let gap = entry.trip.startIndex + entry.trip.locations.length
+    while (gap < result.length && result[gap].at - result[gap - 1].at < 900) gap++
+    if (gap < result.length) {
+      result[gap] = { ...result[gap], edit: { before: result[gap - 1].at, action: BOUNDARY_ACTION_MERGE } }
+    }
+  }
+  return result
+}
+
+for (const [seed, edit] of [1, 2, 3, 4, 5].flatMap((seed) => [[seed, false] as const, [seed, true] as const])) {
+  test(`thinned days read as the same trips and stays at their times, with their distance and points (seed ${seed}${edit ? ", trip edits" : ""})`, () => {
+    const points = edit ? edited(days(seed)) : days(seed)
+    if (edit) assert.notDeepEqual(spans(points), spans(days(seed)), "the edits change the trips")
     const thinned = summaries(points)
     const [full, thin] = [byDate(points), byDate(thinned)]
     assert.deepEqual([...thin.keys()], [...full.keys()])
@@ -98,15 +123,7 @@ for (const seed of [1, 2, 3, 4, 5]) {
       assert.equal(got.points, want.points, date)
       assert.equal(got.moving, want.moving, date)
       assert.ok(Math.abs(got.distance - want.distance) < 1, `${date}: ${got.distance} against ${want.distance}`)
-      assert.deepEqual(
-        got.entries.map((entry) =>
-          entry.kind === "stay" ? [entry.start, entry.end] : [entry.trip.startTime, entry.trip.endTime]
-        ),
-        want.entries.map((entry) =>
-          entry.kind === "stay" ? [entry.start, entry.end] : [entry.trip.startTime, entry.trip.endTime]
-        ),
-        date
-      )
+      assert.deepEqual(spans(thin.get(date)!), spans(dayPoints), date)
       for (const [i, entry] of got.entries.entries()) {
         const other = want.entries[i]
         if (entry.kind !== "stay" || other.kind !== "stay") continue
@@ -132,13 +149,18 @@ test("a piece keeps the points at its edges, so a trip just over 100 m wide stay
 
 test("fixtures/thin pins the rule, so the phone that thins and this reference keep the same points", () => {
   const { cases } = JSON.parse(readFileSync(new URL("../../../fixtures/thin/thin.json", import.meta.url), "utf8"))
-  for (const { name, points, kept } of cases as {
+  for (const { name, points, splits = [], kept } of cases as {
     name: string
     points: [number, number, number, string][]
+    splits?: number[]
     kept: number[][]
   }[]) {
     const track = points.map(([lat, lon, timestamp]) => ({ latitude: lat / 1e7, longitude: lon / 1e7, timestamp }))
-    const got = thinPoints(track, (i) => points[i][3]).map(({ index, count, path }) => [index, count, path])
+    const got = thinPoints(
+      track,
+      (i) => points[i][3],
+      (i) => splits.includes(i)
+    ).map(({ index, count, path }) => [index, count, path])
     assert.deepEqual(got, kept, name)
   }
 })

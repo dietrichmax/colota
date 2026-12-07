@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import type { Point } from "../web/src/history/points.ts"
 import { indexAt, type Stay, startTime, timelineOf } from "../web/src/history/timeline.ts"
+import { BOUNDARY_ACTION_MERGE, BOUNDARY_ACTION_SPLIT } from "../../../packages/shared/src/trips.ts"
 
 const HOME = [52.52, 13.405]
 const OFFICE = [52.545, 13.36]
@@ -28,6 +29,32 @@ function day(): Point[] {
   points.push(...[110, 130].map((minute) => still(minute, OFFICE)))
   return points
 }
+
+const tripsOf = (points: Point[]) =>
+  timelineOf(points).entries.flatMap((entry) =>
+    entry.kind === "trip" ? [[entry.trip.startTime - START, entry.trip.endTime - START].map((s) => s / 60)] : []
+  )
+
+test("the app's trip edits cut the browser's trips: a split starts one mid-drive and a merge carries one over a gap", () => {
+  const points = day()
+  const at = (minute: number) => points.findIndex((point) => point.at === START + minute * 60)
+  points[at(75)] = { ...points[at(75)], edit: { before: START + 74 * 60, action: BOUNDARY_ACTION_SPLIT } }
+  points[at(110)] = { ...points[at(110)], edit: { before: START + 90 * 60, action: BOUNDARY_ACTION_MERGE } }
+
+  assert.deepEqual(tripsOf(day()), [[60, 90]])
+  assert.deepEqual(tripsOf(points), [
+    [60, 74],
+    [75, 110]
+  ])
+})
+
+test("an edit whose point before is gone, as when it's in the trash, changes nothing", () => {
+  const points = day().filter((point) => point.at !== START + 74 * 60)
+  const after = points.findIndex((point) => point.at === START + 75 * 60)
+  points[after] = { ...points[after], edit: { before: START + 74 * 60, action: BOUNDARY_ACTION_SPLIT } }
+
+  assert.deepEqual(tripsOf(points), [[60, 90]])
+})
 
 test("a day reads as stays and the trips between them, in order, from the first point to the last", () => {
   const { entries, moving, points } = timelineOf(day())
