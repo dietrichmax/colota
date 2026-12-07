@@ -30,7 +30,7 @@ export type Settings = {
   /** Addresses or ranges of the reverse proxies, separated by commas. */
   TRUST_PROXY?: string
   COLOTA_SETUP_TOKEN?: string
-  /** Most a user may store, blocks and key copies together. No limit when unset. */
+  /** Most a user may store in blocks. No limit when unset. */
   COLOTA_USER_STORAGE_MB?: string
   /** The address the browser opens, which links the server prints start with. */
   COLOTA_URL?: string

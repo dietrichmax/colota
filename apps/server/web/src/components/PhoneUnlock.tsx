@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react"
 import { type Account, readUnlockAnswer } from "../api.ts"
 import { newPhoneCode, openPhoneAnswer, type PhoneCode } from "../history/phoneUnlock.ts"
-import { cardRecovery } from "../history/unlock.ts"
+import { keyCheckOf } from "../history/unlock.ts"
 import { usePageVisible } from "../usePageVisible.ts"
 import { Button } from "./Button.tsx"
 import { QrCode } from "./QrCode.tsx"
@@ -51,13 +51,13 @@ export function PhoneUnlock({ account, phone, onUnlocked, compact }: Props) {
     }
     const end = (message: string) => {
       stop()
-      code?.secretKey.fill(0)
+      code?.key.fill(0)
       if (mounted) setState({ kind: "ended", message })
     }
     async function take(sealed: string) {
       stop()
-      const key = await openPhoneAnswer(code!, sealed, cardRecovery(account))
-      code!.secretKey.fill(0)
+      const key = await openPhoneAnswer(code!, sealed, keyCheckOf(account))
+      code!.key.fill(0)
       if (!key) return end("Your phone's answer doesn't open your history. Try a new code.")
       // Signing out or leaving meanwhile must not hand the key to whoever uses the tab next.
       if (!mounted) return key.fill(0)
@@ -74,7 +74,7 @@ export function PhoneUnlock({ account, phone, onUnlocked, compact }: Props) {
     setState({ kind: "making" })
     newPhoneCode().then(
       (made) => {
-        if (!mounted) return made.secretKey.fill(0)
+        if (!mounted) return made.key.fill(0)
         code = made
         setState({ kind: "waiting", text: made.text })
         timer = setInterval(poll, POLL_MS)
@@ -85,7 +85,7 @@ export function PhoneUnlock({ account, phone, onUnlocked, compact }: Props) {
     return () => {
       mounted = false
       stop()
-      code?.secretKey.fill(0)
+      code?.key.fill(0)
     }
   }, [round, visible, account, onUnlocked])
 

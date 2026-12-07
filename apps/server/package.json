@@ -8,6 +8,7 @@
     "build": "vite build --config web/vite.config.ts && esbuild src/server.ts src/admin.ts --bundle --platform=node --target=node26 --define:import.meta.dirname=__dirname --outdir=dist --out-extension:.js=.cjs",
     "start": "node dist/server.cjs",
     "tokens": "node web/scripts/tokens.ts",
+    "fixtures": "node test/writeFixtures.ts",
     "typecheck": "tsc && tsc -p web",
     "test": "node --test --test-timeout=30000 \"test/**/*.test.ts\"",
     "format": "prettier --write src test web package.json tsconfig.json",
@@ -21,7 +22,6 @@
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
     "@noble/hashes": "^2.4.0",
-    "@noble/post-quantum": "^0.7.1",
     "fastify": "^5.12.0",
     "ipaddr.js": "^2.5.0",
     "maplibre-gl": "^6.20.0",

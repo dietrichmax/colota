@@ -3,8 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type Bytes, concat, jsonOf, partsOf } from "./bytes.ts"
-import type { DayKeys } from "./keys.ts"
+import { type Bytes, concat, frame, jsonOf, text, unframe } from "./bytes.ts"
 import type { BoundaryAction } from "../../../../../packages/shared/src/trips.ts"
 
 const COLUMNS = [
@@ -132,14 +131,15 @@ async function inflate(compressed: Bytes): Promise<Uint8Array> {
   return concat(...chunks)
 }
 
-/** A block's points, or null when no day key opens it. */
-export async function openBlock(keys: DayKeys, block: Bytes): Promise<Point[] | null> {
-  const [header, iv, sealed] = partsOf(block)
-  const { day, key, kind } = jsonOf<{ day: number; key: string; kind: string }>(header)
-  const dayKey = keys.get(key)
-  if (!dayKey) return null
+const BLOCK_LABEL = text.encode("colota/block/v2")
+
+/** A block's points; throws when it doesn't open under the block key. */
+export async function openBlock(blockKey: CryptoKey, block: Bytes): Promise<Point[]> {
+  const [header, iv, sealed] = unframe(block)
+  const { day, kind } = jsonOf<{ day: number; kind: string }>(header)
+  const additionalData = frame([BLOCK_LABEL, header])
   const plaintext = new Uint8Array(
-    await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: header }, dayKey, sealed)
+    await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData }, blockKey, sealed)
   )
   const length = new DataView(plaintext.buffer).getUint32(0)
   const encoded = await inflate(plaintext.subarray(4, 4 + length))

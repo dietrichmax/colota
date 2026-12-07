@@ -3,7 +3,6 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { createHash, createPublicKey, verify } from "node:crypto"
 import type { Pool } from "pg"
 import { inHousehold } from "./db/database.ts"
 import type { Device } from "./devices.ts"
@@ -20,7 +19,7 @@ export function frame(parts: Buffer[]): Buffer {
   )
 }
 
-function unframe(bytes: Buffer, expected: number): Buffer[] | undefined {
+export function unframe(bytes: Buffer, expected: number): Buffer[] | undefined {
   const parts: Buffer[] = []
   for (let at = 0; at < bytes.length;) {
     if (at + 4 > bytes.length) return undefined
@@ -32,34 +31,9 @@ function unframe(bytes: Buffer, expected: number): Buffer[] | undefined {
   return parts.length === expected ? parts : undefined
 }
 
-/** The signed parts, or undefined unless `publicKey` signed them under `label`. */
-export function verifySigned(publicKey: Buffer, label: string, bytes: Buffer, expected: number): Buffer[] | undefined {
-  const [body, signature] = unframe(bytes, 2) ?? []
-  if (!body) return undefined
-  const key = createPublicKey({
-    key: { kty: "OKP", crv: "Ed25519", x: publicKey.toString("base64url") },
-    format: "jwk"
-  })
-  return verify(null, frame([Buffer.from(label), body]), key, signature) ? unframe(body, expected) : undefined
-}
-
-/** A phone's public keys, signed by the account's root key or, for a handover, by the previous phone. */
-export type Card = {
-  v: 1
-  account: string
-  device: string
-  generation: number
-  root: string
-  recovery: string
-  kem: string
-  sign: string
-  signer: string
-}
-
-const CARD_ORDER = ["v", "account", "device", "generation", "root", "recovery", "kem", "sign", "signer"] as const
 /**
  * The parsed object, or undefined unless `json` is its one exact form: these fields in this order, no spaces, plain
- * numbers. Readers keep signed bytes forever, so no two parsers may read them differently.
+ * numbers. Readers keep these bytes forever, so no two parsers may read them differently.
  */
 export function readExact<T>(json: Buffer, order: readonly string[]): T | undefined {
   let value: Record<string, unknown>
@@ -73,86 +47,47 @@ export function readExact<T>(json: Buffer, order: readonly string[]): T | undefi
   return json.equals(exact) ? (value as T) : undefined
 }
 
-/** X-Wing public keys, which read the day keys. */
-const READER_KEY_BYTES = 1216
-
-/** How a key copy names the key that opens it, so the copy needn't carry the 1216-byte key. */
-export const readerId = (key: string) =>
-  createHash("sha256")
-    .update(frame([Buffer.from("colota/reader/v1"), Buffer.from(key, "base64")]))
-    .digest()
-
 export const isKey = (value: unknown, length: number) =>
   typeof value === "string" &&
   Buffer.from(value, "base64").length === length &&
   Buffer.from(value, "base64").toString("base64") === value
 
-/** Undefined unless the card is in its exact form and the root key signed it. */
-export function readCard(bytes: Buffer): Card | undefined {
-  const [body] = unframe(bytes, 2) ?? []
-  const [json] = (body && unframe(body, 1)) ?? []
-  const card = json && readExact<Card>(json, CARD_ORDER)
-  if (!card) return undefined
-  const valid =
-    card.v === 1 &&
-    isKey(card.account, 16) &&
-    isKey(card.device, 16) &&
-    Number.isInteger(card.generation) &&
-    card.generation >= 1 &&
-    card.generation <= 2 ** 31 - 1 &&
-    isKey(card.root, 32) &&
-    isKey(card.sign, 32) &&
-    isKey(card.recovery, READER_KEY_BYTES) &&
-    isKey(card.kem, READER_KEY_BYTES) &&
-    // With two equal keys, the phone could never hand over two distinct key copies.
-    new Set([card.root, card.recovery, card.kem, card.sign]).size === 4 &&
-    card.signer === "root"
-  if (!valid) return undefined
-  return verifySigned(Buffer.from(card.root, "base64"), "colota/phone/v1", bytes, 1) ? card : undefined
-}
+/** What the first phone of an account sends: the account ID, its phone ID and the seed's key check. */
+export type Registration = { account: string; device: string; keyCheck: string }
 
-/** The first phone of an account brings its keys. Changing them later is a phone switch, not this. */
+/** The first phone of an account registers it. Another phone comes in only through a switch. */
 export function registerAccount(
   pool: Pool,
   device: Device,
-  bytes: Buffer,
-  card: Card
+  sent: Registration
 ): Promise<"registered" | "already registered"> {
-  const identity = Buffer.from(card.device, "base64")
+  const [account, identity, keyCheck] = [sent.account, sent.device, sent.keyCheck].map((value) =>
+    Buffer.from(value, "base64")
+  )
   return inHousehold(pool, device.householdId, async (client) => {
     try {
       // Waits for a registration of this user that is still running, so a resend sees what it stored.
       const created = await client.query(
-        `insert into account_keys (user_id, household_id, account_id, generation) values ($1, $2, $3, 1)
-         on conflict do nothing`,
-        [device.userId, device.householdId, Buffer.from(card.account, "base64")]
+        `insert into account_keys (user_id, household_id, account_id, key_check, device_identity)
+         values ($1, $2, $3, $4, $5) on conflict do nothing`,
+        [device.userId, device.householdId, account, keyCheck, identity]
       )
       if (!created.rowCount) {
         const same = await client.query(
-          `select 1 from cards join devices on devices.identity = cards.device_identity
-           where cards.user_id = $1 and cards.card = $2 and devices.id = $3`,
-          [device.userId, bytes, device.id]
+          `select 1 from account_keys a join devices d on d.id = $5 and d.identity = a.device_identity
+           where a.user_id = $1 and a.account_id = $2 and a.key_check = $3 and a.device_identity = $4`,
+          [device.userId, account, keyCheck, identity, device.id]
         )
         if (same.rowCount) return "already registered"
         throw failure(409, "This account already has keys, or another one uses this ID")
       }
-      await client.query(
-        "insert into cards (user_id, household_id, generation, device_identity, card) values ($1, $2, 1, $3, $4)",
-        [device.userId, device.householdId, identity, bytes]
-      )
       const updated = await client.query("update devices set identity = $2 where id = $1", [device.id, identity])
       if (!updated.rowCount) throw failure(401, "Unknown device")
     } catch (error) {
-      // The phone chose an account or device ID that is already in use.
-      if ((error as { code?: string }).code === "23505") throw failure(409, "These keys are already in use")
+      // The phone chose an account or phone ID that is already in use.
+      if ((error as { code?: string }).code === "23505") throw failure(409, "These IDs are already in use")
       throw error
     }
     return "registered"
   })
-}
-
-/** The keys of a card that was checked when it was stored. */
-export function storedCard(bytes: Buffer): Card {
-  const [body] = unframe(bytes, 2)!
-  return JSON.parse(unframe(body, 1)![0].toString())
 }

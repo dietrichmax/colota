@@ -5,7 +5,7 @@ import { derivePasswordKeys } from "../web/src/password/derive.ts"
 import { isShortPassword } from "../web/src/password/rules.ts"
 
 const { password: vector } = JSON.parse(
-  readFileSync(new URL("../../../fixtures/server/v1.json", import.meta.url), "utf8")
+  readFileSync(new URL("../../../fixtures/server/v2.json", import.meta.url), "utf8")
 )
 
 test("the browser derives the login and unlock keys of fixtures/server, whatever the Unicode form of the password or the case of the email", () => {

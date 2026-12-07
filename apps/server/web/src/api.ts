@@ -199,7 +199,7 @@ export async function fetchWrappedKey(loginKey: string): Promise<WrappedKeyResul
 
 export type Account = {
   account: string
-  cards: string[]
+  keyCheck: string
   firstDay: number | null
   lastDay: number | null
   unlockable: boolean
@@ -254,9 +254,9 @@ export async function forgetKeptKey(): Promise<void> {
 }
 
 /** Opens this session's QR code for a phone, replacing the one it had. */
-export async function openUnlockRequest(publicKey: string): Promise<{ id: string }> {
+export async function openUnlockRequest(): Promise<{ id: string }> {
   const request = "POST /api/unlock-request"
-  const res = await sendJson("/api/unlock-request", { publicKey })
+  const res = await sendJson("/api/unlock-request", {})
   if (!res) throw new RequestError(request, { status: null })
   if (res.status === 401) throw new SignedOut()
   if (!res.ok) throw await refusal(request, res)
@@ -349,7 +349,7 @@ export async function checkUpload(bytes: number): Promise<UploadCheck> {
   }
 }
 
-export type StoredDay = { day: number; inventory: { block?: string }[]; keyCopies: string[] }
+export type StoredDay = { day: number; inventory: { block?: string }[] }
 
 /**
  * Every page of the UTC days from `from` to `to`, with their blocks. With `summary`, a day with a summary sends that
@@ -369,9 +369,7 @@ export async function readDays(from: number, to: number, signal?: AbortSignal, s
     const page = await bodyOf<{ days: StoredDay[]; next: number | null }>(
       request,
       res,
-      (body) =>
-        Array.isArray(body?.days) &&
-        body.days.every((day) => Array.isArray(day?.inventory) && Array.isArray(day?.keyCopies))
+      (body) => Array.isArray(body?.days) && body.days.every((day) => Array.isArray(day?.inventory))
     )
     days.push(...page.days)
     next = page.next

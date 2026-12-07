@@ -42,7 +42,4 @@ export function unframe(bytes: Bytes): Bytes[] {
   return parts
 }
 
-/** The parts of a signed object's body. The server and the phone check the signatures; this page comes from the server. */
-export const partsOf = (signed: Bytes) => unframe(unframe(signed)[0])
-
 export const jsonOf = <T>(bytes: Uint8Array): T => JSON.parse(new TextDecoder().decode(bytes))

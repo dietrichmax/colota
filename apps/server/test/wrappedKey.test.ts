@@ -38,7 +38,7 @@ test("the recording phone stores the wrapped key, and the browser gets it back w
 
   const unlocked = await unlock(anna.password)
   assert.equal(unlocked.statusCode, 200)
-  assert.deepEqual(unlocked.json(), { account: phone.card.account, wrappedKey: WRAPPED })
+  assert.deepEqual(unlocked.json(), { account: phone.account, wrappedKey: WRAPPED })
 })
 
 test("a session alone or a wrong password gets no wrapped key, since it would allow guessing the password offline", async (t) => {
@@ -138,4 +138,41 @@ test("storing a wrapped key counts against the device's upload limit before any 
 
   assert.equal((await store({ password: anna.password, wrappedKey: WRAPPED })).statusCode, 429)
   assert.equal((await unlock(anna.password)).statusCode, 404)
+})
+
+test("a new phone gets the wrapped seed with the password, so a switch needs no recovery words", async (t) => {
+  const { app, store, pairPhone } = await wrapping(t)
+  const newPhone = await pairPhone("New phone")
+  const fetch = (password: string) =>
+    app.inject({
+      method: "POST",
+      url: "/v1/account/wrapped-key",
+      headers: { authorization: `Bearer ${newPhone}` },
+      payload: { password }
+    })
+  assert.equal((await fetch(anna.password)).statusCode, 404)
+
+  await store({ password: anna.password, wrappedKey: WRAPPED })
+
+  assert.equal((await fetch(loginKey("a wrong password"))).statusCode, 403)
+  const fetched = await fetch(anna.password)
+  assert.equal(fetched.statusCode, 200)
+  assert.deepEqual(fetched.json(), { wrappedKey: WRAPPED })
+})
+
+test("a phone's token alone or guessed passwords don't get the wrapped seed, since it allows guessing offline", async (t) => {
+  const { app, store, pairPhone } = await wrapping(t)
+  await store({ password: anna.password, wrappedKey: WRAPPED })
+  const newPhone = await pairPhone("New phone")
+  const fetch = (payload: object) =>
+    app.inject({
+      method: "POST",
+      url: "/v1/account/wrapped-key",
+      headers: { authorization: `Bearer ${newPhone}` },
+      payload
+    })
+
+  assert.equal((await fetch({})).statusCode, 400)
+  for (let i = 0; i < 10; i++) assert.equal((await fetch({ password: loginKey(`guess ${i}`) })).statusCode, 403)
+  assert.equal((await fetch({ password: anna.password })).statusCode, 429)
 })

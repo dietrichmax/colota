@@ -7,30 +7,22 @@ import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
 import { failure } from "../errors.ts"
 import { readCookie, SESSION_COOKIE } from "../http/cookies.ts"
-import { idParams } from "../http/schemas.ts"
+import { bytes, idParams } from "../http/schemas.ts"
 import { countSessionRead, countUnlockPoll } from "../limits.ts"
 import { answerUnlockRequest, openUnlockRequest, readUnlockRequest, unlockRequestFor } from "../unlockRequests.ts"
 
-// An X-Wing public key and the HPKE answer of FORMATS.md, both of a fixed size.
-const publicKey = { type: "string", pattern: "^[A-Za-z0-9+/]{1622}==$" }
-const sealed = { type: "string", pattern: "^[A-Za-z0-9+/]{1568}$" }
-
 /**
- * A browser shows a QR code and waits; a phone of the same user sends it the recovery seed sealed for the browser's
- * one-time key, so the server passes it on without being able to open it.
+ * A browser shows a QR code and waits; a phone of the same user sends it the seed sealed under the code's one-time key,
+ * which the server never sees, so it passes the seed on without being able to open it.
  */
 export function unlockRoutes(app: FastifyInstance, pool: Pool) {
-  app.post<{ Body: { publicKey: string } }>(
+  app.post(
     "/api/unlock-request",
-    {
-      schema: {
-        body: { type: "object", required: ["publicKey"], additionalProperties: false, properties: { publicKey } }
-      }
-    },
+    { schema: { body: { type: "object", additionalProperties: false, properties: {} } } },
     async (request, reply) => {
       await countSessionRead(pool, request.user.id)
       const session = readCookie(request, SESSION_COOKIE)!
-      const opened = await openUnlockRequest(pool, request.user, session, Buffer.from(request.body.publicKey, "base64"))
+      const opened = await openUnlockRequest(pool, request.user, session)
       return reply.code(201).send(opened)
     }
   )
@@ -64,7 +56,7 @@ export function unlockRoutes(app: FastifyInstance, pool: Pool) {
       config: { device: "upload" },
       schema: {
         params: idParams,
-        body: { type: "object", required: ["sealed"], additionalProperties: false, properties: { sealed } }
+        body: { type: "object", required: ["sealed"], additionalProperties: false, properties: { sealed: bytes(60) } }
       }
     },
     async ({ device, params, body }, reply) => {
