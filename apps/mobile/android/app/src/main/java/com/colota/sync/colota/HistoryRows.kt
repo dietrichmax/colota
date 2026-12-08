@@ -29,7 +29,8 @@ internal object HistoryRows {
     /**
      * Inserts the points of [day] the phone doesn't hold yet at the same second and position, so a takeover read twice
      * or a phone restoring its own history adds nothing, and lists each in `colota_history` in the same transaction,
-     * so no pass seals one as this phone's. A point without a valid position is left out.
+     * so no pass seals one as this phone's. A point without a valid position is left out. The points' trip edits are
+     * kept as the app's.
      */
     fun take(db: SQLiteDatabase, day: Int, points: List<BlockPoint>, nowSeconds: Long) = db.inTransaction {
         val held = PointRows.held(db, day, own = false)
@@ -45,6 +46,7 @@ internal object HistoryRows {
                 }
             }
         }
+        TripEdits.take(db, day, points, nowSeconds)
     }
 
     /** The newest UTC day a takeover took points of, trashed ones included, or null before it took any. */

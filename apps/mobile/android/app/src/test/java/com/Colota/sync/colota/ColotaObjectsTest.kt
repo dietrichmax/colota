@@ -69,6 +69,23 @@ class ColotaObjectsTest {
     }
 
     @Test
+    fun `a trip edit list that names no boundary is refused, as the browser refuses it`() {
+        val encoded = bytes(blocks[0], "encoded")
+        val broken = listOf(
+            byteArrayOf(2, 1, 60, 1, 0, 60, 1),
+            byteArrayOf(1, 2, 60, 1),
+            byteArrayOf(1, 1, 0, 1),
+            byteArrayOf(1, 1, 60, 2),
+            byteArrayOf(5, 1, 60, 1),
+            byteArrayOf(1, 1, 60, 1, 0)
+        )
+        for (list in broken) {
+            assertThrows(IllegalArgumentException::class.java) { BlockPoints.decode(encoded + list) }
+        }
+        assertEquals(pointsOf(blocks[0]), BlockPoints.decode(encoded + 0))
+    }
+
+    @Test
     fun `an unlock answer is the fixtures' bytes, so the browser's own code opens what the phone seals`() {
         val unlock = fixture.getJSONObject("unlock")
         val sealed = bytes(unlock, "sealed")
@@ -104,7 +121,8 @@ class ColotaObjectsTest {
         val encoded = bytes(blocks[0], "encoded")
         val hugeZoneList = byteArrayOf(1, 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0x07)
         val hugePointCount = byteArrayOf(0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0x07, 0, 0)
-        for (broken in listOf(hugeZoneList, hugePointCount, encoded + 0, encoded.copyOf(encoded.size - 1))) {
+        val pastEdits = encoded + byteArrayOf(0, 0)
+        for (broken in listOf(hugeZoneList, hugePointCount, pastEdits, encoded.copyOf(encoded.size - 1))) {
             assertThrows(IllegalArgumentException::class.java) { BlockPoints.decode(broken) }
         }
         val plaintext = bytes(blocks[0], "plaintext")
@@ -135,7 +153,8 @@ class ColotaObjectsTest {
         return listOf("count", "path").map { column -> points.map { it.getInt(column) }.toIntArray() }
     }
 
-    private fun pointsOf(block: JSONObject) = block.getJSONArray("points").objects().map { json ->
+    private fun pointsOf(block: JSONObject) = block.getJSONArray("points").objects().mapIndexed { i, json ->
+        val edit = block.getJSONArray("edits").objects().singleOrNull { it.getInt("index") == i }
         BlockPoint(
             time = json.getInt("time"), lat = json.getInt("lat"), lon = json.getInt("lon"),
             accuracy = json.getInt("accuracy"), altitude = json.getInt("altitude"), speed = json.getInt("speed"),
@@ -143,7 +162,8 @@ class ColotaObjectsTest {
             batteryStatus = json.getInt("batteryStatus"),
             zone = block.getJSONArray("zones").getString(json.getInt("zone")),
             note = json.getInt("note").takeIf { it > 0 }?.let { block.getJSONArray("notes").getString(it - 1) },
-            upload = json.getInt("upload")
+            upload = json.getInt("upload"),
+            edit = edit?.let { TripEdit(gap = it.getInt("gap"), action = it.getInt("action")) }
         )
     }
 }

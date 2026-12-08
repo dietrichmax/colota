@@ -781,7 +781,8 @@ class DatabaseHelper private constructor(context: Context) :
 
     /**
      * Persists manual trip boundary edits. Existing pairs are overwritten, so splitting a boundary
-     * the user previously merged (or the reverse) resolves to whichever action came last.
+     * the user previously merged (or the reverse) resolves to whichever action came last. Each
+     * counts as an edit of the point after its boundary, so Colota Server gets it.
      */
     fun addBoundaryOverrides(overrides: List<Triple<Long, Long, Int>>): Int {
         requireNotRestoring()
@@ -802,6 +803,8 @@ class DatabaseHelper private constructor(context: Context) :
                     stmt.bindLong(3, action.toLong())
                     stmt.bindLong(4, now)
                     if (stmt.executeInsert() != -1L) written++
+                    db.execSQL(ColotaTables.MARK_TRIP_EDITED, arrayOf(after))
+                    db.execSQL(ColotaTables.MARK_HISTORY_TRIP_EDITED, arrayOf(after))
                 }
             }
             db.setTransactionSuccessful()

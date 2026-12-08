@@ -1,10 +1,10 @@
 # Server fixtures
 
-Test vectors for the objects a phone sends to Colota Server, described in `apps/server/FORMATS.md`. `v2.json` holds one account with one phone, which uploads a sync block, the day block that replaces it and the day's summary.
+Test vectors for the objects a phone sends to Colota Server, described in `apps/server/FORMATS.md`. `v2.json` holds one account with one phone, which uploads a sync block, the day block that replaces it and the day's summary, both with a split and a merge.
 
 - `account`, `device` - the account ID and the phone ID the blocks carry
 - `seed` - the recovery `words`, the `seed` they encode and the `block` key and `keyCheck` derived from it
-- `blocks` - each block's `header`, its `bytes` and `hash`, the `points` (a summary's with `count` and `path`), the `zones` and `notes` lists, the encoded points (`encoded`) and the padded `plaintext`
+- `blocks` - each block's `header`, its `bytes` and `hash`, the `points` (a summary's with `count` and `path`), the `zones` and `notes` lists, the trip `edits` (the index of the point after the boundary, the seconds back to the point before and the action), the encoded points (`encoded`) and the padded `plaintext`
 - `password` - an email address and a password with a decomposed `ä`, the `loginKey` and `unlockKey` they give and the seed wrapped with that unlock key (`wrappedKey`)
 - `unlock` - a phone unlock: the request `id`, the one-time `key`, the QR `code` and the `sealed` answer, which holds the seed
 

@@ -5,13 +5,25 @@
 
 package com.Colota.sync.colota
 
+import com.Colota.data.DatabaseHelper.Companion.BOUNDARY_ACTION_MERGE
+import com.Colota.data.DatabaseHelper.Companion.BOUNDARY_ACTION_SPLIT
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.util.zip.DataFormatException
 import java.util.zip.Deflater
 import java.util.zip.Inflater
 
-/** One point as a block stores it. Every number is already in the unit of its column; [UNKNOWN] marks a missing one. */
+/** A trip edit at the boundary before a point: the seconds back to the point before it and the action. */
+data class TripEdit(val gap: Int, val action: Int) {
+    init {
+        require(gap >= 1 && action in BOUNDARY_ACTION_MERGE..BOUNDARY_ACTION_SPLIT) { "Not a trip edit" }
+    }
+}
+
+/**
+ * One point as a block stores it. Every number is already in the unit of its column; [UNKNOWN] marks a missing one.
+ * [edit] is the trip edit at the boundary before it.
+ */
 data class BlockPoint(
     val time: Int,
     val lat: Int,
@@ -24,7 +36,8 @@ data class BlockPoint(
     val batteryStatus: Int,
     val zone: String,
     val note: String?,
-    val upload: Int
+    val upload: Int,
+    val edit: TripEdit? = null
 ) {
     companion object {
         const val UNKNOWN = Int.MIN_VALUE
@@ -76,6 +89,18 @@ object BlockPoints {
                 previous = value
             }
         }
+        val edits = points.withIndex().filter { it.value.edit != null }
+        if (edits.isNotEmpty()) {
+            varint(edits.size)
+            var previous = 0
+            for ((index, point) in edits) {
+                val edit = point.edit!!
+                varint(index - previous)
+                varint(edit.gap)
+                varint(edit.action)
+                previous = index
+            }
+        }
         return out.toByteArray()
     }
 
@@ -116,14 +141,28 @@ object BlockPoints {
                 previous
             }
         }
-        require(at == encoded.size) { "Bytes after the last column" }
+        val edits = HashMap<Int, TripEdit>()
+        // A block sealed without trip edits ends here.
+        if (at < encoded.size) {
+            val total = varint()
+            require(total in 0..remaining() / 3) { "Impossible edit count $total" }
+            var index = 0
+            repeat(total) { i ->
+                val step = varint()
+                val edit = TripEdit(gap = varint(), action = varint())
+                require(step in (if (i == 0) 0 else 1)..count - 1 - index) { "A trip edit names no point" }
+                index += step
+                edits[index] = edit
+            }
+        }
+        require(at == encoded.size) { "Bytes after the trip edits" }
         val points = List(count) { i ->
             val c = columns.map { it[i] }
             require(c[9] in zones.indices && c[10] in 0..notes.size) { "Zone or note out of range" }
             BlockPoint(
                 time = c[0], lat = c[1], lon = c[2], accuracy = c[3], altitude = c[4], speed = c[5], bearing = c[6],
                 battery = c[7], batteryStatus = c[8], zone = zones[c[9]], note = if (c[10] == 0) null else notes[c[10] - 1],
-                upload = c[11]
+                upload = c[11], edit = edits[i]
             )
         }
         return points to columns.drop(COLUMNS)

@@ -56,6 +56,7 @@
       ],
       "zones": ["Europe/Berlin"],
       "notes": ["Bäckerei"],
+      "edits": [],
       "encoded": "AgENRXVyb3BlL0JlcmxpbgEJQsOkY2tlcmVpgMIDeICq7/QDpBOgw+t/0iQYB0QCAJgC/////w/J1f//D64BAAIAAAAAAgIC",
       "plaintext": "AAAATQFIALf/AgENRXVyb3BlL0JlcmxpbgEJQsOkY2tlcmVpgMIDeICq7/QDpBOgw+t/0iQYB0QCAJgC/////w/J1f//D64BAAIAAAAAAgICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
     },
@@ -72,8 +73,8 @@
         "replaces": ["U3FfZ5UhNr9HghrivF8svIqx4ZAS1jVRoj5n5iCD7jM="],
         "sealed": 1796083800
       },
-      "bytes": "AAAA8HsidiI6MiwiYWNjb3VudCI6IkRDYTNZT0Z6OXBHZWM4b2pvd2xqQUE9PSIsImRldmljZSI6IkM4eGlyeTQvVkJaQWthYVF5R2l6Ync9PSIsInNlcmllcyI6IlFoSlV4K2tIdjBXZm1LMEdKWFNkL3c9PSIsImRheSI6MjA3ODcsImZpcnN0IjoxLCJsYXN0IjozLCJraW5kIjoiZGF5IiwicmVwbGFjZXMiOlsiVTNGZlo1VWhOcjlIZ2hyaXZGOHN2SXF4NFpBUzFqVlJvajVuNWlDRDdqTT0iXSwic2VhbGVkIjoxNzk2MDgzODAwfQAAAAyXqYxy8l0pCI/rgcwAAACQrg4kBg20oJUwAkS+CCpPX0iFk1mtyIluWMsvEmkdqB0Ebp3UsctlpUqCaWvqQseE5kwzIv5Nd7Pjsamw4wllRRwMGjMGT6JfEDKMGpu7x8tmrpNdyMZalQnridaGfebtE7TK9ouTFe4qP/AvoLhZpI8CYjDglTbaxJlDeKh/+rFqW4nMwm4geK/5ZsJzGvOC",
-      "hash": "eO22Wu0VcPW1EjUnet7EhBmvyyNj0Bk52Zaa28ehgAk=",
+      "bytes": "AAAA8HsidiI6MiwiYWNjb3VudCI6IkRDYTNZT0Z6OXBHZWM4b2pvd2xqQUE9PSIsImRldmljZSI6IkM4eGlyeTQvVkJaQWthYVF5R2l6Ync9PSIsInNlcmllcyI6IlFoSlV4K2tIdjBXZm1LMEdKWFNkL3c9PSIsImRheSI6MjA3ODcsImZpcnN0IjoxLCJsYXN0IjozLCJraW5kIjoiZGF5IiwicmVwbGFjZXMiOlsiVTNGZlo1VWhOcjlIZ2hyaXZGOHN2SXF4NFpBUzFqVlJvajVuNWlDRDdqTT0iXSwic2VhbGVkIjoxNzk2MDgzODAwfQAAAAyXqYxy8l0pCI/rgcwAAACQrg4kDw20oJUwAkS+CCpPX0iFk1mtyIluWMsvEmkdqB0Ebp3UsctlpUqCaWvqQseE5kwzIv5Nd7Pjsamw4wllRRwMGjMGT6JfEDKMGpu7x8tmrpNdyMZalQnridaGfebtE7TK9ouTFe6qtiGpMcmWwukEYjDglTbaxJlDeKh/+rFeKxQ/H51OVJH2lbq+iKhx",
+      "hash": "9ljJdbQ59u30cV16sseVjWHt9KaQyDeXtGYQdsXUl1M=",
       "points": [
         {
           "time": 28800,
@@ -120,8 +121,12 @@
       ],
       "zones": ["Europe/Berlin"],
       "notes": ["Bäckerei"],
-      "encoded": "AwENRXVyb3BlL0JlcmxpbgEJQsOkY2tlcmVpgMIDePjmBoCq7/QDpBP8iAGgw+t/0iTOdxgHIkQCuv///w8AmALo/f//D/////8PydX//w/K1f//D64BAEECAAIAAAAAAgECAgI=",
-      "plaintext": "AAAAZmNm5HUtLcovSNV3Si3Kycxj5HQ6vCQ5O7UoNbPhEHPFj2dsDavef2FeIvyng3HB4df1l1TOlUuwK7kw7fr//z8/wwymF3///+f/D+KcvPr/P/8pELGOkcGRiYGJgYGBgYmRiYkJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+      "edits": [
+        { "index": 1, "gap": 60, "action": 1 },
+        { "index": 2, "gap": 55740, "action": 0 }
+      ],
+      "encoded": "AwENRXVyb3BlL0JlcmxpbgEJQsOkY2tlcmVpgMIDePjmBoCq7/QDpBP8iAGgw+t/0iTOdxgHIkQCuv///w8AmALo/f//D/////8PydX//w/K1f//D64BAEECAAIAAAAAAgECAgICATwBAbyzAwA=",
+      "plaintext": "AAAAb2Nm5HUtLcovSNV3Si3Kycxj5HQ6vCQ5O7UoNbPhEHPFj2dsDavef2FeIvyng3HB4df1l1TOlUuwK7kw7fr//z8/wwymF3///+f/D+KcvPr/P/8pELGOkcGRiYGJgYGBgYmRiYmJidGGkXHPZmYGAAAAAAAAAAAAAAAAAAA="
     },
     {
       "header": {
@@ -136,8 +141,8 @@
         "replaces": [],
         "sealed": 1796083800
       },
-      "bytes": "AAAAz3sidiI6MiwiYWNjb3VudCI6IkRDYTNZT0Z6OXBHZWM4b2pvd2xqQUE9PSIsImRldmljZSI6IkM4eGlyeTQvVkJaQWthYVF5R2l6Ync9PSIsInNlcmllcyI6IjBkRGJGSFRpaGFZSjVSRVB6N0NxT1E9PSIsImRheSI6MjA3ODcsImZpcnN0IjoxLCJsYXN0IjoyMTQ3NDgzNjQ3LCJraW5kIjoic3VtbWFyeSIsInJlcGxhY2VzIjpbXSwic2VhbGVkIjoxNzk2MDgzODAwfQAAAAyxD1TfuQaTfmzL5RIAAACQeDATPGw6PJOUbghJByE2Agwr2eFgo7pOWtCmPtqRTeGxM6xUBT9MzE6AiNw6F0OQ7nv3DrwQPp7C2cWIHSqRfqToly1P7CPOKkOs+N0F3kcViLfVPPo4v4YjggQRDuhKS9+5qxYLYCU71/FnaWS/NV+snMWaymENQv+XtQ1GWDg/aw1WNzXwoBSV0NPvqorI",
-      "hash": "WQhCL/wp98h01ZRkTOvpR8lyoSapLUPgLGlDjJlH/WI=",
+      "bytes": "AAAAz3sidiI6MiwiYWNjb3VudCI6IkRDYTNZT0Z6OXBHZWM4b2pvd2xqQUE9PSIsImRldmljZSI6IkM4eGlyeTQvVkJaQWthYVF5R2l6Ync9PSIsInNlcmllcyI6IjBkRGJGSFRpaGFZSjVSRVB6N0NxT1E9PSIsImRheSI6MjA3ODcsImZpcnN0IjoxLCJsYXN0IjoyMTQ3NDgzNjQ3LCJraW5kIjoic3VtbWFyeSIsInJlcGxhY2VzIjpbXSwic2VhbGVkIjoxNzk2MDgzODAwfQAAAAyxD1TfuQaTfmzL5RIAAACQeDATJ2w6PJOUbghJByE2Agwr2eFgo7pOWtCmPtqRTeGxM6xUBT9MzE6AiNw6F0OQ7nv3DrwQPp7C2cWIHSqRfqToly1P7CPOKkOs+N0F3kcViLfVPPo4v4YjggQRDuhKS9+5qxYLYCU71/FnaWS/tdZ9GlTrBQdrRP+XtQ1GWDiy6wLocl91+C4aQ2uux8Ke",
+      "hash": "TFgnm1+nojVuguYNone5tTAVjoOb0NgXWTsFEQwLun0=",
       "points": [
         {
           "time": 28800,
@@ -190,8 +195,12 @@
       ],
       "zones": ["Europe/Berlin"],
       "notes": ["Bäckerei"],
-      "encoded": "AwENRXVyb3BlL0JlcmxpbgEJQsOkY2tlcmVpgMIDePjmBoCq7/QDpBP8iAGgw+t/0iTOdxgHIkQCuv///w8AmALo/f//D/////8PydX//w/K1f//D64BAEECAAIAAAAAAgECAgICAAAA5CDYiwE=",
-      "plaintext": "AAAAbWNm5HUtLcovSNV3Si3Kycxj5HQ6vCQ5O7UoNbPhEHPFj2dsDavef2FeIvyng3HB4df1l1TOlUuwK7kw7fr//z8/wwymF3///+f/D+KcvPr/P/8pELGOkcGRiYGJgYGBgYmRiYkJxHqicKObEQAAAAAAAAAAAAAAAAAAAAA="
+      "edits": [
+        { "index": 1, "gap": 60, "action": 1 },
+        { "index": 2, "gap": 55740, "action": 0 }
+      ],
+      "encoded": "AwENRXVyb3BlL0JlcmxpbgEJQsOkY2tlcmVpgMIDePjmBoCq7/QDpBP8iAGgw+t/0iTOdxgHIkQCuv///w8AmALo/f//D/////8PydX//w/K1f//D64BAEECAAIAAAAAAgECAgICAAAA5CDYiwECATwBAbyzAwA=",
+      "plaintext": "AAAAdmNm5HUtLcovSNV3Si3Kycxj5HQ6vCQ5O7UoNbPhEHPFj2dsDavef2FeIvyng3HB4df1l1TOlUuwK7kw7fr//z8/wwymF3///+f/D+KcvPr/P/8pELGOkcGRiYGJgYGBgYmRiYkJxHqicKObkYnRhpFxz2ZmBgAAAAAAAAA="
     }
   ],
   "password": {

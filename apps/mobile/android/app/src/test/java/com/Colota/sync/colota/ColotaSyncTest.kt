@@ -5,6 +5,8 @@ import android.database.DatabaseUtils
 import androidx.test.core.app.ApplicationProvider
 import com.Colota.data.ColotaTables
 import com.Colota.data.DatabaseHelper
+import com.Colota.data.DatabaseHelper.Companion.BOUNDARY_ACTION_MERGE
+import com.Colota.data.DatabaseHelper.Companion.BOUNDARY_ACTION_SPLIT
 import com.Colota.importer.ImportRow
 import com.Colota.sync.colota.BlockHeader.Companion.DAY
 import com.Colota.sync.colota.BlockHeader.Companion.SUMMARY
@@ -490,6 +492,66 @@ class ColotaSyncTest {
     }
 
     @Test
+    fun `a trip edit reaches the server on the point after its boundary, in the day block and the summary`() {
+        save(100)
+        save(1_300)
+        val over = (day + 2) * 86_400L
+        sync.seal(over)
+        storeAll()
+        sync.seal(over)
+        assertEquals(DatabaseHelper.NotBackedUp(points = 0, days = 0), db.countNotBackedUp(Long.MAX_VALUE))
+
+        db.addBoundaryOverrides(listOf(Triple(day * 86_400L + 100, day * 86_400L + 1_300, BOUNDARY_ACTION_MERGE)))
+
+        assertEquals(DatabaseHelper.NotBackedUp(points = 2, days = 1), db.countNotBackedUp(Long.MAX_VALUE))
+        assertEquals(1, sync.seal(over))
+        val edits = listOf(null, TripEdit(gap = 1_200, action = BOUNDARY_ACTION_MERGE))
+        assertEquals(DAY, headerOf(pendingBlocks().single()).kind)
+        assertEquals(edits, open(pendingBlocks().single()).map { it.edit })
+        assertEquals(edits, open(pendingSummaries().single(), extra = 2).map { it.edit })
+    }
+
+    @Test
+    fun `an edit across UTC midnight rides on the day's first point, naming the point before in the day before`() {
+        save(-600)
+        save(600)
+        db.addBoundaryOverrides(listOf(Triple(day * 86_400L - 600, day * 86_400L + 600, BOUNDARY_ACTION_MERGE)))
+
+        sync.seal(noon)
+
+        val today = pendingBlocks().single { headerOf(it).day == day }
+        assertEquals(listOf(TripEdit(gap = 1_200, action = BOUNDARY_ACTION_MERGE)), open(today).map { it.edit })
+    }
+
+    @Test
+    fun `an edit whose point before was deleted no longer holds in the app, so no block carries it`() {
+        save(100)
+        val deleted = save(200)
+        save(1_400)
+        db.addBoundaryOverrides(listOf(Triple(day * 86_400L + 200, day * 86_400L + 1_400, BOUNDARY_ACTION_SPLIT)))
+        db.deleteLocations(listOf(deleted))
+
+        sync.seal(noon)
+
+        assertEquals(listOf(null, null), open(pendingBlocks().single()).map { it.edit })
+    }
+
+    @Test
+    fun `a trip edit at a history point can't reach the server yet, so the point stays out of bulk deletes`() {
+        save(100)
+        takeFromHistory(save(1_300))
+        sync.seal(noon)
+        storeAll()
+        sync.seal(noon)
+        assertEquals(DatabaseHelper.NotBackedUp(points = 0, days = 0), db.countNotBackedUp(Long.MAX_VALUE))
+
+        db.addBoundaryOverrides(listOf(Triple(day * 86_400L + 100, day * 86_400L + 1_300, BOUNDARY_ACTION_MERGE)))
+
+        assertEquals(DatabaseHelper.NotBackedUp(points = 1, days = 1), db.countNotBackedUp(Long.MAX_VALUE))
+        assertEquals(0, sync.seal(noon))
+    }
+
+    @Test
     fun `an edited day whose block lost a point can't be replaced, so it stays out of every bulk delete`() {
         val id = save(100)
         val lost = save(200)
@@ -777,9 +839,10 @@ class ColotaSyncTest {
         return header to BlockPoints.decodeColumns(BlockPoints.unpack(plaintext), 2).second[0]
     }
 
-    private fun open(block: ByteArray): List<BlockPoint> {
+    /** A block's points; a summary has [extra] columns after them. */
+    private fun open(block: ByteArray, extra: Int = 0): List<BlockPoint> {
         val (_, plaintext) = ColotaObjects.openBlock(block, blockKey)!!
-        return BlockPoints.decode(BlockPoints.unpack(plaintext))
+        return BlockPoints.decodeColumns(BlockPoints.unpack(plaintext), extra).first
     }
 
     /**

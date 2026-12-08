@@ -1,5 +1,6 @@
 package com.Colota.sync.colota
 
+import com.Colota.data.DatabaseHelper
 import com.Colota.util.geo.haversineDistance
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -22,6 +23,17 @@ class DaySummaryTest {
 
         assertEquals(listOf(78_600, 79_195, 79_200, 79_800), berlin)
         assertEquals("one piece keeps a point before 15 minutes run out", listOf(78_600, 79_495, 79_800), utc)
+    }
+
+    @Test
+    fun `a split edit cuts the summary where the trip rule starts a trip, so a year shows the same trips`() {
+        val split = TripEdit(gap = 5, action = DatabaseHelper.BOUNDARY_ACTION_SPLIT)
+        val points = walk("UTC").toMutableList().apply { this[120] = this[120].copy(edit = split) }
+
+        val kept = DaySummary.of(day, points, emptyList()).points
+
+        assertEquals(listOf(78_600, 79_195, 79_200, 79_800), kept.map { it.time })
+        assertEquals(listOf(null, null, split, null), kept.map { it.edit })
     }
 
     @Test

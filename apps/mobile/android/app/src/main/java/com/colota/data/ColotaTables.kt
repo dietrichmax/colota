@@ -45,12 +45,19 @@ internal object ColotaTables {
 
     // Every edit of a point that is ever sent counts, even of one no block holds yet, since a pass may be sealing it
     // without the edit.
-    const val MARK_EDITED = "UPDATE $DAYS SET edits = edits + 1, dirty = 1 " +
-        "WHERE day = (SELECT timestamp / 86400 FROM $TABLE_LOCATIONS " +
-        "WHERE id = ? AND $OWN)"
+    private const val COUNT_EDIT = "UPDATE $DAYS SET edits = edits + 1, dirty = 1 " +
+        "WHERE day IN (SELECT timestamp / 86400 FROM $TABLE_LOCATIONS WHERE $OWN AND "
+
+    const val MARK_EDITED = "$COUNT_EDIT id = ?)"
 
     // The server can't take an edit of a history point yet, so the point stays out of bulk deletes.
     const val MARK_HISTORY_EDITED = "UPDATE $HISTORY SET edited = 1 WHERE id = ?"
+
+    // A trip edit belongs to the point after its boundary, named by its second.
+    const val MARK_TRIP_EDITED = "$COUNT_EDIT timestamp = ?)"
+
+    const val MARK_HISTORY_TRIP_EDITED =
+        "UPDATE $HISTORY SET edited = 1 WHERE id IN (SELECT id FROM $TABLE_LOCATIONS WHERE timestamp = ?)"
 
     // One row: the account and phone ID every block here carries and the key check of the seed that seals them.
     // `registered` is set once the server took the phone ID, by registering or with the switch. `takeover` is 0 for an

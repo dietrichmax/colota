@@ -34,19 +34,22 @@ internal object PointRows {
     private const val ROWS = "(SELECT $COLUMNS FROM $TABLE_LOCATIONS UNION ALL SELECT $COLUMNS FROM $TRASH)"
 
     /**
-     * The points of [day] this phone sends, each numbered by its id minus [uploadBase]. Trashed points count, since
-     * the server keeps them until their entry is due.
+     * The points of [day] this phone sends, each numbered by its id minus [uploadBase] and with the trip edit before
+     * it. Trashed points count, since the server keeps them until their entry is due.
      */
-    fun day(db: SQLiteDatabase, day: Int, uploadBase: Long): List<BlockPoint> = db.rawQuery(
-        "SELECT $COLUMNS FROM $ROWS WHERE timestamp >= ? AND timestamp < ? AND $OWN ORDER BY timestamp, id",
-        arrayOf((day * SECONDS_PER_DAY).toString(), ((day + 1) * SECONDS_PER_DAY).toString())
-    ).use { cursor ->
-        buildList {
-            while (cursor.moveToNext()) {
-                // Ids only rise and are never reused, so a point saved later always lands above the day's blocks.
-                val upload = cursor.getLong(0) - uploadBase
-                require(upload in 1..Int.MAX_VALUE) { "Upload number $upload out of range" }
-                add(point(cursor, day, upload.toInt()))
+    fun day(db: SQLiteDatabase, day: Int, uploadBase: Long): List<BlockPoint> {
+        val edits = TripEdits.ofDay(db, day)
+        return db.rawQuery(
+            "SELECT $COLUMNS FROM $ROWS WHERE timestamp >= ? AND timestamp < ? AND $OWN ORDER BY timestamp, id",
+            arrayOf((day * SECONDS_PER_DAY).toString(), ((day + 1) * SECONDS_PER_DAY).toString())
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    // Ids only rise and are never reused, so a point saved later always lands above the day's blocks.
+                    val upload = cursor.getLong(0) - uploadBase
+                    require(upload in 1..Int.MAX_VALUE) { "Upload number $upload out of range" }
+                    add(point(cursor, day, upload.toInt(), edits[cursor.getLong(1)]))
+                }
             }
         }
     }
@@ -91,7 +94,7 @@ internal object PointRows {
         }
     }
 
-    private fun point(cursor: Cursor, day: Int, upload: Int) = BlockPoint(
+    private fun point(cursor: Cursor, day: Int, upload: Int, edit: TripEdit?) = BlockPoint(
         time = (cursor.getLong(1) - day * SECONDS_PER_DAY).toInt(),
         lat = cursor.scaled(2, DEGREES),
         lon = cursor.scaled(3, DEGREES),
@@ -103,7 +106,8 @@ internal object PointRows {
         batteryStatus = cursor.scaled(9, 1.0).takeIf { it in 1..3 } ?: UNKNOWN,
         zone = ianaZone(cursor.getString(10)),
         note = cursor.getString(11),
-        upload = upload
+        upload = upload,
+        edit = edit
     )
 
     private fun Cursor.scaled(column: Int, factor: Double): Int {

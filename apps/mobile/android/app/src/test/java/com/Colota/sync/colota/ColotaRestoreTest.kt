@@ -391,6 +391,29 @@ class ColotaRestoreTest {
         }
 
     @Test
+    fun `the history's trip edits come with it, so the new phone shows the old phone's trips, its own edits kept`() =
+        runBlocking {
+            val start = day * 86_400L
+            db.addBoundaryOverrides(listOf(Triple(start + 120, start + 180, DatabaseHelper.BOUNDARY_ACTION_MERGE)))
+            val points = listOf(
+                testAccount.point(60),
+                testAccount.point(120).copy(edit = TripEdit(gap = 60, action = DatabaseHelper.BOUNDARY_ACTION_SPLIT)),
+                testAccount.point(180).copy(edit = TripEdit(gap = 60, action = DatabaseHelper.BOUNDARY_ACTION_SPLIT))
+            )
+            serve(StoredDay(day, listOf(old.block(day, 60, points))))
+
+            assertEquals(Answer.Ok(Unit), restore.restore(seed.copyOf(), PASSWORD))
+
+            assertEquals(
+                listOf(
+                    Triple(start + 60, start + 120, DatabaseHelper.BOUNDARY_ACTION_SPLIT),
+                    Triple(start + 120, start + 180, DatabaseHelper.BOUNDARY_ACTION_MERGE)
+                ),
+                db.getBoundaryOverrides()
+            )
+        }
+
+    @Test
     fun `the history taken over is never sent, only what the phone records after it`() = runBlocking {
         serve(StoredDay(day, listOf(old.block(day, 60))))
         assertEquals(Answer.Ok(Unit), restore.restore(seed.copyOf(), PASSWORD))

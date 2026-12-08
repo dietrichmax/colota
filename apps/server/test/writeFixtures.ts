@@ -66,8 +66,10 @@ const rows = [
 const pointsOf = (values: number[][], columns: readonly string[] = COLUMNS): Point[] =>
   values.map((row) => Object.fromEntries(columns.map((column, i) => [column, row[i]])))
 
-/** FORMATS.md's point encoding: varints, the zone and note lists, then each column as zigzag differences. */
-function encode(points: Point[], summary: boolean) {
+type Edit = { index: number; gap: number; action: number }
+
+/** FORMATS.md's point encoding: varints, the zone and note lists, each column as zigzag differences, the trip edits. */
+function encode(points: Point[], summary: boolean, edits: Edit[]) {
   const bytes: number[] = []
   const varint = (value: number) => {
     for (; value >= 128; value = Math.floor(value / 128)) bytes.push((value % 128) + 128)
@@ -92,6 +94,16 @@ function encode(points: Point[], summary: boolean) {
       previous = point[column]!
     }
   }
+  if (edits.length) {
+    varint(edits.length)
+    let previous = 0
+    for (const { index, gap, action } of edits) {
+      varint(index - previous)
+      varint(gap)
+      varint(action)
+      previous = index
+    }
+  }
   return Buffer.from(bytes)
 }
 
@@ -114,11 +126,11 @@ const sealed = (seconds: number) => day * 86_400 + seconds
 
 type BlockFields = { series: string; first: number; last: number; kind: string; replaces: string[]; sealed: number }
 
-function block(name: string, fields: BlockFields, points: Point[]) {
+function block(name: string, fields: BlockFields, points: Point[], edits: Edit[] = []) {
   const { series, first, last, kind, replaces } = fields
   const header = { v: 2, account, device, series, day, first, last, kind, replaces, sealed: fields.sealed }
   const headerBytes = Buffer.from(JSON.stringify(header))
-  const encoded = encode(points, fields.kind === "summary")
+  const encoded = encode(points, fields.kind === "summary", edits)
   const plaintext = padded(encoded)
   const iv = fixed(`${name}/iv`, 12)
   const additionalData = frame([Buffer.from("colota/block/v2"), headerBytes])
@@ -130,10 +142,17 @@ function block(name: string, fields: BlockFields, points: Point[]) {
     points,
     zones: ZONES,
     notes: NOTES,
+    edits,
     encoded: base64(encoded),
     plaintext: base64(plaintext)
   }
 }
+
+// A split a minute into the day and a merge over the gap to the evening.
+const edits = [
+  { index: 1, gap: 60, action: 1 },
+  { index: 2, gap: 55_740, action: 0 }
+]
 
 const series = base64(fixed("series", 16))
 const sync = block(
@@ -144,7 +163,8 @@ const sync = block(
 const dayBlock = block(
   "day",
   { series, first: 1, last: 3, kind: "day", replaces: [sync.hash], sealed: sealed(87_000) },
-  pointsOf(rows)
+  pointsOf(rows),
+  edits
 )
 const summary = block(
   "summary",
@@ -159,7 +179,8 @@ const summary = block(
   pointsOf(
     rows.map((row, i) => [...row, 1, [0, 2098, 11038][i]]),
     SUMMARY_COLUMNS
-  )
+  ),
+  edits
 )
 
 const email = "Anna@Example.com"

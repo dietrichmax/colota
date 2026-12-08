@@ -50,7 +50,7 @@ test("the words, keys, headers and points of the test vectors match their bytes"
       zones: block.zones,
       notes: block.notes,
       points: block.points,
-      edits: []
+      edits: block.edits
     })
     // The browser opens it with the key it derives itself.
     assert.equal((await openBlock(blockKey, new Uint8Array(bytes))).length, block.points.length)
