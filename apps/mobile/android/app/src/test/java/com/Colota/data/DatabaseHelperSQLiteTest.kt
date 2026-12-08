@@ -6,6 +6,7 @@
 package com.Colota.data
 
 import android.content.ContentValues
+import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import androidx.test.core.app.ApplicationProvider
@@ -15,6 +16,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import com.Colota.sync.colota.TrashedPoints
 import com.Colota.util.AppLogger
 import io.mockk.*
 import java.io.File
@@ -783,20 +785,63 @@ class DatabaseHelperSQLiteTest {
 
         DatabaseMigrations.migrateCandidate(candidate)
 
-        fun schema(database: SQLiteDatabase) = database.rawQuery(
-            "SELECT sql FROM sqlite_master WHERE name LIKE 'colota%' OR name LIKE 'idx_colota%' ORDER BY name", null
-        ).use { buildList { while (it.moveToNext()) add(it.getString(0)) } }
         fun columns(database: SQLiteDatabase) = database.rawQuery("PRAGMA table_info(locations)", null).use {
             buildList { while (it.moveToNext()) add(it.getString(1)) }
         }
         SQLiteDatabase.openDatabase(candidate.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { migrated ->
-            assertEquals(10, schema(db.readableDatabase).size)
-            assertEquals(schema(db.readableDatabase), schema(migrated))
+            assertEquals(9, colotaSchema().size)
+            assertEquals(colotaSchema(), colotaSchema(migrated))
             assertEquals(columns(db.readableDatabase), columns(migrated))
         }
 
         candidate.delete()
     }
+
+    @Test
+    fun `an earlier development build's Colota Server tables are built again, with its trashed points back`() {
+        val expected = colotaSchema()
+        val trashed = db.saveLocation(latitude = 52.0, longitude = 13.0, timestamp = 1_796_000_000L)
+        val columns = TrashedPoints.COLUMNS
+        db.writableDatabase.run {
+            execSQL(
+                "INSERT INTO colota_trash (entry, $columns) SELECT 'e', $columns FROM locations WHERE id = $trashed"
+            )
+            execSQL("DELETE FROM locations WHERE id = $trashed")
+            execSQL("DROP TABLE colota_state")
+            execSQL("CREATE TABLE colota_state (id INTEGER PRIMARY KEY, account TEXT, generation INTEGER)")
+            execSQL("INSERT INTO colota_state (id, account, generation) VALUES (1, 'old', 1)")
+            execSQL("CREATE TABLE colota_key_copies (key_id TEXT)")
+            execSQL("DROP TABLE colota_purge_days")
+        }
+
+        reopen()
+
+        assertEquals(expected, colotaSchema())
+        assertEquals(listOf(trashed), db.getLocationsChronological(10, 0).map { it["id"] })
+        assertEquals(0L, DatabaseUtils.queryNumEntries(db.readableDatabase, ColotaTables.STATE))
+    }
+
+    @Test
+    fun `today's Colota Server tables are left alone, so opening the database never drops a sync state`() {
+        db.writableDatabase.execSQL(
+            "INSERT INTO colota_state (id, account, device, key_check, registered, takeover, seen_id, base_id) " +
+                "VALUES (1, 'account', 'device', 'check', 1, 0, 0, 0)"
+        )
+
+        reopen()
+
+        assertEquals(1L, DatabaseUtils.queryNumEntries(db.readableDatabase, ColotaTables.STATE))
+    }
+
+    private fun reopen() {
+        db.close()
+        resetSingleton()
+        db = DatabaseHelper.getInstance(ApplicationProvider.getApplicationContext())
+    }
+
+    private fun colotaSchema(database: SQLiteDatabase = db.readableDatabase) = database.rawQuery(
+        "SELECT sql FROM sqlite_master WHERE name LIKE 'colota%' OR name LIKE 'idx_colota%' ORDER BY name", null
+    ).use { buildList { while (it.moveToNext()) add(it.getString(0)) } }
 
     @Test
     fun `saveLocation stores the phone's time zone, so travelling doesn't move older days`() {

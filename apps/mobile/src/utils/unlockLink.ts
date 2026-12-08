@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-/** A browser's unlock code, `colota://unlock?id=<id>&key=<key>`: the request and the SHA-256 of its one-time key. */
+/** A browser's unlock code, `colota://unlock?id=<id>&key=<key>`: the request and its one-time key, base64url. */
 export type UnlockLink = { id: string; key: string }
 
 const ID = /^[0-9a-f-]{36}$/

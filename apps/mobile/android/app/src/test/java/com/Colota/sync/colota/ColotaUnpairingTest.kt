@@ -53,12 +53,12 @@ class ColotaUnpairingTest {
         every { commitRemove(any()) } answers { firstArg<Collection<String>>().forEach(stored::remove) }
     }
     private val keystore = FakeKeystore()
+    private val seed = ByteArray(32) { 3 }
     private val keys = ColotaKeys(
         ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("colota_unpairing_test", Context.MODE_PRIVATE),
         keystore
     ).apply {
-        savePhone(PhoneKeys(ByteArray(32) { 1 }, ByteArray(32) { 2 }))
-        saveWords(ByteArray(32) { 3 })
+        saveSeed(seed)
     }
     private val sync = mockk<ColotaSync>(relaxed = true)
     private val api = mockk<ColotaApi>()
@@ -69,7 +69,7 @@ class ColotaUnpairingTest {
     fun `only a 401 reads as removed, so no network, a rate limit or another refusal never offers to unpair`() =
         runBlocking {
             val outcomes = listOf(
-                Answer.Ok(DeviceInfo("id", "Pixel", "anna@example.com", null)) to Answer.Ok(false),
+                Answer.Ok(DeviceInfo("anna@example.com", null)) to Answer.Ok(false),
                 Answer.Refused(401) to Answer.Ok(true),
                 Answer.Refused(403) to Answer.Refused(403),
                 Answer.RateLimited(60) to Answer.RateLimited(60),
@@ -96,8 +96,8 @@ class ColotaUnpairingTest {
             }
             assertEquals(listOf("https://colota.example" to "token"), clients)
             assertEquals(emptyMap<String, String>(), stored)
-            assertNull(keys.phone())
-            assertNull(keys.words())
+            assertNull(keys.seed())
+            assertNull(keys.blockKey(SeedKeys.keyCheck(seed)))
             assertTrue(keystore.keys.isEmpty())
         }
 
@@ -117,7 +117,7 @@ class ColotaUnpairingTest {
                 assertFalse(unpairing.unpair())
                 assertEquals(emptyMap<String, String>(), stored)
             }
-            assertNull(keys.words())
+            assertNull(keys.seed())
         }
 
     @Test
@@ -175,6 +175,6 @@ class ColotaUnpairingTest {
         stored.clear()
         assertTrue(unpairing.unpair())
         coVerify(exactly = 0) { api.unpair() }
-        assertNull(keys.phone())
+        assertNull(keys.blockKey(SeedKeys.keyCheck(seed)))
     }
 }

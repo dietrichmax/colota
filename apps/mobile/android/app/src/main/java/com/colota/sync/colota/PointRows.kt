@@ -30,15 +30,15 @@ internal object PointRows {
 
     private const val COLUMNS = "id, timestamp, latitude, longitude, accuracy, altitude, speed, bearing, battery, " +
         "battery_status, time_zone, note"
-    // The rows a day's points come from; filter them by OWN.
-    private const val OWN_ROWS = "(SELECT $COLUMNS FROM $TABLE_LOCATIONS UNION ALL SELECT $COLUMNS FROM $TRASH)"
+    // Every point the phone holds, trashed ones included; filter them by OWN for those it sends.
+    private const val ROWS = "(SELECT $COLUMNS FROM $TABLE_LOCATIONS UNION ALL SELECT $COLUMNS FROM $TRASH)"
 
     /**
      * The points of [day] this phone sends, each numbered by its id minus [uploadBase]. Trashed points count, since
      * the server keeps them until their entry is due.
      */
     fun day(db: SQLiteDatabase, day: Int, uploadBase: Long): List<BlockPoint> = db.rawQuery(
-        "SELECT $COLUMNS FROM $OWN_ROWS WHERE timestamp >= ? AND timestamp < ? AND $OWN ORDER BY timestamp, id",
+        "SELECT $COLUMNS FROM $ROWS WHERE timestamp >= ? AND timestamp < ? AND $OWN ORDER BY timestamp, id",
         arrayOf((day * SECONDS_PER_DAY).toString(), ((day + 1) * SECONDS_PER_DAY).toString())
     ).use { cursor ->
         buildList {
@@ -59,9 +59,8 @@ internal object PointRows {
      * the server can be told apart from one the phone has.
      */
     fun held(db: SQLiteDatabase, day: Int, own: Boolean): MutableSet<Held> {
-        val rows = if (own) OWN_ROWS else TABLE_LOCATIONS
         return db.rawQuery(
-            "SELECT timestamp, latitude, longitude FROM $rows WHERE timestamp >= ? AND timestamp < ?" +
+            "SELECT timestamp, latitude, longitude FROM $ROWS WHERE timestamp >= ? AND timestamp < ?" +
                 if (own) " AND $OWN" else "",
             arrayOf((day * SECONDS_PER_DAY).toString(), ((day + 1) * SECONDS_PER_DAY).toString())
         ).use { cursor ->

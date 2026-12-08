@@ -2,7 +2,6 @@ package com.Colota.sync.colota
 
 import com.Colota.sync.colota.BlockHeader.Companion.DAY
 import com.Colota.sync.colota.BlockHeader.Companion.SYNC
-import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -166,45 +165,35 @@ class DayBlocksTest {
         }
         val next = DayBlocks.next(true, emptyList(), points)!!
 
-        DayBlocks.seal(next, card, ColotaObjects.newSeries(), day, ColotaObjects.newDayKey(), 1_796_026_800, signSeed)
+        DayBlocks.seal(next, account, ColotaObjects.newId(), day, blockKey, 1_796_026_800)
     }
 
     @Test
-    fun `a sealed block and its key copies open with the card's keys to the planned header and points`() {
-        val key = ColotaObjects.newDayKey()
-        val series = ColotaObjects.newSeries()
+    fun `a sealed block opens with the block key to the planned header and points`() {
+        val series = ColotaObjects.newId()
         val next = DayBlocks.next(false, emptyList(), listOf(point(60, 1), point(30, 2)))!!
 
-        val block = DayBlocks.seal(next, card, series, day, key, 1_796_026_800, signSeed)
-        val (header, plaintext) = ColotaObjects.openBlock(block, b64(card.sign)) { if (it == key.id) key.bytes else null }!!
+        val block = DayBlocks.seal(next, account, series, day, blockKey, 1_796_026_800)
+        val (header, plaintext) = ColotaObjects.openBlock(block, blockKey)!!
         assertEquals(
-            BlockHeader(card.account, card.device, 1, series, day, 1, 2, SYNC, key.id, emptyList(), 1_796_026_800),
+            BlockHeader(account.account, account.device, series, day, 1, 2, SYNC, emptyList(), 1_796_026_800),
             header
         )
         assertEquals(next.points, BlockPoints.decode(BlockPoints.unpack(plaintext)))
-
-        for ((copy, reader) in DayBlocks.keyCopies(card, day, key, signSeed).zip(listOf(kemPrivate, recoveryPrivate))) {
-            val (copyHeader, dayKey) = ColotaObjects.openKeyCopy(copy, b64(card.sign), reader)!!
-            assertEquals(day to key.id, copyHeader.day to copyHeader.key)
-            assertTrue(dayKey.contentEquals(key.bytes))
-        }
     }
 
     @Test
     fun `a point outside its UTC day is refused, since nobody after the phone can check its time`() {
         val next = NextBlock(SYNC, listOf(point(86_400, 1)), emptyList())
         assertThrows(IllegalArgumentException::class.java) {
-            DayBlocks.seal(next, card, ColotaObjects.newSeries(), day, ColotaObjects.newDayKey(), 1_796_026_800, signSeed)
+            DayBlocks.seal(next, account, ColotaObjects.newId(), day, blockKey, 1_796_026_800)
         }
     }
 
-    private val signSeed = Random(1).nextBytes(32)
-    private val kemPrivate = Random(2).nextBytes(32)
-    private val recoveryPrivate = Random(3).nextBytes(32)
-    private val card = Card(
-        account = base64(Random(4).nextBytes(16)), device = base64(Random(5).nextBytes(16)), generation = 1,
-        root = base64(Random(6).nextBytes(32)), recovery = readerPublic(recoveryPrivate), kem = readerPublic(kemPrivate),
-        sign = base64(Ed25519PrivateKeyParameters(signSeed, 0).generatePublicKey().encoded)
+    private val blockKey = Random(1).nextBytes(32)
+    private val account = SyncAccount(
+        base64(Random(4).nextBytes(16)), base64(Random(5).nextBytes(16)), ByteArray(32), registered = true,
+        takeover = ColotaState.MADE_HERE
     )
 
     private fun stored(first: Int, last: Int) =
@@ -216,9 +205,6 @@ class DayBlocksTest {
         time, 481_234_567 + time, 115_678_901, 5, 520, 120, 900, 80, 1, "Europe/Berlin", null, upload
     )
 
-    private fun readerPublic(seed: ByteArray) = base64(ColotaObjects.readerPublic(seed))
-
     private fun base64(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)
 
-    private fun b64(text: String) = Base64.getDecoder().decode(text)
 }

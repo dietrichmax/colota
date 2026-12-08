@@ -16,9 +16,9 @@ import com.Colota.sync.colota.ColotaPairing
 import com.Colota.sync.colota.ColotaRestore
 import com.Colota.sync.colota.ColotaSync
 import com.Colota.sync.colota.ColotaUnpairing
-import com.Colota.sync.colota.HistoryMismatch
 import com.Colota.sync.colota.PhoneUnlock
 import com.Colota.sync.colota.RecoveryWords
+import com.Colota.sync.colota.WrongSeed
 import com.Colota.sync.http.tls.ClientCertSslContextProvider
 import com.Colota.util.AppLogger
 import com.Colota.util.SecureStorageHelper
@@ -38,9 +38,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Pairs this phone with a Colota Server, says which one it is paired with, creates the account, takes one over with its
- * recovery words and shows them, lets a browser read with the password or unlocks it from its QR code, the last five
- * only after [DeviceUnlock] confirmed the owner, and unpairs.
+ * Pairs this phone with a Colota Server, says which one it is paired with, creates the account, takes one over with
+ * the password and, when the server holds no wrapped seed, the recovery words, shows the words, lets a browser read
+ * with the password or unlocks it from its QR code, the last five only after [DeviceUnlock] confirmed the owner, and
+ * unpairs.
  */
 class ColotaServerModule internal constructor(
     reactContext: ReactApplicationContext,
@@ -183,12 +184,18 @@ class ColotaServerModule internal constructor(
         }
     }
 
-    /** Whether the paired account has keys from another phone; rejects like [pair], or with `E_ACCOUNT`. */
+    /**
+     * Null when the paired account has no keys yet, else `{ wrappedKey }`: whether the server holds the seed wrapped
+     * with the password, so the password alone takes the account over and a browser reads with it. Rejects like
+     * [pair], or with `E_ACCOUNT`.
+     */
     @ReactMethod
-    fun accountHasKeys(promise: Promise) {
+    fun accountKeys(promise: Promise) {
         scope.launch {
             try {
-                settle(pairing.accountHasKeys(), promise) { it }
+                settle(pairing.accountKeys(), promise) { wrapped ->
+                    wrapped?.let { Arguments.createMap().apply { putBoolean("wrappedKey", it) } }
+                }
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Reading the account failed", e)
                 promise.reject("E_ACCOUNT", e.message ?: "Could not read the account", e)
@@ -216,47 +223,40 @@ class ColotaServerModule internal constructor(
     }
 
     /**
-     * Takes over the paired account with the recovery words in [text] after an unlock. Rejects `E_WORDS` before any
-     * unlock, like [createAccount] for the unlock, like [pair] for the answer, `E_HISTORY` or `E_ACCOUNT`.
+     * Takes over the paired account after an unlock with [password] and the recovery words in [text], or with a blank
+     * [text] the seed the server holds wrapped with the password. Rejects `E_WORDS` before any unlock when [text] isn't
+     * recovery words, like [createAccount] for the unlock, like [pair] for the answer (`E_REFUSED` 403 for a wrong
+     * password, 404 for an account without keys or, without words, without a wrapped seed, 409 for a password changed
+     * meanwhile), `E_WRONG_SEED` for a seed of another account or `E_ACCOUNT`.
      */
     @ReactMethod
-    fun restore(text: String, title: String, promise: Promise) {
-        val entropy = RecoveryWords.decode(text) ?: return promise.reject("E_WORDS", "Not recovery words")
+    fun restore(text: String, password: String, title: String, promise: Promise) {
+        val words = if (text.isBlank()) null else RecoveryWords.decode(text)
+        if (text.isNotBlank() && words == null) return promise.reject("E_WORDS", "Not recovery words")
         scope.launch {
             try {
                 if (!unlocked(title, promise)) return@launch
-                settle(restorer.restore(entropy), promise) { null }
-            } catch (e: HistoryMismatch) {
-                AppLogger.e(TAG, "The server's history doesn't match the words", e)
-                promise.reject("E_HISTORY", e.message ?: "The history doesn't match", e)
+                settle(restorer.restore(words, password), promise) { null }
+            } catch (e: WrongSeed) {
+                AppLogger.e(TAG, "The seed is not the account's")
+                promise.reject("E_WRONG_SEED", e.message ?: "The seed is not the account's", e)
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Restoring the account failed", e)
                 promise.reject("E_ACCOUNT", e.message ?: "Could not restore the account", e)
+            } catch (e: OutOfMemoryError) {
+                // Argon2 takes 64 MiB of heap, more than a small phone may have free.
+                AppLogger.e(TAG, "Not enough memory to derive the password keys")
+                promise.reject("E_ACCOUNT", "Not enough memory", e)
+            } finally {
+                words?.fill(0)
             }
         }
     }
 
     /**
-     * Whether the server holds the recovery key wrapped with the password, so the screen asks for it while it doesn't;
-     * null before the server took the card. Rejects like [pair], or with `E_ACCOUNT`.
-     */
-    @ReactMethod
-    fun hasWrappedKey(promise: Promise) {
-        scope.launch {
-            try {
-                val answer = browserReading.stored() ?: return@launch promise.resolve(null)
-                settle(answer, promise) { it }
-            } catch (e: Exception) {
-                AppLogger.e(TAG, "Reading the account failed", e)
-                promise.reject("E_ACCOUNT", e.message ?: "Could not read the account", e)
-            }
-        }
-    }
-
-    /**
-     * Stores the recovery key wrapped with [password] after an unlock, so a browser reads with the password. Rejects
-     * like [createAccount], or like [pair] for the answer: `E_REFUSED` with 403 for a wrong password and 409 for one
-     * changed meanwhile. Words that are not the account's reject `E_ACCOUNT` before anything is sent.
+     * Stores the seed wrapped with [password] after an unlock, so a browser or a new phone reads with the password.
+     * Rejects like [createAccount], or like [pair] for the answer: `E_REFUSED` with 403 for a wrong password and 409
+     * for one changed meanwhile. A seed that is not the account's rejects `E_ACCOUNT` before anything is sent.
      */
     @ReactMethod
     fun turnOnBrowserReading(password: String, title: String, promise: Promise) {
@@ -278,14 +278,14 @@ class ColotaServerModule internal constructor(
     }
 
     /**
-     * The name of the browser waiting on unlock request [id], null when its session has none, once the server hands
-     * over the key [key] names. Rejects like [pair] (`E_REFUSED` 404 for a code that is gone), or with `E_ACCOUNT`.
+     * The name of the browser waiting on unlock request [id], null when its session has none. Rejects like [pair]
+     * (`E_REFUSED` 404 for a code that is gone), or with `E_ACCOUNT`.
      */
     @ReactMethod
-    fun readUnlockRequest(id: String, key: String, promise: Promise) {
+    fun readUnlockRequest(id: String, promise: Promise) {
         scope.launch {
             try {
-                settle(phoneUnlock.browser(id, key), promise) { it }
+                settle(phoneUnlock.browser(id), promise) { it }
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Reading the unlock request failed", e)
                 promise.reject("E_ACCOUNT", e.message ?: "Could not read the unlock request", e)
@@ -294,9 +294,10 @@ class ColotaServerModule internal constructor(
     }
 
     /**
-     * Sends the browser of unlock request [id] the recovery seed after an unlock and resolves null. Rejects like
-     * [createAccount] for the unlock, `E_NO_WORDS` without words, like [pair] for the answer (`E_REFUSED` 404 for a code
-     * that is gone) and `E_ACCOUNT` for words that are not the account's or a key the code doesn't name.
+     * Sends the browser of unlock request [id] the account's seed sealed under the code's one-time [key] after an
+     * unlock and resolves null. Rejects like [createAccount] for the unlock, `E_NO_WORDS` without a seed, like [pair]
+     * for the answer (`E_REFUSED` 404 for a code that is gone) and `E_ACCOUNT` for a seed that is not the account's or
+     * a key that isn't one.
      */
     @ReactMethod
     fun unlockBrowser(id: String, key: String, title: String, promise: Promise) {

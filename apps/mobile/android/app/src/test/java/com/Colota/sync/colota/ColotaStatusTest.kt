@@ -7,13 +7,17 @@ import com.Colota.data.DatabaseHelper
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+import kotlin.random.Random
 
 @RunWith(RobolectricTestRunner::class)
 class ColotaStatusTest {
@@ -33,9 +37,10 @@ class ColotaStatusTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val day = 20787
-    private val phone = TestAccount().Phone(1, 10)
+    private val account = TestAccount()
+    private val phone = account.Phone()
     private val keys = ColotaKeys(context.getSharedPreferences("colota_status_test", Context.MODE_PRIVATE), FakeKeystore())
-    private val server = RuleServer(phone.card, phone.keys.kem)
+    private val server = RuleServer(account.id, phone.device, account.keyCheck, account.blockKey)
     private lateinit var db: DatabaseHelper
     private lateinit var sync: ColotaSync
 
@@ -44,9 +49,9 @@ class ColotaStatusTest {
         resetSingleton()
         context.deleteDatabase(DatabaseHelper.DATABASE_NAME)
         db = DatabaseHelper.getInstance(context)
-        keys.savePhone(phone.keys)
+        keys.saveSeed(account.seed)
         sync = ColotaSync(db, keys)
-        sync.start(phone.card, phone.bytes)
+        sync.start(account.id, phone.device, account.keyCheck)
     }
 
     @After
@@ -66,13 +71,15 @@ class ColotaStatusTest {
         assertEquals(ColotaStatus.RETRY to 503, restarted.status()!!.let { it.failure to it.httpStatus })
         restarted.recordOutcome(Answer.RateLimited(60))
         assertEquals(ColotaStatus.RATE_LIMITED to null, restarted.status()!!.let { it.failure to it.httpStatus })
+        restarted.recordOutcome(Answer.Retry(0), historyMismatch = true)
+        assertEquals(ColotaStatus.HISTORY to null, restarted.status()!!.let { it.failure to it.httpStatus })
         restarted.recordOutcome(Answer.Ok(Unit))
         assertEquals(null to null, restarted.status()!!.let { it.failure to it.httpStatus })
     }
 
     @Test
-    fun `a pass that went through on another phone's sync state sent nothing and says so`() {
-        keys.savePhone(TestAccount().Phone(1, 20).keys)
+    fun `a pass that went through on a sync state of another seed sent nothing and says so`() {
+        keys.saveSeed(Random(9).nextBytes(SeedKeys.SEED_BYTES))
 
         sync.recordOutcome(Answer.Ok(Unit))
 
@@ -80,19 +87,18 @@ class ColotaStatusTest {
     }
 
     @Test
-    fun `the card counts as registered only once the server took it, since before that it refuses a wrapped key`() {
-        assertNull(sync.registeredCard())
+    fun `the phone ID counts as registered only once the server took it, since before that it refuses a wrapped key`() {
+        assertFalse(sync.account()!!.registered)
+        assertThrows(IllegalStateException::class.java) { sync.registered(account.Phone("other").device) }
 
-        sync.registered(phone.bytes)
-        assertEquals(phone.card.account, ColotaSync(db, keys).registeredCard()!!.account)
+        sync.registered(phone.device)
+        assertTrue(ColotaSync(db, keys).account()!!.registered)
     }
 
     @Test
     fun `a takeover waiting for its switch has no status, since its passes send nothing`() {
         sync.forget()
-        val next = TestAccount().Phone(2, 30)
-        keys.savePhone(next.keys)
-        sync.startSwitch(next.card, next.bytes, sync.floor())
+        sync.startTakeover(account.id, account.Phone("next").device, account.keyCheck, sync.floor())
 
         assertNull(sync.status())
     }

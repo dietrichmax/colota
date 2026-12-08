@@ -9,6 +9,7 @@ import android.content.ContentValues
 import androidx.test.core.app.ApplicationProvider
 import com.Colota.data.ColotaTables
 import com.Colota.data.DatabaseHelper
+import com.Colota.sync.colota.ColotaState
 import com.Colota.util.AppLogger
 import com.Colota.util.SecureStorageHelper
 import io.mockk.Runs
@@ -111,10 +112,10 @@ class BackupRestorerTest {
     @Test
     fun `a restore keeps every Colota Server table of this phone, since the archive's belong to keys it may not hold`() {
         seedDatabase(latPrefix = 51.0)
-        saveColotaState(account = "archive", generation = 1)
+        saveColotaState(account = "archive", takeover = ColotaState.MADE_HERE)
         val backup = backupBytes()
         db.writableDatabase.delete("colota_state", null, null)
-        saveColotaState(account = "live", generation = 1)
+        saveColotaState(account = "live", takeover = ColotaState.MADE_HERE)
         db.writableDatabase.execSQL(
             "INSERT INTO colota_days (day, series, upload_base, dirty, over, edits) VALUES (20787, 's', 0, 0, 0, 0)"
         )
@@ -122,23 +123,19 @@ class BackupRestorerTest {
             "INSERT INTO colota_blocks (hash, day, series, first, last, count, kind, replaces, bytes, state) " +
                 "VALUES ('block', 20787, 's', 0, 60, 1, 'sync', '', x'00', 0)"
         )
-        db.writableDatabase.execSQL(
-            "INSERT INTO colota_key_copies (key_id, reader, day, bytes) VALUES ('key', 'kem', 20787, x'00')"
-        )
 
         restorer.restore(ByteArrayInputStream(backup), password)
 
         assertEquals("live", colotaQuery("SELECT account FROM colota_state"))
         assertEquals("20787", colotaQuery("SELECT day FROM colota_days"))
         assertEquals("block", colotaQuery("SELECT hash FROM colota_blocks"))
-        assertEquals("key", colotaQuery("SELECT key_id FROM colota_key_copies"))
     }
 
     @Test
     fun `a fresh account sends the restored points, so restoring right after creating it brings the history up`() {
         seedDatabase(latPrefix = 51.0)
         val backup = backupBytes()
-        saveColotaState(account = "live", generation = 1)
+        saveColotaState(account = "live", takeover = ColotaState.MADE_HERE)
 
         restorer.restore(ByteArrayInputStream(backup), password)
 
@@ -149,7 +146,7 @@ class BackupRestorerTest {
     fun `an account that gave points to days never sends restored ones, whose ids can lie inside those days`() {
         seedDatabase(latPrefix = 51.0)
         val backup = backupBytes()
-        saveColotaState(account = "live", generation = 1)
+        saveColotaState(account = "live", takeover = ColotaState.MADE_HERE)
         db.writableDatabase.execSQL(
             "INSERT INTO colota_days (day, series, upload_base, dirty, over, edits) VALUES (20787, 's', 0, 0, 0, 0)"
         )
@@ -163,7 +160,7 @@ class BackupRestorerTest {
     fun `a phone that took over an account never sends restored points, as its history is the server's`() {
         seedDatabase(latPrefix = 51.0)
         val backup = backupBytes()
-        saveColotaState(account = "live", generation = 2)
+        saveColotaState(account = "live", takeover = ColotaState.TAKEN_OVER)
 
         restorer.restore(ByteArrayInputStream(backup), password)
 
@@ -176,7 +173,7 @@ class BackupRestorerTest {
         db.writableDatabase.execSQL("INSERT INTO colota_history (id) VALUES (1), (2)")
         val backup = backupBytes()
         db.writableDatabase.delete("colota_history", null, null)
-        saveColotaState(account = "live", generation = 2)
+        saveColotaState(account = "live", takeover = ColotaState.TAKEN_OVER)
         db.writableDatabase.execSQL("INSERT INTO colota_history (id) VALUES (3), (4), (5)")
 
         restorer.restore(ByteArrayInputStream(backup), password)
@@ -187,7 +184,7 @@ class BackupRestorerTest {
     @Test
     fun `a phone without Colota Server drops the archive's sync state and syncs nothing`() {
         seedDatabase(latPrefix = 51.0)
-        saveColotaState(account = "archive", generation = 1)
+        saveColotaState(account = "archive", takeover = ColotaState.MADE_HERE)
         val backup = backupBytes()
         db.writableDatabase.delete("colota_state", null, null)
 
@@ -346,17 +343,13 @@ class BackupRestorerTest {
             .insertOrThrow(DatabaseHelper.TABLE_LOCATIONS, null, values)
     }
 
-    private fun saveColotaState(account: String, generation: Int) {
+    private fun saveColotaState(account: String, takeover: Int) {
         val values = ContentValues().apply {
             put("id", 1)
             put("account", account)
             put("device", "device")
-            put("generation", generation)
-            put("root", "root")
-            put("recovery", "recovery")
-            put("kem", "kem")
-            put("sign", "sign")
-            put("card_bytes", ByteArray(1))
+            put("key_check", "check")
+            put("takeover", takeover)
             put("registered", 1)
             put("seen_id", 0)
             put("base_id", 0)

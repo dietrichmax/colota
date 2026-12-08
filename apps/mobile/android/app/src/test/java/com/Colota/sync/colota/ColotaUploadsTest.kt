@@ -181,6 +181,20 @@ class ColotaUploadsTest {
     }
 
     @Test
+    fun `a history that doesn't check out is kept as its own failure, backs off and still applies the trash`() =
+        runBlocking {
+            pair()
+            coEvery { sync.sync(any(), any()) } throws HistoryMismatch("A block doesn't open")
+
+            uploads.run(userAsked = false)
+            uploads.run(userAsked = false)
+
+            verify { sync.recordOutcome(Answer.Retry(0), true) }
+            verify { sync.applyTrash(any()) }
+            coVerify(exactly = 1) { sync.sync(any(), any()) }
+        }
+
+    @Test
     fun `a cancelled pass is not logged as a failure`() {
         pair()
         coEvery { sync.sync(any(), any()) } throws CancellationException("Service stopped")

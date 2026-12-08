@@ -39,7 +39,7 @@ internal object NewPointDays {
                 "INSERT OR IGNORE INTO $DAYS (day, series, upload_base, dirty, over, edits) " +
                     "SELECT ?, ?, MIN(id) - 1, 1, 0, 0 FROM $TABLE_LOCATIONS WHERE timestamp >= ? AND timestamp < ? " +
                     "AND $OWN",
-                arrayOf<Any>(day, ColotaObjects.newSeries(), day * SECONDS_PER_DAY, (day + 1) * SECONDS_PER_DAY)
+                arrayOf<Any>(day, ColotaObjects.newId(), day * SECONDS_PER_DAY, (day + 1) * SECONDS_PER_DAY)
             )
             db.execSQL("UPDATE $DAYS SET dirty = 1 WHERE day = ?", arrayOf(day))
         }

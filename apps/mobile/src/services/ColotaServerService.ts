@@ -16,7 +16,7 @@ export type WordsCheck = { count: number; unknown: string[]; valid: boolean }
  */
 export type SyncStatus = {
   uploadedAt: number | null
-  failure: "refused" | "retry" | "rate_limited" | "other_keys" | null
+  failure: "refused" | "retry" | "rate_limited" | "other_keys" | "history" | null
   httpStatus: number | null
   held: Record<string, number>
 }
@@ -49,10 +49,13 @@ class ColotaServerService {
     return ColotaServerModule.hasAccount()
   }
 
-  /** Whether the paired account has keys from another phone. Rejects like `pair`, or with `E_ACCOUNT`. */
-  static async accountHasKeys(): Promise<boolean> {
+  /**
+   * Null while the paired account has no keys, else whether the server holds the seed wrapped with the password, so
+   * the password alone takes the account over. Rejects like `pair`, or with `E_ACCOUNT`.
+   */
+  static async accountKeys(): Promise<{ wrappedKey: boolean } | null> {
     this.ensureModule()
-    return ColotaServerModule.accountHasKeys()
+    return ColotaServerModule.accountKeys()
   }
 
   /**
@@ -82,12 +85,12 @@ class ColotaServerService {
   }
 
   /**
-   * Whether the server holds the recovery key wrapped with the password, false until this phone stores it and again
-   * after a password reset; null before the server took the card. Rejects like `accountHasKeys`.
+   * Whether the server holds the seed wrapped with the password, false until this phone stores it and again after a
+   * password reset; null before the account has keys, which this phone registers with its first sync. Rejects like
+   * `accountKeys`.
    */
   static async hasWrappedKey(): Promise<boolean | null> {
-    this.ensureModule()
-    return ColotaServerModule.hasWrappedKey()
+    return (await this.accountKeys())?.wrappedKey ?? null
   }
 
   /**
@@ -101,18 +104,19 @@ class ColotaServerService {
   }
 
   /**
-   * The name of the browser waiting on unlock request `id`, null when its session has none, once the server hands over
-   * the key `key` names. Rejects like `pair` (`E_REFUSED` 404 for a code that is gone), or with `E_ACCOUNT`.
+   * The name of the browser waiting on unlock request `id`, null when its session has none. Rejects like `pair`
+   * (`E_REFUSED` 404 for a code that is gone), or with `E_ACCOUNT`.
    */
-  static async readUnlockRequest(id: string, key: string): Promise<string | null> {
+  static async readUnlockRequest(id: string): Promise<string | null> {
     this.ensureModule()
-    return ColotaServerModule.readUnlockRequest(id, key)
+    return ColotaServerModule.readUnlockRequest(id)
   }
 
   /**
-   * Asks for the screen lock with `title`, then sends the browser of unlock request `id` the recovery key. Rejects like
-   * `createAccount` for the unlock, like `pair` for the server's answer (`E_REFUSED` 404 for a code that is gone) and
-   * with `E_ACCOUNT` for words that are not the account's or a key the code doesn't name.
+   * Asks for the screen lock with `title`, then sends the browser of unlock request `id` the account's seed, sealed
+   * under the one-time `key` from its code. Rejects like `createAccount` for the unlock, like `pair` for the server's
+   * answer (`E_REFUSED` 404 for a code that is gone) and with `E_ACCOUNT` for a seed that is not the account's or a
+   * key that isn't one.
    */
   static async unlockBrowser(id: string, key: string, title: string): Promise<void> {
     this.ensureModule()
@@ -138,15 +142,17 @@ class ColotaServerService {
   }
 
   /**
-   * Asks for the screen lock with `title`, then takes over the paired account with the recovery words in `text`.
-   * Rejects with `E_WORDS` for invalid words, like `createAccount` for the unlock, like `pair` for the server's answer
-   * (`E_REFUSED` 400 for another account's words, 404 for an account without keys, 409 while the old phone still
-   * uploads), with `E_HISTORY` when the server's history doesn't check out against the words and with `E_ACCOUNT` on
-   * any other failure, for example a phone that has an account of its own.
+   * Asks for the screen lock with `title`, then takes over the paired account with `password` and the recovery words
+   * in `text`, or with an empty `text` the seed the server holds wrapped with the password. Rejects with `E_WORDS` for
+   * invalid words, like `createAccount` for the unlock, like `pair` for the server's answer (`E_REFUSED` 403 for a
+   * wrong password, 404 for an account without keys or, without words, without a wrapped seed, 409 for a password
+   * changed meanwhile), with `E_WRONG_SEED` when the words or the wrapped seed are not the account's and with
+   * `E_ACCOUNT` on any other failure, for example a phone that has an account of its own. Resolves once the phone
+   * switched, even when reading the history stops: the next sync goes on with it.
    */
-  static async restore(text: string, title: string): Promise<void> {
+  static async restore(text: string, password: string, title: string): Promise<void> {
     this.ensureModule()
-    return ColotaServerModule.restore(text, title)
+    return ColotaServerModule.restore(text, password, title)
   }
 }
 

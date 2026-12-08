@@ -44,7 +44,8 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
   const busyRef = useRef(false)
   const [recovery, setRecovery] = useState<{ words: string[]; mustCheck: boolean } | null>(null)
   const [status, setStatus] = useState<SyncStatus | null>(null)
-  // Whether the server holds the password-wrapped recovery key, null until it says.
+  // Whether the server holds the seed wrapped with the password, for this phone's account or the one it takes over;
+  // null until it says.
   const [wrappedKey, setWrappedKey] = useState<boolean | null>(null)
   // Bumped by every read and change of it, so an answer that lands after a newer one is dropped.
   const wrappedKeyTurn = useRef(0)
@@ -95,18 +96,18 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
             return false
           })
         : false
-      const hasKeys =
+      const keys =
         paired && !hasAccount
-          ? await ColotaServerService.accountHasKeys().catch((err) => {
+          ? await ColotaServerService.accountKeys().catch((err) => {
               logger.error("[ColotaServer] Failed to read the account's keys:", err?.code)
-              return false
+              return null
             })
-          : false
-      setAccount(hasAccount ? "own" : hasKeys ? "other" : "none")
+          : null
+      setAccount(hasAccount ? "own" : keys ? "other" : "none")
       setServer(paired)
       readStatus()
       if (hasAccount) readWrappedKey()
-      else putWrappedKey(null)
+      else putWrappedKey(keys?.wrappedKey ?? null)
       // Asked after the screen shows, so an offline phone doesn't wait for the server's timeout.
       setRemoved(
         paired
@@ -163,7 +164,9 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
   const handleCreate = async () => {
     if (!startBusy()) return
     try {
-      if (await ColotaServerService.accountHasKeys()) {
+      const keys = await ColotaServerService.accountKeys()
+      if (keys) {
+        putWrappedKey(keys.wrappedKey)
         setAccount("other")
         return
       }
@@ -265,7 +268,7 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
         ) : server && account === "other" ? (
           <>
             {pairedCard}
-            <RestoreForm onRestored={startSync} onNoPhone={() => setAccount("none")} />
+            <RestoreForm wrappedKey={wrappedKey === true} onRestored={startSync} onAccountChanged={readServer} />
             {unpairButton}
           </>
         ) : server ? (

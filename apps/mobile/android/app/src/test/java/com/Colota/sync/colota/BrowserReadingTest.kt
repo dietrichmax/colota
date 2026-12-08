@@ -23,17 +23,20 @@ import javax.crypto.spec.SecretKeySpec
 class BrowserReadingTest {
 
     private val password = serverFixture.getJSONObject("password")
-    private val card = cardOf(serverFixture.getJSONArray("cards").getJSONObject(0).getJSONObject("header"))
-    private val entropy = RecoveryWords.decode(serverFixture.getJSONObject("keys").getString("words"))!!
+    private val accountId = serverFixture.getString("account")
+    private val seed = b64(serverFixture.getJSONObject("seed").getString("seed"))
+    private val keyCheck = SeedKeys.keyCheck(seed)
+    private val account =
+        SyncAccount(accountId, serverFixture.getString("device"), keyCheck, true, ColotaState.MADE_HERE)
     private val storage = mockk<SecureStorageHelper> {
         every { getString(KEY_COLOTA_SERVER_URL, any()) } returns "https://colota.example"
         every { getString(KEY_COLOTA_DEVICE_TOKEN, any()) } returns "token"
     }
     // A fresh copy each time, as the keystore decrypts one, since the reading overwrites it.
-    private val keys = mockk<ColotaKeys> { every { words() } answers { entropy.copyOf() } }
-    private val sync = mockk<ColotaSync>(relaxed = true) { every { registeredCard() } returns card }
+    private val keys = mockk<ColotaKeys> { every { seed() } answers { seed.copyOf() } }
+    private val sync = mockk<ColotaSync>(relaxed = true) { every { account() } returns account }
     private val api = mockk<ColotaApi> {
-        coEvery { device() } returns Answer.Ok(DeviceInfo("id", "Pixel", password.getString("email"), card.account))
+        coEvery { device() } returns Answer.Ok(DeviceInfo(password.getString("email"), accountId))
     }
     private val reading = BrowserReading(storage, keys, sync, { _, _ -> api })
 
@@ -42,7 +45,7 @@ class BrowserReadingTest {
         runBlocking {
             assertArrayEquals(
                 "The opener below opens the browser's own vector",
-                b64(serverFixture.getJSONObject("keys").getJSONObject("recovery").getString("seed")),
+                seed,
                 open(b64(password.getString("wrappedKey")))
             )
             val login = slot<ByteArray>()
@@ -57,14 +60,20 @@ class BrowserReadingTest {
             assertEquals(Answer.Ok(Unit), reading.turnOn(password.getString("password")))
 
             assertArrayEquals(b64(password.getString("loginKey")), sentLogin)
-            assertArrayEquals(RecoveryWords.recoverySeed(entropy), open(wrapped))
+            assertArrayEquals(seed, open(wrapped))
+            assertArrayEquals(
+                "The phone's own unwrap opens it, as a new phone does for a takeover",
+                seed,
+                PasswordKeys.derive(password.getString("password"), password.getString("email"))
+                    .unwrap(wrapped, b64(accountId))
+            )
             assertArrayEquals("The key is overwritten once sent", ByteArray(32), login.captured)
         }
 
     @Test
-    fun `words that are not the account's send nothing, so the browser never gets a seed that opens no copy`() {
-        val other = TestAccount().entropy
-        every { keys.words() } answers { other.copyOf() }
+    fun `a seed that is not the account's sends nothing, so the browser never gets a seed that opens no block`() {
+        val other = TestAccount(ByteArray(32) { 7 }).seed
+        every { keys.seed() } answers { other.copyOf() }
 
         assertThrows(IllegalStateException::class.java) { runBlocking { reading.turnOn("password") } }
         coVerify(exactly = 0) { api.device() }
@@ -73,40 +82,22 @@ class BrowserReadingTest {
 
     @Test
     fun `outside the unlock window nothing is sent, so the password never leaves without the owner's confirmation`() {
-        every { keys.words() } throws UserNotAuthenticatedException()
+        every { keys.seed() } throws UserNotAuthenticatedException()
 
         assertThrows(UserNotAuthenticatedException::class.java) { runBlocking { reading.turnOn("password") } }
         coVerify(exactly = 0) { api.device() }
     }
 
     @Test
-    fun `a phone without words or before the server took its card sends nothing, so a 403 means a wrong password`() =
+    fun `a phone without a seed or before the server took it sends nothing, so a 403 means a wrong password`() =
         runBlocking {
-            every { keys.words() } returns null
+            every { keys.seed() } returns null
             assertNull(reading.turnOn("password"))
 
-            every { keys.words() } answers { entropy.copyOf() }
-            every { sync.registeredCard() } returns null
+            every { keys.seed() } answers { seed.copyOf() }
+            every { sync.account() } returns SyncAccount(accountId, "device", keyCheck, false, ColotaState.MADE_HERE)
             assertEquals(Answer.Retry(0), reading.turnOn("password"))
             coVerify(exactly = 0) { api.device() }
-        }
-
-    @Test
-    fun `the server says whether it holds the wrapped key, so a password reset in the browser asks the phone again`() =
-        runBlocking {
-            coEvery { api.account() } returns
-                Answer.Ok(AccountInfo(card.account, 1, emptyList(), null, null, wrappedKey = false))
-            assertEquals(Answer.Ok(false), reading.stored())
-
-            coEvery { api.account() } returns Answer.Ok(AccountInfo(card.account, 1, emptyList(), null, null, true))
-            assertEquals(Answer.Ok(true), reading.stored())
-
-            coEvery { api.account() } returns Answer.RateLimited(60)
-            assertEquals(Answer.RateLimited(60), reading.stored())
-
-            every { sync.registeredCard() } returns null
-            assertNull("Before the server took the card it holds no key to ask about", reading.stored())
-            coVerify(exactly = 3) { api.account() }
         }
 
     private fun open(wrapped: ByteArray): ByteArray = Cipher.getInstance("AES/GCM/NoPadding").run {
@@ -114,7 +105,7 @@ class BrowserReadingTest {
             Cipher.DECRYPT_MODE, SecretKeySpec(b64(password.getString("unlockKey")), "AES"),
             GCMParameterSpec(128, wrapped, 0, 12)
         )
-        updateAAD(Signed.frame(listOf("colota/wrapped-key/v1".toByteArray(), b64(card.account))))
+        updateAAD(Signed.frame(listOf("colota/wrapped-key/v2".toByteArray(), b64(accountId))))
         doFinal(wrapped, 12, wrapped.size - 12)
     }
 

@@ -36,6 +36,10 @@ describe("describeSyncStatus", () => {
       text: "Synced data is from another phone. Last upload 14:02",
       tone: "error"
     })
+    expect(describeSyncStatus({ ...fine, failure: "history" }, NOW)).toEqual({
+      text: "Some server history doesn't match, new points still upload. Last upload 14:02",
+      tone: "error"
+    })
     expect(describeSyncStatus({ ...fine, held: { invalid: 1, overlap: 2 } }, NOW)).toEqual({
       text: "3 days refused. Last upload 14:02",
       tone: "error"

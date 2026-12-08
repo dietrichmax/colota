@@ -32,6 +32,7 @@ export function describeSyncStatus(status: SyncStatus, now: Date = new Date()): 
   if (status.failure === "refused")
     return line(t("colotaServer.status.refused", { status: status.httpStatus ?? 0 }), "error")
   if (status.failure === "other_keys") return line(t("colotaServer.status.otherKeys"), "error")
+  if (status.failure === "history") return line(t("colotaServer.status.history"), "error")
   if (refusedDays > 0) return line(t("colotaServer.status.held", { count: refusedDays, n: refusedDays }), "error")
   if (status.failure === "retry") return line(t("colotaServer.status.failed"), "warning")
   if (status.failure === "rate_limited") return line(t("colotaServer.status.rateLimited"), "warning")

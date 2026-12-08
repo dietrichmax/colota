@@ -40,10 +40,11 @@ class ColotaCrashTest {
     private val day = 20787
     private val dayOver = (day + 1) * 86_400L + 3_600
     private val phoneZone = TimeZone.getDefault()
-    private val phone = TestAccount().Phone(1, 10)
+    private val account = TestAccount()
+    private val phone = account.Phone()
     private val colotaKeys =
         ColotaKeys(context.getSharedPreferences("colota_crash_test", Context.MODE_PRIVATE), FakeKeystore())
-    private val server = RuleServer(phone.card, phone.keys.kem)
+    private val server = RuleServer(account.id, phone.device, account.keyCheck, account.blockKey)
     private lateinit var db: DatabaseHelper
 
     @Before
@@ -52,8 +53,8 @@ class ColotaCrashTest {
         context.deleteDatabase(DatabaseHelper.DATABASE_NAME)
         TimeZone.setDefault(TimeZone.getTimeZone("Europe/Berlin"))
         db = DatabaseHelper.getInstance(context)
-        colotaKeys.savePhone(phone.keys)
-        ColotaSync(db, colotaKeys).start(phone.card, phone.bytes)
+        colotaKeys.saveSeed(account.seed)
+        ColotaSync(db, colotaKeys).start(account.id, phone.device, account.keyCheck)
     }
 
     @After
@@ -186,7 +187,6 @@ class ColotaCrashTest {
         assertEquals(case, 1, server.summaries(day).size)
         assertEquals(case, emptyList<String>(), server.wrongSummaries())
         assertEquals(case, 0, count("SELECT COUNT(*) FROM colota_blocks WHERE state = 0"))
-        assertEquals(case, 0, count("SELECT COUNT(*) FROM colota_key_copies"))
     }
 
     /** Throws inside the [crashAt]th insert, update or delete on a Colota table, which rolls its transaction back. */
@@ -195,7 +195,7 @@ class ColotaCrashTest {
         execSQL("CREATE TEMP TABLE crash (at INTEGER, n INTEGER)")
         execSQL("INSERT INTO temp.crash VALUES ($crashAt, 0)")
         with(ColotaTables) {
-            for (table in listOf(STATE, DAYS, BLOCKS, KEY_COPIES, HISTORY)) {
+            for (table in listOf(STATE, DAYS, BLOCKS, HISTORY)) {
                 for (op in listOf("INSERT", "UPDATE", "DELETE")) {
                     execSQL(
                         "CREATE TEMP TRIGGER crash_${table}_$op BEFORE $op ON main.$table BEGIN " +

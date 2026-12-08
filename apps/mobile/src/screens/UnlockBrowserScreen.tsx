@@ -57,7 +57,7 @@ export function UnlockBrowserScreen({ route, navigation }: RootScreenProps<"Unlo
       if (!(await ColotaServerService.hasAccount())) {
         return setState({ kind: "failed", message: "unlockBrowser.err.noAccount", retry: false })
       }
-      setState({ kind: "ready", browser: await ColotaServerService.readUnlockRequest(link.id, link.key) })
+      setState({ kind: "ready", browser: await ColotaServerService.readUnlockRequest(link.id) })
     } catch (err) {
       logger.error("[UnlockBrowser] Reading the unlock request failed:", (err as { code?: string }).code)
       setState({ kind: "failed", ...(failure(err) ?? { message: "colotaServer.err.account", retry: true }) })

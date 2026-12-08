@@ -35,14 +35,7 @@ class ColotaTrashTest {
     private val day = 20422
     private val date = LocalDate.ofEpochDay(day.toLong())
     private val phoneZone = TimeZone.getDefault()
-    private val signSeed = Random(1).nextBytes(32)
-    private val kemPrivate = Random(2).nextBytes(32)
-    private val phone = PhoneKeys(kemPrivate, signSeed)
-    private val card = Card(
-        account = base64(Random(4).nextBytes(16)), device = base64(Random(5).nextBytes(16)), generation = 1,
-        root = base64(Random(6).nextBytes(32)), recovery = base64(ColotaObjects.readerPublic(Random(3).nextBytes(32))),
-        kem = phone.kemPublic(), sign = phone.signPublic()
-    )
+    private val account = TestAccount()
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val colotaKeys =
         ColotaKeys(context.getSharedPreferences("colota_trash_test", Context.MODE_PRIVATE), FakeKeystore())
@@ -54,9 +47,9 @@ class ColotaTrashTest {
         resetSingleton()
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         db = DatabaseHelper.getInstance(ApplicationProvider.getApplicationContext())
-        colotaKeys.savePhone(phone)
+        colotaKeys.saveSeed(account.seed)
         sync = ColotaSync(db, colotaKeys)
-        sync.start(card, card.signed(Random(6).nextBytes(32)))
+        sync.start(account.id, account.Phone().device, account.keyCheck)
     }
 
     @After

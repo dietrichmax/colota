@@ -8,7 +8,6 @@ package com.Colota.sync.colota
 import com.Colota.sync.colota.BlockHeader.Companion.DAY
 import com.Colota.sync.colota.BlockHeader.Companion.SUMMARY
 import com.Colota.sync.colota.BlockHeader.Companion.SYNC
-import java.util.Base64
 
 /** A block of one day and series as this phone keeps it; [count] is how many points were sealed into it. */
 data class LocalBlock(
@@ -49,7 +48,7 @@ object DayBlocks {
 
     /**
      * The next block, or null when there is nothing to seal; call again after each stored block until it is null.
-     * [blocks] are this card's blocks of the day and series. [points] are the day's points of the series, each with
+     * [blocks] are this phone's blocks of the day and series. [points] are the day's points of the series, each with
      * its own upload number; the numbers rise, so a point above every block's range is new. A number at or below
      * that belongs to exactly one block, which the seal, the numbers and the block row being saved together ensure.
      * [edited] says a point changed, so a `day` block replaces the day even before it is over.
@@ -87,33 +86,19 @@ object DayBlocks {
 
     fun seal(
         next: NextBlock,
-        card: Card,
+        account: SyncAccount,
         series: String,
         day: Int,
-        key: DayKey,
-        sealedSeconds: Long,
-        signSeed: ByteArray
+        blockKey: ByteArray,
+        sealedSeconds: Long
     ): ByteArray {
         require(next.points.all { it.time in 0 until SECONDS_PER_DAY }) { "A point outside its UTC day" }
         val header = BlockHeader(
-            account = card.account, device = card.device, generation = card.generation, series = series, day = day,
-            first = next.first, last = next.last, kind = next.kind, key = key.id, replaces = next.replaces,
-            sealed = sealedSeconds
+            account = account.account, device = account.device, series = series, day = day, first = next.first,
+            last = next.last, kind = next.kind, replaces = next.replaces, sealed = sealedSeconds
         )
         val plaintext = BlockPoints.pack(BlockPoints.encode(next.points, next.extra))
-        return ColotaObjects.sealBlock(header, plaintext, key.bytes, signSeed)
-    }
-
-    /** One copy for the phone's `kem` and one for the account's `recovery`; the server wants both before a block. */
-    fun keyCopies(card: Card, day: Int, key: DayKey, signSeed: ByteArray): List<ByteArray> =
-        listOf(card.kem, card.recovery).map { keyCopy(card, day, key, signSeed, it) }
-
-    /** A copy of [key] for [reader], one of [card]'s reader keys in base64. */
-    fun keyCopy(card: Card, day: Int, key: DayKey, signSeed: ByteArray, reader: String): ByteArray {
-        val public = Base64.getDecoder().decode(reader)
-        val header =
-            KeyCopyHeader(card.account, card.device, card.generation, key.id, day, ColotaObjects.readerId(public))
-        return ColotaObjects.sealKeyCopy(header, public, key.bytes, signSeed)
+        return ColotaObjects.sealBlock(header, plaintext, blockKey)
     }
 
     private fun countIn(sorted: IntArray, first: Int, last: Int): Int {

@@ -15,6 +15,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -24,12 +25,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
+import java.time.LocalDate
 import java.util.Base64
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import kotlin.random.Random
 
-/** The server is played by a mock; every card, copy, block and adoption in it is really signed and sealed. */
+/** The server is played by a mock; every block and wrapped seed in it is really sealed. */
 @RunWith(RobolectricTestRunner::class)
 class ColotaRestoreTest {
 
@@ -53,8 +55,9 @@ class ColotaRestoreTest {
     }
 
     private val testAccount = TestAccount()
-    private val entropy = testAccount.entropy
+    private val seed = testAccount.seed
     private val account = testAccount.id
+    private val old = testAccount.Phone()
     private val day = 20787
 
     private val keystore = FakeKeystore()
@@ -72,8 +75,7 @@ class ColotaRestoreTest {
     private lateinit var db: DatabaseHelper
     private lateinit var sync: ColotaSync
     private lateinit var restore: ColotaRestore
-    private val grants = mutableListOf<ByteArray>()
-    private val switches = mutableListOf<Pair<ByteArray, List<ByteArray>>>()
+    private val switches = mutableListOf<Pair<ByteArray, String>>()
 
     @Before
     fun setUp() {
@@ -81,12 +83,10 @@ class ColotaRestoreTest {
         db = DatabaseHelper.getInstance(ApplicationProvider.getApplicationContext())
         sync = ColotaSync(db, keys)
         restore = ColotaRestore(storage, keys, sync, { _, _ -> api }, now = { 1_800_000_000L })
-        coEvery { api.device() } returns Answer.Ok(DeviceInfo("device-row", "Pixel", "anna@example.com", account))
-        coEvery { api.allowReading(any()) } answers { grants += firstArg<ByteArray>(); Answer.Ok(Unit) }
-        coEvery { api.switchPhone(any(), any()) } answers {
-            switches += firstArg<ByteArray>() to secondArg<List<ByteArray>>()
-            Answer.Ok(Unit)
-        }
+        coEvery { api.device() } returns Answer.Ok(DeviceInfo(EMAIL, account))
+        coEvery { api.wrappedKey(any()) } returns Answer.Ok(wrapped)
+        coEvery { api.eachDay(any(), any(), any()) } coAnswers { callOriginal() }
+        switchAnswers(Answer.Ok(Unit))
     }
 
     @After
@@ -96,275 +96,201 @@ class ColotaRestoreTest {
     }
 
     @Test
-    fun `the words take over the account with a card of the next generation that only this phone can sign for`() =
-        runBlocking {
-            val old = testAccount.Phone(1, 10)
-            val (first, firstCopy) = old.block(day, 0)
-            val (second, secondCopy) = old.block(day, 3600)
-            serve(listOf(old), StoredDay(day, listOf(first, second), listOf(firstCopy, secondCopy), null))
+    fun `the words and the password take over the account with a new phone ID and read its history`() = runBlocking {
+        serve(StoredDay(day, listOf(old.block(day, 0), old.block(day, 3600))))
 
-            assertEquals(Answer.Ok(Unit), restore.restore(entropy))
+        assertEquals(Answer.Ok(Unit), restore.restore(seed.copyOf(), PASSWORD))
 
-            val root = testAccount.root
-            val (json) = Signed.verify(root, "colota/read/v1", grants.single(), 1)!!
-            assertEquals("""{"v":1,"account":"$account","device":"device-row","until":1800001800}""", String(json))
-            val (cardBytes, adoptions) = switches.single()
-            val card = Card.verify(cardBytes, root)!!
-            val phone = keys.phone()!!
-            val expected = Card(
-                account, card.device, 2, old.card.root, old.card.recovery, phone.kemPublic(), phone.signPublic()
-            )
-            assertEquals(expected, card)
-            val adopted = ColotaObjects.adoptedBlocks(adoptions.single(), card, day)
-            assertEquals(listOf(first.hash, second.hash).sorted(), adopted)
-            assertArrayEquals(entropy, keys.words())
-            assertNull(sync.pendingSwitch())
-            assertTrue(sync.started())
+        val (login, device) = switches.single()
+        assertArrayEquals("The server checks the password with its login key", passwordKeys.login, login)
+        assertEquals(16, Base64.getDecoder().decode(device).size)
+        val state = sync.account()!!
+        assertEquals(account to device, state.account to state.device)
+        assertTrue(state.registered && state.takeover == ColotaState.TAKEN_OVER)
+        assertArrayEquals(seed, keys.seed())
+        assertEquals(2, count("SELECT COUNT(*) FROM colota_history"))
+        coVerify(exactly = 0) { api.wrappedKey(any()) }
+    }
+
+    @Test
+    fun `the password alone takes over with the seed the server holds wrapped`() = runBlocking {
+        serve()
+
+        assertEquals(Answer.Ok(Unit), restore.restore(null, PASSWORD))
+
+        assertArrayEquals(passwordKeys.login, switches.single().first)
+        coVerify(exactly = 1) { api.wrappedKey(any()) }
+        assertArrayEquals(seed, keys.seed())
+        assertTrue(sync.account()!!.ready)
+    }
+
+    @Test
+    fun `a seed that isn't the account's is refused before it is kept or the phone switches`() {
+        serve()
+        val other = Random(9).nextBytes(SeedKeys.SEED_BYTES)
+        val anotherPassword =
+            PasswordKeys.derive("Another password", EMAIL).wrap(seed, Base64.getDecoder().decode(account))
+        val anotherAccount = passwordKeys.wrap(seed, Random(10).nextBytes(16))
+        val anotherSeed = passwordKeys.wrap(other, Base64.getDecoder().decode(account))
+
+        assertThrows(WrongSeed::class.java) { runBlocking { restore.restore(other, PASSWORD) } }
+        for (wrappedKey in listOf(anotherPassword, anotherAccount, anotherSeed)) {
+            coEvery { api.wrappedKey(any()) } returns Answer.Ok(wrappedKey)
+            assertThrows(WrongSeed::class.java) { runBlocking { restore.restore(null, PASSWORD) } }
         }
 
-    @Test
-    fun `an account without blocks is taken over with no adoptions`() = runBlocking {
-        serve(listOf(testAccount.Phone(1, 10)))
-
-        assertEquals(Answer.Ok(Unit), restore.restore(entropy))
-
-        assertEquals(emptyList<ByteArray>(), switches.single().second)
+        assertNull(keys.seed())
+        assertNull(sync.account())
+        assertEquals(emptyList<Pair<ByteArray, String>>(), switches)
     }
 
     @Test
-    fun `a card not signed by the words' root key stops the restore, since the server could hand out its own keys`() {
-        serve(listOf(testAccount.Phone(1, 10, rootSeed = Random(99).nextBytes(32))))
-
-        assertThrows(HistoryMismatch::class.java) { runBlocking { restore.restore(entropy) } }
-
-        assertEquals(emptyList<Pair<ByteArray, List<ByteArray>>>(), switches)
-        assertNull(sync.pendingSwitch())
-    }
-
-    @Test
-    fun `cards of another account than the device answer named stop the restore, so the words never sign for it`() {
-        coEvery { api.device() } returns Answer.Ok(DeviceInfo("device-row", "Pixel", "anna@example.com", base64(Random(7).nextBytes(16))))
-        serve(listOf(testAccount.Phone(1, 10)))
-
-        assertThrows(HistoryMismatch::class.java) { runBlocking { restore.restore(entropy) } }
-        assertEquals(emptyList<Pair<ByteArray, List<ByteArray>>>(), switches)
-    }
-
-    @Test
-    fun `an earlier phone's block the current phone adopted is taken over by the third card`() = runBlocking {
-        val earlier = testAccount.Phone(1, 10)
-        val current = testAccount.Phone(2, 20)
-        val (adopted, adoptedCopy) = earlier.block(day, 0)
-        val (own, ownCopy) = current.block(day, 3600)
-        val adoption = current.adoption(day, adopted)
-        serve(listOf(earlier, current), StoredDay(day, listOf(adopted, own), listOf(adoptedCopy, ownCopy), adoption))
-
-        assertEquals(Answer.Ok(Unit), restore.restore(entropy))
-
-        val card = Card.verify(switches.single().first, Base64.getDecoder().decode(current.card.root))!!
-        assertEquals(3, card.generation)
-        val listed = ColotaObjects.adoptedBlocks(switches.single().second.single(), card, day)
-        assertEquals(listOf(adopted.hash, own.hash).sorted(), listed)
-    }
-
-    @Test
-    fun `a day holding only key copies is not adopted, since the server refuses an adoption of no blocks`() =
+    fun `a wrong password or an account without a wrapped seed is the server's answer, and nothing is kept`() =
         runBlocking {
-            val old = testAccount.Phone(1, 10)
-            val (block, copy) = old.block(day, 0)
-            val (_, unsentCopy) = old.block(day + 1, 0)
-            val unsent = StoredDay(day + 1, emptyList(), listOf(unsentCopy), null)
-            serve(listOf(old), StoredDay(day, listOf(block), listOf(copy), null), unsent)
-
-            assertEquals(Answer.Ok(Unit), restore.restore(entropy))
-
-            val card = Card.verify(switches.single().first, Base64.getDecoder().decode(old.card.root))!!
-            val adoptions = switches.single().second
-            assertEquals(listOf(listOf(block.hash)), adoptions.map { ColotaObjects.adoptedBlocks(it, card, day) })
-        }
-
-    @Test
-    fun `every page of the history is read and adopted, not only the first`() = runBlocking {
-        val old = testAccount.Phone(1, 10)
-        val (first, firstCopy) = old.block(day, 0)
-        val (later, laterCopy) = old.block(day + 5, 0)
-        val firstDay = StoredDay(day, listOf(first), listOf(firstCopy), null)
-        val laterDay = StoredDay(day + 5, listOf(later), listOf(laterCopy), null)
-        serve(listOf(old), firstDay, laterDay)
-        val pageOne = DaysPage(listOf(firstDay), day + 1)
-        val pageTwo = DaysPage(listOf(laterDay), null)
-        coEvery { api.days(day, day + 5, true) } returns Answer.Ok(pageOne)
-        coEvery { api.days(day + 1, day + 5, true) } returns Answer.Ok(pageTwo)
-
-        assertEquals(Answer.Ok(Unit), restore.restore(entropy))
-
-        assertEquals(2, switches.single().second.size)
-    }
-
-    @Test
-    fun `registering a card the sync state doesn't hold throws, so a lost race can't leave sync waiting quietly`() {
-        val own = testAccount.Phone(2, 30)
-        sync.startSwitch(own.card, own.bytes, sync.floor())
-
-        assertThrows(IllegalStateException::class.java) { sync.registered(testAccount.Phone(2, 40).bytes) }
-        assertArrayEquals(own.bytes, sync.pendingSwitch()!!.second)
-    }
-
-    @Test
-    fun `a read grant that runs out during the history is asked for again`() = runBlocking {
-        val old = testAccount.Phone(1, 10)
-        val (block, copy) = old.block(day, 0)
-        serve(listOf(old), StoredDay(day, listOf(block), listOf(copy), null))
-        val page = DaysPage(listOf(StoredDay(day, listOf(block), listOf(copy), null)), null)
-        coEvery { api.days(day, day, true) } returnsMany listOf(Answer.Refused(403), Answer.Ok(page))
-
-        assertEquals(Answer.Ok(Unit), restore.restore(entropy))
-
-        assertEquals(2, grants.size)
-    }
-
-    @Test
-    fun `a changing history gives up with 409 after sending the same card each time, while sync sends nothing`() =
-        runBlocking {
-            serve(listOf(testAccount.Phone(1, 10)))
-            coEvery { api.switchPhone(any(), any()) } answers {
-                switches += firstArg<ByteArray>() to secondArg<List<ByteArray>>()
-                Answer.Refused(409)
+            serve()
+            for (status in listOf(403, 404)) {
+                coEvery { api.wrappedKey(any()) } returns Answer.Refused(status)
+                assertEquals(Answer.Refused(status), restore.restore(null, PASSWORD))
             }
+            assertNull(keys.seed())
+            assertNull(sync.account())
+        }
 
-            assertEquals(Answer.Refused(409), restore.restore(entropy))
+    @Test
+    fun `a switch whose answer got lost goes again with the same phone ID, which the server answers as done`() =
+        runBlocking {
+            serve()
+            switchAnswers(Answer.Retry(0))
+            assertEquals(Answer.Retry(0), restore.restore(seed.copyOf(), PASSWORD))
+            assertTrue(sync.account()!!.switchPending)
 
-            assertEquals(ColotaRestore.SWITCH_ATTEMPTS, switches.size)
-            assertTrue(switches.all { it.first.contentEquals(switches[0].first) })
-            assertArrayEquals(switches.last().first, sync.pendingSwitch()!!.second)
+            switchAnswers(Answer.Ok(Unit))
+            assertEquals(Answer.Ok(Unit), restore.restore(seed.copyOf(), PASSWORD))
+
+            assertEquals(switches[0].second, switches[1].second)
+            assertTrue(sync.account()!!.ready)
+        }
+
+    @Test
+    fun `while the switch is pending sync sends nothing and shows no status, since the server refuses this phone`() =
+        runBlocking {
+            serve()
+            switchAnswers(Answer.Refused(409))
+            record(day * 86_400L + 100)
+
+            assertEquals(Answer.Refused(409), restore.restore(seed.copyOf(), PASSWORD))
+
             val uploads = mockk<ColotaApi>()
             assertEquals(Answer.Ok(Unit), sync.sync(uploads))
-            coVerify(exactly = 0) { uploads.register(any()) }
-            coVerify(exactly = 0) { uploads.upload(any(), any()) }
+            assertEquals(0, sync.seal(day * 86_400L + 43_200))
+            assertNull(sync.status())
+            assertFalse(ColotaPairing(storage, keys, sync) { _, _ -> api }.hasAccount())
         }
 
     @Test
-    fun `a switch whose answer got lost is finished by the next restore without sending it again`() = runBlocking {
-        val old = testAccount.Phone(1, 10)
-        serve(listOf(old))
-        coEvery { api.switchPhone(any(), any()) } answers {
-            switches += firstArg<ByteArray>() to secondArg<List<ByteArray>>()
-            Answer.Retry(0)
+    fun `a read that stops after the switch goes on with the next try, and the points it took stay once`() =
+        runBlocking {
+            val first = StoredDay(day, listOf(old.block(day, 0)))
+            val second = StoredDay(day + 1, listOf(old.block(day + 1, 0)))
+            serve(first, second)
+            coEvery { api.days(day, day + 1, true) } returns Answer.Ok(DaysPage(listOf(first), day + 1))
+            coEvery { api.days(day + 1, day + 1, true) } returns Answer.Retry(503)
+
+            // The account records here once switched, so the read goes on in the background.
+            assertEquals(Answer.Ok(Unit), restore.restore(seed.copyOf(), PASSWORD))
+            assertTrue(sync.account()!!.let { it.registered && it.takeover == ColotaState.TAKING_OVER })
+
+            coEvery { api.days(day + 1, day + 1, true) } returns Answer.Ok(DaysPage(listOf(second), null))
+            assertEquals(Answer.Ok(Unit), restore.restore(seed.copyOf(), PASSWORD))
+
+            assertEquals("No second switch", 1, switches.size)
+            assertEquals(2, count("SELECT COUNT(*) FROM colota_history"))
+            assertEquals(ColotaState.TAKEN_OVER, sync.account()!!.takeover)
         }
-        assertEquals(Answer.Retry(0), restore.restore(entropy))
-        val sent = sync.pendingSwitch()!!.second
-        coEvery { api.account() } returns Answer.Ok(AccountInfo(account, 2, listOf(old.bytes, sent), null, null, true))
 
-        assertEquals(Answer.Ok(Unit), restore.restore(entropy))
+    @Test
+    fun `a read that stops is finished by the next sync, which then sends only what the phone recorded since`() =
+        runBlocking {
+            record(day * 86_400L + 100)
+            serve(StoredDay(day, listOf(old.block(day, 0))))
+            coEvery { api.days(day, day, true) } returns Answer.Retry(503)
+            assertEquals(Answer.Ok(Unit), restore.restore(seed.copyOf(), PASSWORD))
+            record(day * 86_400L + 200)
 
-        assertEquals(1, switches.size)
-        assertNull(sync.pendingSwitch())
+            val date = LocalDate.ofEpochDay(day.toLong())
+            val due = TrashEntry("entry", date, date, 0, true)
+            assertEquals("No purge while the history is read", Answer.Ok(Unit), sync.purge(mockk(), listOf(due)))
+
+            serve(StoredDay(day, listOf(old.block(day, 0))))
+            coEvery { api.upload(any()) } answers { Answer.Ok(firstArg<List<ByteArray>>().map { UploadResult.STORED }) }
+            assertEquals(Answer.Ok(Unit), sync.sync(api) { day * 86_400L + 43_200 })
+
+            assertEquals(ColotaState.TAKEN_OVER, sync.account()!!.takeover)
+            assertEquals(1, count("SELECT COUNT(*) FROM colota_history"))
+            assertEquals(1, count("SELECT SUM(count) FROM colota_blocks WHERE kind != 'summary'"))
+        }
+
+    @Test
+    fun `a read that stops goes on from the last day it took, and a point the trash hid meanwhile isn't taken twice`() =
+        runBlocking {
+            val days = (0..2).map { StoredDay(day + it, listOf(old.block(day + it, 0))) }
+            serve(*days.toTypedArray())
+            coEvery { api.days(day, day + 2, true) } returns Answer.Ok(DaysPage(days.take(2), day + 2))
+            coEvery { api.days(day + 2, day + 2, true) } returns Answer.Retry(503)
+            assertEquals(Answer.Ok(Unit), restore.restore(seed.copyOf(), PASSWORD))
+            val second = LocalDate.ofEpochDay(day + 1L)
+            sync.applyTrash(listOf(TrashEntry("entry", second, second, 1_900_000_000L, false)))
+            assertEquals(1, count("SELECT COUNT(*) FROM colota_trash"))
+
+            coEvery { api.days(day + 1, day + 2, true) } returns Answer.Ok(DaysPage(days.drop(1), null))
+            assertEquals(Answer.Ok(Unit), restore.restore(seed.copyOf(), PASSWORD))
+
+            coVerify(exactly = 1) { api.days(day, any(), true) }
+            assertEquals(2, count("SELECT COUNT(*) FROM locations"))
+            assertEquals(1, count("SELECT COUNT(*) FROM colota_trash"))
+            assertEquals(3, count("SELECT COUNT(*) FROM colota_history"))
+        }
+
+    @Test
+    fun `a phone that unpairs during the read keeps none of the history it was reading`() = runBlocking {
+        val page = DaysPage(listOf(StoredDay(day, listOf(old.block(day, 0)))), null)
+        serve(page.days.single())
+        coEvery { api.days(day, day, true) } answers { sync.forget(); Answer.Ok(page) }
+
+        restore.restore(seed.copyOf(), PASSWORD)
+
+        assertEquals(0, count("SELECT COUNT(*) FROM locations"))
+        assertEquals(0, count("SELECT COUNT(*) FROM colota_history"))
     }
 
     @Test
-    fun `each day key read waits as a copy for the new phone's kem, so it reads those days without the words`() =
+    fun `blocks the account's key doesn't open are never taken, while the phone's own points still go up`() =
         runBlocking {
-            val old = testAccount.Phone(1, 10)
-            val (first, firstCopy) = old.block(day, 0)
-            val (second, secondCopy) = old.block(day + 1, 0)
-            serve(listOf(old), StoredDay(day, listOf(first), listOf(firstCopy), null), StoredDay(day + 1, listOf(second), listOf(secondCopy), null))
+            val stranger = TestAccount(Random(11).nextBytes(SeedKeys.SEED_BYTES))
+            serve(StoredDay(day, listOf(old.block(day, 0, blockKey = stranger.blockKey))))
+            assertEquals(Answer.Ok(Unit), restore.restore(seed.copyOf(), PASSWORD))
+            record(day * 86_400L + 200)
+            coEvery { api.upload(any()) } answers { Answer.Ok(firstArg<List<ByteArray>>().map { UploadResult.STORED }) }
 
-            assertEquals(Answer.Ok(Unit), restore.restore(entropy))
+            assertThrows(HistoryMismatch::class.java) { runBlocking { sync.sync(api) { day * 86_400L + 43_200 } } }
 
-            val card = Card.verify(switches.single().first, testAccount.root)!!
-            val phone = keys.phone()!!
-            val waiting = copies()
-            assertEquals(setOf(card.kem), waiting.map { it.reader }.toSet())
-            for ((copy, block) in listOf(firstCopy to first, secondCopy to second)) {
-                val dayKey = ColotaObjects.openKeyCopy(copy, Base64.getDecoder().decode(old.card.sign), testAccount.recoverySeed)!!.second
-                val ours = waiting.single { it.keyId == block.key }
-                val (header, key) = ColotaObjects.openKeyCopy(ours.bytes, Base64.getDecoder().decode(card.sign), phone.kem)!!
-                assertEquals(listOf(card.device, "2", block.key), listOf(header.device, "${header.generation}", header.key))
-                assertArrayEquals(dayKey, key)
-            }
+            assertEquals("Only the phone's own point", 1, count("SELECT COUNT(*) FROM locations"))
+            assertEquals(ColotaState.TAKING_OVER, sync.account()!!.takeover)
+            coVerify(exactly = 1) { api.upload(any()) }
         }
 
     @Test
-    fun `a month key read on two days waits as one copy naming the day its other copies name`() = runBlocking {
-        val old = testAccount.Phone(1, 10)
-        val key = ColotaObjects.newDayKey()
-        serve(
-            listOf(old),
-            StoredDay(day - 1, listOf(old.sealed(day - 1, 0, key)), listOf(old.copy(key, day - 1)), null),
-            StoredDay(day, listOf(old.sealed(day, 0, key)), emptyList(), null)
-        )
-
-        assertEquals(Answer.Ok(Unit), restore.restore(entropy))
-
-        assertEquals(listOf(key.id to day - 1), copies().map { it.keyId to it.day })
-    }
-
-    @Test
-    fun `copies stay waiting when the switch's answer got lost, so finishing it later still sends them`() =
+    fun `the history read leaves this phone's own blocks to it, which it uploaded while the read was stopped`() =
         runBlocking {
-            val old = testAccount.Phone(1, 10)
-            val (block, copy) = old.block(day, 0)
-            serve(listOf(old), StoredDay(day, listOf(block), listOf(copy), null))
-            coEvery { api.switchPhone(any(), any()) } answers {
-                switches += firstArg<ByteArray>() to secondArg<List<ByteArray>>()
-                Answer.Retry(0)
-            }
-            restore.restore(entropy)
-            val taken = switches.single().first
-            coEvery { api.account() } returns Answer.Ok(AccountInfo(account, 2, listOf(old.bytes, taken), day, day, true))
-
-            assertEquals(Answer.Ok(Unit), restore.restore(entropy))
-
-            val card = Card.verify(taken, testAccount.root)!!
-            assertNull(sync.pendingSwitch())
-            assertEquals(listOf(block.key to card.kem), copies().map { it.keyId to it.reader })
-        }
-
-    @Test
-    fun `copies sealed for a card left behind are replaced, so none signed with keys the account never took go out`() =
-        runBlocking {
-            val old = testAccount.Phone(1, 10)
-            val (block, copy) = old.block(day, 0)
-            val history = StoredDay(day, listOf(block), listOf(copy), null)
-            serve(listOf(old), history)
-            coEvery { api.switchPhone(any(), any()) } returns Answer.Retry(0)
-            restore.restore(entropy)
-            val other = testAccount.Phone(2, 20)
-            serve(listOf(old, other), StoredDay(day, listOf(block), listOf(copy), other.adoption(day, block)))
-            coEvery { api.switchPhone(any(), any()) } answers {
-                switches += firstArg<ByteArray>() to secondArg<List<ByteArray>>()
-                Answer.Ok(Unit)
+            coEvery { api.account() } returns Answer.Ok(AccountInfo(account, testAccount.keyCheck, day, day, true))
+            coEvery { api.days(day, day, true) } answers {
+                val mine = testAccount.Phone(sync.account()!!.device).block(day, 60)
+                Answer.Ok(DaysPage(listOf(StoredDay(day, listOf(old.block(day, 0), mine))), null))
             }
 
-            assertEquals(Answer.Ok(Unit), restore.restore(entropy))
+            assertEquals(Answer.Ok(Unit), restore.restore(seed.copyOf(), PASSWORD))
 
-            val card = Card.verify(switches.single().first, testAccount.root)!!
-            assertEquals(listOf(card.kem), copies().map { it.reader })
-        }
-
-    @Test
-    fun `a card left behind after another phone switched first is replaced by one of the generation after it`() =
-        runBlocking {
-            serve(listOf(testAccount.Phone(1, 10)))
-            coEvery { api.switchPhone(any(), any()) } answers {
-                switches += firstArg<ByteArray>() to secondArg<List<ByteArray>>()
-                Answer.Retry(0)
-            }
-            restore.restore(entropy)
-            val left = sync.pendingSwitch()!!.first
-            serve(listOf(testAccount.Phone(1, 10), testAccount.Phone(2, 20)))
-            coEvery { api.switchPhone(any(), any()) } answers {
-                switches += firstArg<ByteArray>() to secondArg<List<ByteArray>>()
-                Answer.Ok(Unit)
-            }
-
-            assertEquals(Answer.Ok(Unit), restore.restore(entropy))
-
-            assertNull(sync.pendingSwitch())
-            val root = Base64.getDecoder().decode(left.root)
-            val taken = Card.verify(switches.last().first, root)!!
-            assertEquals(3, taken.generation)
-            assertTrue(taken.kem != left.kem && taken.sign != left.sign)
+            assertEquals(listOf("0"), rows("SELECT timestamp - $day * 86400 FROM locations"))
         }
 
     @Test
@@ -372,23 +298,16 @@ class ColotaRestoreTest {
         runBlocking {
             record(day * 86_400L + 100)
             record(day * 86_400L + 200)
-            serve(listOf(testAccount.Phone(1, 10)))
-            coEvery { api.switchPhone(any(), any()) } answers {
-                switches += firstArg<ByteArray>() to secondArg<List<ByteArray>>()
-                Answer.Retry(0)
-            }
-            restore.restore(entropy)
+            serve()
+            switchAnswers(Answer.Retry(0))
+            restore.restore(seed.copyOf(), PASSWORD)
             record(day * 86_400L + 300)
-            serve(listOf(testAccount.Phone(1, 10), testAccount.Phone(2, 20)))
-            coEvery { api.switchPhone(any(), any()) } answers {
-                switches += firstArg<ByteArray>() to secondArg<List<ByteArray>>()
-                Answer.Ok(Unit)
-            }
+            switchAnswers(Answer.Ok(Unit))
 
-            assertEquals(Answer.Ok(Unit), restore.restore(entropy))
+            assertEquals(Answer.Ok(Unit), restore.restore(seed.copyOf(), PASSWORD))
             sync.seal(day * 86_400L + 43_200)
 
-            assertEquals(1, count("SELECT SUM(count) FROM colota_blocks"))
+            assertEquals(1, count("SELECT SUM(count) FROM colota_blocks WHERE kind != 'summary'"))
             // Upload numbers start at 1 with the first point sent, so the server doesn't learn how many came before.
             assertEquals(2, count("SELECT upload_base FROM colota_days"))
         }
@@ -396,35 +315,35 @@ class ColotaRestoreTest {
     @Test
     fun `points recorded while the history is read go up after the switch`() = runBlocking {
         record(day * 86_400L + 100)
-        serve(listOf(testAccount.Phone(1, 10)))
-        coEvery { api.allowReading(any()) } answers { record(day * 86_400L + 200); Answer.Ok(Unit) }
+        val page = DaysPage(listOf(StoredDay(day, listOf(old.block(day, 0)))), null)
+        serve(page.days.single())
+        coEvery { api.days(day, day, true) } answers { record(day * 86_400L + 200); Answer.Ok(page) }
 
-        assertEquals(Answer.Ok(Unit), restore.restore(entropy))
+        assertEquals(Answer.Ok(Unit), restore.restore(seed.copyOf(), PASSWORD))
         sync.seal(day * 86_400L + 43_200)
 
-        assertEquals(1, count("SELECT SUM(count) FROM colota_blocks"))
+        assertEquals(1, count("SELECT SUM(count) FROM colota_blocks WHERE kind != 'summary'"))
     }
 
     @Test
     fun `a backup restored during a takeover stops it, so the archive's points never reach the account`() {
-        serve(listOf(testAccount.Phone(1, 10)))
-        coEvery { api.allowReading(any()) } answers {
+        coEvery { api.account() } answers {
             val context = ApplicationProvider.getApplicationContext<Context>()
             val archive = File(context.cacheDir, "restored.db")
             context.getDatabasePath(DatabaseHelper.DATABASE_NAME).copyTo(archive, overwrite = true)
             DatabaseHelper.replaceLiveDatabase(context, archive)
-            Answer.Ok(Unit)
+            Answer.Ok(AccountInfo(account, testAccount.keyCheck, null, null, true))
         }
 
-        assertThrows(IllegalStateException::class.java) { runBlocking { restore.restore(entropy) } }
-        assertEquals(emptyList<Pair<ByteArray, List<ByteArray>>>(), switches)
+        assertThrows(IllegalStateException::class.java) { runBlocking { restore.restore(seed.copyOf(), PASSWORD) } }
+        assertEquals(emptyList<Pair<ByteArray, String>>(), switches)
     }
 
     @Test
     fun `bulk deletes keep the points held before a takeover, since no server has them`() = runBlocking {
         val before = record(day * 86_400L + 100)
-        serve(listOf(testAccount.Phone(1, 10)))
-        assertEquals(Answer.Ok(Unit), restore.restore(entropy))
+        serve()
+        assertEquals(Answer.Ok(Unit), restore.restore(seed.copyOf(), PASSWORD))
         record(day * 86_400L + 200)
         sync.seal(day * 86_400L + 43_200)
         db.writableDatabase.execSQL("UPDATE colota_blocks SET state = 1")
@@ -452,11 +371,9 @@ class ColotaRestoreTest {
                     batteryStatus = unknown
                 )
             )
-            val old = testAccount.Phone(1, 10)
-            val (block, copy) = old.block(day, 60, points)
-            serve(listOf(old), StoredDay(day, listOf(block), listOf(copy), null))
+            serve(StoredDay(day, listOf(old.block(day, 60, points))))
 
-            assertEquals(Answer.Ok(Unit), restore.restore(entropy))
+            assertEquals(Answer.Ok(Unit), restore.restore(seed.copyOf(), PASSWORD))
 
             val start = day * 86_400L
             assertEquals(
@@ -475,15 +392,13 @@ class ColotaRestoreTest {
 
     @Test
     fun `the history taken over is never sent, only what the phone records after it`() = runBlocking {
-        val old = testAccount.Phone(1, 10)
-        val (block, copy) = old.block(day, 60)
-        serve(listOf(old), StoredDay(day, listOf(block), listOf(copy), null))
-        assertEquals(Answer.Ok(Unit), restore.restore(entropy))
+        serve(StoredDay(day, listOf(old.block(day, 60))))
+        assertEquals(Answer.Ok(Unit), restore.restore(seed.copyOf(), PASSWORD))
         record(day * 86_400L + 200)
 
         sync.seal(day * 86_400L + 43_200)
 
-        assertEquals(1, count("SELECT SUM(count) FROM colota_blocks"))
+        assertEquals(1, count("SELECT SUM(count) FROM colota_blocks WHERE kind != 'summary'"))
         assertEquals(2, count("SELECT COUNT(*) FROM locations"))
     }
 
@@ -492,14 +407,10 @@ class ColotaRestoreTest {
         runBlocking {
             record(day * 86_400L + 60)
             val held = testAccount.point(60).copy(lat = 481_000_000, lon = 115_000_000)
-            val old = testAccount.Phone(1, 10)
-            val (block, copy) = old.block(day, 60, listOf(held, testAccount.point(60), testAccount.point(120)))
-            serve(listOf(old), StoredDay(day, listOf(block), listOf(copy), null))
-            coEvery { api.switchPhone(any(), any()) } returns Answer.Retry(0)
-            restore.restore(entropy)
-            coEvery { api.switchPhone(any(), any()) } returns Answer.Ok(Unit)
+            val points = listOf(held, testAccount.point(60), testAccount.point(120))
+            serve(StoredDay(day, listOf(old.block(day, 60, points))))
 
-            assertEquals(Answer.Ok(Unit), restore.restore(entropy))
+            assertEquals(Answer.Ok(Unit), restore.restore(seed.copyOf(), PASSWORD))
 
             val seconds = rows("SELECT timestamp - $day * 86400 FROM locations ORDER BY timestamp")
             assertEquals(listOf("60", "60", "120"), seconds)
@@ -508,47 +419,57 @@ class ColotaRestoreTest {
 
     @Test
     fun `an account without keys answers 404, so the screen offers to create one instead`() = runBlocking {
-        coEvery { api.device() } returns Answer.Ok(DeviceInfo("device-row", "Pixel", "anna@example.com", null))
+        coEvery { api.device() } returns Answer.Ok(DeviceInfo(EMAIL, null))
 
-        assertEquals(Answer.Refused(404), restore.restore(entropy))
-        assertEquals(emptyList<ByteArray>(), grants)
+        assertEquals(Answer.Refused(404), restore.restore(seed.copyOf(), PASSWORD))
+        assertEquals(emptyList<Pair<ByteArray, String>>(), switches)
     }
 
     @Test
-    fun `without a fresh unlock nothing is sent, since the words could not be kept to show again`() {
+    fun `without a fresh unlock the phone doesn't switch, since it couldn't keep the seed to record with`() {
+        serve()
         keystore.unlocked = false
 
-        assertThrows(UserNotAuthenticatedException::class.java) { runBlocking { restore.restore(entropy) } }
+        assertThrows(UserNotAuthenticatedException::class.java) {
+            runBlocking { restore.restore(seed.copyOf(), PASSWORD) }
+        }
 
-        coVerify(exactly = 0) { api.device() }
+        assertEquals(emptyList<Pair<ByteArray, String>>(), switches)
+        assertNull(sync.account())
     }
 
     @Test
     fun `a phone with an account of its own can't restore over it`() {
-        val own = testAccount.Phone(1, 30)
-        sync.start(own.card, own.bytes)
+        sync.start(account, old.device, testAccount.keyCheck)
 
-        assertThrows(IllegalStateException::class.java) { runBlocking { restore.restore(entropy) } }
-        assertNull(keys.words())
+        assertThrows(IllegalStateException::class.java) { runBlocking { restore.restore(seed.copyOf(), PASSWORD) } }
+        assertNull(keys.seed())
     }
 
     @Test
-    fun `an unpaired phone keeps no words from a restore, so unpairing really took them away`() {
+    fun `an unpaired phone keeps no seed from a restore, so unpairing really took it away`() {
         stored.remove(KEY_COLOTA_DEVICE_TOKEN)
 
-        assertThrows(IllegalStateException::class.java) { runBlocking { restore.restore(entropy) } }
-        assertNull(keys.words())
+        assertThrows(IllegalStateException::class.java) { runBlocking { restore.restore(seed.copyOf(), PASSWORD) } }
+        assertNull(keys.seed())
         coVerify(exactly = 0) { api.device() }
     }
 
-    /** Answers the account with [phones]' cards and these days, all on one page. */
-    private fun serve(phones: List<TestAccount.Phone>, vararg days: StoredDay) {
+    /** Answers the account with these days, all on one page. */
+    private fun serve(vararg days: StoredDay) {
         val first = days.minOfOrNull { it.day }
         val last = days.maxOfOrNull { it.day }
-        val info = AccountInfo(account, phones.size, phones.map { it.bytes }, first, last, true)
-        coEvery { api.account() } returns Answer.Ok(info)
+        coEvery { api.account() } returns Answer.Ok(AccountInfo(account, testAccount.keyCheck, first, last, true))
         if (first != null && last != null) {
             coEvery { api.days(first, last, true) } returns Answer.Ok(DaysPage(days.toList(), null))
+        }
+    }
+
+    private fun switchAnswers(answer: Answer<Unit>) {
+        // Restore wipes the login key once done, so it is copied as sent.
+        coEvery { api.switchPhone(any(), any()) } answers {
+            switches += firstArg<ByteArray>().copyOf() to secondArg<String>()
+            answer
         }
     }
 
@@ -570,9 +491,6 @@ class ColotaRestoreTest {
         }
     }
 
-    private fun copies() = db.readableDatabase.rawQuery("SELECT key_id, reader, day, bytes FROM colota_key_copies", null)
-        .use { buildList { while (it.moveToNext()) add(ColotaOutbox.Copy(it.getString(0), it.getString(1), it.getInt(2), it.getBlob(3))) } }
-
     private fun count(sql: String) = db.readableDatabase.rawQuery(sql, null).use { it.moveToFirst(); it.getInt(0) }
 
     private fun resetSingleton() {
@@ -580,5 +498,14 @@ class ColotaRestoreTest {
         ApplicationProvider.getApplicationContext<Context>().deleteDatabase(DatabaseHelper.DATABASE_NAME)
     }
 
-    private fun base64(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)
+    private companion object {
+        const val EMAIL = "anna@example.com"
+        const val PASSWORD = "Lindwurm am Viktualienmarkt"
+        // Argon2 takes a second, so every test shares one run.
+        val passwordKeys by lazy { PasswordKeys.derive(PASSWORD, EMAIL) }
+        val wrapped by lazy {
+            val account = TestAccount()
+            passwordKeys.wrap(account.seed, Base64.getDecoder().decode(account.id))
+        }
+    }
 }

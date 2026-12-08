@@ -5,18 +5,14 @@
 
 package com.Colota.sync.colota
 
-import org.bouncycastle.crypto.digests.SHA256Digest
-import org.bouncycastle.crypto.generators.HKDFBytesGenerator
-import org.bouncycastle.crypto.params.HKDFParameters
 import java.security.MessageDigest
 import java.text.Normalizer
 import java.util.Locale
 
-/** The account's recovery words: 32 random bytes as 24 BIP-39 English words, and the root and recovery keys they make. */
+/** The account's recovery words: its 32-byte seed as 24 BIP-39 English words. */
 object RecoveryWords {
 
     private const val ENTROPY_BYTES = 32
-    private const val KEY_BYTES = 32
     private const val WORDS = 24
     private const val BITS_PER_WORD = 11
 
@@ -70,18 +66,5 @@ object RecoveryWords {
         return entropy.takeIf { bits[ENTROPY_BYTES] == checksum(entropy) }
     }
 
-    /** The account's 32-byte Ed25519 root seed. */
-    fun rootSeed(entropy: ByteArray) = derive(entropy, "colota/root/v1")
-
-    /** The 32-byte seed of the account's X-Wing recovery key. */
-    fun recoverySeed(entropy: ByteArray) = derive(entropy, "colota/recovery/v1")
-
     private fun checksum(entropy: ByteArray) = MessageDigest.getInstance("SHA-256").digest(entropy)[0]
-
-    private fun derive(entropy: ByteArray, label: String): ByteArray {
-        require(entropy.size == ENTROPY_BYTES) { "Recovery words need $ENTROPY_BYTES bytes" }
-        val hkdf = HKDFBytesGenerator(SHA256Digest())
-        hkdf.init(HKDFParameters(entropy, null, label.toByteArray()))
-        return ByteArray(KEY_BYTES).also { hkdf.generateBytes(it, 0, it.size) }
-    }
 }

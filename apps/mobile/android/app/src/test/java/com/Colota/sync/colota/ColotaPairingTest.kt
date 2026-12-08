@@ -12,11 +12,10 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.runBlocking
-import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -78,7 +77,7 @@ class ColotaPairingTest {
     }
 
     @Test
-    fun `a paired phone can't pair again, which would drop the token its card belongs to`() = runBlocking {
+    fun `a paired phone can't pair again, which would drop the token its phone ID belongs to`() = runBlocking {
         stored[KEY_COLOTA_DEVICE_TOKEN] = "token"
         assertThrows(IllegalStateException::class.java) {
             runBlocking { pairing.pair("https://colota.example", "code", "Pixel") }
@@ -98,42 +97,39 @@ class ColotaPairingTest {
     }
 
     @Test
-    fun `an account with keys is told apart from one without, so the phone doesn't make words for a taken account`() =
+    fun `the account's keys and wrapped seed reach the screen, so a taken account gets no new words`() =
         runBlocking {
             stored[KEY_COLOTA_SERVER_URL] = "https://colota.example"
             stored[KEY_COLOTA_DEVICE_TOKEN] = "token"
-            val own = AccountInfo("account", 1, emptyList(), null, null, false)
+            fun keyed(wrapped: Boolean) = Answer.Ok(AccountInfo("account", ByteArray(32), null, null, wrapped))
             coEvery { api.account() } returnsMany
-                listOf(Answer.Refused(403), Answer.Refused(404), Answer.Retry(0), Answer.Ok(own))
+                listOf(keyed(true), keyed(false), Answer.Refused(404), Answer.Retry(0))
 
-            assertEquals(Answer.Ok(true), pairing.accountHasKeys())
-            assertEquals(Answer.Ok(false), pairing.accountHasKeys())
-            assertEquals(Answer.Retry(0), pairing.accountHasKeys())
-            assertEquals(Answer.Ok(true), pairing.accountHasKeys())
+            assertEquals("The password alone takes it over", Answer.Ok(true), pairing.accountKeys())
+            assertEquals("It needs the recovery words", Answer.Ok(false), pairing.accountKeys())
+            assertEquals(Answer.Ok(null), pairing.accountKeys())
+            assertEquals(Answer.Retry(0), pairing.accountKeys())
             assertEquals("https://colota.example" to "token", clients.last())
         }
 
     @Test
-    fun `a new account's card is signed by the root key of its words and carries this phone's keys`() {
+    fun `a new account keeps the words' seed and starts with its key check and new IDs of the size the server takes`() {
         stored[KEY_COLOTA_DEVICE_TOKEN] = "token"
         every { sync.started() } returns false
-        val card = slot<Card>()
-        val cardBytes = slot<ByteArray>()
-        every { sync.start(capture(card), capture(cardBytes)) } returns Unit
+        val account = slot<String>()
+        val device = slot<String>()
+        val keyCheck = slot<ByteArray>()
+        every { sync.start(capture(account), capture(device), capture(keyCheck)) } returns Unit
 
         val words = pairing.createAccount()
 
-        val entropy = RecoveryWords.decode(words.joinToString(" "))!!
-        assertArrayEquals(entropy, keys.words())
-        val root = RecoveryWords.rootSeed(entropy)
-        val rootPublic = Ed25519PrivateKeyParameters(root, 0).generatePublicKey().encoded
-        assertNotNull(Signed.verify(rootPublic, "colota/phone/v1", cardBytes.captured, 1))
-        assertArrayEquals(card.captured.toJson(), Signed.unframe(Signed.unframe(cardBytes.captured, 2)!![0], 1)!![0])
-        assertEquals(1, card.captured.generation)
-        assertEquals(base64(rootPublic), card.captured.root)
-        assertEquals(base64(ColotaObjects.readerPublic(RecoveryWords.recoverySeed(entropy))), card.captured.recovery)
-        val phone = keys.phone()!!
-        assertEquals(phone.kemPublic() to phone.signPublic(), card.captured.kem to card.captured.sign)
+        val seed = RecoveryWords.decode(words.joinToString(" "))!!
+        assertArrayEquals(seed, keys.seed())
+        assertArrayEquals(SeedKeys.keyCheck(seed), keyCheck.captured)
+        assertArrayEquals(SeedKeys.block(seed), keys.blockKey(keyCheck.captured))
+        val ids = listOf(account.captured, device.captured)
+        assertEquals(listOf(16, 16), ids.map { Base64.getDecoder().decode(it).size })
+        assertNotEquals(account.captured, device.captured)
     }
 
     @Test
@@ -144,28 +140,29 @@ class ColotaPairingTest {
 
         assertThrows(UserNotAuthenticatedException::class.java) { pairing.createAccount() }
 
-        assertNull(keys.phone())
-        verify(exactly = 0) { sync.start(any(), any()) }
+        keystore.unlocked = true
+        assertNull(keys.seed())
+        verify(exactly = 0) { sync.start(any(), any(), any()) }
     }
 
     @Test
     fun `a phone with an account keeps its words, since they are the only way back into it`() {
         stored[KEY_COLOTA_DEVICE_TOKEN] = "token"
         every { sync.started() } returns false
-        every { sync.start(any(), any()) } returns Unit
+        every { sync.start(any(), any(), any()) } returns Unit
         val words = pairing.createAccount()
         every { sync.started() } returns true
 
         assertThrows(IllegalStateException::class.java) { pairing.createAccount() }
 
-        assertArrayEquals(RecoveryWords.decode(words.joinToString(" ")), keys.words())
+        assertArrayEquals(RecoveryWords.decode(words.joinToString(" ")), keys.seed())
     }
 
     @Test
     fun `the words shown again are the ones the account was made from, and only right after an unlock`() {
         stored[KEY_COLOTA_DEVICE_TOKEN] = "token"
         every { sync.started() } returns false
-        every { sync.start(any(), any()) } returns Unit
+        every { sync.start(any(), any(), any()) } returns Unit
         val words = pairing.createAccount()
 
         assertEquals(words, pairing.words())
@@ -176,12 +173,12 @@ class ColotaPairingTest {
 
     @Test
     fun `a takeover that stopped before the switch isn't an account yet, so the screen offers the words again`() {
-        val pending = mockk<Card>() to ByteArray(0)
-        every { sync.started() } returns true
-        every { sync.pendingSwitch() } returns pending
+        fun state(registered: Boolean) =
+            SyncAccount("account", "phone", ByteArray(32), registered, ColotaState.TAKING_OVER)
+        every { sync.account() } returns state(registered = false)
         assertFalse(pairing.hasAccount())
 
-        every { sync.pendingSwitch() } returns null
+        every { sync.account() } returns state(registered = true)
         assertTrue(pairing.hasAccount())
     }
 
@@ -191,8 +188,6 @@ class ColotaPairingTest {
 
         assertThrows(IllegalStateException::class.java) { pairing.createAccount() }
 
-        assertNull(keys.phone())
+        assertNull(keys.seed())
     }
-
-    private fun base64(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)
 }
