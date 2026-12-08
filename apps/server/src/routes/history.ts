@@ -15,7 +15,7 @@ const browserOf = (user: { householdId: string; id: string }): Browser => ({
   browser: true
 })
 
-/** The history for a signed-in browser, which opens it with the recovery key. */
+/** The history for a signed-in browser, which opens it with the seed. */
 export function historyRoutes(app: FastifyInstance, pool: Pool) {
   app.get("/api/account", async ({ user }) => {
     await countSessionRead(pool, user.id)

@@ -10,7 +10,7 @@ const utcDay = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000
 
 const account = (firstDay: number | null, lastDay: number | null): Account => ({
   account: "a",
-  cards: [],
+  keyCheck: "",
   firstDay,
   lastDay,
   unlockable: true
@@ -105,7 +105,7 @@ test("a day whose points are all in the trash says so, so it isn't mistaken for 
 test("an empty range offers the last day before its first date and the first day after its last", async () => {
   const account = (firstDay: number, lastDay: number) => async (): Promise<Account> => ({
     account: "a",
-    cards: [],
+    keyCheck: "",
     firstDay,
     lastDay,
     unlockable: true

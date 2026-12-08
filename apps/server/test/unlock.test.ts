@@ -3,17 +3,16 @@ import { randomBytes } from "node:crypto"
 import { test } from "node:test"
 import { countRead, countSessionRead, countUnlockPoll, countUpload } from "../src/limits.ts"
 import { loginKey } from "./loginKey.ts"
-import { readerKey, start } from "./phone.ts"
+import { start } from "./phone.ts"
 
 type Server = Awaited<ReturnType<typeof start>>
 
-const sealedAnswer = () => randomBytes(1176).toString("base64")
+const sealedAnswer = () => randomBytes(60).toString("base64")
 
 function browser(server: Server, session = server.session) {
   const cookies = { "__Host-session": session }
   return {
-    open: (publicKey = readerKey()) =>
-      server.app.inject({ method: "POST", url: "/api/unlock-request", payload: { publicKey }, cookies }),
+    open: () => server.app.inject({ method: "POST", url: "/api/unlock-request", payload: {}, cookies }),
     poll: (id: string) => server.app.inject({ url: `/api/unlock-request/${id}`, cookies })
   }
 }
@@ -41,13 +40,12 @@ async function inviteBen(server: Server) {
   return accepted.cookies.find((cookie) => cookie.name === "__Host-session")!.value
 }
 
-test("a phone of the same user reads the browser's key and answers once, and the browser takes the answer once", async (t) => {
+test("a phone of the same user answers once, and the browser takes the answer once", async (t) => {
   const server = await start(t)
-  const publicKey = readerKey()
   const sealed = sealedAnswer()
 
   await server.superuser.query("update sessions set label = 'Firefox on Linux'")
-  const opened = await browser(server).open(publicKey)
+  const opened = await browser(server).open()
   assert.equal(opened.statusCode, 201)
   const { id, expiresAt } = opened.json()
   assert.ok(Math.abs(Date.parse(expiresAt) - Date.now() - 120_000) < 5_000)
@@ -55,8 +53,11 @@ test("a phone of the same user reads the browser's key and answers once, and the
 
   const read = await phone(server).read(id)
   assert.equal(read.statusCode, 200)
-  assert.equal(read.json().publicKey, publicKey)
-  assert.equal(read.json().browser, "Firefox on Linux", "the phone names the browser before it asks to confirm")
+  assert.deepEqual(
+    read.json(),
+    { browser: "Firefox on Linux" },
+    "the phone names the browser before it asks to confirm"
+  )
   assert.equal((await phone(server).answer(id, sealed)).statusCode, 204)
   assert.equal((await phone(server).answer(id)).statusCode, 404, "an answer can't be replaced")
   assert.equal((await phone(server).read(id)).statusCode, 404)
@@ -93,11 +94,11 @@ test("only the newest code of a session works, and none after it expires or the 
   assert.equal((await phone(server).read(third)).statusCode, 404)
 })
 
-test("only a key and an answer of the exact sizes are taken", async (t) => {
+test("only an answer of the exact size is taken", async (t) => {
   const server = await start(t)
-  assert.equal((await browser(server).open(randomBytes(1215).toString("base64"))).statusCode, 400)
   const { id } = (await browser(server).open()).json()
-  assert.equal((await phone(server).answer(id, randomBytes(1175).toString("base64"))).statusCode, 400)
+  assert.equal((await phone(server).answer(id, randomBytes(59).toString("base64"))).statusCode, 400)
+  assert.equal((await phone(server).answer(id, randomBytes(1176).toString("base64"))).statusCode, 400)
   assert.equal((await phone(server).answer(id)).statusCode, 204)
 })
 

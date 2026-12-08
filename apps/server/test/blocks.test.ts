@@ -1,38 +1,16 @@
 import assert from "node:assert/strict"
 import { randomBytes } from "node:crypto"
 import { test } from "node:test"
-import type { Pool } from "pg"
 import { buildApp } from "../src/app.ts"
-import { readerId } from "../src/keys.ts"
+import { frame } from "../src/keys.ts"
 import { countRead, countUpload } from "../src/limits.ts"
-import {
-  anna,
-  hashOf,
-  KEY,
-  keyPair,
-  makeBlock,
-  makeCopy,
-  newPhone,
-  readerKey,
-  SERIES,
-  signed,
-  start,
-  TODAY,
-  waitingFor
-} from "./phone.ts"
+import { anna, hashOf, makeBlock, newPhone, SERIES, start, TODAY, waitingFor } from "./phone.ts"
 
-test("a block is stored once both readers hold a copy of its key, and sending it again is safe", async (t) => {
-  const { phone, send, results, copies, superuser } = await start(t)
+test("a block is stored, and sending it again is safe", async (t) => {
+  const { phone, send, results, superuser } = await start(t)
   const block = makeBlock(phone)
 
-  assert.deepEqual(await results([block]), ["missing_key_copy"])
-  // Copies of the same key for another month don't count.
-  await send({ keyCopies: copies(KEY, TODAY) })
-  assert.deepEqual(await results([makeBlock(phone, { day: TODAY - 40 })]), ["missing_key_copy"])
-  await superuser.query("delete from key_copies")
-  await send({ keyCopies: [copies()[0]] })
-  assert.deepEqual(await results([block]), ["missing_key_copy"])
-  const answer = await send({ keyCopies: [copies()[1]], blocks: [block] })
+  const answer = await send([block])
   const again = await results([block])
 
   assert.deepEqual(answer.blocks, [{ hash: hashOf(block).toString("base64"), result: "stored" }])
@@ -41,85 +19,53 @@ test("a block is stored once both readers hold a copy of its key, and sending it
   assert.ok(stored.rows[0].block.equals(block))
 })
 
-test("a key serves every day of its UTC month and no day of the next, so a reader opens one key per month", async (t) => {
-  const { phone, send, results, copies } = await start(t)
-  const january = Date.UTC(2026, 0, 1) / 86_400_000
-  await send({ keyCopies: copies(KEY, january) })
-
-  const sealed = [january, january + 30, january + 31].map((day) => makeBlock(phone, { day }))
-  assert.deepEqual(await results(sealed), ["stored", "stored", "missing_key_copy"])
-})
-
-test("a key copy is never overwritten, and all copies of one key are for one day", async (t) => {
-  const { phone, send } = await start(t)
-  const copy = makeCopy(phone, phone.card.kem)
-  const result = async (item: Buffer) => (await send({ keyCopies: [item] })).keyCopies[0].result
-
-  assert.equal(await result(copy), "stored")
-  assert.equal(await result(copy), "already_stored")
-  assert.equal(await result(makeCopy(phone, phone.card.kem)), "conflict")
-  assert.equal(await result(makeCopy(phone, phone.card.recovery, { day: TODAY - 1 })), "conflict")
-  assert.equal(await result(makeCopy(phone, phone.card.recovery)), "stored")
-  // In v1 nobody else reads.
-  assert.equal(await result(makeCopy(phone, readerKey())), "invalid")
-})
-
-test("only the recording phone's signature over the exact header counts", async (t) => {
-  const { phone, send, results, copies } = await start(t)
-  await send({ keyCopies: copies() })
+test("only the exact header of this account and its recording phone counts", async (t) => {
+  const { phone, results } = await start(t)
   const other = newPhone()
   const fields = (changes: object = {}) => ({
-    v: 1,
-    account: phone.card.account,
-    device: phone.card.device,
-    generation: 1,
+    v: 2,
+    account: phone.account,
+    device: phone.device,
     series: SERIES,
     day: TODAY,
     first: 1,
     last: 1,
     kind: "sync",
-    key: KEY,
     replaces: [],
-    sealed: 1,
+    sealed: Math.floor(Date.now() / 1000),
     ...changes
   })
-  const sealWith = (json: string) =>
-    signed("colota/block/v1", [Buffer.from(json), randomBytes(12), randomBytes(64)], phone.signKey)
-  const header = (changes: object) => sealWith(JSON.stringify(fields(changes)))
-  const spaced = sealWith(JSON.stringify(fields(), null, 1))
+  const seal = (json: string, iv = 12, sealed = 64) => frame([Buffer.from(json), randomBytes(iv), randomBytes(sealed)])
+  const header = (changes: object) => seal(JSON.stringify(fields(changes)))
 
   assert.deepEqual(
     await results([
-      makeBlock(phone, {}, phone.rootKey),
-      makeBlock(phone, {}, other.signKey),
-      header({ account: other.card.account }),
-      header({ device: other.card.device }),
-      header({ generation: 2 }),
+      header({ account: other.account }),
+      header({ device: other.device }),
+      // A block of the old format, which carried a generation and a key ID.
+      header({ v: 1 }),
       header({ kind: "week" }),
       header({ replaces: ["AAAA"] }),
-      signed(
-        "colota/block/v1",
-        [Buffer.from(JSON.stringify(fields())), randomBytes(11), randomBytes(64)],
-        phone.signKey
-      ),
-      signed(
-        "colota/key-copy/v1",
-        [Buffer.from(JSON.stringify(fields())), randomBytes(12), randomBytes(64)],
-        phone.signKey
-      ),
-      spaced
+      seal(JSON.stringify(fields()), 11),
+      // Shorter than the GCM tag alone.
+      seal(JSON.stringify(fields()), 12, 15),
+      // The header is the additional data of the encryption, so every reader must see the same fields in it.
+      seal(JSON.stringify(fields(), null, 1)),
+      seal(JSON.stringify(Object.fromEntries(Object.entries(fields()).reverse()))),
+      // Some parsers keep the first of two equal keys, JavaScript keeps the last.
+      seal(JSON.stringify(fields()).replace('"day":', `"day":${TODAY - 1},"day":`)),
+      seal(JSON.stringify(fields()).replace('"first":1', '"first":1.0')),
+      seal(JSON.stringify(fields()).replace('"v":2', '"\\u0076":2')),
+      frame([Buffer.from(JSON.stringify(fields())), randomBytes(12)])
     ]),
-    Array(10).fill("invalid")
+    Array(13).fill("invalid")
   )
-  const copy = makeCopy(phone, phone.card.kem, { key: randomBytes(16).toString("base64") })
-  copy[copy.length - 1] ^= 1
-  assert.equal((await send({ keyCopies: [copy] })).keyCopies[0].result, "invalid")
+  assert.deepEqual(await results([header({})]), ["stored"])
 })
 
 test("days, upload numbers and sizes stay within their bounds", async (t) => {
-  const { phone, send, results, copies } = await start(t)
+  const { phone, results } = await start(t)
   const year2000 = Date.UTC(2000, 0, 1) / 86_400_000
-  await send({ keyCopies: copies() })
 
   assert.deepEqual(
     await results([
@@ -137,14 +83,11 @@ test("days, upload numbers and sizes stay within their bounds", async (t) => {
     [...Array(5).fill("out_of_range"), "too_big", ...Array(3).fill("out_of_range")]
   )
   // Tomorrow is allowed, for a phone clock slightly ahead of the server's.
-  const tomorrow = randomBytes(16).toString("base64")
-  await send({ keyCopies: copies(tomorrow, TODAY + 1) })
-  assert.deepEqual(await results([makeBlock(phone, { day: TODAY + 1, key: tomorrow })]), ["stored"])
+  assert.deepEqual(await results([makeBlock(phone, { day: TODAY + 1 })]), ["stored"])
 })
 
 test("a block replaces exactly the blocks inside its range that it names, and their retries stay safe", async (t) => {
-  const { phone, send, results, copies, superuser } = await start(t)
-  await send({ keyCopies: copies() })
+  const { phone, results, superuser } = await start(t)
   const one = makeBlock(phone, { first: 1 })
   const two = makeBlock(phone, { first: 2 })
   assert.deepEqual(await results([one, two]), ["stored", "stored"])
@@ -171,8 +114,7 @@ test("a block replaces exactly the blocks inside its range that it names, and th
 })
 
 test("a stored block can't be replaced by one that also reaches past it", async (t) => {
-  const { phone, send, results, copies } = await start(t)
-  await send({ keyCopies: copies() })
+  const { phone, results } = await start(t)
   const day = makeBlock(phone, { first: 1, last: 10 })
   await results([day])
 
@@ -180,8 +122,7 @@ test("a stored block can't be replaced by one that also reaches past it", async 
 })
 
 test("two uploads that replace the same blocks at once can't both be stored", async (t) => {
-  const { phone, send, results, copies, superuser } = await start(t)
-  await send({ keyCopies: copies() })
+  const { phone, results, superuser } = await start(t)
   const one = makeBlock(phone, { first: 1 })
   await results([one])
   // Holding the stored block makes both uploads check it before either one can replace it.
@@ -202,8 +143,7 @@ test("two uploads that replace the same blocks at once can't both be stored", as
 })
 
 test("a block of a deleted day that was sealed before the delete is answered deleted", async (t) => {
-  const { phone, send, results, copies, superuser } = await start(t)
-  await send({ keyCopies: copies() })
+  const { phone, results, superuser } = await start(t)
   await superuser.query("insert into deletions select id, household_id, $1, now() from users where email = $2", [
     TODAY,
     anna.email
@@ -217,8 +157,7 @@ test("a block of a deleted day that was sealed before the delete is answered del
 })
 
 test("a user's blocks of one day can't grow past 8 MiB", async (t) => {
-  const { phone, send, results, copies } = await start(t)
-  await send({ keyCopies: copies() })
+  const { phone, results } = await start(t)
   const big = (first: number) => makeBlock(phone, { first, size: 1900 * 1024 })
   const stored = []
   for (let first = 1; first <= 4; first++) {
@@ -238,8 +177,7 @@ test("a user's blocks of one day can't grow past 8 MiB", async (t) => {
 })
 
 test("a phone switched or removed while its upload waits for the lock stores nothing", async (t) => {
-  const { phone, send, results, copies, superuser } = await start(t)
-  await send({ keyCopies: copies() })
+  const { phone, results, superuser } = await start(t)
   const hold = async (change: string) => {
     const lock = await superuser.connect()
     await lock.query("begin")
@@ -252,103 +190,41 @@ test("a phone switched or removed while its upload waits for the lock stores not
     return pending
   }
 
-  assert.match(String(await hold("update account_keys set generation = 2")), /403/)
-  await superuser.query("update account_keys set generation = 1")
+  assert.match(String(await hold(`update account_keys set device_identity = '\\x${"00".repeat(16)}'`)), /403/)
+  await superuser.query("update account_keys set device_identity = decode($1, 'base64')", [phone.device])
   assert.match(String(await hold("delete from devices")), /403/)
   assert.equal((await superuser.query("select 1 from blocks")).rowCount, 0)
 })
 
-test("blocks of another device or generation never count as an overlap", async (t) => {
-  const { phone, send, results, copies, superuser } = await start(t)
-  await send({ keyCopies: copies() })
-  // What a phone switch will leave behind: the same series and numbers from another device and generation.
+test("blocks of another phone never count as an overlap", async (t) => {
+  const { phone, results, superuser } = await start(t)
+  // What a phone switch leaves behind: the same series and numbers under another phone ID.
   await superuser.query(
-    `insert into blocks (user_id, household_id, day, device_identity, generation, series, first, last, key_id, hash, block)
-     select user_id, household_id, $1, $2, g, decode($3, 'base64'), 1, 1, '\\x00', sha256(g::text::bytea || $2), '\\x00'
-     from account_keys, (values (1), (2)) as gs (g)`,
+    `insert into blocks (user_id, household_id, day, device_identity, series, first, last, hash, block)
+     select user_id, household_id, $1, $2, decode($3, 'base64'), 1, 1, '\\x01', '\\x00' from account_keys`,
     [TODAY, randomBytes(16), SERIES]
-  )
-  await superuser.query(
-    `insert into blocks (user_id, household_id, day, device_identity, generation, series, first, last, key_id, hash, block)
-     select user_id, household_id, $1, decode($2, 'base64'), 2, decode($3, 'base64'), 1, 1, '\\x00', '\\x01', '\\x00'
-     from account_keys`,
-    [TODAY, phone.card.device, SERIES]
   )
 
   assert.deepEqual(await results([makeBlock(phone)]), ["stored"])
 })
 
 test("a sync that spans midnight keeps its upload numbers on both days", async (t) => {
-  const { phone, send, results, copies } = await start(t)
-  const yesterday = randomBytes(16).toString("base64")
-  await send({ keyCopies: [...copies(), ...copies(yesterday, TODAY - 1)] })
+  const { phone, results } = await start(t)
 
-  assert.deepEqual(
-    await results([makeBlock(phone, { day: TODAY - 1, key: yesterday, first: 7 }), makeBlock(phone, { first: 7 })]),
-    ["stored", "stored"]
-  )
+  assert.deepEqual(await results([makeBlock(phone, { day: TODAY - 1, first: 7 }), makeBlock(phone, { first: 7 })]), [
+    "stored",
+    "stored"
+  ])
 })
 
-test("a key copy must name this account, its recording phone and generation", async (t) => {
-  const { phone, send } = await start(t)
-  const other = newPhone()
-  const copy = (changes: object, encapsulated = 1120, sealed = 48) => {
-    const header = {
-      v: 1,
-      account: phone.card.account,
-      device: phone.card.device,
-      generation: 1,
-      key: KEY,
-      day: TODAY,
-      reader: readerId(phone.card.kem).toString("base64"),
-      ...changes
-    }
-    return signed(
-      "colota/key-copy/v1",
-      [Buffer.from(JSON.stringify(header)), randomBytes(encapsulated), randomBytes(sealed)],
-      phone.signKey
-    )
-  }
-
-  const answer = await send({
-    keyCopies: [
-      copy({ account: other.card.account }),
-      copy({ device: other.card.device }),
-      copy({ generation: 2 }),
-      copy({}, 1119),
-      copy({}, 1120, 47),
-      // The whole public key instead of its reader ID.
-      copy({ reader: phone.card.kem })
-    ]
-  })
-
-  assert.deepEqual(
-    answer.keyCopies.map((item) => item.result),
-    Array(6).fill("invalid")
-  )
-})
-
-test("an admin's storage limit counts blocks and key copies, and a wrong setting stops the server", async (t) => {
-  const { phone, send, results, copies, pool } = await start(t, { COLOTA_USER_STORAGE_MB: "1" })
-  await send({ keyCopies: copies() })
+test("an admin's storage limit counts the user's blocks, and a wrong setting stops the server", async (t) => {
+  const { phone, results, pool } = await start(t, { COLOTA_USER_STORAGE_MB: "1" })
 
   assert.deepEqual(await results([makeBlock(phone, { size: 900 * 1024 })]), ["stored"])
   assert.deepEqual(await results([makeBlock(phone, { first: 2, size: 200 * 1024 })]), ["over_quota"])
-  const more = makeCopy(phone, phone.card.kem, { key: randomBytes(16).toString("base64") })
-  assert.equal((await send({ keyCopies: [more] })).keyCopies[0].result, "stored")
   for (const value of ["0", "-1", "1.5", "lots", "99999999"]) {
     assert.throws(() => buildApp(pool, { COLOTA_USER_STORAGE_MB: value }), /COLOTA_USER_STORAGE_MB/)
   }
-})
-
-test("key copies count towards the admin's limit too", async (t) => {
-  const { phone, send, results, copies } = await start(t, { COLOTA_USER_STORAGE_MB: "1" })
-  await send({ keyCopies: copies() })
-  const overhead = makeBlock(phone, { size: 16 }).length - 16
-  // Fits on its own, but not next to the two key copies already stored.
-  const block = makeBlock(phone, { size: 1024 * 1024 - 100 - overhead })
-
-  assert.deepEqual(await results([block]), ["over_quota"])
 })
 
 test("only the account's recording phone can upload", async (t) => {
@@ -364,6 +240,8 @@ test("unknown fields are refused, uploads are limited per device, and a body ove
   const { rows } = await superuser.query("select id from devices")
 
   assert.equal((await upload({ blocks: [], status: {} })).statusCode, 400)
+  // An app from before the account key still sends key copies, and must not think they were kept.
+  assert.equal((await upload({ blocks: [], keyCopies: [] })).statusCode, 400)
   // Above Fastify's default of 1 MiB, below this route's 4 MiB.
   assert.equal((await upload({ blocks: ["A".repeat(2 * 1024 * 1024)] })).json().blocks[0].result, "invalid")
   assert.equal((await upload({ blocks: ["A".repeat(4 * 1024 * 1024)] })).statusCode, 413)
@@ -394,19 +272,16 @@ test("each device has its own upload limit", async (t) => {
 })
 
 test("a full day doesn't stop uploads for another day", async (t) => {
-  const { phone, send, results, copies } = await start(t)
-  const yesterday = randomBytes(16).toString("base64")
-  await send({ keyCopies: [...copies(), ...copies(yesterday, TODAY - 1)] })
+  const { phone, results } = await start(t)
   for (let first = 1; first <= 4; first++) {
-    await results([makeBlock(phone, { day: TODAY - 1, key: yesterday, first, size: 1900 * 1024 })])
+    await results([makeBlock(phone, { day: TODAY - 1, first, size: 1900 * 1024 })])
   }
 
   assert.deepEqual(await results([makeBlock(phone, { first: 1, size: 1900 * 1024 })]), ["stored"])
 })
 
 test("replaced hashes older than 30 days are removed during the user's uploads", async (t) => {
-  const { phone, send, results, copies, superuser } = await start(t)
-  await send({ keyCopies: copies() })
+  const { phone, results, superuser } = await start(t)
   const one = makeBlock(phone, { first: 1 })
   await results([one])
   await results([makeBlock(phone, { first: 1, last: 2, replaces: [hashOf(one)] })])
@@ -421,32 +296,19 @@ test("replaced hashes older than 30 days are removed during the user's uploads",
   assert.equal((await superuser.query("select 1 from replaced_hashes")).rowCount, 1)
 })
 
-test("blocks stay when their device is removed", async (t) => {
-  const { phone, send, results, copies, superuser } = await start(t)
-  await send({ keyCopies: copies() })
-  await results([makeBlock(phone)])
-
-  await superuser.query("delete from devices")
-
-  assert.equal((await superuser.query("select 1 from blocks")).rowCount, 1)
-})
-
 test("removing the recording phone keeps its history and stops its uploads", async (t) => {
-  const { phone, send, results, copies, upload, remove, superuser } = await start(t)
-  await send({ keyCopies: copies() })
+  const { phone, results, upload, remove, superuser } = await start(t)
   await results([makeBlock(phone)])
 
   assert.equal((await remove()).statusCode, 204)
 
   assert.equal((await upload({ blocks: [makeBlock(phone, { first: 2 }).toString("base64")] })).statusCode, 401)
   assert.equal((await superuser.query("select 1 from blocks")).rowCount, 1)
-  assert.equal((await superuser.query("select 1 from key_copies")).rowCount, 2)
-  assert.equal((await superuser.query("select 1 from cards")).rowCount, 1)
+  assert.equal((await superuser.query("select 1 from account_keys")).rowCount, 1)
 })
 
 test("a removal that comes first stops an upload that waits behind it", async (t) => {
-  const { phone, send, copies, upload, remove, superuser } = await start(t)
-  await send({ keyCopies: copies() })
+  const { phone, upload, remove, superuser } = await start(t)
   const lock = await superuser.connect()
   await lock.query("begin")
   await lock.query("select 1 from devices for update")
@@ -464,15 +326,14 @@ test("a removal that comes first stops an upload that waits behind it", async (t
 })
 
 test("a removal waits for an upload that already holds the phone, so the upload finishes whole", async (t) => {
-  const { phone, send, copies, upload, remove, superuser } = await start(t)
-  await send({ keyCopies: copies() })
+  const { phone, upload, remove, superuser } = await start(t)
   const block = makeBlock(phone)
   // An unfinished row with the block's hash makes the upload wait after it locked the account and the phone.
   const lock = await superuser.connect()
   await lock.query("begin")
   await lock.query(
-    `insert into blocks (user_id, household_id, day, device_identity, generation, series, first, last, key_id, hash, block)
-     select user_id, household_id, 0, '\\x00', 1, '\\x00', 1, 1, '\\x00', $1, '\\x00' from account_keys`,
+    `insert into blocks (user_id, household_id, day, device_identity, series, first, last, hash, block)
+     select user_id, household_id, 0, '\\x00', '\\x00', 1, 1, $1, '\\x00' from account_keys`,
     [hashOf(block)]
   )
 
@@ -487,7 +348,7 @@ test("a removal waits for an upload that already holds the phone, so the upload 
   assert.equal((await removing).statusCode, 204)
 })
 
-test("a removed phone can't come back, even with its own card, until the phone switch exists", async (t) => {
+test("a removed phone can't register again; only a switch brings a phone back in", async (t) => {
   const { app, phone, pairPhone, remove } = await start(t)
   await remove()
   const found = await pairPhone("Found again")
@@ -496,17 +357,8 @@ test("a removed phone can't come back, even with its own card, until the phone s
     method: "POST",
     url: "/v1/account",
     headers: { authorization: `Bearer ${found}` },
-    payload: { card: phone.cardBytes.toString("base64") }
+    payload: phone
   })
 
   assert.equal(again.statusCode, 409)
-})
-
-test("a block's key needs copies of its own generation, so a new phone can't reuse a key the old one holds", async (t) => {
-  const { phone, send, results, copies, superuser } = await start(t)
-  await send({ keyCopies: copies() })
-  // Copies of an older generation: a key the old phone, and so a thief, may hold.
-  await superuser.query("update key_copies set generation = 0")
-
-  assert.deepEqual(await results([makeBlock(phone)]), ["missing_key_copy"])
 })

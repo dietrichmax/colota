@@ -41,7 +41,10 @@ export function storeWrappedKey(
   })
 }
 
-export function readWrappedKey(pool: Pool, user: User): Promise<{ account: string; wrappedKey: string } | undefined> {
+export function readWrappedKey(
+  pool: Pool,
+  user: Pick<User, "householdId" | "id">
+): Promise<{ account: string; wrappedKey: string } | undefined> {
   return inHousehold(pool, user.householdId, async (client) => {
     const { rows } = await client.query<{ account_id: Buffer; wrapped_key: Buffer | null }>(
       "select account_id, wrapped_key from account_keys where user_id = $1",

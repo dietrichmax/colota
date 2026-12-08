@@ -9,7 +9,7 @@ import { inHousehold } from "./db/database.ts"
 
 export const KEPT_DAYS = 7
 
-/** Keeps the browser's sealed recovery key with its session, which logout deletes. */
+/** Keeps the browser's sealed seed with its session, which logout deletes. */
 export async function storeKeptKey(pool: Pool, user: User, session: string, keptKey: Buffer): Promise<void> {
   await inHousehold(pool, user.householdId, (client) =>
     client.query(

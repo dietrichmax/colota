@@ -1,5 +1,4 @@
 import assert from "node:assert/strict"
-import { randomBytes } from "node:crypto"
 import { test } from "node:test"
 import { countSessionRead } from "../src/limits.ts"
 import { loginKey } from "./loginKey.ts"
@@ -10,14 +9,11 @@ type Server = Awaited<ReturnType<typeof start>>
 const storage = (server: Server, session: string | null = server.session) =>
   server.app.inject({ url: "/api/storage", cookies: session ? { "__Host-session": session } : undefined })
 
-/** Uploads a day's key copies and one block, and returns every byte that was stored. */
+/** Uploads one block for the day and returns its size, which is everything stored for it. */
 async function fillDay(server: Server, day: number, size: number) {
-  const key = randomBytes(16).toString("base64")
-  const copies = server.copies(key, day)
-  await server.send({ keyCopies: copies })
-  const block = makeBlock(server.phone, { day, key, first: 1, size })
+  const block = makeBlock(server.phone, { day, first: 1, size })
   assert.deepEqual(await server.results([block]), ["stored"])
-  return [...copies, block].reduce((sum, bytes) => sum + bytes.length, 0)
+  return block.length
 }
 
 async function inviteBen(server: Server) {

@@ -166,7 +166,6 @@ test("a reset link from the container sets a new password and ends every old ses
   assert.equal((await login(anna.email, newPassword)).statusCode, 204)
 
   // The phone keeps recording, and the browser reads again once the phone wraps the key with the new password.
-  await server.send({ keyCopies: server.copies() })
   assert.deepEqual(await server.results([makeBlock(server.phone)]), ["stored"])
   const unlockable = async () =>
     (await app.inject({ url: "/api/account", cookies: { "__Host-session": fresh } })).json().unlockable

@@ -1,50 +1,47 @@
 import assert from "node:assert/strict"
-import { argon2Sync, createDecipheriv, createHash, createPrivateKey, createPublicKey, hkdfSync } from "node:crypto"
+import { argon2Sync, createDecipheriv, createHash, hkdfSync } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { inflateRawSync } from "node:zlib"
-import { frame, readerId } from "../src/keys.ts"
-import { partsOf as webPartsOf } from "../web/src/history/bytes.ts"
-import { decodePoints } from "../web/src/history/points.ts"
+import { frame, unframe } from "../src/keys.ts"
+import { blockKeyOf } from "../web/src/history/keys.ts"
+import { decodePoints, openBlock } from "../web/src/history/points.ts"
 import { start } from "./phone.ts"
 
-const fixture = JSON.parse(readFileSync(new URL("../../../fixtures/server/v1.json", import.meta.url), "utf8"))
+const fixture = JSON.parse(readFileSync(new URL("../../../fixtures/server/v2.json", import.meta.url), "utf8"))
+const WORD_LIST = new URL(
+  "../../mobile/android/app/src/main/resources/com/Colota/sync/colota/bip39-english.txt",
+  import.meta.url
+)
 const base64 = (text: string) => Buffer.from(text, "base64")
+const seed = base64(fixture.seed.seed)
+const derived = (info: string) => Buffer.from(hkdfSync("sha256", seed, Buffer.alloc(0), info, 32)).toString("base64")
 
-const ED25519_PKCS8 = Buffer.from("302e020100300506032b657004220420", "hex")
-const privateKey = (seed: string) =>
-  createPrivateKey({ key: Buffer.concat([ED25519_PKCS8, base64(seed)]), format: "der", type: "pkcs8" })
-const publicOf = (seed: string) =>
-  Buffer.from(createPublicKey(privateKey(seed)).export({ format: "jwk" }).x!, "base64url").toString("base64")
+function open(key: Buffer, iv: Buffer, sealed: Buffer, additionalData: Buffer) {
+  const decipher = createDecipheriv("aes-256-gcm", key, iv).setAAD(additionalData).setAuthTag(sealed.subarray(-16))
+  return Buffer.concat([decipher.update(sealed.subarray(0, -16)), decipher.final()])
+}
 
-const partsOf = (bytes: Buffer) => webPartsOf(new Uint8Array(bytes)).map((part) => Buffer.from(part))
+test("the words, keys, headers and points of the test vectors match their bytes", async () => {
+  const list = readFileSync(WORD_LIST, "utf8").trim().split("\n")
+  const bits = fixture.seed.words
+    .split(" ")
+    .map((word: string) => list.indexOf(word).toString(2).padStart(11, "0"))
+    .join("")
+  const fromWords = Buffer.from(Array.from({ length: 33 }, (_, i) => parseInt(bits.slice(i * 8, i * 8 + 8), 2)))
+  assert.deepEqual(fromWords.subarray(0, 32), seed)
+  assert.equal(fromWords[32], createHash("sha256").update(seed).digest()[0])
+  assert.equal(derived("colota/block/v2"), fixture.seed.block)
+  assert.equal(derived("colota/key-check/v2"), fixture.seed.keyCheck)
 
-test("every key, header and point of the test vectors matches its bytes", () => {
-  const { keys } = fixture
-  for (const key of [keys.root, ...keys.phones.map((phone: { sign: object }) => phone.sign)]) {
-    assert.equal(publicOf(key.seed), key.public)
-  }
-  // Node can't derive an X-Wing key; the app's ColotaObjectsTest does.
-  for (const key of [keys.recovery, ...keys.phones.map((phone: { kem: object }) => phone.kem)]) {
-    assert.equal(readerId(key.public).toString("base64"), key.reader)
-  }
-  const signed = [
-    ...fixture.cards,
-    ...fixture.keyCopies,
-    ...fixture.blocks,
-    ...fixture.adoptions,
-    fixture.readRequest,
-    fixture.deleteRequest
-  ]
-  for (const { header, bytes } of signed) assert.equal(partsOf(base64(bytes))[0].toString(), JSON.stringify(header))
-
+  const blockKey = await blockKeyOf(seed)
   for (const block of fixture.blocks) {
     const bytes = base64(block.bytes)
     assert.equal(createHash("sha256").update(bytes).digest("base64"), block.hash)
-    const [header, iv, sealed] = partsOf(bytes)
-    const { key } = keys.days.find((day: { id: string }) => day.id === block.header.key)
-    const decipher = createDecipheriv("aes-256-gcm", base64(key), iv).setAAD(header).setAuthTag(sealed.subarray(-16))
-    const plaintext = Buffer.concat([decipher.update(sealed.subarray(0, -16)), decipher.final()])
+    const [header, iv, sealed] = unframe(bytes, 3)!
+    assert.equal(header.toString(), JSON.stringify(block.header))
+    const additionalData = frame([Buffer.from("colota/block/v2"), header])
+    const plaintext = open(base64(fixture.seed.block), iv, sealed, additionalData)
     assert.equal(plaintext.toString("base64"), block.plaintext)
     assert.ok(plaintext.length >= 128 && (plaintext.length & (plaintext.length - 1)) === 0)
     const encoded = inflateRawSync(plaintext.subarray(4, 4 + plaintext.readUInt32BE(0)))
@@ -53,13 +50,15 @@ test("every key, header and point of the test vectors matches its bytes", () => 
       zones: block.zones,
       notes: block.notes,
       points: block.points,
-      edits: block.edits ?? []
+      edits: []
     })
+    // The browser opens it with the key it derives itself.
+    assert.equal((await openBlock(blockKey, new Uint8Array(bytes))).length, block.points.length)
   }
 })
 
-test("the password and email give the unlock key of the test vectors", () => {
-  const { email, password, unlockKey } = fixture.password
+test("the password and email give the login and unlock keys of the test vectors", () => {
+  const { email, password, loginKey, unlockKey } = fixture.password
   const argon = argon2Sync("argon2id", {
     message: Buffer.from(password.normalize("NFC")),
     nonce: createHash("sha256").update(`colota/password/v1:${email.toLowerCase()}`).digest(),
@@ -68,79 +67,61 @@ test("the password and email give the unlock key of the test vectors", () => {
     parallelism: 4,
     tagLength: 32
   })
-  assert.equal(
-    Buffer.from(hkdfSync("sha256", argon, Buffer.alloc(0), "colota/unlock/v1", 32)).toString("base64"),
-    unlockKey
-  )
+  const key = (info: string) => Buffer.from(hkdfSync("sha256", argon, Buffer.alloc(0), info, 32)).toString("base64")
+  assert.equal(key("colota/login/v1"), loginKey)
+  assert.equal(key("colota/unlock/v1"), unlockKey)
 })
 
-test("the unlock key opens the wrapped recovery key of its own account only", () => {
+test("the unlock key opens the wrapped seed of its own account only", () => {
   const wrapped = base64(fixture.password.wrappedKey)
   assert.equal(wrapped.length, 60)
-  const open = (account: Buffer) => {
-    const decipher = createDecipheriv("aes-256-gcm", base64(fixture.password.unlockKey), wrapped.subarray(0, 12))
-      .setAAD(frame([Buffer.from("colota/wrapped-key/v1"), account]))
-      .setAuthTag(wrapped.subarray(-16))
-    return Buffer.concat([decipher.update(wrapped.subarray(12, -16)), decipher.final()]).toString("base64")
-  }
-  assert.equal(open(base64(fixture.cards[0].header.account)), fixture.keys.recovery.seed)
-  assert.throws(() => open(Buffer.alloc(16)))
+  const unwrap = (account: Buffer) =>
+    open(
+      base64(fixture.password.unlockKey),
+      wrapped.subarray(0, 12),
+      wrapped.subarray(12),
+      frame([Buffer.from("colota/wrapped-key/v2"), account])
+    )
+  assert.deepEqual(unwrap(base64(fixture.account)), seed)
+  assert.throws(() => unwrap(Buffer.alloc(16)))
 })
 
-test("the server takes every object of the test vectors", async (t) => {
-  const [first, second] = fixture.cards
-  const phone = {
-    card: first.header,
-    cardBytes: base64(first.bytes),
-    signKey: privateKey(fixture.keys.phones[0].sign.seed),
-    rootKey: privateKey(fixture.keys.root.seed)
-  }
-  const server = await start(t, undefined, phone)
-  const as = (token: string) => ({ authorization: `Bearer ${token}` })
-  const { day } = fixture
+test("the QR code's key opens the phone's answer for its own request only", () => {
+  const { id, key, code, sealed } = fixture.unlock
+  const answer = base64(sealed)
+  assert.equal(answer.length, 60)
+  assert.equal(new URL(code).searchParams.get("key"), base64(key).toString("base64url"))
+  const unseal = (request: string) =>
+    open(
+      base64(key),
+      answer.subarray(0, 12),
+      answer.subarray(12),
+      frame([Buffer.from("colota/phone-unlock/v2"), Buffer.from(request)])
+    )
+  assert.deepEqual(unseal(id), seed)
+  assert.throws(() => unseal("0f5c3d2e-8a71-4b6c-9e10-2d4f6a8b0c1e"))
+})
 
-  const copies = await server.send({
-    keyCopies: fixture.keyCopies.map((copy: { bytes: string }) => base64(copy.bytes))
-  })
-  assert.deepEqual(
-    copies.keyCopies.map((copy) => copy.result),
-    ["stored", "stored", "stored", "stored"]
-  )
+test("the server takes the account and every block of the test vectors", async (t) => {
+  const { account, device, seed, day } = fixture
+  const server = await start(t, undefined, { account, device, keyCheck: seed.keyCheck })
+
   for (const block of fixture.blocks) {
-    const { blocks } = await server.send({ blocks: [base64(block.bytes)] })
-    assert.deepEqual(blocks, [{ hash: block.hash, result: "stored" }])
+    assert.deepEqual((await server.send([base64(block.bytes)])).blocks, [{ hash: block.hash, result: "stored" }])
   }
-  const read = await server.app.inject({ url: `/v1/days?from=${day}&to=${day}&blocks=true`, headers: as(server.token) })
-  const [stored] = read.json().days
+  const read = await server.app.inject({
+    url: `/v1/days?from=${day}&to=${day}&blocks=true`,
+    headers: { authorization: `Bearer ${server.token}` }
+  })
   // The day block replaced the sync block; the summary sits beside it.
   assert.deepEqual(
-    stored.inventory.map((entry: { block: string }) => entry.block).toSorted(),
+    read
+      .json()
+      .days[0].inventory.map((entry: { block: string }) => entry.block)
+      .toSorted(),
     fixture.blocks
       .slice(1)
       .map((block: { bytes: string }) => block.bytes)
       .toSorted()
   )
-  const kemCopies = fixture.keyCopies.filter(
-    (copy: { header: { reader: string } }) => copy.header.reader === fixture.keys.phones[0].kem.reader
-  )
-  assert.deepEqual(stored.keyCopies.toSorted(), kemCopies.map((copy: { bytes: string }) => copy.bytes).toSorted())
-
-  // The requests carry a fixed device row ID and expiry, so the new phone gets that ID and the clock that time.
-  const token = await server.pairPhone("New phone")
-  const { device, until } = fixture.readRequest.header
-  await server.superuser.query("update devices set id = $1 where name = 'New phone'", [device])
-  t.mock.timers.enable({ apis: ["Date"], now: fixture.now * 1000 })
-  const post = (url: string, payload: object) => server.app.inject({ method: "POST", url, headers: as(token), payload })
-  assert.equal((await post("/v1/account/read", { request: fixture.readRequest.bytes })).statusCode, 204)
-  const granted = await server.superuser.query(
-    "select extract(epoch from read_until)::int as until from devices where id = $1",
-    [device]
-  )
-  assert.equal(granted.rows[0].until, until)
-  const adoptions = fixture.adoptions.map((adoption: { bytes: string }) => adoption.bytes)
-  const switched = await post("/v1/account/switch", { card: second.bytes, adoptions })
-  assert.equal(switched.statusCode, 201, switched.body)
-  const deleted = await post("/v1/deletions", { request: fixture.deleteRequest.bytes })
-  assert.equal(deleted.statusCode, 200, deleted.body)
-  assert.equal((await server.superuser.query("select 1 from blocks")).rowCount, 0)
 })

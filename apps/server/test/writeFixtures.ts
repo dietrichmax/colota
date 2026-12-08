@@ -1,0 +1,203 @@
+/**
+ * Copyright (C) 2026 Max Dietrich
+ * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
+ */
+
+/**
+ * Writes fixtures/server/v2.json from fixed inputs, so running it again changes nothing. Run with `npm run fixtures`.
+ * The encoder here is independent of the browser's decoder, which test/fixtures.test.ts holds to the file.
+ */
+
+import { createCipheriv, createHash, hkdfSync } from "node:crypto"
+import { readFileSync, writeFileSync } from "node:fs"
+import { deflateRawSync } from "node:zlib"
+import { format, resolveConfig } from "prettier"
+import { frame } from "../src/keys.ts"
+import { codeText } from "../web/src/history/phoneUnlock.ts"
+import { derivePasswordKeys } from "../web/src/password/derive.ts"
+
+const OUT = new URL("../../../fixtures/server/v2.json", import.meta.url)
+const WORD_LIST = new URL(
+  "../../mobile/android/app/src/main/resources/com/Colota/sync/colota/bip39-english.txt",
+  import.meta.url
+)
+
+const sha256 = (bytes: Buffer | string) => createHash("sha256").update(bytes).digest()
+const fixed = (label: string, length: number) => sha256(`colota/fixtures/${label}`).subarray(0, length)
+const base64 = (bytes: Buffer) => bytes.toString("base64")
+const derived = (seed: Buffer, info: string) => Buffer.from(hkdfSync("sha256", seed, Buffer.alloc(0), info, 32))
+
+function encrypt(key: Buffer, iv: Buffer, plaintext: Buffer, additionalData: Buffer) {
+  const cipher = createCipheriv("aes-256-gcm", key, iv).setAAD(additionalData)
+  return Buffer.concat([cipher.update(plaintext), cipher.final(), cipher.getAuthTag()])
+}
+
+function wordsOf(seed: Buffer) {
+  const list = readFileSync(WORD_LIST, "utf8").trim().split("\n")
+  const bits = [...seed, sha256(seed)[0]].map((byte) => byte.toString(2).padStart(8, "0")).join("")
+  return Array.from({ length: 24 }, (_, i) => list[parseInt(bits.slice(i * 11, i * 11 + 11), 2)]).join(" ")
+}
+
+const COLUMNS = [
+  "time",
+  "lat",
+  "lon",
+  "accuracy",
+  "altitude",
+  "speed",
+  "bearing",
+  "battery",
+  "batteryStatus",
+  "zone",
+  "note",
+  "upload"
+] as const
+const SUMMARY_COLUMNS = [...COLUMNS, "count", "path"] as const
+type Point = Partial<Record<(typeof SUMMARY_COLUMNS)[number], number>>
+
+const UNKNOWN = -(2 ** 31)
+const ZONES = ["Europe/Berlin"]
+const NOTES = ["Bäckerei"]
+const rows = [
+  [28800, 525200000, 134050000, 12, 34, 0, UNKNOWN, 87, 1, 0, 0, 1],
+  [28860, 525201234, 134052345, 8, 35, 140, 2715, 87, 1, 0, 1, 2],
+  [84600, 525210000, 134060000, 25, UNKNOWN, UNKNOWN, UNKNOWN, 54, 2, 0, 0, 3]
+]
+const pointsOf = (values: number[][], columns: readonly string[] = COLUMNS): Point[] =>
+  values.map((row) => Object.fromEntries(columns.map((column, i) => [column, row[i]])))
+
+/** FORMATS.md's point encoding: varints, the zone and note lists, then each column as zigzag differences. */
+function encode(points: Point[], summary: boolean) {
+  const bytes: number[] = []
+  const varint = (value: number) => {
+    for (; value >= 128; value = Math.floor(value / 128)) bytes.push((value % 128) + 128)
+    bytes.push(value)
+  }
+  const names = (list: string[]) => {
+    varint(list.length)
+    for (const name of list) {
+      const utf8 = Buffer.from(name)
+      varint(utf8.length)
+      bytes.push(...utf8)
+    }
+  }
+  varint(points.length)
+  names(ZONES)
+  names(NOTES)
+  for (const column of summary ? SUMMARY_COLUMNS : COLUMNS) {
+    let previous = 0
+    for (const point of points) {
+      const step = (point[column]! - previous) | 0
+      varint(((step << 1) ^ (step >> 31)) >>> 0)
+      previous = point[column]!
+    }
+  }
+  return Buffer.from(bytes)
+}
+
+function padded(encoded: Buffer) {
+  const compressed = deflateRawSync(encoded)
+  let size = 128
+  while (size < compressed.length + 4) size *= 2
+  const plaintext = Buffer.alloc(size)
+  plaintext.writeUInt32BE(compressed.length)
+  compressed.copy(plaintext, 4)
+  return plaintext
+}
+
+const seed = fixed("seed", 32)
+const blockKey = derived(seed, "colota/block/v2")
+const account = base64(fixed("account", 16))
+const device = base64(fixed("device", 16))
+const day = 20787
+const sealed = (seconds: number) => day * 86_400 + seconds
+
+type BlockFields = { series: string; first: number; last: number; kind: string; replaces: string[]; sealed: number }
+
+function block(name: string, fields: BlockFields, points: Point[]) {
+  const { series, first, last, kind, replaces } = fields
+  const header = { v: 2, account, device, series, day, first, last, kind, replaces, sealed: fields.sealed }
+  const headerBytes = Buffer.from(JSON.stringify(header))
+  const encoded = encode(points, fields.kind === "summary")
+  const plaintext = padded(encoded)
+  const iv = fixed(`${name}/iv`, 12)
+  const additionalData = frame([Buffer.from("colota/block/v2"), headerBytes])
+  const bytes = frame([headerBytes, iv, encrypt(blockKey, iv, plaintext, additionalData)])
+  return {
+    header,
+    bytes: base64(bytes),
+    hash: base64(sha256(bytes)),
+    points,
+    zones: ZONES,
+    notes: NOTES,
+    encoded: base64(encoded),
+    plaintext: base64(plaintext)
+  }
+}
+
+const series = base64(fixed("series", 16))
+const sync = block(
+  "sync",
+  { series, first: 1, last: 2, kind: "sync", replaces: [], sealed: sealed(29_100) },
+  pointsOf(rows.slice(0, 2))
+)
+const dayBlock = block(
+  "day",
+  { series, first: 1, last: 3, kind: "day", replaces: [sync.hash], sealed: sealed(87_000) },
+  pointsOf(rows)
+)
+const summary = block(
+  "summary",
+  {
+    series: base64(fixed("summary series", 16)),
+    first: 1,
+    last: 2 ** 31 - 1,
+    kind: "summary",
+    replaces: [],
+    sealed: sealed(87_000)
+  },
+  pointsOf(
+    rows.map((row, i) => [...row, 1, [0, 2098, 11038][i]]),
+    SUMMARY_COLUMNS
+  )
+)
+
+const email = "Anna@Example.com"
+// A decomposed ä, so a reader that skips NFC gets another key.
+const password = "correct horse battery stäple"
+const { loginKey, unlockKey } = derivePasswordKeys(email, password)
+const wrapIv = fixed("wrapped-key/iv", 12)
+const wrappedKey = Buffer.concat([
+  wrapIv,
+  encrypt(
+    Buffer.from(unlockKey, "base64"),
+    wrapIv,
+    seed,
+    frame([Buffer.from("colota/wrapped-key/v2"), Buffer.from(account, "base64")])
+  )
+])
+
+const id = "3b9f6c1e-7a24-4d58-9c0b-5e1f2a6d8c47"
+const unlockKeyBytes = fixed("unlock/key", 32)
+const unlockIv = fixed("unlock/iv", 12)
+const answer = Buffer.concat([
+  unlockIv,
+  encrypt(unlockKeyBytes, unlockIv, seed, frame([Buffer.from("colota/phone-unlock/v2"), Buffer.from(id)]))
+])
+
+const fixture = {
+  day,
+  account,
+  device,
+  seed: {
+    words: wordsOf(seed),
+    seed: base64(seed),
+    block: base64(blockKey),
+    keyCheck: base64(derived(seed, "colota/key-check/v2"))
+  },
+  blocks: [sync, dayBlock, summary],
+  password: { email, password, loginKey, unlockKey, wrappedKey: base64(wrappedKey) },
+  unlock: { id, key: base64(unlockKeyBytes), code: codeText(id, unlockKeyBytes), sealed: base64(answer) }
+}
+
+writeFileSync(OUT, await format(JSON.stringify(fixture), { ...(await resolveConfig(OUT)), parser: "json" }))

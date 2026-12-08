@@ -5,17 +5,16 @@
 
 import { type Account, fetchWrappedKey, readAccount, type WrappedKeyResult } from "../api.ts"
 import type { PasswordKeys } from "../password/derive.ts"
-import { fromBase64, jsonOf, partsOf } from "./bytes.ts"
-import { openWrappedKey } from "./keys.ts"
+import { fromBase64 } from "./bytes.ts"
+import { openSeed } from "./keys.ts"
 
 export type UnlockResult =
   { kind: "ok"; recoveryKey: Uint8Array } | Exclude<WrappedKeyResult, { kind: "ok" }> | { kind: "stale" }
 
-/** The recovery public key of the account's current card, which an opened seed must match. */
-export const cardRecovery = (account: Account) =>
-  fromBase64(jsonOf<{ recovery: string }>(partsOf(fromBase64(account.cards.at(-1)!))[0]).recovery)
+/** The account's `keyCheck`, which an opened seed must match. */
+export const keyCheckOf = (account: Account) => fromBase64(account.keyCheck)
 
-/** The account's recovery key, opened with the password. It stays in this tab's memory only. */
+/** The account's seed, opened with the password. It stays in this tab's memory only. */
 export async function unlock(
   email: string,
   password: string,
@@ -27,11 +26,12 @@ export async function unlock(
     if (wrapped.kind !== "ok") return wrapped
     const account = await readAccount()
     if (!account) return { kind: "none" }
-    const recoveryKey = await openWrappedKey(
+    const recoveryKey = await openSeed(
       fromBase64(keys.unlockKey),
       fromBase64(wrapped.wrappedKey),
+      "colota/wrapped-key/v2",
       fromBase64(wrapped.account),
-      cardRecovery(account)
+      keyCheckOf(account)
     )
     return recoveryKey ? { kind: "ok", recoveryKey } : { kind: "stale" }
   } catch {

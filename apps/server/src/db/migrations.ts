@@ -130,9 +130,8 @@ export const migrations = [
     name text not null,
     created_at timestamptz not null default now(),
     last_used_at timestamptz,
+    -- The phone ID its blocks carry, set when it registers the account or takes over.
     identity bytea unique check (length(identity) = 16),
-    -- Until then a new phone that showed a root-signed request may read the history, to prepare a switch.
-    read_until timestamptz,
     foreign key (household_id, user_id) references users (household_id, id) on delete cascade
   );
   create index on devices (household_id, user_id);
@@ -147,10 +146,12 @@ export const migrations = [
     user_id uuid primary key,
     household_id uuid not null,
     account_id bytea not null unique check (length(account_id) = 16),
-    -- The current card, and so the recording phone. Every change of this account's keys, blocks or deletions locks this row.
-    generation int not null check (generation >= 1),
-    -- The recovery seed under a key from the password (FORMATS.md). A password or email change locks this row before
-    -- users and clears it in the same transaction.
+    -- Tells a right seed from a wrong one (FORMATS.md) without opening anything.
+    key_check bytea not null check (length(key_check) = 32),
+    -- The recording phone's ID. Every change of this account's keys, blocks or deletions locks this row.
+    device_identity bytea not null check (length(device_identity) = 16),
+    -- The seed under a key from the password (FORMATS.md). A password or email change locks this row before users and
+    -- clears it in the same transaction.
     wrapped_key bytea check (length(wrapped_key) = 60),
     foreign key (household_id, user_id) references users (household_id, id) on delete cascade
   );
@@ -159,74 +160,25 @@ export const migrations = [
   create policy household on account_keys
     using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
 
-  -- Only ever added to: blocks stay readable after a device is removed or paired again.
-  create table cards (
-    user_id uuid not null,
-    household_id uuid not null,
-    generation int not null check (generation >= 1),
-    device_identity bytea not null,
-    card bytea not null,
-    created_at timestamptz not null default now(),
-    primary key (user_id, generation),
-    foreign key (household_id, user_id) references users (household_id, id) on delete cascade
-  );
-  alter table cards enable row level security;
-  alter table cards force row level security;
-  create policy household on cards
-    using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
-
-  -- A day key sealed for one reader. Never overwritten.
-  create table key_copies (
-    user_id uuid not null,
-    household_id uuid not null,
-    key_id bytea not null,
-    reader bytea not null,
-    day int not null,
-    generation int not null,
-    copy bytea not null,
-    primary key (user_id, key_id, reader),
-    foreign key (household_id, user_id) references users (household_id, id) on delete cascade
-  );
-  alter table key_copies enable row level security;
-  alter table key_copies force row level security;
-  create policy household on key_copies
-    using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
-
   create table blocks (
     user_id uuid not null,
     household_id uuid not null,
     day int not null,
     device_identity bytea not null,
-    generation int not null,
     series bytea not null,
     first int not null,
     last int not null check (first between 1 and last),
     -- A summary holds the day's points thinned (FORMATS.md), so a year reads a few hundred points a day.
     summary boolean not null default false,
-    key_id bytea not null,
     hash bytea not null,
     block bytea not null,
-    primary key (user_id, day, device_identity, generation, series, first),
+    primary key (user_id, day, device_identity, series, first),
     unique (user_id, hash),
     foreign key (household_id, user_id) references users (household_id, id) on delete cascade
   );
   alter table blocks enable row level security;
   alter table blocks force row level security;
   create policy household on blocks
-    using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
-
-  -- The blocks of one day that the recording phone vouched for at its switch, by generation, signed by it.
-  create table adoptions (
-    user_id uuid not null,
-    household_id uuid not null,
-    day int not null,
-    adoption bytea not null,
-    primary key (user_id, day),
-    foreign key (household_id, user_id) references users (household_id, id) on delete cascade
-  );
-  alter table adoptions enable row level security;
-  alter table adoptions force row level security;
-  create policy household on adoptions
     using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
 
   -- Blocks of a deleted day that were sealed before the delete are answered "deleted".
@@ -277,15 +229,14 @@ export const migrations = [
   create policy household on trash
     using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
 
-  -- A browser session asks a phone of its user to unlock it: its one-time X-Wing public key and, once a phone
-  -- answered, the recovery seed sealed for that key, which the server can't open. One per session.
+  -- A browser session asks a phone of its user to unlock it and, once a phone answered, holds the seed sealed under
+  -- the one-time key of the QR code, which the server never sees. One per session.
   create table unlock_requests (
     id uuid primary key,
     household_id uuid not null,
     user_id uuid not null,
     session_id uuid not null unique references sessions (id) on delete cascade,
-    public_key bytea not null check (length(public_key) = 1216),
-    sealed bytea check (length(sealed) = 1176),
+    sealed bytea check (length(sealed) = 60),
     expires_at timestamptz not null,
     foreign key (household_id, user_id) references users (household_id, id) on delete cascade
   );

@@ -13,7 +13,7 @@ import { countSessionRead } from "../limits.ts"
 const sessionOf = (request: FastifyRequest) => readCookie(request, SESSION_COOKIE)!
 
 /**
- * A browser that keeps its history unlocked stores the recovery key here, sealed by a key that never leaves the
+ * A browser that keeps its history unlocked stores the seed here, sealed by a key that never leaves the
  * browser, so the server can end it but never open it.
  */
 export function keptKeyRoutes(app: FastifyInstance, pool: Pool) {

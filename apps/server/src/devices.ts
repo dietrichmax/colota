@@ -96,7 +96,7 @@ export function findDevice(pool: Pool, token: string): Promise<Device | undefine
   })
 }
 
-/** `recording` marks the phone on the current card: removing it stops recording until a phone switch. */
+/** `recording` marks the recording phone: removing it stops recording until a phone switch. */
 export async function listDevices(
   pool: Pool,
   user: User
@@ -104,10 +104,7 @@ export async function listDevices(
   const { rows } = await inHousehold(pool, user.householdId, (client) =>
     client.query(
       `select d.id, d.name, d.created_at as "createdAt", d.last_used_at as "lastUsedAt",
-         exists (
-           select 1 from account_keys a join cards c on c.user_id = a.user_id and c.generation = a.generation
-           where a.user_id = d.user_id and c.device_identity = d.identity
-         ) as recording
+         exists (select 1 from account_keys a where a.user_id = d.user_id and a.device_identity = d.identity) as recording
        from devices d where d.user_id = $1 order by d.created_at`,
       [user.id]
     )
@@ -117,7 +114,7 @@ export async function listDevices(
 
 /**
  * Its token stops working at once, and a running upload finishes first, because it holds the device row. The device's
- * card and blocks stay: they belong to the account's history.
+ * blocks stay: they belong to the account's history.
  */
 export async function removeDevice(pool: Pool, householdId: string, userId: string, id: string): Promise<boolean> {
   const { rowCount } = await inHousehold(pool, householdId, (client) =>

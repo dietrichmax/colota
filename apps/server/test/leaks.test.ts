@@ -4,18 +4,7 @@ import { test } from "node:test"
 import type { Pool } from "pg"
 import { inHousehold } from "../src/db/database.ts"
 import { loginKey } from "./loginKey.ts"
-import {
-  anna,
-  deleteRequest,
-  hashOf,
-  makeAdoption,
-  makeBlock,
-  makeCopy,
-  nextPhone,
-  readRequest,
-  start,
-  TODAY
-} from "./phone.ts"
+import { anna, hashOf, makeBlock, nextPhone, start, TODAY } from "./phone.ts"
 
 type Server = Awaited<ReturnType<typeof start>>
 
@@ -57,12 +46,10 @@ test("the server stores no password, token or code in any column and shows no ro
   const asAnna = (url: string, payload?: object) =>
     server.app.inject({ method: "POST", url, payload, cookies: { "__Host-session": server.session } })
   const days = [TODAY - 2, TODAY - 1, TODAY]
-  const keys = days.map(() => randomBytes(16).toString("base64"))
 
-  await server.send({ keyCopies: days.flatMap((day, i) => server.copies(keys[i], day)) })
-  const blocks = days.map((day, i) => makeBlock(phone, { day, key: keys[i] }))
+  const blocks = days.map((day) => makeBlock(phone, { day }))
   assert.deepEqual(await server.results(blocks), ["stored", "stored", "stored"])
-  const deleted = await post(server, "/v1/deletions", { request: deleteRequest(phone, days[0], days[0]) })
+  const deleted = await post(server, "/v1/deletions", { from: days[0], to: days[0] })
   assert.equal(deleted.statusCode, 200)
 
   const wrapped = await server.app.inject({
@@ -90,22 +77,11 @@ test("the server stores no password, token or code in any column and shows no ro
 
   const next = nextPhone(phone)
   const nextToken = await server.pairPhone("New phone")
-  const { id } = (await server.app.inject({ url: "/v1/device", headers: as(nextToken) })).json()
-  assert.equal((await post(server, "/v1/account/read", { request: readRequest(phone, id) }, nextToken)).statusCode, 204)
-  const adoptions = [1, 2].map((i) => makeAdoption(next, days[i], [base64(hashOf(blocks[i]))]))
-  const switched = await post(
-    server,
-    "/v1/account/switch",
-    { card: base64(next.cardBytes), adoptions: adoptions.map(base64) },
-    nextToken
-  )
+  const switched = await post(server, "/v1/account/switch", { password: anna.password, device: next.device }, nextToken)
   assert.equal(switched.statusCode, 201)
-  const ownCopies = [1, 2].map((i) => makeCopy(next, next.card.kem, { key: keys[i], day: days[i] }))
-  const own = await server.send({ keyCopies: ownCopies }, nextToken)
-  assert.deepEqual(
-    own.keyCopies.map((copy) => copy.result),
-    ["stored", "stored"]
-  )
+  const fetched = await post(server, "/v1/account/wrapped-key", { password: anna.password }, nextToken)
+  assert.equal(fetched.statusCode, 200)
+  assert.deepEqual(await server.results([makeBlock(next, { day: TODAY, first: 2 })], nextToken), ["stored"])
 
   const ben = { name: "Ben", email: "ben@example.com", password: loginKey("staple battery horse correct") }
   // A User-Agent like no browser's, so a stored copy of it can't be mistaken for the label.
@@ -132,11 +108,11 @@ test("the server stores no password, token or code in any column and shows no ro
   const invite = (await asAnna("/api/invites")).json()
   const pairing = (await asAnna("/api/pairings", { password: anna.password })).json()
   const openReset = (await asAnna(`/api/users/${bensId}/password-reset`, { password: anna.password })).json()
-  const unlock = (await asAnna("/api/unlock-request", { publicKey: base64(randomBytes(1216)) })).json()
+  const unlock = (await asAnna("/api/unlock-request", {})).json()
   const answered = await post(
     server,
     `/v1/unlock-requests/${unlock.id}`,
-    { sealed: base64(randomBytes(1176)) },
+    { sealed: base64(randomBytes(60)) },
     nextToken
   )
   assert.equal(answered.statusCode, 204)
@@ -144,7 +120,7 @@ test("the server stores no password, token or code in any column and shows no ro
   const { stored, unset } = await everythingStored(server.superuser)
   assert.deepEqual(unset, [], "every column holds a value, so the search covers all of them")
   // What is meant to be there is found, as text and as bytes, so the search can find a leak.
-  assert.ok(stored.get("cards")!.includes(Buffer.from(phone.card.account)))
+  assert.ok(stored.get("account_keys")!.includes(Buffer.from(phone.account, "base64")))
   assert.ok(stored.get("sessions")!.includes(hashOf(Buffer.from(server.session))))
 
   // Tokens are 32 random bytes as base64url, so a missing hash would store them as text, as bytes or as their hex.

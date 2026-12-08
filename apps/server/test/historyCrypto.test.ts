@@ -2,43 +2,28 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { deflateRawSync } from "node:zlib"
-import { type Bytes, frame, fromBase64 } from "../web/src/history/bytes.ts"
+import { type Bytes, frame, fromBase64, text, unframe } from "../web/src/history/bytes.ts"
 import { openSealedKey, sealKey } from "../web/src/history/keptKey.ts"
-import { type DayKeys, openKeyCopy, openWrappedKey } from "../web/src/history/keys.ts"
-import { keyCopiesOf, pointsOf } from "../web/src/history/day.ts"
+import { blockKeyOf, openSeed } from "../web/src/history/keys.ts"
+import { pointsOf } from "../web/src/history/day.ts"
 import { decodePoints, localDate, openBlock, type Point } from "../web/src/history/points.ts"
 
-const fixture = JSON.parse(readFileSync(new URL("../../../fixtures/server/v1.json", import.meta.url), "utf8"))
-const [card] = fixture.cards
-const account = fromBase64(card.header.account)
-const DAY = fixture.blocks[0].header.day
+const fixture = JSON.parse(readFileSync(new URL("../../../fixtures/server/v2.json", import.meta.url), "utf8"))
+const account = fromBase64(fixture.account)
+const keyCheck = fromBase64(fixture.seed.keyCheck)
+const DAY = fixture.day
 const dateOf = (day: number) => new Date(day * 86_400_000).toISOString().slice(0, 10)
+const seed = () => fromBase64(fixture.seed.seed)
+const openWrapped = (unlockKey: string, forAccount = account, check = keyCheck) =>
+  openSeed(fromBase64(unlockKey), fromBase64(fixture.password.wrappedKey), "colota/wrapped-key/v2", forAccount, check)
 
-const recoveryKey = () =>
-  openWrappedKey(
-    fromBase64(fixture.password.unlockKey),
-    fromBase64(fixture.password.wrappedKey),
-    account,
-    fromBase64(card.header.recovery)
-  )
+test("the browser opens the seed with the password and reads the blocks of fixtures/server with it", async () => {
+  const opened = (await openWrapped(fixture.password.unlockKey))!
+  assert.deepEqual(opened, seed())
+  const blockKey = await blockKeyOf(opened)
 
-async function dayKeys(): Promise<DayKeys> {
-  const secretKey = (await recoveryKey())!
-  const copies = fixture.keyCopies.filter(
-    (copy: { header: { reader: string } }) => copy.header.reader === fixture.keys.recovery.reader
-  )
-  const opened = await Promise.all(
-    copies.map((copy: { bytes: string }) => openKeyCopy(secretKey, fromBase64(copy.bytes)))
-  )
-  return new Map(opened.map(({ id, key }) => [id, key]))
-}
-
-test("the browser opens the recovery key with the password and reads the blocks of fixtures/server with it", async () => {
-  const keys = await dayKeys()
-
-  assert.deepEqual([...keys.keys()].sort(), fixture.keys.days.map((day: { id: string }) => day.id).sort())
   for (const block of fixture.blocks) {
-    const points = (await openBlock(keys, fromBase64(block.bytes)))!
+    const points = await openBlock(blockKey, fromBase64(block.bytes))
     // A summary's path is in centimetres, and the first point's step is the reader's to measure.
     const columns = block.points.map(({ path, ...point }: { path?: number }, i: number) => ({
       ...point,
@@ -59,36 +44,28 @@ test("the browser opens the recovery key with the password and reads the blocks 
   }
 })
 
-test("a wrong password, a wrapped key of another account or a seed that isn't the card's opens nothing", async () => {
-  const wrapped = fromBase64(fixture.password.wrappedKey)
-  const recovery = fromBase64(card.header.recovery)
-
-  assert.equal(await openWrappedKey(fromBase64(fixture.password.loginKey), wrapped, account, recovery), null)
-  assert.equal(
-    await openWrappedKey(fromBase64(fixture.password.unlockKey), wrapped, new Uint8Array(16), recovery),
-    null
-  )
-  const kem = fromBase64(card.header.kem)
-  assert.equal(await openWrappedKey(fromBase64(fixture.password.unlockKey), wrapped, account, kem), null)
+test("a wrong password, a wrapped seed of another account or a seed that isn't the account's opens nothing", async () => {
+  assert.equal(await openWrapped(fixture.password.loginKey), null)
+  assert.equal(await openWrapped(fixture.password.unlockKey, new Uint8Array(16)), null)
+  // After a reset with new recovery words, the old wrapped seed must not open the new account's history.
+  assert.equal(await openWrapped(fixture.password.unlockKey, account, new Uint8Array(32)), null)
 })
 
 test("a day shows every point it can open and counts the blocks it can't, so missing points don't look like an empty day", async () => {
-  const secretKey = (await recoveryKey())!
   const junk = fromBase64(fixture.blocks[0].bytes)
-  // The last byte of the AES-GCM tag, right before the 64-byte signature and its length.
-  junk[junk.length - 69] ^= 1
+  // The last byte of the AES-GCM tag.
+  junk[junk.length - 1] ^= 1
   const blocks = [
     ...fixture.blocks.map((block: { bytes: string }) => block.bytes),
     Buffer.from(junk).toString("base64")
   ]
-  const keyCopies = fixture.keyCopies.map((copy: { bytes: string }) => copy.bytes)
   const read = async (from: number, to: number) => {
     assert.deepEqual([from, to], [DAY - 1, DAY + 1])
-    return [{ day: DAY, inventory: blocks.map((block: string) => ({ block })), keyCopies }]
+    return [{ day: DAY, inventory: blocks.map((block: string) => ({ block })) }]
   }
-  const keys = await dayKeys()
+  const blockKey = await blockKeyOf(seed())
   const opened = await Promise.all(
-    fixture.blocks.map((block: { bytes: string }) => openBlock(keys, fromBase64(block.bytes)))
+    fixture.blocks.map((block: { bytes: string }) => openBlock(blockKey, fromBase64(block.bytes)))
   )
   const expected = opened
     .flat()
@@ -96,7 +73,7 @@ test("a day shows every point it can open and counts the blocks it can't, so mis
     .map((point: Point) => point.at)
     .sort((a: number, b: number) => a - b)
 
-  const day = await pointsOf(secretKey, { from: "2026-11-30", to: "2026-11-30" }, read)
+  const day = await pointsOf(seed(), { from: "2026-11-30", to: "2026-11-30" }, read)
 
   assert.ok(expected.length > 0)
   assert.deepEqual(
@@ -107,23 +84,21 @@ test("a day shows every point it can open and counts the blocks it can't, so mis
 })
 
 test("a range reads from the UTC day before its first date to the one after its last and keeps only its own dates", async () => {
-  const secretKey = (await recoveryKey())!
   const blocks = fixture.blocks.map((block: { bytes: string }) => ({ block: block.bytes }))
-  const keyCopies = fixture.keyCopies.map((copy: { bytes: string }) => copy.bytes)
   const asked: number[][] = []
   // Answers with the fixture's day whatever is asked, so only the date filter decides what comes back.
   const read = async (from: number, to: number) => {
     asked.push([from, to])
-    return [{ day: DAY, inventory: blocks, keyCopies }]
+    return [{ day: DAY, inventory: blocks }]
   }
-  const keys = await dayKeys()
+  const blockKey = await blockKeyOf(seed())
   const opened = await Promise.all(
-    fixture.blocks.map((block: { bytes: string }) => openBlock(keys, fromBase64(block.bytes)))
+    fixture.blocks.map((block: { bytes: string }) => openBlock(blockKey, fromBase64(block.bytes)))
   )
-  const all = opened.flat().filter(Boolean) as Point[]
+  const all = opened.flat()
 
-  const around = await pointsOf(secretKey, { from: dateOf(DAY - 1), to: dateOf(DAY + 1) }, read)
-  const later = await pointsOf(secretKey, { from: dateOf(DAY + 2), to: dateOf(DAY + 5) }, read)
+  const around = await pointsOf(seed(), { from: dateOf(DAY - 1), to: dateOf(DAY + 1) }, read)
+  const later = await pointsOf(seed(), { from: dateOf(DAY + 2), to: dateOf(DAY + 5) }, read)
 
   assert.deepEqual(asked, [
     [DAY - 2, DAY + 2],
@@ -135,37 +110,34 @@ test("a range reads from the UTC day before its first date to the one after its 
 })
 
 test("a range left before its blocks are opened stops there instead of opening them for nothing", async () => {
-  const secretKey = (await recoveryKey())!
   const left = new AbortController()
   const read = async () => {
     left.abort()
     return [
       {
         day: DAY,
-        inventory: [],
-        // Touched only by a pointsOf that went on to open the key copies.
-        get keyCopies(): string[] {
+        // Touched only by a pointsOf that went on to open the blocks.
+        get inventory(): { block?: string }[] {
           throw new Error("opened")
         }
       }
     ]
   }
 
-  await assert.rejects(pointsOf(secretKey, { from: dateOf(DAY), to: dateOf(DAY) }, read, left.signal), {
+  await assert.rejects(pointsOf(seed(), { from: dateOf(DAY), to: dateOf(DAY) }, read, left.signal), {
     name: "AbortError"
   })
 })
 
-test("a month key's copy that several days and pages repeat is opened once, since opening one is the slow part", () => {
-  const days = [
-    { day: 1, inventory: [], keyCopies: ["month", "other"] },
-    { day: 2, inventory: [], keyCopies: ["month"] }
-  ]
-  assert.deepEqual(keyCopiesOf(days), ["month", "other"])
-})
+test("a block of another account doesn't open, and the header can't be changed without the block failing", async () => {
+  const block = fromBase64(fixture.blocks[0].bytes)
+  await assert.rejects(openBlock(await blockKeyOf(new Uint8Array(32)), block))
 
-test("a block whose day key the browser doesn't have opens as nothing", async () => {
-  assert.equal(await openBlock(new Map(), fromBase64(fixture.blocks[0].bytes)), null)
+  // The server reads the header; moving a block to another day must not move its points there.
+  const [header, iv, sealed] = unframe(block)
+  const movedHeader = new TextDecoder().decode(header).replace(`"day":${DAY}`, `"day":${DAY - 1}`)
+  assert.notEqual(movedHeader, new TextDecoder().decode(header))
+  await assert.rejects(openBlock(await blockKeyOf(seed()), frame([text.encode(movedHeader), iv, sealed])))
 })
 
 test("broken points stop the decoder instead of hanging or filling the tab's memory", () => {
@@ -194,8 +166,8 @@ test("a point belongs to the local date in its own zone, so a late evening in Be
   assert.equal(localDate(point(at, "America/New_York")), "2026-06-30")
 })
 
-test("a kept recovery key is 60 bytes, as the server takes it, and only this browser's key opens it", async () => {
-  const opened = (await recoveryKey())!
+test("a kept seed is 60 bytes, as the server takes it, and only this browser's key opens it", async () => {
+  const opened = seed()
   const { key, sealed } = await sealKey(opened)
   assert.equal(sealed.length, 60)
   assert.equal(key.extractable, false)
@@ -235,32 +207,27 @@ function encodePoints(columns: number[][], edits?: number[][]): Uint8Array {
   return Uint8Array.from(bytes)
 }
 
-/** Encoded points as a block of `kind` sealed under the day key `id`, and the keys that open it. */
-async function sealedBlock(encoded: Uint8Array, kind: string, keys?: DayKeys): Promise<[Bytes, DayKeys]> {
+/** Encoded points as a block of `kind` sealed under a block key, and the key that opens it. */
+async function sealedBlock(encoded: Uint8Array, kind: string, key?: CryptoKey): Promise<[Bytes, CryptoKey]> {
   const compressed = deflateRawSync(encoded)
   const plaintext = new Uint8Array(128)
   new DataView(plaintext.buffer).setUint32(0, compressed.length)
   plaintext.set(compressed, 4)
-  keys ??= new Map([
-    ["id", await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"])]
-  ])
-  const header = new TextEncoder().encode(JSON.stringify({ day: DAY, key: "id", kind }))
+  key ??= await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"])
+  const header = text.encode(JSON.stringify({ day: DAY, kind }))
   const iv = crypto.getRandomValues(new Uint8Array(12))
-  const sealed = await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv, additionalData: header },
-    keys.get("id")!,
-    plaintext
-  )
-  return [frame([frame([header, iv, new Uint8Array(sealed)]), new Uint8Array(64)]), keys]
+  const additionalData = frame([text.encode("colota/block/v2"), header])
+  const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData }, key, plaintext)
+  return [frame([header, iv, new Uint8Array(sealed)]), key]
 }
 
 const COLUMNS = [[60, 120, 600], [1, 2, 3], [4, 5, 6], ...Array.from({ length: 9 }, () => [0, 0, 0])]
 
 test("a summary block's points say how many points each stands for and the path to it, the first one's left out", async () => {
   const encoded = encodePoints([...COLUMNS, [1, 5, 2], [0, 31_250, 120_005]])
-  const [summary, keys] = await sealedBlock(encoded, "summary")
+  const [summary, key] = await sealedBlock(encoded, "summary")
 
-  const points = (await openBlock(keys, summary))!
+  const points = await openBlock(key, summary)
   assert.deepEqual(
     points.map((point) => [point.at - DAY * 86_400, point.count, point.path]),
     [
@@ -270,7 +237,7 @@ test("a summary block's points say how many points each stands for and the path 
     ]
   )
   // Read as a day block, the summary's extra columns don't make trip edits.
-  await assert.rejects(openBlock(keys, (await sealedBlock(encoded, "day", keys))[0]))
+  await assert.rejects(openBlock(key, (await sealedBlock(encoded, "day", key))[0]))
 })
 
 test("a block's trip edits land on the point after their boundary, with the time of the point before it", async () => {
@@ -279,9 +246,9 @@ test("a block's trip edits land on the point after their boundary, with the time
     [0, 90, 1],
     [2, 480, 0]
   ]
-  const [block, keys] = await sealedBlock(encodePoints(COLUMNS, edits), "day")
+  const [block, key] = await sealedBlock(encodePoints(COLUMNS, edits), "day")
 
-  const points = (await openBlock(keys, block))!
+  const points = await openBlock(key, block)
   const start = DAY * 86_400
   assert.deepEqual(
     points.map((point) => point.edit),

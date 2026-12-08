@@ -4,27 +4,18 @@ import { test } from "node:test"
 import { RequestError } from "../web/src/api.ts"
 import { fromBase64 } from "../web/src/history/bytes.ts"
 import { exportHistory, exportName, type ExportProgress, STEP_DAYS } from "../web/src/history/exportHistory.ts"
-import { openWrappedKey } from "../web/src/history/keys.ts"
 import { dateOf } from "../web/src/history/range.ts"
 
-const fixture = JSON.parse(readFileSync(new URL("../../../fixtures/server/v1.json", import.meta.url), "utf8"))
-const [card] = fixture.cards
+const fixture = JSON.parse(readFileSync(new URL("../../../fixtures/server/v2.json", import.meta.url), "utf8"))
 const DAY = fixture.blocks[0].header.day
 // The fixture's last block holds every point of its day; the first is the one it replaced.
 const BLOCK = fixture.blocks.at(-1).bytes
-const COPIES = fixture.keyCopies.map((copy: { bytes: string }) => copy.bytes)
 
-const recoveryKey = async () =>
-  (await openWrappedKey(
-    fromBase64(fixture.password.unlockKey),
-    fromBase64(fixture.password.wrappedKey),
-    fromBase64(card.header.account),
-    fromBase64(card.header.recovery)
-  ))!
+const recoveryKey = async () => fromBase64(fixture.seed.seed)
 
 /** The server's answer: the fixture's day when the step holds it, nothing for the others. */
 const stored = (from: number, to: number) =>
-  from <= DAY && DAY <= to ? [{ day: DAY, inventory: [{ block: BLOCK }], keyCopies: COPIES }] : []
+  from <= DAY && DAY <= to ? [{ day: DAY, inventory: [{ block: BLOCK }] }] : []
 
 const NOW = new Date(2026, 11, 6, 14, 30)
 
