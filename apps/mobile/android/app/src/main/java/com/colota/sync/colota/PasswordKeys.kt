@@ -5,11 +5,10 @@
 
 package com.Colota.sync.colota
 
-import org.bouncycastle.crypto.digests.SHA256Digest
+import com.Colota.sync.colota.SeedKeys.hkdf
 import org.bouncycastle.crypto.generators.Argon2BytesGenerator
-import org.bouncycastle.crypto.generators.HKDFBytesGenerator
 import org.bouncycastle.crypto.params.Argon2Parameters
-import org.bouncycastle.crypto.params.HKDFParameters
+import java.security.GeneralSecurityException
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.text.Normalizer
@@ -20,13 +19,14 @@ import javax.crypto.spec.SecretKeySpec
 
 /**
  * The login and unlock keys of `apps/server/FORMATS.md`, from one Argon2id run over the password salted by the email.
- * The login key goes to the server in place of the password; the unlock key wraps the recovery seed and stays here.
+ * The login key goes to the server in place of the password; the unlock key wraps the account's seed and stays here.
  */
 class PasswordKeys private constructor(val login: ByteArray, private val unlock: ByteArray) {
 
     companion object {
         private const val KEY_BYTES = 32
         private const val IV_BYTES = 12
+        private const val WRAPPED_BYTES = 60
 
         /** Takes about a second and 64 MiB, so call it off the main thread. */
         fun derive(password: String, email: String): PasswordKeys {
@@ -49,22 +49,28 @@ class PasswordKeys private constructor(val login: ByteArray, private val unlock:
                 bytes.fill(0)
             }
         }
+    }
 
-        private fun hkdf(input: ByteArray, info: String): ByteArray {
-            val hkdf = HKDFBytesGenerator(SHA256Digest())
-            hkdf.init(HKDFParameters(input, null, info.toByteArray()))
-            return ByteArray(KEY_BYTES).also { hkdf.generateBytes(it, 0, it.size) }
+    /** The 60-byte wrapped seed: [seed] under the unlock key, bound to the account's 16 raw bytes. */
+    fun wrap(seed: ByteArray, account: ByteArray): ByteArray {
+        val iv = ByteArray(IV_BYTES).also(SecureRandom()::nextBytes)
+        return iv + cipher(Cipher.ENCRYPT_MODE, iv, account).doFinal(seed)
+    }
+
+    /** The seed [wrap] wrapped for [account], or null when another password or email wrapped it. */
+    fun unwrap(wrapped: ByteArray, account: ByteArray): ByteArray? {
+        if (wrapped.size != WRAPPED_BYTES) return null
+        return try {
+            cipher(Cipher.DECRYPT_MODE, wrapped.copyOf(IV_BYTES), account)
+                .doFinal(wrapped, IV_BYTES, wrapped.size - IV_BYTES)
+        } catch (e: GeneralSecurityException) {
+            null
         }
     }
 
-    /** The 60-byte wrapped key: [recoverySeed] under the unlock key, bound to the account's 16 raw bytes. */
-    fun wrap(recoverySeed: ByteArray, account: ByteArray): ByteArray {
-        val iv = ByteArray(IV_BYTES).also(SecureRandom()::nextBytes)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
-            init(Cipher.ENCRYPT_MODE, SecretKeySpec(unlock, "AES"), GCMParameterSpec(128, iv))
-            updateAAD(Signed.frame(listOf("colota/wrapped-key/v1".toByteArray(), account)))
-        }
-        return iv + cipher.doFinal(recoverySeed)
+    private fun cipher(mode: Int, iv: ByteArray, account: ByteArray) = Cipher.getInstance("AES/GCM/NoPadding").apply {
+        init(mode, SecretKeySpec(unlock, "AES"), GCMParameterSpec(128, iv))
+        updateAAD(Signed.frame(listOf("colota/wrapped-key/v2".toByteArray(), account)))
     }
 
     /** Overwrites both keys once they are sent and used. */

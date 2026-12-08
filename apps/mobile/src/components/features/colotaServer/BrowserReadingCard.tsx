@@ -13,22 +13,8 @@ import { useTranslation } from "../../../i18n/useTranslation"
 import { t as translate } from "../../../i18n/t"
 import ColotaServerService from "../../../services/ColotaServerService"
 import { showAlert } from "../../../services/modalService"
-import { formatWait } from "../../../utils/dashboardState"
 import { logger } from "../../../utils/logger"
-import { accountError } from "./accountErrors"
-
-/** What the password field says about a refusal; `E_REFUSED` carries the status and `E_RATE_LIMITED` the wait. */
-function passwordError(code: string | undefined, message: string | undefined): string | null {
-  if (code === "E_REFUSED" && message === "403") return translate("colotaServer.browser.err.wrong")
-  if (code === "E_REFUSED" && message === "409") return translate("colotaServer.browser.err.changed")
-  // Wrong passwords count like wrong logins of the account.
-  if (code === "E_RATE_LIMITED") {
-    const s = Number(message)
-    if (!Number.isFinite(s) || s <= 0) return translate("colotaServer.browser.err.limitedLater")
-    return translate("colotaServer.browser.err.limited", { duration: formatWait(s) })
-  }
-  return null
-}
+import { accountError, passwordError } from "./accountErrors"
 
 type Props = {
   /** Until the server says it holds no wrapped key, the card says it waits instead of asking. */
@@ -38,7 +24,7 @@ type Props = {
   onTurnedOn: () => void
 }
 
-/** Lets a browser read the history with the password, by storing the recovery key wrapped with it on the server. */
+/** Stores the seed wrapped with the password on the server, so a browser or a new phone opens the history with it. */
 export function BrowserReadingCard({ waiting = false, primary = false, onTurnedOn }: Props) {
   const { colors } = useTheme()
   const { t } = useTranslation()

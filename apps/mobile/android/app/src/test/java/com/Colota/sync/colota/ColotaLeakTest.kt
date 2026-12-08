@@ -16,7 +16,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.net.URLDecoder
-import java.security.MessageDigest
 import java.time.LocalDate
 import java.util.Base64
 import javax.crypto.KeyGenerator
@@ -24,8 +23,8 @@ import javax.crypto.SecretKey
 
 /**
  * Everything the app sends Colota Server from pairing to unpairing, a takeover by a new phone included, searched for
- * the points and every secret key as bytes, hex or base64. Block headers name each block's day and its first and last second
- * on purpose, so times are not searched.
+ * the points and every secret key as bytes, hex or base64. Block headers name each block's day and its first and last
+ * second on purpose, so times are not searched.
  */
 @RunWith(RobolectricTestRunner::class)
 class ColotaLeakTest {
@@ -108,33 +107,33 @@ class ColotaLeakTest {
     fun `nothing sent from pairing to unpairing carries a point or a secret key in readable form`() = runBlocking {
         val old = Phone("colota_leak_old")
         assertEquals(Answer.Ok(Unit), old.pairing.pair(server.url, "pairing-code", "Pixel"))
-        assertEquals(Answer.Ok(false), old.pairing.accountHasKeys())
+        assertEquals(Answer.Ok(null), old.pairing.accountKeys())
         val words = old.pairing.createAccount()
         // Noon UTC lies on the same date in the phone zone of any test run.
         old.record(-43_200)
         old.record(3_600, note)
-        // The next day the day's points go up again as one day block under the month's key.
+        // The next day the day's points go up again as one day block.
         old.send(at(86_400 + 3_600))
         val trashed = LocalDate.ofEpochDay(day - 1L)
         server.trash = listOf(TrashEntry(TRASH_ID, trashed, trashed, at(86_400 + 3_600), due = true))
         old.trash(at(86_400 + 3_660))
         assertEquals("The trashed date was deleted for good", emptyList<TrashEntry>(), server.trash)
-        assertEquals(Answer.Ok(false), old.browserReading.stored())
-        assertTrue(old.browserReading.turnOn(password) is Answer.Ok)
-        server.browserKey = ColotaObjects.readerPublic(ByteArray(32) { 3 })
-        val keyHash = Base64.getUrlEncoder().withoutPadding()
-            .encodeToString(MessageDigest.getInstance("SHA-256").digest(server.browserKey))
-        assertEquals(Answer.Ok(Unit), old.phoneUnlock.answer(UNLOCK_ID, keyHash))
-        val entropy = old.keys.words()!!
-        val oldKeys = old.keys.phone()!!
+        assertEquals(Answer.Ok(false), old.pairing.accountKeys())
+        assertEquals(Answer.Ok(Unit), old.browserReading.turnOn(password))
+        assertEquals(Answer.Ok("Firefox on Linux"), old.phoneUnlock.browser(UNLOCK_ID))
+        val browserKey = ByteArray(32) { 3 }
+        val code = Base64.getUrlEncoder().withoutPadding().encodeToString(browserKey)
+        assertEquals(Answer.Ok(Unit), old.phoneUnlock.answer(UNLOCK_ID, code))
+        val seed = old.keys.seed()!!
+        val oldPhone = old.sync.account()!!.device
 
         val new = Phone("colota_leak_new")
         assertEquals(Answer.Ok(Unit), new.pairing.pair(server.url, "pairing-code", "Pixel"))
-        assertEquals(Answer.Ok(true), new.pairing.accountHasKeys())
-        assertEquals(Answer.Ok(Unit), new.restore.restore(entropy))
-        assertEquals("The new phone asks for no password", Answer.Ok(true), new.browserReading.stored())
+        assertEquals(Answer.Ok(true), new.pairing.accountKeys())
+        assertEquals("The password alone takes over", Answer.Ok(Unit), new.restore.restore(null, password))
+        assertEquals("The new phone asks for no password", Answer.Ok(true), new.pairing.accountKeys())
         new.record(86_400 + 7_200)
-        val newKeys = new.keys.phone()!!
+        val newPhone = new.sync.account()!!.device
         assertTrue(new.unpairing.unpair())
 
         val requests = server.requests()
@@ -142,34 +141,22 @@ class ColotaLeakTest {
             "Every route of the flow was used, so a flow that stopped early can't pass",
             setOf(
                 "POST /v1/pair", "GET /v1/account", "POST /v1/account", "POST /v1/batches", "GET /v1/device",
-                "POST /v1/account/read", "GET /v1/days", "POST /v1/account/switch", "PUT /v1/account/wrapped-key",
-                "DELETE /v1/device", "GET /v1/trash", "POST /v1/deletions", "DELETE /v1/trash/$TRASH_ID",
-                "GET /v1/unlock-requests/$UNLOCK_ID", "POST /v1/unlock-requests/$UNLOCK_ID"
+                "GET /v1/days", "POST /v1/account/switch", "PUT /v1/account/wrapped-key",
+                "POST /v1/account/wrapped-key", "DELETE /v1/device", "GET /v1/trash", "POST /v1/deletions",
+                "DELETE /v1/trash/$TRASH_ID", "GET /v1/unlock-requests/$UNLOCK_ID",
+                "POST /v1/unlock-requests/$UNLOCK_ID"
             ),
             requests.map { "${it.method} ${it.target.substringBefore('?')}" }.toSet()
         )
-        val recoverySeed = RecoveryWords.recoverySeed(entropy)
-        val signers = listOf(oldKeys, newKeys).map { decode(it.signPublic()) }
-        val readers = mapOf("old phone" to oldKeys.kem, "recovery key" to recoverySeed, "new phone" to newKeys.kem)
-        val copies = sent(requests, "keyCopies")
-        val opened = copies.map { copy ->
-            readers.entries.firstNotNullOfOrNull { (reader, seed) ->
-                signers.firstNotNullOfOrNull { ColotaObjects.openKeyCopy(copy, it, seed) }?.let { reader to it }
-            } ?: throw AssertionError("A sent key copy doesn't open")
-        }
-        val oldDayKey = sent(requests, "blocks")
-            .map { BlockHeader.fromJson(Signed.unframe(Signed.unframe(it, 2)!![0], 3)!![0])!! }
-            .first { it.day == day && it.generation == 1 }.key
-        assertEquals(
-            "Each reader got the old phone's day key, the new phone through its takeover",
-            readers.keys, opened.filter { (_, it) -> it.first.key == oldDayKey }.map { it.first }.toSet()
-        )
-        val dayKeys = opened.associate { (_, it) -> it.first.key to it.second }
+        val blockKey = SeedKeys.block(seed)
         val blocks = sent(requests, "blocks")
-        val openedBlocks = blocks.map { block ->
-            signers.firstNotNullOfOrNull { ColotaObjects.openBlock(block, it, dayKeys::get) }
-                ?: throw AssertionError("A sent block doesn't open")
+        val openedBlocks = blocks.map {
+            ColotaObjects.openBlock(it, blockKey) ?: throw AssertionError("A sent block doesn't open")
         }
+        assertEquals(
+            "Each phone's blocks carry its own phone ID",
+            setOf(oldPhone, newPhone), openedBlocks.map { it.first.device }.toSet()
+        )
         val plaintexts = openedBlocks.map { it.second }
         val points = openedBlocks.flatMap { (header, plaintext) ->
             val extra = if (header.kind == BlockHeader.SUMMARY) 2 else 0
@@ -177,19 +164,11 @@ class ColotaLeakTest {
         }
         assertTrue("A block holds the note", points.any { it.note == note })
         assertTrue("The new phone's point went up", points.any { it.time == 7_200 })
-        // A repeated IV under one day key, or a repeated encapsulation, would let the server combine two ciphertexts.
-        val nonces = (blocks + copies).map { Signed.unframe(Signed.unframe(it, 2)!![0], 3)!![1].toList() }
-        assertEquals("No IV or encapsulation repeats", nonces.size, nonces.toSet().size)
+        // One block key seals every block, so a repeated IV would let the server combine two ciphertexts.
+        val ivs = blocks.map { Signed.unframe(it, 3)!![1].toList() }
+        assertEquals("No IV repeats", ivs.size, ivs.toSet().size)
 
-        val keys = mapOf(
-            "the words' entropy" to entropy,
-            "the root seed" to RecoveryWords.rootSeed(entropy),
-            "the recovery seed" to recoverySeed,
-            "the old phone's kem seed" to oldKeys.kem,
-            "the old phone's sign seed" to oldKeys.sign,
-            "the new phone's kem seed" to newKeys.kem,
-            "the new phone's sign seed" to newKeys.sign
-        ) + dayKeys.mapKeys { "day key ${it.key}" }
+        val keys = mapOf("the seed" to seed, "the block key" to blockKey, "the browser's one-time key" to browserKey)
         val secrets = keys.flatMap { (name, key) ->
             listOf(name to key) + (0..key.size - 8).map { "8 bytes of $name" to key.copyOfRange(it, it + 8) }
         } + listOf(
@@ -222,7 +201,7 @@ class ColotaLeakTest {
             }
         }
 
-    /** The request as sent and every base64 text inside it decoded, down to the fields of signed objects. */
+    /** The request as sent and every base64 text inside it decoded, down to the fields of framed objects. */
     private fun readable(request: LocalServer.Request): String {
         val target = "${request.target} ${URLDecoder.decode(request.target, "UTF-8")}"
         val head = "${request.method} $target\n" + request.headers.entries.joinToString("\n")

@@ -5,13 +5,10 @@
 
 package com.Colota.sync.colota
 
-import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
-import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
-import org.bouncycastle.crypto.signers.Ed25519Signer
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 
-/** The signed objects of `apps/server/FORMATS.md`: framed parts, an Ed25519 signature over a label, exact JSON. */
+/** The byte forms of `apps/server/FORMATS.md`: framed parts and exact JSON. */
 object Signed {
 
     fun frame(parts: List<ByteArray>): ByteArray {
@@ -35,28 +32,6 @@ object Signed {
             at += 4 + size.toInt()
         }
         return parts.takeIf { it.size == expected }
-    }
-
-    /** `seed` is the 32-byte Ed25519 private key. */
-    fun sign(label: String, parts: List<ByteArray>, seed: ByteArray): ByteArray {
-        val body = frame(parts)
-        val message = frame(listOf(label.toByteArray(), body))
-        val signer = Ed25519Signer().apply {
-            init(true, Ed25519PrivateKeyParameters(seed, 0))
-            update(message, 0, message.size)
-        }
-        return frame(listOf(body, signer.generateSignature()))
-    }
-
-    /** The signed parts, or null unless `publicKey` signed them under `label`. */
-    fun verify(publicKey: ByteArray, label: String, bytes: ByteArray, expected: Int): List<ByteArray>? {
-        val (body, signature) = unframe(bytes, 2) ?: return null
-        val message = frame(listOf(label.toByteArray(), body))
-        val verifier = Ed25519Signer().apply {
-            init(false, Ed25519PublicKeyParameters(publicKey, 0))
-            update(message, 0, message.size)
-        }
-        return if (verifier.verifySignature(signature)) unframe(body, expected) else null
     }
 
     /** JSON in its one exact form, as the server checks it: these fields in this order, no spaces, plain integers. */

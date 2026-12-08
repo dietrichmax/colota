@@ -9,39 +9,41 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
-import org.bouncycastle.crypto.hpke.HPKE
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.util.Base64
+import javax.crypto.Cipher
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
 
-/** The browser's QR code unlocks the history only with the account's seed, sealed for the browser's own key. */
+/** The browser's QR code unlocks the history only with the account's seed, sealed under the code's own key. */
 class PhoneUnlockTest {
 
     private val vector = serverFixture.getJSONObject("unlock")
     private val id = vector.getString("id")
-    private val browserSeed = b64(vector.getJSONObject("browser").getString("seed"))
-    private val browserKey = b64(vector.getJSONObject("browser").getString("public"))
     private val key = vector.getString("code").substringAfter("key=")
-    private val recoverySeed = b64(serverFixture.getJSONObject("keys").getJSONObject("recovery").getString("seed"))
-    private val card = cardOf(serverFixture.getJSONArray("cards").getJSONObject(0).getJSONObject("header"))
-    private val entropy = RecoveryWords.decode(serverFixture.getJSONObject("keys").getString("words"))!!
+    private val seed = b64(serverFixture.getJSONObject("seed").getString("seed"))
+    private val account = SyncAccount(
+        serverFixture.getString("account"), serverFixture.getString("device"), SeedKeys.keyCheck(seed), true,
+        ColotaState.MADE_HERE
+    )
     private val storage = mockk<SecureStorageHelper> {
         every { getString(KEY_COLOTA_SERVER_URL, any()) } returns "https://colota.example"
         every { getString(KEY_COLOTA_DEVICE_TOKEN, any()) } returns "token"
     }
     // A fresh copy each time, as the keystore decrypts one, since the unlock overwrites it.
-    private val keys = mockk<ColotaKeys> { every { words() } answers { entropy.copyOf() } }
-    private val sync = mockk<ColotaSync> { every { registeredCard() } returns card }
+    private val keys = mockk<ColotaKeys> { every { seed() } answers { seed.copyOf() } }
+    private val sync = mockk<ColotaSync> { every { account() } returns account }
     private val api = mockk<ColotaApi> {
-        coEvery { unlockRequest(id) } returns Answer.Ok(UnlockRequest(browserKey, "Firefox on Linux"))
+        coEvery { unlockRequest(id) } returns Answer.Ok("Firefox on Linux")
     }
     private val unlock = PhoneUnlock(storage, keys, sync, { _, _ -> api })
 
     @Test
-    fun `the browser's key gets the account's recovery seed, bound to its request`() = runBlocking<Unit> {
+    fun `the code's key gets the account's seed, bound to its request`() = runBlocking<Unit> {
         var sealed = ByteArray(0)
         coEvery { api.answerUnlock(id, any()) } answers {
             sealed = secondArg()
@@ -50,7 +52,7 @@ class PhoneUnlockTest {
 
         assertEquals(Answer.Ok(Unit), unlock.answer(id, key))
 
-        assertArrayEquals(recoverySeed, open(sealed, id))
+        assertArrayEquals(seed, open(sealed, id))
         assertThrows("Moved to another request, it opens nothing", Exception::class.java) {
             open(sealed, "0f5c3d2e-8a71-4b6c-9e10-2d4f6a8b0c1e")
         }
@@ -58,59 +60,55 @@ class PhoneUnlockTest {
 
     @Test
     fun `the browser's name shows before the owner confirms, and a code that is gone reaches the screen`() = runBlocking {
-        assertEquals(Answer.Ok("Firefox on Linux"), unlock.browser(id, key))
+        assertEquals(Answer.Ok("Firefox on Linux"), unlock.browser(id))
 
         coEvery { api.unlockRequest(id) } returns Answer.Refused(404)
-        assertEquals(Answer.Refused(404), unlock.browser(id, key))
+        coEvery { api.answerUnlock(id, any()) } returns Answer.Refused(404)
+        assertEquals(Answer.Refused(404), unlock.browser(id))
         assertEquals(Answer.Refused(404), unlock.answer(id, key))
+    }
+
+    @Test
+    fun `a key that isn't 32 bytes in base64url sends nothing, so a mangled code never seals the seed`() {
+        for (bad in listOf(key.dropLast(1), "$key=", key.replace('-', '+'))) {
+            assertThrows(IllegalArgumentException::class.java) { runBlocking { unlock.answer(id, bad) } }
+        }
         coVerify(exactly = 0) { api.answerUnlock(any(), any()) }
     }
 
     @Test
-    fun `a key the code doesn't name gets nothing, so a server that swaps it can't read the history`() {
-        val swapped = ColotaObjects.readerPublic(ByteArray(32) { 7 })
-        coEvery { api.unlockRequest(id) } returns Answer.Ok(UnlockRequest(swapped, "Firefox on Linux"))
-
-        assertThrows(IllegalStateException::class.java) { runBlocking { unlock.browser(id, key) } }
-        assertThrows(IllegalStateException::class.java) { runBlocking { unlock.answer(id, key) } }
-        coVerify(exactly = 0) { api.answerUnlock(any(), any()) }
-    }
-
-    @Test
-    fun `words that are not the account's send nothing, since the browser would drop their seed`() {
-        val other = TestAccount().entropy
-        every { keys.words() } answers { other.copyOf() }
+    fun `a seed that is not the account's sends nothing, since the browser would drop it`() {
+        val other = TestAccount(ByteArray(32) { 7 }).seed
+        every { keys.seed() } answers { other.copyOf() }
 
         assertThrows(IllegalStateException::class.java) { runBlocking { unlock.answer(id, key) } }
-        coVerify(exactly = 0) { api.unlockRequest(any()) }
         coVerify(exactly = 0) { api.answerUnlock(any(), any()) }
     }
 
     @Test
     fun `outside the unlock window nothing is sent, so the seed never leaves without the owner's confirmation`() {
-        every { keys.words() } throws UserNotAuthenticatedException()
+        every { keys.seed() } throws UserNotAuthenticatedException()
 
         assertThrows(UserNotAuthenticatedException::class.java) { runBlocking { unlock.answer(id, key) } }
-        coVerify(exactly = 0) { api.unlockRequest(any()) }
+        coVerify(exactly = 0) { api.answerUnlock(any(), any()) }
     }
 
     @Test
-    fun `a phone without words or before the server took its card sends nothing`() = runBlocking {
-        every { keys.words() } returns null
+    fun `a phone without a seed or before the server took it sends nothing`() = runBlocking {
+        every { keys.seed() } returns null
         assertNull(unlock.answer(id, key))
 
-        every { keys.words() } answers { entropy.copyOf() }
-        every { sync.registeredCard() } returns null
+        every { keys.seed() } answers { seed.copyOf() }
+        every { sync.account() } returns SyncAccount(account.account, account.device, account.keyCheck, false, 0)
         assertEquals(Answer.Retry(0), unlock.answer(id, key))
-        coVerify(exactly = 0) { api.unlockRequest(any()) }
+        coVerify(exactly = 0) { api.answerUnlock(any(), any()) }
     }
 
-    private fun open(sealed: ByteArray, request: String): ByteArray {
-        val (encapsulated, ciphertext) = Signed.unframe(sealed, 2)!!
-        val hpke = HPKE(HPKE.mode_base, HPKE.kem_X_WING, HPKE.kdf_HKDF_SHA256, HPKE.aead_AES_GCM256)
-        val info = "colota/phone-unlock/v1".toByteArray() + request.toByteArray()
-        val context = hpke.setupBaseR(encapsulated, hpke.deserializePrivateKey(browserSeed, browserKey), info)
-        return context.open(ByteArray(0), ciphertext)
+    private fun open(sealed: ByteArray, request: String): ByteArray = Cipher.getInstance("AES/GCM/NoPadding").run {
+        val oneTimeKey = SecretKeySpec(Base64.getUrlDecoder().decode(key), "AES")
+        init(Cipher.DECRYPT_MODE, oneTimeKey, GCMParameterSpec(128, sealed, 0, 12))
+        updateAAD(Signed.frame(listOf("colota/phone-unlock/v2".toByteArray(), request.toByteArray())))
+        doFinal(sealed, 12, sealed.size - 12)
     }
 
     private fun b64(text: String) = Base64.getDecoder().decode(text)

@@ -10,9 +10,9 @@ import com.Colota.sync.colota.ColotaRestore
 import com.Colota.sync.colota.ColotaStatus
 import com.Colota.sync.colota.ColotaSync
 import com.Colota.sync.colota.ColotaUnpairing
-import com.Colota.sync.colota.HistoryMismatch
 import com.Colota.sync.colota.PhoneUnlock
 import com.Colota.sync.colota.RecoveryWords
+import com.Colota.sync.colota.WrongSeed
 import com.Colota.util.SecureStorageHelper
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_DEVICE_TOKEN
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_SERVER_URL
@@ -33,6 +33,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -166,13 +167,20 @@ class ColotaServerModuleTest {
     }
 
     @Test
-    fun `an account with keys from another phone reaches the screen, so it doesn't make a second set of words`() {
-        coEvery { pairing.accountHasKeys() } returns Answer.Ok(true)
-        val promise = mockk<Promise>(relaxed = true)
-        module.accountHasKeys(promise)
-        verify { promise.resolve(true) }
+    fun `an account with keys from another phone reaches the screen with whether the password alone takes it over`() {
+        for (wrapped in listOf(true, false)) {
+            coEvery { pairing.accountKeys() } returns Answer.Ok(wrapped)
+            val promise = mockk<Promise>(relaxed = true)
+            module.accountKeys(promise)
+            verify { promise.resolve(JavaOnlyMap.of("wrappedKey", wrapped)) }
+        }
+        coEvery { pairing.accountKeys() } returns Answer.Ok(null)
+        val none = mockk<Promise>(relaxed = true)
+        module.accountKeys(none)
+        verify { none.resolve(null) }
     }
 
+    private val password = "Lindwurm am Viktualienmarkt"
     private val words = "hamster diagram private dutch cause delay private meat slide toddler razor book happy fancy " +
         "gospel tennis maple dilemma loan word shrug inflict delay length"
 
@@ -192,50 +200,63 @@ class ColotaServerModuleTest {
     @Test
     fun `words that can't be an account's are refused before the owner is asked to unlock`() {
         val promise = mockk<Promise>(relaxed = true)
-        module.restore(words.replace("length", "abandon"), "Confirm", promise)
+        module.restore(words.replace("length", "abandon"), password, "Confirm", promise)
         verify { promise.reject("E_WORDS", any<String>()) }
         coVerify(exactly = 0) { unlock.unlock(any()) }
-        coVerify(exactly = 0) { restorer.restore(any()) }
+        coVerify(exactly = 0) { restorer.restore(any(), any()) }
     }
 
     @Test
     fun `an account is taken over only after the owner confirmed, so nobody holding the unlocked app moves it`() {
         coEvery { unlock.unlock("Confirm") } returns false
         val promise = mockk<Promise>(relaxed = true)
-        module.restore(words, "Confirm", promise)
+        module.restore(words, password, "Confirm", promise)
         verify { promise.reject("E_CANCELLED", any<String>()) }
-        coVerify(exactly = 0) { restorer.restore(any()) }
+        coVerify(exactly = 0) { restorer.restore(any(), any()) }
     }
 
     @Test
     fun `each restore outcome reaches the screen as its own code, so it can say what to do next`() {
-        val entropy = RecoveryWords.decode(words)!!
+        val seed = RecoveryWords.decode(words)!!
         val outcomes = listOf(
-            Answer.Refused(400) to ("E_REFUSED" to "400"),
+            Answer.Refused(403) to ("E_REFUSED" to "403"),
             Answer.Refused(409) to ("E_REFUSED" to "409"),
             Answer.Retry(503) to ("E_RETRY" to "503")
         )
         for ((answer, rejected) in outcomes) {
-            coEvery { restorer.restore(match { it.contentEquals(entropy) }) } returns answer
+            coEvery { restorer.restore(match { it.contentEquals(seed) }, password) } returns answer
             val promise = mockk<Promise>(relaxed = true)
-            module.restore(words, "Confirm", promise)
+            module.restore(words, password, "Confirm", promise)
             verify { promise.reject(rejected.first, rejected.second) }
         }
 
-        coEvery { restorer.restore(any()) } throws HistoryMismatch("A block doesn't open")
-        val forged = mockk<Promise>(relaxed = true)
-        module.restore(words, "Confirm", forged)
-        verify { forged.reject("E_HISTORY", "A block doesn't open", any<Throwable>()) }
+        coEvery { restorer.restore(any(), any()) } throws WrongSeed()
+        val wrongSeed = mockk<Promise>(relaxed = true)
+        module.restore(words, password, "Confirm", wrongSeed)
+        verify { wrongSeed.reject("E_WRONG_SEED", any<String>(), any<Throwable>()) }
 
-        coEvery { restorer.restore(any()) } throws IllegalStateException("This phone has an account")
+        coEvery { restorer.restore(any(), any()) } throws IllegalStateException("This phone has an account")
         val own = mockk<Promise>(relaxed = true)
-        module.restore(words, "Confirm", own)
+        module.restore(words, password, "Confirm", own)
         verify { own.reject("E_ACCOUNT", "This phone has an account", any<Throwable>()) }
 
-        coEvery { restorer.restore(match { it.contentEquals(entropy) }) } returns Answer.Ok(Unit)
+        coEvery { restorer.restore(match { it.contentEquals(seed) }, password) } returns Answer.Ok(Unit)
         val ok = mockk<Promise>(relaxed = true)
-        module.restore(words, "Confirm", ok)
+        module.restore(words, password, "Confirm", ok)
         verify { ok.resolve(null) }
+    }
+
+    @Test
+    fun `without words the password alone restores, and the words handed over are wiped after`() {
+        coEvery { restorer.restore(null, password) } returns Answer.Ok(Unit)
+        val passwordOnly = mockk<Promise>(relaxed = true)
+        module.restore("  ", password, "Confirm", passwordOnly)
+        verify { passwordOnly.resolve(null) }
+
+        var handed: ByteArray? = null
+        coEvery { restorer.restore(any(), password) } answers { handed = firstArg(); Answer.Ok(Unit) }
+        module.restore(words, password, "Confirm", mockk(relaxed = true))
+        assertTrue(handed!!.all { it == 0.toByte() })
     }
 
     @Test
@@ -316,25 +337,6 @@ class ColotaServerModuleTest {
     }
 
     @Test
-    fun `the screen learns whether the server holds the wrapped key, and nothing before it took the card`() {
-        for (stored in listOf(true, false)) {
-            coEvery { browserReading.stored() } returns Answer.Ok(stored)
-            val promise = mockk<Promise>(relaxed = true)
-            module.hasWrappedKey(promise)
-            verify { promise.resolve(stored) }
-        }
-        coEvery { browserReading.stored() } returns null
-        val unregistered = mockk<Promise>(relaxed = true)
-        module.hasWrappedKey(unregistered)
-        verify { unregistered.resolve(null) }
-
-        coEvery { browserReading.stored() } returns Answer.Retry(0)
-        val offline = mockk<Promise>(relaxed = true)
-        module.hasWrappedKey(offline)
-        verify { offline.reject("E_RETRY", "0") }
-    }
-
-    @Test
     fun `a wrong password, no words, a failure and a limit with its wait each reject so the screen tells them apart`() {
         coEvery { browserReading.turnOn("wrong") } returns Answer.Refused(403)
         val wrong = mockk<Promise>(relaxed = true)
@@ -374,14 +376,14 @@ class ColotaServerModuleTest {
 
     @Test
     fun `the browser's name, a code that is gone, no words and a swapped key each reach the screen on their own`() {
-        coEvery { phoneUnlock.browser("id", "key") } returns Answer.Ok("Firefox on Linux")
+        coEvery { phoneUnlock.browser("id") } returns Answer.Ok("Firefox on Linux")
         val named = mockk<Promise>(relaxed = true)
-        module.readUnlockRequest("id", "key", named)
+        module.readUnlockRequest("id", named)
         verify { named.resolve("Firefox on Linux") }
 
-        coEvery { phoneUnlock.browser("gone", "key") } returns Answer.Refused(404)
+        coEvery { phoneUnlock.browser("gone") } returns Answer.Refused(404)
         val gone = mockk<Promise>(relaxed = true)
-        module.readUnlockRequest("gone", "key", gone)
+        module.readUnlockRequest("gone", gone)
         verify { gone.reject("E_REFUSED", "404") }
 
         coEvery { phoneUnlock.answer("id", "key") } returns null

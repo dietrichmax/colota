@@ -9,12 +9,12 @@ import android.database.sqlite.SQLiteDatabase
 import com.Colota.data.ColotaTables.BLOCKS
 import com.Colota.data.ColotaTables.DAYS
 import com.Colota.data.ColotaTables.HISTORY
-import com.Colota.data.ColotaTables.KEY_COPIES
 import com.Colota.data.ColotaTables.PURGE
 import com.Colota.data.ColotaTables.PURGE_DAYS
 import com.Colota.data.ColotaTables.STATE
 import com.Colota.data.ColotaTables.TRASH
 import com.Colota.data.DatabaseHelper.Companion.TABLE_LOCATIONS
+import com.Colota.sync.colota.ColotaState
 import java.io.File
 
 /** What a restored database takes from the live one instead of the archive. */
@@ -53,7 +53,7 @@ internal object LiveState {
     }
 
     private fun keepColotaTables(db: SQLiteDatabase) {
-        for (table in listOf(STATE, DAYS, BLOCKS, KEY_COPIES, TRASH, PURGE, PURGE_DAYS)) {
+        for (table in listOf(STATE, DAYS, BLOCKS, TRASH, PURGE, PURGE_DAYS)) {
             val columns = db.rawQuery("PRAGMA live.table_info($table)", null).use { cursor ->
                 generateSequence { if (cursor.moveToNext()) cursor.getString(1) else null }.joinToString()
             }
@@ -68,7 +68,7 @@ internal object LiveState {
         // since their ids can lie inside its days.
         db.execSQL(
             "UPDATE main.$STATE SET seen_id = MAX(seen_id, ?), base_id = MAX(base_id, ?) " +
-                "WHERE generation > 1 OR EXISTS (SELECT 1 FROM main.$DAYS)",
+                "WHERE takeover != ${ColotaState.MADE_HERE} OR EXISTS (SELECT 1 FROM main.$DAYS)",
             arrayOf(restored, restored)
         )
     }

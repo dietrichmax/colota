@@ -5,35 +5,28 @@ import org.json.JSONObject
 import java.util.Base64
 
 /**
- * `POST /v1/account`, which takes any card, and `POST /v1/batches` with the rules of `storeBlock` and `storeKeyCopy`
- * in `apps/server/src/blocks.ts` that a phone can break by itself, copied by hand. It opens every block with the
- * phone's `kem` copies, so it notices a replace that would drop a point the server held. For the trash it also reads
+ * `POST /v1/account`, which takes any registration, and `POST /v1/batches` with the rules of `storeBlock` in
+ * `apps/server/src/blocks.ts` that a phone can break by itself, copied by hand. It opens every block with the
+ * account's block key, so it notices a replace that would drop a point the server held. For the trash it also reads
  * back (`GET /v1/account`, one page of `GET /v1/days`), deletes days as `deleteDays` does and keeps [trash].
  */
 internal class RuleServer(
-    private val card: Card,
-    private val kemSeed: ByteArray,
-    private val cardBytes: ByteArray = ByteArray(0)
+    private val account: String,
+    private val device: String,
+    private val keyCheck: ByteArray,
+    private val blockKey: ByteArray
 ) : AutoCloseable {
 
     /** A block not replaced; a summary's [counts] say how many points each of its points stands for. */
     class Stored(val header: BlockHeader, val points: List<BlockPoint>, val bytes: ByteArray, val counts: IntArray?)
 
-    class Copy(val header: KeyCopyHeader, val bytes: ByteArray)
-
     class State(
-        val copies: Map<Pair<String, String>, Copy>,
         val live: Map<String, Stored>,
         val replaced: Set<String>,
         val deletions: Map<Int, Long> = emptyMap(),
         val trash: List<TrashEntry> = emptyList()
     )
 
-    private val kemReader = readerId(card.kem)
-    private val recoveryReader = readerId(card.recovery)
-    private val signer = b64(card.sign)
-
-    private var copies = mutableMapOf<Pair<String, String>, Copy>()
     private var live = mutableMapOf<String, Stored>()
     private var replaced = mutableSetOf<String>()
     private var deletions = mutableMapOf<Int, Long>()
@@ -71,10 +64,9 @@ internal class RuleServer(
     }
     val api = server.api
 
-    @Synchronized fun state() = State(copies.toMap(), live.toMap(), replaced.toSet(), deletions.toMap(), trash.toList())
+    @Synchronized fun state() = State(live.toMap(), replaced.toSet(), deletions.toMap(), trash.toList())
 
     @Synchronized fun restore(state: State) {
-        copies = state.copies.toMutableMap()
         live = state.live.toMutableMap()
         replaced = state.replaced.toMutableSet()
         deletions = state.deletions.toMutableMap()
@@ -122,59 +114,35 @@ internal class RuleServer(
 
     @Synchronized private fun account(): String {
         val days = live.values.map { it.header.day }
-        val answer = JSONObject().put("account", card.account).put("generation", card.generation)
-            .put("cards", JSONArray(listOf(Base64.getEncoder().encodeToString(cardBytes))))
+        val answer = JSONObject().put("account", account).put("keyCheck", Base64.getEncoder().encodeToString(keyCheck))
             .put("firstDay", days.minOrNull() ?: JSONObject.NULL).put("lastDay", days.maxOrNull() ?: JSONObject.NULL)
             .put("wrappedKey", false)
         return LocalServer.reply(200, answer.toString())
     }
 
-    /** Every day of the range in one page, with the `kem` copies only, as for the recording phone. */
+    /** Every day of the range in one page. */
     @Synchronized private fun days(query: String): String {
         val params = query.split('&').associate { it.substringBefore('=') to it.substringAfter('=') }
         val range = params.getValue("from").toInt()..params.getValue("to").toInt()
-        val days = (live.values.map { it.header.day } + copies.values.map { it.header.day }).filter { it in range }
+        val days = live.values.map { it.header.day }.filter { it in range }
         val answer = JSONArray(days.distinct().sorted().map { day ->
             val inventory = live.filterValues { it.header.day == day }.map { (hash, block) ->
-                JSONObject().put("hash", hash).put("generation", block.header.generation)
+                JSONObject().put("hash", hash).put("device", block.header.device)
                     .put("series", block.header.series).put("first", block.header.first)
-                    .put("last", block.header.last).put("key", block.header.key)
-                    .put("block", Base64.getEncoder().encodeToString(block.bytes))
+                    .put("last", block.header.last).put("block", Base64.getEncoder().encodeToString(block.bytes))
             }
-            val dayCopies = copies.values.filter { it.header.reader == kemReader && copyDay(it, range) == day }
-                .map { Base64.getEncoder().encodeToString(it.bytes) }
-            JSONObject().put("day", day).put("inventory", JSONArray(inventory)).put("keyCopies", JSONArray(dayCopies))
-                .put("adoption", JSONObject.NULL)
+            JSONObject().put("day", day).put("inventory", JSONArray(inventory))
         })
         return LocalServer.reply(200, JSONObject().put("days", answer).put("next", JSONObject.NULL).toString())
     }
 
-    /** `readDays`: a copy goes with its own day in the range, else with the range's first day that uses its key. */
-    private fun copyDay(copy: Copy, range: IntRange): Int? =
-        if (copy.header.day in range) copy.header.day
-        else live.values.filter { it.header.key == copy.header.key && it.header.day in range }
-            .minOfOrNull { it.header.day }
-
-    /**
-     * `deleteDays`: every block of the days, each day marked at a whole second, and the copies of a key no block uses
-     * any more that name one of the days or lost a block.
-     */
+    /** `deleteDays`: every block of the days, each day marked at a whole second. */
     @Synchronized private fun delete(json: JSONObject): String {
-        val signed = Base64.getDecoder().decode(json.getString("request"))
-        val request = Signed.verify(b64(card.sign), "colota/delete/v1", signed, 1)?.let { JSONObject(String(it[0])) }
-        if (request == null || request.getLong("until") <= now || request.getLong("until") > now + 3600) {
-            refusals += "delete refused"
-            return LocalServer.reply(400, "{}", LocalServer.PROBLEM)
-        }
-        val days = request.getInt("from")..request.getInt("to")
+        val days = json.getInt("from")..json.getInt("to")
         val gone = live.filterValues { it.header.day in days }
         for (day in days) deletions[day] = now
         live.keys.removeAll(gone.keys)
         replaced += gone.keys
-        val lostBlocks = gone.values.map { it.header.key }.toSet()
-        copies.entries.removeAll { (key, copy) ->
-            (copy.header.day in days || key.first in lostBlocks) && live.values.none { it.header.key == key.first }
-        }
         if (++deletes == loseDeleteOf) return LocalServer.reply(503)
         return LocalServer.reply(200, JSONObject().put("deletedAt", now).toString())
     }
@@ -196,14 +164,12 @@ internal class RuleServer(
 
     /** One transaction, as on the server: an upload that throws keeps nothing and answers 500. */
     @Synchronized private fun upload(json: JSONObject): String {
-        val sentCopies = json.getJSONArray("keyCopies").let { a -> List(a.length()) { b64(a.getString(it)) } }
         val sentBlocks = json.getJSONArray("blocks").let { a -> List(a.length()) { b64(a.getString(it)) } }
         val upload = ++uploads
-        val before = State(copies.toMap(), live.toMap(), replaced.toSet())
-        val (copyResults, blockResults) = try {
-            sentCopies.map(::storeCopy) to sentBlocks.map(::storeBlock)
+        val before = State(live.toMap(), replaced.toSet())
+        val blockResults = try {
+            sentBlocks.map(::storeBlock)
         } catch (e: Exception) {
-            copies = before.copies.toMutableMap()
             live = before.live.toMutableMap()
             replaced = before.replaced.toMutableSet()
             refusals += "upload $upload broke the server: $e"
@@ -214,42 +180,25 @@ internal class RuleServer(
             JSONArray(items.zip(results).map { (item, result) ->
                 JSONObject().put("hash", ColotaObjects.hash(item)).put("result", result)
             })
-        val answer = JSONObject().put("keyCopies", results(sentCopies, copyResults))
-            .put("blocks", results(sentBlocks, blockResults))
+        val answer = JSONObject().put("blocks", results(sentBlocks, blockResults))
         return LocalServer.reply(200, answer.toString())
-    }
-
-    private fun storeCopy(bytes: ByteArray): String {
-        val header = KeyCopyHeader.fromJson(firstPart(bytes)) ?: return note("invalid")
-        val same = copies[header.key to header.reader]
-        val result = when {
-            same != null -> if (same.bytes.contentEquals(bytes)) "already_stored" else "conflict"
-            copies.values.any { it.header.key == header.key && it.header.day != header.day } -> "conflict"
-            else -> "stored".also { copies[header.key to header.reader] = Copy(header, bytes) }
-        }
-        return note(result)
     }
 
     private fun storeBlock(bytes: ByteArray): String {
         val hash = ColotaObjects.hash(bytes)
-        val header = BlockHeader.fromJson(firstPart(bytes))
+        val header = Signed.unframe(bytes, 3)?.let { BlockHeader.fromJson(it[0]) }
             ?.takeIf { it.kind in listOf(BlockHeader.SYNC, BlockHeader.DAY, BlockHeader.SUMMARY) }
+            ?.takeIf { it.account == account && it.device == device }
             ?: return note("invalid")
         val overlapping = live.filter { (_, it) ->
-            it.header.device == header.device && it.header.generation == header.generation &&
-                it.header.series == header.series && it.header.day == header.day &&
+            it.header.device == header.device && it.header.series == header.series && it.header.day == header.day &&
                 it.header.first <= header.last && it.header.last >= header.first
         }
-        // A key serves every day of its UTC month.
-        fun hasCopy(reader: String) = copies[header.key to reader]?.header?.let {
-            MonthKeys.monthOf(it.day) == MonthKeys.monthOf(header.day) && it.generation == header.generation
-        } == true
         val result = when {
             hash in live || hash in replaced -> "already_stored"
             deletions[header.day]?.let { it > header.sealed } == true -> "deleted"
             overlapping.values.any { it.header.first < header.first || it.header.last > header.last } ||
                 overlapping.keys.sorted() != header.replaces.sorted() -> "overlap"
-            !hasCopy(kemReader) || !hasCopy(recoveryReader) -> "missing_key_copy"
             else -> {
                 val (points, counts) = open(bytes) ?: return note("invalid")
                 val kept = points.map { it.upload to it.time }.toSet()
@@ -273,9 +222,7 @@ internal class RuleServer(
     }
 
     private fun open(block: ByteArray): Pair<List<BlockPoint>, IntArray?>? {
-        val (header, plaintext) = ColotaObjects.openBlock(block, signer) { id ->
-            copies[id to kemReader]?.let { ColotaObjects.openKeyCopy(it.bytes, signer, kemSeed)?.second }
-        } ?: return null
+        val (header, plaintext) = ColotaObjects.openBlock(block, blockKey) ?: return null
         // A summary's count and path follow the columns of every block.
         val extra = if (header.kind == BlockHeader.SUMMARY) 2 else 0
         val (points, columns) = BlockPoints.decodeColumns(BlockPoints.unpack(plaintext), extra)
@@ -283,10 +230,6 @@ internal class RuleServer(
     }
 
     override fun close() = server.close()
-
-    private fun firstPart(signed: ByteArray) = Signed.unframe(Signed.unframe(signed, 2)!![0], 3)!![0]
-
-    private fun readerId(public: String) = ColotaObjects.readerId(b64(public))
 
     private fun b64(text: String) = Base64.getDecoder().decode(text)
 }

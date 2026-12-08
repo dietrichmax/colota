@@ -7,18 +7,19 @@ package com.Colota.data
 
 import android.database.sqlite.SQLiteDatabase
 import com.Colota.data.DatabaseHelper.Companion.TABLE_LOCATIONS
+import com.Colota.sync.colota.TrashedPoints
+import com.Colota.sync.colota.inTransaction
+import com.Colota.util.AppLogger
 
 /**
- * What this phone keeps of its Colota Server sync: the card the state belongs to, per UTC day the series and day key,
- * the sealed blocks, the key copies still to send, the points in the account's trash and the trash entry being deleted
- * for good.
+ * What this phone keeps of its Colota Server sync: the account the state belongs to, per UTC day the series, the
+ * sealed blocks, the points in the account's trash and the trash entry being deleted for good.
  */
 internal object ColotaTables {
 
     const val STATE = "colota_state"
     const val DAYS = "colota_days"
     const val BLOCKS = "colota_blocks"
-    const val KEY_COPIES = "colota_key_copies"
     const val HISTORY = "colota_history"
     const val TRASH = "colota_trash"
     const val PURGE = "colota_purge"
@@ -51,22 +52,20 @@ internal object ColotaTables {
     // The server can't take an edit of a history point yet, so the point stays out of bulk deletes.
     const val MARK_HISTORY_EDITED = "UPDATE $HISTORY SET edited = 1 WHERE id = ?"
 
-    // One row: the card whose keys sealed every block here. `card_bytes` is the card as signed, `registered` is set
-    // once the server took it. `seen_id` is the last locations id given to a day. Points at or below `base_id` are
-    // never sent: they were on the phone when it took over an account, or came back with a backup. `uploaded_at` is
-    // when the server last stored a block, `failure` and `failure_status` why the last pass stopped (see ColotaStatus).
+    // One row: the account and phone ID every block here carries and the key check of the seed that seals them.
+    // `registered` is set once the server took the phone ID, by registering or with the switch. `takeover` is 0 for an
+    // account made here, 1 while a takeover waits for its switch or reads the history, 2 after. `seen_id` is the last
+    // locations id given to a day. Points at or below `base_id` are never sent: they were on the phone when it took
+    // over an account, or came back with a backup. `uploaded_at` is when the server last stored a block, `failure` and
+    // `failure_status` why the last pass stopped (see ColotaStatus).
     private const val CREATE_STATE = """
         CREATE TABLE $STATE (
             id INTEGER PRIMARY KEY CHECK (id = 1),
             account TEXT NOT NULL,
             device TEXT NOT NULL,
-            generation INTEGER NOT NULL,
-            root TEXT NOT NULL,
-            recovery TEXT NOT NULL,
-            kem TEXT NOT NULL,
-            sign TEXT NOT NULL,
-            card_bytes BLOB NOT NULL,
+            key_check TEXT NOT NULL,
             registered INTEGER NOT NULL,
+            takeover INTEGER NOT NULL,
             seen_id INTEGER NOT NULL,
             base_id INTEGER NOT NULL,
             uploaded_at INTEGER,
@@ -75,18 +74,16 @@ internal object ColotaTables {
         )
     """
 
-    // A point's upload number is its id minus `upload_base`. `sealed_key` is the day key sealed by ColotaKeys. `dirty`
-    // is cleared when the day is planned and set again by new points, an edit and a block the server stored; `over`
-    // says whether the day was last planned as over. `edits` counts point edits that no `day` block holds yet.
-    // `refused` holds the result that stopped the day, at `refused_at`. Blocks are sealed at `not_before` or later, the
-    // server's time of the day's last delete, so a phone clock behind the server's doesn't seal them as deleted.
+    // A point's upload number is its id minus `upload_base`. `dirty` is cleared when the day is planned and set again
+    // by new points, an edit and a block the server stored; `over` says whether the day was last planned as over.
+    // `edits` counts point edits that no `day` block holds yet. `refused` holds the result that stopped the day, at
+    // `refused_at`. Blocks are sealed at `not_before` or later, the server's time of the day's last delete, so a phone
+    // clock behind the server's doesn't seal them as deleted.
     private const val CREATE_DAYS = """
         CREATE TABLE $DAYS (
             day INTEGER PRIMARY KEY,
             series TEXT NOT NULL,
             upload_base INTEGER NOT NULL,
-            key_id TEXT,
-            sealed_key TEXT,
             dirty INTEGER NOT NULL,
             over INTEGER NOT NULL,
             edits INTEGER NOT NULL,
@@ -109,16 +106,6 @@ internal object ColotaTables {
             replaces TEXT NOT NULL,
             bytes BLOB,
             state INTEGER NOT NULL
-        )
-    """
-
-    private const val CREATE_KEY_COPIES = """
-        CREATE TABLE $KEY_COPIES (
-            key_id TEXT NOT NULL,
-            reader TEXT NOT NULL,
-            day INTEGER NOT NULL,
-            bytes BLOB NOT NULL,
-            PRIMARY KEY (key_id, reader)
         )
     """
 
@@ -156,10 +143,14 @@ internal object ColotaTables {
     // encoded as in a block, sealed again once the day is deleted.
     private const val CREATE_PURGE_DAYS = "CREATE TABLE $PURGE_DAYS (day INTEGER PRIMARY KEY, points BLOB NOT NULL)"
 
+    private val TABLES = listOf(STATE, DAYS, BLOCKS, HISTORY, TRASH, PURGE, PURGE_DAYS)
+
+    // Tables of earlier development builds.
+    private val GONE = listOf("colota_key_copies")
+
     fun create(db: SQLiteDatabase) {
         val tables = listOf(
-            CREATE_STATE, CREATE_DAYS, CREATE_BLOCKS, CREATE_KEY_COPIES, CREATE_HISTORY, CREATE_TRASH, CREATE_PURGE,
-            CREATE_PURGE_DAYS
+            CREATE_STATE, CREATE_DAYS, CREATE_BLOCKS, CREATE_HISTORY, CREATE_TRASH, CREATE_PURGE, CREATE_PURGE_DAYS
         )
         for (statement in tables) {
             db.execSQL(statement)
@@ -167,4 +158,34 @@ internal object ColotaTables {
         db.execSQL("CREATE INDEX idx_colota_blocks_day ON $BLOCKS(day, series)")
         db.execSQL("CREATE INDEX idx_colota_trash_entry ON $TRASH(entry)")
     }
+
+    /**
+     * Builds the tables again when one is missing, has other columns or is gone from the schema, as in the database
+     * of a development build, whose schema 12 changed several times. Trashed points go back to `locations` first; the
+     * sync state goes, so a paired phone creates or takes over its account again.
+     */
+    fun repair(db: SQLiteDatabase) {
+        val expected = SQLiteDatabase.create(null).use { scratch ->
+            create(scratch)
+            TABLES.associateWith { columns(scratch, it) }
+        }
+        val current = (TABLES + GONE).associateWith { columns(db, it) }
+        if (GONE.all { current[it].isNullOrEmpty() } && TABLES.all { current[it] == expected[it] }) return
+        AppLogger.w("LocationDB", "Rebuilding the Colota Server tables of an earlier schema")
+        db.inTransaction {
+            if (current[TRASH] == expected[TRASH]) {
+                db.execSQL(
+                    "INSERT OR IGNORE INTO $TABLE_LOCATIONS (${TrashedPoints.COLUMNS}) " +
+                        "SELECT ${TrashedPoints.COLUMNS} FROM $TRASH"
+                )
+            }
+            for (table in TABLES + GONE) db.execSQL("DROP TABLE IF EXISTS $table")
+            create(db)
+        }
+    }
+
+    private fun columns(db: SQLiteDatabase, table: String): List<String> =
+        db.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.getString(1)) }
+        }
 }

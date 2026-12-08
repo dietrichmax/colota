@@ -96,53 +96,54 @@ class ColotaApiTest {
     }
 
     @Test
-    fun `device routes carry the token and the signed objects as base64`() = runBlocking {
-        val card = byteArrayOf(1, 2, 3)
+    fun `device routes carry the token and their bytes as base64`() = runBlocking {
         reply = Reply(201)
-        assertEquals(Answer.Ok(Unit), api.register(card))
+        assertEquals(Answer.Ok(Unit), api.register("AQ==", "Ag==", byteArrayOf(3)))
         reply = Reply(200, """{"deletedAt":1764720000}""")
-        assertEquals(Answer.Ok(1764720000L), api.delete(byteArrayOf(4)))
-        reply = Reply(204)
-        assertEquals(Answer.Ok(Unit), api.allowReading(byteArrayOf(5)))
+        assertEquals(Answer.Ok(1764720000L), api.delete(20000, 20010))
         reply = Reply(200)
-        assertEquals(Answer.Ok(Unit), api.switchPhone(card, listOf(byteArrayOf(6), byteArrayOf(7))))
+        assertEquals(Answer.Ok(Unit), api.switchPhone(byteArrayOf(4), "BQ=="))
         reply = Reply(204)
-        assertEquals(Answer.Ok(Unit), api.storeWrappedKey(byteArrayOf(8), byteArrayOf(9)))
+        assertEquals(Answer.Ok(Unit), api.storeWrappedKey(byteArrayOf(6), byteArrayOf(7)))
+        reply = Reply(200, """{"wrappedKey":"${b64(byteArrayOf(9))}"}""")
+        assertArrayEquals(byteArrayOf(9), (api.wrappedKey(byteArrayOf(8)) as Answer.Ok).value)
         reply = Reply(204)
         assertEquals(Answer.Ok(Unit), api.unpair())
 
         assertEquals(
             listOf(
-                "POST /v1/account", "POST /v1/deletions", "POST /v1/account/read", "POST /v1/account/switch",
-                "PUT /v1/account/wrapped-key", "DELETE /v1/device"
+                "POST /v1/account", "POST /v1/deletions", "POST /v1/account/switch", "PUT /v1/account/wrapped-key",
+                "POST /v1/account/wrapped-key", "DELETE /v1/device"
             ),
             requests.map { "${it.method} ${it.path}" }
         )
         assertTrue(requests.all { it.authorization == "Bearer device-token" })
-        assertEquals(b64(card), requests[0].body!!.getString("card"))
-        assertEquals(b64(byteArrayOf(4)), requests[1].body!!.getString("request"))
-        assertEquals(b64(byteArrayOf(5)), requests[2].body!!.getString("request"))
-        assertEquals(listOf(b64(byteArrayOf(6)), b64(byteArrayOf(7))), requests[3].body!!.getJSONArray("adoptions").toList())
-        assertEquals(b64(byteArrayOf(8)), requests[4].body!!.getString("password"))
-        assertEquals(b64(byteArrayOf(9)), requests[4].body!!.getString("wrappedKey"))
-        assertNull(requests[5].body)
+        val bodies = requests.map { it.body?.let { body -> body.keys().asSequence().associateWith(body::get) } }
+        assertEquals(
+            listOf(
+                mapOf("account" to "AQ==", "device" to "Ag==", "keyCheck" to "Aw=="),
+                mapOf("from" to 20000, "to" to 20010),
+                mapOf("password" to b64(byteArrayOf(4)), "device" to b64(byteArrayOf(5))),
+                mapOf("password" to b64(byteArrayOf(6)), "wrappedKey" to b64(byteArrayOf(7))),
+                mapOf("password" to b64(byteArrayOf(8))),
+                null
+            ),
+            bodies
+        )
     }
 
     @Test
     fun `upload results are matched to the bytes sent, so the phone drops only what the server holds`() = runBlocking {
-        val copy = byteArrayOf(1)
         val blocks = listOf(byteArrayOf(2), byteArrayOf(3))
         reply = Reply(
             200,
             JSONObject()
-                .put("keyCopies", JSONArray().put(answer(copy, "stored")))
-                .put("blocks", JSONArray().put(answer(blocks[0], "already_stored")).put(answer(blocks[1], "missing_key_copy")))
+                .put("blocks", JSONArray().put(answer(blocks[0], "already_stored")).put(answer(blocks[1], "overlap")))
                 .toString()
         )
-        val uploaded = (api.upload(listOf(copy), blocks) as Answer.Ok).value
+        val uploaded = (api.upload(blocks) as Answer.Ok).value
 
-        assertEquals(listOf(UploadResult.STORED), uploaded.keyCopies)
-        assertEquals(listOf(UploadResult.ALREADY_STORED, UploadResult.MISSING_KEY_COPY), uploaded.blocks)
+        assertEquals(listOf(UploadResult.ALREADY_STORED, UploadResult.OVERLAP), uploaded)
         assertEquals(blocks.map(::b64), requests.single().body!!.getJSONArray("blocks").toList())
     }
 
@@ -153,20 +154,21 @@ class ColotaApiTest {
             for (answers in listOf(
                 JSONArray().put(answer(byteArrayOf(9), "stored")),
                 JSONArray().put(answer(block, "stored_somewhere")),
+                JSONArray().put(answer(block, "missing_key_copy")),
                 JSONArray()
             )) {
-                reply = Reply(200, JSONObject().put("keyCopies", JSONArray()).put("blocks", answers).toString())
-                assertEquals(Answer.Retry(200), api.upload(emptyList(), listOf(block)))
+                reply = Reply(200, JSONObject().put("blocks", answers).toString())
+                assertEquals(Answer.Retry(200), api.upload(listOf(block)))
             }
         }
 
     @Test
     fun `account and days are read with nulls for what the server leaves empty`() = runBlocking {
-        val info = """{"account":"YWNj","generation":2,"cards":["AQ==","Ag=="],"firstDay":null,"lastDay":null"""
+        val info = """{"account":"YWNj","keyCheck":"AQI=","firstDay":null,"lastDay":null"""
         reply = Reply(200, "$info,\"wrappedKey\":false}")
         val account = (api.account() as Answer.Ok).value
-        assertEquals(2, account.generation)
-        assertArrayEquals(byteArrayOf(2), account.cards[1])
+        assertEquals("YWNj", account.account)
+        assertArrayEquals(byteArrayOf(1, 2), account.keyCheck)
         assertNull(account.firstDay)
         assertFalse("The phone asks for the password again", account.wrappedKey)
         // A server that doesn't say is not taken as holding one, nor as missing one.
@@ -177,14 +179,13 @@ class ColotaApiTest {
         val page = (api.days(20000, 20500, blocks = true) as Answer.Ok).value
         assertEquals("GET /v1/days?from=20000&to=20500&blocks=true", requests.last().let { "${it.method} ${it.path}" })
         assertEquals(20426, page.next)
-        val day = page.days.single()
-        assertArrayEquals("b".toByteArray(), day.inventory.single().block)
-        assertArrayEquals("c".toByteArray(), day.keyCopies.single())
-        assertNull(day.adoption)
+        val stored = page.days.single().inventory.single()
+        assertArrayEquals("b".toByteArray(), stored.block)
+        assertEquals("ZA==" to "cw==", stored.device to stored.series)
     }
 
     @Test
-    fun `the device's answer names the account, which a new phone's read request needs and its words don't hold`() =
+    fun `the device's answer names the account and the email, which a takeover needs to unwrap the seed`() =
         runBlocking {
             reply = Reply(200, """{"id":"dev","name":"Pixel","email":"anna@example.com","account":"YWNj"}""")
             val device = (api.device() as Answer.Ok).value
@@ -234,12 +235,10 @@ class ColotaApiTest {
     fun `an unlock request is read and answered by its ID, and an ID that would change the path is never sent`() =
         runBlocking {
             val id = "3b9f6c1e-7a24-4d58-9c0b-5e1f2a6d8c47"
-            reply = Reply(200, """{"publicKey":"${b64(byteArrayOf(1, 2))}","browser":null}""")
-            val request = (api.unlockRequest(id) as Answer.Ok).value
-            assertArrayEquals(byteArrayOf(1, 2), request.publicKey)
-            assertNull(request.browser)
-            reply = Reply(200, """{"publicKey":"${b64(byteArrayOf(3))}","browser":"Firefox on Linux"}""")
-            assertEquals("Firefox on Linux", (api.unlockRequest(id) as Answer.Ok).value.browser)
+            reply = Reply(200, """{"browser":null}""")
+            assertEquals(Answer.Ok(null), api.unlockRequest(id))
+            reply = Reply(200, """{"browser":"Firefox on Linux"}""")
+            assertEquals(Answer.Ok("Firefox on Linux"), api.unlockRequest(id))
             reply = Reply(204)
             assertEquals(Answer.Ok(Unit), api.answerUnlock(id, byteArrayOf(4)))
 
@@ -270,7 +269,7 @@ class ColotaApiTest {
         reply = refusal(401)
         assertEquals(Answer.Refused(401), api.device())
         reply = refusal(409)
-        assertEquals(Answer.Refused(409), api.register(byteArrayOf(1)))
+        assertEquals(Answer.Refused(409), api.register("AQ==", "Ag==", byteArrayOf(3)))
         reply = Reply(401, "<html>Proxy login</html>", mapOf("Content-Type" to "text/html"))
         assertEquals(Answer.Retry(401), api.device())
         reply = refusal(408)
@@ -323,8 +322,8 @@ class ColotaApiTest {
         Reply(status, """{"title":"x","status":$status}""", mapOf("Content-Type" to "application/problem+json; charset=utf-8"))
 
     private fun page(day: Int, next: String, block: String = "Yg==") =
-        """{"days":[{"day":$day,"inventory":[{"hash":"aA==","generation":1,"series":"cw==","first":0,"last":59,""" +
-            """"key":"aw==","block":"$block"}],"adoption":null,"keyCopies":["Yw=="]}],"next":$next}"""
+        """{"days":[{"day":$day,"inventory":[{"hash":"aA==","device":"ZA==","series":"cw==","first":0,"last":59,""" +
+            """"block":"$block"}]}],"next":$next}"""
 
     private fun answer(bytes: ByteArray, result: String) =
         JSONObject().put("hash", b64(MessageDigest.getInstance("SHA-256").digest(bytes))).put("result", result)

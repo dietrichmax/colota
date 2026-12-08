@@ -11,8 +11,8 @@ import kotlinx.coroutines.withContext
 import java.util.Base64
 
 /**
- * Lets a browser read the history with the user's password: stores the recovery seed wrapped with it on the server.
- * The password opens only the recovery seed, never the root key, so a new phone still needs the words.
+ * Lets a browser or a new phone read the history with the user's password: stores the account's seed wrapped with it
+ * on the server.
  */
 class BrowserReading(
     private val storage: SecureStorageHelper,
@@ -22,39 +22,21 @@ class BrowserReading(
 ) {
 
     /**
-     * Whether the server holds the recovery key wrapped with the password, false until this phone stores it and again
-     * after a password reset; null before the server took the card, when it can't hold one.
-     */
-    suspend fun stored(): Answer<Boolean>? {
-        val client = checkNotNull(storage.pairedClient(api)) { "Not paired" }
-        sync.registeredCard() ?: return null
-        return when (val answer = client.account()) {
-            is Answer.Ok -> Answer.Ok(answer.value.wrappedKey)
-            is Answer.Refused -> answer
-            is Answer.RateLimited -> answer
-            is Answer.Retry -> answer
-        }
-    }
-
-    /**
-     * Stores the recovery key wrapped with [password], or returns null when this phone has no recovery words. Call it
-     * right after the owner unlocked: it reads the words first and throws `UserNotAuthenticatedException` outside the
-     * window, before anything is sent. Throws when the words are not the account's. Refused(409) is a password changed
-     * meanwhile. Refused(403) is a wrong password or a phone that isn't the recording one; the screen shows both as a
-     * wrong password.
+     * Stores the seed wrapped with [password], or returns null when this phone has no seed. Call it right after the
+     * owner unlocked: it reads the seed first and throws `UserNotAuthenticatedException` outside the window, before
+     * anything is sent. Throws when the seed is not the account's. Refused(409) is a password changed meanwhile.
+     * Refused(403) is a wrong password or a phone that isn't the recording one; the screen shows both as a wrong
+     * password.
      */
     suspend fun turnOn(password: String): Answer<Unit>? {
         val client = checkNotNull(storage.pairedClient(api)) { "Not paired" }
-        val entropy = keys.words() ?: return null
-        val seed = RecoveryWords.recoverySeed(entropy)
+        val seed = keys.seed() ?: return null
         var derived: PasswordKeys? = null
         try {
-            // Before the server took the card it answers 403, which would read as a wrong password.
-            val card = sync.registeredCard() ?: return Answer.Retry(0)
-            // A wrapped seed of other words would lock the browser out with the right password.
-            check(ColotaObjects.readerPublic(seed).contentEquals(Base64.getDecoder().decode(card.recovery))) {
-                "The recovery words are not the account's"
-            }
+            // Before the server took this phone it answers 403, which would read as a wrong password.
+            val account = sync.account()?.takeIf { it.registered } ?: return Answer.Retry(0)
+            // A wrapped seed of another account would lock the browser out with the right password.
+            check(SeedKeys.matches(seed, account.keyCheck)) { "The seed is not the account's" }
             val email = when (val answer = client.device()) {
                 is Answer.Ok -> answer.value.email
                 is Answer.Refused -> return answer
@@ -63,10 +45,9 @@ class BrowserReading(
             }
             val passwordKeys = withContext(Dispatchers.Default) { PasswordKeys.derive(password, email) }
             derived = passwordKeys
-            val wrapped = passwordKeys.wrap(seed, Base64.getDecoder().decode(card.account))
+            val wrapped = passwordKeys.wrap(seed, Base64.getDecoder().decode(account.account))
             return client.storeWrappedKey(passwordKeys.login, wrapped)
         } finally {
-            entropy.fill(0)
             seed.fill(0)
             derived?.clear()
         }

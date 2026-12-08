@@ -8,6 +8,7 @@ package com.Colota.sync.colota
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteStatement
 import com.Colota.data.ColotaTables.HISTORY
+import com.Colota.data.ColotaTables.TRASH
 import com.Colota.data.DatabaseHelper.Companion.TABLE_LOCATIONS
 import com.Colota.sync.colota.BlockPoint.Companion.UNKNOWN
 import com.Colota.sync.colota.DayBlocks.SECONDS_PER_DAY
@@ -45,6 +46,13 @@ internal object HistoryRows {
             }
         }
     }
+
+    /** The newest UTC day a takeover took points of, trashed ones included, or null before it took any. */
+    fun lastDay(db: SQLiteDatabase): Int? = db.rawQuery(
+        "SELECT MAX(timestamp) FROM (SELECT id, timestamp FROM $TABLE_LOCATIONS UNION ALL " +
+            "SELECT id, timestamp FROM $TRASH) WHERE id IN (SELECT id FROM $HISTORY)",
+        null
+    ).use { if (it.moveToFirst() && !it.isNull(0)) (it.getLong(0) / SECONDS_PER_DAY).toInt() else null }
 
     private fun SQLiteStatement.bind(point: BlockPoint, timestamp: Long, nowSeconds: Long) {
         clearBindings()

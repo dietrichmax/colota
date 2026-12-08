@@ -46,50 +46,46 @@ sealed class Answer<out T> {
 class Paired(val id: String, val token: String)
 
 /** [email] is the user's, which salts the password. */
-class DeviceInfo(val id: String, val name: String, val email: String, val account: String?)
+class DeviceInfo(val email: String, val account: String?)
 
 enum class UploadResult(val wire: String) {
     STORED("stored"),
     ALREADY_STORED("already_stored"),
     DELETED("deleted"),
     OVERLAP("overlap"),
-    MISSING_KEY_COPY("missing_key_copy"),
     OVER_QUOTA("over_quota"),
     TOO_BIG("too_big"),
     OUT_OF_RANGE("out_of_range"),
-    INVALID("invalid"),
-    CONFLICT("conflict");
+    INVALID("invalid");
 
     companion object {
         fun of(wire: String) = entries.firstOrNull { it.wire == wire } ?: throw JSONException("Unknown result")
     }
 }
 
-/** One result per item, in the order the items were sent. */
-class Uploaded(val keyCopies: List<UploadResult>, val blocks: List<UploadResult>)
-
-/** [wrappedKey] says whether the server holds the recovery key wrapped with the password, so the browser can read. */
+/**
+ * [keyCheck] tells whether a seed is the account's. [wrappedKey] says whether the server holds the seed wrapped with
+ * the password, so a browser or a new phone can read with the password alone.
+ */
 class AccountInfo(
     val account: String,
-    val generation: Int,
-    val cards: List<ByteArray>,
+    val keyCheck: ByteArray,
     val firstDay: Int?,
     val lastDay: Int?,
     val wrappedKey: Boolean
 )
 
-/** A stored block; [block] is its bytes when the days were read with blocks. */
+/** A stored block of the phone ID [device]; [block] is its bytes when the days were read with blocks. */
 class StoredBlock(
     val hash: String,
-    val generation: Int,
+    val device: String,
     val series: String,
     val first: Int,
     val last: Int,
-    val key: String,
     val block: ByteArray?
 )
 
-class StoredDay(val day: Int, val inventory: List<StoredBlock>, val keyCopies: List<ByteArray>, val adoption: ByteArray?)
+class StoredDay(val day: Int, val inventory: List<StoredBlock>)
 
 /** [next] is the first day not sent, null at the end; ask again from it with the same `to`. */
 class DaysPage(val days: List<StoredDay>, val next: Int?)
@@ -100,12 +96,9 @@ class DaysPage(val days: List<StoredDay>, val next: Int?)
  */
 data class TrashEntry(val id: String, val from: LocalDate, val to: LocalDate, val trashedAt: Long, val due: Boolean)
 
-/** A browser's one-time X-Wing public key and its session's name, such as `Firefox on Linux`, null without one. */
-class UnlockRequest(val publicKey: ByteArray, val browser: String?)
-
 /**
  * The phone's routes of Colota Server. [baseUrl] is the server's address, [token] the device token from [pair] (null
- * before pairing). Bodies, answers and tokens are never logged, since they hold the pairing code and signed objects.
+ * before pairing). Bodies, answers and tokens are never logged, since they hold the pairing code, passwords and blocks.
  */
 class ColotaApi(
     private val baseUrl: String,
@@ -130,40 +123,44 @@ class ColotaApi(
 
     suspend fun device(): Answer<DeviceInfo> = call("/v1/device", null, 200) { json ->
         val account = if (json.isNull("account")) null else json.getString("account")
-        DeviceInfo(json.getString("id"), json.getString("name"), json.getString("email"), account)
+        DeviceInfo(json.getString("email"), account)
     }
 
     /** Removes this phone's device, so its token stops working. */
     suspend fun unpair(): Answer<Unit> = call("/v1/device", null, 204, method = "DELETE") { }
 
-    /** Registering again with the same card is answered like the first time. */
-    suspend fun register(card: ByteArray): Answer<Unit> =
-        call("/v1/account", JSONObject().put("card", base64(card)), 200, 201) { }
-
-    suspend fun upload(keyCopies: List<ByteArray>, blocks: List<ByteArray>): Answer<Uploaded> {
-        val body = JSONObject().put("keyCopies", JSONArray(keyCopies.map(::base64))).put("blocks", JSONArray(blocks.map(::base64)))
-        return call("/v1/batches", body, 200) { json ->
-            Uploaded(results(json.getJSONArray("keyCopies"), keyCopies), results(json.getJSONArray("blocks"), blocks))
-        }
+    /** Registers the base64 [account] and phone ID [device]; the same body again is answered like the first time. */
+    suspend fun register(account: String, device: String, keyCheck: ByteArray): Answer<Unit> {
+        val body = JSONObject().put("account", account).put("device", device).put("keyCheck", base64(keyCheck))
+        return call("/v1/account", body, 200, 201) { }
     }
 
-    /** The `deletedAt` of the deleted days. */
-    suspend fun delete(request: ByteArray): Answer<Long> =
-        call("/v1/deletions", JSONObject().put("request", base64(request)), 200) { json -> json.getLong("deletedAt") }
+    /** One result per block, in the order sent. */
+    suspend fun upload(blocks: List<ByteArray>): Answer<List<UploadResult>> =
+        call("/v1/batches", JSONObject().put("blocks", JSONArray(blocks.map(::base64))), 200) { json ->
+            results(json.getJSONArray("blocks"), blocks)
+        }
 
-    suspend fun allowReading(request: ByteArray): Answer<Unit> =
-        call("/v1/account/read", JSONObject().put("request", base64(request)), 204) { }
+    /** Deletes the UTC days [from] to [to]; answers their `deletedAt`. */
+    suspend fun delete(from: Int, to: Int): Answer<Long> =
+        call("/v1/deletions", JSONObject().put("from", from).put("to", to), 200) { json -> json.getLong("deletedAt") }
 
-    /** Stores the recovery seed wrapped with the password; [loginKey] proves the password. */
+    /** Stores the seed wrapped with the password; [loginKey] proves the password. */
     suspend fun storeWrappedKey(loginKey: ByteArray, wrappedKey: ByteArray): Answer<Unit> {
         val body = JSONObject().put("password", base64(loginKey)).put("wrappedKey", base64(wrappedKey))
         return call("/v1/account/wrapped-key", body, 204, method = "PUT") { }
     }
 
+    /** The seed wrapped with the password, for a switch; [loginKey] proves the password. */
+    suspend fun wrappedKey(loginKey: ByteArray): Answer<ByteArray> =
+        call("/v1/account/wrapped-key", JSONObject().put("password", base64(loginKey)), 200) { json ->
+            bytes(json.getString("wrappedKey"))
+        }
+
     suspend fun account(): Answer<AccountInfo> = call("/v1/account", null, 200) { json ->
         AccountInfo(
-            json.getString("account"), json.getInt("generation"), json.getJSONArray("cards").bytesList(),
-            json.optIntOrNull("firstDay"), json.optIntOrNull("lastDay"), json.getBoolean("wrappedKey")
+            json.getString("account"), bytes(json.getString("keyCheck")), json.optIntOrNull("firstDay"),
+            json.optIntOrNull("lastDay"), json.getBoolean("wrappedKey")
         )
     }
 
@@ -176,6 +173,21 @@ class ColotaApi(
             require(days.all { it.day in from..to } && (next == null || next in from + 1..to)) { "Days out of range" }
             DaysPage(days, next)
         }
+
+    /** Every day from [from] to [to] with its blocks, page by page; stops at the first answer other than Ok. */
+    suspend fun eachDay(from: Int, to: Int, each: (StoredDay) -> Unit): Answer<Unit> {
+        var at = from
+        while (true) {
+            val page = when (val answer = days(at, to, blocks = true)) {
+                is Answer.Ok -> answer.value
+                is Answer.Refused -> return answer
+                is Answer.RateLimited -> return answer
+                is Answer.Retry -> return answer
+            }
+            page.days.forEach(each)
+            at = page.next ?: return Answer.Ok(Unit)
+        }
+    }
 
     suspend fun trash(): Answer<List<TrashEntry>> = call("/v1/trash", null, 200) { json ->
         val list = json.getJSONArray("trash")
@@ -197,24 +209,24 @@ class ColotaApi(
         return call("/v1/trash/$id", null, 204, method = "DELETE", route = "DELETE /v1/trash/:id") { }
     }
 
-    suspend fun unlockRequest(id: String): Answer<UnlockRequest> {
+    /** The name of the browser that made request [id], such as `Firefox on Linux`, null without one. */
+    suspend fun unlockRequest(id: String): Answer<String?> {
         require(id.matches(SERVER_ID)) { "Not a request ID" }
         return call("/v1/unlock-requests/$id", null, 200, route = "GET /v1/unlock-requests/:id") { json ->
-            val browser = if (json.isNull("browser")) null else json.getString("browser")
-            UnlockRequest(bytes(json.getString("publicKey")), browser)
+            if (json.isNull("browser")) null else json.getString("browser")
         }
     }
 
-    /** Hands the browser of request [id] the recovery seed [sealed] for its one-time key. */
+    /** Hands the browser of request [id] the seed [sealed] for its one-time key. */
     suspend fun answerUnlock(id: String, sealed: ByteArray): Answer<Unit> {
         require(id.matches(SERVER_ID)) { "Not a request ID" }
         val body = JSONObject().put("sealed", base64(sealed))
         return call("/v1/unlock-requests/$id", body, 204, route = "POST /v1/unlock-requests/:id") { }
     }
 
-    /** Switching again with the same card is answered like the first time. */
-    suspend fun switchPhone(card: ByteArray, adoptions: List<ByteArray>): Answer<Unit> {
-        val body = JSONObject().put("card", base64(card)).put("adoptions", JSONArray(adoptions.map(::base64)))
+    /** Makes this device the recording phone with the new phone ID [device]; the same switch again answers alike. */
+    suspend fun switchPhone(loginKey: ByteArray, device: String): Answer<Unit> {
+        val body = JSONObject().put("password", base64(loginKey)).put("device", device)
         return call("/v1/account/switch", body, 200, 201) { }
     }
 
@@ -314,18 +326,15 @@ class ColotaApi(
             List(inventory.length()) {
                 val stored = inventory.getJSONObject(it)
                 StoredBlock(
-                    stored.getString("hash"), stored.getInt("generation"), stored.getString("series"),
-                    stored.getInt("first"), stored.getInt("last"), stored.getString("key"),
+                    stored.getString("hash"), stored.getString("device"), stored.getString("series"),
+                    stored.getInt("first"), stored.getInt("last"),
                     if (stored.has("block")) bytes(stored.getString("block")) else null
                 )
-            },
-            json.getJSONArray("keyCopies").bytesList(),
-            if (json.isNull("adoption")) null else bytes(json.getString("adoption"))
+            }
         )
     }
 
     private fun JSONObject.optIntOrNull(name: String) = if (isNull(name)) null else getInt(name)
-    private fun JSONArray.bytesList() = List(length()) { bytes(getString(it)) }
     private fun base64(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)
     private fun bytes(text: String) = Base64.getDecoder().decode(text)
 }

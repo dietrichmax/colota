@@ -36,10 +36,18 @@ class ColotaUploads(
     /** One pass. [userAsked] ignores the hold and lets the days the server refused send again. Never throws. */
     suspend fun run(userAsked: Boolean) {
         if (!userAsked && clock() < holdUntilMs) return
+        var historyMismatch = false
         val answer = try {
             val client = storage.pairedClient(api) ?: return
             if (userAsked) sync.release()
-            sync.sync(client).also { applyTrash(client) }
+            val synced = try {
+                sync.sync(client)
+            } catch (e: HistoryMismatch) {
+                AppLogger.e(TAG, "The account's history doesn't check out", e)
+                historyMismatch = true
+                Answer.Retry(0)
+            }
+            synced.also { applyTrash(client) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -48,7 +56,7 @@ class ColotaUploads(
         }
         if (answer is Answer.Ok) failures = 0 else AppLogger.w(TAG, "Sync stopped: $answer")
         try {
-            sync.recordOutcome(answer)
+            sync.recordOutcome(answer, historyMismatch)
         } catch (e: Exception) {
             AppLogger.e(TAG, "Recording how the sync stopped failed", e)
         }

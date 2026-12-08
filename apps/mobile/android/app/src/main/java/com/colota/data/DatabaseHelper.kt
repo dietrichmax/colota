@@ -270,6 +270,7 @@ class DatabaseHelper private constructor(context: Context) :
         if (!db.isReadOnly) {
             db.execSQL("PRAGMA synchronous = NORMAL") // faster writes, safe with WAL
             db.execSQL("PRAGMA foreign_keys = ON")
+            ColotaTables.repair(db)
         }
     }
 

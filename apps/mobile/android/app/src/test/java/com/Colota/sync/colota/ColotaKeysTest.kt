@@ -49,27 +49,32 @@ class ColotaKeysTest {
         .getSharedPreferences("colota_server_keys_test", Context.MODE_PRIVATE)
     private val keystore = FakeKeystore()
     private val colotaKeys = ColotaKeys(prefs, keystore)
-    private val phoneKeys = PhoneKeys(Random(1).nextBytes(32), Random(2).nextBytes(32))
-    private val entropy = Random(3).nextBytes(32)
+    private val seed = Random(3).nextBytes(32)
+    private val keyCheck = SeedKeys.keyCheck(seed)
 
     @Test
-    fun `keys come back as saved, the file holds none in the clear and needs its own Keystore key`() {
-        colotaKeys.savePhone(phoneKeys)
-        colotaKeys.saveWords(entropy)
+    fun `the seed and its block key come back as saved, the file holds neither in the clear`() {
+        colotaKeys.saveSeed(seed)
 
-        assertArrayEquals(phoneKeys.kem, colotaKeys.phone()!!.kem)
-        assertArrayEquals(phoneKeys.sign, colotaKeys.phone()!!.sign)
-        assertArrayEquals(entropy, colotaKeys.words())
+        assertArrayEquals(seed, colotaKeys.seed())
+        assertArrayEquals(SeedKeys.block(seed), colotaKeys.blockKey(keyCheck))
         val file = prefs.all.values.joinToString()
-        for (secret in listOf(phoneKeys.kem, phoneKeys.sign, entropy)) {
+        for (secret in listOf(seed, SeedKeys.block(seed))) {
             assertFalse(file.contains(Base64.getEncoder().encodeToString(secret)))
         }
         keystore.keys[ColotaKeys.PHONE_ALIAS] = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
-        assertNull(colotaKeys.phone())
+        assertNull(colotaKeys.blockKey(keyCheck))
     }
 
     @Test
-    fun `only the words' key needs an unlock, so background sync can still sign with the screen locked`() {
+    fun `a sync state of another seed gets no block key, so this phone never seals blocks the account can't read`() {
+        colotaKeys.saveSeed(seed)
+
+        assertNull(colotaKeys.blockKey(SeedKeys.keyCheck(Random(4).nextBytes(32))))
+    }
+
+    @Test
+    fun `only the seed's key needs an unlock, so background sync can still seal with the screen locked`() {
         val words = ColotaKeys.spec(ColotaKeys.ACCOUNT_ALIAS, true)
         assertTrue(words.isUserAuthenticationRequired)
         assertEquals(ColotaKeys.UNLOCK_SECONDS, words.userAuthenticationValidityDurationSeconds)
@@ -81,81 +86,52 @@ class ColotaKeysTest {
     }
 
     @Test
-    fun `a locked phone gets an exception for reading or replacing the words and keeps them`() {
-        colotaKeys.saveWords(entropy)
+    fun `a locked phone gets an exception for reading or replacing the seed and keeps it with its block key`() {
+        colotaKeys.saveSeed(seed)
         keystore.failures[ColotaKeys.ACCOUNT_ALIAS] = UserNotAuthenticatedException()
 
-        assertThrows(UserNotAuthenticatedException::class.java) { colotaKeys.words() }
-        assertThrows(UserNotAuthenticatedException::class.java) { colotaKeys.saveWords(Random(4).nextBytes(32)) }
+        assertThrows(UserNotAuthenticatedException::class.java) { colotaKeys.seed() }
+        assertThrows(UserNotAuthenticatedException::class.java) { colotaKeys.saveSeed(Random(4).nextBytes(32)) }
+        assertArrayEquals(SeedKeys.block(seed), colotaKeys.blockKey(keyCheck))
         keystore.failures.clear()
-        assertArrayEquals(entropy, colotaKeys.words())
+        assertArrayEquals(seed, colotaKeys.seed())
     }
 
     @Test
     fun `a file whose Keystore keys are gone reads as empty, as after a device transfer, and takes new keys`() {
-        colotaKeys.savePhone(phoneKeys)
-        colotaKeys.saveWords(entropy)
+        colotaKeys.saveSeed(seed)
         keystore.keys.clear()
 
-        assertNull(colotaKeys.phone())
-        assertNull(colotaKeys.words())
-        colotaKeys.saveWords(entropy)
-        assertArrayEquals(entropy, colotaKeys.words())
+        assertNull(colotaKeys.seed())
+        assertNull(colotaKeys.blockKey(keyCheck))
+        colotaKeys.saveSeed(seed)
+        assertArrayEquals(seed, colotaKeys.seed())
     }
 
     @Test
-    fun `words whose Keystore key was invalidated read as null and can be saved again, the phone keys stay`() {
-        colotaKeys.savePhone(phoneKeys)
-        colotaKeys.saveWords(entropy)
+    fun `a seed whose Keystore key was invalidated reads as null and can be saved again, the block key stays`() {
+        colotaKeys.saveSeed(seed)
         keystore.failures[ColotaKeys.ACCOUNT_ALIAS] = KeyPermanentlyInvalidatedException()
 
-        assertNull(colotaKeys.words())
-        assertArrayEquals(phoneKeys.sign, colotaKeys.phone()!!.sign)
-        colotaKeys.saveWords(entropy)
-        assertArrayEquals(entropy, colotaKeys.words())
+        assertNull(colotaKeys.seed())
+        assertArrayEquals(SeedKeys.block(seed), colotaKeys.blockKey(keyCheck))
+        colotaKeys.saveSeed(seed)
+        assertArrayEquals(seed, colotaKeys.seed())
     }
 
     @Test
     fun `reading never changes the file, so a read that overlaps a save can't delete what it saved`() {
-        colotaKeys.savePhone(phoneKeys)
+        colotaKeys.saveSeed(seed)
         val saved = prefs.all.toMap()
-        prefs.edit().remove("kem").commit()
+        prefs.edit().remove("block").commit()
 
-        assertNull(colotaKeys.phone())
-        assertEquals(saved["sign"], prefs.getString("sign", null))
+        assertNull(colotaKeys.blockKey(keyCheck))
+        assertEquals(saved["words"], prefs.getString("words", null))
     }
 
     @Test
-    fun `an entry moved to another name in the file doesn't open`() {
-        colotaKeys.savePhone(phoneKeys)
-        prefs.edit().putString("sign", prefs.getString("kem", null)).commit()
-
-        assertNull(colotaKeys.phone())
-    }
-
-    @Test
-    fun `a day key opens only under its own ID and only with the phone's Keystore key`() {
-        colotaKeys.savePhone(phoneKeys)
-        val key = ColotaObjects.newDayKey()
-        val sealed = colotaKeys.sealDayKey(key)
-
-        assertFalse(sealed.contains(Base64.getEncoder().encodeToString(key.bytes)))
-        assertArrayEquals(key.bytes, colotaKeys.openDayKey(key.id, sealed))
-        assertNull(colotaKeys.openDayKey(ColotaObjects.newDayKey().id, sealed))
-        keystore.keys[ColotaKeys.PHONE_ALIAS] = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
-        assertNull(colotaKeys.openDayKey(key.id, sealed))
-    }
-
-    @Test
-    fun `sealing a day key never creates the phone's Keystore key, so an unpaired phone keeps none`() {
-        assertThrows(IllegalStateException::class.java) { colotaKeys.sealDayKey(ColotaObjects.newDayKey()) }
-        assertEquals(emptyMap<String, SecretKey>(), keystore.keys)
-    }
-
-    @Test
-    fun `clear removes the entries and both Keystore keys, so an unpaired phone keeps nothing that signs or reads`() {
-        colotaKeys.savePhone(phoneKeys)
-        colotaKeys.saveWords(entropy)
+    fun `clear removes the entries and both Keystore keys, so an unpaired phone keeps nothing that seals or reads`() {
+        colotaKeys.saveSeed(seed)
         colotaKeys.clear()
 
         assertEquals(emptyMap<String, Any>(), prefs.all)

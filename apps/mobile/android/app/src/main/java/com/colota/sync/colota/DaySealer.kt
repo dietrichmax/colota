@@ -15,10 +15,8 @@ import com.Colota.data.ColotaTables.STORED
 import com.Colota.sync.colota.DayBlocks.SECONDS_PER_DAY
 import com.Colota.util.AppLogger
 
-/** Seals the next block of each day that needs one and keeps it, with a new key's copies, until it is sent. */
-internal class DaySealer(private val keys: ColotaKeys, private val maxPendingBytes: Int) {
-
-    private val monthKeys = MonthKeys(keys)
+/** Seals the next block of each day that needs one and keeps it until it is sent. */
+internal class DaySealer(private val maxPendingBytes: Int) {
 
     companion object {
         private const val TAG = "DaySealer"
@@ -44,20 +42,18 @@ internal class DaySealer(private val keys: ColotaKeys, private val maxPendingByt
     private class Day(
         val series: String,
         val uploadBase: Long,
-        val keyId: String?,
         val edits: Int,
         val notBefore: Long
     )
 
-    /** See [ColotaSync.seal]; the caller holds the pass lock. [resent] is [MonthKeys.resend]'s, one per pass. */
-    fun seal(db: SQLiteDatabase, card: Card, phone: PhoneKeys, nowSeconds: Long, resent: MutableSet<String>): Int {
-        monthKeys.resend(db, card, phone, resent)
+    /** See [ColotaSync.seal]; the caller holds the pass lock. */
+    fun seal(db: SQLiteDatabase, account: SyncAccount, blockKey: ByteArray, nowSeconds: Long): Int {
         var pending = pendingBytes(db)
         var sealed = 0
         for (day in daysToSeal(db, nowSeconds)) {
             if (pending >= maxPendingBytes) break
             try {
-                val bytes = sealDay(db, card, phone, day, nowSeconds) ?: continue
+                val bytes = sealDay(db, account, blockKey, day, nowSeconds) ?: continue
                 pending += bytes
                 sealed++
             } catch (e: IllegalArgumentException) {
@@ -89,12 +85,18 @@ internal class DaySealer(private val keys: ColotaKeys, private val maxPendingByt
     }
 
     /**
-     * The size of the sealed blocks, or null when the day has nothing to seal now. Reading, the Keystore and sealing
-     * run outside the write lock so recording isn't held up, which is safe because only one pass runs at a time. A
-     * block sealed once the day is over comes with a new summary of all its points, unless the day holds points of
-     * another series the phone no longer has, as after a trash purge, which a summary would hide.
+     * The size of the sealed blocks, or null when the day has nothing to seal now. Reading and sealing run outside the
+     * write lock so recording isn't held up, which is safe because only one pass runs at a time. A block sealed once
+     * the day is over comes with a new summary of all its points, unless the day holds points of another series the
+     * phone no longer has, as after a trash purge, which a summary would hide.
      */
-    private fun sealDay(db: SQLiteDatabase, card: Card, phone: PhoneKeys, day: Int, nowSeconds: Long): Int? {
+    private fun sealDay(
+        db: SQLiteDatabase,
+        account: SyncAccount,
+        blockKey: ByteArray,
+        day: Int,
+        nowSeconds: Long
+    ): Int? {
         val row = dayRow(db, day)
         val (own, others) = blocks(db, day).partition { it.second == row.series }
         val (summaries, foreign) = others.partition { it.first.kind == BlockHeader.SUMMARY }
@@ -108,28 +110,14 @@ internal class DaySealer(private val keys: ColotaKeys, private val maxPendingByt
         }
         val summary = next?.takeIf { dayOver && foreign.isEmpty() }
             ?.let { DaySummary.of(day, points, summaries.map { it.first.hash }) }
-        val summarySeries = summaries.firstOrNull()?.second ?: ColotaObjects.newSeries()
-        val kept = if (next != null) monthKeys.find(db, day) else null
-        val key = kept?.key ?: ColotaObjects.newDayKey()
-        val newKey = next != null && kept == null
-        val copies = if (newKey) DayBlocks.keyCopies(card, day, key, phone.sign) else emptyList()
-        val sealedKey = if (newKey) keys.sealDayKey(key) else kept?.sealed
+        val summarySeries = summaries.firstOrNull()?.second ?: ColotaObjects.newId()
         val sealedAt = maxOf(nowSeconds, row.notBefore)
-        val bytes = next?.let { DayBlocks.seal(it, card, row.series, day, key, sealedAt, phone.sign) }
-        val summaryBytes = summary?.let { DayBlocks.seal(it, card, summarySeries, day, key, sealedAt, phone.sign) }
+        val bytes = next?.let { DayBlocks.seal(it, account, row.series, day, blockKey, sealedAt) }
+        val summaryBytes = summary?.let { DayBlocks.seal(it, account, summarySeries, day, blockKey, sealedAt) }
         return db.inTransaction {
             if (next != null && bytes != null) {
                 saveBlock(db, day, row.series, next, bytes)
                 if (summary != null && summaryBytes != null) saveBlock(db, day, summarySeries, summary, summaryBytes)
-                for ((reader, copy) in listOf(card.kem, card.recovery).zip(copies)) {
-                    ColotaOutbox.insert(db, ColotaOutbox.Copy(key.id, reader, day, copy))
-                }
-                if (sealedKey != null && key.id != row.keyId) {
-                    db.execSQL(
-                        "UPDATE $DAYS SET key_id = ?, sealed_key = ? WHERE day = ?",
-                        arrayOf<Any>(key.id, sealedKey, day)
-                    )
-                }
             }
             // An edit made while this pass read the day isn't in the block, so it keeps the day dirty and counted.
             val sealedEdits = if (next?.kind == BlockHeader.DAY) row.edits else 0
@@ -143,11 +131,11 @@ internal class DaySealer(private val keys: ColotaKeys, private val maxPendingByt
 
     private fun dayRow(db: SQLiteDatabase, day: Int): Day =
         db.rawQuery(
-            "SELECT series, upload_base, key_id, edits, not_before FROM $DAYS WHERE day = ?",
+            "SELECT series, upload_base, edits, not_before FROM $DAYS WHERE day = ?",
             arrayOf(day.toString())
         ).use {
             it.moveToFirst()
-            Day(it.getString(0), it.getLong(1), it.getString(2), it.getInt(3), it.getLong(4))
+            Day(it.getString(0), it.getLong(1), it.getInt(2), it.getLong(3))
         }
 
     /** Every block of [day], each with its series. */

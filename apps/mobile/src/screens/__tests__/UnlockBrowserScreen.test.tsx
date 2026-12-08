@@ -16,7 +16,7 @@ jest.mock("../../services/ColotaServerService", () => ({
   default: {
     getServer: () => mockGetServer(),
     hasAccount: () => mockHasAccount(),
-    readUnlockRequest: (id: string, key: string) => mockReadUnlockRequest(id, key),
+    readUnlockRequest: (id: string) => mockReadUnlockRequest(id),
     unlockBrowser: (id: string, key: string, title: string) => mockUnlockBrowser(id, key, title)
   }
 }))
@@ -58,7 +58,7 @@ describe("UnlockBrowserScreen", () => {
 
     await waitFor(() => expect(screen.getByText("Firefox on Linux asks to open your history.")).toBeTruthy())
     expect(screen.getByText(en["unlockBrowser.warning"])).toBeTruthy()
-    expect(mockReadUnlockRequest).toHaveBeenCalledWith(ID, KEY)
+    expect(mockReadUnlockRequest).toHaveBeenCalledWith(ID)
     expect(mockUnlockBrowser).not.toHaveBeenCalled()
   })
 

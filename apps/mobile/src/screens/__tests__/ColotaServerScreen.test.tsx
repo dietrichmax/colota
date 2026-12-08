@@ -21,7 +21,7 @@ jest.mock("@react-navigation/native", () => ({
 const mockGetServer = jest.fn()
 const mockPair = jest.fn()
 const mockHasAccount = jest.fn()
-const mockAccountHasKeys = jest.fn()
+const mockAccountKeys = jest.fn()
 const mockCreateAccount = jest.fn()
 const mockShowWords = jest.fn()
 const mockCheckWords = jest.fn()
@@ -37,11 +37,11 @@ jest.mock("../../services/ColotaServerService", () => ({
     getServer: () => mockGetServer(),
     pair: (server: string, code: string) => mockPair(server, code),
     hasAccount: () => mockHasAccount(),
-    accountHasKeys: () => mockAccountHasKeys(),
+    accountKeys: () => mockAccountKeys(),
     createAccount: (title: string) => mockCreateAccount(title),
     showWords: (title: string) => mockShowWords(title),
     checkWords: (text: string) => mockCheckWords(text),
-    restore: (text: string, title: string) => mockRestore(text, title),
+    restore: (text: string, password: string, title: string) => mockRestore(text, password, title),
     isRemoved: () => mockIsRemoved(),
     unpair: () => mockUnpair(),
     getStatus: () => mockGetStatus(),
@@ -108,7 +108,7 @@ beforeEach(() => {
   mockPair.mockResolvedValue(undefined)
   mockIsValidEndpointProtocol.mockResolvedValue(true)
   mockHasAccount.mockResolvedValue(false)
-  mockAccountHasKeys.mockResolvedValue(false)
+  mockAccountKeys.mockResolvedValue(null)
   mockCreateAccount.mockResolvedValue(words)
   mockShowWords.mockResolvedValue(words)
   mockCheckWords.mockImplementation(async (text: string) => {
@@ -271,7 +271,7 @@ describe("on a paired phone", () => {
   it("makes no second set of words for an account another phone records to, and offers the takeover", async () => {
     const screen = await renderScreen()
     await waitFor(() => expect(screen.getByTestId("create-btn")).toBeTruthy())
-    mockAccountHasKeys.mockResolvedValue(true)
+    mockAccountKeys.mockResolvedValue({ wrappedKey: false })
     await act(async () => fireEvent.press(screen.getByTestId("create-btn")))
 
     expect(mockCreateAccount).not.toHaveBeenCalled()
@@ -279,8 +279,14 @@ describe("on a paired phone", () => {
     expect(screen.queryByTestId("create-btn")).toBeNull()
   })
 
-  describe("when the account records on another phone", () => {
-    beforeEach(() => mockAccountHasKeys.mockResolvedValue(true))
+  async function typePassword(screen: Awaited<ReturnType<typeof renderScreen>>, password = "sign-in password") {
+    await act(async () => {
+      fireEvent.changeText(screen.getByTestId("restore-password"), password)
+    })
+  }
+
+  describe("when the account records on another phone and the server holds no password copy", () => {
+    beforeEach(() => mockAccountKeys.mockResolvedValue({ wrappedKey: false }))
 
     async function renderTakeover() {
       const screen = await renderScreen()
@@ -294,15 +300,18 @@ describe("on a paired phone", () => {
       })
     }
 
-    it("offers the takeover on opening, so the owner never makes words for an account in use", async () => {
+    it("asks for the words with the password on opening, so the owner never makes words for an account in use", async () => {
       const screen = await renderTakeover()
 
-      expect(screen.getByText(en["colotaServer.restore.hint"])).toBeTruthy()
+      expect(screen.getByText(en["colotaServer.restore.wordsHint"])).toBeTruthy()
+      expect(screen.getByTestId("restore-password")).toBeTruthy()
+      expect(screen.queryByTestId("restore-mode-btn")).toBeNull()
       expect(screen.queryByTestId("create-btn")).toBeNull()
     })
 
     it("counts the words and names the ones not on the list, so a typo shows before anything is sent", async () => {
       const screen = await renderTakeover()
+      await typePassword(screen)
 
       await type(screen, "word1, word2")
       expect(screen.getByText("2 of 24 words")).toBeTruthy()
@@ -318,10 +327,20 @@ describe("on a paired phone", () => {
       expect(mockRestore).not.toHaveBeenCalled()
     })
 
+    it("waits for the password too, since the switch needs it", async () => {
+      const screen = await renderTakeover()
+      await type(screen, words.join(" "))
+
+      expect(screen.getByTestId("restore-btn").props.accessibilityState.disabled).toBe(true)
+      await typePassword(screen)
+      expect(screen.getByTestId("restore-btn").props.accessibilityState.disabled).toBe(false)
+    })
+
     it("ignores a check that comes back after a newer keystroke, so the count never goes back", async () => {
       let late: (value: object) => void = () => {}
       mockCheckWords.mockImplementationOnce(() => new Promise((resolve) => (late = resolve)))
       const screen = await renderTakeover()
+      await typePassword(screen)
 
       await type(screen, "word1")
       await type(screen, words.join(" "))
@@ -334,10 +353,11 @@ describe("on a paired phone", () => {
     it("moves the account behind the screen lock and starts the sync at once", async () => {
       const screen = await renderTakeover()
       await type(screen, words.join(" "))
+      await typePassword(screen)
 
       await act(async () => fireEvent.press(screen.getByTestId("restore-btn")))
 
-      expect(mockRestore).toHaveBeenCalledWith(words.join(" "), en["colotaServer.unlock"])
+      expect(mockRestore).toHaveBeenCalledWith(words.join(" "), "sign-in password", en["colotaServer.unlock"])
       expect(mockRestartTracking).toHaveBeenCalled()
       expect(mockManualFlush).toHaveBeenCalled()
       expect(screen.getByTestId("show-words-btn")).toBeTruthy()
@@ -346,6 +366,7 @@ describe("on a paired phone", () => {
     it("asks for the password after a takeover only as a card, when the server holds no wrapped key", async () => {
       const screen = await renderTakeover()
       await type(screen, words.join(" "))
+      await typePassword(screen)
       mockHasWrappedKey.mockResolvedValue(false)
 
       await act(async () => fireEvent.press(screen.getByTestId("restore-btn")))
@@ -360,6 +381,7 @@ describe("on a paired phone", () => {
       mockRestore.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)))
       const screen = await renderTakeover()
       await type(screen, words.join(" "))
+      await typePassword(screen)
 
       await act(async () => {
         fireEvent.press(screen.getByTestId("restore-btn"))
@@ -371,9 +393,7 @@ describe("on a paired phone", () => {
     })
 
     it.each([
-      ["E_REFUSED", "400", "colotaServer.restore.err.words"],
-      ["E_REFUSED", "409", "colotaServer.restore.err.inUse"],
-      ["E_HISTORY", "A block doesn't open", "colotaServer.restore.err.history"],
+      ["E_WRONG_SEED", "The seed is not the account's", "colotaServer.restore.err.otherWords"],
       ["E_RETRY", "503", "colotaServer.err.offline"],
       ["E_UNTRUSTED", "0", "colotaServer.err.untrusted"],
       ["E_ACCOUNT", "This phone has an account", "colotaServer.err.account"]
@@ -381,6 +401,7 @@ describe("on a paired phone", () => {
       mockRestore.mockRejectedValue(Object.assign(new Error(message), { code }))
       const screen = await renderTakeover()
       await type(screen, words.join(" "))
+      await typePassword(screen)
 
       await act(async () => fireEvent.press(screen.getByTestId("restore-btn")))
 
@@ -389,10 +410,28 @@ describe("on a paired phone", () => {
       expect(screen.getByTestId("restore-btn")).toBeTruthy()
     })
 
+    it("says on the field when the password is wrong, was just changed or tried too often", async () => {
+      const screen = await renderTakeover()
+      await type(screen, words.join(" "))
+      await typePassword(screen)
+
+      for (const [code, message, text] of [
+        ["E_REFUSED", "403", en["colotaServer.browser.err.wrong"]],
+        ["E_REFUSED", "409", en["colotaServer.browser.err.changed"]],
+        ["E_RATE_LIMITED", "0", en["colotaServer.browser.err.limitedLater"]]
+      ]) {
+        mockRestore.mockRejectedValueOnce(Object.assign(new Error(message), { code }))
+        await act(async () => fireEvent.press(screen.getByTestId("restore-btn")))
+        expect(screen.getByText(text)).toBeTruthy()
+      }
+      expect(mockShowAlert).not.toHaveBeenCalled()
+    })
+
     it("stays quiet when the owner cancels the unlock", async () => {
       mockRestore.mockRejectedValue(Object.assign(new Error("Not confirmed"), { code: "E_CANCELLED" }))
       const screen = await renderTakeover()
       await type(screen, words.join(" "))
+      await typePassword(screen)
 
       await act(async () => fireEvent.press(screen.getByTestId("restore-btn")))
 
@@ -403,11 +442,79 @@ describe("on a paired phone", () => {
       mockRestore.mockRejectedValue(Object.assign(new Error("404"), { code: "E_REFUSED" }))
       const screen = await renderTakeover()
       await type(screen, words.join(" "))
+      await typePassword(screen)
+      mockAccountKeys.mockResolvedValue(null)
 
       await act(async () => fireEvent.press(screen.getByTestId("restore-btn")))
 
       expect(mockShowAlert).not.toHaveBeenCalled()
-      expect(screen.getByTestId("create-btn")).toBeTruthy()
+      await waitFor(() => expect(screen.getByTestId("create-btn")).toBeTruthy())
+    })
+  })
+
+  describe("when the account records on another phone and the server holds a password copy", () => {
+    beforeEach(() => mockAccountKeys.mockResolvedValue({ wrappedKey: true }))
+
+    async function renderTakeover() {
+      const screen = await renderScreen()
+      await waitFor(() => expect(screen.getByTestId("restore-password")).toBeTruthy())
+      return screen
+    }
+
+    it("asks for the password alone and moves the account with it", async () => {
+      const screen = await renderTakeover()
+      expect(screen.getByText(en["colotaServer.restore.hint"])).toBeTruthy()
+      expect(screen.queryByTestId("restore-input")).toBeNull()
+      expect(screen.getByTestId("restore-btn").props.accessibilityState.disabled).toBe(true)
+
+      await typePassword(screen)
+      await act(async () => fireEvent.press(screen.getByTestId("restore-btn")))
+
+      expect(mockRestore).toHaveBeenCalledWith("", "sign-in password", en["colotaServer.unlock"])
+      expect(mockRestartTracking).toHaveBeenCalled()
+    })
+
+    it("lets the owner use the words instead and sends them only while they are shown", async () => {
+      const screen = await renderTakeover()
+      await typePassword(screen)
+
+      fireEvent.press(screen.getByTestId("restore-mode-btn"))
+      expect(screen.getByText(en["colotaServer.restore.wordsHint"])).toBeTruthy()
+      await act(async () => {
+        fireEvent.changeText(screen.getByTestId("restore-input"), words.join(" "))
+      })
+      fireEvent.press(screen.getByTestId("restore-mode-btn"))
+      expect(screen.queryByTestId("restore-input")).toBeNull()
+
+      await act(async () => fireEvent.press(screen.getByTestId("restore-btn")))
+      expect(mockRestore).toHaveBeenCalledWith("", "sign-in password", en["colotaServer.unlock"])
+    })
+
+    it("turns to the words when the server's copy doesn't open the account", async () => {
+      mockRestore.mockRejectedValueOnce(
+        Object.assign(new Error("The seed is not the account's"), { code: "E_WRONG_SEED" })
+      )
+      const screen = await renderTakeover()
+      await typePassword(screen)
+
+      await act(async () => fireEvent.press(screen.getByTestId("restore-btn")))
+
+      expect(mockShowAlert).toHaveBeenCalledWith(en["common.error"], en["colotaServer.restore.err.copy"], "error")
+      expect(screen.getByTestId("restore-input")).toBeTruthy()
+    })
+
+    // A password reset in the browser drops the copy between the screen's read and the press.
+    it("reads the account again when the copy is gone, and asks for the words", async () => {
+      mockRestore.mockRejectedValueOnce(Object.assign(new Error("404"), { code: "E_REFUSED" }))
+      const screen = await renderTakeover()
+      await typePassword(screen)
+      mockAccountKeys.mockResolvedValue({ wrappedKey: false })
+
+      await act(async () => fireEvent.press(screen.getByTestId("restore-btn")))
+
+      expect(mockShowAlert).not.toHaveBeenCalled()
+      await waitFor(() => expect(screen.getByTestId("restore-input")).toBeTruthy())
+      expect(screen.queryByTestId("restore-mode-btn")).toBeNull()
     })
   })
 
@@ -422,7 +529,7 @@ describe("on a paired phone", () => {
     expect(mockShowAlert).toHaveBeenCalledWith(en["common.error"], en["colotaServer.err.noLock"], "error")
 
     // A removed phone's token gets 401 for good, so "try again" would be wrong.
-    mockAccountHasKeys.mockRejectedValueOnce(Object.assign(new Error("401"), { code: "E_REFUSED" }))
+    mockAccountKeys.mockRejectedValueOnce(Object.assign(new Error("401"), { code: "E_REFUSED" }))
     await act(async () => fireEvent.press(screen.getByTestId("create-btn")))
     expect(mockShowAlert).toHaveBeenCalledWith(en["common.error"], en["colotaServer.err.removed"], "error")
   })

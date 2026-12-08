@@ -23,7 +23,7 @@ import java.time.ZoneId
  */
 internal object TrashedPoints {
 
-    private const val COLUMNS = "id, latitude, longitude, accuracy, altitude, speed, bearing, battery, " +
+    const val COLUMNS = "id, latitude, longitude, accuracy, altitude, speed, bearing, battery, " +
         "battery_status, timestamp, endpoint, sent, note, created_at, time_zone"
     // A zone is at most 14 hours from UTC.
     private const val ZONE_SECONDS = 14 * 3600L

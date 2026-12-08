@@ -45,7 +45,8 @@ class ColotaPurgeTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val phoneZone = TimeZone.getDefault()
-    private val phone = TestAccount().Phone(1, 10)
+    private val account = TestAccount()
+    private val phone = account.Phone()
     private val colotaKeys =
         ColotaKeys(context.getSharedPreferences("colota_purge_test", Context.MODE_PRIVATE), FakeKeystore())
     private lateinit var server: RuleServer
@@ -136,7 +137,7 @@ class ColotaPurgeTest {
     }
 
     @Test
-    fun `a delete that takes a month key's last stored block leaves a waiting block of that key readable`() {
+    fun `a block of another day that waits through the delete is stored after it`() {
         val (kept, _) = recordAndTrash()
         val early = at(day - 20, 12 * 3600)
         db.saveLocation(latitude = 48.2, longitude = 11.7, timestamp = early)
@@ -146,9 +147,7 @@ class ColotaPurgeTest {
         server.uploadsLimited = false
         settle()
 
-        val refusals = server.refusals()
-        assertTrue("the delete took the key's copies: $refusals", refusals.isNotEmpty())
-        assertTrue(refusals.all { it == "missing_key_copy" })
+        assertEquals(emptyList<String>(), server.refusals())
         assertEquals(listOf(12 * 3600), server.points(day - 20).map { it.time })
         assertEquals(kept, serverTimes())
         assertCleanedUp()
@@ -174,10 +173,10 @@ class ColotaPurgeTest {
         val late = at(day - 1, 20 * 3600)
         db.saveLocation(latitude = 48.1, longitude = 11.6, timestamp = late)
         settle()
-        // The late point's block came after the delete took the month key's copies, and its summary replaces one the
-        // delete took too, which it tries again each time a block of its day goes through, until the delete is resent.
+        // The late point's summary replaces one the delete took, which it tries again each time a block of its day
+        // goes through, until the delete is resent.
         val refusals = server.refusals()
-        assertEquals(listOf("missing_key_copy"), refusals.filter { it != "overlap" })
+        assertEquals(emptyList<String>(), refusals.filter { it != "overlap" })
         assertTrue("the summary of the late point", "overlap" in refusals)
         assertEquals(emptyList<String>(), server.lost())
         assertEquals((kept + late).sorted(), serverTimes())
@@ -277,7 +276,7 @@ class ColotaPurgeTest {
         execSQL("CREATE TEMP TABLE crash (at INTEGER, n INTEGER)")
         execSQL("INSERT INTO temp.crash VALUES ($crashAt, 0)")
         with(ColotaTables) {
-            for (table in listOf(STATE, DAYS, BLOCKS, KEY_COPIES, TRASH, PURGE, PURGE_DAYS)) {
+            for (table in listOf(STATE, DAYS, BLOCKS, TRASH, PURGE, PURGE_DAYS)) {
                 for (op in listOf("INSERT", "UPDATE", "DELETE")) {
                     execSQL(
                         "CREATE TEMP TRIGGER crash_${table}_$op BEFORE $op ON main.$table BEGIN " +
@@ -297,9 +296,9 @@ class ColotaPurgeTest {
         resetSingleton()
         context.deleteDatabase(DatabaseHelper.DATABASE_NAME)
         db = DatabaseHelper.getInstance(context)
-        server = RuleServer(phone.card, phone.keys.kem, phone.bytes)
-        colotaKeys.savePhone(phone.keys)
-        sync().start(phone.card, phone.bytes)
+        server = RuleServer(account.id, phone.device, account.keyCheck, account.blockKey)
+        colotaKeys.saveSeed(account.seed)
+        sync().start(account.id, phone.device, account.keyCheck)
     }
 
     private fun at(day: Int, seconds: Int) = day * 86_400L + seconds

@@ -12,8 +12,9 @@ import com.Colota.data.ColotaTables.STATE
 /**
  * How Colota Server sync stands. [uploadedAt] is when the server last stored a block, in Unix seconds. [failure] says
  * why the last pass stopped, null after one that went through: [REFUSED] or [RETRY] with the [httpStatus] (0 without an
- * answer), [RATE_LIMITED] or [OTHER_KEYS] (the sync state belongs to other keys, so the pass sent nothing). [held]
- * counts the days each upload result holds.
+ * answer), [RATE_LIMITED], [OTHER_KEYS] (the sync state belongs to other keys, so the pass sent nothing) or [HISTORY]
+ * (a block of the account's history didn't check out, so the phone couldn't read all of it). [held] counts the days
+ * each upload result holds.
  */
 class ColotaStatus(val uploadedAt: Long?, val failure: String?, val httpStatus: Int?, val held: Map<String, Int>) {
 
@@ -22,6 +23,7 @@ class ColotaStatus(val uploadedAt: Long?, val failure: String?, val httpStatus: 
         const val RETRY = "retry"
         const val RATE_LIMITED = "rate_limited"
         const val OTHER_KEYS = "other_keys"
+        const val HISTORY = "history"
 
         internal fun read(db: SQLiteDatabase): ColotaStatus? {
             val held = db.rawQuery("SELECT refused, COUNT(*) FROM $DAYS WHERE refused IS NOT NULL GROUP BY refused", null)

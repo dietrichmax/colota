@@ -8,59 +8,71 @@ package com.Colota.sync.colota
 import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
 import com.Colota.data.ColotaTables.STATE
+import java.util.Base64
 
-/** The one row of the sync state: the card it belongs to, its signed bytes and whether the server took it. */
+/**
+ * What this phone's blocks carry: the account and phone ID, in base64, and the key check of the seed whose block key
+ * seals them. [registered] says the server took the phone ID, [takeover] where a takeover stands.
+ */
+class SyncAccount(
+    val account: String,
+    val device: String,
+    val keyCheck: ByteArray,
+    val registered: Boolean,
+    val takeover: Int
+) {
+    /** The server took the phone ID and no takeover is reading the history, so a trash purge may run. */
+    val ready get() = registered && takeover != ColotaState.TAKING_OVER
+
+    /** A takeover that kept its phone ID but whose switch hasn't gone through. */
+    val switchPending get() = !registered && takeover == ColotaState.TAKING_OVER
+}
+
+/** The one row of the sync state. */
 internal object ColotaState {
 
-    // Only the switch registers a later card, so until then it is a switch that hasn't gone through.
-    private const val PENDING_SWITCH = "registered = 0 AND generation > 1"
+    const val MADE_HERE = 0
+    const val TAKING_OVER = 1
+    const val TAKEN_OVER = 2
 
     fun started(db: SQLiteDatabase): Boolean = db.rawQuery("SELECT 1 FROM $STATE", null).use { it.moveToFirst() }
 
-    fun card(db: SQLiteDatabase, registered: Boolean = false): Card? {
-        val where = if (registered) " WHERE registered = 1" else ""
-        return db.rawQuery("SELECT account, device, generation, root, recovery, kem, sign FROM $STATE$where", null).use {
+    fun account(db: SQLiteDatabase): SyncAccount? =
+        db.rawQuery("SELECT account, device, key_check, registered, takeover FROM $STATE", null).use {
             if (!it.moveToFirst()) return null
-            Card(
-                it.getString(0), it.getString(1), it.getInt(2), it.getString(3), it.getString(4), it.getString(5),
-                it.getString(6)
+            SyncAccount(
+                it.getString(0), it.getString(1), Base64.getDecoder().decode(it.getString(2)), it.getInt(3) == 1,
+                it.getInt(4)
             )
         }
-    }
 
-    /** The signed bytes of a first card or, with [switch], of a phone switch's card, while the server hasn't it. */
-    fun unregistered(db: SQLiteDatabase, switch: Boolean): ByteArray? {
-        val which = if (switch) PENDING_SWITCH else "registered = 0 AND generation = 1"
-        return db.rawQuery("SELECT card_bytes FROM $STATE WHERE $which", null)
-            .use { if (it.moveToFirst()) it.getBlob(0) else null }
-    }
-
-    fun insert(db: SQLiteDatabase, card: Card, cardBytes: ByteArray, baseId: Long) {
+    fun insert(db: SQLiteDatabase, account: String, device: String, keyCheck: ByteArray, takeover: Int, baseId: Long) {
         val values = ContentValues().apply {
             put("id", 1)
-            put("account", card.account)
-            put("device", card.device)
-            put("generation", card.generation)
-            put("root", card.root)
-            put("recovery", card.recovery)
-            put("kem", card.kem)
-            put("sign", card.sign)
-            put("card_bytes", cardBytes)
+            put("account", account)
+            put("device", device)
+            put("key_check", Base64.getEncoder().encodeToString(keyCheck))
             put("registered", 0)
+            put("takeover", takeover)
             put("seen_id", baseId)
             put("base_id", baseId)
         }
         db.insertOrThrow(STATE, null, values)
     }
 
-    /** Replaces a switch that never went through with [card], keeping its `base_id`, else starting at [floor]. */
-    fun insertSwitch(db: SQLiteDatabase, card: Card, cardBytes: ByteArray, floor: Long) = db.inTransaction {
-        val baseId = db.rawQuery(
-            "SELECT COALESCE((SELECT base_id FROM $STATE WHERE $PENDING_SWITCH), ?)", arrayOf(floor.toString())
-        ).use { it.moveToFirst(); it.getLong(0) }
-        db.delete(STATE, PENDING_SWITCH, null)
-        insert(db, card, cardBytes, baseId)
-    }
+    /**
+     * Starts a takeover of [account] with the new phone ID [device], replacing one whose switch never went through and
+     * keeping its `base_id`, else starting at [floor].
+     */
+    fun insertTakeover(db: SQLiteDatabase, account: String, device: String, keyCheck: ByteArray, floor: Long) =
+        db.inTransaction {
+            val pending = "registered = 0 AND takeover = $TAKING_OVER"
+            val baseId = db.rawQuery(
+                "SELECT COALESCE((SELECT base_id FROM $STATE WHERE $pending), ?)", arrayOf(floor.toString())
+            ).use { it.moveToFirst(); it.getLong(0) }
+            db.delete(STATE, pending, null)
+            insert(db, account, device, keyCheck, TAKING_OVER, baseId)
+        }
 
     /** Why the last pass stopped and the HTTP status it was answered with, or nulls after one that went through. */
     fun recordFailure(db: SQLiteDatabase, failure: String?, status: Int?) {
@@ -75,9 +87,13 @@ internal object ColotaState {
         db.update(STATE, ContentValues().apply { put("uploaded_at", nowSeconds) }, null, null)
     }
 
-    fun markRegistered(db: SQLiteDatabase, cardBytes: ByteArray) {
-        val update = db.compileStatement("UPDATE $STATE SET registered = 1 WHERE card_bytes = ?")
-        update.bindBlob(1, cardBytes)
-        check(update.executeUpdateDelete() == 1) { "The sync state holds another card" }
+    /** The server took the phone ID [device]. */
+    fun markRegistered(db: SQLiteDatabase, device: String) {
+        val values = ContentValues().apply { put("registered", 1) }
+        check(db.update(STATE, values, "device = ?", arrayOf(device)) == 1) { "The sync state holds another phone ID" }
+    }
+
+    fun markTakenOver(db: SQLiteDatabase) {
+        db.update(STATE, ContentValues().apply { put("takeover", TAKEN_OVER) }, "takeover = $TAKING_OVER", null)
     }
 }
