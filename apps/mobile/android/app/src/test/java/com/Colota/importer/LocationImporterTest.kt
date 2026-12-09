@@ -128,6 +128,27 @@ class LocationImporterTest {
     }
 
     @Test
+    fun `detectFormat takes tst or isotst as the time column, which a recorder export has in place of time`() {
+        assertEquals(ImportFormat.CSV, LocationImporter.detectFormat("acc,lat,lon,tst\n12,52.5,13.4,1704110400"))
+        assertEquals(ImportFormat.CSV, LocationImporter.detectFormat("lat,lon,isotst\n52.5,13.4,2024-01-01T12:00:00Z"))
+        assertNull(LocationImporter.detectFormat("lat,lon,latest\n52.5,13.4,x"))
+    }
+
+    @Test
+    fun `detectFormat takes every header the CSV parser reads, quoted or after a byte order mark`() {
+        assertEquals(ImportFormat.CSV, LocationImporter.detectFormat("ts,lat,lng\n1704110400,52.5,13.4"))
+        assertEquals(ImportFormat.CSV, LocationImporter.detectFormat("\"lat\",\"lon\",\"tst\"\n52.5,13.4,1704110400"))
+        assertEquals(ImportFormat.CSV, LocationImporter.detectFormat("\uFEFFlatitude,longitude,time\n52.5,13.4,x"))
+        assertEquals(ImportFormat.GPX, LocationImporter.detectFormat("\uFEFF<?xml version=\"1.0\"?><gpx version=\"1.1\">"))
+    }
+
+    @Test
+    fun `detectFormat takes QGIS's CSV export, whose coordinates are X and Y`() {
+        assertEquals(ImportFormat.CSV, LocationImporter.detectFormat("X,Y,time\n11.5,48.1,2023/11/14 22:13:20+00"))
+        assertNull(LocationImporter.detectFormat("time,x,y\n2023-11-14T22:13:20Z,0.1,9.8"))
+    }
+
+    @Test
     fun `detectFormat rejects CSV without recognisable header columns`() {
         val sniff = "id,name,description\n0,foo,bar"
         assertNull(LocationImporter.detectFormat(sniff))
@@ -148,7 +169,7 @@ class LocationImporterTest {
     }
 
     @Test
-    fun `imported points get the phone's time zone, since the files carry none`() {
+    fun `imported points without a zone of their own get the phone's time zone`() {
         val phoneZone = TimeZone.getDefault()
         try {
             TimeZone.setDefault(TimeZone.getTimeZone("Asia/Kathmandu"))
@@ -160,6 +181,22 @@ class LocationImporterTest {
         db.readableDatabase.rawQuery("SELECT time_zone FROM ${DatabaseHelper.TABLE_LOCATIONS}", null).use { c ->
             assertTrue(c.moveToFirst())
             assertEquals("Asia/Kathmandu", c.getString(0))
+        }
+    }
+
+    @Test
+    fun `an imported point's own zone wins over the phone's`() {
+        val phoneZone = TimeZone.getDefault()
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("Asia/Kathmandu"))
+            db.bulkInsertImportedLocations(listOf(ImportRow(1_700_000_000L, 52.5, 13.4, null, null, null, null, null, zone = "Etc/GMT-1")))
+        } finally {
+            TimeZone.setDefault(phoneZone)
+        }
+
+        db.readableDatabase.rawQuery("SELECT time_zone FROM ${DatabaseHelper.TABLE_LOCATIONS}", null).use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("Etc/GMT-1", c.getString(0))
         }
     }
 

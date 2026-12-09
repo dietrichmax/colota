@@ -54,6 +54,7 @@ class ImportServiceModule(reactContext: ReactApplicationContext) :
             "application/xml",
             "text/xml",
             "text/csv",
+            "text/comma-separated-values",
             "application/octet-stream",
             "text/plain",
         )

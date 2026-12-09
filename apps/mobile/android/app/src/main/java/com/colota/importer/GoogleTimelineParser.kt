@@ -162,11 +162,11 @@ object GoogleTimelineParser {
             reader.endObject()
 
             val coords = pointStr?.let(::parseLatLngString)
-            val ts = timeStr?.let(::parseIso8601Seconds)
-            if (coords != null && ts != null && isValidLocation(coords.first, coords.second, ts, nowSec)) {
+            val time = timeStr?.let(OffsetZones::read)
+            if (coords != null && time != null && isValidLocation(coords.first, coords.second, time.first, nowSec)) {
                 rows.add(
                     ImportRow(
-                        timestamp = ts,
+                        timestamp = time.first,
                         latitude = coords.first,
                         longitude = coords.second,
                         accuracy = null,
@@ -174,6 +174,7 @@ object GoogleTimelineParser {
                         speed = null,
                         bearing = null,
                         battery = null,
+                        zone = time.second,
                     )
                 )
             } else {
@@ -220,7 +221,7 @@ object GoogleTimelineParser {
 
         val p = pos ?: return null
         val coords = p.latLng?.let(::parseLatLngString) ?: return null
-        val ts = p.timestamp ?: return null
+        val (ts, zone) = p.time ?: return null
         if (!isValidLocation(coords.first, coords.second, ts, nowSec)) return null
 
         return ImportRow(
@@ -232,6 +233,7 @@ object GoogleTimelineParser {
             speed = p.speedMetersPerSecond,
             bearing = null,
             battery = null,
+            zone = zone,
         )
     }
 
@@ -240,7 +242,7 @@ object GoogleTimelineParser {
         val accuracyMeters: Int?,
         val altitudeMeters: Int?,
         val speedMetersPerSecond: Int?,
-        val timestamp: Long?,
+        val time: Pair<Long, String?>?,
     )
 
     private fun readPosition(reader: JsonReader): PositionData {
@@ -248,7 +250,7 @@ object GoogleTimelineParser {
         var accuracy: Int? = null
         var altitude: Int? = null
         var speed: Int? = null
-        var ts: Long? = null
+        var time: Pair<Long, String?>? = null
         reader.beginObject()
         while (reader.hasNext()) {
             when (reader.nextName()) {
@@ -256,12 +258,12 @@ object GoogleTimelineParser {
                 "accuracyMeters" -> accuracy = reader.readNullableInt()
                 "altitudeMeters" -> altitude = reader.readNullableInt()
                 "speedMetersPerSecond" -> speed = reader.readNullableInt()
-                "timestamp" -> ts = if (reader.peek() == JsonToken.STRING) parseIso8601Seconds(reader.nextString()) else { reader.skipValue(); null }
+                "timestamp" -> time = if (reader.peek() == JsonToken.STRING) OffsetZones.read(reader.nextString()) else { reader.skipValue(); null }
                 else -> reader.skipValue()
             }
         }
         reader.endObject()
-        return PositionData(latLng, accuracy, altitude, speed, ts)
+        return PositionData(latLng, accuracy, altitude, speed, time)
     }
 
     // New format encodes coords as e.g. "37.422065°,-122.084089°". The degree sign is

@@ -190,4 +190,24 @@ class GoogleTimelineParserTest {
         }
         throw AssertionError("expected InterruptedException")
     }
+
+    @Test
+    fun `on-device times keep the zone of their offset, legacy UTC times keep none`() {
+        val json = """
+            {
+              "locations": [
+                { "latitudeE7": 525000000, "longitudeE7": 134000000, "timestamp": "2024-01-01T10:00:00Z" }
+              ],
+              "semanticSegments": [
+                { "timelinePath": [ { "point": "52.5°,13.4°", "time": "2024-01-01T13:00:00.000+01:00" } ] }
+              ],
+              "rawSignals": [
+                { "position": { "LatLng": "48.1°,11.5°", "timestamp": "2024-07-01T00:30:00.000+02:00" } }
+              ]
+            }
+        """.trimIndent()
+
+        val rows = GoogleTimelineParser.parse(json.byteInputStream(), cancelled, nowSec).rows
+        assertEquals(listOf(null, "Etc/GMT-1", "Etc/GMT-2"), rows.map { it.zone })
+    }
 }

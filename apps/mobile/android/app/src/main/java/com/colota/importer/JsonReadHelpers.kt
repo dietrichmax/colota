@@ -15,14 +15,14 @@ import java.time.format.DateTimeParseException
 internal fun JsonReader.readNullableInt(): Int? = when (peek()) {
     JsonToken.NULL -> { nextNull(); null }
     JsonToken.NUMBER -> nextDouble().toInt()
-    JsonToken.STRING -> nextString().toIntOrNull()
+    JsonToken.STRING -> nextString().toFiniteDoubleOrNull()?.toInt()
     else -> { skipValue(); null }
 }
 
 internal fun JsonReader.readNullableDouble(): Double? = when (peek()) {
     JsonToken.NULL -> { nextNull(); null }
     JsonToken.NUMBER -> nextDouble()
-    JsonToken.STRING -> nextString().toDoubleOrNull()
+    JsonToken.STRING -> nextString().toFiniteDoubleOrNull()
     else -> { skipValue(); null }
 }
 

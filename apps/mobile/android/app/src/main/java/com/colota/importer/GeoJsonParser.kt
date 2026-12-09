@@ -103,12 +103,19 @@ object GeoJsonParser {
                     reader.beginObject()
                     while (reader.hasNext()) {
                         when (reader.nextName()) {
-                            "time", "timestamp" -> times = readList(reader) { readTimestamp(it) }
-                            "accuracy" -> accuracy = readList(reader) { it.readNullableInt() }
-                            "altitude", "elevation", "ele" -> altitude = readList(reader) { it.readNullableInt() }
-                            "speed", "velocity" -> speed = readList(reader) { it.readNullableInt() }
-                            "bearing", "heading" -> bearing = readList(reader) { it.readNullableDouble() }
-                            "battery" -> battery = readList(reader) { it.readNullableInt() }
+                            in NamedFields.EPOCH_TIME, in NamedFields.TEXT_TIME -> {
+                                val read = readList(reader) { readTimestamp(it) }
+                                // A second time key, as OwnTracks' isotst beside tst, must not undo one that read.
+                                if (times.orEmpty().none { it != null }) times = read
+                            }
+                            // Writers of the short keys put 0 where the device sent no value.
+                            "acc" -> accuracy = readList(reader) { it.readNullableInt()?.takeIf { v -> v != 0 } }
+                            "alt" -> altitude = readList(reader) { it.readNullableInt()?.takeIf { v -> v != 0 } }
+                            in NamedFields.ACCURACY -> accuracy = readList(reader) { it.readNullableInt() }
+                            in NamedFields.ALTITUDE -> altitude = readList(reader) { it.readNullableInt() }
+                            in NamedFields.SPEED -> speed = readList(reader) { it.readNullableInt() }
+                            in NamedFields.BEARING -> bearing = readList(reader) { it.readNullableDouble() }
+                            in NamedFields.BATTERY -> battery = readList(reader) { it.readNullableInt() }
                             "battery_status" -> batteryStatus = readList(reader) { readBatteryStatus(it) }
                             "note" -> note = readList(reader) { readNullableString(it) }
                             else -> reader.skipValue()
@@ -237,14 +244,8 @@ object GeoJsonParser {
     private fun readTimestamp(reader: JsonReader): Long? {
         return when (reader.peek()) {
             JsonToken.NULL -> { reader.nextNull(); null }
-            JsonToken.NUMBER -> {
-                val n = reader.nextDouble()
-                if (n > 1e12) (n / 1000).toLong() else n.toLong()
-            }
-            JsonToken.STRING -> {
-                val s = reader.nextString()
-                parseIso8601Seconds(s)
-            }
+            JsonToken.NUMBER -> NamedFields.epochSeconds(reader.nextDouble())
+            JsonToken.STRING -> NamedFields.textSeconds(reader.nextString())
             else -> { reader.skipValue(); null }
         }
     }

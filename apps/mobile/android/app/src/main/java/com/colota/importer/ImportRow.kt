@@ -5,7 +5,7 @@
 
 package com.Colota.importer
 
-/** Normalised location row produced by a parser. Timestamp is Unix seconds. */
+/** Normalised location row produced by a parser. Timestamp is Unix seconds; zone is an IANA name, null for the phone's. */
 data class ImportRow(
     val timestamp: Long,
     val latitude: Double,
@@ -17,4 +17,5 @@ data class ImportRow(
     val battery: Int?,
     val note: String? = null,
     val batteryStatus: Int? = null,
+    val zone: String? = null,
 )

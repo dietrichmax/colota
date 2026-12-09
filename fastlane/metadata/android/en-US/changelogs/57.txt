@@ -1,1 +1,4 @@
 - Colota is now available in Japanese
+- Import reads more files from other location apps, servers and QGIS, including KML tracks and CSV files with commas or line breaks inside quotes
+- A KML file exported from Colota imports with its accuracy, speed, bearing and battery
+- CSV files are no longer greyed out in the import file picker

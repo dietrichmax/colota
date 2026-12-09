@@ -192,11 +192,12 @@ object LocationImporter {
     }
 
     internal fun detectFormat(sniff: String): ImportFormat? {
-        val firstChar = sniff.firstOrNull { !it.isWhitespace() } ?: return null
+        val text = sniff.removePrefix("\uFEFF")
+        val firstChar = text.firstOrNull { !it.isWhitespace() } ?: return null
         return when (firstChar) {
-            '<' -> detectXmlFormat(sniff)
-            '{' -> detectJsonFormat(sniff)
-            else -> detectCsvFormat(sniff)
+            '<' -> detectXmlFormat(text)
+            '{' -> detectJsonFormat(text)
+            else -> detectCsvFormat(text)
         }
     }
 
@@ -247,12 +248,7 @@ object LocationImporter {
     private fun detectCsvFormat(sniff: String): ImportFormat? {
         val firstLine = sniff.lineSequence().firstOrNull { it.isNotBlank() } ?: return null
         if (!firstLine.contains(',')) return null
-        val headerLower = firstLine.lowercase()
-        val hasLat = "latitude" in headerLower || Regex("(^|,)\\s*lat\\s*(,|$)").containsMatchIn(headerLower)
-        val hasLon = "longitude" in headerLower || Regex("(^|,)\\s*lon\\s*(,|$)").containsMatchIn(headerLower) ||
-            Regex("(^|,)\\s*lng\\s*(,|$)").containsMatchIn(headerLower)
-        val hasTime = "time" in headerLower || "timestamp" in headerLower
-        return if (hasLat && hasLon && hasTime) ImportFormat.CSV else null
+        return if (CsvParser.parseHeader(firstLine).usable) ImportFormat.CSV else null
     }
 
     private fun openStream(contentResolver: ContentResolver, uri: Uri): InputStream =

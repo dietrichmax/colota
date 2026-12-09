@@ -14,16 +14,6 @@ import java.util.concurrent.atomic.AtomicBoolean
  *  the timestamp aliases are required, the rest are optional. */
 object CsvParser {
 
-    private val LAT_ALIASES = setOf("latitude", "lat")
-    private val LON_ALIASES = setOf("longitude", "lon", "lng", "long")
-    private val TS_NUMERIC_ALIASES = setOf("timestamp", "ts")
-    private val TS_ISO_ALIASES = setOf("iso_time", "time", "datetime", "date_time")
-    private val ACCURACY_ALIASES = setOf("accuracy", "acc")
-    private val ALTITUDE_ALIASES = setOf("altitude", "alt", "elevation", "ele")
-    private val SPEED_ALIASES = setOf("speed", "velocity", "vel")
-    private val BEARING_ALIASES = setOf("bearing", "heading", "course", "bear")
-    private val BATTERY_ALIASES = setOf("battery", "batt")
-
     fun parse(
         input: InputStream,
         cancelled: AtomicBoolean,
@@ -36,17 +26,16 @@ object CsvParser {
             val headerLine = reader.readLine()
                 ?: return ParseResult(rows, invalid)
             val cols = parseHeader(headerLine)
-            if (cols.lat < 0 || cols.lon < 0 || (cols.tsNumeric < 0 && cols.tsIso < 0)) {
+            if (!cols.usable) {
                 throw UnsupportedFormatException("CSV header lacks required columns: latitude, longitude, and a timestamp column")
             }
 
-            var line = reader.readLine()
-            while (line != null) {
+            val records = CsvRecords(reader)
+            while (true) {
                 if (cancelled.get()) throw InterruptedException("Import cancelled")
-                if (line.isBlank()) { line = reader.readLine(); continue }
-                val row = readDataRow(line, cols, nowSec)
+                val fields = records.next() ?: break
+                val row = readDataRow(fields, cols, nowSec)
                 if (row != null) rows.add(row) else invalid++
-                line = reader.readLine()
             }
         }
 
@@ -64,39 +53,39 @@ object CsvParser {
         val speed: Int,
         val bearing: Int,
         val battery: Int,
-    )
+    ) {
+        val usable: Boolean get() = lat >= 0 && lon >= 0 && (tsNumeric >= 0 || tsIso >= 0)
+    }
 
     internal fun parseHeader(line: String): HeaderCols {
-        val parts = splitCsvLine(line).map { it.lowercase().trim() }
+        val names = splitCsvLine(line.removePrefix("\uFEFF")).orEmpty()
+        val parts = names.map { it.lowercase() }
         fun indexOfAny(aliases: Set<String>): Int = parts.indexOfFirst { it in aliases }
+        val lat = indexOfAny(NamedFields.LATITUDE)
+        val lon = indexOfAny(NamedFields.LONGITUDE)
+        // GDAL, and so QGIS, writes a point's coordinates as X and Y in the first two columns.
+        val gdal = lat < 0 && lon < 0 && names.take(2).toSet() == setOf("X", "Y")
         return HeaderCols(
-            lat = indexOfAny(LAT_ALIASES),
-            lon = indexOfAny(LON_ALIASES),
-            tsNumeric = indexOfAny(TS_NUMERIC_ALIASES),
-            tsIso = indexOfAny(TS_ISO_ALIASES),
-            accuracy = indexOfAny(ACCURACY_ALIASES),
-            altitude = indexOfAny(ALTITUDE_ALIASES),
-            speed = indexOfAny(SPEED_ALIASES),
-            bearing = indexOfAny(BEARING_ALIASES),
-            battery = indexOfAny(BATTERY_ALIASES),
+            lat = if (gdal) names.indexOf("Y") else lat,
+            lon = if (gdal) names.indexOf("X") else lon,
+            tsNumeric = indexOfAny(NamedFields.EPOCH_TIME),
+            tsIso = indexOfAny(NamedFields.TEXT_TIME),
+            accuracy = indexOfAny(NamedFields.ACCURACY),
+            altitude = indexOfAny(NamedFields.ALTITUDE),
+            speed = indexOfAny(NamedFields.SPEED),
+            bearing = indexOfAny(NamedFields.BEARING),
+            battery = indexOfAny(NamedFields.BATTERY),
         )
     }
 
-    private fun readDataRow(line: String, cols: HeaderCols, nowSec: Long): ImportRow? {
-        val parts = splitCsvLine(line)
-        // Leftover `"` means a quoted field had an unescaped comma; column alignment is
-        // unsafe, drop the row rather than risk shifted lat/lon.
-        if (parts.any { it.contains('"') }) return null
-        fun field(idx: Int): String? = if (idx >= 0 && idx < parts.size) parts[idx].trim().takeIf { it.isNotEmpty() } else null
+    private fun readDataRow(parts: List<String>, cols: HeaderCols, nowSec: Long): ImportRow? {
+        fun field(idx: Int): String? = parts.getOrNull(idx)?.takeIf { it.isNotEmpty() }
 
         val lat = field(cols.lat)?.toDoubleOrNull() ?: return null
         val lon = field(cols.lon)?.toDoubleOrNull() ?: return null
 
-        val ts = field(cols.tsNumeric)?.let { v ->
-            val n = v.toDoubleOrNull() ?: return@let null
-            // Tolerate foreign CSVs that write milliseconds; Colota's own export is seconds.
-            if (n > 1e12) (n / 1000).toLong() else n.toLong()
-        } ?: field(cols.tsIso)?.let { parseIso8601Seconds(it) } ?: return null
+        val ts = field(cols.tsNumeric)?.let(NamedFields::epochOrTextSeconds)
+            ?: field(cols.tsIso)?.let(NamedFields::textSeconds) ?: return null
 
         if (!isValidLocation(lat, lon, ts, nowSec)) return null
 
@@ -104,23 +93,32 @@ object CsvParser {
             timestamp = ts,
             latitude = lat,
             longitude = lon,
-            accuracy = field(cols.accuracy)?.toDoubleOrNull()?.toInt(),
-            altitude = field(cols.altitude)?.toDoubleOrNull()?.toInt(),
-            speed = field(cols.speed)?.toDoubleOrNull()?.toInt(),
-            bearing = field(cols.bearing)?.toDoubleOrNull(),
-            battery = field(cols.battery)?.toDoubleOrNull()?.toInt(),
+            accuracy = field(cols.accuracy)?.toFiniteDoubleOrNull()?.toInt(),
+            altitude = field(cols.altitude)?.toFiniteDoubleOrNull()?.toInt(),
+            speed = field(cols.speed)?.toFiniteDoubleOrNull()?.toInt(),
+            bearing = field(cols.bearing)?.toFiniteDoubleOrNull(),
+            battery = field(cols.battery)?.toFiniteDoubleOrNull()?.toInt(),
         )
     }
 
-    // Single-layer quote stripping. Embedded commas in quoted fields aren't supported.
-    internal fun splitCsvLine(line: String): List<String> {
-        return line.split(",").map { field ->
-            val trimmed = field.trim()
-            if (trimmed.length >= 2 && trimmed.startsWith("\"") && trimmed.endsWith("\"")) {
-                trimmed.substring(1, trimmed.length - 1)
-            } else {
-                trimmed
+    // Null while a quote is open, since its field may go on in the next line.
+    internal fun splitCsvLine(line: String): List<String>? {
+        val fields = ArrayList<String>()
+        val field = StringBuilder()
+        var quoted = false
+        var i = 0
+        while (i < line.length) {
+            val c = line[i]
+            when {
+                c == '"' && quoted && line.getOrNull(i + 1) == '"' -> { field.append('"'); i++ }
+                c == '"' -> quoted = !quoted
+                c == ',' && !quoted -> { fields.add(field.toString().trim()); field.setLength(0) }
+                else -> field.append(c)
             }
+            i++
         }
+        if (quoted) return null
+        fields.add(field.toString().trim())
+        return fields
     }
 }

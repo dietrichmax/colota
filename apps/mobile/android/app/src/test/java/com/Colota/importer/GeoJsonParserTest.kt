@@ -240,6 +240,117 @@ class GeoJsonParserTest {
     }
 
     @Test
+    fun `reads a server export that writes its numbers as text and its heading as course`() {
+        val json = """
+            {
+              "type": "FeatureCollection",
+              "features": [
+                {
+                  "type": "Feature",
+                  "geometry": { "type": "Point", "coordinates": [13.4, 52.5] },
+                  "properties": {
+                    "timestamp": 1704110400,
+                    "accuracy": 8,
+                    "altitude": "512.4",
+                    "velocity": "12.7",
+                    "course": "181.5"
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val result = GeoJsonParser.parse(json.byteInputStream(), cancelled, nowSec)
+        assertEquals(0, result.invalid)
+        val row = result.rows.single()
+        assertEquals(1_704_110_400L, row.timestamp)
+        assertEquals(8, row.accuracy)
+        assertEquals(512, row.altitude)
+        assertEquals(12, row.speed)
+        assertEquals(181.5, row.bearing!!, 1e-9)
+    }
+
+    @Test
+    fun `reads the short keys tst, acc, alt, cog and batt but not vel, whose unit differs between apps`() {
+        val json = """
+            {
+              "type": "FeatureCollection",
+              "features": [
+                {
+                  "type": "Feature",
+                  "geometry": { "type": "Point", "coordinates": [13.4, 52.5] },
+                  "properties": {
+                    "vel": 36,
+                    "tst": 1704110400,
+                    "acc": 12,
+                    "alt": 34,
+                    "cog": 90,
+                    "batt": 55
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val result = GeoJsonParser.parse(json.byteInputStream(), cancelled, nowSec)
+        assertEquals(0, result.invalid)
+        val row = result.rows.single()
+        assertEquals(1_704_110_400L, row.timestamp)
+        assertEquals(12, row.accuracy)
+        assertEquals(34, row.altitude)
+        assertEquals(90.0, row.bearing!!, 1e-9)
+        assertEquals(55, row.battery)
+        assertNull(row.speed)
+    }
+
+    @Test
+    fun `a 0 under acc or alt reads as unknown, since their writers put 0 for a missing value, while a 0 altitude stays`() {
+        val json = """
+            {
+              "type": "FeatureCollection",
+              "features": [
+                {
+                  "type": "Feature",
+                  "geometry": { "type": "Point", "coordinates": [13.4, 52.5] },
+                  "properties": { "tst": 1704110400, "acc": 0, "alt": 0 }
+                },
+                {
+                  "type": "Feature",
+                  "geometry": { "type": "Point", "coordinates": [4.9, 52.4] },
+                  "properties": { "timestamp": 1704110460, "altitude": 0 }
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val rows = GeoJsonParser.parse(json.byteInputStream(), cancelled, nowSec).rows
+        assertNull(rows[0].accuracy)
+        assertNull(rows[0].altitude)
+        assertEquals(0, rows[1].altitude)
+    }
+
+    @Test
+    fun `a number written as text that isn't finite reads as unknown, so no NaN or clamped value reaches a point`() {
+        val json = """
+            {
+              "type": "FeatureCollection",
+              "features": [
+                {
+                  "type": "Feature",
+                  "geometry": { "type": "Point", "coordinates": [13.4, 52.5] },
+                  "properties": { "timestamp": 1704110400, "altitude": "NaN", "speed": "Infinity", "course": "NaN" }
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val row = GeoJsonParser.parse(json.byteInputStream(), cancelled, nowSec).rows.single()
+        assertNull(row.altitude)
+        assertNull(row.speed)
+        assertNull(row.bearing)
+    }
+
+    @Test
     fun `rejects features without a recognised time`() {
         val json = """
             {
@@ -373,5 +484,17 @@ class GeoJsonParserTest {
             return
         }
         throw AssertionError("expected InterruptedException")
+    }
+
+    @Test
+    fun `a second time key that doesn't read keeps the first one's time`() {
+        val json = """
+            {"type":"FeatureCollection","features":[{"type":"Feature",
+              "geometry":{"type":"Point","coordinates":[13.4,52.5]},
+              "properties":{"timestamp":1704110400,"datetime":"2024-01-01 13:00"}}]}
+        """.trimIndent()
+
+        val result = GeoJsonParser.parse(json.byteInputStream(), cancelled, nowSec)
+        assertEquals(1_704_110_400L, result.rows.single().timestamp)
     }
 }

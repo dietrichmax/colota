@@ -57,14 +57,16 @@ object GpxParser {
         while (!(event == XmlPullParser.END_TAG && parser.name == pointName)) {
             if (event == XmlPullParser.START_TAG) {
                 when (parser.name) {
-                    "ele" -> altitude = parser.readTextOrNull()?.toDoubleOrNull()?.toInt()
+                    "ele" -> altitude = parser.readTextOrNull()?.toFiniteDoubleOrNull()?.toInt()
                     "time" -> ts = parser.readTextOrNull()?.let { parseIso8601Seconds(it) }
+                    "speed" -> speed = parser.readTextOrNull()?.toFiniteDoubleOrNull()?.toInt()
+                    "course" -> bearing = parser.readTextOrNull()?.toFiniteDoubleOrNull()
                     "extensions" -> readExtensions(parser) { extName, value ->
                         when (extName.lowercase()) {
-                            "accuracy" -> accuracy = value.toDoubleOrNull()?.toInt()
-                            "speed" -> speed = value.toDoubleOrNull()?.toInt()
-                            "bearing", "heading", "course" -> bearing = value.toDoubleOrNull()
-                            "battery" -> battery = value.toDoubleOrNull()?.toInt()
+                            "accuracy" -> accuracy = value.toFiniteDoubleOrNull()?.toInt()
+                            "speed" -> speed = value.toFiniteDoubleOrNull()?.toInt()
+                            "bearing", "heading", "course" -> bearing = value.toFiniteDoubleOrNull()
+                            "battery" -> battery = value.toFiniteDoubleOrNull()?.toInt()
                         }
                     }
                     else -> parser.skipElement()

@@ -15,12 +15,12 @@ The format is detected automatically from the file content; you don't pick it.
 
 | Format | Extension | Source |
 | --- | --- | --- |
-| **GeoJSON** | `.geojson` | Colota's own export. Any FeatureCollection of Point or MultiPoint features with a `time` property also works. |
+| **GeoJSON** | `.geojson` | Colota's own export, and the GeoJSON export of other location apps and servers: any FeatureCollection of Point or MultiPoint features with a time in `time`, `timestamp` or `tst`. |
 | **Google Timeline (legacy)** | `Records.json` | Older bulk Location History export from [Google Takeout](https://takeout.google.com). Google removed Location History from Takeout in late 2024 - use this format for files exported before then. |
 | **Google Timeline (new)** | `.json` | On-device export from **Android Settings → Location → Location services → Timeline → Export Timeline data**. |
 | **GPX** | `.gpx` | GPS Exchange Format. Sport watches (Garmin TrackPointExtension supported), Strava, generic trackers. |
-| **KML** | `.kml` | Keyhole Markup Language. Google Earth, My Maps. Placemarks with TimeStamps only. |
-| **CSV** | `.csv` | Any CSV with `latitude`, `longitude`, and a time column. Column order doesn't matter. |
+| **KML** | `.kml` | Keyhole Markup Language. Google Earth, GPS logger apps and QGIS. Placemarks with a TimeStamp or a time in their ExtendedData, and time-stamped tracks (`gx:Track`). |
+| **CSV** | `.csv` | Any CSV with `latitude`, `longitude` and a time column such as `time`, `timestamp` or `tst`. Column order doesn't matter. A QGIS export with its geometry as `X` and `Y` works when the layer is in WGS 84. |
 
 For exotic formats (Strava `.fit`, OwnTracks `.rec`, custom tracker dumps) - convert them to one of the above first.
 
@@ -39,7 +39,7 @@ The exported file is saved to your phone's `Downloads` folder.
 {{< screenshots "Import|Import preview" >}}
 
 1. Go to **Settings → Export & import**
-2. Tap **Import a file** and pick the file you want to import. A CSV needs a header with latitude, longitude and a time column
+2. Tap **Import a file** and pick the file you want to import. A CSV needs a header with latitude, longitude (or QGIS's `X` and `Y`) and a time column
 3. Wait for the parse to finish (large Google Timeline files can take 10+ seconds)
 4. Review the preview: new locations, format and date range, and any duplicates or unusable rows being skipped
 5. Optionally switch on **Also queue for upload** (see below), then tap **Import N locations** and confirm
@@ -59,7 +59,7 @@ Rows are dropped silently as "invalid" when any of the following hold:
 - Missing latitude, longitude, or timestamp
 - Coordinates out of range (latitude not in [-90, 90] or longitude not in [-180, 180])
 - Timestamp more than 5 minutes in the future
-- Geometry type isn't a Point or MultiPoint (LineString-only KML Placemarks for example)
+- Geometry type isn't a Point or MultiPoint (a KML LineString in a file without a single timed point for example)
 
 The preview shows the invalid count so you can decide whether to proceed.
 
@@ -93,7 +93,7 @@ The switch **only appears when a sync endpoint is configured and offline mode is
 
 ## Edge Cases
 
-- **KML LineString-only tracks** are skipped. KML's schema doesn't carry per-vertex timestamps, so we can't invent them. The vertices count as "invalid" in the preview so you know data was dropped.
+- **KML LineString-only tracks** are skipped. KML's schema doesn't carry per-vertex timestamps, so we can't invent them. In a file without a single timed point the vertices count as "invalid" in the preview so you know data was dropped. Beside timed points a LineString is the same track drawn again and doesn't count.
 - **GPX without `<time>`** elements are skipped. Same reason - the locations table requires a timestamp.
 - **CSV without lat/lon/time columns** is rejected with a clear error rather than silently producing zero rows.
 - **Very large files** (500 MB+ Google Timeline exports) parse without loading the full document into memory. Expect the preview phase to take some seconds; the actual commit is fast once you confirm.
