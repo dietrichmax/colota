@@ -30,7 +30,7 @@ test("the browser opens the seed with the password and reads the blocks of fixtu
       ...(path !== undefined && i > 0 && { path: path / 100 })
     }))
     assert.deepEqual(
-      points.map(({ at, zoneName, noteText, ...columns }) => columns),
+      points.map(({ at, zoneName, noteText, edit, ...columns }) => columns),
       columns
     )
     assert.deepEqual(
@@ -40,6 +40,14 @@ test("the browser opens the seed with the password and reads the blocks of fixtu
         block.zones[point.zone],
         point.note ? block.notes[point.note - 1] : null
       ])
+    )
+    // An edit names the point before its boundary by its time.
+    assert.deepEqual(
+      points.map((point) => point.edit),
+      block.points.map((point: { time: number }, i: number) => {
+        const edit = block.edits.find((edit: { index: number }) => edit.index === i)
+        return edit && { before: block.header.day * 86_400 + point.time - edit.gap, action: edit.action }
+      })
     )
   }
 })

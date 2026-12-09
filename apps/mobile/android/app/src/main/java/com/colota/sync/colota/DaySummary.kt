@@ -5,6 +5,7 @@
 
 package com.Colota.sync.colota
 
+import com.Colota.data.DatabaseHelper.Companion.BOUNDARY_ACTION_SPLIT
 import com.Colota.sync.colota.BlockHeader.Companion.SUMMARY
 import com.Colota.sync.colota.DayBlocks.SECONDS_PER_DAY
 import java.time.Instant
@@ -26,7 +27,10 @@ internal object DaySummary {
         val track = points.map {
             ThinPoints.Point(it.lat / PointRows.DEGREES, it.lon / PointRows.DEGREES, day * SECONDS_PER_DAY + it.time)
         }
-        val kept = ThinPoints.thin(track, { dates[it] })
+        val kept = ThinPoints.thin(track, { dates[it] }) { i ->
+            val edit = points[i].edit
+            edit?.action == BOUNDARY_ACTION_SPLIT && points[i].time - edit.gap == points[i - 1].time
+        }
         val columns = listOf(kept.map { it.count }.toIntArray(), kept.map { it.path }.toIntArray())
         return NextBlock(SUMMARY, kept.map { points[it.index] }, replaces, columns)
     }
