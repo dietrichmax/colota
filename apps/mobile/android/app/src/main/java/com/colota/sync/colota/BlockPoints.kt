@@ -9,6 +9,7 @@ import com.Colota.data.DatabaseHelper.Companion.BOUNDARY_ACTION_MERGE
 import com.Colota.data.DatabaseHelper.Companion.BOUNDARY_ACTION_SPLIT
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
 import java.util.zip.DataFormatException
 import java.util.zip.Deflater
 import java.util.zip.Inflater
@@ -116,17 +117,23 @@ object BlockPoints {
                 require(at < encoded.size) { "Points cut off" }
                 val byte = encoded[at++].toInt() and 0xFF
                 value = value or ((byte and 0x7F) shl shift)
-                if (byte < 0x80) return value
+                if (byte < 0x80 && (shift < 28 || byte <= 0x0F)) return value
             }
             throw IllegalArgumentException("Varint too long")
         }
+        val utf8 = Charsets.UTF_8.newDecoder()
         fun strings(): List<String> {
             val count = varint()
             require(count in 0..remaining()) { "Impossible list size $count" }
             return List(count) {
                 val size = varint()
                 require(size in 0..remaining()) { "Impossible text size $size" }
-                String(encoded, at, size).also { at += size }
+                val text = try {
+                    utf8.decode(ByteBuffer.wrap(encoded, at, size)).toString()
+                } catch (e: CharacterCodingException) {
+                    throw IllegalArgumentException("Text that isn't UTF-8")
+                }
+                text.also { at += size }
             }
         }
         val count = varint()
@@ -158,7 +165,9 @@ object BlockPoints {
         require(at == encoded.size) { "Bytes after the trip edits" }
         val points = List(count) { i ->
             val c = columns.map { it[i] }
-            require(c[9] in zones.indices && c[10] in 0..notes.size) { "Zone or note out of range" }
+            require(c[0] in 0 until DayBlocks.SECONDS_PER_DAY && c[9] in zones.indices && c[10] in 0..notes.size) {
+                "A point outside its day, or zone or note out of range"
+            }
             BlockPoint(
                 time = c[0], lat = c[1], lon = c[2], accuracy = c[3], altitude = c[4], speed = c[5], bearing = c[6],
                 battery = c[7], batteryStatus = c[8], zone = zones[c[9]], note = if (c[10] == 0) null else notes[c[10] - 1],
