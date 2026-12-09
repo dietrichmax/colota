@@ -211,6 +211,7 @@ describe("importErrorMessage", () => {
 
   it("has a sentence for an expired stash and a fallback for anything else", () => {
     expect(importErrorMessage("E_IMPORT_NO_PENDING")).toContain("expired")
+    expect(importErrorMessage("E_IMPORT_COMMIT_FAILED")).toContain("Choose the file again")
     expect(importErrorMessage(undefined)).toBe("The file could not be read.")
   })
 })

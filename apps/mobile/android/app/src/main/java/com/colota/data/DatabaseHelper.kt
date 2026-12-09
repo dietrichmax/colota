@@ -350,25 +350,31 @@ class DatabaseHelper private constructor(context: Context) :
         return inserted
     }
 
-    // ASC-sorted stream of (ts, lat, lon) triples for merge-walk dedup. Memory stays
-    // O(1) because the caller never materialises the existing-key set.
+    // Paged like getDailyStats: one cursor over millions of rows runs the query again from its first row for each CursorWindow.
     fun forEachLocationKeyInRange(
         startTs: Long,
         endTs: Long,
+        rowsPerQuery: Int = 5_000,
         consumer: (Long, Double, Double) -> Unit,
     ) {
-        readableDatabase.query(
-            TABLE_LOCATIONS,
-            arrayOf("timestamp", "latitude", "longitude"),
-            "timestamp >= ? AND timestamp <= ?",
-            arrayOf(startTs.toString(), endTs.toString()),
-            null, null,
-            "timestamp ASC, latitude ASC, longitude ASC",
-        ).use { cursor ->
-            while (cursor.moveToNext()) {
-                consumer(cursor.getLong(0), cursor.getDouble(1), cursor.getDouble(2))
+        var lastTs = startTs
+        var lastId = -1L
+        do {
+            var rows = 0
+            readableDatabase.rawQuery(
+                "SELECT timestamp, latitude, longitude, id FROM $TABLE_LOCATIONS " +
+                    "WHERE timestamp >= ? AND timestamp <= ? AND (timestamp > ? OR id > ?) " +
+                    "ORDER BY timestamp, id LIMIT $rowsPerQuery",
+                arrayOf(lastTs.toString(), endTs.toString(), lastTs.toString(), lastId.toString()),
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    rows++
+                    lastTs = cursor.getLong(0)
+                    lastId = cursor.getLong(3)
+                    consumer(lastTs, cursor.getDouble(1), cursor.getDouble(2))
+                }
             }
-        }
+        } while (rows == rowsPerQuery)
     }
 
     fun saveLocation(

@@ -1179,6 +1179,7 @@
   "transfer.err.busy": "Ya hay otra importación en curso.",
   "transfer.err.expired": "El archivo que elegiste expiró. Elígelo de nuevo.",
   "transfer.err.noServer": "No hay servidor al que poner en cola. Importa sin poner en cola, o configura uno primero en Conexión.",
+  "transfer.err.stopped": "La importación se detuvo. Elige el archivo de nuevo para añadir el resto. Las ubicaciones ya importadas se omiten.",
   "transfer.err.unreadable": "No se pudo leer el archivo.",
   "transfer.err.unsupported": "Colota no reconoció este archivo. Lee {{formats}}, y rechaza un archivo XML que declare un DOCTYPE.",
   "transfer.err.unsupportedCsv": "En un CSV, el encabezado debe incluir latitud, longitud y una columna de hora.",

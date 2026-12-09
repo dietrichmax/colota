@@ -1242,6 +1242,7 @@
   "transfer.err.busy": "別のインポートがすでに実行中です。",
   "transfer.err.expired": "選んだファイルが使えなくなりました。もう一度選んでください。",
   "transfer.err.noServer": "キューに追加するサーバーがありません。キューに追加せずにインポートするか、先に接続でサーバーを設定してください。",
+  "transfer.err.stopped": "インポートが途中で止まりました。残りを追加するには、もう一度ファイルを選んでください。インポート済みの位置情報はスキップされます。",
   "transfer.err.unreadable": "ファイルを読み取れませんでした。",
   "transfer.err.unsupported": "Colota はこのファイルを認識できませんでした。対応している形式は{{formats}}です。DOCTYPE を宣言している XML ファイルは拒否されます。",
   "transfer.err.unsupportedCsv": "CSV のヘッダーには、緯度、経度、時刻の列が必要です。",

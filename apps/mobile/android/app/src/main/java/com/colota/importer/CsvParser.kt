@@ -14,17 +14,17 @@ import java.util.concurrent.atomic.AtomicBoolean
  *  the timestamp aliases are required, the rest are optional. */
 object CsvParser {
 
-    fun parse(
+    fun read(
         input: InputStream,
         cancelled: AtomicBoolean,
         nowSec: Long,
-    ): ParseResult {
-        val rows = ArrayList<ImportRow>()
+        out: (ImportRow) -> Unit,
+    ): Int {
         var invalid = 0
 
         BufferedReader(InputStreamReader(input, Charsets.UTF_8)).use { reader ->
             val headerLine = reader.readLine()
-                ?: return ParseResult(rows, invalid)
+                ?: return 0
             val cols = parseHeader(headerLine)
             if (!cols.usable) {
                 throw UnsupportedFormatException("CSV header lacks required columns: latitude, longitude, and a timestamp column")
@@ -35,11 +35,11 @@ object CsvParser {
                 if (cancelled.get()) throw InterruptedException("Import cancelled")
                 val fields = records.next() ?: break
                 val row = readDataRow(fields, cols, nowSec)
-                if (row != null) rows.add(row) else invalid++
+                if (row != null) out(row) else invalid++
             }
         }
 
-        return ParseResult(rows, invalid)
+        return invalid
     }
 
     // Column indices into the parsed header row; -1 means "absent".

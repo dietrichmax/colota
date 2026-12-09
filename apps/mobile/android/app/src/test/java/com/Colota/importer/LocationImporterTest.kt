@@ -29,6 +29,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class LocationImporterTest {
 
     private lateinit var db: DatabaseHelper
+    private lateinit var staging: ImportStaging
 
     @Before
     fun setUp() {
@@ -40,10 +41,12 @@ class LocationImporterTest {
         every { AppLogger.e(any(), any(), any()) } just Runs
 
         db = DatabaseHelper.getInstance(ApplicationProvider.getApplicationContext())
+        staging = ImportStaging.create(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir)
     }
 
     @After
     fun tearDown() {
+        staging.close()
         db.close()
         resetDbSingleton()
         unmockkObject(AppLogger)
@@ -254,6 +257,18 @@ class LocationImporterTest {
     }
 
     @Test
+    fun `forEachLocationKeyInRange hands every row over once when a page ends inside a second`() {
+        // Three rows a second and pages of four: page ends fall on each row of a second.
+        val rows = (0 until 13).map { i -> ImportRow(1_000L + i / 3, 52.5, 13.0 + i * 0.001, null, null, null, null, null) }
+        db.bulkInsertImportedLocations(rows)
+
+        val seen = mutableListOf<Pair<Long, Double>>()
+        db.forEachLocationKeyInRange(1_000L, 3_000L, rowsPerQuery = 4) { ts, _, lon -> seen.add(ts to lon) }
+
+        assertEquals(rows.map { it.timestamp to it.longitude }, seen)
+    }
+
+    @Test
     fun `dedup analysis skips rows already present in DB across same date range`() {
         db.bulkInsertImportedLocations(listOf(
             ImportRow(1_700_000_000L, 52.5, 13.4, null, null, null, null, null),
@@ -360,7 +375,7 @@ class LocationImporterTest {
     }
 
     @Test
-    fun `preview folds adjacent file-internal duplicates`() {
+    fun `preview folds a file's own duplicates`() {
         val geojson = """
             {
               "type": "FeatureCollection",
@@ -380,18 +395,18 @@ class LocationImporterTest {
             contentResolver = resolver,
             uri = uri,
             db = db,
+            staging = staging,
             cancelled = AtomicBoolean(false),
             nowSec = 1_750_000_000L,
         )
 
         assertEquals(2, preview.totalParsed)
         assertEquals(1, preview.duplicates)
-        assertEquals(1, preview.rowsToCommit.size)
+        assertEquals(1, preview.newRows)
     }
 
     @Test
     fun `file-internal duplicate that also matches a DB row is fully deduplicated`() {
-        // Naive merge-walk would emit the second copy as new; pre-fold prevents that.
         db.bulkInsertImportedLocations(listOf(
             ImportRow(1_704_110_400L, 52.5, 13.4, null, null, null, null, null),
         ))
@@ -415,17 +430,18 @@ class LocationImporterTest {
             contentResolver = resolver,
             uri = uri,
             db = db,
+            staging = staging,
             cancelled = AtomicBoolean(false),
             nowSec = 1_750_000_000L,
         )
 
         assertEquals(2, preview.totalParsed)
         assertEquals(2, preview.duplicates)
-        assertEquals(0, preview.rowsToCommit.size)
+        assertEquals(0, preview.newRows)
     }
 
     @Test
-    fun `preview merge-walk handles unsorted source by sorting first`() {
+    fun `preview dedups an unsorted file against the database`() {
         db.bulkInsertImportedLocations(listOf(
             ImportRow(1_704_110_500L, 52.51, 13.41, null, null, null, null, null),
         ))
@@ -449,6 +465,7 @@ class LocationImporterTest {
             contentResolver = resolver,
             uri = uri,
             db = db,
+            staging = staging,
             cancelled = AtomicBoolean(false),
             nowSec = 1_750_000_000L,
         )
@@ -456,9 +473,9 @@ class LocationImporterTest {
         // Second feature (12:01:40) collides with the seeded DB row; first feature is new.
         assertEquals(2, preview.totalParsed)
         assertEquals(1, preview.duplicates)
-        assertEquals(1, preview.rowsToCommit.size)
+        assertEquals(1, preview.newRows)
         // The surviving row is the 12:00:00 one.
-        assertEquals(1_704_110_400L, preview.rowsToCommit[0].timestamp)
+        assertEquals(listOf(1_704_110_400L), stagedRows().map { it.timestamp })
     }
 
     @Test
@@ -509,6 +526,7 @@ class LocationImporterTest {
             contentResolver = resolver,
             uri = uri,
             db = db,
+            staging = staging,
             cancelled = AtomicBoolean(false),
             nowSec = 1_750_000_000L,
         )
@@ -517,7 +535,7 @@ class LocationImporterTest {
         assertEquals(2, preview.totalParsed)
         assertEquals(0, preview.invalid)
         assertEquals(1, preview.duplicates)
-        assertEquals(1, preview.rowsToCommit.size)
+        assertEquals(1, preview.newRows)
         assertNotNull(preview.dateRangeStartSec)
         assertEquals(1_704_110_400L, preview.dateRangeStartSec)
         assertEquals(1_704_110_500L, preview.dateRangeEndSec)
@@ -552,6 +570,7 @@ class LocationImporterTest {
             contentResolver = resolver,
             uri = uri,
             db = db,
+            staging = staging,
             cancelled = AtomicBoolean(false),
             nowSec = 1_750_000_000L,
         )
@@ -559,8 +578,42 @@ class LocationImporterTest {
         assertEquals(ImportFormat.GPX, preview.format)
         assertEquals(pointCount, preview.totalParsed)
         assertEquals(0, preview.invalid)
-        assertEquals(pointCount, preview.rowsToCommit.size)
+        assertEquals(pointCount, preview.newRows)
     }
+
+    @Test
+    fun `a file larger than a page dedups against the database and commits every new row once`() {
+        val count = ImportStaging.PAGE_ROWS * 2 + 1
+        val rows = (0 until count).map { i ->
+            ImportRow(1_700_000_000L + i, 52.5, 13.4 + i * 0.0001, null, null, null, null, null)
+        }
+        val seeded = rows.filterIndexed { i, _ -> i % 2 == 0 }
+        db.bulkInsertImportedLocations(seeded)
+        val csv = buildString {
+            append("latitude,longitude,timestamp\n")
+            rows.forEach { append("${it.latitude},${it.longitude},${it.timestamp}\n") }
+        }
+        val resolver = ApplicationProvider.getApplicationContext<android.content.Context>().contentResolver
+
+        val preview = LocationImporter.preview(
+            contentResolver = resolver,
+            uri = writeFixture("pages.csv", csv),
+            db = db,
+            staging = staging,
+            cancelled = AtomicBoolean(false),
+            nowSec = 1_750_000_000L,
+        )
+        var inserted = 0
+        staging.forEachPage { inserted += LocationImporter.commit(db, it) }
+
+        assertEquals(count, preview.totalParsed)
+        assertEquals(seeded.size, preview.duplicates)
+        assertEquals(count - seeded.size, preview.newRows)
+        assertEquals(count - seeded.size, inserted)
+        assertEquals("every point once, the seeded ones not again", count, db.getStats().total)
+    }
+
+    private fun stagedRows(): List<ImportRow> = buildList { staging.forEachPage { addAll(it) } }
 
     private fun writeFixture(name: String, content: String): android.net.Uri {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()

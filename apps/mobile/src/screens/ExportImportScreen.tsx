@@ -198,9 +198,12 @@ export function ExportImportScreen({ navigation }: ScreenProps) {
     } catch (err) {
       logger.error("[ExportImportScreen] Commit failed:", err)
       const code = (err as { code?: string }).code
-      // The native stash expired, so the staged card can only fail again.
-      if (code === "E_IMPORT_NO_PENDING") dropStaged()
       setImportMessage({ text: importErrorMessage(code), failed: true })
+      // Native keeps the staged file only through these two; after any other answer pages may already be in.
+      if (code !== "E_BUSY" && code !== "E_IMPORT_SYNC_UNAVAILABLE") {
+        dropStaged()
+        await read()
+      }
     } finally {
       busyRef.current = null
       setBusy(null)

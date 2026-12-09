@@ -1179,6 +1179,7 @@
   "transfer.err.busy": "另一个导入操作正在运行。",
   "transfer.err.expired": "你选择的文件已过期，请重新选择。",
   "transfer.err.noServer": "没有可用于队列的服务器，请不加入队列导入，或先在“连接”中设置服务器。",
+  "transfer.err.stopped": "导入已中断。请重新选择文件以添加其余部分，已导入的位置将被跳过。",
   "transfer.err.unreadable": "无法读取文件。",
   "transfer.err.unsupported": "Colota 无法识别此文件，它可读取 {{formats}}，并拒绝声明了 DOCTYPE 的 XML 文件。",
   "transfer.err.unsupportedCsv": "CSV 的标头必须包含纬度、经度和时间列。",

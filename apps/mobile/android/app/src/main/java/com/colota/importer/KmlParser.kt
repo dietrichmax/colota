@@ -14,13 +14,14 @@ import java.util.concurrent.atomic.AtomicBoolean
  *  `gx:MultiTrack`. A LineString has no per-vertex times, so it is never imported. */
 object KmlParser {
 
-    fun parse(
+    fun read(
         input: InputStream,
         cancelled: AtomicBoolean,
         nowSec: Long,
-    ): ParseResult {
-        val rows = ArrayList<ImportRow>()
+        out: (ImportRow) -> Unit,
+    ): Int {
         var invalid = 0
+        var kept = 0
         var untimedVertices = 0
 
         val parser = Xml.newPullParser().apply {
@@ -33,7 +34,8 @@ object KmlParser {
             if (cancelled.get()) throw InterruptedException("Import cancelled")
             if (event == XmlPullParser.START_TAG && parser.name == "Placemark") {
                 val placemark = readPlacemark(parser, cancelled, nowSec)
-                rows.addAll(placemark.rows)
+                placemark.rows.forEach(out)
+                kept += placemark.rows.size
                 invalid += placemark.invalid
                 untimedVertices += placemark.untimedVertices
             }
@@ -41,7 +43,7 @@ object KmlParser {
         }
 
         // A LineString beside timed points is the same track drawn again, so its vertices lose nothing.
-        return ParseResult(rows, invalid + if (rows.isEmpty()) untimedVertices else 0)
+        return invalid + if (kept == 0) untimedVertices else 0
     }
 
     private class Placemark(val rows: List<ImportRow>, val invalid: Int, val untimedVertices: Int)
