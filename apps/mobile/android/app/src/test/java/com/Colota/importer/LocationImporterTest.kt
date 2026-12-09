@@ -169,7 +169,7 @@ class LocationImporterTest {
     }
 
     @Test
-    fun `imported points get the phone's time zone, since the files carry none`() {
+    fun `imported points without a zone of their own get the phone's time zone`() {
         val phoneZone = TimeZone.getDefault()
         try {
             TimeZone.setDefault(TimeZone.getTimeZone("Asia/Kathmandu"))
@@ -181,6 +181,22 @@ class LocationImporterTest {
         db.readableDatabase.rawQuery("SELECT time_zone FROM ${DatabaseHelper.TABLE_LOCATIONS}", null).use { c ->
             assertTrue(c.moveToFirst())
             assertEquals("Asia/Kathmandu", c.getString(0))
+        }
+    }
+
+    @Test
+    fun `an imported point's own zone wins over the phone's`() {
+        val phoneZone = TimeZone.getDefault()
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("Asia/Kathmandu"))
+            db.bulkInsertImportedLocations(listOf(ImportRow(1_700_000_000L, 52.5, 13.4, null, null, null, null, null, zone = "Etc/GMT-1")))
+        } finally {
+            TimeZone.setDefault(phoneZone)
+        }
+
+        db.readableDatabase.rawQuery("SELECT time_zone FROM ${DatabaseHelper.TABLE_LOCATIONS}", null).use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("Etc/GMT-1", c.getString(0))
         }
     }
 

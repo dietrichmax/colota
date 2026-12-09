@@ -327,7 +327,7 @@ class DatabaseHelper private constructor(context: Context) :
                     locationStmt.bindLong(10, row.timestamp)
                     locationStmt.bindLong(11, sentFlag)
                     locationStmt.bindLong(12, nowSec)
-                    locationStmt.bindString(13, timeZone)
+                    locationStmt.bindString(13, row.zone ?: timeZone)
                     val locationId = locationStmt.executeInsert()
                     if (locationId == -1L) continue
                     inserted++
