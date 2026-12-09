@@ -40,7 +40,7 @@ The exported file is saved to your phone's `Downloads` folder.
 
 1. Go to **Settings → Export & import**
 2. Tap **Import a file** and pick the file you want to import. A CSV needs a header with latitude, longitude (or QGIS's `X` and `Y`) and a time column
-3. Wait for the parse to finish (large Google Timeline files can take 10+ seconds)
+3. Wait for the parse to finish (a file with millions of points can take several minutes)
 4. Review the preview: new locations, format and date range, and any duplicates or unusable rows being skipped
 5. Optionally switch on **Also queue for upload** (see below), then tap **Import N locations** and confirm
 
@@ -96,4 +96,5 @@ The switch **only appears when a sync endpoint is configured and offline mode is
 - **KML LineString-only tracks** are skipped. KML's schema doesn't carry per-vertex timestamps, so we can't invent them. In a file without a single timed point the vertices count as "invalid" in the preview so you know data was dropped. Beside timed points a LineString is the same track drawn again and doesn't count.
 - **GPX without `<time>`** elements are skipped. Same reason - the locations table requires a timestamp.
 - **CSV without lat/lon/time columns** is rejected with a clear error rather than silently producing zero rows.
-- **Very large files** (500 MB+ Google Timeline exports) parse without loading the full document into memory. Expect the preview phase to take some seconds; the actual commit is fast once you confirm.
+- **Very large files** (500 MB+ Google Timeline exports) are read point by point. The preview keeps the points in a file in the app's cache until you import or discard them or close the screen, and for 15 minutes at most, so it needs free storage for a second copy. For millions of points the preview and the import can each take several minutes.
+- **An import that stops partway** keeps what it wrote. Pick the file again to add the rest; the locations already in count as duplicates.

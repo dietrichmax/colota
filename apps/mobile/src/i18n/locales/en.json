@@ -1261,6 +1261,7 @@
   "transfer.err.busy": "Another import is already running.",
   "transfer.err.expired": "The file you picked expired. Choose it again.",
   "transfer.err.noServer": "There is no server to queue to. Import without queueing, or set one up on Connection first.",
+  "transfer.err.stopped": "The import stopped. Choose the file again to add the rest. Locations already imported are skipped.",
   "transfer.err.unreadable": "The file could not be read.",
   "transfer.err.unsupported": "Colota did not recognise this file. It reads {{formats}}, and it refuses an XML file that declares a DOCTYPE.",
   "transfer.err.unsupportedCsv": "In a CSV, the header must include latitude, longitude and a time column.",

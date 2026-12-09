@@ -15,12 +15,12 @@ object GpxParser {
 
     private val POINT_ELEMENTS = setOf("wpt", "rtept", "trkpt")
 
-    fun parse(
+    fun read(
         input: InputStream,
         cancelled: AtomicBoolean,
         nowSec: Long,
-    ): ParseResult {
-        val rows = ArrayList<ImportRow>()
+        out: (ImportRow) -> Unit,
+    ): Int {
         var invalid = 0
 
         val parser = Xml.newPullParser().apply {
@@ -33,12 +33,12 @@ object GpxParser {
             if (cancelled.get()) throw InterruptedException("Import cancelled")
             if (event == XmlPullParser.START_TAG && parser.name in POINT_ELEMENTS) {
                 val row = readPoint(parser, nowSec)
-                if (row != null) rows.add(row) else invalid++
+                if (row != null) out(row) else invalid++
             }
             event = parser.next()
         }
 
-        return ParseResult(rows, invalid)
+        return invalid
     }
 
     private fun readPoint(parser: XmlPullParser, nowSec: Long): ImportRow? {

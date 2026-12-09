@@ -371,6 +371,47 @@ describe("ExportImportScreen", () => {
       expect(api.getByTestId("import-file-row")).toBeTruthy()
     })
 
+    // Native drops the staged file after a failed commit, and the pages before the failure are in.
+    it("drops the card and reads the count again when a commit stops partway", async () => {
+      mockCommitImport.mockRejectedValue({ code: "E_IMPORT_COMMIT_FAILED" })
+      const api = renderScreen()
+      await api.findByText("12,483")
+      await stage(api)
+      mockGetStats.mockResolvedValue(stats({ total: 17483 }))
+
+      fireEvent.press(api.getByTestId("import-commit-btn"))
+
+      expect(await api.findByText(/The import stopped\./)).toBeTruthy()
+      expect(await api.findByText("17,483")).toBeTruthy()
+      expect(api.queryByTestId("import-commit-btn")).toBeNull()
+    })
+
+    // Native answers a busy lock before it touches the staged file.
+    it("keeps the card when another import holds the lock", async () => {
+      mockCommitImport.mockRejectedValue({ code: "E_BUSY" })
+      const api = renderScreen()
+      await api.findByText("12,483")
+      await stage(api)
+
+      fireEvent.press(api.getByTestId("import-commit-btn"))
+
+      expect(await api.findByText("Another import is already running.")).toBeTruthy()
+      expect(api.getByTestId("import-commit-btn")).toBeTruthy()
+    })
+
+    // Native keeps the staged file when only the queue switch was wrong.
+    it("keeps the card when there is no server to queue to", async () => {
+      mockCommitImport.mockRejectedValue({ code: "E_IMPORT_SYNC_UNAVAILABLE" })
+      const api = renderScreen()
+      await api.findByText("12,483")
+      await stage(api)
+
+      fireEvent.press(api.getByTestId("import-commit-btn"))
+
+      expect(await api.findByText(/There is no server to queue to/)).toBeTruthy()
+      expect(api.getByTestId("import-commit-btn")).toBeTruthy()
+    })
+
     // A running parse holds the import lock, so leaving the screen has to release it.
     it("cancels a parse still running when the screen closes", async () => {
       mockPickImportSource.mockResolvedValue({ uri: "content://file" })
@@ -417,7 +458,7 @@ describe("ExportImportScreen", () => {
       expect(api.getByTestId("import-file-row")).toBeTruthy()
     })
 
-    // The stash sits in native memory on a 15 minute timer, so leaving the screen has to free it.
+    // The stash sits in the app's cache on a 15 minute timer, so leaving the screen has to free it.
     it("frees the native stash when the screen goes", async () => {
       const api = renderScreen()
       await api.findByText("12,483")

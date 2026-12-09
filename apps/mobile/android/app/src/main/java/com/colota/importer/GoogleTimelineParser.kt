@@ -14,12 +14,12 @@ import java.util.concurrent.atomic.AtomicBoolean
  *  on-device `semanticSegments` / `rawSignals` schema in one pass. */
 object GoogleTimelineParser {
 
-    fun parse(
+    fun read(
         input: InputStream,
         cancelled: AtomicBoolean,
         nowSec: Long,
-    ): ParseResult {
-        val rows = ArrayList<ImportRow>()
+        out: (ImportRow) -> Unit,
+    ): Int {
         var invalid = 0
 
         JsonReader(input.reader(Charsets.UTF_8)).use { reader ->
@@ -27,22 +27,22 @@ object GoogleTimelineParser {
             while (reader.hasNext()) {
                 if (cancelled.get()) throw InterruptedException("Import cancelled")
                 when (reader.nextName()) {
-                    "locations" -> invalid += readLegacyLocations(reader, cancelled, rows, nowSec)
-                    "semanticSegments" -> invalid += readSemanticSegments(reader, cancelled, rows, nowSec)
-                    "rawSignals" -> invalid += readRawSignals(reader, cancelled, rows, nowSec)
+                    "locations" -> invalid += readLegacyLocations(reader, cancelled, out, nowSec)
+                    "semanticSegments" -> invalid += readSemanticSegments(reader, cancelled, out, nowSec)
+                    "rawSignals" -> invalid += readRawSignals(reader, cancelled, out, nowSec)
                     else -> reader.skipValue()
                 }
             }
             reader.endObject()
         }
 
-        return ParseResult(rows, invalid)
+        return invalid
     }
 
     private fun readLegacyLocations(
         reader: JsonReader,
         cancelled: AtomicBoolean,
-        rows: ArrayList<ImportRow>,
+        out: (ImportRow) -> Unit,
         nowSec: Long,
     ): Int {
         var invalid = 0
@@ -50,7 +50,7 @@ object GoogleTimelineParser {
         while (reader.hasNext()) {
             if (cancelled.get()) throw InterruptedException("Import cancelled")
             val row = readLegacyLocation(reader, nowSec)
-            if (row != null) rows.add(row) else invalid++
+            if (row != null) out(row) else invalid++
         }
         reader.endArray()
         return invalid
@@ -108,14 +108,14 @@ object GoogleTimelineParser {
     private fun readSemanticSegments(
         reader: JsonReader,
         cancelled: AtomicBoolean,
-        rows: ArrayList<ImportRow>,
+        out: (ImportRow) -> Unit,
         nowSec: Long,
     ): Int {
         var invalid = 0
         reader.beginArray()
         while (reader.hasNext()) {
             if (cancelled.get()) throw InterruptedException("Import cancelled")
-            invalid += readSemanticSegment(reader, cancelled, rows, nowSec)
+            invalid += readSemanticSegment(reader, cancelled, out, nowSec)
         }
         reader.endArray()
         return invalid
@@ -124,14 +124,14 @@ object GoogleTimelineParser {
     private fun readSemanticSegment(
         reader: JsonReader,
         cancelled: AtomicBoolean,
-        rows: ArrayList<ImportRow>,
+        out: (ImportRow) -> Unit,
         nowSec: Long,
     ): Int {
         var invalid = 0
         reader.beginObject()
         while (reader.hasNext()) {
             when (reader.nextName()) {
-                "timelinePath" -> invalid += readTimelinePath(reader, cancelled, rows, nowSec)
+                "timelinePath" -> invalid += readTimelinePath(reader, cancelled, out, nowSec)
                 else -> reader.skipValue()
             }
         }
@@ -142,7 +142,7 @@ object GoogleTimelineParser {
     private fun readTimelinePath(
         reader: JsonReader,
         cancelled: AtomicBoolean,
-        rows: ArrayList<ImportRow>,
+        out: (ImportRow) -> Unit,
         nowSec: Long,
     ): Int {
         var invalid = 0
@@ -164,7 +164,7 @@ object GoogleTimelineParser {
             val coords = pointStr?.let(::parseLatLngString)
             val time = timeStr?.let(OffsetZones::read)
             if (coords != null && time != null && isValidLocation(coords.first, coords.second, time.first, nowSec)) {
-                rows.add(
+                out(
                     ImportRow(
                         timestamp = time.first,
                         latitude = coords.first,
@@ -188,7 +188,7 @@ object GoogleTimelineParser {
     private fun readRawSignals(
         reader: JsonReader,
         cancelled: AtomicBoolean,
-        rows: ArrayList<ImportRow>,
+        out: (ImportRow) -> Unit,
         nowSec: Long,
     ): Int {
         var invalid = 0
@@ -196,7 +196,7 @@ object GoogleTimelineParser {
         while (reader.hasNext()) {
             if (cancelled.get()) throw InterruptedException("Import cancelled")
             val row = readRawSignal(reader, nowSec)
-            if (row != null) rows.add(row) else invalid++
+            if (row != null) out(row) else invalid++
         }
         reader.endArray()
         return invalid

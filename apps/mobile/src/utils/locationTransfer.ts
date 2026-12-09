@@ -162,6 +162,8 @@ export function importErrorMessage(code: string | undefined): string {
       return t("transfer.err.expired")
     case "E_IMPORT_SYNC_UNAVAILABLE":
       return t("transfer.err.noServer")
+    case "E_IMPORT_COMMIT_FAILED":
+      return t("transfer.err.stopped")
     default:
       return t("transfer.err.unreadable")
   }

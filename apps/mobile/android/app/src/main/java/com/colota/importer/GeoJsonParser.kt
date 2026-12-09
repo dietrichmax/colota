@@ -23,12 +23,12 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object GeoJsonParser {
 
-    fun parse(
+    fun read(
         input: InputStream,
         cancelled: AtomicBoolean,
         nowSec: Long,
-    ): ParseResult {
-        val rows = ArrayList<ImportRow>()
+        out: (ImportRow) -> Unit,
+    ): Int {
         var invalid = 0
 
         JsonReader(input.reader(Charsets.UTF_8)).use { reader ->
@@ -41,7 +41,7 @@ object GeoJsonParser {
                         while (reader.hasNext()) {
                             if (cancelled.get()) throw InterruptedException("Import cancelled")
                             val result = readFeature(reader, nowSec)
-                            rows.addAll(result.rows)
+                            result.rows.forEach(out)
                             invalid += result.invalid
                         }
                         reader.endArray()
@@ -52,7 +52,7 @@ object GeoJsonParser {
             reader.endObject()
         }
 
-        return ParseResult(rows = rows, invalid = invalid)
+        return invalid
     }
 
     private class FeatureResult(val rows: List<ImportRow>, val invalid: Int)
@@ -282,8 +282,3 @@ internal fun isValidLocation(lat: Double, lon: Double, tsSec: Long, nowSec: Long
     if (tsSec > nowSec + 5 * 60) return false
     return true
 }
-
-data class ParseResult(
-    val rows: List<ImportRow>,
-    val invalid: Int,
-)

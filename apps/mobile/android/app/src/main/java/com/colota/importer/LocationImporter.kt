@@ -33,85 +33,67 @@ object LocationImporter {
         contentResolver: ContentResolver,
         uri: Uri,
         db: DatabaseHelper,
+        staging: ImportStaging,
         cancelled: AtomicBoolean,
         nowSec: Long = System.currentTimeMillis() / 1000,
     ): PreviewResult {
         val parseStart = System.currentTimeMillis()
-        val (format, parse) = openStream(contentResolver, uri).use { stream ->
+        var parsed = 0
+        var invalid = 0
+        val format = openStream(contentResolver, uri).use { stream ->
             val (sniffBytes, sniffString) = readSniff(stream)
             val detected = detectFormat(sniffString)
                 ?: throw UnsupportedFormatException("Could not detect file format")
             val combined = SequenceInputStream(ByteArrayInputStream(sniffBytes), stream)
-            val result = when (detected) {
-                ImportFormat.GEOJSON -> GeoJsonParser.parse(combined, cancelled, nowSec)
-                ImportFormat.GOOGLE_TIMELINE_LEGACY,
-                ImportFormat.GOOGLE_TIMELINE_NEW -> GoogleTimelineParser.parse(combined, cancelled, nowSec)
-                ImportFormat.GPX -> GpxParser.parse(combined, cancelled, nowSec)
-                ImportFormat.KML -> KmlParser.parse(combined, cancelled, nowSec)
-                ImportFormat.CSV -> CsvParser.parse(combined, cancelled, nowSec)
+            parsed = staging.fill { out ->
+                invalid = when (detected) {
+                    ImportFormat.GEOJSON -> GeoJsonParser.read(combined, cancelled, nowSec, out)
+                    ImportFormat.GOOGLE_TIMELINE_LEGACY,
+                    ImportFormat.GOOGLE_TIMELINE_NEW -> GoogleTimelineParser.read(combined, cancelled, nowSec, out)
+                    ImportFormat.GPX -> GpxParser.read(combined, cancelled, nowSec, out)
+                    ImportFormat.KML -> KmlParser.read(combined, cancelled, nowSec, out)
+                    ImportFormat.CSV -> CsvParser.read(combined, cancelled, nowSec, out)
+                }
             }
-            detected to result
+            detected
         }
         val parseMs = System.currentTimeMillis() - parseStart
-        val rate = if (parseMs > 0) parse.rows.size * 1000L / parseMs else parse.rows.size.toLong()
-        AppLogger.i(TAG, "Parsed ${parse.rows.size} rows (${parse.invalid} invalid) in ${parseMs}ms (~$rate rows/s) format=$format")
+        val rate = if (parseMs > 0) parsed * 1000L / parseMs else parsed.toLong()
+        AppLogger.i(TAG, "Parsed $parsed rows ($invalid invalid) in ${parseMs}ms (~$rate rows/s) format=$format")
 
         if (cancelled.get()) throw InterruptedException("Import cancelled")
-        if (parse.rows.isEmpty()) {
-            return PreviewResult(
+        val range = staging.range()
+            ?: return PreviewResult(
                 format = format,
                 totalParsed = 0,
-                invalid = parse.invalid,
+                invalid = invalid,
                 duplicates = 0,
                 dateRangeStartSec = null,
                 dateRangeEndSec = null,
-                rowsToCommit = emptyList(),
+                newRows = 0,
             )
-        }
 
         val dedupStart = System.currentTimeMillis()
-        val sortedIncoming = parse.rows.sortedWith(
-            compareBy<ImportRow> { it.timestamp }
-                .thenBy { it.latitude }
-                .thenBy { it.longitude },
-        )
-        // Fold in-file dupes first or the merge-walk's cmp==0 branch can leak a
-        // second copy past an already-matched DB key.
-        val (deduped, inFileDuplicates) = foldInFileDuplicates(sortedIncoming)
-        val minTs = deduped.first().timestamp
-        val maxTs = deduped.last().timestamp
-        val (unique, dbDuplicates) = mergeWalkDedup(db, deduped, minTs, maxTs, cancelled)
-        val duplicates = inFileDuplicates + dbDuplicates
+        staging.remove { drop ->
+            db.forEachLocationKeyInRange(range.first, range.last) { ts, lat, lon ->
+                if (cancelled.get()) throw InterruptedException("Import cancelled")
+                drop(dedupKey(ts, lat, lon))
+            }
+        }
+        val newRows = staging.count()
+        val duplicates = parsed - newRows
         val dedupMs = System.currentTimeMillis() - dedupStart
-        AppLogger.i(TAG, "Dedup: ${unique.size} new, $duplicates duplicates in ${dedupMs}ms")
+        AppLogger.i(TAG, "Dedup: $newRows new, $duplicates duplicates in ${dedupMs}ms")
 
         return PreviewResult(
             format = format,
-            totalParsed = parse.rows.size,
-            invalid = parse.invalid,
+            totalParsed = parsed,
+            invalid = invalid,
             duplicates = duplicates,
-            dateRangeStartSec = minTs,
-            dateRangeEndSec = maxTs,
-            rowsToCommit = unique,
+            dateRangeStartSec = range.first,
+            dateRangeEndSec = range.last,
+            newRows = newRows,
         )
-    }
-
-    private fun foldInFileDuplicates(sorted: List<ImportRow>): Pair<List<ImportRow>, Int> {
-        if (sorted.size <= 1) return sorted to 0
-        val out = ArrayList<ImportRow>(sorted.size)
-        out.add(sorted[0])
-        var lastKey = dedupKey(sorted[0].timestamp, sorted[0].latitude, sorted[0].longitude)
-        var dupes = 0
-        for (i in 1 until sorted.size) {
-            val k = dedupKey(sorted[i].timestamp, sorted[i].latitude, sorted[i].longitude)
-            if (k == lastKey) {
-                dupes++
-            } else {
-                out.add(sorted[i])
-                lastKey = k
-            }
-        }
-        return out to dupes
     }
 
     fun commit(db: DatabaseHelper, rows: List<ImportRow>, options: CommitOptions = CommitOptions()): Int {
@@ -149,46 +131,6 @@ object LocationImporter {
             customFields = options.customFields,
             apiFormat = options.apiFormat,
         )
-    }
-
-    // Merge-walks the sorted incoming list against an ASC DB cursor in `[minTs, maxTs]`
-    // so peak memory doesn't scale with the size of the existing history.
-    private fun mergeWalkDedup(
-        db: DatabaseHelper,
-        sortedIncoming: List<ImportRow>,
-        minTs: Long,
-        maxTs: Long,
-        cancelled: AtomicBoolean,
-    ): Pair<List<ImportRow>, Int> {
-        val unique = ArrayList<ImportRow>(sortedIncoming.size)
-        var duplicates = 0
-        var idx = 0
-        db.forEachLocationKeyInRange(minTs, maxTs) { dbTs, dbLat, dbLon ->
-            if (cancelled.get()) throw InterruptedException("Import cancelled")
-            val dbKey = dedupKey(dbTs, dbLat, dbLon)
-            while (idx < sortedIncoming.size) {
-                val row = sortedIncoming[idx]
-                val incomingKey = dedupKey(row.timestamp, row.latitude, row.longitude)
-                val cmp = compareDedupKey(incomingKey, dbKey)
-                when {
-                    cmp < 0 -> { unique.add(row); idx++ }
-                    cmp == 0 -> { duplicates++; idx++; return@forEachLocationKeyInRange }
-                    else -> return@forEachLocationKeyInRange
-                }
-            }
-        }
-        while (idx < sortedIncoming.size) {
-            if (cancelled.get()) throw InterruptedException("Import cancelled")
-            unique.add(sortedIncoming[idx])
-            idx++
-        }
-        return unique to duplicates
-    }
-
-    private fun compareDedupKey(a: DedupKey, b: DedupKey): Int {
-        if (a.ts != b.ts) return a.ts.compareTo(b.ts)
-        if (a.latE6 != b.latE6) return a.latE6.compareTo(b.latE6)
-        return a.lonE6.compareTo(b.lonE6)
     }
 
     internal fun detectFormat(sniff: String): ImportFormat? {
@@ -281,7 +223,7 @@ data class PreviewResult(
     val duplicates: Int,
     val dateRangeStartSec: Long?,
     val dateRangeEndSec: Long?,
-    val rowsToCommit: List<ImportRow>,
+    val newRows: Int,
 )
 
 data class CommitOptions(
