@@ -1,5 +1,6 @@
 package com.Colota.sync.colota
 
+import com.Colota.data.DatabaseHelper.Companion.BOUNDARY_ACTION_SPLIT
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
@@ -83,6 +84,38 @@ class ColotaObjectsTest {
             assertThrows(IllegalArgumentException::class.java) { BlockPoints.decode(encoded + list) }
         }
         assertEquals(pointsOf(blocks[0]), BlockPoints.decode(encoded + 0))
+    }
+
+    @Test
+    fun `a number at the 32-bit edge reads as the browser reads it and one past it is refused`() {
+        fun raw(vararg values: Int) = ByteArray(values.size) { values[it].toByte() }
+        // One point in zone "A" whose latitude takes five bytes, then its trip edit list.
+        fun onePoint(fifthByte: Int, vararg edits: Int) =
+            raw(1, 1, 1, 0x41, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF, fifthByte) + ByteArray(10) + raw(*edits)
+        assertEquals(Int.MIN_VALUE, BlockPoints.decode(onePoint(0x0F)).single().lat)
+        val maxGap = onePoint(0x0F, 1, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0x07, 1)
+        assertEquals(TripEdit(Int.MAX_VALUE, BOUNDARY_ACTION_SPLIT), BlockPoints.decode(maxGap).single().edit)
+        for (broken in listOf(onePoint(0x10), onePoint(0x0F, 1, 0, 0x80, 0x80, 0x80, 0x80, 0x08, 1))) {
+            assertThrows(IllegalArgumentException::class.java) { BlockPoints.decode(broken) }
+        }
+    }
+
+    @Test
+    fun `a point outside its day, an index past its list or broken text is refused, as the browser refuses it`() {
+        fun raw(vararg values: Int) = ByteArray(values.size) { values[it].toByte() }
+        val zoneA = raw(1, 1, 1, 0x41, 0)
+        val broken = listOf(
+            zoneA + raw(1) + ByteArray(11),
+            zoneA + ByteArray(9) + raw(2, 0, 0),
+            zoneA + ByteArray(10) + raw(2, 0),
+            raw(0, 0, 2, 0),
+            raw(1, 1, 1, 0xC3, 0) + ByteArray(12)
+        )
+        for (bytes in broken) {
+            assertThrows(IllegalArgumentException::class.java) { BlockPoints.decode(bytes) }
+        }
+        val byteOrderMark = raw(1, 1, 4, 0xEF, 0xBB, 0xBF, 0x41, 0) + ByteArray(12)
+        assertEquals("\uFEFFA", BlockPoints.decode(byteOrderMark).single().zone)
     }
 
     @Test

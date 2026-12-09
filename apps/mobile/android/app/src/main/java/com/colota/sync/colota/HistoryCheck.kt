@@ -5,8 +5,6 @@
 
 package com.Colota.sync.colota
 
-import com.Colota.sync.colota.DayBlocks.SECONDS_PER_DAY
-
 /** The server's history doesn't match what the account's seed allows. */
 class HistoryMismatch(message: String) : Exception(message)
 
@@ -31,13 +29,9 @@ internal class HistoryCheck(private val account: String, private val blockKey: B
         }
     }
 
-    private fun pointsOf(plaintext: ByteArray): List<BlockPoint> {
-        val points = try {
-            BlockPoints.decode(BlockPoints.unpack(plaintext))
-        } catch (e: IllegalArgumentException) {
-            throw HistoryMismatch("A block's points don't read")
-        }
-        if (points.any { it.time !in 0 until SECONDS_PER_DAY }) throw HistoryMismatch("A point lies outside its day")
-        return points
+    private fun pointsOf(plaintext: ByteArray): List<BlockPoint> = try {
+        BlockPoints.decode(BlockPoints.unpack(plaintext))
+    } catch (e: IllegalArgumentException) {
+        throw HistoryMismatch("A block's points don't read")
     }
 }

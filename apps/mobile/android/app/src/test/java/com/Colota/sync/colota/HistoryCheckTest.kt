@@ -57,7 +57,7 @@ class HistoryCheckTest {
     @Test
     fun `a point outside its day is refused, or a block could place points in any year`() {
         for (time in listOf(-1, 86_400)) {
-            refuses("A point lies outside its day") { day(phone.block(day, 0, listOf(account.point(time)))) }
+            refuses("A block's points don't read") { day(phone.block(day, 0, listOf(account.point(time)))) }
         }
     }
 

@@ -165,6 +165,32 @@ test("broken points stop the decoder instead of hanging or filling the tab's mem
   assert.deepEqual(decodePoints(new Uint8Array([0, 0, 0])), { zones: [], notes: [], points: [], edits: [] })
 })
 
+test("a number at the 32-bit edge reads as the app reads it and one past it stops the decoder", () => {
+  // One point in zone "A" whose latitude takes five bytes, then its trip edit list.
+  const onePoint = (fifthByte: number, ...edits: number[]) =>
+    Uint8Array.from([1, 1, 1, 0x41, 0, 0, 0xff, 0xff, 0xff, 0xff, fifthByte, ...Array(10).fill(0), ...edits])
+  assert.equal(decodePoints(onePoint(0x0f)).points[0].lat, -(2 ** 31))
+  const maxGap = onePoint(0x0f, 1, 0, 0xff, 0xff, 0xff, 0xff, 0x07, 1)
+  assert.deepEqual(decodePoints(maxGap).edits, [{ index: 0, gap: 2 ** 31 - 1, action: 1 }])
+  for (const broken of [onePoint(0x10), onePoint(0x0f, 1, 0, 0x80, 0x80, 0x80, 0x80, 0x08, 1)]) {
+    assert.throws(() => decodePoints(broken))
+  }
+})
+
+test("a point outside its day, an index past its list or broken text stops the decoder, as the app refuses it", () => {
+  const zoneA = [1, 1, 1, 0x41, 0]
+  const broken = [
+    [...zoneA, 1, ...Array(11).fill(0)],
+    [...zoneA, ...Array(9).fill(0), 2, 0, 0],
+    [...zoneA, ...Array(10).fill(0), 2, 0],
+    [0, 0, 2, 0],
+    [1, 1, 1, 0xc3, 0, ...Array(12).fill(0)]
+  ]
+  for (const bytes of broken) assert.throws(() => decodePoints(Uint8Array.from(bytes)))
+  const byteOrderMark = Uint8Array.from([1, 1, 4, 0xef, 0xbb, 0xbf, 0x41, 0, ...Array(12).fill(0)])
+  assert.deepEqual(decodePoints(byteOrderMark).zones, ["\ufeffA"])
+})
+
 test("a point belongs to the local date in its own zone, so a late evening in Berlin is not the next UTC day", () => {
   const point = (at: number, zoneName: string) => ({ at, zoneName }) as Point
   // 2026-06-30 23:30 UTC is already July 1st in Berlin, and still June 30th in New York.

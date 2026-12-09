@@ -85,13 +85,13 @@ A block is `frame([header, iv, ciphertext])`: the header, a 12-byte IV and the A
 
 The plaintext is the encoded points compressed with raw deflate, with the compressed length as a 4-byte big-endian number in front. The whole plaintext, length included, is padded with zeros to a power of two from 128 bytes to 1 MiB, which keeps the block under the server's limit of 2 MiB. Compressed bytes differ between deflate implementations, so a reader must accept any valid deflate stream.
 
-The encoded points are unsigned LEB128 varints:
+The encoded points are unsigned LEB128 varints of at most 32 bits: at most five bytes, the fifth below 16. Text is UTF-8, read as it stands, a leading byte order mark included. A reader refuses a block that breaks a rule of this section, so the app and the browser read the same points from the same bytes.
 
 1. The number of points.
 2. The zone list: a count, then each zone as its UTF-8 length and its IANA name, in the order the points first use them.
 3. The note list, in the same form and order.
 4. The twelve columns of the table below, one after the other: every point's `time`, then every point's `lat` and so on. Each value is a 32-bit integer, stored as the zigzag-encoded difference to the value before it in the same column. The first value is compared with 0. Differences wrap around in 32 bits.
-5. The trip edits, which a block without any may leave out: a count, then for each edit, sorted by point, the index of the point after the boundary as the difference to the index of the edit before it (the first one to 0), the seconds back to the point before the boundary, at least 1, and the action, 0 for merge and 1 for split.
+5. The trip edits, which a block without any may leave out: a count, then for each edit, sorted by point, the index of the point after the boundary as the difference to the index of the edit before it (the first one to 0), the seconds back to the point before the boundary, 1 to 2^31 - 1, and the action, 0 for merge and 1 for split.
 
 | Column          | Unit                                                       |
 | --------------- | ---------------------------------------------------------- |

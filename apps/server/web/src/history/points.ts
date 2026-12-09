@@ -47,6 +47,9 @@ export type Point = Columns & {
   edit?: Edit
 }
 
+// Text as the app reads it: a leading byte order mark stays and broken UTF-8 is refused.
+const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
+
 /**
  * The encoded points of a block, read as FORMATS.md describes them. Throws on anything else, so a broken block can't
  * hang or exhaust the tab.
@@ -59,23 +62,26 @@ export function decodePoints(
   let at = 0
   const varint = () => {
     let value = 0
-    // A 32-bit value takes at most five bytes.
+    // A 32-bit value takes at most five bytes, the fifth holding its top four bits.
     for (let shift = 0; shift <= 28; shift += 7) {
       if (at >= encoded.length) throw new Error("The points end too early")
       const byte = encoded[at++]
       value += (byte & 127) * 2 ** shift
-      if (byte < 128) return value
+      if (byte < 128 && (shift < 28 || byte < 16)) return value
     }
     throw new Error("A number in the points is too long")
   }
   const left = () => encoded.length - at
-  const strings = () =>
-    Array.from({ length: Math.min(varint(), left()) }, () => {
+  const strings = () => {
+    const total = varint()
+    if (total > left()) throw new Error("A list in the points is too long")
+    return Array.from({ length: total }, () => {
       const length = varint()
       if (length > left()) throw new Error("A name in the points is too long")
       at += length
-      return new TextDecoder().decode(encoded.subarray(at - length, at))
+      return utf8.decode(encoded.subarray(at - length, at))
     })
+  }
   const count = varint()
   const [zones, notes] = [strings(), strings()]
   // Each point takes at least one byte per column.
@@ -89,6 +95,12 @@ export function decodePoints(
       point[column] = previous
     }
   }
+  const within = (value: number, last: number) => value >= 0 && value <= last
+  for (const { time, zone, note } of points) {
+    if (!within(time, 86_399) || !within(zone, zones.length - 1) || !within(note, notes.length)) {
+      throw new Error("A point lies outside its day or names no zone or note")
+    }
+  }
   const edits: EncodedEdit[] = []
   // A block sealed without trip edits may end here.
   if (left()) {
@@ -100,7 +112,7 @@ export function decodePoints(
       const step = varint()
       index += step
       const [gap, action] = [varint(), varint()]
-      if ((i > 0 && step === 0) || index >= count || gap === 0 || (action !== 0 && action !== 1)) {
+      if ((i > 0 && step === 0) || index >= count || gap === 0 || gap >= 2 ** 31 || (action !== 0 && action !== 1)) {
         throw new Error("A trip edit names no boundary")
       }
       edits.push({ index, gap, action })
