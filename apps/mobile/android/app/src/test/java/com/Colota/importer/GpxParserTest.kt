@@ -6,6 +6,7 @@
 package com.Colota.importer
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -116,6 +117,51 @@ class GpxParserTest {
         val result = GpxParser.parse(gpx.byteInputStream(), cancelled, nowSec)
         assertEquals(1, result.invalid)
         assertTrue(result.rows.isEmpty())
+    }
+
+    @Test
+    fun `reads speed and course written straight into the trkpt, as GPX 1_0 has them`() {
+        val gpx = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <gpx version="1.0" xmlns="http://www.topografix.com/GPX/1/0">
+              <trk><trkseg>
+                <trkpt lat="52.5" lon="13.4">
+                  <ele>30</ele>
+                  <time>2024-01-01T12:00:00Z</time>
+                  <course>181.5</course>
+                  <speed>4.7</speed>
+                  <src>gps</src>
+                  <hdop>0.9</hdop>
+                </trkpt>
+              </trkseg></trk>
+            </gpx>
+        """.trimIndent()
+
+        val row = GpxParser.parse(gpx.byteInputStream(), cancelled, nowSec).rows.single()
+        assertEquals(4, row.speed)
+        assertEquals(181.5, row.bearing!!, 1e-9)
+    }
+
+    @Test
+    fun `a value that isn't finite reads as unknown, so no NaN heading fails the upload queue`() {
+        val gpx = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <gpx version="1.0">
+              <trk><trkseg>
+                <trkpt lat="52.5" lon="13.4">
+                  <ele>Infinity</ele>
+                  <time>2024-01-01T12:00:00Z</time>
+                  <course>NaN</course>
+                  <speed>Infinity</speed>
+                </trkpt>
+              </trkseg></trk>
+            </gpx>
+        """.trimIndent()
+
+        val row = GpxParser.parse(gpx.byteInputStream(), cancelled, nowSec).rows.single()
+        assertNull(row.altitude)
+        assertNull(row.bearing)
+        assertNull(row.speed)
     }
 
     @Test

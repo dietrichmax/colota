@@ -91,6 +91,120 @@ class KmlParserTest {
     }
 
     @Test
+    fun `reads a gx Track whose when and coord alternate, and the same track as a LineString beside it counts as nothing lost`() {
+        val kml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
+              <Document>
+                <Placemark>
+                  <LineString><coordinates>13.4,52.5,30 13.5,52.6,31</coordinates></LineString>
+                </Placemark>
+                <Placemark>
+                  <gx:Track>
+                    <gx:altitudeMode>absolute</gx:altitudeMode>
+                    <when>2024-01-01T12:00:00.000Z</when>
+                    <gx:coord>13.4 52.5 30</gx:coord>
+                    <when>2024-01-01T13:00:01+01:00</when>
+                    <gx:coord>13.5 52.6</gx:coord>
+                  </gx:Track>
+                </Placemark>
+              </Document>
+            </kml>
+        """.trimIndent()
+
+        val result = KmlParser.parse(kml.byteInputStream(), cancelled, nowSec)
+        assertEquals(listOf(1_704_110_400L, 1_704_110_401L), result.rows.map { it.timestamp })
+        assertEquals(listOf(52.5 to 13.4, 52.6 to 13.5), result.rows.map { it.latitude to it.longitude })
+        assertEquals(listOf(30, null), result.rows.map { it.altitude })
+        assertEquals(0, result.invalid)
+    }
+
+    @Test
+    fun `reads the tracks of a gx MultiTrack whose times come before their coordinates`() {
+        val kml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
+              <Placemark>
+                <gx:MultiTrack>
+                  <gx:interpolate>0</gx:interpolate>
+                  <gx:Track>
+                    <when>2024-01-01T12:00:00Z</when>
+                    <when>2024-01-01T12:00:10Z</when>
+                    <gx:coord>13.4 52.5 30</gx:coord>
+                    <gx:coord>13.5 52.6 31</gx:coord>
+                    <ExtendedData><SchemaData schemaUrl="#s"><gx:SimpleArrayData name="speed"><gx:value>3</gx:value></gx:SimpleArrayData></SchemaData></ExtendedData>
+                  </gx:Track>
+                  <gx:Track>
+                    <when>2024-01-01T12:01:00Z</when>
+                    <gx:coord>13.6 52.7 32</gx:coord>
+                  </gx:Track>
+                </gx:MultiTrack>
+              </Placemark>
+            </kml>
+        """.trimIndent()
+
+        val result = KmlParser.parse(kml.byteInputStream(), cancelled, nowSec)
+        assertEquals(0, result.invalid)
+        assertEquals(listOf(1_704_110_400L, 1_704_110_410L, 1_704_110_460L), result.rows.map { it.timestamp })
+        assertEquals(listOf(52.5, 52.6, 52.7), result.rows.map { it.latitude })
+    }
+
+    @Test
+    fun `a track point without its time or coordinate is invalid and does not shift the pairs after it`() {
+        val kml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
+              <Placemark>
+                <gx:Track>
+                  <when>not a time</when>
+                  <when>2024-01-01T12:00:10Z</when>
+                  <when>2024-01-01T12:00:20Z</when>
+                  <when/>
+                  <gx:coord>13.4 52.5</gx:coord>
+                  <gx:coord>13.5 52.6</gx:coord>
+                  <gx:coord/>
+                  <gx:coord>13.7 52.8</gx:coord>
+                </gx:Track>
+              </Placemark>
+            </kml>
+        """.trimIndent()
+
+        val result = KmlParser.parse(kml.byteInputStream(), cancelled, nowSec)
+        assertEquals(listOf(1_704_110_410L to 52.6), result.rows.map { it.timestamp to it.latitude })
+        assertEquals(3, result.invalid)
+    }
+
+    @Test
+    fun `a Placemark with a timed Point and a gx Track gives both, and the Point's time stays off the track`() {
+        val kml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
+              <Placemark>
+                <TimeStamp><when>2024-01-01T11:00:00Z</when></TimeStamp>
+                <Point><coordinates>13.0,52.0</coordinates></Point>
+                <gx:Track>
+                  <when>2024-01-01T12:00:00Z</when>
+                  <gx:coord>13.4 52.5</gx:coord>
+                </gx:Track>
+              </Placemark>
+            </kml>
+        """.trimIndent()
+
+        val result = KmlParser.parse(kml.byteInputStream(), cancelled, nowSec)
+        assertEquals(0, result.invalid)
+        assertEquals(setOf(1_704_106_800L to 52.0, 1_704_110_400L to 52.5), result.rows.map { it.timestamp to it.latitude }.toSet())
+    }
+
+    @Test
+    fun `Colota's own KML export reads back whole, its Track Path LineString counting as nothing lost`() {
+        val kml = javaClass.getResource("/golden/export/points.kml")!!.openStream()
+
+        val result = KmlParser.parse(kml, cancelled, nowSec)
+        assertEquals(6, result.rows.size)
+        assertEquals(0, result.invalid)
+    }
+
+    @Test
     fun `parseCoordinatesText handles whitespace-separated tuples`() {
         val text = """
             13.4,52.5,30
@@ -117,5 +231,92 @@ class KmlParserTest {
             return
         }
         throw AssertionError("expected InterruptedException")
+    }
+
+    @Test
+    fun `Colota's own KML export brings back accuracy, speed, bearing and battery from its ExtendedData`() {
+        val kml = javaClass.getResource("/golden/export/points.kml")!!.openStream()
+
+        val first = KmlParser.parse(kml, cancelled, nowSec).rows.single { it.latitude == 48.137154 }
+        assertEquals(8, first.accuracy)
+        assertEquals(520, first.altitude)
+        assertEquals(1, first.speed)
+        assertEquals(270.5, first.bearing!!, 1e-9)
+        assertEquals(91, first.battery)
+    }
+
+    @Test
+    fun `reads QGIS's KML export, whose time and fields sit only in SchemaData`() {
+        val kml = """
+            <?xml version="1.0" encoding="utf-8" ?>
+            <kml xmlns="http://www.opengis.net/kml/2.2">
+            <Document id="root_doc">
+            <Folder><name>points</name>
+              <Placemark>
+                <ExtendedData><SchemaData schemaUrl="#points">
+                  <SimpleData name="time">2023/11/14 22:13:20+00</SimpleData>
+                  <SimpleData name="accuracy">8.5</SimpleData>
+                  <SimpleData name="altitude">520.2</SimpleData>
+                  <SimpleData name="speed">1.4</SimpleData>
+                </SchemaData></ExtendedData>
+                <Point><coordinates>11.576124,48.137154</coordinates></Point>
+              </Placemark>
+            </Folder>
+            </Document></kml>
+        """.trimIndent()
+
+        val result = KmlParser.parse(kml.byteInputStream(), cancelled, nowSec)
+        assertEquals(0, result.invalid)
+        val row = result.rows.single()
+        assertEquals(1_700_000_000L, row.timestamp)
+        assertEquals(48.137154, row.latitude, 1e-9)
+        assertEquals(8, row.accuracy)
+        assertEquals(520, row.altitude)
+        assertEquals(1, row.speed)
+    }
+
+    @Test
+    fun `the named altitude wins over the 0 LIBKML writes into a point's coordinates`() {
+        val kml = """
+            <kml xmlns="http://www.opengis.net/kml/2.2"><Document><Placemark>
+              <ExtendedData><SchemaData schemaUrl="#points.schema">
+                <SimpleData name="time">2023-11-14T22:13:20Z</SimpleData>
+                <SimpleData name="altitude">520.2</SimpleData>
+              </SchemaData></ExtendedData>
+              <Point><coordinates>11.576124,48.137154,0</coordinates></Point>
+            </Placemark></Document></kml>
+        """.trimIndent()
+
+        assertEquals(520, KmlParser.parse(kml.byteInputStream(), cancelled, nowSec).rows.single().altitude)
+    }
+
+    @Test
+    fun `a TimeStamp wins over a time in ExtendedData`() {
+        val kml = """
+            <kml xmlns="http://www.opengis.net/kml/2.2"><Document><Placemark>
+              <TimeStamp><when>2024-01-01T12:00:00Z</when></TimeStamp>
+              <ExtendedData><Data name="time"><value>2023-11-14T22:13:20Z</value></Data></ExtendedData>
+              <Point><coordinates>13.4,52.5</coordinates></Point>
+            </Placemark></Document></kml>
+        """.trimIndent()
+
+        assertEquals(1_704_110_400L, KmlParser.parse(kml.byteInputStream(), cancelled, nowSec).rows.single().timestamp)
+    }
+
+    @Test
+    fun `a time named timestamp reads as epoch seconds or as GDAL's text, which QGIS writes for a DateTime field`() {
+        fun placemark(time: String) = """
+            <Placemark>
+              <ExtendedData><Data name="timestamp"><value>$time</value></Data></ExtendedData>
+              <Point><coordinates>11.576124,48.137154</coordinates></Point>
+            </Placemark>
+        """
+        val kml = """<kml xmlns="http://www.opengis.net/kml/2.2"><Document>
+            ${placemark("1700000000")}${placemark("2023/11/14 22:14:20+00")}
+            </Document></kml>"""
+
+        val result = KmlParser.parse(kml.byteInputStream(), cancelled, nowSec)
+        assertEquals(0, result.invalid)
+        assertEquals(listOf(1_700_000_000L, 1_700_000_060L), result.rows.map { it.timestamp })
     }
 }
