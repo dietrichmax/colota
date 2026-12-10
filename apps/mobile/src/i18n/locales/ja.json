@@ -1321,6 +1321,7 @@
   "tripDetail.previous": "前のトリップ",
   "tripDetail.speed": "速度",
   "tripDetail.speedChart": "トリップ中の速度。平均 {{avg}}、最大 {{max}}",
+  "tripDetail.speedDerived": "時間と距離から算出",
   "tripDetail.split.confirm": "分割",
   "tripDetail.split.failed.message": "ここでトリップを分割できませんでした。もう一度お試しください。",
   "tripDetail.split.failed.title": "分割に失敗しました",

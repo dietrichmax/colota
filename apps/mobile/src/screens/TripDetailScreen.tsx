@@ -29,6 +29,7 @@ import {
   buildSpeedProfile,
   buildElevationProfile,
   buildBoundaryOverrideMap,
+  displaySpeeds,
   splitBlockedReason
 } from "../utils/trips"
 import { formatDate, formatDistance, formatDuration, formatShortDistance, formatSpeed, formatTime } from "../utils/geo"
@@ -255,7 +256,11 @@ export function TripDetailScreen({ route, navigation }: RootScreenProps<"Trip De
   const speedProfile = useMemo(() => buildSpeedProfile(trip.locations, MAX_BARS), [trip])
   const elevationProfile = useMemo(() => buildElevationProfile(trip.locations, MAX_BARS), [trip])
 
-  const maxSpeed = useMemo(() => trip.locations.reduce((max, loc) => Math.max(max, loc.speed ?? 0), 0), [trip])
+  const shownSpeeds = useMemo(() => displaySpeeds(trip.locations), [trip])
+  const maxSpeed = useMemo(
+    () => shownSpeeds.speeds.reduce<number>((max, speed) => Math.max(max, speed ?? 0), 0),
+    [shownSpeeds]
+  )
   const minElevation = useMemo(
     () => trip.locations.reduce((min, loc) => Math.min(min, loc.altitude ?? Infinity), Infinity),
     [trip]
@@ -369,6 +374,9 @@ export function TripDetailScreen({ route, navigation }: RootScreenProps<"Trip De
                 {t("tripDetail.maxSpeed", { value: formatSpeed(maxSpeed) })}
               </Text>
             </View>
+            {shownSpeeds.derived && (
+              <Text style={[styles.chartNote, { color: colors.textSecondary }]}>{t("tripDetail.speedDerived")}</Text>
+            )}
             <Card style={styles.chartCard}>
               <View
                 accessibilityRole="image"
@@ -459,6 +467,11 @@ const styles = StyleSheet.create({
   chartRange: {
     fontSize: fontSizes.small,
     ...fonts.regular
+  },
+  chartNote: {
+    fontSize: fontSizes.small,
+    ...fonts.regular,
+    marginBottom: space.sm
   },
   chartLabels: {
     flexDirection: "row",
