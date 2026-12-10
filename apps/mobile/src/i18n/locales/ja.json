@@ -488,6 +488,7 @@
   "error.title": "問題が発生しました",
   "error.unexpected": "予期しないエラーが発生しました",
   "formats.csv.description": "カンマ区切りの表 - Excel、Google スプレッドシート、データ分析向け。",
+  "formats.dawarich.description": "Dawarich のアカウントエクスポート (ZIP ファイル)。Colota は位置情報を読み込み、訪問と場所は読み込みません。",
   "formats.geojson.description": "QGIS、Mapbox、Leaflet 向け。記録1件につき1ポイント。フィールドを失わずに Colota へ再インポートできる唯一の形式です。",
   "formats.google_timeline_legacy.description": "Google Takeout にあった、旧形式のロケーション履歴の一括エクスポート。Google は 2024 年末に Takeout からこれを削除しました。保管してあるファイルにはこちらを使ってください。",
   "formats.google_timeline_new.description": "端末内でのエクスポート。Android の設定 → 位置情報 → 位置情報サービス → タイムライン から行います。",

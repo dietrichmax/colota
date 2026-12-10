@@ -47,7 +47,7 @@ const auto = (over: Record<string, unknown> = {}) => ({
 
 describe("readableFormats", () => {
   it("comes from the shared table, so a new format lands without touching a screen", () => {
-    expect(readableFormats()).toBe("GeoJSON, GPX, KML, Google Timeline, CSV")
+    expect(readableFormats()).toBe("GeoJSON, GPX, KML, Google Timeline, Dawarich, CSV")
   })
 
   it("folds the legacy Timeline parser into its sibling rather than naming one noun twice", () => {
@@ -251,8 +251,8 @@ describe("transferRowSub", () => {
     )
   })
 
-  it("falls back to the nouns inside the screen when nothing is scheduled", () => {
-    expect(transferRowSub(null)).toBe(`${readableFormats()} in, and out`)
+  it("falls back to the formats that go both ways when nothing is scheduled, since the row promises in and out", () => {
+    expect(transferRowSub(null)).toBe("GeoJSON, GPX, KML, CSV in, and out")
     expect(transferRowSub(auto({ enabled: false, lastError: null }))).toContain("in, and out")
   })
 })

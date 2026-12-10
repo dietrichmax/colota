@@ -506,6 +506,7 @@
   "error.title": "Something went wrong",
   "error.unexpected": "An unexpected error occurred",
   "formats.csv.description": "Comma-separated table - Excel, Google Sheets, data analysis.",
+  "formats.dawarich.description": "Account export from Dawarich, a ZIP file. Colota reads the locations and leaves visits and places out.",
   "formats.geojson.description": "QGIS, Mapbox, Leaflet. One point per recording, and the only format Colota re-imports without losing a field.",
   "formats.google_timeline_legacy.description": "Older bulk Location History export from Google Takeout. Google removed this from Takeout in late 2024; use this for archived files.",
   "formats.google_timeline_new.description": "On-device export from Android Settings -> Location -> Location services -> Timeline.",

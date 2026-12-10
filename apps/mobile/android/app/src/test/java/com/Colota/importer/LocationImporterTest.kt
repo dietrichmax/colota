@@ -582,6 +582,37 @@ class LocationImporterTest {
     }
 
     @Test
+    fun `preview reads a Dawarich archive past the sniff buffer and dedups it against the database`() {
+        val lines = (0 until 200).joinToString("\n") { dawarichPoint(1_704_110_400L + it, lon = 13.4 + it * 0.0001) }
+        // A user's own files ride along in the export; random text keeps this one large once compressed.
+        val random = java.util.Random(1)
+        val file = String(CharArray(8_000) { 'a' + random.nextInt(26) })
+        val archive = dawarichArchive(
+            "files/export.json" to file,
+            "manifest.json" to DAWARICH_MANIFEST,
+            "points/2024/2024-01.jsonl" to lines,
+        )
+        assertTrue("fixture must exceed the sniff buffer", archive.size > 4096)
+        db.bulkInsertImportedLocations(listOf(ImportRow(1_704_110_400L, 52.5, 13.4, null, null, null, null, null)))
+        val zip = java.io.File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "export.zip")
+        zip.writeBytes(archive)
+
+        val preview = LocationImporter.preview(
+            contentResolver = ApplicationProvider.getApplicationContext<android.content.Context>().contentResolver,
+            uri = android.net.Uri.fromFile(zip),
+            db = db,
+            staging = staging,
+            cancelled = AtomicBoolean(false),
+            nowSec = 1_750_000_000L,
+        )
+
+        assertEquals(ImportFormat.DAWARICH, preview.format)
+        assertEquals(200, preview.totalParsed)
+        assertEquals(1, preview.duplicates)
+        assertEquals(199, preview.newRows)
+    }
+
+    @Test
     fun `a file larger than a page dedups against the database and commits every new row once`() {
         val count = ImportStaging.PAGE_ROWS * 2 + 1
         val rows = (0 until count).map { i ->

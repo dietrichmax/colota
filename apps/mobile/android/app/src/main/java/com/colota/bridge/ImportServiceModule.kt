@@ -55,6 +55,7 @@ class ImportServiceModule(reactContext: ReactApplicationContext) :
             "text/xml",
             "text/csv",
             "text/comma-separated-values",
+            "application/zip",
             "application/octet-stream",
             "text/plain",
         )
@@ -126,6 +127,9 @@ class ImportServiceModule(reactContext: ReactApplicationContext) :
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Import preview failed", e)
                 promise.reject("E_IMPORT_FAILED", e.message ?: "Import failed", e)
+            } catch (e: OutOfMemoryError) {
+                AppLogger.e(TAG, "Not enough memory to read the file")
+                promise.reject("E_IMPORT_FAILED", "Not enough memory", e)
             } finally {
                 staging?.close()
                 operationMutex.unlock()
@@ -233,7 +237,7 @@ class ImportServiceModule(reactContext: ReactApplicationContext) :
             putNull("dateRangeEndSec")
         }
         // Reflects DB state at preview time; checked again on commit.
-        putBoolean("canQueueForSync", canQueueForSync(db))
+        putBoolean("canQueueForSync", preview.format != ImportFormat.DAWARICH && canQueueForSync(db))
     }
 
     private fun canQueueForSync(db: DatabaseHelper): Boolean {
@@ -261,5 +265,6 @@ class ImportServiceModule(reactContext: ReactApplicationContext) :
         ImportFormat.GPX -> "gpx"
         ImportFormat.KML -> "kml"
         ImportFormat.CSV -> "csv"
+        ImportFormat.DAWARICH -> "dawarich"
     }
 }

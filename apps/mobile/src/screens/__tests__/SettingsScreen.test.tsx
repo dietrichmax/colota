@@ -326,7 +326,7 @@ describe("SettingsScreen", () => {
       const api = renderScreen()
       await waitFor(() => expect(mockGetStats).toHaveBeenCalled())
 
-      expect(api.getByText("GeoJSON, GPX, KML, Google Timeline, CSV in, and out")).toBeTruthy()
+      expect(api.getByText("GeoJSON, GPX, KML, CSV in, and out")).toBeTruthy()
       expect(api.queryByText(/Merge locations from/)).toBeNull()
       expect(api.queryByText("Encrypted backup of all your data")).toBeNull()
     })

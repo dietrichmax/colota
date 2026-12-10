@@ -75,3 +75,7 @@ Bundles up to N queued points into a single request to `/api/v1/overland/batches
 **Requires non-zero sync interval**: batch mode is incompatible with instant sync. Pick a batched preset or set a custom sync interval before enabling. The chip is disabled when sync interval is 0.
 
 **Device identifier**: your Dawarich server sees this device as the value of the `device_id` custom field, defaulting to `"colota"`. Edit it under **Settings > Connection > Request format > Custom fields** if you run multiple devices.
+
+## Import Your History
+
+To bring your history from Dawarich onto the phone, export your account in Dawarich and import the ZIP. See [Getting a Dawarich export](../guides/data-import.md#getting-a-dawarich-export).

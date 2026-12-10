@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { Activity, Database, Globe, Map, MapPin, Table2 } from "lucide-react-native"
+import { Activity, Database, FileArchive, Globe, Map, MapPin, Table2 } from "lucide-react-native"
 import type { LucideIcon } from "lucide-react-native"
 import type { ImportFormat } from "../services/ImportService"
 import type { TranslationKey } from "../i18n/options"
@@ -68,6 +68,13 @@ export const FILE_FORMATS: Record<ImportFormat, FileFormat> = {
     exportable: true,
     mimeType: "text/csv",
     descriptionKey: "formats.csv.description"
+  },
+  dawarich: {
+    label: "Dawarich",
+    icon: FileArchive,
+    extension: ".zip",
+    exportable: false,
+    descriptionKey: "formats.dawarich.description"
   }
 }
 
@@ -77,6 +84,7 @@ export const IMPORT_FORMAT_ORDER: ImportFormat[] = [
   "kml",
   "google_timeline_new",
   "google_timeline_legacy",
+  "dawarich",
   "csv"
 ]
 

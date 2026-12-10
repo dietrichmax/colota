@@ -53,7 +53,7 @@ Yes. Go to **Settings → Export & import** to export in CSV, GeoJSON, GPX or KM
 
 ### Can I import location history from another app?
 
-Yes. Go to **Settings → Import locations** and pick a file. Colota reads GeoJSON, Google Timeline (both the legacy Takeout export and the new on-device one), GPX, KML and CSV, detects the format itself, and shows a preview with the duplicate and invalid counts before anything is written. Imports are additive and duplicates are skipped, so re-importing the same file changes nothing. See [Data Import](/docs/guides/data-import) for details.
+Yes. Go to **Settings → Export & import**, tap **Import a file** and pick the file. Colota reads GeoJSON, Google Timeline (both the legacy Takeout export and the new on-device one), GPX, KML, CSV and Dawarich's account export, detects the format itself, and shows a preview with the duplicate and invalid counts before anything is written. Imports are additive and duplicates are skipped, so re-importing the same file changes nothing. See [Data Import](/docs/guides/data-import) for details.
 
 ### Can I back up everything and move to a new device?
 

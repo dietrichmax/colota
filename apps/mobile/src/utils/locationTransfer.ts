@@ -3,7 +3,8 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { ImportPreview } from "../services/ImportService"
+import type { ImportFormat, ImportPreview } from "../services/ImportService"
+import { EXPORT_FORMAT_KEYS } from "./exportConverters"
 import { FILE_FORMATS, IMPORT_FORMAT_ORDER, fileFormatLabel } from "./fileFormats"
 import { formatDateWithYear } from "./geo"
 import { t } from "../i18n/t"
@@ -38,10 +39,12 @@ const counted = (
   n: number
 ) => t(key, { count: n, n: n.toLocaleString() })
 
+const formatList = (formats: ImportFormat[]) =>
+  [...new Set(formats.map((format) => FILE_FORMATS[format].label))].join(", ")
+
 /** The formats a file can be read as, from the one table, with the legacy Timeline name folded in. */
 export function readableFormats(): string {
-  const labels = IMPORT_FORMAT_ORDER.map((format) => FILE_FORMATS[format].label)
-  return [...new Set(labels)].join(", ")
+  return formatList(IMPORT_FORMAT_ORDER)
 }
 
 /** The format dialog's message, and the result line when an export finds nothing. */
@@ -206,5 +209,5 @@ export function transferRowSub(status: AutoExportState | null): string {
     return t("transfer.row.auto", { summary: scheduleLine(status, true) })
   }
   if (status?.lastError && !status.enabled) return t("transfer.row.autoStopped")
-  return t("transfer.row.formats", { formats: readableFormats() })
+  return t("transfer.row.formats", { formats: formatList(EXPORT_FORMAT_KEYS) })
 }
