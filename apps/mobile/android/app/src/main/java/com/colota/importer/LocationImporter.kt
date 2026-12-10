@@ -24,6 +24,7 @@ object LocationImporter {
 
     private const val TAG = "LocationImporter"
     private const val SNIFF_BYTES = 4096
+    private const val ZIP_MAGIC = "PK\u0003\u0004"
 
     // 6dp ~ 10cm. Tight enough to catch round-tripped exports, loose enough that
     // genuinely distinct nearby fixes don't collide.
@@ -53,6 +54,7 @@ object LocationImporter {
                     ImportFormat.GPX -> GpxParser.read(combined, cancelled, nowSec, out)
                     ImportFormat.KML -> KmlParser.read(combined, cancelled, nowSec, out)
                     ImportFormat.CSV -> CsvParser.read(combined, cancelled, nowSec, out)
+                    ImportFormat.DAWARICH -> DawarichArchiveParser.read(combined, cancelled, nowSec, out)
                 }
             }
             detected
@@ -134,6 +136,8 @@ object LocationImporter {
     }
 
     internal fun detectFormat(sniff: String): ImportFormat? {
+        // The only ZIP Colota reads is Dawarich's account export.
+        if (sniff.startsWith(ZIP_MAGIC)) return ImportFormat.DAWARICH
         val text = sniff.removePrefix("\uFEFF")
         val firstChar = text.firstOrNull { !it.isWhitespace() } ?: return null
         return when (firstChar) {

@@ -21,6 +21,7 @@ The format is detected automatically from the file content; you don't pick it.
 | **GPX** | `.gpx` | GPS Exchange Format. Sport watches (Garmin TrackPointExtension supported), Strava, generic trackers. |
 | **KML** | `.kml` | Keyhole Markup Language. Google Earth, GPS logger apps and QGIS. Placemarks with a TimeStamp or a time in their ExtendedData, and time-stamped tracks (`gx:Track`). |
 | **CSV** | `.csv` | Any CSV with `latitude`, `longitude` and a time column such as `time`, `timestamp` or `tst`. Column order doesn't matter. A QGIS export with its geometry as `X` and `Y` works when the layer is in WGS 84. |
+| **Dawarich** | `.zip` | The account export of Dawarich 1.3 or later. Colota reads its locations and leaves visits, places and the rest of the archive out. Speed is left out too, since older and newer points can store it in different units. |
 
 For exotic formats (Strava `.fit`, OwnTracks `.rec`, custom tracker dumps) - convert them to one of the above first.
 
@@ -33,6 +34,12 @@ Google moved Location History off the cloud onto the phone in late 2024, so the 
 - **Android device settings** (current): **Settings → Location → Location services → Timeline → Export Timeline data**.
 
 The exported file is saved to your phone's `Downloads` folder.
+
+### Getting a Dawarich export
+
+1. In Dawarich's account settings, choose **Export my data**.
+2. When the export is ready, open the **Exports** page in the phone's browser and download the ZIP, so the file lands on the phone.
+3. Import the ZIP as it is, without unpacking it.
 
 ## How to Import
 
@@ -79,7 +86,7 @@ If you've configured an optional sync backend in **Settings → Connection**, th
 - The next sync cycle replicates them to your configured backend.
 - Use this when the points are new to your backend - for example, you imported a Google Timeline archive and want the backend copy to mirror it too.
 
-The switch **only appears when a sync endpoint is configured and offline mode is off**. If it's missing, configure sync in **Settings → Connection** first.
+The switch **only appears when a sync endpoint is configured and offline mode is off**. It never appears for a Dawarich export, since Colota may already send to that Dawarich server. If it's missing, configure sync in **Settings → Connection** first.
 
 > [!WARNING] Queueing fans the points out to your backend - irreversible there
 >

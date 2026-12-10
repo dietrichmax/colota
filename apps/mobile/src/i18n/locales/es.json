@@ -426,6 +426,7 @@
   "error.title": "Algo salió mal",
   "error.unexpected": "Ocurrió un error inesperado",
   "formats.csv.description": "Tabla separada por comas: Excel, Google Sheets, análisis de datos.",
+  "formats.dawarich.description": "Exportación de la cuenta de Dawarich, un archivo ZIP. Colota lee las ubicaciones y omite las visitas y los lugares.",
   "formats.geojson.description": "QGIS, Mapbox, Leaflet. Un punto por registro, y el único formato que Colota reimporta sin perder ningún campo.",
   "formats.google_timeline_legacy.description": "Exportación masiva antigua del Historial de ubicaciones de Google Takeout. Google la quitó de Takeout a fines de 2024; úsala para archivos archivados.",
   "formats.google_timeline_new.description": "Exportación desde el dispositivo en Configuración de Android -> Ubicación -> Servicios de ubicación -> Cronología.",

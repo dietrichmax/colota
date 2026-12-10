@@ -426,6 +426,7 @@
   "error.title": "出了点问题",
   "error.unexpected": "发生意外错误",
   "formats.csv.description": "逗号分隔表格 - Excel、Google Sheets、数据分析。",
+  "formats.dawarich.description": "Dawarich 的账户导出 (ZIP 文件)。Colota 读取位置记录，不读取到访和地点。",
   "formats.geojson.description": "QGIS、Mapbox、Leaflet 每次记录一个点，也是 Colota 重新导入时唯一不会丢失字段的格式。",
   "formats.google_timeline_legacy.description": "Google Takeout 较早的批量位置记录导出。Google 在 2024 年末从 Takeout 中移除了此功能；存档文件请使用此格式。",
   "formats.google_timeline_new.description": "从 Android 设置 -> 位置 -> 定位服务 -> 时间轴 导出的设备文件。",

@@ -4,19 +4,28 @@ import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import com.Colota.data.DatabaseHelper
+import com.Colota.importer.LocationImporter
+import com.Colota.importer.DAWARICH_MANIFEST
+import com.Colota.importer.dawarichArchive
+import com.Colota.importer.dawarichPoint
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.BridgeReactContext
 import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.bridge.Promise
+import com.facebook.react.bridge.ReadableMap
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
 import io.mockk.mockkStatic
+import io.mockk.slot
+import io.mockk.unmockkObject
 import io.mockk.unmockkStatic
 import io.mockk.verify
 import kotlinx.coroutines.sync.Mutex
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,6 +34,10 @@ import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 class ImportServiceModuleTest {
+
+    private companion object {
+        const val THREE_CSV = "lat,lon,tst\n52.5,13.4,1704110400\n52.6,13.5,1704110460\n52.7,13.6,1704110520\n"
+    }
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val stagingFile = File(context.cacheDir, "import/rows.db")
@@ -59,12 +72,15 @@ class ImportServiceModuleTest {
         }
     }
 
-    private fun stage() {
-        val file = File(context.cacheDir, "three.csv")
-        file.writeText("lat,lon,tst\n52.5,13.4,1704110400\n52.6,13.5,1704110460\n52.7,13.6,1704110520\n")
+    private fun stage(name: String = "three.csv", bytes: ByteArray = THREE_CSV.toByteArray()): ReadableMap {
+        awaitUnlock()
+        val file = File(context.cacheDir, name)
+        file.writeBytes(bytes)
         val promise = mockk<Promise>(relaxed = true)
         module.importLocationsFromFile(Uri.fromFile(file).toString(), promise)
-        verify(timeout = 5_000) { promise.resolve(any()) }
+        val preview = slot<ReadableMap>()
+        verify(timeout = 5_000) { promise.resolve(capture(preview)) }
+        return preview.captured
     }
 
     private fun commit(asQueued: Boolean = false): Promise {
@@ -97,6 +113,38 @@ class ImportServiceModuleTest {
         verify(timeout = 5_000) { plain.resolve(3) }
         assertEquals(3, db.getStats().total)
         assertFalse(stagingFile.exists())
+    }
+
+    @Test
+    fun `Dawarich points are never offered for upload, as they came from a server Colota may send to`() {
+        db.saveSetting("endpoint", "https://dawarich.example.com/api/v1/owntracks/points")
+        assertTrue(stage().getBoolean("canQueueForSync"))
+        val archive = dawarichArchive(
+            "manifest.json" to DAWARICH_MANIFEST,
+            "points/2024/2024-01.jsonl" to (0 until 3).joinToString("\n") { dawarichPoint(1_704_110_400L + it) },
+        )
+
+        val preview = stage("export.zip", archive)
+
+        assertEquals("dawarich", preview.getString("format"))
+        assertFalse(preview.getBoolean("canQueueForSync"))
+    }
+
+    @Test
+    fun `a file too large to read in memory is refused and frees the import, rather than taking the app and its tracking down`() {
+        mockkObject(LocationImporter)
+        try {
+            every { LocationImporter.preview(any(), any(), any(), any(), any(), any()) } throws OutOfMemoryError()
+            val file = File(context.cacheDir, "huge.zip").apply { writeBytes(THREE_CSV.toByteArray()) }
+            val promise = mockk<Promise>(relaxed = true)
+
+            module.importLocationsFromFile(Uri.fromFile(file).toString(), promise)
+
+            verify(timeout = 5_000) { promise.reject("E_IMPORT_FAILED", any<String>(), any<Throwable>()) }
+        } finally {
+            unmockkObject(LocationImporter)
+        }
+        assertEquals(3, stage().getInt("newRows"))
     }
 
     @Test

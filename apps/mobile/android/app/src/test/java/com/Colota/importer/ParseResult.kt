@@ -26,3 +26,6 @@ internal fun GpxParser.parse(input: InputStream, cancelled: AtomicBoolean, nowSe
 
 internal fun KmlParser.parse(input: InputStream, cancelled: AtomicBoolean, nowSec: Long) =
     collect { read(input, cancelled, nowSec, it) }
+
+internal fun DawarichArchiveParser.parse(input: InputStream, cancelled: AtomicBoolean, nowSec: Long) =
+    collect { read(input, cancelled, nowSec, it) }
