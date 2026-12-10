@@ -8,13 +8,20 @@ import {
   DEFAULT_GAP_SECONDS,
   boundarySplits,
   computeTotalDistance,
+  displaySpeeds,
   haversine
 } from "@colota/shared"
 import type { BoundaryAction, TripBoundaryOverride } from "@colota/shared"
 import type { Trip, LocationCoords } from "../types/global"
 import type { TranslationKey } from "../i18n/options"
 
-export { DEFAULT_GAP_SECONDS, boundarySplits, buildBoundaryOverrideMap, segmentTrips } from "@colota/shared"
+export {
+  DEFAULT_GAP_SECONDS,
+  boundarySplits,
+  buildBoundaryOverrideMap,
+  displaySpeeds,
+  segmentTrips
+} from "@colota/shared"
 
 export const TRIP_COLORS = ["#3B82F6", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899"]
 
@@ -260,11 +267,11 @@ export function buildSpeedProfile(locations: LocationCoords[], maxBuckets: numbe
   const span = (locations[locations.length - 1].timestamp ?? 0) - start
   const positions: number[] = []
   const values: number[] = []
-  for (const loc of locations) {
-    if (loc.speed == null) continue
-    positions.push(loc.timestamp ?? start)
-    values.push(loc.speed)
-  }
+  displaySpeeds(locations).speeds.forEach((speed, i) => {
+    if (speed == null) return
+    positions.push(locations[i].timestamp ?? start)
+    values.push(speed)
+  })
   return bucketProfile(positions, values, start, span, maxBuckets)
 }
 

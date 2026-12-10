@@ -449,6 +449,27 @@ describe("TripDetailScreen - charts", () => {
     expect(getByText(/^max 108[.,]0 km\/h$/)).toBeTruthy()
     expect(getByText(/^100 ?m - 500 ?m$/)).toBeTruthy()
   })
+
+  // 1.1 km every 100 s is 40 km/h.
+  it("charts a trip without stored speed from time and distance and says so, so an estimate never reads as measured", async () => {
+    const { getAllByTestId, getByText } = render(<TripDetailScreen {...makeProps(makeTrip(6))} />)
+    await act(async () => {})
+
+    expect(getAllByTestId("Chart")[0].props.data).toHaveLength(5)
+    expect(getByText(/^max 40[.,]0 km\/h$/)).toBeTruthy()
+    expect(getByText("Calculated from time and distance")).toBeTruthy()
+  })
+
+  it("adds no note when every point carries its own speed", async () => {
+    const trip = makeTrip(6)
+    trip.locations = trip.locations.map((l) => ({ ...l, speed: 5 }))
+
+    const { getAllByTestId, queryByText } = render(<TripDetailScreen {...makeProps(trip)} />)
+    await act(async () => {})
+
+    expect(getAllByTestId("Chart")[0].props.data).toEqual([5, 5, 5, 5, 5, 5])
+    expect(queryByText("Calculated from time and distance")).toBeNull()
+  })
 })
 
 describe("TripDetailScreen - elevation", () => {

@@ -1340,6 +1340,7 @@
   "tripDetail.previous": "Previous trip",
   "tripDetail.speed": "Speed",
   "tripDetail.speedChart": "Speed over the trip, average {{avg}}, maximum {{max}}",
+  "tripDetail.speedDerived": "Calculated from time and distance",
   "tripDetail.split.confirm": "Split",
   "tripDetail.split.failed.message": "Unable to split the trip here. Please try again.",
   "tripDetail.split.failed.title": "Split Failed",

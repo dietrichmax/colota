@@ -1258,6 +1258,7 @@
   "tripDetail.previous": "上一行程",
   "tripDetail.speed": "速度",
   "tripDetail.speedChart": "行程中的速度，平均 {{avg}}，最高 {{max}}",
+  "tripDetail.speedDerived": "根据时间和距离计算",
   "tripDetail.split.confirm": "分段",
   "tripDetail.split.failed.message": "无法在此处分段行程，请重试。",
   "tripDetail.split.failed.title": "分段失败",

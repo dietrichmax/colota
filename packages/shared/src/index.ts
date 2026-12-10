@@ -56,3 +56,4 @@ export {
   segmentTrips
 } from "./trips"
 export type { TripPoint, Trip, BoundaryAction, TripBoundaryOverride } from "./trips"
+export { displaySpeeds } from "./speed"

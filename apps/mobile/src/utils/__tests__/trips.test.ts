@@ -11,12 +11,15 @@ import {
   splitBlockedReason,
   SPLIT_BLOCKED_ALREADY_BOUNDARY,
   SPLIT_BLOCKED_TOO_SHORT,
-  SPLIT_BLOCKED_TRIP_TOO_SHORT
+  SPLIT_BLOCKED_TRIP_TOO_SHORT,
+  displaySpeeds
 } from "../trips"
 import { t } from "../../i18n/t"
 import { formatDuration, formatTime, formatDate } from "../geo"
 import { computeTotalDistance } from "@colota/shared"
 import { BOUNDARY_ACTION_MERGE, BOUNDARY_ACTION_SPLIT, type TripBoundaryOverride } from "../../types/global"
+
+const METRE_IN_DEGREES = 180 / (Math.PI * 6_371_000)
 
 describe("segmentTrips", () => {
   it("returns empty array for empty input", () => {
@@ -720,16 +723,30 @@ describe("buildSpeedProfile", () => {
     expect(profile.slice(2, 9)).toEqual([0, 0, 0, 0, 0, 0, 0])
   })
 
-  it("places a speed by its own time when earlier points reported none", () => {
+  // The first three points lie inside the first 30 s, too close to any earlier one to work a speed out.
+  it("places a speed by its own time when the first points have none to show", () => {
     const locations = Array.from({ length: 20 }, (_, i) => ({
       latitude: 0,
       longitude: 0,
       timestamp: 1000 + i * 10,
-      speed: i < 10 ? undefined : i
+      speed: i < 3 ? undefined : i
     }))
-    expect(buildSpeedProfile(locations, 10)).toEqual([10.5, 10.5, 10.5, 10.5, 10.5, 10.5, 12.5, 14.5, 16.5, 18.5])
+    expect(buildSpeedProfile(locations, 10)).toEqual([3, 3, 4.5, 6.5, 8.5, 10.5, 12.5, 14.5, 16.5, 18.5])
   })
 
+  it("draws a trip imported without speed from time and distance, rather than leaving it without a chart", () => {
+    const locations = Array.from({ length: 10 }, (_, i) => ({
+      latitude: i * METRE_IN_DEGREES * 100,
+      longitude: 0,
+      timestamp: 1000 + i * 10
+    }))
+    const profile = buildSpeedProfile(locations, 120)
+
+    expect(profile).toHaveLength(7)
+    profile.forEach((value) => expect(value).toBeCloseTo(10, 6))
+  })
+
+  // Nine seconds is too short to work a speed out of the points without one.
   it("returns nothing when too few points carry a speed to draw a line", () => {
     const locations = Array.from({ length: 10 }, (_, i) => ({
       latitude: 0,
@@ -743,6 +760,73 @@ describe("buildSpeedProfile", () => {
   it("spreads the points evenly when the trip spans no time", () => {
     const locations = [1, 2, 3, 4].map((speed) => ({ latitude: 0, longitude: 0, speed }))
     expect(buildSpeedProfile(locations, 120)).toEqual([1, 2, 3, 4])
+  })
+})
+
+describe("displaySpeeds", () => {
+  const walk = (metresPerStep: number, seconds: number[], speed?: number) =>
+    seconds.map((s, i) => ({
+      latitude: i * metresPerStep * METRE_IN_DEGREES,
+      longitude: 0,
+      timestamp: 1000 + s,
+      speed
+    }))
+
+  it("keeps a stored speed, since a measurement beats an estimate", () => {
+    const result = displaySpeeds(walk(100, [0, 10, 20, 30, 40], 3))
+
+    expect(result.speeds).toEqual([3, 3, 3, 3, 3])
+    expect(result.derived).toBe(false)
+  })
+
+  it("works a missing speed out over the latest point at least 30 s earlier", () => {
+    const result = displaySpeeds(walk(100, [0, 10, 20, 30, 40]))
+
+    expect(result.speeds.slice(0, 3)).toEqual([null, null, null])
+    expect(result.speeds[3]).toBeCloseTo(10, 6)
+    expect(result.speeds[4]).toBeCloseTo(10, 6)
+    expect(result.derived).toBe(true)
+  })
+
+  it("measures over the latest 30 s, so a slowdown shows once it has lasted that long", () => {
+    let metres = 0
+    const points = Array.from({ length: 120 }, (_, i) => {
+      if (i > 0) metres += i <= 60 ? 10 : 2
+      return { latitude: metres * METRE_IN_DEGREES, longitude: 0, timestamp: 1000 + i }
+    })
+    const { speeds } = displaySpeeds(points)
+
+    expect(speeds[60]).toBeCloseTo(10, 6)
+    expect(speeds[119]).toBeCloseTo(2, 6)
+  })
+
+  // Fixes scattered within 10 m at a standstill read up to 36 km/h one second apart.
+  it("keeps GPS wobble at a standstill under 1.2 km/h rather than showing walking pace", () => {
+    const wobble = Array.from({ length: 90 }, (_, i) => ({
+      latitude: (((i * 7919) % 101) / 50 - 1) * 5 * METRE_IN_DEGREES,
+      longitude: 0,
+      timestamp: 1000 + i
+    }))
+
+    for (const speed of displaySpeeds(wobble).speeds.slice(30)) expect(speed!).toBeLessThanOrEqual(10 / 30)
+  })
+
+  // A blank point would let the chart draw a straight line from the speed before the stop to the speed after it.
+  it("reads a long stop as standing still", () => {
+    const stop = [0, 30, 60, 660].map((seconds, i) => ({
+      latitude: Math.min(i, 2) * 100 * METRE_IN_DEGREES,
+      longitude: 0,
+      timestamp: 1000 + seconds
+    }))
+
+    expect(displaySpeeds(stop).speeds[3]).toBe(0)
+  })
+
+  it("shows no speed for a jump faster than 400 m/s, which is a bad fix and not travel", () => {
+    const result = displaySpeeds(walk(20_000, [0, 30]))
+
+    expect(result.speeds).toEqual([null, null])
+    expect(result.derived).toBe(false)
   })
 })
 
