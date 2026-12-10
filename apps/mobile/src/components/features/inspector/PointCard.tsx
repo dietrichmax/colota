@@ -101,13 +101,13 @@ export function PointCard({ point, note, hasEndpoint, onSplit, onDelete, onClose
       >
         <StatRow icon={MapPin} label={t("point.coordinates")} value={coordinates} />
       </Pressable>
-      {point.speed !== undefined && (
+      {point.speed != null && (
         <>
           <Divider tight inset />
           <StatRow icon={Gauge} label={t("point.speed")} value={formatSpeed(point.speed)} testID="point-speed" />
         </>
       )}
-      {point.accuracy !== undefined && (
+      {point.accuracy != null && (
         <>
           <Divider tight inset />
           <StatRow
@@ -118,7 +118,7 @@ export function PointCard({ point, note, hasEndpoint, onSplit, onDelete, onClose
           />
         </>
       )}
-      {point.altitude !== undefined && (
+      {point.altitude != null && (
         <>
           <Divider tight inset />
           <StatRow

@@ -35,9 +35,9 @@ export interface LocationCoords {
   id?: number
   latitude: number
   longitude: number
-  altitude?: number
-  accuracy?: number
-  speed?: number
+  altitude?: number | null
+  accuracy?: number | null
+  speed?: number | null
   bearing?: number
   battery?: number
   battery_status?: number
