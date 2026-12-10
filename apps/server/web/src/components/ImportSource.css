@@ -1,0 +1,35 @@
+.import-source {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.import-app {
+  max-width: 320px;
+}
+
+.import-steps {
+  margin: 0;
+  padding-left: var(--space-20);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+}
+
+.import-file {
+  overflow-wrap: anywhere;
+  font-size: var(--fs-body);
+}
+
+.import-file-size,
+.import-source-note {
+  font-size: var(--fs-description);
+  color: var(--color-text-secondary);
+}
+
+.import-source-note {
+  margin: 0;
+  line-height: 1.45;
+}

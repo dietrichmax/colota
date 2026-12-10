@@ -15,29 +15,14 @@ import { PageHeading } from "../components/PageHeading.tsx"
 import { PasswordForm } from "../components/PasswordForm.tsx"
 import { PhoneUnlock } from "../components/PhoneUnlock.tsx"
 import { keepUnlocked, reopen } from "../history/keepUnlocked.ts"
-import { unlock, type UnlockResult } from "../history/unlock.ts"
+import { NOT_SET_UP, unlock, unlockMessage } from "../history/unlock.ts"
 import { passwordKeys } from "../password/index.ts"
-import { passwordMessage } from "../passwordMessage.ts"
 import { IDLE_MINUTES } from "../useIdleLock.ts"
 import { useLoad } from "../useLoad.ts"
 
 const SERVER_CAN_READ = "https://colota.app/docs/integrations/colota-server-reference/#what-the-server-can-read"
 
-const NOT_SET_UP =
-  "Your phone hasn't set up password unlock yet. Open Colota on your phone. It asks for your password once."
-
 const FORGOT = "Forgot your password? Unlock with your phone, or ask an admin of this server for a reset link."
-
-function messageFor(result: Exclude<UnlockResult, { kind: "ok" }>): string {
-  switch (result.kind) {
-    case "none":
-      return NOT_SET_UP
-    case "stale":
-      return "This password doesn't open your history. Open Colota on your phone to set up password unlock again."
-    default:
-      return passwordMessage(result, "Unlocking")
-  }
-}
 
 type Props = {
   email: string
@@ -91,7 +76,7 @@ export function UnlockPage({ email, returning, onUnlocked, onAddPhone }: Props) 
 
   async function submit(password: string): Promise<string | null> {
     const result = await unlock(email, password, passwordKeys)
-    return result.kind === "ok" ? finish(result.recoveryKey) : messageFor(result)
+    return result.kind === "ok" ? finish(result.recoveryKey) : unlockMessage(result)
   }
 
   if (reopening || (account === undefined && !failed)) return null

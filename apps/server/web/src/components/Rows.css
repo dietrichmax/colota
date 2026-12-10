@@ -21,6 +21,11 @@
   color: var(--color-text-secondary);
 }
 
+.row.warning,
+.row.warning .row-label {
+  color: var(--color-warning);
+}
+
 .rows-head {
   display: flex;
   flex-wrap: wrap;

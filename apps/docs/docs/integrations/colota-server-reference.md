@@ -49,6 +49,7 @@ Without `TRUST_PROXY` the server sees the proxy's address on every request, so a
 | Password checks                                                       | 2 at once, 20 waiting         |
 | Uploads per phone, including registration, phone switch and deletes   | 180 in 15 minutes, 4 MiB each |
 | History reads per phone                                               | 300 in 15 minutes             |
+| Import uploads per signed-in user                                     | 180 in 15 minutes, 4 MiB each |
 | History reads, the user list and browser sign-outs per signed-in user | 300 in 15 minutes             |
 | Stored per user and day                                               | 8 MiB                         |
 | Upload checks of the setup per admin                                  | 10 in 15 minutes, 4 MiB each  |
@@ -80,12 +81,13 @@ Whoever has the link can take over the account in the browser, so send it only t
 
 ## What the Server Can Read
 
-The phone encrypts the history before it uploads it, so the server never sees a position or an exact time. It does see:
+The phone encrypts the history before it uploads it, and so does the browser for an import, so the server never sees a position or an exact time. It does see:
 
 - each user's email and name, their phones' names and when each phone was paired and last used
 - each signed-in browser's kind, like Firefox on Linux, and the day it was last used, but not its full User-Agent
 - which days hold history, how many points and encrypted blocks each day has, how large they are and when the phone sealed them, which roughly follows when it moved
 - which days were deleted and when
+- which blocks an import in the browser wrote and, until that browser signs out, which browser started it
 - the IP address of every request, also the phone's on each upload, which tells roughly where it is. Colota Server writes no access log, but a reverse proxy in front of it may
 
 For reading in the browser the server also keeps each user's recovery key, encrypted with a key derived from their password. Anyone with a copy of the database can try passwords against it offline. A long password makes that slow, and the browser asks for at least 12 characters when an account is created.

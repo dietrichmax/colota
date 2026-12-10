@@ -12,6 +12,7 @@ import { panelId, tabId, Tabs } from "../components/Tabs.tsx"
 import { BackupsTab } from "./BackupsTab.tsx"
 import { DevicesTab } from "./DevicesTab.tsx"
 import { StorageTab } from "./StorageTab.tsx"
+import { TransferTab } from "./TransferTab.tsx"
 import { TrashTab } from "./TrashTab.tsx"
 import { UsersTab } from "./UsersTab.tsx"
 import "./SettingsPage.css"
@@ -45,12 +46,23 @@ type Props = {
   recoveryKey: Uint8Array | null
   onTab: (tab: SettingsTab | null) => void
   onAddPhone: () => void
+  onImport: () => void
   onLockHere: () => Promise<void>
   onUnlock: () => void
 }
 
 /** Tabs on a wide screen; on a phone a list of the sections, each opening on its own with a way back. */
-export function SettingsPage({ me, tab, accountMenu, recoveryKey, onTab, onAddPhone, onLockHere, onUnlock }: Props) {
+export function SettingsPage({
+  me,
+  tab,
+  accountMenu,
+  recoveryKey,
+  onTab,
+  onAddPhone,
+  onImport,
+  onLockHere,
+  onUnlock
+}: Props) {
   const admin = me.role === "admin"
   const tabs = TABS.filter((entry) => entry.id !== "users" || admin)
   const shown = tabs.find((entry) => entry.id === tab) ?? tabs[0]
@@ -100,7 +112,8 @@ export function SettingsPage({ me, tab, accountMenu, recoveryKey, onTab, onAddPh
         {shown.id === "backups" && <BackupsTab version={me.version} recoveryKey={recoveryKey} onUnlock={onUnlock} />}
         {shown.id === "storage" && <StorageTab />}
         {shown.id === "trash" && <TrashTab email={me.email} />}
-        {(shown.id === "map" || shown.id === "photos" || shown.id === "transfer") && <Later />}
+        {shown.id === "transfer" && <TransferTab onImport={onImport} />}
+        {(shown.id === "map" || shown.id === "photos") && <Later />}
       </div>
     </div>
   )

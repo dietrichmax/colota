@@ -33,13 +33,17 @@ type BlockHeader = {
 }
 const BLOCK_ORDER = ["v", "account", "device", "series", "day", "first", "last", "kind", "replaces", "sealed"] as const
 
-type Recording = { accountId: Buffer; identity: Buffer }
+/** Who writes blocks: the account and the ID its blocks carry as `device`, the recording phone's or an import's. */
+export type Uploader = { accountId: Buffer; identity: Buffer }
+
+/** Whose blocks they are. */
+export type Owner = Pick<Device, "userId" | "householdId">
 
 /**
  * Locks the account for the whole upload, and the device, so neither a phone switch nor a removal slips past. A key
  * share still lets the device's last use be updated.
  */
-export async function lockRecording(client: PoolClient, device: Device): Promise<Recording | undefined> {
+export async function lockRecording(client: PoolClient, device: Device): Promise<Uploader | undefined> {
   const { rows } = await client.query<{ account_id: Buffer; device_identity: Buffer }>(
     `select a.account_id, a.device_identity
      from account_keys a
@@ -58,7 +62,7 @@ const isDay = (day: unknown) => Number.isInteger(day) && (day as number) >= FIRS
 type Block = { bytes: Buffer; hash: Buffer; header: BlockHeader }
 
 /** The server can't open a block, but its header is the additional data of its encryption, so it reads that. */
-function readBlock(bytes: Buffer, recording: Recording): Block | Result {
+function readBlock(bytes: Buffer, uploader: Uploader): Block | Result {
   if (bytes.length > MAX_BLOCK_BYTES) return "too_big"
   const parts = unframe(bytes, 3)
   if (!parts) return "invalid"
@@ -67,8 +71,8 @@ function readBlock(bytes: Buffer, recording: Recording): Block | Result {
   const valid =
     header &&
     header.v === 2 &&
-    header.account === recording.accountId.toString("base64") &&
-    header.device === recording.identity.toString("base64") &&
+    header.account === uploader.accountId.toString("base64") &&
+    header.device === uploader.identity.toString("base64") &&
     isKey(header.series, 16) &&
     ["sync", "day", "summary"].includes(header.kind) &&
     Number.isInteger(header.sealed) &&
@@ -99,9 +103,9 @@ export async function storedBytes(client: PoolClient, user: string): Promise<num
 }
 
 /** Stores a block and replaces exactly the blocks it names. */
-async function storeBlock(client: PoolClient, device: Device, block: Block, userLimit?: number): Promise<Result> {
+async function storeBlock(client: PoolClient, owner: Owner, block: Block, userLimit?: number): Promise<Result> {
   const { header, hash, bytes } = block
-  const user = device.userId
+  const user = owner.userId
   const seen = await client.query(
     `select 1 from blocks where user_id = $1 and hash = $2
      union all select 1 from replaced_hashes where user_id = $1 and hash = $2`,
@@ -140,14 +144,14 @@ async function storeBlock(client: PoolClient, device: Device, block: Block, user
   await client.query("delete from blocks where user_id = $1 and hash = any($2::bytea[])", [user, old])
   await client.query(
     "insert into replaced_hashes (user_id, household_id, hash, day) select $1, $2, unnest($3::bytea[]), $4",
-    [user, device.householdId, old, header.day]
+    [user, owner.householdId, old, header.day]
   )
   await client.query(
     `insert into blocks (user_id, household_id, day, device_identity, series, first, last, summary, hash, block)
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
     [
       user,
-      device.householdId,
+      owner.householdId,
       header.day,
       identity,
       series,
@@ -163,6 +167,26 @@ async function storeBlock(client: PoolClient, device: Device, block: Block, user
 
 type Answer = { hash: string; result: Result }
 
+/** Answers each block in the caller's transaction, which must hold the account's row lock. */
+export async function storeBlocks(
+  client: PoolClient,
+  owner: Owner,
+  uploader: Uploader,
+  blocks: Buffer[],
+  userLimit?: number
+): Promise<{ blocks: Answer[] }> {
+  const answers: Answer[] = []
+  for (const bytes of blocks) {
+    const block = readBlock(bytes, uploader)
+    const result = typeof block === "string" ? block : await storeBlock(client, owner, block, userLimit)
+    answers.push({ hash: createHash("sha256").update(bytes).digest("base64"), result })
+  }
+  await client.query("delete from replaced_hashes where user_id = $1 and replaced_at < now() - interval '30 days'", [
+    owner.userId
+  ])
+  return { blocks: answers }
+}
+
 /** One transaction for the whole upload, under the account's row lock. */
 export function storeBatch(
   pool: Pool,
@@ -173,16 +197,7 @@ export function storeBatch(
   return inHousehold(pool, device.householdId, async (client) => {
     const recording = await lockRecording(client, device)
     if (!recording) throw failure(403, "This device is not the account's recording phone")
-    const answers: Answer[] = []
-    for (const bytes of blocks) {
-      const block = readBlock(bytes, recording)
-      const result = typeof block === "string" ? block : await storeBlock(client, device, block, userLimit)
-      answers.push({ hash: createHash("sha256").update(bytes).digest("base64"), result })
-    }
-    await client.query("delete from replaced_hashes where user_id = $1 and replaced_at < now() - interval '30 days'", [
-      device.userId
-    ])
-    return { blocks: answers }
+    return storeBlocks(client, device, recording, blocks, userLimit)
   })
 }
 

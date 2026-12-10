@@ -1,0 +1,19 @@
+.import-progress-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.import-progress-head h2 {
+  font-size: var(--fs-heading);
+}
+
+.import-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.import-progress-text {
+  font-size: var(--fs-description);
+}

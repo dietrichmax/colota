@@ -116,6 +116,12 @@ test("the server stores no password, token or code in any column and shows no ro
     nextToken
   )
   assert.equal(answered.statusCode, 204)
+  const started = await asAnna("/api/imports", { password: anna.password })
+  const imported = { ...phone, device: started.json().id }
+  const importBlock = makeBlock(imported, { day: TODAY - 1, kind: "day" })
+  const importToken = started.json().token
+  const importBatch = await asAnna("/api/imports/batches", { token: importToken, blocks: [base64(importBlock)] })
+  assert.equal(importBatch.json().blocks[0].result, "stored")
 
   const { stored, unset } = await everythingStored(server.superuser)
   assert.deepEqual(unset, [], "every column holds a value, so the search covers all of them")
@@ -140,6 +146,7 @@ test("the server stores no password, token or code in any column and shows no ro
     ["used reset token", tokenForms(usedReset.token)],
     ["open reset token", tokenForms(openReset.token)],
     ["pairing code", tokenForms(pairing.code)],
+    ["import token", tokenForms(importToken)],
     ["session cookie", tokenForms(server.session)],
     ["browser cookie", tokenForms(server.browser)],
     ["invited person's session cookie after the reset", tokenForms(bensSession)],

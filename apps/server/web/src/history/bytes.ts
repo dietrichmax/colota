@@ -10,7 +10,16 @@ export type Bytes = Uint8Array<ArrayBuffer>
 
 export const fromBase64 = (value: string): Bytes => Uint8Array.from(atob(value), (char) => char.charCodeAt(0))
 
-export const toBase64 = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes))
+// Spreading a whole block into one call overflows the stack past about 100 KiB.
+const BASE64_CHUNK = 0x8000
+
+export function toBase64(bytes: Uint8Array): string {
+  let binary = ""
+  for (let at = 0; at < bytes.length; at += BASE64_CHUNK) {
+    binary += String.fromCharCode(...bytes.subarray(at, at + BASE64_CHUNK))
+  }
+  return btoa(binary)
+}
 
 export function concat(...parts: Uint8Array[]): Bytes {
   const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0))

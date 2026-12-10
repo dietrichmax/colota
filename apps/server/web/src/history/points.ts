@@ -6,7 +6,7 @@
 import { type Bytes, concat, frame, jsonOf, text, unframe } from "./bytes.ts"
 import type { BoundaryAction } from "../../../../../packages/shared/src/trips.ts"
 
-const COLUMNS = [
+export const COLUMNS = [
   "time",
   "lat",
   "lon",
@@ -21,10 +21,10 @@ const COLUMNS = [
   "upload"
 ] as const
 
-const SUMMARY_COLUMNS = [...COLUMNS, "count", "path"] as const
+export const SUMMARY_COLUMNS = [...COLUMNS, "count", "path"] as const
 
 export type Columns = Record<(typeof COLUMNS)[number], number>
-type Decoded = Columns & { count?: number; path?: number }
+export type Decoded = Columns & { count?: number; path?: number }
 /** An unknown value. */
 export const UNKNOWN = -(2 ** 31)
 
@@ -32,7 +32,7 @@ export const UNKNOWN = -(2 ** 31)
 export type Edit = { before: number; action: BoundaryAction }
 
 /** A trip edit as a block encodes it: the index of the point after the boundary, the seconds back to the one before. */
-type EncodedEdit = { index: number; gap: number; action: BoundaryAction }
+export type EncodedEdit = { index: number; gap: number; action: BoundaryAction }
 
 /**
  * A summary block's point also says how many points it stands for and the length in meters of the path from the point
@@ -143,7 +143,7 @@ async function inflate(compressed: Bytes): Promise<Uint8Array> {
   return concat(...chunks)
 }
 
-const BLOCK_LABEL = text.encode("colota/block/v2")
+export const BLOCK_LABEL = text.encode("colota/block/v2")
 
 /** A block's points; throws when it doesn't open under the block key. */
 export async function openBlock(blockKey: CryptoKey, block: Bytes): Promise<Point[]> {
