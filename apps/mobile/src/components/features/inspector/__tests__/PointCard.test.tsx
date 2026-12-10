@@ -110,15 +110,23 @@ describe("PointCard", () => {
     }
   })
 
-  it("omits a fact the fix did not carry together with its seam, rather than printing a blank", () => {
-    const { queryByLabelText, getByLabelText, UNSAFE_getAllByType } = renderCard({
-      point: { ...point, speed: undefined, altitude: undefined }
+  // The bridge sends an empty column as null, as on an imported point without speed, accuracy or altitude.
+  it("omits a fact the point does not have together with its seam, rather than showing 0 for it", () => {
+    const { queryByLabelText, UNSAFE_getAllByType } = renderCard({
+      point: { ...point, speed: null, accuracy: null, altitude: null }
     })
 
     expect(queryByLabelText(/^Speed/)).toBeNull()
+    expect(queryByLabelText(/^Accuracy/)).toBeNull()
     expect(queryByLabelText(/^Altitude/)).toBeNull()
-    expect(getByLabelText("Accuracy, ±8 m")).toBeTruthy()
-    expect(UNSAFE_getAllByType(Divider)).toHaveLength(4)
+    expect(UNSAFE_getAllByType(Divider)).toHaveLength(3)
+  })
+
+  it("shows a measured 0, since a stopped point or one at sea level still carries the fact", () => {
+    const { getByLabelText } = renderCard({ point: { ...point, speed: 0, altitude: 0 } })
+
+    expect(getByLabelText("Speed, 0.0 km/h")).toBeTruthy()
+    expect(getByLabelText("Altitude, 0 m")).toBeTruthy()
   })
 
   // Finding where you were at a given time ends in pasting the position somewhere else.

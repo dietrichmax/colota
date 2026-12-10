@@ -95,9 +95,9 @@ export interface TrackLocation {
   latitude: number
   longitude: number
   timestamp?: number
-  accuracy?: number
-  speed?: number
-  altitude?: number
+  accuracy?: number | null
+  speed?: number | null
+  altitude?: number | null
   note?: string
 }
 
