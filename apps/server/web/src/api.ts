@@ -464,6 +464,52 @@ export async function emptyTrash(loginKey: string): Promise<{ kind: "ok" } | Pas
   return res?.ok ? { kind: "ok" } : refusalOf(res)
 }
 
+/**
+ * A new import for this browser: its blocks carry the returned ID as their device, and only its token uploads them, so
+ * keep it in memory. Takes the login key.
+ */
+export async function createImport(
+  loginKey: string
+): Promise<{ kind: "ok"; id: string; token: string } | PasswordRefusal> {
+  const res = await sendJson("/api/imports", { password: loginKey })
+  if (!res?.ok) return refusalOf(res)
+  try {
+    const { id, token }: { id: string; token: string } = await res.json()
+    return { kind: "ok", id, token }
+  } catch {
+    return { kind: "failed" }
+  }
+}
+
+export type UploadResult =
+  "stored" | "already_stored" | "deleted" | "overlap" | "too_big" | "out_of_range" | "over_quota" | "invalid"
+
+/**
+ * Sends sealed blocks of an import; the answer keeps their order. It takes no signal: a batch the server stores after
+ * the page stopped waiting would be sealed again in a new series on Continue.
+ */
+export async function uploadImportBatch(token: string, blocks: string[]): Promise<UploadResult[]> {
+  const request = "POST /api/imports/batches"
+  let res: Response
+  try {
+    res = await fetch("/api/imports/batches", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token, blocks })
+    })
+  } catch {
+    throw new RequestError(request, { status: null })
+  }
+  if (res.status === 401) throw new SignedOut()
+  if (!res.ok) throw await refusal(request, res)
+  const body = await bodyOf<{ blocks: { result: UploadResult }[] }>(
+    request,
+    res,
+    (body) => Array.isArray(body?.blocks) && body.blocks.length === blocks.length
+  )
+  return body.blocks.map((block) => block.result)
+}
+
 export type User = { id: string; name: string; email: string; role: "admin" | "user" }
 
 export async function listUsers(): Promise<User[]> {

@@ -244,5 +244,21 @@ export const migrations = [
   alter table unlock_requests force row level security;
   create policy household on unlock_requests
     using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
+
+  -- A browser importing another app's export seals blocks under this ID as their device. Only the session that asked
+  -- for it with the password uploads them, with the token it got then, so signing out ends it.
+  create table imports (
+    identity bytea primary key check (length(identity) = 16),
+    token_hash bytea not null unique,
+    household_id uuid not null,
+    user_id uuid not null,
+    session_id uuid not null references sessions (id) on delete cascade,
+    foreign key (household_id, user_id) references users (household_id, id) on delete cascade
+  );
+  create index on imports (session_id);
+  alter table imports enable row level security;
+  alter table imports force row level security;
+  create policy household on imports
+    using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
   `
 ]

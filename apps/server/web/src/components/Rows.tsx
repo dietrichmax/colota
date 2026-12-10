@@ -25,9 +25,10 @@ export function Rows({ label, titled, action, footer, children }: Props) {
   )
 }
 
-export function Row({ label, children }: { label: string; children?: ReactNode }) {
+/** `warning` colours the whole row, for a count that needs a look. */
+export function Row({ label, warning, children }: { label: string; warning?: boolean; children?: ReactNode }) {
   return (
-    <div className="row">
+    <div className={warning ? "row warning" : "row"}>
       <span className="row-label">{label}</span>
       {children}
     </div>

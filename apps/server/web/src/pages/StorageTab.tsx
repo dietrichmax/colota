@@ -4,6 +4,7 @@
  */
 
 import { readStorage } from "../api.ts"
+import { Bar } from "../components/Bar.tsx"
 import { Button } from "../components/Button.tsx"
 import { ErrorMessage } from "../components/ErrorMessage.tsx"
 import { Row, Rows } from "../components/Rows.tsx"
@@ -43,8 +44,8 @@ export function StorageTab() {
       >
         <Row label="Used">{limit ? `${sizeText(used)} of ${sizeText(limit)}` : sizeText(used)}</Row>
         {share !== null && (
-          <div className={nearlyFull ? "usage-bar full" : "usage-bar"} aria-hidden="true">
-            <span style={{ width: `${share * 100}%` }} />
+          <div className="usage-bar">
+            <Bar share={share} full={nearlyFull} />
           </div>
         )}
         {!limit && <Row label="Limit">None</Row>}

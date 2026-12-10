@@ -1,0 +1,68 @@
+.import-months {
+  overflow-x: auto;
+}
+
+.import-months table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-body);
+}
+
+.import-months th,
+.import-months td {
+  padding: var(--space-md);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.import-months thead th {
+  padding-block: var(--space-sm);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.import-months tbody > tr > * {
+  border-top: 1px solid var(--color-divider);
+}
+
+.import-months th:first-child,
+.import-months .import-check-col {
+  text-align: left;
+}
+
+.import-months tbody th {
+  font-weight: 400;
+}
+
+.import-months td {
+  font-variant-numeric: tabular-nums;
+}
+
+.import-check {
+  display: inline-flex;
+  vertical-align: top;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--color-text-secondary);
+}
+
+.import-check.same {
+  color: var(--color-success);
+  font-weight: 500;
+}
+
+.import-check.importing {
+  color: var(--color-info);
+  font-weight: 500;
+}
+
+.import-check.differs {
+  color: var(--color-warning);
+  font-weight: 500;
+}
+
+.import-check svg {
+  width: 16px;
+  height: 16px;
+}

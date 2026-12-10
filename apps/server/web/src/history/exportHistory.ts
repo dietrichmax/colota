@@ -3,7 +3,8 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { RequestError, type StoredDay } from "../api.ts"
+import type { StoredDay } from "../api.ts"
+import { retryOnLimit } from "../wait.ts"
 import { openDays } from "./day.ts"
 import { EXPORT_FORMATS, exportRow } from "./exportFile.ts"
 import type { ExportFormat } from "./exportText.ts"
@@ -12,8 +13,6 @@ import { type Trashed, withoutTrash } from "./trash.ts"
 
 /** UTC days read and written at a time, so the whole history is never in memory at once. */
 export const STEP_DAYS = 31
-/** The wait when a 429 names none. */
-const LIMIT_SECONDS = 60
 
 export type ExportProgress = { done: number; total: number; waitSeconds: number | null }
 
@@ -64,16 +63,13 @@ export async function exportHistory(
   const { type } = EXPORT_FORMATS.find((entry) => entry.format === format)!
   return { file: new Blob(parts, { type }), name: exportName(format, now), points, unreadable }
 
-  async function readStep(from: number, to: number): Promise<StoredDay[]> {
-    for (;;) {
-      try {
-        return await read(from, to, signal)
-      } catch (error) {
-        if (!(error instanceof RequestError) || error.status !== 429) throw error
-        const seconds = error.retryAfterSeconds ?? LIMIT_SECONDS
+  function readStep(from: number, to: number): Promise<StoredDay[]> {
+    return retryOnLimit(
+      () => read(from, to, signal),
+      async (seconds) => {
         onProgress({ done: from - firstDay, total, waitSeconds: seconds })
         await wait(seconds, signal)
       }
-    }
+    )
   }
 }

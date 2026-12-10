@@ -16,6 +16,7 @@ import { NavRail, type Page } from "./components/NavRail.tsx"
 import { AcceptInvitePage } from "./pages/AcceptInvitePage.tsx"
 import { AddPhonePage } from "./pages/AddPhonePage.tsx"
 import { DayPage, type DayPlace } from "./pages/DayPage.tsx"
+import { ImportPage } from "./pages/ImportPage.tsx"
 import { forget } from "./history/keepUnlocked.ts"
 import { LoginPage } from "./pages/LoginPage.tsx"
 import { ResetPasswordPage } from "./pages/ResetPasswordPage.tsx"
@@ -156,6 +157,7 @@ export function App() {
                 recoveryKey={recoveryKey}
                 onTab={(tab) => open("settings", tab)}
                 onAddPhone={addPhone}
+                onImport={() => open("import")}
                 onLockHere={() => stopKeeping().then(lock)}
                 onUnlock={() => {
                   open("history")
@@ -165,6 +167,15 @@ export function App() {
             )}
             {page === "addPhone" && (
               <AddPhonePage email={me.email} accountMenu={account} onBack={() => open("settings", "devices")} />
+            )}
+            {page === "import" && (
+              <ImportPage
+                email={me.email}
+                accountMenu={account}
+                onAddPhone={addPhone}
+                onOpenHistory={() => open("history")}
+                onSignedOut={signedOut}
+              />
             )}
             {page === "history" && !recoveryKey && place && (
               <LockedHistory accountMenu={account}>

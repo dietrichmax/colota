@@ -74,8 +74,8 @@ A block is `frame([header, iv, ciphertext])`: the header, a 12-byte IV and the A
 | Field | Meaning |
 | --- | --- |
 | `account` | The account's 16 bytes |
-| `device` | 16 bytes the phone draws when it registers or takes over. The server takes blocks only from the recording phone with this ID |
-| `series` | 16 bytes, one series of blocks from one phone |
+| `device` | 16 bytes the phone draws when it registers or takes over, or the server draws for an import in the browser. The server takes blocks only from the recording phone with this ID, or from the session that started the import, with the import's token |
+| `series` | 16 bytes, one series of blocks from one phone, or from one pass of an import over one file; summaries take a series of their own |
 | `first`/`last` | The upload numbers of the first and last point, 1 to 2^31 - 1, `first` not after `last` |
 | `kind` | `sync` for a block sent while recording, `day` for the final block of a day, `summary` below |
 | `replaces` | Hashes of the blocks this one replaces |
@@ -115,7 +115,7 @@ A trip edit is the app's manual change at the boundary between two points: a mer
 
 ### Summary
 
-A `summary` block holds the points of its UTC day thinned, so a year opens a few hundred points a day instead of thousands. It covers the points its phone sealed into the day's other blocks. It sits in a series of its own per phone, and its `first` and `last` are 1 and 2^31 - 1, so it overlaps the day's earlier summary and replaces it through `replaces`. Its points are encoded as above, with two more columns after `upload` in the same form:
+A `summary` block holds the points of its UTC day thinned, so a year opens a few hundred points a day instead of thousands. It covers the points its phone sealed into the day's other blocks. It sits in a series of its own per phone, or per pass of an import over one file, and its `first` and `last` are 1 and 2^31 - 1, so it overlaps the day's earlier summary and replaces it through `replaces`. Its points are encoded as above, with two more columns after `upload` in the same form:
 
 | Column  | Unit                                                                                          |
 | ------- | --------------------------------------------------------------------------------------------- |

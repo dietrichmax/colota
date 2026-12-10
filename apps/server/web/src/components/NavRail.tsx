@@ -8,7 +8,7 @@ import { HistoryIcon, SettingsIcon } from "./icons.tsx"
 import { Logo } from "./Logo.tsx"
 import "./NavRail.css"
 
-export type Page = "history" | "settings" | "addPhone"
+export type Page = "history" | "settings" | "addPhone" | "import"
 
 type Props = { page: Page; onOpen: (page: Page) => void }
 

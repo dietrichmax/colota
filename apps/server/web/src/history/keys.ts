@@ -15,7 +15,7 @@ const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.e
 export function blockKeyOf(seed: Uint8Array): Promise<CryptoKey> {
   const raw = derived(seed, "colota/block/v2")
   try {
-    return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"])
+    return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt", "encrypt"])
   } finally {
     raw.fill(0)
   }

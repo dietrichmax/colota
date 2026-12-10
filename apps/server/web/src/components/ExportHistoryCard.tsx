@@ -8,6 +8,7 @@ import { readAccount, readDays, readTrash } from "../api.ts"
 import { saveFile } from "../history/exportFile.ts"
 import { exportHistory, type ExportProgress } from "../history/exportHistory.ts"
 import type { ExportFormat } from "../history/exportText.ts"
+import { wait } from "../wait.ts"
 import { Button } from "./Button.tsx"
 import { Card } from "./Card.tsx"
 import { ErrorMessage } from "./ErrorMessage.tsx"
@@ -20,16 +21,6 @@ type State =
   | { kind: "saved"; points: number; name: string; unreadable: number }
   | { kind: "empty" }
   | { kind: "failed" }
-
-const wait = (seconds: number, signal: AbortSignal) =>
-  new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(resolve, seconds * 1000)
-    const stop = () => {
-      clearTimeout(timer)
-      reject(signal.reason)
-    }
-    signal.addEventListener("abort", stop, { once: true })
-  })
 
 function progressText(progress: ExportProgress | null) {
   if (progress?.waitSeconds) return `The server limits how fast history is read. Going on in ${progress.waitSeconds} s.`

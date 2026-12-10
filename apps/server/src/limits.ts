@@ -19,6 +19,8 @@ const UPLOADS_PER_DEVICE = 180
 const READS_PER_DEVICE = 300
 // The setup check sends 4 MB each time; a few rounds of fixing the proxy and checking again.
 const CHECK_UPLOADS_PER_USER = 10
+// Years of history go up in batches of up to 4 MiB, a few dozen at a time.
+const IMPORT_UPLOADS_PER_USER = 180
 // A browser waiting for its phone asks every 2 s, apart from its history reads.
 const UNLOCK_POLLS_PER_USER = 600
 const CLEANUP_BATCH = 1000
@@ -95,6 +97,10 @@ export function countUnlockPoll(pool: Pool, userId: string): Promise<void> {
 
 export function countCheckUpload(pool: Pool, userId: string): Promise<void> {
   return count(pool, keyOf("check upload", userId), CHECK_UPLOADS_PER_USER)
+}
+
+export function countImportUpload(pool: Pool, userId: string): Promise<void> {
+  return count(pool, keyOf("import upload", userId), IMPORT_UPLOADS_PER_USER)
 }
 
 export function giveBackBrowserAttempt(pool: Pool, token: string): Promise<void> {

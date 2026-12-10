@@ -31,6 +31,13 @@
   color: var(--color-text);
 }
 
+/* A second action beside a filled one; the outline keeps it on any ground. */
+.button.outlined {
+  border: 1px solid var(--color-border);
+  background-color: var(--color-card);
+  color: var(--color-link);
+}
+
 /* On a card, a row list or a floating card the card fill would vanish, so the button takes the well's. */
 .card .button.plain,
 .rows .button.plain,
