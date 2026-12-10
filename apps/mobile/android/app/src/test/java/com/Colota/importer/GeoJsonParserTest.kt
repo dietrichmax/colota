@@ -521,4 +521,19 @@ class GeoJsonParserTest {
 
         assertEquals(36, GeoJsonParser.parse(json.byteInputStream(), cancelled, nowSec).rows.single().speed)
     }
+
+    @Test
+    fun `a file merging GeoPulse points with others converts only the GeoPulse ones, since the unit is decided per feature`() {
+        val json = """
+            {"type":"FeatureCollection","features":[
+            {"type":"Feature","geometry":{"type":"Point","coordinates":[13.4,52.5]},
+            "properties":{"timestamp":"2024-01-01T12:00:00Z","velocity":36.0,"sourceType":"COLOTA"}},
+            {"type":"Feature","geometry":{"type":"Point","coordinates":[13.5,52.6]},
+            "properties":{"timestamp":"2024-01-01T12:01:00Z","velocity":36.0}}]}
+        """.trimIndent()
+
+        val speeds = GeoJsonParser.parse(json.byteInputStream(), cancelled, nowSec).rows.sortedBy { it.timestamp }.map { it.speed }
+
+        assertEquals(listOf(10, 36), speeds)
+    }
 }
