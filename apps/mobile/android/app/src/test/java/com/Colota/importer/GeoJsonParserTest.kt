@@ -497,4 +497,28 @@ class GeoJsonParserTest {
         val result = GeoJsonParser.parse(json.byteInputStream(), cancelled, nowSec)
         assertEquals(1_704_110_400L, result.rows.single().timestamp)
     }
+
+    @Test
+    fun `GeoPulse's velocity arrives in m per second, while another file's velocity is taken as m per second already`() {
+        fun feature(props: String) = """
+            {"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[13.4,52.5]},
+            "properties":{"timestamp":"2024-01-01T12:00:00Z","velocity":36.0$props}}]}
+        """.trimIndent()
+
+        val geoPulse = GeoJsonParser.parse(feature(""","deviceId":"phone","sourceType":"COLOTA"""").byteInputStream(), cancelled, nowSec)
+        val other = GeoJsonParser.parse(feature("").byteInputStream(), cancelled, nowSec)
+
+        assertEquals(10, geoPulse.rows.single().speed)
+        assertEquals(36, other.rows.single().speed)
+    }
+
+    @Test
+    fun `only GeoPulse's velocity is km per hour, so a speed key beside a sourceType stays m per second`() {
+        val json = """
+            {"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[13.4,52.5]},
+            "properties":{"timestamp":"2024-01-01T12:00:00Z","speed":36.0,"sourceType":"gps"}}]}
+        """.trimIndent()
+
+        assertEquals(36, GeoJsonParser.parse(json.byteInputStream(), cancelled, nowSec).rows.single().speed)
+    }
 }

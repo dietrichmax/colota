@@ -587,7 +587,7 @@ class LocationImporterTest {
         // A user's own files ride along in the export; random text keeps this one large once compressed.
         val random = java.util.Random(1)
         val file = String(CharArray(8_000) { 'a' + random.nextInt(26) })
-        val archive = dawarichArchive(
+        val archive = zipArchive(
             "files/export.json" to file,
             "manifest.json" to DAWARICH_MANIFEST,
             "points/2024/2024-01.jsonl" to lines,
@@ -610,6 +610,36 @@ class LocationImporterTest {
         assertEquals(200, preview.totalParsed)
         assertEquals(1, preview.duplicates)
         assertEquals(199, preview.newRows)
+    }
+
+    @Test
+    fun `a ZIP that opens with metadata json is GeoPulse's export and any other ZIP is Dawarich's`() {
+        val geoPulse = zipArchive("metadata.json" to GEOPULSE_METADATA, "favorites.json" to "{}")
+        val dawarich = zipArchive("areas.jsonl" to "", "manifest.json" to DAWARICH_MANIFEST, "metadata.json" to "{}")
+
+        assertEquals(ImportFormat.GEOPULSE, LocationImporter.archiveFormat(geoPulse))
+        assertEquals(ImportFormat.DAWARICH, LocationImporter.archiveFormat(dawarich))
+        assertNull(LocationImporter.archiveFormat("""{"type":"FeatureCollection","features":[]}""".toByteArray()))
+    }
+
+    @Test
+    fun `preview reads a GeoPulse export and names its format`() {
+        val data = geoPulseGpsData(geoPulsePoint("2024-01-01T12:00:00Z"), geoPulsePoint("2024-01-01T12:01:00Z"))
+        val archive = zipArchive("metadata.json" to GEOPULSE_METADATA, "raw-gps-data.json" to data)
+        val zip = java.io.File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "geopulse.zip")
+        zip.writeBytes(archive)
+
+        val preview = LocationImporter.preview(
+            contentResolver = ApplicationProvider.getApplicationContext<android.content.Context>().contentResolver,
+            uri = android.net.Uri.fromFile(zip),
+            db = db,
+            staging = staging,
+            cancelled = AtomicBoolean(false),
+            nowSec = 1_750_000_000L,
+        )
+
+        assertEquals(ImportFormat.GEOPULSE, preview.format)
+        assertEquals(2, preview.newRows)
     }
 
     @Test

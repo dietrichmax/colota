@@ -63,7 +63,7 @@ Authentication credentials (if configured) are encrypted.
 
 ### Importing Data
 
-You can import location history from external files (GeoJSON, Google Timeline, GPX, KML, CSV or a Dawarich export) into the local database. The file is read from a location you select via the Android document picker; nothing leaves your device during import. If you switch on "Also queue for upload", imported rows are enqueued for replication to your sync backend like any other location data.
+You can import location history from external files (GeoJSON, Google Timeline, GPX, KML, CSV or a Dawarich or GeoPulse export) into the local database. The file is read from a location you select via the Android document picker; nothing leaves your device during import. If you switch on "Also queue for upload", imported rows are enqueued for replication to your sync backend like any other location data.
 
 ### Client Certificates and Trusted CAs
 
@@ -130,7 +130,7 @@ Since all data is stored locally on your device, you have full control:
 - **Export**: Export your data at any time in multiple formats
 - **Delete**: Delete any or all data at any time
 - **Portability**: Export your data freely, including as a full encrypted backup for device-to-device transfer
-- **Import**: Bring location history from other apps or backups via file import (GeoJSON, Google Timeline, GPX, KML, CSV or a Dawarich export)
+- **Import**: Bring location history from other apps or backups via file import (GeoJSON, Google Timeline, GPX, KML, CSV or a Dawarich or GeoPulse export)
 
 ## Permissions
 

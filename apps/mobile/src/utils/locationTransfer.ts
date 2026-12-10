@@ -70,7 +70,7 @@ export function shareFailedLine(): string {
 
 /** The sub on the Import a file row. */
 export function importRowSub(reading: boolean): string {
-  return reading ? t("transfer.reading") : readableFormats()
+  return reading ? t("transfer.reading") : formatList(EXPORT_FORMAT_KEYS)
 }
 
 /** The sub on the Back up first row in the staged preview. */

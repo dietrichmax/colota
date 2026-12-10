@@ -9,7 +9,7 @@ Colota is an open-source GPS tracking app that sends your location to your own s
 <li><b>Offline Maps</b> - Download map areas to the device for use without an internet connection</li>
 <li><b>Scheduled Export</b> - Automatic daily, weekly or monthly exports to a local directory with file retention management</li>
 <li><b>Location History</b> - Daily summaries, trip segmentation, manual trip merge and split, per-point notes, calendar with activity dots and per-trip export</li>
-<li><b>Import Your History</b> - Bring in existing tracks from GeoJSON, Google Timeline, GPX, KML, CSV or a Dawarich export</li>
+<li><b>Import Your History</b> - Bring in existing tracks from GeoJSON, Google Timeline, GPX, KML, CSV or a Dawarich or GeoPulse export</li>
 <li><b>Encrypted Backup</b> - Password-protected archives of locations, settings and geofences</li>
 <li><b>Reliable Tracking</b> - Foreground service, auto-start on boot and exponential backoff retry</li>
 <li><b>Geofencing</b> - Pause zones that automatically stop recording locations</li>

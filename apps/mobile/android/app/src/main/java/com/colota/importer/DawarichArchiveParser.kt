@@ -18,7 +18,6 @@ import java.util.zip.ZipInputStream
 object DawarichArchiveParser {
 
     private const val TAG = "DawarichArchiveParser"
-    private const val SKIP_BUFFER = 64 * 1024
 
     fun read(input: InputStream, cancelled: AtomicBoolean, nowSec: Long, out: (ImportRow) -> Unit): Int {
         var invalid = 0
@@ -33,7 +32,7 @@ object DawarichArchiveParser {
                     name.startsWith("points/") && name.endsWith(".jsonl") ->
                         invalid += readPoints(JsonReader(zip.reader(Charsets.UTF_8)), cancelled, nowSec, out)
                 }
-                skip(zip, cancelled)
+                zip.skipEntry(cancelled)
             }
         }
         if (!manifest) throw UnsupportedFormatException("ZIP without a Dawarich manifest")
@@ -121,13 +120,5 @@ object DawarichArchiveParser {
         if (format == null) return false
         AppLogger.i(TAG, "Dawarich archive: format_version $format, dawarich_version $version")
         return true
-    }
-
-    // ZipInputStream inflates a skipped entry to its end without looking at the cancel flag.
-    private fun skip(zip: ZipInputStream, cancelled: AtomicBoolean) {
-        val buffer = ByteArray(SKIP_BUFFER)
-        while (zip.read(buffer) >= 0) {
-            if (cancelled.get()) throw InterruptedException("Import cancelled")
-        }
     }
 }

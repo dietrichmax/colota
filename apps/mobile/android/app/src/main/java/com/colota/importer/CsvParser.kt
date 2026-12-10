@@ -53,6 +53,7 @@ object CsvParser {
         val speed: Int,
         val bearing: Int,
         val battery: Int,
+        val speedKmh: Boolean,
     ) {
         val usable: Boolean get() = lat >= 0 && lon >= 0 && (tsNumeric >= 0 || tsIso >= 0)
     }
@@ -65,6 +66,7 @@ object CsvParser {
         val lon = indexOfAny(NamedFields.LONGITUDE)
         // GDAL, and so QGIS, writes a point's coordinates as X and Y in the first two columns.
         val gdal = lat < 0 && lon < 0 && names.take(2).toSet() == setOf("X", "Y")
+        val speed = indexOfAny(NamedFields.SPEED)
         return HeaderCols(
             lat = if (gdal) names.indexOf("Y") else lat,
             lon = if (gdal) names.indexOf("X") else lon,
@@ -72,9 +74,11 @@ object CsvParser {
             tsIso = indexOfAny(NamedFields.TEXT_TIME),
             accuracy = indexOfAny(NamedFields.ACCURACY),
             altitude = indexOfAny(NamedFields.ALTITUDE),
-            speed = indexOfAny(NamedFields.SPEED),
+            speed = speed,
             bearing = indexOfAny(NamedFields.BEARING),
             battery = indexOfAny(NamedFields.BATTERY),
+            // GeoPulse's export, the one with a source_type column, writes velocity in km/h.
+            speedKmh = "source_type" in parts && parts.getOrNull(speed) == "velocity",
         )
     }
 
@@ -95,7 +99,8 @@ object CsvParser {
             longitude = lon,
             accuracy = field(cols.accuracy)?.toFiniteDoubleOrNull()?.toInt(),
             altitude = field(cols.altitude)?.toFiniteDoubleOrNull()?.toInt(),
-            speed = field(cols.speed)?.toFiniteDoubleOrNull()?.toInt(),
+            speed = field(cols.speed)?.toFiniteDoubleOrNull()
+                ?.let { if (cols.speedKmh) kmhToMps(it) else it }?.toInt(),
             bearing = field(cols.bearing)?.toFiniteDoubleOrNull(),
             battery = field(cols.battery)?.toFiniteDoubleOrNull()?.toInt(),
         )

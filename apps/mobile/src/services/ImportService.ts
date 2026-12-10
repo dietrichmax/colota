@@ -8,7 +8,7 @@ import { NativeModules } from "react-native"
 const { ImportServiceModule } = NativeModules
 
 export type ImportFormat =
-  "geojson" | "google_timeline_legacy" | "google_timeline_new" | "gpx" | "kml" | "csv" | "dawarich"
+  "geojson" | "google_timeline_legacy" | "google_timeline_new" | "gpx" | "kml" | "csv" | "dawarich" | "geopulse"
 
 export type ImportSource = {
   uri: string

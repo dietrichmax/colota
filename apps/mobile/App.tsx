@@ -36,6 +36,8 @@ import {
   LocationHistoryScreen,
   LocationSummaryScreen,
   ExportImportScreen,
+  ImportAppsScreen,
+  ImportAppScreen,
   AboutScreen,
   TrackingProfilesScreen,
   ProfileEditorScreen,
@@ -125,6 +127,16 @@ const SCREEN_CONFIG: readonly ScreenConfig[] = [
     name: "Export & Import",
     component: ExportImportScreen,
     titleKey: "screen.exportImport"
+  },
+  {
+    name: "Import Apps",
+    component: ImportAppsScreen,
+    titleKey: "screen.importApps"
+  },
+  {
+    name: "Import App",
+    component: ImportAppScreen,
+    titleKey: "screen.importApps"
   },
   {
     name: "Auto-Export",

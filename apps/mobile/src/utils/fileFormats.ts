@@ -75,6 +75,13 @@ export const FILE_FORMATS: Record<ImportFormat, FileFormat> = {
     extension: ".zip",
     exportable: false,
     descriptionKey: "formats.dawarich.description"
+  },
+  geopulse: {
+    label: "GeoPulse",
+    icon: FileArchive,
+    extension: ".zip",
+    exportable: false,
+    descriptionKey: "formats.geopulse.description"
   }
 }
 
@@ -85,6 +92,7 @@ export const IMPORT_FORMAT_ORDER: ImportFormat[] = [
   "google_timeline_new",
   "google_timeline_legacy",
   "dawarich",
+  "geopulse",
   "csv"
 ]
 

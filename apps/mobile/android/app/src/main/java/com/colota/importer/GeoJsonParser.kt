@@ -65,7 +65,9 @@ object GeoJsonParser {
         var times: List<Long?>? = null
         var accuracy: List<Int?>? = null
         var altitude: List<Int?>? = null
-        var speed: List<Int?>? = null
+        var speed: List<Double?>? = null
+        var geoPulse = false
+        var velocity = false
         var bearing: List<Double?>? = null
         var battery: List<Int?>? = null
         var batteryStatus: List<Int?>? = null
@@ -102,7 +104,7 @@ object GeoJsonParser {
                     }
                     reader.beginObject()
                     while (reader.hasNext()) {
-                        when (reader.nextName()) {
+                        when (val name = reader.nextName()) {
                             in NamedFields.EPOCH_TIME, in NamedFields.TEXT_TIME -> {
                                 val read = readList(reader) { readTimestamp(it) }
                                 // A second time key, as OwnTracks' isotst beside tst, must not undo one that read.
@@ -113,7 +115,15 @@ object GeoJsonParser {
                             "alt" -> altitude = readList(reader) { it.readNullableInt()?.takeIf { v -> v != 0 } }
                             in NamedFields.ACCURACY -> accuracy = readList(reader) { it.readNullableInt() }
                             in NamedFields.ALTITUDE -> altitude = readList(reader) { it.readNullableInt() }
-                            in NamedFields.SPEED -> speed = readList(reader) { it.readNullableInt() }
+                            in NamedFields.SPEED -> {
+                                speed = readList(reader) { it.readNullableDouble() }
+                                velocity = name == "velocity"
+                            }
+                            // GeoPulse names a point's source in sourceType and writes its velocity in km/h.
+                            "sourceType" -> {
+                                geoPulse = true
+                                reader.skipValue()
+                            }
                             in NamedFields.BEARING -> bearing = readList(reader) { it.readNullableDouble() }
                             in NamedFields.BATTERY -> battery = readList(reader) { it.readNullableInt() }
                             "battery_status" -> batteryStatus = readList(reader) { readBatteryStatus(it) }
@@ -128,6 +138,7 @@ object GeoJsonParser {
         }
         reader.endObject()
 
+        val kmh = geoPulse && velocity
         // Coordinates and type may appear in any key order, so resolve the point list only now.
         val points: List<Pair<Double, Double>>? = when (geometryType) {
             "Point" -> (rawCoords as? Coords.Single)?.let { listOf(it.lon to it.lat) }
@@ -153,7 +164,7 @@ object GeoJsonParser {
                     longitude = lon,
                     accuracy = accuracy?.getOrNull(i),
                     altitude = altitude?.getOrNull(i),
-                    speed = speed?.getOrNull(i),
+                    speed = speed?.getOrNull(i)?.let { if (kmh) kmhToMps(it) else it }?.toInt(),
                     bearing = bearing?.getOrNull(i),
                     battery = battery?.getOrNull(i),
                     note = note?.getOrNull(i),

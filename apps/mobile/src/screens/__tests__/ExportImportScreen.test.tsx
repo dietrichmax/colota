@@ -122,7 +122,7 @@ jest.mock("../../components", () => {
 })
 
 import { ExportImportScreen } from "../ExportImportScreen"
-import { exportLine, readableFormats } from "../../utils/locationTransfer"
+import { exportLine } from "../../utils/locationTransfer"
 
 const stats = (over: Record<string, number> = {}) => ({ total: 12483, databaseSizeMB: 3.42, ...over })
 
@@ -149,9 +149,10 @@ const preview = (over: Record<string, unknown> = {}) => ({
   ...over
 })
 
-const mockNavigation = { navigate: jest.fn(), setOptions: jest.fn(), goBack: jest.fn() }
+const mockNavigation = { navigate: jest.fn(), setOptions: jest.fn(), goBack: jest.fn(), setParams: jest.fn() }
 
-const renderScreen = () => render(<ExportImportScreen navigation={mockNavigation as any} />)
+const renderScreen = (params?: { importUri?: string }) =>
+  render(<ExportImportScreen navigation={mockNavigation as any} route={{ params } as any} />)
 
 const stage = async (api: ReturnType<typeof renderScreen>, over: Record<string, unknown> = {}) => {
   mockPickImportSource.mockResolvedValue({ uri: "content://file" })
@@ -197,12 +198,22 @@ describe("ExportImportScreen", () => {
       expect(api.queryByText("Nothing to export yet")).toBeNull()
     })
 
-    // There is no format picker; the parser detects the format.
-    it("names the formats an import reads on the row that starts one", async () => {
+    // There is no format picker; the parser detects the format. An app's own export is found by the app's name.
+    it("names the plain formats on Import a file and the apps on the row beside it", async () => {
       const api = renderScreen()
       await api.findByText("12,483")
 
-      expect(api.getByText(readableFormats())).toBeTruthy()
+      expect(api.getByText("GeoJSON, GPX, KML, CSV")).toBeTruthy()
+      expect(api.getByText("Google Timeline, Dawarich, GeoPulse, Reitti")).toBeTruthy()
+    })
+
+    it("opens the list of apps from its own row", async () => {
+      const api = renderScreen()
+      await api.findByText("12,483")
+
+      fireEvent.press(api.getByTestId("nav-import-apps"))
+
+      expect(mockNavigation.navigate).toHaveBeenCalledWith("Import Apps")
     })
 
     it("shows no standing caption between the cards", async () => {
@@ -339,6 +350,31 @@ describe("ExportImportScreen", () => {
 
       fireEvent.press(row)
       expect(mockPickImportSource).toHaveBeenCalledTimes(1)
+    })
+
+    it("keeps the app list out of reach while a file is read, so a second file cannot start beside it", async () => {
+      mockPickImportSource.mockResolvedValue({ uri: "content://file" })
+      mockImportLocationsFromFile.mockReturnValue(new Promise(() => {}))
+      const api = renderScreen()
+      await api.findByText("12,483")
+
+      fireEvent.press(api.getByTestId("import-file-row"))
+
+      await api.findByText("Reading the file…")
+      expect(api.getByTestId("nav-import-apps").props.accessibilityState.disabled).toBe(true)
+    })
+
+    // An app's steps pick the file and hand it back, so its preview and commit are this screen's.
+    it("reads a file chosen on an app's steps, clears it from the route and stages it like any other", async () => {
+      mockImportLocationsFromFile.mockResolvedValue(preview({ format: "geopulse", canQueueForSync: false }))
+      const api = renderScreen({ importUri: "content://geopulse.zip" })
+
+      expect(await api.findByTestId("preview-state")).toBeTruthy()
+      expect(mockImportLocationsFromFile).toHaveBeenCalledTimes(1)
+      expect(mockImportLocationsFromFile).toHaveBeenCalledWith("content://geopulse.zip")
+      expect(mockNavigation.setParams).toHaveBeenCalledWith({ importUri: undefined })
+      expect(mockPickImportSource).not.toHaveBeenCalled()
+      expect(api.queryByTestId("queue-toggle")).toBeNull()
     })
 
     // Opening Backup & Restore blurs this screen without unmounting it.

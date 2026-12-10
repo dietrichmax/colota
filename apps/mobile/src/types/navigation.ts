@@ -1,4 +1,5 @@
 import type { ApiTemplateName, BluetoothDeviceInfo } from "./global"
+import type { ImportApp } from "../utils/importApps"
 /**
  * Copyright (C) 2026 Max Dietrich
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
@@ -25,7 +26,9 @@ export type RootStackParamList = {
   "Place Zone": { name: string; radius: number; lat?: number; lon?: number }
   "Location History": { initialTab?: InspectorTab; initialDate?: number } | undefined
   "Location Summary": undefined
-  "Export & Import": undefined
+  "Export & Import": { importUri?: string } | undefined
+  "Import Apps": undefined
+  "Import App": { app: ImportApp }
   "Auto-Export": undefined
   "Data Management": undefined
   "Tracking Profiles": undefined
