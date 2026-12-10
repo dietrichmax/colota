@@ -36,7 +36,7 @@ class DawarichArchiveParserTest {
     }
 
     private fun parse(vararg entries: Pair<String, String>) =
-        DawarichArchiveParser.parse(dawarichArchive(*entries).inputStream(), AtomicBoolean(false), now)
+        DawarichArchiveParser.parse(zipArchive(*entries).inputStream(), AtomicBoolean(false), now)
 
     @Test
     fun `every point of every month arrives, and the visits and places beside them do not`() {
@@ -131,7 +131,7 @@ class DawarichArchiveParserTest {
     @Test
     fun `a cancel stops the read within a month file, so leaving the screen does not wait for the month to end`() {
         val lines = (0 until 3).joinToString("\n") { dawarichPoint(1_700_000_000L + it) }
-        val archive = dawarichArchive("manifest.json" to DAWARICH_MANIFEST, "points/2023/2023-11.jsonl" to lines)
+        val archive = zipArchive("manifest.json" to DAWARICH_MANIFEST, "points/2023/2023-11.jsonl" to lines)
         val cancelled = AtomicBoolean(false)
         val rows = ArrayList<ImportRow>()
 
@@ -145,7 +145,7 @@ class DawarichArchiveParserTest {
     fun `a cancel stops the read inside a large entry it skips, rather than after inflating all of it`() {
         val random = java.util.Random(1)
         val large = String(CharArray(500_000) { 'a' + random.nextInt(26) })
-        val archive = dawarichArchive("files/export.json" to large, "manifest.json" to DAWARICH_MANIFEST)
+        val archive = zipArchive("files/export.json" to large, "manifest.json" to DAWARICH_MANIFEST)
         val cancelled = AtomicBoolean(false)
         var reads = 0
         val input = object : FilterInputStream(archive.inputStream()) {

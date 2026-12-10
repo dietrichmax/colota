@@ -6,7 +6,17 @@
 import React, { useCallback, useEffect, useRef, useState } from "react"
 import { DeviceEventEmitter, ScrollView, StyleSheet, View } from "react-native"
 import { useFocusEffect } from "@react-navigation/native"
-import { Archive, CalendarRange, Clock, Download, FileText, HardDrive, MapPin, Upload } from "lucide-react-native"
+import {
+  AppWindow,
+  Archive,
+  CalendarRange,
+  Clock,
+  Download,
+  FileText,
+  HardDrive,
+  MapPin,
+  Upload
+} from "lucide-react-native"
 import {
   Button,
   Card,
@@ -31,6 +41,7 @@ import { logger } from "../utils/logger"
 import { formatBytes } from "../utils/format"
 import { type ExportFormat } from "../utils/exportConverters"
 import { FILE_FORMATS } from "../utils/fileFormats"
+import { importAppsSub } from "../utils/importApps"
 import {
   autoExportSub,
   backupFirstSub,
@@ -48,7 +59,7 @@ import {
   skippedLine
 } from "../utils/locationTransfer"
 import { space } from "../constants"
-import type { ScreenProps } from "../types/global"
+import type { RootScreenProps } from "../types/navigation"
 import { useTranslation } from "../i18n/useTranslation"
 
 type AutoExportStatus = Awaited<ReturnType<typeof NativeLocationService.getAutoExportStatus>>
@@ -57,7 +68,7 @@ type Message = { text: string; failed?: boolean }
 
 const EMPTY = { total: 0, databaseSizeMB: 0 }
 
-export function ExportImportScreen({ navigation }: ScreenProps) {
+export function ExportImportScreen({ navigation, route }: RootScreenProps<"Export & Import">) {
   const { colors } = useTheme()
   const { t } = useTranslation()
 
@@ -150,23 +161,13 @@ export function ExportImportScreen({ navigation }: ScreenProps) {
     [t]
   )
 
-  const handleChooseFile = useCallback(async () => {
+  const readFile = useCallback(async (uri: string) => {
     if (busyRef.current !== null) return
-    let source: { uri: string } | null = null
-    try {
-      source = await ImportService.pickImportSource()
-    } catch (err) {
-      logger.error("[ExportImportScreen] pickImportSource failed:", err)
-      showAlert(t("transfer.picker.title"), t("transfer.picker.message"), "error")
-      return
-    }
-    if (!source || busyRef.current !== null) return
-
     busyRef.current = "parse"
     setBusy("parse")
     setImportMessage(null)
     try {
-      const staged = await ImportService.importLocationsFromFile(source.uri)
+      const staged = await ImportService.importLocationsFromFile(uri)
       if (staged.newRows === 0) {
         await ImportService.cancelImport().catch(() => {})
         setImportMessage({ text: emptyPreviewCopy(staged), failed: true })
@@ -182,7 +183,28 @@ export function ExportImportScreen({ navigation }: ScreenProps) {
       busyRef.current = null
       setBusy(null)
     }
-  }, [t])
+  }, [])
+
+  const handleChooseFile = useCallback(async () => {
+    if (busyRef.current !== null) return
+    let source: { uri: string } | null = null
+    try {
+      source = await ImportService.pickImportSource()
+    } catch (err) {
+      logger.error("[ExportImportScreen] pickImportSource failed:", err)
+      showAlert(t("transfer.picker.title"), t("transfer.picker.message"), "error")
+      return
+    }
+    if (source) await readFile(source.uri)
+  }, [readFile, t])
+
+  // A file chosen on an app's import steps comes back here, so its preview and import work as for any file.
+  const importUri = route.params?.importUri
+  useEffect(() => {
+    if (!importUri) return
+    navigation.setParams({ importUri: undefined })
+    readFile(importUri)
+  }, [importUri, navigation, readFile])
 
   const handleCommit = useCallback(async () => {
     if (busyRef.current !== null || !preview) return
@@ -332,6 +354,15 @@ export function ExportImportScreen({ navigation }: ScreenProps) {
                 accessibilityHint={t("transfer.importRow.hint")}
                 disabled={busy === "parse" ? false : busy !== null}
                 onPress={handleChooseFile}
+              />
+              <Divider tight inset />
+              <ListItem
+                testID="nav-import-apps"
+                icon={AppWindow}
+                label={t("screen.importApps")}
+                sub={importAppsSub()}
+                disabled={busy !== null}
+                onPress={() => navigation.navigate("Import Apps")}
               />
             </Card>
           )}

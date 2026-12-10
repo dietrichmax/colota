@@ -264,4 +264,29 @@ class CsvParserTest {
 
         assertEquals(1_700_000_000L, CsvParser.parse(csv.byteInputStream(), cancelled, nowSec).rows.single().timestamp)
     }
+
+    @Test
+    fun `GeoPulse's velocity arrives in m per second, while another CSV's velocity is taken as m per second already`() {
+        val geoPulse = """
+            timestamp,latitude,longitude,accuracy,velocity,altitude,battery,device_id,source_type
+            2024-01-01T12:00:00Z,52.5,13.4,5,36.0,30,80,phone,COLOTA
+        """.trimIndent()
+        val other = """
+            timestamp,latitude,longitude,velocity
+            2024-01-01T12:00:00Z,52.5,13.4,36.0
+        """.trimIndent()
+
+        assertEquals(10, CsvParser.parse(geoPulse.byteInputStream(), cancelled, nowSec).rows.single().speed)
+        assertEquals(36, CsvParser.parse(other.byteInputStream(), cancelled, nowSec).rows.single().speed)
+    }
+
+    @Test
+    fun `only GeoPulse's velocity column is km per hour, so a speed column beside a source_type stays m per second`() {
+        val csv = """
+            timestamp,latitude,longitude,speed,source_type
+            2024-01-01T12:00:00Z,52.5,13.4,36.0,gps
+        """.trimIndent()
+
+        assertEquals(36, CsvParser.parse(csv.byteInputStream(), cancelled, nowSec).rows.single().speed)
+    }
 }

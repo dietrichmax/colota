@@ -24,7 +24,8 @@ object LocationImporter {
 
     private const val TAG = "LocationImporter"
     private const val SNIFF_BYTES = 4096
-    private const val ZIP_MAGIC = "PK\u0003\u0004"
+    private val ZIP_MAGIC = byteArrayOf(0x50, 0x4B, 0x03, 0x04)
+    private const val ZIP_NAME_OFFSET = 30
 
     // 6dp ~ 10cm. Tight enough to catch round-tripped exports, loose enough that
     // genuinely distinct nearby fixes don't collide.
@@ -43,7 +44,7 @@ object LocationImporter {
         var invalid = 0
         val format = openStream(contentResolver, uri).use { stream ->
             val (sniffBytes, sniffString) = readSniff(stream)
-            val detected = detectFormat(sniffString)
+            val detected = archiveFormat(sniffBytes) ?: detectFormat(sniffString)
                 ?: throw UnsupportedFormatException("Could not detect file format")
             val combined = SequenceInputStream(ByteArrayInputStream(sniffBytes), stream)
             parsed = staging.fill { out ->
@@ -55,6 +56,7 @@ object LocationImporter {
                     ImportFormat.KML -> KmlParser.read(combined, cancelled, nowSec, out)
                     ImportFormat.CSV -> CsvParser.read(combined, cancelled, nowSec, out)
                     ImportFormat.DAWARICH -> DawarichArchiveParser.read(combined, cancelled, nowSec, out)
+                    ImportFormat.GEOPULSE -> GeoPulseArchiveParser.read(combined, cancelled, nowSec, out)
                 }
             }
             detected
@@ -135,9 +137,16 @@ object LocationImporter {
         )
     }
 
+    // GeoPulse writes metadata.json first; Dawarich names its entries in alphabetical order, starting elsewhere.
+    internal fun archiveFormat(sniff: ByteArray): ImportFormat? {
+        if (sniff.size < ZIP_NAME_OFFSET || !ZIP_MAGIC.indices.all { sniff[it] == ZIP_MAGIC[it] }) return null
+        val nameLength = (sniff[26].toInt() and 0xFF) or ((sniff[27].toInt() and 0xFF) shl 8)
+        val end = minOf(ZIP_NAME_OFFSET + nameLength, sniff.size)
+        val firstEntry = String(sniff, ZIP_NAME_OFFSET, end - ZIP_NAME_OFFSET, Charsets.UTF_8)
+        return if (firstEntry == "metadata.json") ImportFormat.GEOPULSE else ImportFormat.DAWARICH
+    }
+
     internal fun detectFormat(sniff: String): ImportFormat? {
-        // The only ZIP Colota reads is Dawarich's account export.
-        if (sniff.startsWith(ZIP_MAGIC)) return ImportFormat.DAWARICH
         val text = sniff.removePrefix("\uFEFF")
         val firstChar = text.firstOrNull { !it.isWhitespace() } ?: return null
         return when (firstChar) {

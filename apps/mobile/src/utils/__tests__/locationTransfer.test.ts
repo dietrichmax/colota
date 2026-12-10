@@ -47,7 +47,7 @@ const auto = (over: Record<string, unknown> = {}) => ({
 
 describe("readableFormats", () => {
   it("comes from the shared table, so a new format lands without touching a screen", () => {
-    expect(readableFormats()).toBe("GeoJSON, GPX, KML, Google Timeline, Dawarich, CSV")
+    expect(readableFormats()).toBe("GeoJSON, GPX, KML, Google Timeline, Dawarich, GeoPulse, CSV")
   })
 
   it("folds the legacy Timeline parser into its sibling rather than naming one noun twice", () => {
@@ -85,8 +85,9 @@ describe("exportRowSub", () => {
 })
 
 describe("importRowSub", () => {
-  it("lists the formats from the shared table, since the parser decides and there is no picker", () => {
-    expect(importRowSub(false)).toBe(readableFormats())
+  // An app's own export has its row under Import from another app, which names the apps instead.
+  it("lists the plain formats, the ones a file is in whatever app wrote it", () => {
+    expect(importRowSub(false)).toBe("GeoJSON, GPX, KML, CSV")
   })
 
   it("says the file is being read while the parse runs", () => {

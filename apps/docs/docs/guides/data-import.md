@@ -22,6 +22,7 @@ The format is detected automatically from the file content; you don't pick it.
 | **KML** | `.kml` | Keyhole Markup Language. Google Earth, GPS logger apps and QGIS. Placemarks with a TimeStamp or a time in their ExtendedData, and time-stamped tracks (`gx:Track`). |
 | **CSV** | `.csv` | Any CSV with `latitude`, `longitude` and a time column such as `time`, `timestamp` or `tst`. Column order doesn't matter. A QGIS export with its geometry as `X` and `Y` works when the layer is in WGS 84. |
 | **Dawarich** | `.zip` | The account export of Dawarich 1.3 or later. Colota reads its locations and leaves visits, places and the rest of the archive out. Speed is left out too, since older and newer points can store it in different units. |
+| **GeoPulse** | `.zip` | The export of GeoPulse in its own GeoPulse format. Colota reads the raw GPS points and leaves the timeline, favorites and the rest of the archive out. Speed is converted from km/h, as in GeoPulse's GeoJSON and CSV exports. |
 
 For exotic formats (Strava `.fit`, OwnTracks `.rec`, custom tracker dumps) - convert them to one of the above first.
 
@@ -41,6 +42,17 @@ The exported file is saved to your phone's `Downloads` folder.
 2. When the export is ready, open the **Exports** page in the phone's browser and download the ZIP, so the file lands on the phone.
 3. Import the ZIP as it is, without unpacking it.
 
+### Getting a GeoPulse export
+
+1. In GeoPulse, open the menu, then **Import/Export Data** and the **Export** tab.
+2. Pick the **GeoPulse** format and **All Time**, then tap **Start Export**.
+3. Download the ZIP to the phone and import it as it is, without unpacking it.
+
+### Getting a Reitti export
+
+1. In Reitti, open **Settings** and go to **Export Data**.
+2. Pick the device and the dates, then tap **Export as GPX** and save the file on the phone.
+
 ## How to Import
 
 {{< screenshots "Import|Import preview" >}}
@@ -50,6 +62,8 @@ The exported file is saved to your phone's `Downloads` folder.
 3. Wait for the parse to finish (a file with millions of points can take several minutes)
 4. Review the preview: new locations, format and date range, and any duplicates or unusable rows being skipped
 5. Optionally switch on **Also queue for upload** (see below), then tap **Import N locations** and confirm
+
+For a file from Google Timeline, Dawarich, GeoPulse or Reitti, **Import from another app** under **Import a file** shows the steps that get the file onto the phone. Its **Choose file** button picks the file and brings you back to the preview.
 
 ### How duplicates are handled
 
@@ -86,7 +100,7 @@ If you've configured an optional sync backend in **Settings → Connection**, th
 - The next sync cycle replicates them to your configured backend.
 - Use this when the points are new to your backend - for example, you imported a Google Timeline archive and want the backend copy to mirror it too.
 
-The switch **only appears when a sync endpoint is configured and offline mode is off**. It never appears for a Dawarich export, since Colota may already send to that Dawarich server. If it's missing, configure sync in **Settings → Connection** first.
+The switch **only appears when a sync endpoint is configured and offline mode is off**. It never appears for a Dawarich or GeoPulse export, since Colota may already send to that server. If it's missing, configure sync in **Settings → Connection** first.
 
 > [!WARNING] Queueing fans the points out to your backend - irreversible there
 >

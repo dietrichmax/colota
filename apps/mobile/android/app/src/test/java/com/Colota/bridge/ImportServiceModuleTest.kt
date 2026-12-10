@@ -6,8 +6,11 @@ import androidx.test.core.app.ApplicationProvider
 import com.Colota.data.DatabaseHelper
 import com.Colota.importer.LocationImporter
 import com.Colota.importer.DAWARICH_MANIFEST
-import com.Colota.importer.dawarichArchive
+import com.Colota.importer.GEOPULSE_METADATA
 import com.Colota.importer.dawarichPoint
+import com.Colota.importer.geoPulseGpsData
+import com.Colota.importer.geoPulsePoint
+import com.Colota.importer.zipArchive
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.BridgeReactContext
 import com.facebook.react.bridge.JavaOnlyMap
@@ -119,7 +122,7 @@ class ImportServiceModuleTest {
     fun `Dawarich points are never offered for upload, as they came from a server Colota may send to`() {
         db.saveSetting("endpoint", "https://dawarich.example.com/api/v1/owntracks/points")
         assertTrue(stage().getBoolean("canQueueForSync"))
-        val archive = dawarichArchive(
+        val archive = zipArchive(
             "manifest.json" to DAWARICH_MANIFEST,
             "points/2024/2024-01.jsonl" to (0 until 3).joinToString("\n") { dawarichPoint(1_704_110_400L + it) },
         )
@@ -127,6 +130,21 @@ class ImportServiceModuleTest {
         val preview = stage("export.zip", archive)
 
         assertEquals("dawarich", preview.getString("format"))
+        assertFalse(preview.getBoolean("canQueueForSync"))
+    }
+
+    @Test
+    fun `GeoPulse points are never offered for upload either, as GeoPulse is a server Colota may send to`() {
+        db.saveSetting("endpoint", "https://geopulse.example.com/api/owntracks")
+        assertTrue(stage().getBoolean("canQueueForSync"))
+        val archive = zipArchive(
+            "metadata.json" to GEOPULSE_METADATA,
+            "raw-gps-data.json" to geoPulseGpsData(geoPulsePoint("2024-01-01T12:00:00Z")),
+        )
+
+        val preview = stage("geopulse-export.zip", archive)
+
+        assertEquals("geopulse", preview.getString("format"))
         assertFalse(preview.getBoolean("canQueueForSync"))
     }
 

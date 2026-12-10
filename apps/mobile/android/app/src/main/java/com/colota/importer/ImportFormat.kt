@@ -13,6 +13,7 @@ enum class ImportFormat {
     KML,
     CSV,
     DAWARICH,
+    GEOPULSE,
 }
 
 class UnsupportedFormatException(message: String) : Exception(message)

@@ -43,6 +43,9 @@ class ImportServiceModule(reactContext: ReactApplicationContext) :
         // discard it if the user walks away without committing.
         private const val STASH_TTL_MS = 15L * 60_000L
 
+        // Their points came from a server Colota may send to.
+        private val SERVER_EXPORTS = setOf(ImportFormat.DAWARICH, ImportFormat.GEOPULSE)
+
         // Bare type stays "*/*" because some SAF providers honour EXTRA_MIME_TYPES strictly
         // and refuse `.geojson` / `.gpx` without the wildcard. Including "*/*" here would
         // defeat the hint.
@@ -237,7 +240,7 @@ class ImportServiceModule(reactContext: ReactApplicationContext) :
             putNull("dateRangeEndSec")
         }
         // Reflects DB state at preview time; checked again on commit.
-        putBoolean("canQueueForSync", preview.format != ImportFormat.DAWARICH && canQueueForSync(db))
+        putBoolean("canQueueForSync", preview.format !in SERVER_EXPORTS && canQueueForSync(db))
     }
 
     private fun canQueueForSync(db: DatabaseHelper): Boolean {
@@ -266,5 +269,6 @@ class ImportServiceModule(reactContext: ReactApplicationContext) :
         ImportFormat.KML -> "kml"
         ImportFormat.CSV -> "csv"
         ImportFormat.DAWARICH -> "dawarich"
+        ImportFormat.GEOPULSE -> "geopulse"
     }
 }

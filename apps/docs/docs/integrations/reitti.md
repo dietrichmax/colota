@@ -33,3 +33,7 @@ The Reitti template auto-configures the following payload:
 ```
 
 Reitti uses standard field names including `bear` for bearing.
+
+## Import Your History
+
+To bring your history from Reitti onto the phone, export it as GPX and import the file. See [Getting a Reitti export](../guides/data-import.md#getting-a-reitti-export).

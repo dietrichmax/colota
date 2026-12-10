@@ -11,7 +11,7 @@ features:
     page: "/docs/integrations/overview"
   - label: "Bring your history"
     icon: "download"
-    sub: "Import Google Timeline, GPX, KML, GeoJSON, CSV or a Dawarich export."
+    sub: "Import Google Timeline, GPX, KML, GeoJSON, CSV or a Dawarich or GeoPulse export."
     page: "/docs/guides/data-import"
   - label: "Works offline"
     icon: "wifi-off"
