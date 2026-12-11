@@ -69,7 +69,7 @@ const pointsOf = (values: number[][], columns: readonly string[] = COLUMNS): Poi
 type Edit = { index: number; gap: number; action: number }
 
 /** FORMATS.md's point encoding: varints, the zone and note lists, each column as zigzag differences, the trip edits. */
-function encode(points: Point[], summary: boolean, edits: Edit[]) {
+function encode(points: Point[], summary: boolean, edits: Edit[], notes = NOTES) {
   const bytes: number[] = []
   const varint = (value: number) => {
     for (; value >= 128; value = Math.floor(value / 128)) bytes.push((value % 128) + 128)
@@ -85,7 +85,7 @@ function encode(points: Point[], summary: boolean, edits: Edit[]) {
   }
   varint(points.length)
   names(ZONES)
-  names(NOTES)
+  names(notes)
   for (const column of summary ? SUMMARY_COLUMNS : COLUMNS) {
     let previous = 0
     for (const point of points) {
@@ -206,6 +206,21 @@ const answer = Buffer.concat([
   encrypt(unlockKeyBytes, unlockIv, seed, frame([Buffer.from("colota/phone-unlock/v2"), Buffer.from(id)]))
 ])
 
+// A live link shares the morning's two points, without their note and outside the history's upload numbers.
+const liveId = fixed("live/id", 16)
+const liveKey = fixed("live/key", 32)
+const liveIv = fixed("live/iv", 12)
+const livePoints = pointsOf(rows.slice(0, 2).map((row) => [...row.slice(0, 10), 0, UNKNOWN]))
+const liveHeader = { v: 1, link: base64(liveId), day, sealed: sealed(28_900) }
+const liveHeaderBytes = Buffer.from(JSON.stringify(liveHeader))
+const liveEncoded = encode(livePoints, false, [], [])
+const livePlaintext = padded(liveEncoded)
+const liveBytes = frame([
+  liveHeaderBytes,
+  liveIv,
+  encrypt(liveKey, liveIv, livePlaintext, frame([Buffer.from("colota/live/v1"), liveHeaderBytes]))
+])
+
 const fixture = {
   day,
   account,
@@ -218,7 +233,19 @@ const fixture = {
   },
   blocks: [sync, dayBlock, summary],
   password: { email, password, loginKey, unlockKey, wrappedKey: base64(wrappedKey) },
-  unlock: { id, key: base64(unlockKeyBytes), code: codeText(id, unlockKeyBytes), sealed: base64(answer) }
+  unlock: { id, key: base64(unlockKeyBytes), code: codeText(id, unlockKeyBytes), sealed: base64(answer) },
+  live: {
+    id: base64(liveId),
+    key: base64(liveKey),
+    link: `#live=${liveId.toString("base64url")}.${liveKey.toString("base64url")}`,
+    header: liveHeader,
+    bytes: base64(liveBytes),
+    points: livePoints,
+    zones: ZONES,
+    notes: [],
+    encoded: base64(liveEncoded),
+    plaintext: base64(livePlaintext)
+  }
 }
 
 writeFileSync(OUT, await format(JSON.stringify(fixture), { ...(await resolveConfig(OUT)), parser: "json" }))

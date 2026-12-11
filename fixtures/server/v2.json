@@ -215,5 +215,46 @@
     "key": "99N3+rIvQYTKf0ZC6BkI1mRcw0eHVRZxI/fTd8is6iY=",
     "code": "colota://unlock?id=3b9f6c1e-7a24-4d58-9c0b-5e1f2a6d8c47&key=99N3-rIvQYTKf0ZC6BkI1mRcw0eHVRZxI_fTd8is6iY",
     "sealed": "X4dZaKX7/Tp0VbgpnHQ9zntIIL6pTKNfBma+bCBMjn49V4z6D7hPllGWz9KLF1s3A5X0yO5ReUN0bB3D"
+  },
+  "live": {
+    "id": "z+tfLZrxQA4J7Od8fzFXOg==",
+    "key": "5RTQ9SbZhxrfOYWb8Evs0z/4GPABzwNYjHQOlRKDUPo=",
+    "link": "#live=z-tfLZrxQA4J7Od8fzFXOg.5RTQ9SbZhxrfOYWb8Evs0z_4GPABzwNYjHQOlRKDUPo",
+    "header": { "v": 1, "link": "z+tfLZrxQA4J7Od8fzFXOg==", "day": 20787, "sealed": 1796025700 },
+    "bytes": "AAAASXsidiI6MSwibGluayI6InordGZMWnJ4UUE0SjdPZDhmekZYT2c9PSIsImRheSI6MjA3ODcsInNlYWxlZCI6MTc5NjAyNTcwMH0AAAAMO/66y6Axz6ut3ikaAAAAkJCPfNyZX6m9q5qzcoCICgIzmmOSM2KWnFsOGQ5/YZlVBtYfk57eW8t5+C/fMgFnsx5Y7imdcG58dYa7BcXj85qHCWL5QWhFLK3+iuTNxh1sX4bSX8dP1YsDGOqzgxXsfSBX/i2YVtfb+1EU4tX10kBEvda8SGH9XsJGdAAXtYrzgB6S/G0heFemw+ZfMxAaTA==",
+    "points": [
+      {
+        "time": 28800,
+        "lat": 525200000,
+        "lon": 134050000,
+        "accuracy": 12,
+        "altitude": 34,
+        "speed": 0,
+        "bearing": -2147483648,
+        "battery": 87,
+        "batteryStatus": 1,
+        "zone": 0,
+        "note": 0,
+        "upload": -2147483648
+      },
+      {
+        "time": 28860,
+        "lat": 525201234,
+        "lon": 134052345,
+        "accuracy": 8,
+        "altitude": 35,
+        "speed": 140,
+        "bearing": 2715,
+        "battery": 87,
+        "batteryStatus": 1,
+        "zone": 0,
+        "note": 0,
+        "upload": -2147483648
+      }
+    ],
+    "zones": ["Europe/Berlin"],
+    "notes": [],
+    "encoded": "AgENRXVyb3BlL0JlcmxpbgCAwgN4gKrv9AOkE6DD63/SJBgHRAIAmAL/////D8nV//8PrgEAAgAAAAAA/////w8A",
+    "plaintext": "AAAAQGNi5HUtLcovSNV3Si3KycxjaDjEXNGw6v0X5iXCCw6/rr+kIsHuwsQwg+n/////+U9e/f+ffx0jAxMDCICFGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
   }
 }

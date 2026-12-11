@@ -102,6 +102,21 @@ test("the QR code's key opens the phone's answer for its own request only", () =
   assert.throws(() => unseal("0f5c3d2e-8a71-4b6c-9e10-2d4f6a8b0c1e"))
 })
 
+test("the live link's key opens its block, whose header names the link", () => {
+  const { id, key, link, header, bytes, plaintext, encoded, zones, notes, points } = fixture.live
+  assert.equal(link, `#live=${base64(id).toString("base64url")}.${base64(key).toString("base64url")}`)
+  const [headerBytes, iv, sealed] = unframe(base64(bytes), 3)!
+  assert.equal(headerBytes.toString(), JSON.stringify(header))
+  assert.equal(header.link, id)
+  const opened = open(base64(key), iv, sealed, frame([Buffer.from("colota/live/v1"), headerBytes]))
+  assert.equal(opened.toString("base64"), plaintext)
+  const inflated = inflateRawSync(opened.subarray(4, 4 + opened.readUInt32BE(0)))
+  assert.equal(inflated.toString("base64"), encoded)
+  assert.deepEqual(decodePoints(new Uint8Array(inflated), false), { zones, notes, points, edits: [] })
+  // Under the history's label it doesn't open, so a live block can't pass for a history block.
+  assert.throws(() => open(base64(key), iv, sealed, frame([Buffer.from("colota/block/v2"), headerBytes])))
+})
+
 test("the server takes the account and every block of the test vectors", async (t) => {
   const { account, device, seed, day } = fixture
   const server = await start(t, undefined, { account, device, keyCheck: seed.keyCheck })

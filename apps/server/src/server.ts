@@ -7,6 +7,7 @@ import { join } from "node:path"
 import { buildApp } from "./app.ts"
 import { connect, migrate } from "./db/database.ts"
 import { deleteEndedAttempts } from "./limits.ts"
+import { deleteEndedLiveLinks } from "./liveLinks.ts"
 import { loadWeb } from "./web/files.ts"
 
 async function start() {
@@ -20,6 +21,11 @@ async function start() {
     deleteEndedAttempts(pool).catch((error: Error) => console.error(`Cleanup failed: ${error.message}`))
   void cleanUp()
   setInterval(cleanUp, 15 * 60 * 1000).unref()
+  // An ended live link's points go within a minute.
+  const endLiveLinks = () =>
+    deleteEndedLiveLinks(pool).catch((error: Error) => console.error(`Live link cleanup failed: ${error.message}`))
+  void endLiveLinks()
+  setInterval(endLiveLinks, 60 * 1000).unref()
 
   const port = Number(process.env.PORT) || 3000
   const webDir = join(import.meta.dirname, "web")

@@ -4,7 +4,7 @@ import { test } from "node:test"
 import type { Pool } from "pg"
 import { inHousehold } from "../src/db/database.ts"
 import { loginKey } from "./loginKey.ts"
-import { anna, hashOf, makeBlock, nextPhone, start, TODAY } from "./phone.ts"
+import { anna, hashOf, makeBlock, makeLiveBlock, nextPhone, start, TODAY } from "./phone.ts"
 
 type Server = Awaited<ReturnType<typeof start>>
 
@@ -122,6 +122,11 @@ test("the server stores no password, token or code in any column and shows no ro
   const importToken = started.json().token
   const importBatch = await asAnna("/api/imports/batches", { token: importToken, blocks: [base64(importBlock)] })
   assert.equal(importBatch.json().blocks[0].result, "stored")
+  const live = await post(server, "/v1/live-links", { hours: 1 }, nextToken)
+  assert.equal(live.statusCode, 201)
+  const liveBlocks = { blocks: [base64(makeLiveBlock(live.json().id))] }
+  const fed = await post(server, `/v1/live-links/${live.json().id}/blocks`, liveBlocks, nextToken)
+  assert.equal(fed.json().blocks[0].result, "stored")
 
   const { stored, unset } = await everythingStored(server.superuser)
   assert.deepEqual(unset, [], "every column holds a value, so the search covers all of them")

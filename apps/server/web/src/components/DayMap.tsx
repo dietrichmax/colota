@@ -68,8 +68,15 @@ function featuresOf(entries: Entry[], oneColor: boolean): FeatureCollection {
   }
 }
 
-function boundsOf(entries: Entry[]): LngLatBounds | null {
-  const all = entries.flatMap(coordinatesOf)
+type LngLat = [number, number]
+
+const positionOf = (position: LngLat | null): FeatureCollection => ({
+  type: "FeatureCollection",
+  features: position ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: position } }] : []
+})
+
+function boundsOf(entries: Entry[], position: LngLat | null = null): LngLatBounds | null {
+  const all = [...entries.flatMap(coordinatesOf), ...(position ? [position] : [])]
   if (!all.length) return null
   return all.reduce((bounds, point) => bounds.extend(point), new LngLatBounds(all[0], all[0]))
 }
@@ -112,6 +119,13 @@ function addLayers(map: MapLibre) {
       "symbol-sort-key": PLACE_FIRST
     },
     paint: { "text-color": text }
+  })
+  map.addSource("position", { type: "geojson", data: positionOf(null) })
+  map.addLayer({
+    id: "position",
+    type: "circle",
+    source: "position",
+    paint: { "circle-radius": 8, "circle-color": primary, "circle-stroke-color": card, "circle-stroke-width": 3 }
   })
 }
 
@@ -160,15 +174,29 @@ type Props = {
   oneColor?: boolean
   label: string
   onSelect: (entry: number | null) => void
+  /** A live link's last point, drawn over the track. */
+  position?: LngLat | null
+  /** Fits the map only the first time it has something to show, so a viewer's own pan stays while points come in. */
+  fitOnce?: boolean
 }
 
-export function DayMap({ entries, selected, children, oneColor = false, label, onSelect }: Props) {
+export function DayMap({
+  entries,
+  selected,
+  children,
+  oneColor = false,
+  label,
+  onSelect,
+  position = null,
+  fitOnce = false
+}: Props) {
   const frame = useRef<HTMLElement>(null)
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibre | null>(null)
   const [creditsOpen, setCreditsOpen] = useState(false)
-  const latest = useRef({ entries, selected, oneColor, onSelect })
-  latest.current = { entries, selected, oneColor, onSelect }
+  const fitted = useRef(false)
+  const latest = useRef({ entries, selected, oneColor, onSelect, position })
+  latest.current = { entries, selected, oneColor, onSelect, position }
 
   useEffect(() => {
     const created = new MapLibre({
@@ -181,8 +209,9 @@ export function DayMap({ entries, selected, children, oneColor = false, label, o
     map.current = created
     created.on("style.load", () => {
       addLayers(created)
-      const { entries, selected, oneColor } = latest.current
+      const { entries, selected, oneColor, position } = latest.current
       ;(created.getSource("day") as GeoJSONSource).setData(featuresOf(entries, oneColor))
+      ;(created.getSource("position") as GeoJSONSource).setData(positionOf(position))
       highlight(created, selected)
     })
     created.on("click", (event) => {
@@ -204,12 +233,16 @@ export function DayMap({ entries, selected, children, oneColor = false, label, o
     }
   }, [])
 
+  const [longitude, latitude] = position ?? []
   useEffect(() => {
     const current = map.current!
     ;(current.getSource("day") as GeoJSONSource | undefined)?.setData(featuresOf(entries, oneColor))
-    const bounds = boundsOf(entries)
-    if (bounds) current.fitBounds(bounds, { padding: PADDING, maxZoom: 16, animate: false })
-  }, [entries, oneColor])
+    ;(current.getSource("position") as GeoJSONSource | undefined)?.setData(positionOf(position))
+    const bounds = boundsOf(entries, position)
+    if (!bounds || (fitOnce && fitted.current)) return
+    current.fitBounds(bounds, { padding: PADDING, maxZoom: 16, animate: false })
+    fitted.current = true
+  }, [entries, oneColor, longitude, latitude])
 
   const selectedKey = selected.join()
   useEffect(() => {

@@ -123,3 +123,21 @@ A `summary` block holds the points of its UTC day thinned, so a year opens a few
 | `path`  | Centimetres from the kept point before it along the dropped ones, 0 for the day's first point |
 
 The phone keeps the points `thinPoints` in `web/src/history/thin.ts` keeps, which `fixtures/thin` pins. It cuts the day into pieces at every gap of 15 minutes or more, at every change of local date and before every point a split edit starts a trip at. Each piece keeps its first and last point, its northernmost, southernmost, easternmost and westernmost point, the points Douglas-Peucker needs for 25 m and enough points that no two kept ones lie 15 minutes apart. The trip rule then cuts the same trips from the kept points, with the same start, end and extent, and through `path` the same distance; the counts add up to the day's points. A summary lists the trip edits of the points it keeps, after the `path` column, with the indices of the kept points. A stay's place can move by a few metres. For each `device` of a day, a reader takes its summaries where it has one and its other blocks where it doesn't.
+
+## Live Link
+
+A live link shows a phone's new points to anyone who holds it, without an account (API.md, Sharing a Live Link). The server draws the link's 16-byte ID and the phone draws a random 32-byte key, the link's AES-256-GCM key as it stands. The link is `https://<server>/#live=<id>.<key>`, both as base64url without padding. The key sits in the fragment, so neither the server nor a proxy log ever sees it.
+
+A live block is `frame([header, iv, ciphertext])` like a block, encrypted under the link's key with the additional data `frame(["colota/live/v1", header])`. Its header is exact JSON:
+
+```json
+{ "v": 1, "link": "…", "day": 20787, "sealed": 1796025700 }
+```
+
+| Field | Meaning |
+| --- | --- |
+| `link` | The link's 16 bytes. The server takes only blocks that name the link they are sent to. Each link has a key of its own, so a block moved to another link doesn't open there |
+| `day` | The UTC day of its points, from the day before the link was created to tomorrow |
+| `sealed` | Unix seconds when the phone sealed the block, within one day of the server's clock |
+
+Its points are encoded and padded as in [Points](#points), without trip edits. The note list is empty and every `note` is 0, and every `upload` is -2^31, so a link shares where the phone is but not its notes or the history's numbering. The phone sends only points recorded after the link was created. The server numbers the blocks in the order they arrive, and a reader takes them in that order and sorts the points by time.

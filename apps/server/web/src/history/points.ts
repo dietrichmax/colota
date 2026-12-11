@@ -145,11 +145,11 @@ async function inflate(compressed: Bytes): Promise<Uint8Array> {
 
 export const BLOCK_LABEL = text.encode("colota/block/v2")
 
-/** A block's points; throws when it doesn't open under the block key. */
-export async function openBlock(blockKey: CryptoKey, block: Bytes): Promise<Point[]> {
+/** A block's points; throws when it doesn't open under the key. A live block opens under its link's key and label. */
+export async function openBlock(blockKey: CryptoKey, block: Bytes, label = BLOCK_LABEL): Promise<Point[]> {
   const [header, iv, sealed] = unframe(block)
-  const { day, kind } = jsonOf<{ day: number; kind: string }>(header)
-  const additionalData = frame([BLOCK_LABEL, header])
+  const { day, kind } = jsonOf<{ day: number; kind?: string }>(header)
+  const additionalData = frame([label, header])
   const plaintext = new Uint8Array(
     await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData }, blockKey, sealed)
   )

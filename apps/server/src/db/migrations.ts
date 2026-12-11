@@ -260,5 +260,46 @@ export const migrations = [
   alter table imports force row level security;
   create policy household on imports
     using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
+
+  -- A live link shows whoever holds it the points its phone sends until it ends. The link carries the ID and a key the
+  -- server never sees, so the viewer's page finds the link by its ID without an account.
+  create table live_links (
+    id bytea primary key check (length(id) = 16),
+    household_id uuid not null,
+    user_id uuid not null,
+    device_id uuid not null references devices on delete cascade,
+    created_at timestamptz not null default now(),
+    ends_at timestamptz not null,
+    foreign key (household_id, user_id) references users (household_id, id) on delete cascade
+  );
+  create index on live_links (user_id);
+  create index on live_links (ends_at);
+  alter table live_links enable row level security;
+  alter table live_links force row level security;
+  create policy household on live_links
+    using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
+  create policy live on live_links for select
+    using (id = decode(current_setting('app.live_link', true), 'hex'));
+  -- The cleanup deletes ended links of every household; nothing else sets this.
+  create policy ended on live_links for select
+    using (current_setting('app.live_sweep', true) = 'on' and ends_at <= now());
+  create policy ended_delete on live_links for delete
+    using (current_setting('app.live_sweep', true) = 'on' and ends_at <= now());
+  create table live_blocks (
+    link_id bytea not null references live_links on delete cascade,
+    household_id uuid not null,
+    -- Counts from 1 per link, so a viewer asks only for what came after the last block it has.
+    number int not null check (number >= 1),
+    hash bytea not null,
+    block bytea not null,
+    primary key (link_id, number),
+    unique (link_id, hash)
+  );
+  alter table live_blocks enable row level security;
+  alter table live_blocks force row level security;
+  create policy household on live_blocks
+    using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
+  create policy live on live_blocks for select
+    using (link_id = decode(current_setting('app.live_link', true), 'hex'));
   `
 ]
