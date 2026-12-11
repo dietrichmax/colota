@@ -21,6 +21,11 @@ export type SyncStatus = {
   held: Record<string, number>
 }
 
+/** A running live link; `url` carries its key, so only the one who should see the location gets it. Unix seconds. */
+export type LiveLink = { id: string; url: string; createdAt: number; endsAt: number }
+
+export type LiveHours = 1 | 8 | 24
+
 class ColotaServerService {
   private static ensureModule(): void {
     if (!ColotaServerModule) {
@@ -139,6 +144,32 @@ class ColotaServerService {
   static async unpair(): Promise<boolean> {
     this.ensureModule()
     return ColotaServerModule.unpair()
+  }
+
+  /**
+   * A live link that shares the points recorded from now on for `hours`. Rejects like `pair` (`E_REFUSED` 409 while
+   * three links run) or with `E_LIVE`.
+   */
+  static async createLiveLink(hours: LiveHours): Promise<LiveLink> {
+    this.ensureModule()
+    return ColotaServerModule.createLiveLink(hours)
+  }
+
+  /** The running live links, oldest first. Rejects with `E_LIVE`. */
+  static async getLiveLinks(): Promise<LiveLink[]> {
+    this.ensureModule()
+    return ColotaServerModule.getLiveLinks()
+  }
+
+  /** Stops sending to live link `id` and ends it on the server, or later when the server can't be reached. */
+  static async endLiveLink(id: string): Promise<void> {
+    this.ensureModule()
+    return ColotaServerModule.endLiveLink(id)
+  }
+
+  static async endLiveLinks(): Promise<void> {
+    this.ensureModule()
+    return ColotaServerModule.endLiveLinks()
   }
 
   /**

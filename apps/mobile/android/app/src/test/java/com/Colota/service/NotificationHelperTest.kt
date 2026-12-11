@@ -2,6 +2,7 @@ package com.Colota.service
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.text.format.DateFormat
 import com.Colota.R
 import io.mockk.*
 import org.junit.Assert.*
@@ -12,6 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.Date
 
 /**
  * Tests for NotificationHelper using a real instance on the Robolectric app context:
@@ -37,10 +39,11 @@ class NotificationHelperTest {
             lastFixMs: Long = FIX,
             isOfflineMode: Boolean = false,
             queuedCount: Int = 0,
-            lastSyncTime: Long = 0L
+            lastSyncTime: Long = 0L,
+            liveUntilMs: Long? = null
         ) = NotificationHelper.StatusInput(
             locationEnabled, isPaused, isWifiPaused, isMotionlessPaused, isStationary,
-            hasFix, lastFixMs, isOfflineMode, queuedCount, lastSyncTime
+            hasFix, lastFixMs, isOfflineMode, queuedCount, lastSyncTime, liveUntilMs
         )
     }
 
@@ -113,6 +116,23 @@ class NotificationHelperTest {
             assertEquals("Tracking · 2 queued", n.extras.getString(Notification.EXTRA_TEXT))
             assertEquals("Tracking", n.extras.getString(Notification.EXTRA_TITLE_BIG))
             assertEquals("2 queued", n.extras.getString(Notification.EXTRA_BIG_TEXT))
+        }
+
+        @Test
+        fun `a running live link says until when and offers to stop sharing, so nobody shares without seeing it`() {
+            val until = FIX + 3_600_000L
+            helper.update(input(hasFix = true, liveUntilMs = until))
+
+            val n = posted()
+            val time = DateFormat.getTimeFormat(RuntimeEnvironment.getApplication()).format(Date(until))
+            assertEquals("All sent · Sharing location until $time", n.extras.getString(Notification.EXTRA_BIG_TEXT))
+            val action = n.actions.single()
+            assertEquals("Stop sharing", action.title)
+            val sent = shadowOf(action.actionIntent).savedIntent
+            assertEquals(LiveLinkEndReceiver::class.java.name, sent.component!!.className)
+
+            helper.update(input(hasFix = true))
+            assertNull("Without a link there is nothing to stop", posted().actions)
         }
 
         @Test

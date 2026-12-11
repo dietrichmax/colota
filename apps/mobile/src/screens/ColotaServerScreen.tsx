@@ -14,6 +14,7 @@ import { RecoveryWordsView } from "../components/features/colotaServer/RecoveryW
 import { RestoreForm } from "../components/features/colotaServer/RestoreForm"
 import { accountError } from "../components/features/colotaServer/accountErrors"
 import { BrowserReadingCard } from "../components/features/colotaServer/BrowserReadingCard"
+import { LiveLinksCard } from "../components/features/colotaServer/LiveLinksCard"
 import { ServerAddress } from "../components/features/colotaServer/ServerAddress"
 import { SyncNowButton } from "../components/features/colotaServer/SyncNowButton"
 import { UnpairButton } from "../components/features/colotaServer/UnpairButton"
@@ -263,6 +264,7 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
               loading={busy}
               testID="show-words-btn"
             />
+            <LiveLinksCard />
             {unpairButton}
           </>
         ) : server && account === "other" ? (

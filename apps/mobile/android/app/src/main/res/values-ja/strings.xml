@@ -32,6 +32,8 @@
         <item quantity="other">%d件キュー待ち</item>
     </plurals>
     <string name="status_last_sync">最終同期 %s</string>
+    <string name="status_sharing_until">%sまで位置情報を共有中</string>
+    <string name="action_stop_sharing">共有を停止</string>
     <string name="sync_just_now">たった今</string>
     <plurals name="sync_minutes_ago">
         <item quantity="one">%d分前</item>

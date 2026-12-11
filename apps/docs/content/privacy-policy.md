@@ -3,7 +3,7 @@ title: "Privacy Policy"
 search: false
 ---
 
-**Last updated: December 10, 2026**
+**Last updated: December 11, 2026**
 
 Colota ("the App") is a self-hosted GPS tracking application for Android, developed by Max Dietrich. This privacy policy explains what data the App collects, how it is used, and your rights regarding that data.
 
@@ -89,6 +89,7 @@ The App **only transmits data to a server endpoint that you configure**. No data
 
 - Data is sent via HTTPS (HTTP is only allowed for local/private network addresses). Self-signed or private-CA TLS certificates are supported by importing the CA in the in-app mTLS Settings (Trusted Server CA). Trust is scoped to Colota only
 - If you pair the App with a Colota Server, it uploads your history there, encrypted on your device
+- If you share a live link, the App uploads the points it records while the link runs, encrypted with a key that only the link carries. Anyone you give the link to can see them until it ends
 - The **Test Connection** button sends a request to your configured endpoint to verify it works. These requests go only to your own server
 - No analytics, tracking pixels, or advertising networks are used
 - No data is shared with the developer, advertisers or analytics providers

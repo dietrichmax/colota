@@ -5,14 +5,15 @@ import org.json.JSONObject
 import java.util.Base64
 
 /**
- * The routes of Colota Server that pairing, sync, the trash, a browser unlock, a takeover and unpairing use, for one
- * account. It keeps what it is sent without checking passwords or the upload rules (that is [RuleServer]) and records
+ * The routes of Colota Server that pairing, sync, the trash, a browser unlock, a live link, a takeover and unpairing
+ * use, for one account. It keeps what it is sent without checking passwords or the upload rules (that is [RuleServer]) and records
  * every request as it came.
  */
 internal class WireServer : AutoCloseable {
 
     companion object {
         const val EMAIL = "anna@example.com"
+        const val LINK = "z-tfLZrxQA4J7Od8fzFXOg"
     }
 
     private val requests = mutableListOf<LocalServer.Request>()
@@ -40,6 +41,7 @@ internal class WireServer : AutoCloseable {
             trash = trash.filterNot { it.id == path.substringAfterLast('/') }
             return LocalServer.reply(204)
         }
+        if (path.startsWith("/v1/live-links")) return live(request.method, path, body)
         if (path.startsWith("/v1/unlock-requests/")) {
             if (request.method == "POST") return LocalServer.reply(204)
             return ok(JSONObject().put("browser", "Firefox on Linux"))
@@ -70,6 +72,22 @@ internal class WireServer : AutoCloseable {
             "POST /v1/deletions" -> delete(body)
             else -> error("No route ${request.method} $path")
         }
+    }
+
+    /** One live link; its blocks are stored as sent, since only the link's key opens them. */
+    private fun live(method: String, path: String, body: JSONObject): String = when {
+        method == "POST" && path == "/v1/live-links" -> LocalServer.reply(
+            201, JSONObject().put("id", LINK).put("createdAt", "2026-12-11T10:00:00Z")
+                .put("endsAt", "2026-12-11T${10 + body.getInt("hours")}:00:00Z").toString()
+        )
+        method == "POST" && path == "/v1/live-links/$LINK/blocks" -> {
+            val sent = body.getJSONArray("blocks").let { a -> List(a.length()) { b64(a.getString(it)) } }
+            ok(JSONObject().put("blocks", JSONArray(sent.map {
+                JSONObject().put("hash", ColotaObjects.hash(it)).put("result", "stored")
+            })))
+        }
+        method == "DELETE" && path == "/v1/live-links/$LINK" -> LocalServer.reply(204)
+        else -> error("No route $method $path")
     }
 
     private fun pair(): String {

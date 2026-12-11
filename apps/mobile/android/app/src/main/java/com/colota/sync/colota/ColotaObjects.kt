@@ -54,13 +54,19 @@ data class BlockHeader(
     }
 }
 
+/** A live block's header, as FORMATS.md's Live Link describes it; [link] is the link's 16 bytes in base64. */
+data class LiveHeader(val link: String, val day: Int, val sealed: Long) {
+    fun toJson() = Signed.exactJson("v" to 1, "link" to link, "day" to day, "sealed" to sealed)
+}
+
 /** Blocks and the answer to a browser's unlock request, byte for byte as `apps/server/FORMATS.md` describes them. */
 object ColotaObjects {
 
     private const val BLOCK = "colota/block/v2"
     private const val PHONE_UNLOCK = "colota/phone-unlock/v2"
+    private const val LIVE = "colota/live/v1"
     private const val IV_BYTES = 12
-    private const val KEY_BYTES = 32
+    internal const val KEY_BYTES = 32
     private val random = SecureRandom()
 
     /** 16 random bytes in base64: an account, phone or series ID. */
@@ -85,11 +91,22 @@ object ColotaObjects {
         sealBlock(header, plaintext, blockKey, randomBytes(IV_BYTES))
 
     @VisibleForTesting
-    internal fun sealBlock(header: BlockHeader, plaintext: ByteArray, blockKey: ByteArray, iv: ByteArray): ByteArray {
-        require(blockKey.size == KEY_BYTES && iv.size == IV_BYTES) { "Wrong key or IV size" }
-        val json = header.toJson()
-        val sealed = aesGcm(Cipher.ENCRYPT_MODE, blockKey, iv, blockAad(json)).doFinal(plaintext)
-        return Signed.frame(listOf(json, iv, sealed))
+    internal fun sealBlock(header: BlockHeader, plaintext: ByteArray, blockKey: ByteArray, iv: ByteArray): ByteArray =
+        seal(BLOCK, header.toJson(), plaintext, blockKey, iv)
+
+    /** Every block gets a fresh IV, since one key seals all of a link's blocks. */
+    fun sealLive(header: LiveHeader, plaintext: ByteArray, key: ByteArray): ByteArray =
+        sealLive(header, plaintext, key, randomBytes(IV_BYTES))
+
+    @VisibleForTesting
+    internal fun sealLive(header: LiveHeader, plaintext: ByteArray, key: ByteArray, iv: ByteArray): ByteArray =
+        seal(LIVE, header.toJson(), plaintext, key, iv)
+
+    /** `frame([json, iv, ciphertext])` under [key], with `frame([label, json])` as additional data. */
+    private fun seal(label: String, json: ByteArray, plaintext: ByteArray, key: ByteArray, iv: ByteArray): ByteArray {
+        require(key.size == KEY_BYTES && iv.size == IV_BYTES) { "Wrong key or IV size" }
+        val aad = Signed.frame(listOf(label.toByteArray(), json))
+        return Signed.frame(listOf(json, iv, aesGcm(Cipher.ENCRYPT_MODE, key, iv, aad).doFinal(plaintext)))
     }
 
     /** The header and the padded plaintext, or null unless the block is in its exact form and `blockKey` opens it. */

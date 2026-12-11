@@ -32,6 +32,7 @@ import com.Colota.sync.colota.ColotaApi
 import com.Colota.sync.colota.ColotaKeys
 import com.Colota.sync.colota.ColotaSync
 import com.Colota.sync.colota.ColotaUploads
+import com.Colota.sync.colota.LiveSharing
 import com.Colota.sync.http.tls.ClientCertSslContextProvider
 import com.Colota.util.DeviceInfoHelper
 import com.Colota.util.SecureStorageHelper
@@ -62,6 +63,7 @@ class LocationForegroundService : Service() {
     private lateinit var geofenceTransitions: GeofenceTransitions
     private lateinit var secureStorage: SecureStorageHelper
     private lateinit var syncManager: SyncManager
+    private lateinit var liveSharing: LiveSharing
     private lateinit var profileHelper: ProfileHelper
     private lateinit var profileManager: ProfileManager
     private lateinit var conditionMonitor: ConditionMonitor
@@ -219,6 +221,21 @@ class LocationForegroundService : Service() {
         /** Alarm delivery for the geofence-zone heartbeat; see [GeofenceHeartbeatScheduler]. */
         const val ACTION_GEOFENCE_HEARTBEAT = "com.Colota.GEOFENCE_HEARTBEAT"
 
+        /** Shows a change made outside the service, such as a new live link, in its notification. */
+        fun refreshNotification(context: Context) {
+            // The flag goes false before a stop, so a refresh racing it doesn't start an instance that only stops.
+            if (!isRunning || DatabaseHelper.getInstance(context).getSetting(SettingsKeys.TRACKING_ENABLED) != "true") {
+                return
+            }
+            try {
+                context.startService(
+                    Intent(context, LocationForegroundService::class.java).setAction(ACTION_REFRESH_NOTIFICATION)
+                )
+            } catch (e: Exception) {
+                AppLogger.w(TAG, "Notification refresh skipped: ${e.javaClass.simpleName}")
+            }
+        }
+
         /** Actions that skip config reload and preserve current notification state. */
         private val LIGHTWEIGHT_ACTIONS = setOf(
             ACTION_MANUAL_FLUSH,
@@ -267,7 +284,10 @@ class LocationForegroundService : Service() {
             { url, token -> ColotaApi(url, token) { ClientCertSslContextProvider.getInstance(this).get() } },
             onPass = { LocationServiceModule.sendColotaSyncEvent() }
         )
-        syncManager = SyncManager(dbHelper, networkManager, networkMonitor, serviceScope!!, colota)
+        liveSharing = LiveSharing.of(this) {
+            serviceScope?.launch(Dispatchers.Main) { updateNotification(forceUpdate = true) }
+        }
+        syncManager = SyncManager(dbHelper, networkManager, networkMonitor, serviceScope!!, colota, live = liveSharing)
         profileHelper = ProfileHelper(this)
         profileManager = ProfileManager(
             profileHelper, serviceScope!!,
@@ -1597,9 +1617,12 @@ class LocationForegroundService : Service() {
             lastFixMs = lastFixEpochMs.takeIf { it > 0L } ?: startedAtMs,
             isOfflineMode = offline,
             queuedCount = if (offline) 0 else syncManager.getCachedQueuedCount(),
-            lastSyncTime = if (offline) 0L else syncManager.lastSuccessfulSyncTime
+            lastSyncTime = if (offline) 0L else syncManager.lastSuccessfulSyncTime,
+            liveUntilMs = liveSharing.runningUntil()?.times(1000)
         )
     }
+
+    // Unreadable secure storage leaves sharing out of the notification instead of failing it.
 
     /** Fired by [batteryMonitor] on a critical-battery broadcast. */
     private fun onBatteryCritical() {

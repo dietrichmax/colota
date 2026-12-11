@@ -11,6 +11,7 @@ import { ScreenProps } from "../types/global"
 import { useTheme } from "../hooks/useTheme"
 import { useActiveProfile } from "../hooks/useActiveProfile"
 import NativeLocationService from "../services/NativeLocationService"
+import ColotaServerService from "../services/ColotaServerService"
 import { checkPermissions, ensurePermissions, PermissionStatus } from "../services/LocationServicePermission"
 import { useTracking, useCoords } from "../contexts/TrackingProvider"
 import { showConfirm } from "../services/modalService"
@@ -79,6 +80,21 @@ export function DashboardScreen({ navigation }: ScreenProps) {
   }
 
   const handleStop = async () => {
+    const links = await ColotaServerService.getLiveLinks().catch((err) => {
+      logger.error("[Dashboard] Failed to read the live links:", err)
+      return []
+    })
+    if (links.length > 0) {
+      const confirmed = await showConfirm({
+        title: t("dashboard.stop.live.title"),
+        message: t("dashboard.stop.live.message"),
+        confirmText: t("dashboard.stop"),
+        destructive: true
+      })
+      if (!confirmed) return
+      // Not awaited: the end is stored at once and the server is told when it answers.
+      ColotaServerService.endLiveLinks().catch((err) => logger.error("[Dashboard] Failed to end the live links:", err))
+    }
     await stopTracking()
   }
 

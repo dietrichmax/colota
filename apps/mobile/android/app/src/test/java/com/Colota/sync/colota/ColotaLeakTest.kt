@@ -22,9 +22,9 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
 /**
- * Everything the app sends Colota Server from pairing to unpairing, a takeover by a new phone included, searched for
- * the points and every secret key as bytes, hex or base64. Block headers name each block's day and its first and last
- * second on purpose, so times are not searched.
+ * Everything the app sends Colota Server from pairing to unpairing, a live link and a takeover by a new phone included,
+ * searched for the points and every secret key as bytes, hex or base64. Block headers name each block's day and its
+ * first and last second on purpose, so times are not searched.
  */
 @RunWith(RobolectricTestRunner::class)
 class ColotaLeakTest {
@@ -65,6 +65,8 @@ class ColotaLeakTest {
         val unpairing: ColotaUnpairing
         val browserReading: BrowserReading
         val phoneUnlock: PhoneUnlock
+        val live: LiveSharing
+        var nowMs = 0L
 
         init {
             if (::db.isInitialized) db.close()
@@ -77,6 +79,7 @@ class ColotaLeakTest {
             unpairing = ColotaUnpairing(storage, keys, sync, api)
             browserReading = BrowserReading(storage, keys, sync, api)
             phoneUnlock = PhoneUnlock(storage, keys, sync, api)
+            live = LiveSharing(LiveLinks(storage), db, storage, api) { nowMs }
         }
 
         suspend fun record(offset: Long, note: String? = null) {
@@ -124,6 +127,12 @@ class ColotaLeakTest {
         val browserKey = ByteArray(32) { 3 }
         val code = Base64.getUrlEncoder().withoutPadding().encodeToString(browserKey)
         assertEquals(Answer.Ok(Unit), old.phoneUnlock.answer(UNLOCK_ID, code))
+        old.nowMs = at(86_400 + 3_700) * 1000
+        val link = (old.live.create(1) as Answer.Ok).value
+        val liveKey = Base64.getUrlDecoder().decode(link.url.substringAfterLast('.'))
+        old.record(86_400 + 3_800)
+        old.live.run(online = true, offlineMode = false)
+        old.live.end(link.id)
         val seed = old.keys.seed()!!
         val oldPhone = old.sync.account()!!.device
 
@@ -144,12 +153,16 @@ class ColotaLeakTest {
                 "GET /v1/days", "POST /v1/account/switch", "PUT /v1/account/wrapped-key",
                 "POST /v1/account/wrapped-key", "DELETE /v1/device", "GET /v1/trash", "POST /v1/deletions",
                 "DELETE /v1/trash/$TRASH_ID", "GET /v1/unlock-requests/$UNLOCK_ID",
-                "POST /v1/unlock-requests/$UNLOCK_ID"
+                "POST /v1/unlock-requests/$UNLOCK_ID", "POST /v1/live-links",
+                "POST /v1/live-links/${WireServer.LINK}/blocks", "DELETE /v1/live-links/${WireServer.LINK}"
             ),
             requests.map { "${it.method} ${it.target.substringBefore('?')}" }.toSet()
         )
         val blockKey = SeedKeys.block(seed)
-        val blocks = sent(requests, "blocks")
+        val (liveRequests, otherRequests) = requests.partition { it.target.startsWith("/v1/live-links/") }
+        val blocks = sent(otherRequests, "blocks")
+        val livePlaintexts = sent(liveRequests, "blocks").map { openLive(it, liveKey).second }
+        assertEquals("The point after the link went out live", 1, livePlaintexts.size)
         val openedBlocks = blocks.map {
             ColotaObjects.openBlock(it, blockKey) ?: throw AssertionError("A sent block doesn't open")
         }
@@ -168,7 +181,10 @@ class ColotaLeakTest {
         val ivs = blocks.map { Signed.unframe(it, 3)!![1].toList() }
         assertEquals("No IV repeats", ivs.size, ivs.toSet().size)
 
-        val keys = mapOf("the seed" to seed, "the block key" to blockKey, "the browser's one-time key" to browserKey)
+        val keys = mapOf(
+            "the seed" to seed, "the block key" to blockKey, "the browser's one-time key" to browserKey,
+            "the live link's key" to liveKey
+        )
         val secrets = keys.flatMap { (name, key) ->
             listOf(name to key) + (0..key.size - 8).map { "8 bytes of $name" to key.copyOfRange(it, it + 8) }
         } + listOf(
@@ -179,7 +195,9 @@ class ColotaLeakTest {
             "the longitude" to "11.5754".toByteArray(),
             "the latitude in 1e-7 degrees" to "4813712".toByteArray(),
             "the longitude in 1e-7 degrees" to "1157543".toByteArray()
-        ) + plaintexts.flatMap { listOf("a block's plaintext" to it, "a block's points" to BlockPoints.unpack(it)) }
+        ) + (plaintexts + livePlaintexts).flatMap {
+            listOf("a block's plaintext" to it, "a block's points" to BlockPoints.unpack(it))
+        }
         val found = requests.flatMap { request ->
             val text = readable(request)
             secrets.flatMap { (name, secret) ->

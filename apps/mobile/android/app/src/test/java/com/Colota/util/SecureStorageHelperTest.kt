@@ -254,7 +254,7 @@ class SecureStorageHelperTest {
     // --- mTLS server CA helpers ---
 
     @Test
-    fun `a backup carries no Colota Server address or token, since the token belongs to keys that stay on the phone`() {
+    fun `a backup carries no Colota Server address, token or live link, since they belong to keys that stay on the phone`() {
         every { prefs.getString(any(), any()) } returns "value"
 
         val exported = helper.exportPlaintextForBackup()
@@ -262,6 +262,7 @@ class SecureStorageHelperTest {
         assertTrue(SecureStorageHelper.KEY_BEARER_TOKEN in exported)
         assertFalse(SecureStorageHelper.KEY_COLOTA_SERVER_URL in exported)
         assertFalse(SecureStorageHelper.KEY_COLOTA_DEVICE_TOKEN in exported)
+        assertFalse(SecureStorageHelper.KEY_COLOTA_LIVE_LINKS in exported)
     }
 
     @Test

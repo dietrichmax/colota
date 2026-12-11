@@ -32,6 +32,8 @@
         <item quantity="other">%d en cola</item>
     </plurals>
     <string name="status_last_sync">última sincronización %s</string>
+    <string name="status_sharing_until">Compartiendo ubicación hasta %s</string>
+    <string name="action_stop_sharing">Dejar de compartir</string>
     <string name="sync_just_now">justo ahora</string>
     <plurals name="sync_minutes_ago">
         <item quantity="one">hace %d min</item>

@@ -21,6 +21,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.DateTimeException
+import java.time.Instant
 import java.time.LocalDate
 import java.util.Base64
 import javax.net.ssl.SSLHandshakeException
@@ -96,6 +97,9 @@ class DaysPage(val days: List<StoredDay>, val next: Int?)
  */
 data class TrashEntry(val id: String, val from: LocalDate, val to: LocalDate, val trashedAt: Long, val due: Boolean)
 
+/** A live link the server created: [id] in base64url, [endsAt] in Unix seconds. */
+class CreatedLiveLink(val id: String, val endsAt: Long)
+
 /**
  * The phone's routes of Colota Server. [baseUrl] is the server's address, [token] the device token from [pair] (null
  * before pairing). Bodies, answers and tokens are never logged, since they hold the pairing code, passwords and blocks.
@@ -112,6 +116,8 @@ class ColotaApi(
         internal const val MAX_ANSWER_BYTES = 12 * 1024 * 1024
         private val TOKEN = Regex("[A-Za-z0-9_-]{1,64}")
         private val SERVER_ID = Regex("[0-9a-f-]{36}")
+        // 16 bytes in base64url without padding, as the server takes a link ID.
+        private val LINK_ID = Regex("[A-Za-z0-9_-]{21}[AQgw]")
     }
 
     suspend fun pair(code: String, name: String): Answer<Paired> =
@@ -230,6 +236,29 @@ class ColotaApi(
         return call("/v1/account/switch", body, 200, 201) { }
     }
 
+    /** A live link for [hours] (1, 8 or 24); 409 while 3 of the user's links run. */
+    suspend fun createLiveLink(hours: Int): Answer<CreatedLiveLink> =
+        call("/v1/live-links", JSONObject().put("hours", hours), 201) { json ->
+            val id = json.getString("id")
+            require(id.matches(LINK_ID)) { "Not a link ID" }
+            CreatedLiveLink(id, instant(json.getString("endsAt")))
+        }
+
+    /** One result per block, in the order sent; 404 once the link ended. */
+    suspend fun uploadLive(id: String, blocks: List<ByteArray>): Answer<List<UploadResult>> {
+        require(id.matches(LINK_ID)) { "Not a link ID" }
+        val body = JSONObject().put("blocks", JSONArray(blocks.map(::base64)))
+        return call("/v1/live-links/$id/blocks", body, 200, route = "POST /v1/live-links/:id/blocks") { json ->
+            results(json.getJSONArray("blocks"), blocks)
+        }
+    }
+
+    /** Ends a live link and deletes its blocks; 404 once it ended. */
+    suspend fun endLiveLink(id: String): Answer<Unit> {
+        require(id.matches(LINK_ID)) { "Not a link ID" }
+        return call("/v1/live-links/$id", null, 204, method = "DELETE", route = "DELETE /v1/live-links/:id") { }
+    }
+
     private suspend fun <T> call(
         path: String,
         body: JSONObject?,
@@ -311,6 +340,12 @@ class ColotaApi(
             }
             UploadResult.of(answer.getString("result"))
         }
+    }
+
+    private fun instant(text: String): Long = try {
+        Instant.parse(text).epochSecond
+    } catch (e: DateTimeException) {
+        throw IllegalArgumentException("Not a time")
     }
 
     private fun date(text: String): LocalDate = try {

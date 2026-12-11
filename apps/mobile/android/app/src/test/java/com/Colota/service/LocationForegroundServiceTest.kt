@@ -17,6 +17,7 @@ import com.Colota.location.LocationAccuracy
 import com.Colota.location.LocationProvider
 import com.Colota.location.LocationUpdateCallback
 import com.Colota.sync.PayloadBuilder
+import com.Colota.sync.colota.LiveSharing
 import com.Colota.sync.http.NetworkManager
 import com.Colota.network.NetworkMonitor
 import com.Colota.sync.SyncManager
@@ -162,6 +163,7 @@ class LocationForegroundServiceTest {
         setField("geofenceHelper", geofenceHelper)
         setField("geofenceTransitions", GeofenceTransitions(geofenceHelper, dbHelper))
         setField("syncManager", syncManager)
+        setField("liveSharing", mockk<LiveSharing>(relaxed = true) { every { runningUntil() } returns null })
         setField("deviceInfoHelper", deviceInfoHelper)
         setField("notificationHelper", notificationHelper)
         setField("profileManager", profileManager)
