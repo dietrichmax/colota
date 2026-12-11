@@ -34,9 +34,9 @@ type State =
   | { kind: "signedIn"; me: Me; page: Page; tab: SettingsTab | null }
   | { kind: "unreachable" }
 
-async function readState(): Promise<State> {
+async function readState(page: Page): Promise<State> {
   const me = await readMe()
-  if (me) return { kind: "signedIn", me, page: "history", tab: null }
+  if (me) return { kind: "signedIn", me, page, tab: null }
   const setup = await readSetupStatus()
   return setup.needed ? { kind: "setup", needsToken: setup.needsToken, version: setup.version } : { kind: "signedOut" }
 }
@@ -77,8 +77,8 @@ export function App() {
   useIdleLock(recoveryKey !== null && !kept, lock)
   useSessionCheck(recoveryKey !== null, kept, lock, signedOut)
 
-  const refresh = useCallback(() => {
-    readState().then(setState, () => setState({ kind: "unreachable" }))
+  const refresh = useCallback((page: Page = "history") => {
+    readState(page).then(setState, () => setState({ kind: "unreachable" }))
   }, [])
 
   useEffect(refresh, [refresh])
@@ -209,7 +209,13 @@ export function App() {
     <div className={`page ${state.kind === "setup" || showLink ? "" : "narrow"}`}>
       <Header title={state.kind === "setup" ? "Set up Colota Server" : undefined} />
       <main className="content">
-        {state.kind === "setup" && <SetupPage needsToken={state.needsToken} version={state.version} onDone={refresh} />}
+        {state.kind === "setup" && (
+          <SetupPage
+            needsToken={state.needsToken}
+            version={state.version}
+            onDone={(importNext) => refresh(importNext ? "import" : "history")}
+          />
+        )}
         {showLink && link.kind === "invite" && (
           <AcceptInvitePage
             token={link.token}
@@ -231,7 +237,7 @@ export function App() {
         {state.kind === "unreachable" && (
           <Card role="alert">
             <p>Colota Server can't be reached.</p>
-            <Button onClick={refresh}>Try again</Button>
+            <Button onClick={() => refresh()}>Try again</Button>
           </Card>
         )}
       </main>

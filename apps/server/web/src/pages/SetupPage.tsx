@@ -15,13 +15,14 @@ import { PageHeading } from "../components/PageHeading.tsx"
 import { Steps } from "../components/Steps.tsx"
 import { TextField } from "../components/TextField.tsx"
 import { SetupCheckStep } from "./SetupCheckStep.tsx"
+import { SetupHistoryStep } from "./SetupHistoryStep.tsx"
 import { SetupPhoneStep } from "./SetupPhoneStep.tsx"
 import { loginKey } from "../password/index.ts"
 import { isShortPassword, SHORT_PASSWORD_MESSAGE } from "../password/rules.ts"
 import { withLoginKey } from "../signIn.ts"
 import { tooManyAttempts } from "../tooManyAttempts.ts"
 
-const STEPS = ["Welcome", "Account", "Check", "Phone"]
+const STEPS = ["Welcome", "Account", "Check", "Phone", "History"]
 
 function messageFor(result: Exclude<SetupResult, { kind: "ok" | "wrongToken" }>): string {
   switch (result.kind) {
@@ -34,7 +35,12 @@ function messageFor(result: Exclude<SetupResult, { kind: "ok" | "wrongToken" }>)
   }
 }
 
-type Props = { needsToken: boolean; version?: string; onDone: () => void }
+type Props = {
+  needsToken: boolean
+  version?: string
+  /** True when the user chose to import another app's export next. */
+  onDone: (importNext: boolean) => void
+}
 
 export function SetupPage({ needsToken, version, onDone }: Props) {
   const [step, setStep] = useState(0)
@@ -86,8 +92,10 @@ export function SetupPage({ needsToken, version, onDone }: Props) {
       key.current = null
       return taken
     }
-    return <SetupPhoneStep email={email} takeKey={takeKey} steps={STEPS} onDone={onDone} />
+    return <SetupPhoneStep email={email} takeKey={takeKey} steps={STEPS} onDone={() => setStep(4)} />
   }
+
+  if (step === 4) return <SetupHistoryStep steps={STEPS} onDone={onDone} />
 
   return (
     <>

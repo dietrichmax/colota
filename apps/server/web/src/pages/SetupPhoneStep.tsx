@@ -69,7 +69,7 @@ export function SetupPhoneStep({ email, takeKey, steps, onDone }: Props) {
 
   return (
     <div className="content">
-      <Steps label="Setup steps" steps={steps} current={steps.length - 1} />
+      <Steps label="Setup steps" steps={steps} current={steps.indexOf("Phone")} />
       <PageHeading
         ref={heading}
         title="Connect your phone"
@@ -118,7 +118,7 @@ export function SetupPhoneStep({ email, takeKey, steps, onDone }: Props) {
         </>
       )}
       <div className="actions">
-        <Button variant={ready ? "filled" : "plain"} onClick={leave}>
+        <Button variant={ready ? "filled" : "outlined"} onClick={leave}>
           {ready ? "Continue" : "Skip for now"}
         </Button>
       </div>

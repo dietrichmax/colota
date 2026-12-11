@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { ReactNode } from "react"
+import { type ReactNode, useEffect, useRef } from "react"
 import { readAccount } from "../api.ts"
 import { Bar } from "../components/Bar.tsx"
 import { Button } from "../components/Button.tsx"
@@ -40,6 +40,9 @@ export function ImportPage({ email, accountMenu, onAddPhone, onOpenHistory, onSi
     onSignedOut
   )
   const account = useLoad(readAccount)
+  const heading = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => heading.current?.focus(), [])
 
   const all = tested ? [...tested.survey.months.values()].reduce((sum, count) => sum + count, 0) : 0
   const total = totalOf(progress.tallies)
@@ -49,6 +52,7 @@ export function ImportPage({ email, accountMenu, onAddPhone, onOpenHistory, onSi
     <>
       <div className="import-title">
         <PageHeading
+          ref={heading}
           title="Import from another app"
           subtitle={file ? `${file.name} from Dawarich · read in this browser` : "Read in this browser"}
         />

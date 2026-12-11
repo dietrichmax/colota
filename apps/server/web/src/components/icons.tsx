@@ -164,3 +164,23 @@ export const TrashIcon = () => (
     <path d="M4 6.5h16M9.5 6.5V4.5h5v2M6 6.5l1 12.5A1.5 1.5 0 0 0 8.5 20.5h7a1.5 1.5 0 0 0 1.5-1.5L18 6.5M10 10.5v6M14 10.5v6" />
   </svg>
 )
+
+export const RouteIcon = () => (
+  <svg {...stroke} width={20} height={20} strokeWidth={2}>
+    <circle cx="6" cy="18" r="2" />
+    <circle cx="18" cy="6" r="2" />
+    <path d="M8 18h5a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h5" />
+  </svg>
+)
+
+export const DownloadIcon = () => (
+  <svg {...stroke} width={20} height={20} strokeWidth={2}>
+    <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />
+  </svg>
+)
+
+export const CloudIcon = () => (
+  <svg {...stroke} width={20} height={20} strokeWidth={2}>
+    <path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7z" />
+  </svg>
+)

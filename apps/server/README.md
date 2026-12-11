@@ -112,7 +112,8 @@ Not released yet. Until the first release the database schema changes without a 
 
 7. Open `https://<your domain>` and enter the setup token (`grep SETUP_TOKEN .env`). Create the admin account.
 8. The check step tests HTTPS, the proxy, the upload limit, the database, the clocks and, with `COLOTA_SMTP_HOST` set, the login at the mail server. If the proxy row fails, put the `TRUST_PROXY` value it shows into `compose.yml` and run `docker compose up -d`.
-9. Scan the QR code of the last step with the Colota app. Later phones are added under **Settings** › **Add a phone**.
+9. Scan the QR code of the phone step with the Colota app. Later phones are added under **Settings** › **Add a phone**.
+10. In the last step, choose **Another app** to import a Dawarich export next. The import is also under **Settings** › **Export & import**.
 
 Only Caddy is reachable from outside. Don't add `ports` to `colota` or `db`: Docker opens published ports past firewalls such as ufw, and the server speaks plain HTTP.
 
