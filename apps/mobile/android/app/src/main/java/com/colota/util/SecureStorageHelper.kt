@@ -31,10 +31,11 @@ class SecureStorageHelper private constructor(context: Context) {
         const val KEY_MTLS_KEYCHAIN_ALIAS = "mtls_keychain_alias"
         const val KEY_COLOTA_SERVER_URL = "colota_server_url"
         const val KEY_COLOTA_DEVICE_TOKEN = "colota_device_token"
+        const val KEY_COLOTA_LIVE_LINKS = "colota_live_links"
 
         // KEY_MTLS_KEYCHAIN_ALIAS is intentionally excluded: the private key it points at lives in
         // Android KeyChain and can't leave the source device. Re-import the cert on the destination.
-        // The Colota Server address and token stay out too: the token belongs to keys that never leave the phone.
+        // The Colota Server address, token and live links stay out too: the token's keys never leave the phone.
         private val BACKED_UP_KEYS = listOf(
             KEY_AUTH_TYPE, KEY_USERNAME, KEY_PASSWORD,
             KEY_BEARER_TOKEN, KEY_CUSTOM_HEADERS,

@@ -56,6 +56,33 @@ class ColotaObjectsTest {
     }
 
     @Test
+    fun `a live block is the fixtures' bytes, so the viewer opens what the phone seals under the link's key`() {
+        val live = fixture.getJSONObject("live")
+        val header = live.getJSONObject("header")
+        val points = live.getJSONArray("points").objects().map { json ->
+            BlockPoint(
+                time = json.getInt("time"), lat = json.getInt("lat"), lon = json.getInt("lon"),
+                accuracy = json.getInt("accuracy"), altitude = json.getInt("altitude"), speed = json.getInt("speed"),
+                bearing = json.getInt("bearing"), battery = json.getInt("battery"),
+                batteryStatus = json.getInt("batteryStatus"), zone = live.getJSONArray("zones").getString(json.getInt("zone")),
+                note = null, upload = BlockPoint.UNKNOWN
+            )
+        }
+        assertArrayEquals(bytes(live, "encoded"), BlockPoints.encode(points))
+        assertEquals(bytes(live, "plaintext").size, BlockPoints.pack(bytes(live, "encoded")).size)
+
+        val liveHeader = LiveHeader(header.getString("link"), header.getInt("day"), header.getLong("sealed"))
+        val sealed = bytes(live, "bytes")
+        val (json, iv) = Signed.unframe(sealed, 3)!!
+        assertEquals(String(json), String(liveHeader.toJson()))
+        assertBytes(live, ColotaObjects.sealLive(liveHeader, bytes(live, "plaintext"), bytes(live, "key"), iv))
+        // The browser reads the link the phone writes: the ID as the server's routes take it, the key in base64url.
+        val id = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes(live, "id"))
+        val url = LiveSharing.url("https://colota.example/", id, bytes(live, "key"))
+        assertEquals("https://colota.example/" + live.getString("link"), url)
+    }
+
+    @Test
     fun `zones and notes are listed in the order the points first use them`() {
         val point = pointsOf(blocks[0])[0]
         val points = listOf(

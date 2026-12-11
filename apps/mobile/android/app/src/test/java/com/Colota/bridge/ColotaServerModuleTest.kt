@@ -10,8 +10,10 @@ import com.Colota.sync.colota.ColotaRestore
 import com.Colota.sync.colota.ColotaStatus
 import com.Colota.sync.colota.ColotaSync
 import com.Colota.sync.colota.ColotaUnpairing
+import com.Colota.sync.colota.LiveSharing
 import com.Colota.sync.colota.PhoneUnlock
 import com.Colota.sync.colota.RecoveryWords
+import com.Colota.sync.colota.SharedLink
 import com.Colota.sync.colota.WrongSeed
 import com.Colota.util.SecureStorageHelper
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_DEVICE_TOKEN
@@ -22,11 +24,14 @@ import com.facebook.react.bridge.BridgeReactContext
 import com.facebook.react.bridge.JavaOnlyArray
 import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.bridge.Promise
+import com.facebook.react.bridge.WritableArray
+import com.facebook.react.bridge.WritableMap
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
+import io.mockk.slot
 import io.mockk.unmockkStatic
 import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
@@ -52,6 +57,7 @@ class ColotaServerModuleTest {
     private val sync = mockk<ColotaSync>()
     private val browserReading = mockk<BrowserReading>()
     private val phoneUnlock = mockk<PhoneUnlock>()
+    private val live = mockk<LiveSharing>(relaxed = true)
     private val unlock = mockk<DeviceUnlock>(relaxed = true)
     private val name = ColotaServerModule.deviceName(Build.MODEL)
     private val module = ColotaServerModule(
@@ -63,6 +69,7 @@ class ColotaServerModuleTest {
         { sync },
         { browserReading },
         { phoneUnlock },
+        { live },
         unlock,
         CoroutineScope(Dispatchers.Unconfined)
     )
@@ -117,6 +124,53 @@ class ColotaServerModuleTest {
         val ok = mockk<Promise>(relaxed = true)
         module.pair("https://colota.example", "code", ok)
         verify { ok.resolve(null) }
+    }
+
+    @Test
+    fun `a live link reaches the screen with its link to share, and a full server says so by its status`() {
+        coEvery { live.create(8) } returns Answer.Ok(SharedLink("id", "https://colota.example/#live=id.key", 10, 20))
+        val promise = mockk<Promise>(relaxed = true)
+        module.createLiveLink(8, promise)
+        val shared = slot<WritableMap>()
+        verify { promise.resolve(capture(shared)) }
+        assertEquals("https://colota.example/#live=id.key", shared.captured.getString("url"))
+        assertEquals(20.0, shared.captured.getDouble("endsAt"), 0.0)
+
+        coEvery { live.create(1) } returns Answer.Refused(409)
+        val full = mockk<Promise>(relaxed = true)
+        module.createLiveLink(1, full)
+        verify { full.reject("E_REFUSED", "409") }
+
+        coEvery { live.create(1) } throws IllegalStateException("Not paired")
+        val unpaired = mockk<Promise>(relaxed = true)
+        module.createLiveLink(1, unpaired)
+        verify { unpaired.reject("E_LIVE", "Not paired", any<Throwable>()) }
+    }
+
+    @Test
+    fun `the running live links are listed with their URLs, and ending one or all ends them through the sharing`() {
+        every { live.running() } returns listOf(
+            SharedLink("a", "https://s/#live=a.k", 10, 30),
+            SharedLink("b", "https://s/#live=b.k", 20, 40)
+        )
+        val promise = mockk<Promise>(relaxed = true)
+        module.getLiveLinks(promise)
+        val listed = slot<WritableArray>()
+        verify { promise.resolve(capture(listed)) }
+        val rows = (0 until listed.captured.size()).map { listed.captured.getMap(it)!! }
+        assertEquals(listOf("a", "b"), rows.map { it.getString("id") })
+        // The list shares a link again, for one whose share sheet was closed.
+        assertEquals("https://s/#live=a.k", rows[0].getString("url"))
+        assertEquals(30.0, rows[0].getDouble("endsAt"), 0.0)
+
+        val ended = mockk<Promise>(relaxed = true)
+        module.endLiveLink("a", ended)
+        coVerify { live.end("a") }
+        verify { ended.resolve(null) }
+        val all = mockk<Promise>(relaxed = true)
+        module.endLiveLinks(all)
+        coVerify { live.endAll() }
+        verify { all.resolve(null) }
     }
 
     @Test

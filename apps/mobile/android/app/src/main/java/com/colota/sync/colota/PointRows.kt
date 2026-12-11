@@ -54,6 +54,30 @@ internal object PointRows {
         }
     }
 
+    /** A point a live link sends, with the `locations` id it came from and its UTC day. */
+    class Live(val id: Long, val day: Int, val point: BlockPoint)
+
+    /**
+     * Up to [limit] `locations` rows above id [afterId] recorded at or after [since] (Unix seconds), by id, without
+     * their note, upload number or trip edit, as FORMATS.md's Live Link takes them.
+     */
+    fun live(db: SQLiteDatabase, afterId: Long, since: Long, limit: Int): List<Live> =
+        db.rawQuery(
+            "SELECT $COLUMNS FROM $TABLE_LOCATIONS WHERE id > ? AND timestamp >= ? ORDER BY id LIMIT ?",
+            arrayOf(afterId.toString(), since.toString(), limit.toString())
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val day = Math.floorDiv(cursor.getLong(1), SECONDS_PER_DAY).toInt()
+                    add(Live(cursor.getLong(0), day, point(cursor, day, UNKNOWN, null).copy(note = null)))
+                }
+            }
+        }
+
+    /** The newest `locations` id, 0 without one. */
+    fun newestId(db: SQLiteDatabase): Long =
+        db.rawQuery("SELECT coalesce(max(id), 0) FROM $TABLE_LOCATIONS", null).use { it.moveToFirst(); it.getLong(0) }
+
     /** The second and position of a point, in a block's units. */
     data class Held(val timestamp: Long, val lat: Int, val lon: Int)
 

@@ -1,6 +1,6 @@
 import React from "react"
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native"
-import { DeviceEventEmitter } from "react-native"
+import { DeviceEventEmitter, Share } from "react-native"
 import en from "../../i18n/locales/en.json"
 import { ColotaServerScreen } from "../ColotaServerScreen"
 
@@ -31,6 +31,9 @@ const mockUnpair = jest.fn()
 const mockGetStatus = jest.fn()
 const mockTurnOnBrowserReading = jest.fn()
 const mockHasWrappedKey = jest.fn()
+const mockCreateLiveLink = jest.fn()
+const mockGetLiveLinks = jest.fn()
+const mockEndLiveLink = jest.fn()
 jest.mock("../../services/ColotaServerService", () => ({
   __esModule: true,
   default: {
@@ -46,7 +49,10 @@ jest.mock("../../services/ColotaServerService", () => ({
     unpair: () => mockUnpair(),
     getStatus: () => mockGetStatus(),
     turnOnBrowserReading: (password: string, title: string) => mockTurnOnBrowserReading(password, title),
-    hasWrappedKey: () => mockHasWrappedKey()
+    hasWrappedKey: () => mockHasWrappedKey(),
+    createLiveLink: (hours: number) => mockCreateLiveLink(hours),
+    getLiveLinks: () => mockGetLiveLinks(),
+    endLiveLink: (id: string) => mockEndLiveLink(id)
   }
 }))
 
@@ -61,8 +67,16 @@ jest.mock("../../services/NativeLocationService", () => ({
 }))
 
 const mockRestartTracking = jest.fn()
+const mockStartTracking = jest.fn()
+let mockTracking = false
+let mockOffline = false
 jest.mock("../../contexts/TrackingProvider", () => ({
-  useTracking: () => ({ restartTracking: () => mockRestartTracking() })
+  useTracking: () => ({
+    restartTracking: () => mockRestartTracking(),
+    startTracking: () => mockStartTracking(),
+    tracking: mockTracking,
+    settings: { isOfflineMode: mockOffline }
+  })
 }))
 
 const mockShowAlert = jest.fn()
@@ -82,6 +96,24 @@ jest.mock("../../components", () => {
     Card: ({ children }: any) => R.createElement(View, null, children),
     FieldMessage: ({ children }: any) => R.createElement(Text, null, children),
     SectionTitle: ({ children }: any) => R.createElement(Text, null, children),
+    ListItem: (props: any) =>
+      R.createElement(
+        View,
+        null,
+        R.createElement(
+          Pressable,
+          { testID: props.testID, onPress: props.onPress },
+          R.createElement(Text, null, props.label),
+          R.createElement(Text, null, props.sub)
+        ),
+        props.trailing
+      ),
+    IconButton: (props: any) =>
+      R.createElement(Pressable, {
+        testID: props.testID,
+        onPress: props.onPress,
+        accessibilityLabel: props.accessibilityLabel
+      }),
     TextField: require("../../testing/componentStubs").TextFieldStub,
     Button: (props: any) =>
       R.createElement(
@@ -123,6 +155,11 @@ beforeEach(() => {
   mockHasWrappedKey.mockResolvedValue(true)
   mockManualFlush.mockResolvedValue(true)
   mockRestartTracking.mockResolvedValue(false)
+  mockStartTracking.mockResolvedValue(undefined)
+  mockTracking = false
+  mockOffline = false
+  mockGetLiveLinks.mockResolvedValue([])
+  mockEndLiveLink.mockResolvedValue(undefined)
 })
 
 afterEach(() => jest.restoreAllMocks())
@@ -557,6 +594,101 @@ describe("on a paired phone", () => {
     await act(async () => fireEvent.press(screen.getByTestId("sync-btn")))
     expect(mockManualFlush).toHaveBeenCalled()
     expect(screen.getByText(en["colotaServer.syncStarted"])).toBeTruthy()
+  })
+
+  describe("live location", () => {
+    const [oneHour, eightHours, , cancel] = [0, 1, 2, 3]
+    const hourFromNow = () => Math.floor(Date.now() / 1000) + 3600
+    const live = (id: string) => ({ id, url: `${server}/#live=${id}.key`, createdAt: 1, endsAt: hourFromNow() })
+    let shareSpy: jest.SpyInstance
+
+    beforeEach(() => {
+      mockHasAccount.mockResolvedValue(true)
+      shareSpy = jest.spyOn(Share, "share").mockResolvedValue({ action: "sharedAction", activityType: undefined })
+    })
+
+    async function renderOwn() {
+      const screen = await renderScreen()
+      await waitFor(() => expect(screen.getByTestId("share-live-btn")).toBeTruthy())
+      return screen
+    }
+
+    it("shares a link for the chosen time and starts tracking, because the link shows only what the phone records", async () => {
+      const shared = live("a")
+      mockCreateLiveLink.mockResolvedValue(shared)
+      mockShowChoice.mockResolvedValue(eightHours)
+      const screen = await renderOwn()
+      mockGetLiveLinks.mockResolvedValue([shared])
+
+      await act(async () => fireEvent.press(screen.getByTestId("share-live-btn")))
+
+      // The owner learns before choosing that the link ignores Sync only on.
+      expect(mockShowChoice.mock.calls[0][0].message).toBe(en["colotaServer.live.choose.message"])
+      expect(mockCreateLiveLink).toHaveBeenCalledWith(8)
+      expect(mockStartTracking).toHaveBeenCalledTimes(1)
+      expect(shareSpy).toHaveBeenCalledWith({ message: shared.url })
+      expect(screen.getByText(/^Until /)).toBeTruthy()
+    })
+
+    it("leaves running tracking alone and asks the server nothing when the owner cancels", async () => {
+      mockTracking = true
+      mockCreateLiveLink.mockResolvedValue(live("a"))
+      const screen = await renderOwn()
+
+      mockShowChoice.mockResolvedValueOnce(cancel)
+      await act(async () => fireEvent.press(screen.getByTestId("share-live-btn")))
+      expect(mockCreateLiveLink).not.toHaveBeenCalled()
+
+      mockShowChoice.mockResolvedValueOnce(oneHour)
+      await act(async () => fireEvent.press(screen.getByTestId("share-live-btn")))
+      expect(mockCreateLiveLink).toHaveBeenCalledWith(1)
+      expect(mockStartTracking).not.toHaveBeenCalled()
+    })
+
+    it("says why it can't share while offline mode is on", async () => {
+      mockOffline = true
+      const screen = await renderOwn()
+      expect(screen.getByTestId("share-live-btn")).toBeDisabled()
+      expect(screen.getByText(en["colotaServer.live.offline"])).toBeTruthy()
+    })
+
+    it("tells the owner what the server answered, and shares nothing", async () => {
+      mockShowChoice.mockResolvedValue(oneHour)
+      const screen = await renderOwn()
+
+      // Another phone of the account may have started links meanwhile.
+      mockCreateLiveLink.mockRejectedValueOnce(Object.assign(new Error("409"), { code: "E_REFUSED" }))
+      await act(async () => fireEvent.press(screen.getByTestId("share-live-btn")))
+      expect(mockShowAlert).toHaveBeenLastCalledWith(en["common.error"], en["colotaServer.live.full"], "error")
+
+      mockCreateLiveLink.mockRejectedValueOnce(Object.assign(new Error("0"), { code: "E_RETRY" }))
+      await act(async () => fireEvent.press(screen.getByTestId("share-live-btn")))
+      expect(mockShowAlert).toHaveBeenLastCalledWith(en["common.error"], en["colotaServer.err.offline"], "error")
+
+      expect(shareSpy).not.toHaveBeenCalled()
+      expect(mockStartTracking).not.toHaveBeenCalled()
+    })
+
+    it("shares a running link again and ends it only after the owner confirms", async () => {
+      const shared = live("a")
+      mockGetLiveLinks.mockResolvedValue([shared])
+      const screen = await renderOwn()
+      await waitFor(() => expect(screen.getByTestId("live-a")).toBeTruthy())
+
+      await act(async () => fireEvent.press(screen.getByTestId("live-a")))
+      expect(shareSpy).toHaveBeenCalledWith({ message: shared.url })
+
+      mockShowConfirm.mockResolvedValueOnce(false)
+      await act(async () => fireEvent.press(screen.getByTestId("end-live-a")))
+      expect(mockEndLiveLink).not.toHaveBeenCalled()
+
+      mockShowConfirm.mockResolvedValueOnce(true)
+      mockGetLiveLinks.mockResolvedValue([])
+      await act(async () => fireEvent.press(screen.getByTestId("end-live-a")))
+      expect(mockEndLiveLink).toHaveBeenCalledWith("a")
+      expect(screen.queryByTestId("live-a")).toBeNull()
+      expect(screen.getByText(en["colotaServer.live.hint"])).toBeTruthy()
+    })
   })
 
   describe("password unlock", () => {

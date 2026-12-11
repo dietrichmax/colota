@@ -32,6 +32,8 @@
         <item quantity="other">队列中有 %d 项</item>
     </plurals>
     <string name="status_last_sync">上次同步 %s</string>
+    <string name="status_sharing_until">正在共享位置，直到 %s</string>
+    <string name="action_stop_sharing">停止共享</string>
     <string name="sync_just_now">刚刚</string>
     <plurals name="sync_minutes_ago">
         <item quantity="one">%d 分钟前</item>

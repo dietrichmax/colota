@@ -19,6 +19,7 @@ import com.Colota.sync.http.NetworkManager
 import com.Colota.sync.http.BatchResult
 import com.Colota.network.NetworkMonitor
 import com.Colota.sync.colota.ColotaUploads
+import com.Colota.sync.colota.LiveSharing
 
 /**
  * Two sync modes: instant (syncInterval=0) sends each location on arrival,
@@ -30,13 +31,15 @@ class SyncManager(
     private val networkMonitor: NetworkMonitor,
     private val scope: CoroutineScope,
     private val colota: ColotaUploads? = null,
-    private val clock: () -> Long = System::currentTimeMillis
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val live: LiveSharing? = null
 ) {
     companion object {
         private const val TAG = "SyncManager"
         private const val MAX_BATCHES_PER_SYNC = 10
         // Instant sync ticks every 30 s; the server takes 180 uploads per device in 15 minutes.
         internal const val COLOTA_MIN_INTERVAL_SECONDS = 60L
+        internal const val LIVE_INTERVAL_SECONDS = 60L
     }
 
     private val batchSender = OverlandBatchSender(dbHelper, networkManager, ::noteRateLimit)
@@ -58,6 +61,7 @@ class SyncManager(
 
     private var syncJob: Job? = null
     private var colotaJob: Job? = null
+    private var liveJob: Job? = null
     @Volatile var lastSuccessfulSyncTime: Long = 0
         private set
 
@@ -178,6 +182,15 @@ class SyncManager(
                 }
             }
         }
+        // A live link sends over any connection, whatever the sync condition says.
+        liveJob = live?.let { sharing ->
+            scope.launch {
+                while (isActive) {
+                    delay(LIVE_INTERVAL_SECONDS * 1000L)
+                    sharing.run(online = networkMonitor.isNetworkAvailable(), offlineMode = isOfflineMode)
+                }
+            }
+        }
     }
 
     fun stopPeriodicSync() {
@@ -185,6 +198,8 @@ class SyncManager(
         syncJob = null
         colotaJob?.cancel()
         colotaJob = null
+        liveJob?.cancel()
+        liveJob = null
         AppLogger.d(TAG, "Periodic sync stopped")
     }
 

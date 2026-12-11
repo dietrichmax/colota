@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.Colota.util.SecureStorageHelper
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_DEVICE_TOKEN
+import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_LIVE_LINKS
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_SERVER_URL
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -46,7 +47,11 @@ class ColotaUnpairingTest {
         }
     }
 
-    private val paired = mapOf(KEY_COLOTA_SERVER_URL to "https://colota.example", KEY_COLOTA_DEVICE_TOKEN to "token")
+    private val paired = mapOf(
+        KEY_COLOTA_SERVER_URL to "https://colota.example", KEY_COLOTA_DEVICE_TOKEN to "token",
+        // A live link's key would read nothing on another server, and the server ends the phone's links with it.
+        KEY_COLOTA_LIVE_LINKS to "[]"
+    )
     private val stored = paired.toMutableMap()
     private val storage = mockk<SecureStorageHelper> {
         every { getString(any(), any()) } answers { stored[firstArg()] ?: secondArg() }
@@ -92,7 +97,7 @@ class ColotaUnpairingTest {
             coVerifyOrder {
                 api.unpair()
                 sync.forget()
-                storage.commitRemove(listOf(KEY_COLOTA_DEVICE_TOKEN, KEY_COLOTA_SERVER_URL))
+                storage.commitRemove(listOf(KEY_COLOTA_LIVE_LINKS, KEY_COLOTA_DEVICE_TOKEN, KEY_COLOTA_SERVER_URL))
             }
             assertEquals(listOf("https://colota.example" to "token"), clients)
             assertEquals(emptyMap<String, String>(), stored)

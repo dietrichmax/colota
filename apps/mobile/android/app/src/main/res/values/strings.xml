@@ -32,6 +32,8 @@
         <item quantity="other">%d queued</item>
     </plurals>
     <string name="status_last_sync">last sync %s</string>
+    <string name="status_sharing_until">Sharing location until %s</string>
+    <string name="action_stop_sharing">Stop sharing</string>
     <string name="sync_just_now">just now</string>
     <plurals name="sync_minutes_ago">
         <item quantity="one">%d min ago</item>

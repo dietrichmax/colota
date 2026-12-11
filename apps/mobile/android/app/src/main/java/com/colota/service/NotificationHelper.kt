@@ -9,11 +9,13 @@ import android.app.*
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.text.format.DateFormat
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import com.Colota.util.AppLanguage
 import com.Colota.MainActivity
 import com.Colota.R
+import java.util.Date
 
 /**
  * Main-thread only. All callers run on Main (onStartCommand, FLP callback,
@@ -36,10 +38,13 @@ class NotificationHelper(
         val lastFixMs: Long,
         val isOfflineMode: Boolean = false,
         val queuedCount: Int = 0,
-        val lastSyncTime: Long = 0L
+        val lastSyncTime: Long = 0L,
+        /** When the last running live link ends, null without one. */
+        val liveUntilMs: Long? = null
     )
 
-    data class Status(val title: String, val text: String)
+    /** [sharing] adds the action that ends every live link. */
+    data class Status(val title: String, val text: String, val sharing: Boolean = false)
 
     /** Logged and sent over the bridge by name; only the notification shows the text. */
     enum class StopReason(@StringRes val text: Int) {
@@ -112,8 +117,16 @@ class NotificationHelper(
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(pendingIntent)
             .setPriority(NotificationCompat.PRIORITY_LOW)
+            .apply { if (status.sharing) addAction(0, str(R.string.action_stop_sharing), stopSharingIntent()) }
             .build()
     }
+
+    private fun stopSharingIntent(): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        0,
+        Intent(context, LiveLinkEndReceiver::class.java),
+        PendingIntent.FLAG_IMMUTABLE
+    )
 
     /**
      * @param unexpected a stop the user did not ask for, which alerts. Anything else stays on the
@@ -154,8 +167,15 @@ class NotificationHelper(
 
     private fun collapsedText(state: String, text: String): String = if (headerless) "$state · $text" else text
 
-    /** Title is the recording state, text the sending state. */
+    /** Title is the recording state, text the sending state, then until when a live link shares it. */
     fun buildStatus(input: StatusInput, now: Long = System.currentTimeMillis()): Status {
+        val status = recordingStatus(input, now)
+        val until = input.liveUntilMs ?: return status
+        val time = DateFormat.getTimeFormat(strings).format(Date(until))
+        return Status(status.title, "${status.text} · ${str(R.string.status_sharing_until, time)}", sharing = true)
+    }
+
+    private fun recordingStatus(input: StatusInput, now: Long): Status {
         val send = sendSegment(input, now)
         val tracking = str(R.string.status_tracking)
         return when {

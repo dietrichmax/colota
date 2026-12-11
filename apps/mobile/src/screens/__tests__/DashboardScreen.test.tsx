@@ -18,6 +18,8 @@ const mockGetProfiles = jest.fn()
 const mockCheckPermissions = jest.fn()
 const mockEnsurePermissions = jest.fn()
 const mockShowConfirm = jest.fn()
+const mockGetLiveLinks = jest.fn()
+const mockEndLiveLinks = jest.fn()
 
 let mockSettings: Settings = { ...DEFAULT_SETTINGS }
 let mockTracking = false
@@ -77,6 +79,14 @@ jest.mock("../../services/NativeLocationService", () => ({
     getSetting: (...args: unknown[]) => mockGetSetting(...args),
     saveSetting: (...args: unknown[]) => mockSaveSetting(...args),
     getProfiles: (...args: unknown[]) => mockGetProfiles(...args)
+  }
+}))
+
+jest.mock("../../services/ColotaServerService", () => ({
+  __esModule: true,
+  default: {
+    getLiveLinks: () => mockGetLiveLinks(),
+    endLiveLinks: () => mockEndLiveLinks()
   }
 }))
 
@@ -157,6 +167,8 @@ describe("DashboardScreen", () => {
     mockSaveSetting.mockResolvedValue(undefined)
     mockGetStats.mockResolvedValue({ queued: 0, sent: 0, total: 0, today: 0, databaseSizeMB: 0 })
     mockGetProfiles.mockResolvedValue([])
+    mockGetLiveLinks.mockResolvedValue([])
+    mockEndLiveLinks.mockResolvedValue(undefined)
     mockCheckPermissions.mockResolvedValue(grantedPermissions)
     mockEnsurePermissions.mockResolvedValue(true)
     mockShowConfirm.mockResolvedValue(false)
@@ -377,6 +389,42 @@ describe("DashboardScreen", () => {
     fireEvent.press(getByText("Stop tracking"))
 
     await waitFor(() => expect(mockStopTracking).toHaveBeenCalled())
+    expect(mockShowConfirm).not.toHaveBeenCalled()
+    expect(mockEndLiveLinks).not.toHaveBeenCalled()
+  })
+
+  // Someone watching a live link would otherwise see a location that stopped moving without a word.
+  it("asks before a stop ends the live links, and keeps tracking and the links when the owner says no", async () => {
+    mockTracking = true
+    mockGetLiveLinks.mockResolvedValue([{ id: "a", url: "https://s/#live=a.k", createdAt: 1, endsAt: 2 }])
+    mockShowConfirm.mockResolvedValueOnce(false)
+
+    const { getByText } = renderScreen()
+    await settle()
+    fireEvent.press(getByText("Stop tracking"))
+    await waitFor(() => expect(mockShowConfirm).toHaveBeenCalledWith(expect.objectContaining({ destructive: true })))
+    expect(mockShowConfirm.mock.calls[0][0].message).toBe(
+      "Your live links end too. Whoever has one stops seeing your location."
+    )
+    expect(mockStopTracking).not.toHaveBeenCalled()
+    expect(mockEndLiveLinks).not.toHaveBeenCalled()
+
+    mockShowConfirm.mockResolvedValueOnce(true)
+    fireEvent.press(getByText("Stop tracking"))
+    await waitFor(() => expect(mockStopTracking).toHaveBeenCalled())
+    expect(mockEndLiveLinks).toHaveBeenCalledTimes(1)
+  })
+
+  it("still stops when the live links can't be read", async () => {
+    mockTracking = true
+    mockGetLiveLinks.mockRejectedValue(new Error("E_LIVE"))
+
+    const { getByText } = renderScreen()
+    await settle()
+    fireEvent.press(getByText("Stop tracking"))
+
+    await waitFor(() => expect(mockStopTracking).toHaveBeenCalled())
+    expect(mockShowConfirm).not.toHaveBeenCalled()
   })
 
   it("revalidates location services and permissions when the app returns to the foreground, never per fix", async () => {

@@ -8,6 +8,7 @@ package com.Colota.bridge
 import android.content.Context
 import android.os.Build
 import com.Colota.data.DatabaseHelper
+import com.Colota.service.LocationForegroundService
 import com.Colota.sync.colota.Answer
 import com.Colota.sync.colota.BrowserReading
 import com.Colota.sync.colota.ColotaApi
@@ -16,7 +17,9 @@ import com.Colota.sync.colota.ColotaPairing
 import com.Colota.sync.colota.ColotaRestore
 import com.Colota.sync.colota.ColotaSync
 import com.Colota.sync.colota.ColotaUnpairing
+import com.Colota.sync.colota.LiveSharing
 import com.Colota.sync.colota.PhoneUnlock
+import com.Colota.sync.colota.SharedLink
 import com.Colota.sync.colota.RecoveryWords
 import com.Colota.sync.colota.WrongSeed
 import com.Colota.sync.http.tls.ClientCertSslContextProvider
@@ -40,8 +43,8 @@ import kotlinx.coroutines.withContext
 /**
  * Pairs this phone with a Colota Server, says which one it is paired with, creates the account, takes one over with
  * the password and, when the server holds no wrapped seed, the recovery words, shows the words, lets a browser read
- * with the password or unlocks it from its QR code, the last five only after [DeviceUnlock] confirmed the owner, and
- * unpairs.
+ * with the password or unlocks it from its QR code, the last five only after [DeviceUnlock] confirmed the owner,
+ * shares live links and unpairs.
  */
 class ColotaServerModule internal constructor(
     reactContext: ReactApplicationContext,
@@ -52,6 +55,7 @@ class ColotaServerModule internal constructor(
     makeSync: () -> ColotaSync,
     makeBrowserReading: () -> BrowserReading,
     makePhoneUnlock: () -> PhoneUnlock,
+    makeLive: () -> LiveSharing,
     private val unlock: DeviceUnlock,
     private val scope: CoroutineScope
 ) : ReactContextBaseJavaModule(reactContext) {
@@ -65,6 +69,7 @@ class ColotaServerModule internal constructor(
         { syncFor(reactContext, ColotaKeys.getInstance(reactContext)) },
         { browserReadingFor(reactContext) },
         { phoneUnlockFor(reactContext) },
+        { LiveSharing.of(reactContext) { LocationForegroundService.refreshNotification(reactContext) } },
         DeviceUnlock(reactContext),
         CoroutineScope(Dispatchers.IO + SupervisorJob())
     )
@@ -114,6 +119,7 @@ class ColotaServerModule internal constructor(
     private val sync by lazy(makeSync)
     private val browserReading by lazy(makeBrowserReading)
     private val phoneUnlock by lazy(makePhoneUnlock)
+    private val live by lazy(makeLive)
 
     override fun getName(): String = "ColotaServerModule"
 
@@ -340,6 +346,67 @@ class ColotaServerModule internal constructor(
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Unpairing failed", e)
                 promise.reject("E_UNPAIR", e.message ?: "Unpairing failed", e)
+            }
+        }
+    }
+
+    /**
+     * A live link for [hours] (1, 8 or 24) that shares the points recorded from now on, as `{ id, url, createdAt,
+     * endsAt }` with the times in Unix seconds. Rejects like [pair] for the answer (`E_REFUSED` 409 while 3 of the
+     * user's links run) or with `E_LIVE`.
+     */
+    @ReactMethod
+    fun createLiveLink(hours: Int, promise: Promise) {
+        scope.launch {
+            try {
+                // A JS reload must not drop a link the server already created, whose key exists only here.
+                val answer = withContext(NonCancellable) { live.create(hours) }
+                settle(answer, promise) { it.toMap() }
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "Creating a live link failed", e)
+                promise.reject("E_LIVE", e.message ?: "Could not create the live link", e)
+            }
+        }
+    }
+
+    /** The running live links as `[{ id, url, createdAt, endsAt }]` in Unix seconds, oldest first. Rejects with `E_LIVE`. */
+    @ReactMethod
+    fun getLiveLinks(promise: Promise) {
+        scope.launch {
+            try {
+                promise.resolve(Arguments.createArray().apply { live.running().forEach { pushMap(it.toMap()) } })
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "Reading the live links failed", e)
+                promise.reject("E_LIVE", e.message ?: "Could not read the live links", e)
+            }
+        }
+    }
+
+    /**
+     * Stops sending to live link [id] at once and ends it on the server, or later when the server can't be reached.
+     * Rejects with `E_LIVE`.
+     */
+    @ReactMethod
+    fun endLiveLink(id: String, promise: Promise) = ending(promise) { live.end(id) }
+
+    @ReactMethod
+    fun endLiveLinks(promise: Promise) = ending(promise) { live.endAll() }
+
+    private fun SharedLink.toMap() = Arguments.createMap().apply {
+        putString("id", id)
+        putString("url", url)
+        putDouble("createdAt", createdAt.toDouble())
+        putDouble("endsAt", endsAt.toDouble())
+    }
+
+    private fun ending(promise: Promise, end: suspend () -> Unit) {
+        scope.launch {
+            try {
+                withContext(NonCancellable) { end() }
+                promise.resolve(null)
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "Ending a live link failed", e)
+                promise.reject("E_LIVE", e.message ?: "Could not end the live link", e)
             }
         }
     }

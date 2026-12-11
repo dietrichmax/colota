@@ -1,5 +1,6 @@
 package com.Colota.sync.colota
 
+import com.Colota.sync.colota.WireServer.Companion.LINK
 import com.Colota.sync.http.RequestBuilder
 import io.mockk.every
 import io.mockk.mockkObject
@@ -310,6 +311,40 @@ class ColotaApiTest {
         } finally {
             unmockkObject(RequestBuilder)
         }
+    }
+
+    @Test
+    fun `a live link is created for its hours and fed and ended under its ID, which only goes into the path`() =
+        runBlocking {
+            val times = """"createdAt":"2026-12-11T10:00:00.123Z","endsAt":"2026-12-11T11:00:00.123Z""""
+            reply = Reply(201, """{"id":"$LINK",$times}""")
+            val created = (api.createLiveLink(1) as Answer.Ok).value
+            assertEquals(LINK, created.id)
+            assertEquals(1796986800L, created.endsAt)
+            assertEquals("POST /v1/live-links", requests.last().let { "${it.method} ${it.path}" })
+            assertEquals(1, requests.last().body!!.getInt("hours"))
+
+            val block = byteArrayOf(7)
+            reply = Reply(200, JSONObject().put("blocks", JSONArray().put(answer(block, "over_quota"))).toString())
+            assertEquals(listOf(UploadResult.OVER_QUOTA), (api.uploadLive(LINK, listOf(block)) as Answer.Ok).value)
+            assertEquals("POST /v1/live-links/$LINK/blocks", requests.last().let { "${it.method} ${it.path}" })
+            assertEquals(listOf(b64(block)), requests.last().body!!.getJSONArray("blocks").toList())
+
+            reply = refusal(404)
+            assertEquals(Answer.Refused(404), api.endLiveLink(LINK))
+            assertEquals("DELETE /v1/live-links/$LINK", requests.last().let { "${it.method} ${it.path}" })
+        }
+
+    @Test
+    fun `a link ID that isn't one goes into no path and is not taken from the server`() = runBlocking {
+        for (id in listOf("../device", "A".repeat(21) + "B", "$LINK=")) {
+            assertThrows(IllegalArgumentException::class.java) { runBlocking { api.endLiveLink(id) } }
+        }
+        reply = Reply(201, """{"id":"../device","createdAt":"2026-12-11T10:00:00Z","endsAt":"2026-12-11T11:00:00Z"}""")
+        assertEquals(Answer.Retry(201), api.createLiveLink(1))
+        reply = Reply(201, """{"id":"$LINK","createdAt":"2026-12-11T10:00:00Z","endsAt":"tomorrow"}""")
+        assertEquals(Answer.Retry(201), api.createLiveLink(1))
+        assertEquals(2, requests.size)
     }
 
     @Test
