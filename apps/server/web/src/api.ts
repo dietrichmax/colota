@@ -430,6 +430,37 @@ export async function removeDevice(id: string, loginKey: string): Promise<{ kind
   return res?.ok || res?.status === 404 ? { kind: "ok" } : refusalOf(res)
 }
 
+/** A running live link of the user's, with the name of the phone that sends its points. */
+export type LiveLinkRow = { id: string; device: string; createdAt: string; endsAt: string }
+
+export async function listLiveLinks(): Promise<LiveLinkRow[]> {
+  const res = await fetch("/api/live-links")
+  if (!res.ok) throw new Error(`/api/live-links answered ${res.status}`)
+  return res.json()
+}
+
+/** Ends a link at once; the server deletes its points with it. */
+export async function endLiveLink(id: string): Promise<void> {
+  const res = await fetch(`/api/live-links/${encodeURIComponent(id)}`, { method: "DELETE" })
+  // 404: it ended meanwhile, so it is gone either way.
+  if (!res.ok && res.status !== 404) throw new Error(`/api/live-links answered ${res.status}`)
+}
+
+export type LiveBlocks = { endsAt: string; blocks: { number: number; block: string }[]; more: boolean }
+
+/** The blocks a live link holds after `after`, or null once it ended, also for a link that never existed. */
+export async function readLiveBlocks(id: string, after: number, signal?: AbortSignal): Promise<LiveBlocks | null> {
+  const request = "GET /api/live/:id"
+  const res = await get(request, `/api/live/${encodeURIComponent(id)}?after=${after}`, signal)
+  if (res.status === 404) return null
+  if (!res.ok) throw await refusal(request, res)
+  return bodyOf<LiveBlocks>(
+    request,
+    res,
+    (body) => typeof body?.endsAt === "string" && Array.isArray(body.blocks) && typeof body.more === "boolean"
+  )
+}
+
 /** Local dates whose points are hidden until the phone removes them for good at `purgeAt`. */
 export type TrashEntry = { id: string; from: string; to: string; points: number; trashedAt: string; purgeAt: string }
 

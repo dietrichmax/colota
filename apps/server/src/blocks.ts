@@ -10,7 +10,7 @@ import type { Device } from "./devices.ts"
 import { failure } from "./errors.ts"
 import { isKey, readExact, unframe } from "./keys.ts"
 
-const MAX_BLOCK_BYTES = 2 * 1024 * 1024
+export const MAX_BLOCK_BYTES = 2 * 1024 * 1024
 // A day of one point a second packs to about 0.5 MiB.
 const MAX_DAY_BYTES = 8 * 1024 * 1024
 const MAX_UPLOAD_NUMBER = 2 ** 31 - 1
@@ -55,7 +55,7 @@ export async function lockRecording(client: PoolClient, device: Device): Promise
   return rows[0] && { accountId: rows[0].account_id, identity: rows[0].device_identity }
 }
 
-const today = () => Math.floor(Date.now() / 86_400_000)
+export const today = () => Math.floor(Date.now() / 86_400_000)
 // UTC days since 1970, from 2000-01-01 to tomorrow for a phone clock slightly ahead.
 const isDay = (day: unknown) => Number.isInteger(day) && (day as number) >= FIRST_DAY && (day as number) <= today() + 1
 

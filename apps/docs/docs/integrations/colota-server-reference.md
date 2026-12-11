@@ -40,19 +40,21 @@ Without `TRUST_PROXY` the server sees the proxy's address on every request, so a
 
 ## Limits
 
-| Limit                                                                 | Value                         |
-| --------------------------------------------------------------------- | ----------------------------- |
-| Logins, setup, invites, reset links and pairing per network           | 30 attempts in 15 minutes     |
-| Logins per account and network                                        | 10 attempts in 15 minutes     |
-| Logins per account                                                    | 100 attempts in 15 minutes    |
-| Logins from a browser that logged in to the account before            | 10 attempts in 15 minutes     |
-| Password checks                                                       | 2 at once, 20 waiting         |
-| Uploads per phone, including registration, phone switch and deletes   | 180 in 15 minutes, 4 MiB each |
-| History reads per phone                                               | 300 in 15 minutes             |
-| Import uploads per signed-in user                                     | 180 in 15 minutes, 4 MiB each |
-| History reads, the user list and browser sign-outs per signed-in user | 300 in 15 minutes             |
-| Stored per user and day                                               | 8 MiB                         |
-| Upload checks of the setup per admin                                  | 10 in 15 minutes, 4 MiB each  |
+| Limit                                                                             | Value                         |
+| --------------------------------------------------------------------------------- | ----------------------------- |
+| Logins, setup, invites, reset links and pairing per network                       | 30 attempts in 15 minutes     |
+| Logins per account and network                                                    | 10 attempts in 15 minutes     |
+| Logins per account                                                                | 100 attempts in 15 minutes    |
+| Logins from a browser that logged in to the account before                        | 10 attempts in 15 minutes     |
+| Password checks                                                                   | 2 at once, 20 waiting         |
+| Uploads per phone, including registration, phone switch, deletes and live links   | 180 in 15 minutes, 4 MiB each |
+| History reads per phone                                                           | 300 in 15 minutes             |
+| Import uploads per signed-in user                                                 | 180 in 15 minutes, 4 MiB each |
+| History reads, the user list, browser sign-outs and live links per signed-in user | 300 in 15 minutes             |
+| Stored per user and day                                                           | 8 MiB                         |
+| Upload checks of the setup per admin                                              | 10 in 15 minutes, 4 MiB each  |
+| Live link views per network                                                       | 300 in 15 minutes             |
+| Live links per user                                                               | 3 at once, 8 MiB each         |
 
 A network is one IPv4 address or one IPv6 /64. A refused request gets `429` with `Retry-After`. An upload past `COLOTA_USER_STORAGE_MB` or the daily size gets `over_quota` instead.
 
@@ -87,8 +89,9 @@ The phone encrypts the history before it uploads it, and so does the browser for
 - each signed-in browser's kind, like Firefox on Linux, and the day it was last used, but not its full User-Agent
 - which days hold history, how many points and encrypted blocks each day has, how large they are and when the phone sealed them, which roughly follows when it moved
 - which days were deleted and when
+- which live links run, from which phone and until when, and how many encrypted blocks each holds and when they arrive, but not the key in the link, so no position
 - which blocks an import in the browser wrote and, until that browser signs out, which browser started it
-- the IP address of every request, also the phone's on each upload, which tells roughly where it is. Colota Server writes no access log, but a reverse proxy in front of it may
+- the IP address of every request, also the phone's on each upload, which tells roughly where it is, and that of everyone who opens a live link. Colota Server writes no access log, but a reverse proxy in front of it may
 
 For reading in the browser the server also keeps each user's recovery key, encrypted with a key derived from their password. Anyone with a copy of the database can try passwords against it offline. A long password makes that slow, and the browser asks for at least 12 characters when an account is created.
 

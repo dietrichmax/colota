@@ -21,6 +21,13 @@ export function toBase64(bytes: Uint8Array): string {
   return btoa(binary)
 }
 
+/** Base64url without padding, as links spell bytes. */
+export const toBase64Url = (bytes: Uint8Array) =>
+  toBase64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
+
+export const fromBase64Url = (value: string): Bytes =>
+  fromBase64(value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (value.length % 4)) % 4))
+
 export function concat(...parts: Uint8Array[]): Bytes {
   const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0))
   let at = 0

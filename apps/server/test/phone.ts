@@ -50,6 +50,20 @@ export function makeBlock(phone: Phone, fields: BlockFields = {}): Buffer {
   return frame([Buffer.from(JSON.stringify(header)), randomBytes(12), randomBytes(fields.size ?? 64)])
 }
 
+/** A live block as the phone seals it under the link's key, for the link ID as the link spells it. */
+export function makeLiveBlock(
+  link: string,
+  fields: { link?: string; day?: number; sealed?: number; size?: number } = {}
+): Buffer {
+  const header = {
+    v: 1,
+    link: fields.link ?? Buffer.from(link, "base64url").toString("base64"),
+    day: fields.day ?? TODAY,
+    sealed: fields.sealed ?? Math.floor(Date.now() / 1000)
+  }
+  return frame([Buffer.from(JSON.stringify(header)), randomBytes(12), randomBytes(fields.size ?? 64)])
+}
+
 export const SERIES = randomBytes(16).toString("base64")
 export const hashOf = (bytes: Buffer) => createHash("sha256").update(bytes).digest()
 

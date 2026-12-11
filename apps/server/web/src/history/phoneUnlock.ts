@@ -4,17 +4,15 @@
  */
 
 import { openUnlockRequest } from "../api.ts"
-import { fromBase64, text, toBase64 } from "./bytes.ts"
+import { fromBase64, text, toBase64Url } from "./bytes.ts"
 import { openSeed } from "./keys.ts"
 
 /** A QR code for the phone and the one-time key its answer is sealed with. */
 export type PhoneCode = { id: string; text: string; key: Uint8Array<ArrayBuffer> }
 
-const base64url = (bytes: Uint8Array) => toBase64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
-
 /** The link the QR code holds, opened by the phone's camera: the request and the key to seal with. */
 export const codeText = (id: string, key: Uint8Array) =>
-  `colota://unlock?id=${encodeURIComponent(id)}&key=${base64url(key)}`
+  `colota://unlock?id=${encodeURIComponent(id)}&key=${toBase64Url(key)}`
 
 /** Opens a request with a new one-time key, which only the QR code carries, so the server never sees it. */
 export async function newPhoneCode(): Promise<PhoneCode> {

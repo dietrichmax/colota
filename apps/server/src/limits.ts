@@ -23,6 +23,8 @@ const CHECK_UPLOADS_PER_USER = 10
 const IMPORT_UPLOADS_PER_USER = 180
 // A browser waiting for its phone asks every 2 s, apart from its history reads.
 const UNLOCK_POLLS_PER_USER = 600
+// Ten people on one network watching a live link, each page asking every 30 s.
+const LIVE_READS_PER_NETWORK = 300
 const CLEANUP_BATCH = 1000
 
 /** One home or server often has a whole IPv6 /64, so all its addresses count as one. */
@@ -101,6 +103,11 @@ export function countCheckUpload(pool: Pool, userId: string): Promise<void> {
 
 export function countImportUpload(pool: Pool, userId: string): Promise<void> {
   return count(pool, keyOf("import upload", userId), IMPORT_UPLOADS_PER_USER)
+}
+
+/** A viewer of a live link has no account, so its network counts, apart from logins. */
+export function countLiveRead(pool: Pool, ip: string): Promise<void> {
+  return count(pool, keyOf("live read", networkOf(ip)), LIVE_READS_PER_NETWORK)
 }
 
 export function giveBackBrowserAttempt(pool: Pool, token: string): Promise<void> {

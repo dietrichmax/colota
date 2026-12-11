@@ -31,7 +31,7 @@ export type Entry = Stay | TripEntry
 
 export type Timeline = { entries: Entry[]; distance: number; moving: number; points: number }
 
-const trackPoint = (point: Point): TrackPoint => ({
+export const trackPoint = (point: Point): TrackPoint => ({
   latitude: point.lat / 1e7,
   longitude: point.lon / 1e7,
   timestamp: point.at,

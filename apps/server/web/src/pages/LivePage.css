@@ -1,0 +1,31 @@
+.live {
+  position: fixed;
+  inset: 0;
+}
+
+.live .day-map {
+  border-radius: 0;
+}
+
+/* SelectedEntry's card with its lines stacked. */
+.live-card {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xxs);
+}
+
+.live-card-problem {
+  font-size: var(--fs-caption);
+  color: var(--color-error);
+}
+
+/* At the thumb, clear of the map credits button. */
+@media (max-width: 700px) {
+  .live-card {
+    top: auto;
+    right: calc(2 * var(--space-sm) + 40px);
+    bottom: var(--space-sm);
+    left: var(--space-sm);
+    max-width: none;
+  }
+}

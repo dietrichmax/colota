@@ -6,15 +6,15 @@ Two IDs name a phone. The **server device ID** is a UUID from `/v1/pair` and `GE
 
 ## Answers
 
-| Status | Meaning                                                                                    |
-| ------ | ------------------------------------------------------------------------------------------ |
-| 400    | The body or the query is not valid. The same request again gets the same answer            |
-| 401    | The token is unknown: the user or the phone removed the device, or another phone took over |
-| 403    | The device may not do this, see each route                                                 |
-| 413    | The body is over the route's limit: 4 MiB on `/v1/batches`, 1 MiB elsewhere                |
-| 415    | A body without `Content-Type: application/json`                                            |
-| 429    | Too many requests. `Retry-After` gives the seconds to wait                                 |
-| 5xx    | The server failed. Each write is one transaction, so nothing of it was kept                |
+| Status | Meaning                                                                                     |
+| ------ | ------------------------------------------------------------------------------------------- |
+| 400    | The body or the query is not valid. The same request again gets the same answer             |
+| 401    | The token is unknown: the user or the phone removed the device, or another phone took over  |
+| 403    | The device may not do this, see each route                                                  |
+| 413    | The body is over the route's limit: 4 MiB on `/v1/batches` and live blocks, 1 MiB elsewhere |
+| 415    | A body without `Content-Type: application/json`                                             |
+| 429    | Too many requests. `Retry-After` gives the seconds to wait                                  |
+| 5xx    | The server failed. Each write is one transaction, so nothing of it was kept                 |
 
 Errors are `application/problem+json` with `title`, `status` and, below 500, a `detail` text for people; from 500 on, an `errorId` that starts the server's log line. Clients act on the status, never on the text. The device routes refuse body fields they do not know with 400; `/v1/pair` drops them.
 
@@ -56,6 +56,9 @@ Every route below answers 401 for an unknown token. Each request counts before i
 | `DELETE /v1/trash/:id` | upload | 204 |
 | `GET /v1/unlock-requests/:id` | read | 200 `{"browser": "…"}` |
 | `POST /v1/unlock-requests/:id` | upload | 204 |
+| `POST /v1/live-links` | upload | 201 `{"id": "…", "createdAt": "…", "endsAt": "…"}` |
+| `POST /v1/live-links/:id/blocks` | upload | 200 with a result per block |
+| `DELETE /v1/live-links/:id` | upload | 204 |
 | `DELETE /v1/device` | upload | 204 |
 
 A phone is the recording phone after a 201 or 200 from `POST /v1/account` or the switch, until it gets a 401. Uploads, `POST /v1/deletions`, `PUT /v1/account/wrapped-key` and `DELETE /v1/trash/:id` from any other device answer 403, also before the account has keys.
@@ -158,6 +161,30 @@ A browser shows a QR code for 2 minutes (`FORMATS.md`, Phone Unlock), and any de
 | ------ | ------------------------------------------------------------------------------------------- |
 | 400    | `sealed` is not 60 bytes                                                                    |
 | 404    | The code expired, was answered or replaced, its session ended or it belongs to another user |
+
+### Sharing a Live Link
+
+A live link shows the phone's new points to anyone who holds it, without an account, until it ends (`FORMATS.md`, Live Link). Any device of the user may create one, and at most 3 of the user's links run at once.
+
+`POST /v1/live-links {"hours": 1}` creates a link for 1, 8 or 24 hours. It answers the link ID as base64url without padding and both times as ISO 8601. The phone draws the key and builds the link; the server never sees the key.
+
+`POST /v1/live-links/:id/blocks {"blocks": […]}`, at most 100, answers like an upload. The phone sends the points recorded since its last block about once a minute, never one from before the link was created.
+
+| Result | Meaning |
+| --- | --- |
+| `stored` | Stored now |
+| `already_stored` | Stored before. Don't send it again |
+| `over_quota` | Past 8 MiB for the link |
+| `too_big` | Over 2 MiB |
+| `out_of_range` | A day before the one before the link was created or after tomorrow, or sealed more than a day from the server's clock |
+| `invalid` | Wrong form, or a header that names another link |
+
+`DELETE /v1/live-links/:id` ends the link at once and deletes its blocks. The user can also end any of their links in the browser, so the phone keeps its links and stops sending to one that answers 404. An ended link's blocks go within a minute.
+
+| Status | Meaning                                                          |
+| ------ | ---------------------------------------------------------------- |
+| 404    | Blocks or an end for a link that isn't this phone's or has ended |
+| 409    | Creating while 3 links of the user run                           |
 
 ### Reading
 
