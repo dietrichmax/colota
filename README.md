@@ -21,6 +21,7 @@ Colota sends your location to your own server over HTTP(S). It works offline, su
 - **Scheduled Export** - Automatic daily, weekly or monthly exports to a local directory with file retention management.
 - **Encrypted Backup** - Single password-encrypted archive of all data (locations, settings, geofences, credentials) for migration or offsite storage.
 - **Location History** - View daily summaries, trip segmentation with manual merge and split, per-point notes, calendar with activity dots and per-trip export.
+- **Places** - Where you stop between trips shows up as a numbered place. Name it once and every visit there gets the name.
 - **Import Your History** - Bring in existing tracks from GeoJSON, Google Timeline, GPX, KML, CSV or a Dawarich or GeoPulse export.
 - **Reliable Tracking** - Foreground service, auto-start on boot and exponential backoff retry.
 - **Geofencing** - Pause zones that automatically stop recording locations.

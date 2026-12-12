@@ -57,3 +57,17 @@ export {
 } from "./trips"
 export type { TripPoint, Trip, BoundaryAction, TripBoundaryOverride } from "./trips"
 export { displaySpeeds } from "./speed"
+export { dayEntriesOf, placeAt, placeNumbers } from "./stays"
+export type { StaySpan } from "./stays"
+export {
+  DEFAULT_RADIUS,
+  EMPTY_LIST,
+  MAX_NAME,
+  RADII,
+  isName,
+  newPlaceTakes,
+  placeListOf,
+  withPlace,
+  withoutPlace
+} from "./places"
+export type { NamedPlace, PlaceList } from "./places"

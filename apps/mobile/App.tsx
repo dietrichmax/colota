@@ -32,6 +32,7 @@ import {
   GeofenceScreen,
   GeofenceEditorScreen,
   PlaceZoneScreen,
+  PlaceEditorScreen,
   DataManagementScreen,
   LocationHistoryScreen,
   LocationSummaryScreen,
@@ -112,6 +113,11 @@ const SCREEN_CONFIG: readonly ScreenConfig[] = [
     name: "Place Zone",
     component: PlaceZoneScreen,
     titleKey: "screen.placeZone"
+  },
+  {
+    name: "Place Editor",
+    component: PlaceEditorScreen,
+    titleKey: "screen.placeEditor"
   },
   {
     name: "Location History",

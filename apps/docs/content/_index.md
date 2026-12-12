@@ -19,7 +19,7 @@ features:
     page: "/docs/guides/offline-maps"
   - label: "On-device history"
     icon: "route"
-    sub: "Trips, stats and a calendar on the phone, no server needed."
+    sub: "A timeline of your trips and places on the phone, no server needed."
     page: "/docs/guides/location-history"
   - label: "Tracking profiles"
     icon: "waypoints"
@@ -52,7 +52,7 @@ heroShots:
   - "LocationHistory|Location history"
 screenshots:
   - "Geofences|Geofences"
-  - "Trips|Trips"
+  - "Trips|Timeline"
   - "TripDetails|Trip detail"
   - "ProfileEditor|Profile editor"
   - "Settings|Settings"

@@ -10,6 +10,7 @@ jest.mock("../../../../hooks/useTheme", () => ({
 }))
 
 jest.mock("../../../../utils/geo", () => ({
+  spokenDuration: jest.requireActual("../../../../utils/geo").spokenDuration,
   formatDistance: (m: number) => `${(m / 1000).toFixed(1)} km`,
   spokenDistance: (m: number) => `${(m / 1000).toFixed(1)} kilometres`,
   formatDuration: (s: number) => `${Math.round(s / 60)}min`,

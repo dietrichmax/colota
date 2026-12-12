@@ -17,6 +17,7 @@ import { ListItem } from "../../ui/ListItem"
 import { MapDock } from "../../ui/MapDock"
 import { StateLine } from "../../ui/StateLine"
 import { PointCard, type PointCardProps } from "./PointCard"
+import { StayCard, type StayCardProps } from "./StayCard"
 import { TripRow, TripSwatch } from "./TripRow"
 import { t } from "../../../i18n/t"
 
@@ -31,6 +32,7 @@ export type DockContent =
   | { kind: "legend"; trips: Trip[]; focusedTripIndex: number | null; onFocusTrip: (index: number | null) => void }
   | { kind: "points"; count: number; startTime: number; endTime: number }
   | ({ kind: "point" } & PointCardProps)
+  | ({ kind: "stay" } & StayCardProps)
   | { kind: "empty"; title: string; hint: string; action?: DockEmptyAction }
 
 type InspectorDockProps = {
@@ -139,6 +141,8 @@ function DockBody({ content }: { content: DockContent }) {
     }
     case "point":
       return <PointCard {...content} />
+    case "stay":
+      return <StayCard {...content} />
     case "empty": {
       const { title, hint, action } = content
       return (

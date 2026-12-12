@@ -370,6 +370,24 @@ class NativeLocationService {
     return this.safeExecute(() => LocationServiceModule.getBoundaryOverrides(), [], "getBoundaryOverrides failed")
   }
 
+  /** The named places' list as stored JSON, null before the first place. Rejects, so a failed read never reads as none. */
+  static async getPlaces(): Promise<string | null> {
+    this.ensureModule()
+    return LocationServiceModule.getPlaces()
+  }
+
+  /** Stores `next` only while the stored list is still `expected`; false when it changed since that read. */
+  static async savePlaces(expected: string | null, next: string): Promise<boolean> {
+    this.ensureModule()
+    return LocationServiceModule.savePlaces(expected, next)
+  }
+
+  /** A new place ID from native, since Hermes has no secure random source. */
+  static async newPlaceId(): Promise<string> {
+    this.ensureModule()
+    return LocationServiceModule.newPlaceId()
+  }
+
   /**
    * Runs SQLite VACUUM to reclaim disk space
    */

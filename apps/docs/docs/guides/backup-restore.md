@@ -14,6 +14,7 @@ Use this when you want a full archive of your data, when you're moving to a new 
 | Location history (the full SQLite database) | mTLS client certificate (the private key is generated inside the OS keystore and cannot be exported) |
 | Settings (sync, GPS, server, appearance) | Offline map tiles (re-download after restore) |
 | Geofences and tracking profiles | Cached map tiles |
+| Named places (see [Location history](location-history.md#places)) |  |
 | Manual trip merges and splits (see [Editing Trips](editing-trips.md)) |  |
 | Auth credentials (Basic, Bearer, custom headers) |  |
 | mTLS Trusted Server CA (public cert bytes) |  |

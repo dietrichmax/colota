@@ -6,3 +6,5 @@
 - Import a Dawarich or GeoPulse export, with steps for each app
 - Points without speed or altitude no longer show 0
 - Trip detail works out a missing speed from time and distance
+- History's Trips tab is now Timeline: the stays between trips show as numbered places, on the map too
+- Name a place from a stay, and every stay there takes its name

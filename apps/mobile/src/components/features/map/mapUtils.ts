@@ -180,10 +180,12 @@ export function buildTrackSegmentsGeoJSON(
 
 export type TerminalTrip = { index: number; color: string; locations: TrackLocation[] }
 
-/** Build one Point per trip end: a `start` and an `end`, in the trip's colour, flagged when focused. */
+/** Build one Point per trip end: a `start` and an `end`, in the trip's colour, flagged when focused.
+ *  An end in `covered` is left out unless its trip is focused, since another mark stands there. */
 export function buildTripTerminalsGeoJSON(
   trips: TerminalTrip[],
-  focusedTrip?: number | null
+  focusedTrip?: number | null,
+  covered?: ReadonlySet<TrackLocation>
 ): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature[] = []
   for (const trip of trips) {
@@ -195,6 +197,7 @@ export function buildTripTerminalsGeoJSON(
       ["start", first],
       ["end", last]
     ] as const) {
+      if (!focused && covered?.has(loc)) continue
       features.push({
         type: "Feature",
         properties: { kind, trip: trip.index, color: trip.color, focused },
@@ -233,16 +236,20 @@ export function buildTrackPointsGeoJSON(
   }
 }
 
-/** Build geofence circle polygons + label points as separate FeatureCollections */
+/**
+ * Build geofence circle polygons + label points as separate FeatureCollections. `color` paints every circle, as a
+ * named place's is, instead of each zone's pause colour.
+ */
 export function buildGeofencesGeoJSON(
-  geofences: Geofence[],
-  colors: ThemeColors
+  geofences: (Pick<Geofence, "name" | "lat" | "lon" | "radius"> & Partial<Pick<Geofence, "id" | "pauseTracking">>)[],
+  colors: ThemeColors,
+  color?: string
 ): { fills: GeoJSON.FeatureCollection; labels: GeoJSON.FeatureCollection } {
   const fills: GeoJSON.Feature[] = []
   const labels: GeoJSON.Feature[] = []
 
   for (const zone of geofences) {
-    const fillColor = zone.pauseTracking ? colors.warning : colors.info
+    const fillColor = color ?? (zone.pauseTracking ? colors.warning : colors.info)
     fills.push({
       type: "Feature",
       properties: {
@@ -390,7 +397,9 @@ export function darkifyStyle(style: any): object {
 const METERS_PER_DEGREE = 111_320
 
 /** The box around every zone's circle, for fitBounds. */
-export function geofenceBounds(geofences: Geofence[]): [number, number, number, number] {
+export function geofenceBounds(
+  geofences: Pick<Geofence, "lat" | "lon" | "radius">[]
+): [number, number, number, number] {
   let west = Infinity
   let south = Infinity
   let east = -Infinity

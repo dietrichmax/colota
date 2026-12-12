@@ -1,11 +1,11 @@
 ---
 title: "Location history"
-description: "Days, trips, points, exports and the summary"
+description: "Days, trips, stays, named places, points, exports and the summary"
 ---
 
-The **History** tab shows one day of recordings at a time: the track on a map, the day's trips and every point. It reads the database on the phone, so it works without a server.
+The **History** tab shows one day of recordings at a time: the track on a map, the day's trips and stays and every point. It reads the database on the phone, so it works without a server.
 
-{{< screenshots "LocationHistory|Location history" "Trips|Trips" "TripDetails|Trip detail" >}}
+{{< screenshots "LocationHistory|Location history" "Trips|Timeline" "TripDetails|Trip detail" >}}
 
 ## Picking a Day
 
@@ -20,11 +20,11 @@ Three tabs sit under the date:
 
 | View | Shows |
 | --- | --- |
-| **Map** | The day's track, one colour per trip. Each trip starts at a solid disc and ends at a ring |
-| **Trips** | One row per trip with its start and end time, distance and duration |
+| **Map** | The day's track, one colour per trip. Each trip starts at a solid disc and ends at a ring. Each stay is a numbered ring in place of the trip ends it sits between, with its name under it once you name the place |
+| **Timeline** | The day in order: a row per stay with its place and how long it lasted, and a row per trip with its start and end time, distance and duration |
 | **Data** | Every point as a table row: time, coordinates, accuracy, altitude, speed, bearing, battery, power, time since the previous fix, sync and note |
 
-On the map, tap a trip in the strip at the bottom to highlight it, and tap it again to show the whole day. In the Data view, tap a row's time to show that point on the map.
+On the map, tap a trip in the strip at the bottom to highlight it, and tap it again to show the whole day. Tap a stay's ring on the map or its row in the Timeline to show it on its own. In the Data view, tap a row's time to show that point on the map.
 
 ## Points
 
@@ -38,9 +38,9 @@ Tap a point on the map to open its card:
 
 ## Trips
 
-A new trip starts after 15 minutes or more without a fix. A day whose points never spread more than 100 m has no trips, and **Show points** opens them in the Data view.
+A new trip starts after 15 minutes or more without a fix. A day whose points never spread more than 100 m has no trips and shows as one stay.
 
-Tap a trip in the Trips view to open **Trip detail**:
+Tap a trip in the Timeline to open **Trip detail**:
 
 - The trip on its own map, with chevrons to the previous and next trip
 - Distance, duration, average speed and the point count, plus elevation gain and loss when the trip climbed or descended
@@ -50,6 +50,23 @@ Tap a trip in the Trips view to open **Trip detail**:
 Long-press a trip to select it, then tap more trips to add them. The app bar then offers **Export selected trips**, **Merge trips** for two or more trips that follow each other, **Delete trips** and **More** for selecting all or clearing the selection. Deleting removes the points from this device only.
 
 To fix where a trip starts or ends, see [Editing trips](./editing-trips).
+
+## Places
+
+A stay is the time between two trips, plus the time before the first trip and after the last. Each spot gets a number for the day, so a stay back at an earlier spot shows that spot's number again.
+
+To name a place:
+
+1. Tap a stay on the map or in the Timeline
+2. Tap **Name this place**
+3. Enter a name and pick how far from the stay still counts as this place: 25, 50, 100 or 200 m
+4. Tap **Save**
+
+Every stay within that distance takes the name, on every day. Where two places reach a stay, the nearer one names it.
+
+A stay at a named place offers **Rename**, which also changes the distance or deletes the place, and **New place here**, which names a second place at this stay, for a café next to the office. Deleting a place leaves the history as it is, and its stays show as numbered places again.
+
+Places are stored on the phone and are part of a backup.
 
 ## Exporting
 

@@ -146,7 +146,7 @@ describe("LocationSummaryScreen", () => {
 
     expect(navigate).toHaveBeenCalledWith("Location History", {
       initialDate: new Date(2026, 8, 8).getTime(),
-      initialTab: "trips"
+      initialTab: "timeline"
     })
   })
 

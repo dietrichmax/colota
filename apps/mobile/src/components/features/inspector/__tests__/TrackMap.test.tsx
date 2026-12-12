@@ -2,7 +2,8 @@ import React from "react"
 import { render, act, fireEvent, within } from "@testing-library/react-native"
 import { TrackMap, POINT_HITBOX } from "../TrackMap"
 import { DEFAULT_MAP_ZOOM, MAP_ANIMATION_DURATION_MS, size, space } from "../../../../constants"
-import type { Trip } from "../../../../types/global"
+import type { LocationCoords, Trip } from "../../../../types/global"
+import type { Stay } from "../../../../utils/timeline"
 
 const mockFitBounds = jest.fn()
 const mockSetStop = jest.fn()
@@ -222,6 +223,57 @@ describe("TrackMap track drawing", () => {
     ])
   })
 
+  // A trip end where an earlier stay's ring stands, such as an evening return home with no stay after it, must not cover its number.
+  it("mounts every layer with the map, a trip's ends under the rings and the focused trip's again above them", () => {
+    const { getByTestId, getAllByTestId } = renderMap({ ...twoTrips, stays: [] })
+
+    const layers = getAllByTestId(
+      /^(track-(casing|line)(-focused)?|track-point-circles|stay-(label|ring|number)|trip-(start|end)(-focused)?|highlight-circle)$/
+    ).map((layer) => layer.props.testID)
+    expect(layers).toEqual([
+      "track-casing",
+      "track-line",
+      "track-casing-focused",
+      "track-line-focused",
+      "track-point-circles",
+      "trip-start",
+      "trip-end",
+      "stay-label",
+      "stay-ring",
+      "stay-number",
+      "trip-start-focused",
+      "trip-end-focused",
+      "highlight-circle"
+    ])
+    expect(getByTestId("stays").props.data.features).toEqual([])
+    expect(getByTestId("trip-start-focused").props.filter).toEqual([
+      "all",
+      ["==", ["get", "kind"], "start"],
+      ["==", ["get", "focused"], true]
+    ])
+    expect(getByTestId("trip-end-focused").props.filter).toEqual([
+      "all",
+      ["==", ["get", "kind"], "end"],
+      ["==", ["get", "focused"], true]
+    ])
+  })
+
+  it("anchors each layer on the one below it, so a style reload such as a dark mode switch keeps rings above points", () => {
+    const chain = (props: Partial<React.ComponentProps<typeof TrackMap>>) =>
+      renderMap({ ...twoTrips, ...props })
+        .getAllByTestId(
+          /^(track-(casing|line)(-focused)?|track-point-circles|stay-(label|ring|number)|trip-(start|end)(-focused)?|highlight-circle)$/
+        )
+        .map((layer) => [layer.props.testID, layer.props.afterId])
+
+    const history = chain({ stays: [] })
+    expect(history).toHaveLength(13)
+    expect(history[0]).toEqual(["track-casing", undefined])
+    history.slice(1).forEach(([, afterId], i) => expect(afterId).toBe(history[i][0]))
+    // Trip Detail draws no stays, so its focused ends sit on the trip ends instead.
+    expect(chain({}).find(([id]) => id === "trip-start-focused")).toEqual(["trip-start-focused", "trip-end"])
+  })
+
   it("draws every trip at full strength while nothing is focused", () => {
     const { getByTestId } = renderMap(twoTrips)
 
@@ -364,6 +416,153 @@ describe("TrackMap trip focus", () => {
     tapMap()
     expect(onFocusTrip).toHaveBeenCalledWith(null)
     expect(onSelectPoint).toHaveBeenCalledWith(null)
+  })
+})
+
+describe("TrackMap stays", () => {
+  const stay = (key: number, number: number, latitude: number): Stay => ({
+    from: { latitude, longitude: 13.45, timestamp: key } as LocationCoords,
+    to: { latitude, longitude: 13.45, timestamp: key + 600 } as LocationCoords,
+    latitude,
+    longitude: 13.45,
+    key,
+    number,
+    place: null
+  })
+  const stays = [stay(1100, 1, 52.55), stay(1300, 2, 52.58)]
+
+  it("draws each stay as a ring with its number and marks the picked one", () => {
+    const { getByTestId } = renderMap({ ...twoTrips, stays, pickedStayKey: 1300 })
+
+    expect(getByTestId("stays").props.data.features.map((f: any) => f.properties)).toEqual([
+      { key: 1100, number: 1, picked: false },
+      { key: 1300, number: 2, picked: true }
+    ])
+  })
+
+  it("draws the ring as the browser does and keeps its size when picked, since the dock and the dimming already say which", () => {
+    const { getByTestId } = renderMap({ ...twoTrips, stays, pickedStayKey: 1300 })
+
+    const ring = getByTestId("stay-ring").props.style
+    expect([ring.circleRadius, ring.circleStrokeWidth]).toEqual([10.5, 3])
+    expect(getByTestId("stay-number").props.style.textSize).toBe(13)
+  })
+
+  it("names a named stay under its ring, cut short, and lets the picked one and then the lower number win a collision", () => {
+    const named = (key: number, number: number, name: string): Stay => ({
+      ...stay(key, number, 52.55),
+      place: { id: "AAAAAAAAAAAAAAAAAAAAAA", name, latitude: 52.55, longitude: 13.45, radius: 50, added: 0 }
+    })
+    const { getByTestId } = renderMap({
+      ...twoTrips,
+      stays: [
+        named(1100, 1, "Home"),
+        stay(1300, 2, 52.58),
+        named(1500, 3, "The bakery at the corner of the market"),
+        named(1700, 4, "Grandma's garden in town"),
+        named(1900, 5, "abcdefghijklmnopqrstuv🍕xy")
+      ]
+    })
+
+    expect(getByTestId("stays").props.data.features.map((f: any) => f.properties.name)).toEqual([
+      "Home",
+      undefined,
+      "The bakery at the corne…",
+      "Grandma's garden in town",
+      "abcdefghijklmnopqrstuv🍕…"
+    ])
+    const label = getByTestId("stay-label")
+    expect(label.props.filter).toEqual(["has", "name"])
+    expect(label.props.style.textAllowOverlap).toBeUndefined()
+    expect(label.props.style.symbolSortKey).toEqual(["case", ["get", "picked"], 0, ["get", "number"]])
+  })
+
+  it("leaves out the trip ends a ring stands on, but keeps the focused trip's", () => {
+    // Trip 1 ends and trip 2 starts about 26 m apart, both under the one ring between them.
+    const locations = [loc(52.5, 13.4), loc(52.55, 13.45), loc(52.5502, 13.4502), loc(52.6, 13.5)]
+    const [, end1, start2] = locations
+    const between: Stay = { ...stay(1100, 1, end1.latitude), longitude: end1.longitude, from: end1, to: start2 }
+    const ends = (focusedTripIndex: number | null) =>
+      renderMap({ locations, trips: twoTrips.trips, stays: [between], focusedTripIndex })
+        .getByTestId("trip-terminals")
+        .props.data.features.map((f: any) => [f.properties.kind, f.properties.trip])
+
+    expect(ends(null)).toEqual([
+      ["start", 1],
+      ["end", 2]
+    ])
+    expect(ends(2)).toEqual([
+      ["start", 1],
+      ["start", 2],
+      ["end", 2]
+    ])
+  })
+
+  it("keeps a trip end that lies away from the ring, as after a gap where the next trip starts elsewhere", () => {
+    const [, end1, start2] = twoTrips.locations
+    const atEnd: Stay = { ...stay(1100, 1, end1.latitude), longitude: end1.longitude, from: end1, to: start2 }
+
+    const features = renderMap({ ...twoTrips, stays: [atEnd] }).getByTestId("trip-terminals").props.data.features
+
+    expect(features.map((f: any) => [f.properties.kind, f.properties.trip])).toEqual([
+      ["start", 1],
+      ["start", 2],
+      ["end", 2]
+    ])
+  })
+
+  it("hands a tapped ring to the screen, and the point and line under it give way", () => {
+    jest.useFakeTimers()
+    const onPickStay = jest.fn()
+    const onSelectPoint = jest.fn()
+    const onFocusTrip = jest.fn()
+    const { getByTestId } = renderMap({ ...twoTrips, stays, onPickStay, onSelectPoint, onFocusTrip })
+
+    tapFeature(getByTestId("track-segments"), { tripIndex: 2 })
+    tapFeature(getByTestId("stays"), { key: 1100, picked: false })
+    tapFeature(getByTestId("track-points"), { id: 7, color: "#trip2" })
+    act(() => {
+      jest.advanceTimersByTime(300)
+    })
+
+    expect(onPickStay).toHaveBeenCalledWith(1100)
+    expect(onSelectPoint).not.toHaveBeenCalled()
+    expect(onFocusTrip).not.toHaveBeenCalled()
+    jest.useRealTimers()
+  })
+
+  it("keeps the picked ring where two overlap, since it is drawn on top", () => {
+    const onPickStay = jest.fn()
+    const { getByTestId } = renderMap({ ...twoTrips, stays, pickedStayKey: 1300, onPickStay })
+
+    fireEvent(getByTestId("stays"), "press", {
+      nativeEvent: {
+        features: [
+          { properties: { key: 1100, picked: false }, geometry: { type: "Point", coordinates: [13.45, 52.55] } },
+          { properties: { key: 1300, picked: true }, geometry: { type: "Point", coordinates: [13.45, 52.58] } }
+        ]
+      }
+    })
+
+    expect(onPickStay).toHaveBeenCalledWith(1300)
+  })
+
+  it("puts the stay down on an empty tap", () => {
+    const onPickStay = jest.fn()
+    const now = jest.spyOn(Date, "now").mockReturnValue(1000)
+    renderMap({ ...twoTrips, stays, pickedStayKey: 1100, onPickStay })
+
+    now.mockReturnValue(5000)
+    tapMap()
+
+    expect(onPickStay).toHaveBeenCalledWith(null)
+  })
+
+  it("frames the picked stay when a fit is requested, before a focused trip or the day", () => {
+    renderMap({ ...twoTrips, stays, pickedStayKey: 1300, focusedTripIndex: 1, fitVersion: 1 })
+
+    expect(mockFitBounds).not.toHaveBeenCalled()
+    expect(mockSetStop).toHaveBeenCalledWith(expect.objectContaining({ center: [13.45, 52.58] }))
   })
 })
 

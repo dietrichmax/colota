@@ -8,7 +8,7 @@ import type { ImportApp } from "../utils/importApps"
 import type { NativeStackScreenProps } from "@react-navigation/native-stack"
 import type { Trip } from "./global"
 
-type InspectorTab = "map" | "trips" | "data"
+type InspectorTab = "map" | "timeline" | "data"
 
 export type RootStackParamList = {
   Dashboard: undefined
@@ -24,6 +24,7 @@ export type RootStackParamList = {
   Geofences: undefined
   "Geofence Editor": { geofenceId?: number; name?: string; radius?: number; lat?: number; lon?: number } | undefined
   "Place Zone": { name: string; radius: number; lat?: number; lon?: number }
+  "Place Editor": { placeId: string } | { latitude: number; longitude: number }
   "Location History": { initialTab?: InspectorTab; initialDate?: number } | undefined
   "Location Summary": undefined
   "Export & Import": { importUri?: string } | undefined
