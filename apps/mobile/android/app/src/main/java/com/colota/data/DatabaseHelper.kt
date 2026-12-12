@@ -198,6 +198,7 @@ class DatabaseHelper private constructor(context: Context) :
         db.execSQL(CREATE_PROFILES_TABLE)
         db.execSQL(CREATE_BOUNDARY_OVERRIDES_TABLE)
         db.execSQL(CREATE_TRANSITIONS_TABLE)
+        db.execSQL(CREATE_PLACES_TABLE)
         ColotaTables.create(db)
 
         db.execSQL("CREATE INDEX idx_queue_created ON $TABLE_QUEUE(created_at)")

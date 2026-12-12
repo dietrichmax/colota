@@ -4,7 +4,8 @@ import { ScrollView, StyleSheet } from "react-native"
 import { CirclePause } from "lucide-react-native"
 import { lightColors } from "@colota/shared"
 import { space } from "../../../../constants"
-import type { Trip } from "../../../../types/global"
+import type { LocationCoords, Trip } from "../../../../types/global"
+import type { Stay } from "../../../../utils/timeline"
 import { Card } from "../../../ui/Card"
 import { Divider } from "../../../ui/Divider"
 import { InspectorDock, type DockContent } from "../InspectorDock"
@@ -15,6 +16,7 @@ jest.mock("../../../../hooks/useTheme", () => ({
 }))
 
 jest.mock("../../../../utils/geo", () => ({
+  spokenDuration: jest.requireActual("../../../../utils/geo").spokenDuration,
   metersToInput: (m: number) => m,
   shortDistanceUnit: () => "m",
   formatDistance: (m: number) => `${(m / 1000).toFixed(1)} km`,
@@ -47,6 +49,18 @@ function makeTrip(index: number, startHour: number): Trip {
 }
 
 const trips = [makeTrip(1, 8), makeTrip(2, 12), makeTrip(3, 17)]
+
+const point = (timestamp: number) => ({ latitude: 0, longitude: 0, timestamp }) as LocationCoords
+const HOME = { id: "AAAAAAAAAAAAAAAAAAAAAA", name: "Home", latitude: 0, longitude: 0, radius: 50, added: 1 }
+const stay = (place: typeof HOME | null): Stay => ({
+  from: point(8 * 3600),
+  to: point(9.5 * 3600),
+  latitude: 0,
+  longitude: 0,
+  key: 8 * 3600,
+  number: 2,
+  place
+})
 
 function renderDock(content: DockContent, props: Partial<React.ComponentProps<typeof InspectorDock>> = {}) {
   return render(<InspectorDock content={content} left={16} right={16} maxHeight={400} {...props} />)
@@ -182,5 +196,44 @@ describe("InspectorDock", () => {
     expect(StyleSheet.flatten(scroll.props.style).maxHeight).toBe(320)
     expect(StyleSheet.flatten(scroll.props.style).marginHorizontal).toBe(-space.lg)
     expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingHorizontal).toBe(space.lg)
+  })
+
+  describe("a picked stay", () => {
+    it("shows its number's name, its times and Name this place for a spot without one", () => {
+      const onName = jest.fn()
+      const { getByTestId, getByText, queryByTestId } = renderDock({
+        kind: "stay",
+        stay: stay(null),
+        onClose: jest.fn(),
+        onName
+      })
+
+      expect(getByTestId("stay-title").props.children).toBe("Place 2")
+      expect(getByText("08:00 - 09:30 · 90min")).toBeTruthy()
+      fireEvent.press(getByTestId("stay-name"))
+      expect(onName).toHaveBeenCalled()
+      expect(queryByTestId("stay-rename")).toBeNull()
+    })
+
+    it("offers Rename and New place here at a named place, under its name", () => {
+      const onRename = jest.fn()
+      const onNewPlace = jest.fn()
+      const { getByTestId } = renderDock({ kind: "stay", stay: stay(HOME), onClose: jest.fn(), onRename, onNewPlace })
+
+      expect(getByTestId("stay-title").props.children).toBe("Home")
+      fireEvent.press(getByTestId("stay-rename"))
+      fireEvent.press(getByTestId("stay-new-place"))
+      expect(onRename).toHaveBeenCalled()
+      expect(onNewPlace).toHaveBeenCalled()
+    })
+
+    it("shows no action row while nothing may be named, and closes on X", () => {
+      const onClose = jest.fn()
+      const { getByTestId, UNSAFE_queryAllByType } = renderDock({ kind: "stay", stay: stay(null), onClose })
+
+      expect(UNSAFE_queryAllByType(Divider)).toHaveLength(0)
+      fireEvent.press(getByTestId("stay-close"))
+      expect(onClose).toHaveBeenCalled()
+    })
   })
 })

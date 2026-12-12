@@ -798,6 +798,28 @@ class DatabaseHelperSQLiteTest {
     }
 
     @Test
+    fun `migration from v11 adds the places table of a new install, so an updated phone can name places`() {
+        val candidate = File.createTempFile("candidate-v11", ".db").also { it.delete() }
+        SQLiteDatabase.openOrCreateDatabase(candidate, null).use { old ->
+            old.execSQL(LOCATIONS_BEFORE_TIME_ZONE)
+            old.version = 11
+        }
+
+        DatabaseMigrations.migrateCandidate(candidate)
+
+        fun placesSql(database: SQLiteDatabase) =
+            database.rawQuery("SELECT sql FROM sqlite_master WHERE name = 'places'", null).use {
+                if (it.moveToFirst()) it.getString(0) else null
+            }
+        SQLiteDatabase.openDatabase(candidate.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { migrated ->
+            assertNotNull(placesSql(db.readableDatabase))
+            assertEquals(placesSql(db.readableDatabase), placesSql(migrated))
+        }
+
+        candidate.delete()
+    }
+
+    @Test
     fun `an earlier development build's Colota Server tables are built again, with its trashed points back`() {
         val expected = colotaSchema()
         val trashed = db.saveLocation(latitude = 52.0, longitude = 13.0, timestamp = 1_796_000_000L)

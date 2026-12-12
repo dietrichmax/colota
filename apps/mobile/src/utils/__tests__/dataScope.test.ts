@@ -97,7 +97,7 @@ describe("deleteCopy", () => {
     const copy = deleteCopy("all", 12480)
     expect(copy.title).toBe("Delete all 12,480 locations?")
     expect(copy.message).toMatch(/every manual trip split and merge you made/)
-    expect(copy.message).toMatch(/settings, geofences and profiles stay/)
+    expect(copy.message).toMatch(/settings, geofences, named places and profiles stay/)
     expect(copy.confirmText).toBe("Delete all")
   })
 

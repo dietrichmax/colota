@@ -360,6 +360,12 @@ describe("buildGeofencesGeoJSON", () => {
     expect(result.labels.features[0].properties?.name).toBe("Home")
     expect(result.labels.features[0].properties?.textColor).toBe(colors.warning)
   })
+
+  it("paints a named place's circle and label in the colour it is given, whatever a zone would pause", () => {
+    const result = buildGeofencesGeoJSON([baseGeofence], colors, "#123456")
+    expect(result.fills.features[0].properties?.fillColor).toBe("#123456")
+    expect(result.labels.features[0].properties?.textColor).toBe("#123456")
+  })
 })
 
 // ============================================================================
@@ -536,6 +542,25 @@ describe("buildTripTerminalsGeoJSON", () => {
     expect(fc.features.map((f: any) => [f.properties.trip, f.properties.focused])).toEqual([
       [2, true],
       [2, true]
+    ])
+  })
+
+  it("leaves out an end a stay's ring covers, but not on the focused trip, whose ends are drawn above the rings", () => {
+    const first = trip(1, "#111", 2)
+    const second = trip(2, "#222", 2)
+    const covered = new Set([first.locations[1], second.locations[0]])
+
+    const overview = buildTripTerminalsGeoJSON([first, second], null, covered)
+    const focused = buildTripTerminalsGeoJSON([first, second], 2, covered)
+
+    expect(overview.features.map((f: any) => [f.properties.kind, f.properties.trip])).toEqual([
+      ["start", 1],
+      ["end", 2]
+    ])
+    expect(focused.features.map((f: any) => [f.properties.kind, f.properties.trip])).toEqual([
+      ["start", 1],
+      ["start", 2],
+      ["end", 2]
     ])
   })
 })

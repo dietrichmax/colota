@@ -14,7 +14,7 @@ Two cases the gap threshold gets wrong:
 
 {{< screenshots "MergeTrips|Two trips selected" >}}
 
-1. Go to **Location History → Trips**
+1. Go to **Location History → Timeline**
 2. Long-press a trip to enter selection mode
 3. Tap the other trips you want to join
 4. Tap the merge icon in the selection header and confirm

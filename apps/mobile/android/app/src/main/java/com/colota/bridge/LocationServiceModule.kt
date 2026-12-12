@@ -18,6 +18,8 @@ import com.Colota.data.DatabaseHelper
 import com.Colota.data.GeofenceHelper
 import com.Colota.data.ProfileHelper
 import com.Colota.data.getDailyStats
+import com.Colota.data.readPlaces
+import com.Colota.data.replacePlaces
 import com.Colota.service.LocationForegroundService
 import com.Colota.data.SettingsKeys
 import com.Colota.service.ProfileConstants
@@ -564,6 +566,17 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
             }
         }
     }
+
+    @ReactMethod
+    fun getPlaces(promise: Promise) = executeAsync(promise) { dbHelper.readPlaces() }
+
+    @ReactMethod
+    fun savePlaces(expected: String?, next: String, promise: Promise) = executeAsync(promise) {
+        dbHelper.replacePlaces(expected, next)
+    }
+
+    @ReactMethod
+    fun newPlaceId(promise: Promise) = promise.resolve(com.Colota.data.newPlaceId())
 
     @ReactMethod
     fun vacuumDatabase(promise: Promise) = executeAsync(promise) {

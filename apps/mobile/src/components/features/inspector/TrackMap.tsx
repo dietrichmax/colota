@@ -8,6 +8,7 @@ import { View, StyleSheet } from "react-native"
 import { GeoJSONSource, Layer, type PressEventWithFeatures, type ViewPadding } from "@maplibre/maplibre-react-native"
 import type { NativeSyntheticEvent } from "react-native"
 import { LocateFixed } from "lucide-react-native"
+import { haversine } from "@colota/shared"
 import { ThemeColors, Trip } from "../../../types/global"
 import { getTripColor } from "../../../utils/trips"
 import { MapActionButton } from "../map/MapActionButton"
@@ -21,6 +22,8 @@ import {
   TRACK_LINE_STYLE,
   type TrackLocation
 } from "../map/mapUtils"
+import type { Stay } from "../../../utils/timeline"
+import { STAY_TOP_LAYER, StayLayers } from "./StayLayers"
 import { DEFAULT_MAP_ZOOM, MAP_ANIMATION_DURATION_MS, WORLD_MAP_ZOOM, size, space } from "../../../constants"
 import { t } from "../../../i18n/t"
 
@@ -30,6 +33,8 @@ const START_FILTER: ["==", ["get", "kind"], "start"] = ["==", ["get", "kind"], "
 const FEATURE_PRESS_WINDOW_MS = 200
 const LINE_PRESS_DEFER_MS = 80
 const END_FILTER: ["==", ["get", "kind"], "end"] = ["==", ["get", "kind"], "end"]
+// A ring stands at its stay's centre, so a trip end farther off, after a gap in the track, keeps its mark.
+const RING_COVERS_METERS = 50
 export const POINT_HITBOX: ViewPadding = {
   top: size.touch / 2,
   right: size.touch / 2,
@@ -64,6 +69,10 @@ interface Props {
   /** A `Trip.index`, the number the trip rows and `getTripColor` use. */
   focusedTripIndex?: number | null
   onFocusTrip: (index: number | null) => void
+  stays?: Stay[]
+  /** A `Stay.key`; a picked stay dims the rest like a focused trip. */
+  pickedStayKey?: number | null
+  onPickStay?: (key: number | null) => void
   cameraPadding: ViewPadding
   controlsBottom: number
   controlsEnd: number
@@ -81,6 +90,9 @@ export function TrackMap({
   onSelectPoint,
   focusedTripIndex,
   onFocusTrip,
+  stays,
+  pickedStayKey,
+  onPickStay,
   cameraPadding,
   controlsBottom,
   controlsEnd,
@@ -94,16 +106,20 @@ export function TrackMap({
     () => (focusedTripIndex == null ? undefined : trips?.find((trip) => trip.index === focusedTripIndex)),
     [trips, focusedTripIndex]
   )
-  const dayBounds = useMemo(() => computeTrackBounds(locations), [locations])
-  const fitTarget = useMemo(
-    () =>
-      focusedTrip
-        ? computeTrackBounds(
-            locations.slice(focusedTrip.startIndex, focusedTrip.startIndex + focusedTrip.locationCount)
-          )
-        : dayBounds,
-    [focusedTrip, locations, dayBounds]
+  const pickedStay = useMemo(
+    () => (pickedStayKey == null ? undefined : stays?.find((stay) => stay.key === pickedStayKey)),
+    [stays, pickedStayKey]
   )
+  const dayBounds = useMemo(() => computeTrackBounds(locations), [locations])
+  const fitTarget = useMemo(() => {
+    if (pickedStay) return computeTrackBounds([pickedStay])
+    if (focusedTrip) {
+      return computeTrackBounds(
+        locations.slice(focusedTrip.startIndex, focusedTrip.startIndex + focusedTrip.locationCount)
+      )
+    }
+    return dayBounds
+  }, [pickedStay, focusedTrip, locations, dayBounds])
   const fittedVersionRef = useRef(-1)
 
   // Zero-extent bounds would make fitBounds zoom past the deepest tile level
@@ -225,7 +241,7 @@ export function TrackMap({
     return buildTrackPointsGeoJSON(locs, colors, locationColors)
   }, [locations, colors, locationColors, noteOverrides])
 
-  const hasFocus = focusedTripIndex != null
+  const hasFocus = focusedTripIndex != null || pickedStay != null
   const lineStyles = useMemo(() => {
     const lineOpacity = ["case", ["any", !hasFocus, ["get", "focused"]], 1, 0.4]
     return {
@@ -245,8 +261,15 @@ export function TrackMap({
           locations: locations.slice(trip.startIndex, trip.startIndex + trip.locationCount)
         }))
       : [{ index: 0, color: trackColor, locations }]
-    return buildTripTerminalsGeoJSON(terminalTrips, focusedTripIndex)
-  }, [trips, trackColor, locations, focusedTripIndex])
+    const covered = new Set(
+      stays?.flatMap((stay) =>
+        [stay.from, stay.to].filter(
+          (end) => haversine(end.latitude, end.longitude, stay.latitude, stay.longitude) <= RING_COVERS_METERS
+        )
+      )
+    )
+    return buildTripTerminalsGeoJSON(terminalTrips, focusedTripIndex, covered)
+  }, [trips, trackColor, locations, focusedTripIndex, stays])
   const terminalStyles = useMemo(() => {
     const opacity = ["case", ["any", !hasFocus, ["get", "focused"]], 1, 0.4] as any
     return {
@@ -298,6 +321,7 @@ export function TrackMap({
 
   const lastFeaturePressRef = useRef(0)
   const lastPointPressRef = useRef(0)
+  const lastStayPressRef = useRef(0)
   const linePressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => clearTimeout(linePressTimer.current ?? undefined), [])
 
@@ -309,6 +333,8 @@ export function TrackMap({
       const hit = (focusedColor && hits.find((f) => f.properties?.color === focusedColor)) || hits[0]
       const id = hit?.properties?.id
       if (typeof id !== "number" || id < 0) return
+      // A stay's ring is drawn over the points, so a tap on both is the ring's.
+      if (Date.now() - lastStayPressRef.current < FEATURE_PRESS_WINDOW_MS) return
       lastFeaturePressRef.current = Date.now()
       lastPointPressRef.current = Date.now()
       if (linePressTimer.current) {
@@ -318,6 +344,23 @@ export function TrackMap({
       onSelectPoint(id)
     },
     [onSelectPoint, focusedTripIndex]
+  )
+
+  const handleStayPress = useCallback(
+    (event: NativeSyntheticEvent<PressEventWithFeatures>) => {
+      const hits = event.nativeEvent.features
+      const key = (hits.find((f) => f.properties?.picked) ?? hits[0])?.properties?.key
+      if (typeof key !== "number") return
+      lastFeaturePressRef.current = Date.now()
+      lastPointPressRef.current = Date.now()
+      lastStayPressRef.current = Date.now()
+      if (linePressTimer.current) {
+        clearTimeout(linePressTimer.current)
+        linePressTimer.current = null
+      }
+      onPickStay?.(key)
+    },
+    [onPickStay]
   )
 
   const handleLinePress = useCallback(
@@ -339,7 +382,8 @@ export function TrackMap({
     if (Date.now() - lastFeaturePressRef.current < FEATURE_PRESS_WINDOW_MS) return
     onFocusTrip(null)
     onSelectPoint(null)
-  }, [onFocusTrip, onSelectPoint])
+    onPickStay?.(null)
+  }, [onFocusTrip, onSelectPoint, onPickStay])
 
   const initialCenter = useMemo(
     () => [locations[0]?.longitude ?? 0, locations[0]?.latitude ?? 0] as [number, number],
@@ -361,25 +405,66 @@ export function TrackMap({
         onRegionDidChange={handleRegionChange}
         onMapReady={handleMapReady}
       >
+        {/* Each layer names the one below it: a style reload adds the sources back in no set order. */}
         <GeoJSONSource id="track-segments" data={segmentsGeoJSON} onPress={handleLinePress}>
           <Layer id="track-casing" type="line" style={lineStyles.casing} />
-          <Layer id="track-line" type="line" style={lineStyles.line} />
-          {hasFocus && (
-            <>
-              <Layer id="track-casing-focused" type="line" filter={FOCUSED_FILTER} style={lineStyles.casingFocused} />
-              <Layer id="track-line-focused" type="line" filter={FOCUSED_FILTER} style={lineStyles.lineFocused} />
-            </>
-          )}
+          <Layer id="track-line" type="line" afterId="track-casing" style={lineStyles.line} />
+          <Layer
+            id="track-casing-focused"
+            type="line"
+            afterId="track-line"
+            filter={FOCUSED_FILTER}
+            style={lineStyles.casingFocused}
+          />
+          <Layer
+            id="track-line-focused"
+            type="line"
+            afterId="track-casing-focused"
+            filter={FOCUSED_FILTER}
+            style={lineStyles.lineFocused}
+          />
         </GeoJSONSource>
         <GeoJSONSource id="track-points" data={pointsGeoJSON} onPress={handlePointPress} hitbox={POINT_HITBOX}>
-          <Layer id="track-point-circles" type="circle" style={trackPointStyle} />
+          <Layer id="track-point-circles" type="circle" afterId="track-line-focused" style={trackPointStyle} />
         </GeoJSONSource>
         <GeoJSONSource id="trip-terminals" data={terminalsGeoJSON}>
-          <Layer id="trip-start" type="circle" filter={START_FILTER} style={terminalStyles.start} />
-          <Layer id="trip-end" type="circle" filter={END_FILTER} style={terminalStyles.end} />
+          <Layer
+            id="trip-start"
+            type="circle"
+            afterId="track-point-circles"
+            filter={START_FILTER}
+            style={terminalStyles.start}
+          />
+          <Layer id="trip-end" type="circle" afterId="trip-start" filter={END_FILTER} style={terminalStyles.end} />
+        </GeoJSONSource>
+        {stays && (
+          <StayLayers
+            stays={stays}
+            pickedKey={pickedStay?.key ?? null}
+            dimmed={hasFocus}
+            colors={colors}
+            onPress={handleStayPress}
+            afterId="trip-end"
+          />
+        )}
+        <GeoJSONSource id="trip-terminals-focused" data={terminalsGeoJSON}>
+          <Layer
+            id="trip-start-focused"
+            type="circle"
+            afterId={stays ? STAY_TOP_LAYER : "trip-end"}
+            filter={["all", START_FILTER, FOCUSED_FILTER]}
+            style={terminalStyles.start}
+          />
+          <Layer
+            id="trip-end-focused"
+            type="circle"
+            afterId="trip-start-focused"
+            filter={["all", END_FILTER, FOCUSED_FILTER]}
+            style={terminalStyles.end}
+          />
         </GeoJSONSource>
         <GeoJSONSource id="highlight-point" data={highlightGeoJSON}>
-          <Layer id="highlight-circle" type="circle" style={highlightStyle} />
+          <Layer id="highlight-circle" type="circle" afterId="trip-end-focused" style={highlightStyle} />
         </GeoJSONSource>
       </ColotaMapView>
 

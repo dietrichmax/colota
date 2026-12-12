@@ -262,7 +262,7 @@ ${DRIVE}
 - waitForAnimationToEnd:
     timeout: 10000
 - takeScreenshot: LocationHistory
-- tapOn: "Trips"
+- tapOn: "Timeline"
 - extendedWaitUntil:
     visible:
       id: "trip-row-.*"
@@ -582,7 +582,7 @@ ${DRIVE}
 - waitForAnimationToEnd:
     timeout: 10000
 - takeScreenshot: LocationHistoryDark
-- tapOn: "Trips"
+- tapOn: "Timeline"
 - extendedWaitUntil:
     visible:
       id: "trip-row-.*"

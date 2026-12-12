@@ -34,17 +34,20 @@ import {
 import type { DockContent } from "../components/features/inspector/InspectorDock"
 import { dayLongDate, dayTitle, type DayStats } from "../components/features/inspector/DayHeader"
 import { Tab } from "../components/ui/Tab"
-import { TripList } from "../components/features/inspector/TripList"
+import { TimelineList } from "../components/features/inspector/TimelineList"
 import { ExportFormatDialog } from "../components/ui/ExportFormatDialog"
 import { LocationTable } from "../components/features/inspector/LocationTable"
 import { useTheme } from "../hooks/useTheme"
 import { useTimeout } from "../hooks/useTimeout"
+import { usePlaces } from "../hooks/usePlaces"
 import { useTracking } from "../contexts/TrackingProvider"
 import { Trip, LocationCoords, BoundaryAction, type DailyStat } from "../types/global"
 import NativeLocationService from "../services/NativeLocationService"
 import { logger } from "../utils/logger"
 import { formatTime, startOfDaySec, endOfDaySec } from "../utils/geo"
 import { segmentTrips, getTripColor, buildBoundaryOverrideMap, gapsBetweenTrips } from "../utils/trips"
+import { timelineOf, type Stay } from "../utils/timeline"
+import { newPlaceTakes } from "@colota/shared"
 import { EXPORT_FORMATS, type ExportFormat } from "../utils/exportConverters"
 import {
   EMPTY_MONTH,
@@ -65,7 +68,7 @@ import { useTranslation } from "../i18n/useTranslation"
 import { t as translate } from "../i18n/t"
 import { LOADING_INDICATOR_DELAY_MS, size, space } from "../constants"
 
-type TabType = "map" | "trips" | "data"
+type TabType = "map" | "timeline" | "data"
 
 const NO_SELECTION = new Set<number>()
 
@@ -102,6 +105,7 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
   const [pickerOpen, setPickerOpen] = useState(false)
   const [selectedPointId, setSelectedPointId] = useState<number | null>(null)
   const [focusedTripIndex, setFocusedTripIndex] = useState<number | null>(null)
+  const [pickedStayKey, setPickedStayKey] = useState<number | null>(null)
   const [selected, setSelected] = useState(NO_SELECTION)
   const [dockHeight, setDockHeight] = useState(0)
 
@@ -114,6 +118,14 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
     () => segmentTrips(trackLocations, undefined, boundaryOverrides),
     [trackLocations, boundaryOverrides]
   )
+  const places = usePlaces()
+  const timeline = useMemo(() => timelineOf(trackLocations, trips, places ?? []), [trackLocations, trips, places])
+  const stays = useMemo(() => timeline.flatMap((entry) => (entry.kind === "stay" ? [entry.stay] : [])), [timeline])
+  const pickedStay = pickedStayKey == null ? undefined : stays.find((stay) => stay.key === pickedStayKey)
+  // A stay an edit took away lets go, or the same key coming back later would show it again unasked.
+  useEffect(() => {
+    if (pickedStayKey != null && !pickedStay) setPickedStayKey(null)
+  }, [pickedStayKey, pickedStay])
   const dayDistanceMeters = useMemo(() => trips.reduce((sum, trip) => sum + trip.distance, 0), [trips])
   const dayStats: DayStats | null =
     trackLocations.length === 0
@@ -255,6 +267,7 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
       setMapDate(date)
       setFocusedTripIndex(null)
       setSelectedPointId(null)
+      setPickedStayKey(null)
       exitSelection()
     },
     [exitSelection]
@@ -604,17 +617,58 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
     [t]
   )
 
-  const focusTripFromDock = useCallback((index: number | null) => {
-    setFocusedTripIndex(index)
-    setFitVersion((v) => v + 1)
+  // A point, a trip and a stay each take the dock, so picking one lets go of the others.
+  const selectPoint = useCallback((id: number | null) => {
+    setSelectedPointId(id)
+    if (id != null) setPickedStayKey(null)
   }, [])
+
+  const focusTrip = useCallback((index: number | null) => {
+    setFocusedTripIndex(index)
+    if (index != null) setPickedStayKey(null)
+  }, [])
+
+  const focusTripFromDock = useCallback(
+    (index: number | null) => {
+      focusTrip(index)
+      setFitVersion((v) => v + 1)
+    },
+    [focusTrip]
+  )
+
+  const pickStay = useCallback((key: number | null) => {
+    setPickedStayKey(key)
+    if (key == null) return
+    setSelectedPointId(null)
+    setFocusedTripIndex(null)
+  }, [])
+
+  const showStay = useCallback(
+    (key: number) => {
+      pickStay(key)
+      setFitVersion((v) => v + 1)
+      changeTab("map")
+    },
+    [pickStay, changeTab]
+  )
+
+  const stayActions = (stay: Stay) => {
+    if (!places) return {}
+    const nameHere = () => navigation.navigate("Place Editor", { latitude: stay.latitude, longitude: stay.longitude })
+    const { place } = stay
+    if (!place) return { onName: nameHere }
+    return {
+      onRename: () => navigation.navigate("Place Editor", { placeId: place.id }),
+      onNewPlace: newPlaceTakes(stay, place) ? nameHere : undefined
+    }
+  }
 
   const selectPointFromTable = useCallback(
     (id: number) => {
-      setSelectedPointId(id)
+      selectPoint(id)
       changeTab("map")
     },
-    [changeTab]
+    [selectPoint, changeTab]
   )
 
   const tableLocations = useMemo(() => withNotes(trackLocations), [trackLocations, withNotes])
@@ -664,6 +718,8 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
       onClose: () => setSelectedPointId(null),
       onSaveNote: (note) => handlePointNoteChange(id, note)
     }
+  } else if (pickedStay) {
+    dockContent = { kind: "stay", stay: pickedStay, onClose: () => setPickedStayKey(null), ...stayActions(pickedStay) }
   } else if (trackLocations.length === 0) {
     dockContent = { kind: "empty", title: empty.title, hint: empty.hint, action: dockEmptyAction }
   } else if (trips.length === 0) {
@@ -713,9 +769,9 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
           colors={colors}
         />
         <Tab
-          label={t("history.tab.trips")}
-          active={activeTab === "trips"}
-          onPress={() => changeTab("trips")}
+          label={t("history.tab.timeline")}
+          active={activeTab === "timeline"}
+          onPress={() => changeTab("timeline")}
           colors={colors}
         />
         <Tab
@@ -738,9 +794,12 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
               trackColor={colors.primary}
               fitVersion={fitVersion}
               selectedPointId={selectedPointId}
-              onSelectPoint={setSelectedPointId}
+              onSelectPoint={selectPoint}
               focusedTripIndex={focusedTripIndex}
-              onFocusTrip={setFocusedTripIndex}
+              onFocusTrip={focusTrip}
+              stays={stays}
+              pickedStayKey={pickedStay?.key ?? null}
+              onPickStay={pickStay}
               cameraPadding={cameraPadding}
               controlsBottom={controlsBottom}
               controlsEnd={edgeEnd}
@@ -759,28 +818,19 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
           </>
         )}
 
-        {activeTab === "trips" &&
+        {activeTab === "timeline" &&
           (loading ? (
             spinner
           ) : trackLocations.length === 0 ? (
             <EmptyState icon={Route} title={empty.title} hint={empty.hint} action={emptyAction} />
-          ) : trips.length === 0 ? (
-            <EmptyState
-              icon={Route}
-              title={t("history.noTrips.title")}
-              hint={t("history.noTrips.hint", {
-                count: trackLocations.length,
-                n: trackLocations.length.toLocaleString()
-              })}
-              action={{ label: t("history.noTrips.show"), onPress: () => changeTab("data") }}
-            />
           ) : (
-            <TripList
-              trips={trips}
+            <TimelineList
+              entries={timeline}
               selected={selected}
               onToggle={toggleTrip}
               onEnterSelection={enterSelection}
               onOpenTrip={openTrip}
+              onPickStay={showStay}
             />
           ))}
 

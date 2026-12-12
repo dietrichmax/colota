@@ -187,7 +187,7 @@ Handles all notification logic for the tracking service:
 
 ### DatabaseHelper
 
-SQLite database singleton with seven tables:
+SQLite database singleton with eight tables:
 
 | Table                     | Purpose                                      |
 | ------------------------- | -------------------------------------------- |
@@ -198,10 +198,11 @@ SQLite database singleton with seven tables:
 | `tracking_profiles`       | Condition-based tracking profile definitions |
 | `trip_boundary_overrides` | Manual trip merges and splits                |
 | `transitions`             | Geofence events pending upload               |
+| `places`                  | The named places as one row of JSON          |
 
 Uses WAL (Write-Ahead Logging) mode and prepared statements for performance.
 
-Schema migrations live in `DatabaseMigrations.migrate`, which `onUpgrade` calls. Per-day stats for the calendar and summary (`getDailyStats`) live in `DailyStats.kt`, which reads locations in timestamp order, 5,000 rows per query. `LocationServiceModule` runs `getDailyStats` and `getDaysWithData` one at a time, so slow month scans leave database connections free for the tracking service.
+Schema migrations live in `DatabaseMigrations.migrate`, which `onUpgrade` calls. `Places.kt` holds the `places` table: JS reads the list and stores a new one only while the stored text is still the one it read (`replacePlaces`), and native draws the place IDs, since Hermes has no secure random source. Per-day stats for the calendar and summary (`getDailyStats`) live in `DailyStats.kt`, which reads locations in timestamp order, 5,000 rows per query. `LocationServiceModule` runs `getDailyStats` and `getDaysWithData` one at a time, so slow month scans leave database connections free for the tracking service.
 
 Three additional methods support the backup pipeline:
 
@@ -351,9 +352,10 @@ For backups, two `internal` methods support the export/import flow without expos
 | `GeofenceScreen` | Pause zones as rows over a map. Create geofence opens the editor on an empty draft; deletion happens there |
 | `GeofenceEditorScreen` | Every property of a zone: name, radius, location, record pause, WiFi pause, motionless pause and timeout, stationary heartbeat |
 | `PlaceZoneScreen` | Picks a zone coordinate on a map with the radius drawn live, returning it to the editor with `popTo` and `merge` |
+| `PlaceEditorScreen` | Names a place from a stay, or renames or deletes one: name, radius chips and `PlaceCircleMap`, written to the `places` table through `utils/placeStore` |
 | `TrackingProfilesScreen` | One card: a state line naming the profile in force (or what applies instead), then a row per profile in evaluation order reading as a rule, each with its enabled switch |
 | `ProfileEditorScreen` | The rule as a live sentence, then Condition, Profile (name, priority), Tracking while active and Switching, with inline validation and a Save button |
-| `LocationHistoryScreen` | One day at a time: a day header (chevrons, title opening the calendar dialog, ledger caption) over Map, Trips and Data lenses. Map docks a card over the track: the trip rows as legend, the tapped point (split, delete, note) or the empty day's next step. Trips is one card of trip rows; long-press turns the header into a contextual action bar for export, merge and delete. Data is a frozen-time table whose row tap opens the point on the map. Export of the day and the summary live in the header |
+| `LocationHistoryScreen` | One day at a time: a day header (chevrons, title opening the calendar dialog, ledger caption) over Map, Timeline and Data lenses. Map docks a card over the track: a summary line over a strip of trip chips as legend, the tapped point (delete, note), the picked stay (`StayCard`: Name this place, or Rename and New place here) or the empty day's next step. Timeline is one card of the day's stays and trips in time order; long-press on a trip turns the header into a contextual action bar for export, merge and delete. Data is a frozen-time table whose row tap opens the point on the map. Export of the day and the summary live in the header |
 | `TripDetailScreen` | A trip stepper (swatch, name, date and times) over the trip's map, where a tapped point docks its card for split and note; a ledger of distance, duration, speed, points and elevation, then the speed and elevation charts; export and delete in the header |
 | `LocationSummaryScreen` | A period stepper (week or month) over a ledger of distance, trips, active days and average, and the period's days as rows that open the day in Location History; each period is read from the daily stats on its own, since a year or all time would walk every row |
 | `ExportImportScreen` | Export all locations through the native converters, and import a file with automatic format detection, a dedup preview and the choice to queue the points for upload |
@@ -390,12 +392,13 @@ The app uses [MapLibre GL Native](https://github.com/maplibre/maplibre-react-nat
 | --- | --- |
 | `ColotaMapView` | Shared base map wrapping MapLibre's `Map` with the light or dark style URL, a custom compass and the credits dialog. Credits come from each source in the style or its TileJSON; a custom server that publishes none is credited by its host |
 | `DashboardMap` | Live tracking map with user marker, accuracy circle, today's track (its visibility is the screen's Route toggle, the map only draws it), geofence polygons with labels, follow-me until the user pans, then a centre button in the disc column. Frames the last known fix, or the zones when there is none |
-| `TrackMap` | Location history map: trip-colored track segments over a casing layer, a focused trip drawn wider while the rest dim, 48 dp point hitboxes, fit-to-day and fit-to-trip bounds. Selection and focus are props; it draws no popup or legend |
+| `TrackMap` | Location history map: trip-colored track segments over a casing layer, a focused trip drawn wider while the rest dim, 48 dp point hitboxes, fit-to-day and fit-to-trip bounds, and each stay as a numbered ring (`StayLayers`) with a named place's name under it, whose tap wins over the point and line under it. A trip end a stay stands on is left out unless its trip is focused. Selection, focus and the picked stay are props; it draws no popup or legend |
 | `CalendarPicker` | Day, month and year panes inside `DayPickerModal`, dot indicators for days with data, per-day stats spoken by the cell |
 | `LocationTable` | The day's points newest first with a frozen time column beside a horizontally scrolling pane; a Sync column when an endpoint is set; a row tap opens the point on the map |
-| `TripList` | One card of `TripRow`s (swatch, number, time range, distance, duration, speed) with controlled selection: long-press enters, tap toggles; the screen owns the action bar, export, merge and delete |
-| `GeofenceLayers` | Shared geofence rendering (fill polygons, stroke outlines, labels) used by DashboardMap and GeofenceScreen |
-| `UserLocationOverlay` | User position dot with accuracy circle, used by DashboardMap and GeofenceScreen |
+| `TimelineList` | The day's stays and trips in time order in one card: `StayRow`s (ring with the place number, the place's name or Place N, time range, duration), whose tap shows the stay on the map, and `TripRow`s (swatch, number, time range, distance, duration, speed) with controlled selection: long-press enters, tap toggles; stays are off while selecting; the screen owns the action bar, export, merge and delete |
+| `GeofenceLayers` | Shared geofence rendering (fill polygons, stroke outlines, labels) used by DashboardMap, GeofenceScreen, PlaceZoneScreen and PlaceCircleMap |
+| `PlaceCircleMap` | The place editor's map: the place's circle in `primary`, fitted again on every radius change |
+| `UserLocationOverlay` | User position dot with accuracy circle, used by DashboardMap, GeofenceScreen and PlaceZoneScreen |
 | `MapCenterButton` | Reusable button overlay to re-center the map |
 
 `OfflinePackManager.ts` handles the offline maps feature:
@@ -433,6 +436,8 @@ Supporting utilities in `mapUtils.ts`:
 | `LogExportMerger` (Kotlin, `util/`) | Interleaves the app log into the recorded segments by timestamp while streaming them to the SAF document, so an export is one timeline and never holds a multi-megabyte file in memory. The merge is native because the segments are copied natively and the bridge only hands JS a capped tail of them, so a JS-side merge would truncate the file it completes |
 | `geo` | Haversine distance, speed/distance/duration/time formatting with configurable unit system (metric/imperial) and time format (12h/24h), auto-detected from locale on first use |
 | `exportConverters` | Export-format metadata (labels, icons, extensions, MIME types) for the export UI. Serialization itself is native - see `ExportConverters.kt` |
+| `timeline` | `timelineOf` cuts a day into stays and trips through `dayEntriesOf` in `packages/shared/src/stays.ts`, numbers each stay with `placeNumbers` and names it with `placeAt`, as Colota Server's browser does |
+| `placeStore` | Reads the named places through `placeListOf` in `packages/shared/src/places.ts` and changes them: read, change, store against the text it read, again from the new read when another write came first, three times at most, and never over a list it can't read |
 | `tabNavigation` | `switchTab` rebuilds the stack for the tab bar: the first Dashboard plus at most one other tab, so maps from earlier switches are closed |
 | `trips` | Trip segmentation via time-gap detection (15-min threshold), dropping segments whose bounding box spans under 100 m so stationary heartbeat runs do not become trips, plus distance computation, trip stats (avg speed as distance over elapsed time, elevation gain/loss), the chart series (speed in buckets of equal time, elevation in buckets of equal distance), and trip color assignment. Elevation is smoothed over a time window before accumulating, since raw altitude swings between fixes overstate the climb. Manual `trip_boundary_overrides` take priority over the gap threshold, and a segment abutting a forced split is exempt from the 100 m filter so an explicit edit is never silently dropped. A point without a stored speed gets one for the chart and the peak from `displaySpeeds` in `packages/shared/src/speed.ts`: distance over time to the latest point at least 30 s earlier, left out past 400 m/s. It is for display only and never stored, exported or uploaded. The speed the service works out for a live fix without one (`applySpeedFallback`, from the previous fix 1 to 60 s back) is stored. The segmentation and distance live in `packages/shared/src/trips.ts`, which Colota Server's browser view imports from source; `getDailyStats` in `DailyStats.kt` mirrors them for the calendar and summary, and `fixtures/trips` holds the cases both replay |
 | `dashboardState` | Pure functions behind the Dashboard: `pickBannerCondition` ranks the one banner slot (location grant, background grant while tracking, location services, battery), `describeState` turns tracking, pause and fix state into the dock's state line, `intervalLines` and `formatLastFix` |

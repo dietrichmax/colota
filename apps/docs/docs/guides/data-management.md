@@ -18,7 +18,7 @@ Manage your location database from the Data management screen.
 | **Delete queued locations** | Deletes the locations waiting to upload, not their pending uploads. Nothing else holds a copy, so they leave Location History too. Geofence enter and leave events still waiting go with them |
 | **Delete synced locations** | Deletes locations already on your server. Those days leave Location History, notes included, and imported locations count as synced. Copies on your server stay |
 | **Delete older locations** | Deletes every location recorded before the age you pick: 30 days, 90 days, 1 year or a custom number of days. Sync state is ignored, so queued locations go with the rest |
-| **Delete all locations** | Deletes every location and every manual trip split and merge you made. Geofences, profiles and settings stay |
+| **Delete all locations** | Deletes every location and every manual trip split and merge you made. Geofences, profiles, named places and settings stay |
 
 Each delete row names its own count before you press it, and Delete all takes the Locations figure at the top. No age is chosen when the screen opens, so nothing is counted until you pick one. Every delete asks you to confirm, and none can be undone.
 
@@ -34,7 +34,7 @@ The actions above work on the whole database. To remove specific recordings, use
 
 ### Trips
 
-From the **Trips** tab, long-press a trip card to enter selection mode, add any other trips you want to remove, then tap the trash icon in the selection header. You'll be asked to confirm before the underlying location points are permanently deleted from the device.
+From the **Timeline** tab, long-press a trip card to enter selection mode, add any other trips you want to remove, then tap the trash icon in the selection header. You'll be asked to confirm before the underlying location points are permanently deleted from the device.
 
 Single-trip delete is also available from the **Trip Detail** screen via the trash icon in the header.
 

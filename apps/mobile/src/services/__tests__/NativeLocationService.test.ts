@@ -27,6 +27,9 @@ jest.mock("react-native", () => ({
       deleteLocationsInRange: jest.fn().mockResolvedValue(7),
       deleteLocationsByIds: jest.fn().mockResolvedValue(1),
       vacuumDatabase: jest.fn().mockResolvedValue(undefined),
+      getPlaces: jest.fn().mockResolvedValue(null),
+      savePlaces: jest.fn().mockResolvedValue(true),
+      newPlaceId: jest.fn().mockResolvedValue("AAAAAAAAAAAAAAAAAAAAAA"),
       getGeofences: jest.fn().mockResolvedValue([]),
       createGeofence: jest.fn().mockResolvedValue(1),
       updateGeofence: jest.fn().mockResolvedValue(true),
@@ -717,6 +720,25 @@ describe("NativeLocationService", () => {
     it("returns an empty list when the native call fails", async () => {
       nativeMock.getBondedBluetoothDevices.mockRejectedValueOnce(new Error("Native error"))
       expect(await NativeLocationService.getBondedBluetoothDevices()).toEqual([])
+    })
+  })
+
+  describe("places", () => {
+    it("lets a failed read reject, so it never reads as a phone without places", async () => {
+      nativeMock.getPlaces.mockRejectedValueOnce(new Error("disk"))
+
+      await expect(NativeLocationService.getPlaces()).rejects.toThrow("disk")
+    })
+
+    it("hands the list it read and the new one to native, which stores only while the read is current", async () => {
+      nativeMock.savePlaces.mockResolvedValueOnce(false)
+
+      expect(await NativeLocationService.savePlaces('{"places":[]}', '{"places":[1]}')).toBe(false)
+      expect(nativeMock.savePlaces).toHaveBeenCalledWith('{"places":[]}', '{"places":[1]}')
+    })
+
+    it("takes a place ID from native", async () => {
+      expect(await NativeLocationService.newPlaceId()).toBe("AAAAAAAAAAAAAAAAAAAAAA")
     })
   })
 

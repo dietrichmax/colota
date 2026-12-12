@@ -36,7 +36,7 @@ For exports on a schedule instead of on demand, see [Scheduled Export](#schedule
 
 ### Trip Export
 
-Go to the **History** tab → **Trips**. There are two ways to export:
+Go to the **History** tab → **Timeline**. There are two ways to export:
 
 - **All trips for the day** - tap the export icon in the header, pick a format, share.
 - **A custom selection** - long-press a trip to enter selection mode. Tap other trips to add or remove them; **Select all** is in the selection header's overflow menu. Tap the export icon in the selection header, pick a format, share. Works for a single trip too.

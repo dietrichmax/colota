@@ -114,6 +114,17 @@ export function spokenDistance(meters: number): string {
   return t("unit.km.spoken", { n: formatDecimal(meters / 1000, 1) })
 }
 
+/** Hours and minutes spelled out, for a screen reader. */
+export function spokenDuration(seconds: number): string {
+  const s = Math.max(0, seconds)
+  const hours = Math.floor(s / 3600)
+  const minutes = Math.floor((s % 3600) / 60)
+  const parts: string[] = []
+  if (hours > 0) parts.push(t("trip.hours", { count: hours, n: hours }))
+  parts.push(t("trip.minutes", { count: minutes, n: minutes }))
+  return parts.join(" ")
+}
+
 /** The app's clock, with the format passed in, so a sample of a format cannot drift from it. */
 export function formatTimeIn(unixSeconds: number, format: TimeFormat | null, showSeconds = false): string {
   const d = new Date(unixSeconds * 1000)

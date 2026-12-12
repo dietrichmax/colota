@@ -14,6 +14,7 @@ Colota is a self-hosted GPS tracking app for Android. It sends your location to 
 - **Scheduled Export** - Automatic daily, weekly or monthly exports to a local directory with file retention management.
 - **Encrypted Backup** - Single password-encrypted archive of locations, settings, geofences and credentials.
 - **Location History** - View daily summaries, trip segmentation with manual merge and split, calendar with activity dots, per-trip export and per-point notes or deletion.
+- **Places** - Where you stop between trips shows up as a numbered place. Name it once and every visit there gets the name.
 - **Import Your History** - Bring in existing tracks from GeoJSON, Google Timeline, GPX, KML, CSV or a Dawarich or GeoPulse export.
 - **Reliable Tracking** - Foreground service, auto-start on boot and exponential backoff retry.
 - **Geofencing** - Pause zones that stop recording locations. Optionally stop GPS entirely when on WiFi or when the device is motionless.
@@ -28,7 +29,7 @@ Colota is a self-hosted GPS tracking app for Android. It sends your location to 
 
 ## Screenshots
 
-{{< screenshots "Dashboard|Dashboard" "Settings|Settings" "ApiFieldMapping|Request format" "Authentication|Authentication" "Geofences|Geofences" "GeofenceEditor|Geofence editor" "OfflineMaps|Offline maps" "TrackingProfiles|Tracking profiles" "ProfileEditor|Profile editor" "LocationHistory|Location history" "TripDetails|Trip detail" "Trips|Trips" "ExportData|Export & import" "AutoExport|Auto-export" "DataManagement|Data management" "DashboardDark|Dark mode|Light mode" >}}
+{{< screenshots "Dashboard|Dashboard" "Settings|Settings" "ApiFieldMapping|Request format" "Authentication|Authentication" "Geofences|Geofences" "GeofenceEditor|Geofence editor" "OfflineMaps|Offline maps" "TrackingProfiles|Tracking profiles" "ProfileEditor|Profile editor" "LocationHistory|Location history" "TripDetails|Trip detail" "Trips|Timeline" "ExportData|Export & import" "AutoExport|Auto-export" "DataManagement|Data management" "DashboardDark|Dark mode|Light mode" >}}
 
 ## Architecture
 
