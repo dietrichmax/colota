@@ -7,8 +7,8 @@ import { useEffect, useRef, useState } from "react"
 import { readLiveBlocks } from "../api.ts"
 import { fromBase64 } from "../history/bytes.ts"
 import { openBlock, type Point } from "../history/points.ts"
-import { usePageVisible } from "../usePageVisible.ts"
-import { LIVE_LABEL, type LiveLink, liveKeyOf } from "./liveLink.ts"
+import { usePageVisible } from "./usePageVisible.ts"
+import { LIVE_LABEL, type LiveLink, liveKeyOf } from "../live/liveLink.ts"
 
 const POLL_MS = 30_000
 

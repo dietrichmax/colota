@@ -5,7 +5,7 @@
 
 import { type ReactNode, useEffect } from "react"
 import type { Device } from "../../../api.ts"
-import { useNewPhone, type Waiting } from "../../../useNewPhone.ts"
+import { useNewPhone, type Waiting } from "../../../hooks/useNewPhone.ts"
 import { Button } from "../../ui/Button.tsx"
 import { Card } from "../../ui/Card.tsx"
 import { PairingCode } from "./PairingCode.tsx"

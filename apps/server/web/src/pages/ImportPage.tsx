@@ -17,8 +17,8 @@ import { ImportSummary } from "../components/features/import/ImportSummary.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"
 import { Steps } from "../components/ui/Steps.tsx"
 import { monthRows, secondsLeft, totalOf } from "../import/progress.ts"
-import { type Stage, useImport } from "../import/useImport.ts"
-import { useLoad } from "../useLoad.ts"
+import { type Stage, useImport } from "../hooks/useImport.ts"
+import { useLoad } from "../hooks/useLoad.ts"
 import "./ImportPage.css"
 
 const STEPS = ["Choose file", "Test run", "Import", "Done"]

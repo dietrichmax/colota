@@ -5,7 +5,7 @@
 
 import type { RangeDay } from "../../../history/rangeDays.ts"
 import { Button } from "../../ui/Button.tsx"
-import { longDate } from "../../../dates.ts"
+import { longDate } from "../../../utils/dates.ts"
 import { daySub } from "./entryText.ts"
 import "./SelectedEntry.css"
 

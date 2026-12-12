@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { type Route, routeFrom, routeHash, SETTINGS_TABS } from "../web/src/route.ts"
+import { type Route, routeFrom, routeHash, SETTINGS_TABS } from "../web/src/utils/route.ts"
 
 test("every page and settings section reads back from its own address, so a reload or the back gesture lands there", () => {
   const routes: Route[] = [

@@ -5,10 +5,10 @@
 
 import { useId, useState } from "react"
 import { type Device, removeDevice } from "../../../api.ts"
-import { dayOf } from "../../../dates.ts"
+import { dayOf } from "../../../utils/dates.ts"
 import { loginKey } from "../../../password/index.ts"
-import { passwordMessage } from "../../../passwordMessage.ts"
-import { withLoginKey } from "../../../signIn.ts"
+import { passwordMessage } from "../../../utils/passwordMessage.ts"
+import { withLoginKey } from "../../../utils/signIn.ts"
 import { contactText } from "./accessText.ts"
 import { PhoneFacts } from "./PhoneFacts.tsx"
 import { Button } from "../../ui/Button.tsx"

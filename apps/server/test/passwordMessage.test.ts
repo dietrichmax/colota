@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { passwordMessage } from "../web/src/passwordMessage.ts"
-import { tooManyAttempts } from "../web/src/tooManyAttempts.ts"
+import { passwordMessage } from "../web/src/utils/passwordMessage.ts"
+import { tooManyAttempts } from "../web/src/utils/tooManyAttempts.ts"
 
 test("a refused password check says whether to retype the password, wait or just try again", () => {
   assert.equal(passwordMessage({ kind: "wrong" }, "Removing the phone"), "Wrong password.")

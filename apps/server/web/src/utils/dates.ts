@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type DateRange, noon, spanOf } from "./history/range.ts"
+import { type DateRange, noon, spanOf } from "../history/range.ts"
 
 export const today = () => new Date().toLocaleDateString("en-CA")
 

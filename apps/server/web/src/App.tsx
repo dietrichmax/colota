@@ -7,7 +7,7 @@ import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react
 import { logOut, type Me, readMe, readSetupStatus } from "./api.ts"
 import { Button } from "./components/ui/Button.tsx"
 import { Card } from "./components/ui/Card.tsx"
-import { today } from "./dates.ts"
+import { today } from "./utils/dates.ts"
 import { ErrorMessage } from "./components/ui/ErrorMessage.tsx"
 import { Header } from "./components/ui/Header.tsx"
 import { LockedHistory } from "./components/features/history/LockedHistory.tsx"
@@ -23,10 +23,10 @@ import { ResetPasswordPage } from "./pages/ResetPasswordPage.tsx"
 import { SettingsPage } from "./pages/SettingsPage.tsx"
 import { SetupPage } from "./pages/SetupPage.tsx"
 import { UnlockPage } from "./pages/UnlockPage.tsx"
-import { type Page, type Route, routeFrom, routeHash, type SettingsTab } from "./route.ts"
-import { takeToken, type TokenLink } from "./tokenLink.ts"
-import { useIdleLock } from "./useIdleLock.ts"
-import { useSessionCheck } from "./useSessionCheck.ts"
+import { type Page, type Route, routeFrom, routeHash, type SettingsTab } from "./utils/route.ts"
+import { takeToken, type TokenLink } from "./utils/tokenLink.ts"
+import { useIdleLock } from "./hooks/useIdleLock.ts"
+import { useSessionCheck } from "./hooks/useSessionCheck.ts"
 
 type State =
   | { kind: "loading" }

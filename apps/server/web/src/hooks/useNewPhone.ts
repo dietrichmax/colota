@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useState } from "react"
-import { type Device, listDevices } from "./api.ts"
+import { type Device, listDevices } from "../api.ts"
 
 const POLL_MS = 3000
 

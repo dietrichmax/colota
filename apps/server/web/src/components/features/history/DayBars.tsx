@@ -8,7 +8,7 @@ import { type DayBar, dayBarsOf, type Segment } from "../../../history/dayBars.t
 import { type DateRange, formatDate } from "../../../history/range.ts"
 import type { RangeDays } from "../../../history/rangeDays.ts"
 import { RANGE_COLOR } from "../../../history/timeline.ts"
-import { longDate } from "../../../dates.ts"
+import { longDate } from "../../../utils/dates.ts"
 import { daySub, duration } from "./entryText.ts"
 import "./DayBars.css"
 

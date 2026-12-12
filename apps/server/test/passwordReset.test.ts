@@ -8,7 +8,7 @@ import { inScope } from "../src/db/database.ts"
 import { countNetworkAttempt, countSessionRead } from "../src/limits.ts"
 import { createResetByEmail } from "../src/passwordResets.ts"
 import { readSettings } from "../src/settings.ts"
-import { tokenFrom } from "../web/src/tokenLink.ts"
+import { tokenFrom } from "../web/src/utils/tokenLink.ts"
 import { loginKey } from "./loginKey.ts"
 import { anna, makeBlock, start, waitingFor } from "./phone.ts"
 

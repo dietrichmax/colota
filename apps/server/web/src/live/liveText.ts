@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { ago } from "../dates.ts"
+import { ago } from "../utils/dates.ts"
 
 /** How old the last point is, in the viewer's words: a phone that stopped sending shows here first. */
 export const updatedText = (lastAt: number | null, now: number) =>

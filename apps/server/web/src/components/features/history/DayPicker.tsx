@@ -20,7 +20,7 @@ import { appliable, type CustomRange, markedOf, outOfReach, pickDay, rangeError 
 import { Button } from "../../ui/Button.tsx"
 import { Calendar } from "./Calendar.tsx"
 import { RangeFields } from "./RangeFields.tsx"
-import { shortDate } from "../../../dates.ts"
+import { shortDate } from "../../../utils/dates.ts"
 import { IconButton } from "../../ui/IconButton.tsx"
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "../../ui/icons.tsx"
 import "./DayPicker.css"

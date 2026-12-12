@@ -5,7 +5,7 @@
 
 import { lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { type Account, readAccount, readDays, readTrash, restoreTrash, SignedOut, type TrashEntry } from "../api.ts"
-import { longDate, rangeText, today } from "../dates.ts"
+import { longDate, rangeText, today } from "../utils/dates.ts"
 import { DayPicker } from "../components/features/history/DayPicker.tsx"
 import { daySub } from "../components/features/history/entryText.ts"
 import { DayStatus } from "../components/features/history/DayStatus.tsx"

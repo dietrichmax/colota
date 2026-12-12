@@ -12,8 +12,8 @@ import { Note } from "../components/ui/Note.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"
 import { loginKey } from "../password/index.ts"
 import { isShortPassword, SHORT_PASSWORD_MESSAGE } from "../password/rules.ts"
-import { withLoginKey } from "../signIn.ts"
-import { tooManyAttempts } from "../tooManyAttempts.ts"
+import { withLoginKey } from "../utils/signIn.ts"
+import { tooManyAttempts } from "../utils/tooManyAttempts.ts"
 
 function messageFor(result: Exclude<AcceptResult, { kind: "ok" }>): string {
   switch (result.kind) {

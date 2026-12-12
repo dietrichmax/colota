@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { signIn } from "../web/src/signIn.ts"
+import { signIn } from "../web/src/utils/signIn.ts"
 
 const password = "correct horse battery"
 

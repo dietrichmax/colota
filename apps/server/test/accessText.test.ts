@@ -8,7 +8,7 @@ import {
   contactText,
   phoneStatus
 } from "../web/src/components/features/devices/accessText.ts"
-import { ago, dayOf } from "../web/src/dates.ts"
+import { ago, dayOf } from "../web/src/utils/dates.ts"
 import { UNKNOWN } from "../web/src/history/points.ts"
 
 const NOW = Date.UTC(2026, 11, 5, 14)

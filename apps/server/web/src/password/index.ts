@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { scriptUrl } from "../trustedTypes.ts"
+import { scriptUrl } from "../utils/trustedTypes.ts"
 import type { PasswordKeys } from "./derive.ts"
 import workerUrl from "./worker.ts?worker&url"
 

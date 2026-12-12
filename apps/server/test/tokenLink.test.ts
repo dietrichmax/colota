@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { takeToken, tokenFrom, tokenLink } from "../web/src/tokenLink.ts"
+import { takeToken, tokenFrom, tokenLink } from "../web/src/utils/tokenLink.ts"
 
 const token = "Qk3x_9-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"
 

@@ -11,8 +11,8 @@ import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
 import { RefreshIcon } from "../components/ui/icons.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"
 import { Steps } from "../components/ui/Steps.tsx"
-import { onlyThisComputer } from "../pairingLink.ts"
-import { type CheckResult, checkNote, countChecks, PHONE_BODY_BYTES, setupChecks } from "../setupChecks.ts"
+import { onlyThisComputer } from "../utils/pairingLink.ts"
+import { type CheckResult, checkNote, countChecks, PHONE_BODY_BYTES, setupChecks } from "../utils/setupChecks.ts"
 import "./SetupCheckStep.css"
 
 type Props = { steps: string[]; onDone: () => void }

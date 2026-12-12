@@ -4,7 +4,7 @@
  */
 
 import { useEffect } from "react"
-import { readKeptKey, SignedOut } from "./api.ts"
+import { readKeptKey, SignedOut } from "../api.ts"
 
 /**
  * While the history is open, calls `signedOut` once the session has ended (signed out from another browser, or

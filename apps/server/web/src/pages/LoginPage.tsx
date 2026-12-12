@@ -11,8 +11,8 @@ import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"
 import { TextField } from "../components/ui/TextField.tsx"
 import { loginKey } from "../password/index.ts"
-import { signIn } from "../signIn.ts"
-import { tooManyAttempts } from "../tooManyAttempts.ts"
+import { signIn } from "../utils/signIn.ts"
+import { tooManyAttempts } from "../utils/tooManyAttempts.ts"
 
 function messageFor(result: Exclude<LoginResult, { kind: "ok" }>): string {
   switch (result.kind) {

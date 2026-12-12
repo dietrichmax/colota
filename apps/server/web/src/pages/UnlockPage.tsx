@@ -17,8 +17,8 @@ import { PhoneUnlock } from "../components/features/history/PhoneUnlock.tsx"
 import { keepUnlocked, reopen } from "../history/keepUnlocked.ts"
 import { NOT_SET_UP, unlock, unlockMessage } from "../history/unlock.ts"
 import { passwordKeys } from "../password/index.ts"
-import { IDLE_MINUTES } from "../useIdleLock.ts"
-import { useLoad } from "../useLoad.ts"
+import { IDLE_MINUTES } from "../hooks/useIdleLock.ts"
+import { useLoad } from "../hooks/useLoad.ts"
 
 const SERVER_CAN_READ = "https://colota.app/docs/integrations/colota-server-reference/#what-the-server-can-read"
 
