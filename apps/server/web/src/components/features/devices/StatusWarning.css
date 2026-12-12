@@ -1,0 +1,20 @@
+/* A problem on a tint of the warning colour, as the Devices mockup shows it. */
+.status-warning {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-md);
+  background-color: color-mix(in srgb, var(--color-warning) 10%, transparent);
+}
+
+.status-warning-title {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 500;
+}
+
+.status-warning-text {
+  font-size: var(--fs-description);
+  color: var(--color-text-secondary);
+}

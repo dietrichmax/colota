@@ -128,6 +128,13 @@ test("the server stores no password, token or code in any column and shows no ro
   const liveBlocks = { blocks: [base64(makeLiveBlock(live.json().id))] }
   const fed = await post(server, `/v1/live-links/${live.json().id}/blocks`, liveBlocks, nextToken)
   assert.equal(fed.json().blocks[0].result, "stored")
+  const status = await server.app.inject({
+    method: "PUT",
+    url: "/v1/device/status",
+    headers: as(nextToken),
+    payload: { status: base64(randomBytes(540)) }
+  })
+  assert.equal(status.statusCode, 204)
   // A phone silent for a day that asked for the mail, so the silence columns hold data too.
   const { rows: phones } = await server.superuser.query("select id from devices where name = 'New phone'")
   const silent = await server.app.inject({

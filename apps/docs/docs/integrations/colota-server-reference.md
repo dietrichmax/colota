@@ -83,7 +83,7 @@ Whoever has the link can take over the account in the browser, so send it only t
 
 ## What the Server Can Read
 
-The phone encrypts the history before it uploads it, and so does the browser for an import, so the server never sees a position or an exact time. It does see:
+The phone encrypts the history before it uploads it, and so does the browser for an import, so the server never sees a position or an exact time. The status each phone shows in Devices & access, such as its model and whether it tracks, is encrypted the same way. The server does see:
 
 - each user's email and name, their phones' names and when each phone was paired and last used
 - each signed-in browser's kind, like Firefox on Linux, and the day it was last used, but not its full User-Agent

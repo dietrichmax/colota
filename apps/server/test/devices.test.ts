@@ -1,9 +1,10 @@
 import assert from "node:assert/strict"
-import { createHash } from "node:crypto"
+import { createHash, randomBytes } from "node:crypto"
 import { test, type TestContext } from "node:test"
 import { buildApp } from "../src/app.ts"
 import { inScope, migrate } from "../src/db/database.ts"
 import { countAccountAttempt, countRead, countUpload } from "../src/limits.ts"
+import { storeStatus } from "../src/devices.ts"
 import { createDatabase } from "./database.ts"
 import { loginKey } from "./loginKey.ts"
 import { makeBlock, start as startRecording, TODAY } from "./phone.ts"
@@ -66,7 +67,8 @@ test("a phone trades a pairing code for a device token that identifies it", asyn
     "lastUsedAt",
     "mailWhenSilent",
     "name",
-    "recording"
+    "recording",
+    "status"
   ])
   assert.deepEqual(
     { ...listed, createdAt: undefined },
@@ -78,7 +80,8 @@ test("a phone trades a pairing code for a device token that identifies it", asyn
       identity: null,
       lastDay: null,
       recording: false,
-      mailWhenSilent: false
+      mailWhenSilent: false,
+      status: null
     }
   )
   // No account has keys yet, so the phone sets one up instead of restoring.
@@ -404,4 +407,57 @@ test("the list marks the recording phone and names its phone ID and newest day, 
       ["Tablet", null, null, false]
     ]
   )
+})
+
+const putStatus = (app: Awaited<ReturnType<typeof startRecording>>["app"], token: string, payload: object) =>
+  app.inject({ method: "PUT", url: "/v1/device/status", headers: { authorization: `Bearer ${token}` }, payload })
+
+test("a phone's newest status replaces the one before, and the browser lists it beside a phone that sent none", async (t) => {
+  const { app, session, token, pairPhone } = await startRecording(t)
+  await pairPhone("Tablet")
+  const [first, second] = [randomBytes(540), randomBytes(540)]
+
+  assert.equal((await putStatus(app, token, { status: first.toString("base64") })).statusCode, 204)
+  assert.equal((await putStatus(app, token, { status: second.toString("base64") })).statusCode, 204)
+
+  const listed = (await app.inject({ url: "/api/devices", cookies: { "__Host-session": session } })).json()
+  assert.deepEqual(
+    listed.map((device: { name: string; status: string | null }) => [device.name, device.status]),
+    [
+      ["Pixel 7", second.toString("base64")],
+      ["Tablet", null]
+    ]
+  )
+})
+
+test("a status of another size or with other fields is refused, so the server stores only the sealed size the spec allows", async (t) => {
+  const { app, session, token } = await startRecording(t)
+  const refused = [
+    { status: randomBytes(539).toString("base64") },
+    { status: randomBytes(541).toString("base64") },
+    { status: "-".repeat(720) },
+    { status: randomBytes(540).toString("base64"), at: 1 },
+    {}
+  ]
+  for (const payload of refused) assert.equal((await putStatus(app, token, payload)).statusCode, 400)
+  const [listed] = (await app.inject({ url: "/api/devices", cookies: { "__Host-session": session } })).json()
+  assert.equal(listed.status, null)
+})
+
+test("a phone storing its status counts against its upload limit, so a token alone can't call the server without limit", async (t) => {
+  const { app, pool, superuser, token } = await startRecording(t)
+  const { rows } = await superuser.query("select id from devices where name = 'Pixel 7'")
+  await assert.rejects(async () => {
+    for (;;) await countUpload(pool, rows[0].id)
+  })
+  assert.equal((await putStatus(app, token, { status: randomBytes(540).toString("base64") })).statusCode, 429)
+})
+
+test("a status that arrives after its phone was removed reports the device gone, so the phone doesn't take it as stored", async (t) => {
+  const { pool, superuser, remove } = await startRecording(t)
+  const { rows } = await superuser.query(
+    `select id, household_id as "householdId", user_id as "userId", name from devices where name = 'Pixel 7'`
+  )
+  assert.equal((await remove()).statusCode, 204)
+  assert.equal(await storeStatus(pool, rows[0], randomBytes(540)), false)
 })

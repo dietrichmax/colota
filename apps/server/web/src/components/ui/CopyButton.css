@@ -1,0 +1,10 @@
+/* The text a failed copy leaves to select by hand, as the error report shows its details. */
+.copy-text {
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-well);
+  font-size: var(--fs-caption);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

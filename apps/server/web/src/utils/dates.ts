@@ -26,6 +26,12 @@ export const rangeText = (range: DateRange, today: string) =>
 export const dayOf = (at: string) =>
   new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
 
+/** The time alone on the viewer's today, else after `day` of it. */
+export function timeOnDay(at: Date, now: number, day: (at: Date) => string): string {
+  const time = at.toLocaleTimeString(undefined, { timeStyle: "short" })
+  return at.toDateString() === new Date(now).toDateString() ? time : `${day(at)} ${time}`
+}
+
 /** "5 min ago" within a day, then the date. A clock behind the server's reads as just now. */
 export function ago(at: string, now = Date.now()): string {
   const minutes = Math.floor((now - Date.parse(at)) / 60_000)

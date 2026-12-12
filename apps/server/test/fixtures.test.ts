@@ -117,7 +117,23 @@ test("the live link's key opens its block, whose header names the link", () => {
   assert.throws(() => open(base64(key), iv, sealed, frame([Buffer.from("colota/block/v2"), headerBytes])))
 })
 
-test("the server takes the account and every block of the test vectors", async (t) => {
+test("the block key opens the phone's status for its own device only, as JSON padded with spaces", () => {
+  const { id, fields, plaintext } = fixture.status
+  const bytes = base64(fixture.status.bytes)
+  assert.equal(bytes.length, 540)
+  const additionalData = (device: string) => frame([Buffer.from("colota/device-status/v1"), Buffer.from(device)])
+  const key = base64(fixture.seed.block)
+  const opened = open(key, bytes.subarray(0, 12), bytes.subarray(12), additionalData(id))
+  assert.equal(opened.toString("base64"), plaintext)
+  assert.match(opened.toString(), /^\{.*\} {2,}$/)
+  assert.deepEqual(JSON.parse(opened.toString()), fields)
+  // Moved to another device, it doesn't open.
+  assert.throws(() =>
+    open(key, bytes.subarray(0, 12), bytes.subarray(12), additionalData("0f5c3d2e-8a71-4b6c-9e10-2d4f6a8b0c1e"))
+  )
+})
+
+test("the server takes the account, every block and the status of the test vectors", async (t) => {
   const { account, device, seed, day } = fixture
   const server = await start(t, undefined, { account, device, keyCheck: seed.keyCheck })
 
@@ -139,4 +155,11 @@ test("the server takes the account and every block of the test vectors", async (
       .map((block: { bytes: string }) => block.bytes)
       .toSorted()
   )
+  const status = await server.app.inject({
+    method: "PUT",
+    url: "/v1/device/status",
+    headers: { authorization: `Bearer ${server.token}` },
+    payload: { status: fixture.status.bytes }
+  })
+  assert.equal(status.statusCode, 204)
 })

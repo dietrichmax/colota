@@ -23,6 +23,7 @@ const phone = (fields: Partial<Device>): Device => ({
   lastDay: null,
   recording: false,
   mailWhenSilent: false,
+  status: null,
   ...fields
 })
 

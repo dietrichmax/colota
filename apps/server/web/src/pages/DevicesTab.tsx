@@ -3,8 +3,9 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { useState } from "react"
+import { useCallback, useState } from "react"
 import { listDevices } from "../api.ts"
+import { openStatuses } from "../history/deviceStatus.ts"
 import { BrowserList } from "../components/features/devices/BrowserList.tsx"
 import { Button } from "../components/ui/Button.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
@@ -22,6 +23,7 @@ const ADD_PHONE_ID = "add-phone"
 type Props = {
   email: string
   sendsMail: boolean
+  version: string
   recoveryKey: Uint8Array | null
   onAddPhone: () => void
   onLockHere: () => Promise<void>
@@ -29,8 +31,15 @@ type Props = {
 }
 
 /** The phones that record, the picked one beside them, the live links they share and the browsers signed in to the account. */
-export function DevicesTab({ email, sendsMail, recoveryKey, onAddPhone, onLockHere, onUnlock }: Props) {
+export function DevicesTab({ email, sendsMail, version, recoveryKey, onAddPhone, onLockHere, onUnlock }: Props) {
   const { data: listed, failed: loadFailed, reload: load } = useLoad(listDevices)
+  const readStatuses = useCallback(
+    () => (recoveryKey && listed ? openStatuses(recoveryKey, listed) : Promise.resolve(null)),
+    [recoveryKey, listed]
+  )
+  const { data: opened, failed: statusesFailed, reload: reopen } = useLoad(readStatuses)
+  // A lock hides them at once, before the read that follows it.
+  const statuses = (recoveryKey && opened) || null
   const [picked, setPicked] = useState<string | null>(null)
   // A removed phone leaves at once, before the list loads again or if that fails.
   const [removed, setRemoved] = useState<string[]>([])
@@ -52,11 +61,21 @@ export function DevicesTab({ email, sendsMail, recoveryKey, onAddPhone, onLockHe
     <div className="devices">
       <div className="devices-grid">
         <div className="devices-phones">
-          {devices && <PhoneList devices={devices} selected={shown?.id ?? null} onSelect={setPicked} />}
+          {devices && (
+            <PhoneList devices={devices} statuses={statuses} selected={shown?.id ?? null} onSelect={setPicked} />
+          )}
           {loadFailed && (
             <ErrorMessage>
               Loading your phones didn't work.{" "}
               <Button variant="plain" onClick={load}>
+                Try again
+              </Button>
+            </ErrorMessage>
+          )}
+          {recoveryKey && statusesFailed && (
+            <ErrorMessage>
+              Opening your phones' status didn't work.{" "}
+              <Button variant="plain" onClick={reopen}>
                 Try again
               </Button>
             </ErrorMessage>
@@ -67,7 +86,9 @@ export function DevicesTab({ email, sendsMail, recoveryKey, onAddPhone, onLockHe
             key={shown.id}
             email={email}
             sendsMail={sendsMail}
+            version={version}
             device={shown}
+            status={statuses?.get(shown.id)}
             recoveryKey={recoveryKey}
             onUnlock={onUnlock}
             onChanged={load}
