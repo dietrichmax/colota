@@ -14,7 +14,7 @@ import { type Trashed, withoutTrash } from "./trash.ts"
 /** UTC days read and written at a time, so the whole history is never in memory at once. */
 export const STEP_DAYS = 31
 
-export type ExportProgress = { done: number; total: number; waitSeconds: number | null }
+export type ExportProgress = { done: number; total: number; waitSeconds: number | null; points: number }
 
 type Sources = {
   read: (from: number, to: number, signal: AbortSignal) => Promise<StoredDay[]>
@@ -48,7 +48,7 @@ export async function exportHistory(
   let unreadable = 0
   for (let from = firstDay; from <= lastDay; from += STEP_DAYS) {
     const to = Math.min(from + STEP_DAYS - 1, lastDay)
-    onProgress({ done: from - firstDay, total, waitSeconds: null })
+    onProgress({ done: from - firstDay, total, waitSeconds: null, points })
     const days = await readStep(from, to)
     const opened = await openDays(recoveryKey, days, signal)
     signal.throwIfAborted()
@@ -59,7 +59,7 @@ export async function exportHistory(
     unreadable += opened.unreadable
   }
   parts.push(writer.footer())
-  onProgress({ done: total, total, waitSeconds: null })
+  onProgress({ done: total, total, waitSeconds: null, points })
   const { type } = EXPORT_FORMATS.find((entry) => entry.format === format)!
   return { file: new Blob(parts, { type }), name: exportName(format, now), points, unreadable }
 
@@ -67,8 +67,9 @@ export async function exportHistory(
     return retryOnLimit(
       () => read(from, to, signal),
       async (seconds) => {
-        onProgress({ done: from - firstDay, total, waitSeconds: seconds })
+        onProgress({ done: from - firstDay, total, waitSeconds: seconds, points })
         await wait(seconds, signal)
+        onProgress({ done: from - firstDay, total, waitSeconds: null, points })
       }
     )
   }

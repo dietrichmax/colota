@@ -12,8 +12,8 @@ import { type Entry, trackPoint } from "../history/timeline.ts"
 import { type LiveLink, liveLinkFrom } from "../live/liveLink.ts"
 import { untilText, updatedText } from "../live/liveText.ts"
 import { type LiveView, useLiveView } from "../hooks/useLiveView.ts"
-import "../components/features/history/SelectedEntry.css"
-import "./DayPage.css"
+import "../components/features/map/MapCard.css"
+import "../components/features/map/MapFrame.css"
 import "./LivePage.css"
 
 const DayMap = lazy(() => import("../components/features/map/DayMap.tsx").then(({ DayMap }) => ({ default: DayMap })))
@@ -82,10 +82,10 @@ function LiveMap({ link }: { link: LiveLink }) {
 function LiveCard({ view, lastAt }: { view: LiveView; lastAt: number | null }) {
   const now = view.checkedAt ?? Date.now()
   return (
-    <div className="selected-entry floating live-card">
-      <span className="selected-entry-title">Live location</span>
-      <span className="selected-entry-sub">{view.checkedAt === null ? "Loading…" : updatedText(lastAt, now)}</span>
-      {view.endsAt && <span className="selected-entry-sub">{untilText(view.endsAt, now)}</span>}
+    <div className="map-card floating live-card">
+      <span className="map-card-title">Live location</span>
+      <span className="map-card-sub">{view.checkedAt === null ? "Loading…" : updatedText(lastAt, now)}</span>
+      {view.endsAt && <span className="map-card-sub">{untilText(view.endsAt, now)}</span>}
       {view.unreadable > 0 && <span className="live-card-problem">Some updates couldn't be read.</span>}
       {view.failed && <span className="live-card-problem">The last refresh failed. Trying again.</span>}
     </div>

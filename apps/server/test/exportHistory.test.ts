@@ -54,7 +54,12 @@ test("the whole history is read a step at a time and written as one file of ever
     times.toSorted((a, b) => a - b)
   )
   assert.equal(result.unreadable, 0)
-  assert.deepEqual(progress.at(-1), { done: 46, total: 46, waitSeconds: null })
+  assert.deepEqual(
+    progress.map((step) => step.points),
+    [0, 0, result.points],
+    "points written so far, which the time left waits for"
+  )
+  assert.deepEqual(progress.at(-1), { done: 46, total: 46, waitSeconds: null, points: result.points })
   assert.equal(result.name, "colota_export_2026-12-06_1430.csv")
   assert.equal(exportName("geojson", NOW), "colota_export_2026-12-06_1430.geojson")
 })
@@ -101,7 +106,12 @@ test("a rate limit waits as long as the server asks and reads the same step agai
   )
 
   assert.deepEqual(waited, [7])
-  assert.ok(progress.some((step) => step.waitSeconds === 7))
+  const waiting = progress.findIndex((step) => step.waitSeconds === 7)
+  assert.deepEqual(
+    progress[waiting + 1],
+    { done: 0, total: 1, waitSeconds: null, points: 0 },
+    "the wait's line goes once it is over, while the same step is read again"
+  )
   assert.equal(JSON.parse(await result.file.text()).features.length, result.points)
   assert.ok(result.points > 0)
 })

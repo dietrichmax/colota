@@ -139,10 +139,10 @@ export function SettingsPage({
           />
         )}
         {shown === "users" && <UsersTab email={me.email} />}
-        {shown === "backups" && <BackupsTab version={me.version} recoveryKey={recoveryKey} onUnlock={onUnlock} />}
+        {shown === "backups" && <BackupsTab version={me.version} />}
         {shown === "storage" && <StorageTab />}
         {shown === "trash" && <TrashTab email={me.email} />}
-        {shown === "transfer" && <TransferTab onImport={onImport} />}
+        {shown === "transfer" && <TransferTab recoveryKey={recoveryKey} onUnlock={onUnlock} onImport={onImport} />}
       </div>
     </div>
   )

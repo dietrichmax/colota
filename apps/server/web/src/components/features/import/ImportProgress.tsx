@@ -3,10 +3,10 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { timeLeftText } from "../../../import/progress.ts"
 import { Bar } from "../../ui/Bar.tsx"
 import { Card } from "../../ui/Card.tsx"
 import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
+import { timeLeftText } from "../../../utils/timeLeft.ts"
 import "./ImportProgress.css"
 
 type Props = {

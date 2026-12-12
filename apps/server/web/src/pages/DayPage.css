@@ -39,23 +39,6 @@
   height: var(--day-height);
 }
 
-.day-map {
-  box-sizing: border-box;
-  position: relative;
-  height: 100%;
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  background: var(--color-well);
-}
-
-.day-map-failed {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-xl);
-  color: var(--color-text-secondary);
-}
-
 /* Too narrow for one row: the dates go under the title, so the account stays where the locked page has it. */
 @media (max-width: 1140px) {
   .day-range {

@@ -27,6 +27,7 @@ import { withoutTrash } from "../history/trash.ts"
 import { anchorOf, type DateRange, type Span, spanRange, unitOf } from "../history/range.ts"
 import { rangeDaysOf } from "../history/rangeDays.ts"
 import { type Entry, indexAt, startTime, timelineOf } from "../history/timeline.ts"
+import "../components/features/map/MapFrame.css"
 import "./DayPage.css"
 
 const DayMap = lazy(() => import("../components/features/map/DayMap.tsx").then(({ DayMap }) => ({ default: DayMap })))

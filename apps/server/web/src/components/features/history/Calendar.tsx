@@ -64,7 +64,7 @@ const KEYS: Record<string, (date: string) => string> = {
   PageDown: (date) => moveMonth(date, 1)
 }
 
-/** A month grid as in the app: weeks from Monday, the chosen days as discs and a band, today in bold. */
+/** A month grid as in the app: weeks from Monday, the chosen days as discs and a band, today bold in a ring. */
 export function Calendar({ marked, today, start, isDisabled, onPick, onHover }: Props) {
   const [focus, setFocus] = useState(start)
   // The header walks up a level as in the app: days to years, a year to its months, a month back to days.
