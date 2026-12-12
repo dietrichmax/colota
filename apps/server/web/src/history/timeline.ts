@@ -4,8 +4,8 @@
  */
 
 import { countOf, type Point, zoneOf } from "./points.ts"
-import type { NamedPlace } from "../places/placeList.ts"
-import { dayEntriesOf, placeAt } from "../../../../../packages/shared/src/stays.ts"
+import type { NamedPlace } from "../../../../../packages/shared/src/places.ts"
+import { dayEntriesOf, placeAt, placeNumbers } from "../../../../../packages/shared/src/stays.ts"
 import {
   buildBoundaryOverrideMap,
   DEFAULT_GAP_SECONDS,
@@ -42,8 +42,6 @@ export const trackPoint = (point: Point): TrackPoint => ({
   point
 })
 
-export const SAME_PLACE_METERS = 100
-
 /**
  * A day's trips by the app's trip rule with the trip edits the points carry, and the stays around them by the shared
  * rule, each named by the place it is at. Points must be sorted by time.
@@ -60,17 +58,14 @@ export function timelineOf(points: Point[], named: readonly NamedPlace[] = []): 
     distance: pathOf(trip.locations)
   }))
   const entries: Entry[] = []
-  const places: Stay[] = []
+  const numberOf = placeNumbers()
   for (const entry of dayEntriesOf(track, trips)) {
     if (entry.kind === "trip") {
       entries.push(entry)
       continue
     }
     const { from, to, latitude, longitude } = entry.stay
-    const place = places.findIndex(
-      (at) => haversine(at.latitude, at.longitude, latitude, longitude) <= SAME_PLACE_METERS
-    )
-    const stay: Stay = {
+    entries.push({
       kind: "stay",
       start: from.timestamp,
       end: to.timestamp,
@@ -78,11 +73,9 @@ export function timelineOf(points: Point[], named: readonly NamedPlace[] = []): 
       endZone: zoneOf(to.point),
       latitude,
       longitude,
-      place: place < 0 ? places.length + 1 : place + 1,
+      place: numberOf(entry.stay),
       name: placeAt(entry.stay, named)?.name ?? null
-    }
-    if (place < 0) places.push(stay)
-    entries.push(stay)
+    })
   }
   return {
     entries,

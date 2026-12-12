@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import type { NamedPlace } from "../web/src/places/placeList.ts"
+import type { NamedPlace } from "../../../packages/shared/src/places.ts"
 import { BY_NAME, nextSort, placeRows } from "../web/src/places/placeRows.ts"
 
 const place = (name: string, radius: number, added: number): NamedPlace => ({

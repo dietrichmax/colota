@@ -6,7 +6,7 @@
 import { placeAt } from "../../../../../../../packages/shared/src/stays.ts"
 import { formatDate, spanOf } from "../../../history/range.ts"
 import type { StepProgress } from "../../../history/readHistory.ts"
-import type { NamedPlace } from "../../../places/placeList.ts"
+import type { NamedPlace } from "../../../../../../../packages/shared/src/places.ts"
 import type { HistoryStay } from "../../../places/visits.ts"
 import { duration, endOf, startOf, stayTitle } from "../history/entryText.ts"
 

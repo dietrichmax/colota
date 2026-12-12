@@ -3,10 +3,10 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { haversine } from "../../../../../packages/shared/src/trips.ts"
 import { dateReader, type Point } from "./points.ts"
-import type { NamedPlace } from "../places/placeList.ts"
-import { type Entry, SAME_PLACE_METERS, type Timeline, timelineOf } from "./timeline.ts"
+import type { NamedPlace } from "../../../../../packages/shared/src/places.ts"
+import { placeNumbers } from "../../../../../packages/shared/src/stays.ts"
+import { type Entry, type Timeline, timelineOf } from "./timeline.ts"
 
 export type RangeDay = { date: string; timeline: Timeline; trips: number }
 
@@ -40,7 +40,12 @@ export function rangeDaysOf(points: Point[], named: readonly NamedPlace[] = []):
       const timeline = timelineOf(points, named)
       return { date, timeline, trips: timeline.entries.filter((entry) => entry.kind === "trip").length }
     })
-  numberPlaces(days.toReversed())
+  const numberOf = placeNumbers()
+  for (const day of days.toReversed()) {
+    day.timeline.entries = day.timeline.entries.map((entry) =>
+      entry.kind === "stay" ? { ...entry, place: numberOf(entry) } : entry
+    )
+  }
   const entries: Entry[] = []
   const dayOf: number[] = []
   days.forEach((day, index) => {
@@ -55,19 +60,5 @@ export function rangeDaysOf(points: Point[], named: readonly NamedPlace[] = []):
     moving: days.reduce((sum, day) => sum + day.timeline.moving, 0),
     entries,
     dayOf
-  }
-}
-
-/** A stay within 100 m of a place's first stay takes its number, as the day view counts them. */
-function numberPlaces(oldestFirst: RangeDay[]) {
-  const places: { latitude: number; longitude: number }[] = []
-  for (const day of oldestFirst) {
-    day.timeline.entries = day.timeline.entries.map((entry) => {
-      if (entry.kind !== "stay") return entry
-      const known = places.findIndex(
-        (at) => haversine(at.latitude, at.longitude, entry.latitude, entry.longitude) <= SAME_PLACE_METERS
-      )
-      return { ...entry, place: known < 0 ? places.push(entry) : known + 1 }
-    })
   }
 }

@@ -6,15 +6,14 @@
 import { type FormEvent, lazy, Suspense, useLayoutEffect, useRef, useState } from "react"
 import { SignedOut } from "../../../api.ts"
 import { UnreadablePlaces } from "../../../places/changePlaces.ts"
+import { newPlaceId, TooManyPlaces } from "../../../places/placeList.ts"
 import {
   DEFAULT_RADIUS,
   isName,
   MAX_NAME,
   type NamedPlace,
-  newPlaceId,
-  RADII,
-  TooManyPlaces
-} from "../../../places/placeList.ts"
+  RADII
+} from "../../../../../../../packages/shared/src/places.ts"
 import { Button } from "../../ui/Button.tsx"
 import { ChipGroup } from "../../ui/ChipGroup.tsx"
 import { Dialog } from "../../ui/Dialog.tsx"

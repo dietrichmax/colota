@@ -66,3 +66,19 @@ export function placeAt<P extends { latitude: number; longitude: number; radius:
   }
   return nearest
 }
+
+const SAME_PLACE_METERS = 100
+
+/**
+ * Numbers the places of stays handed to it oldest first, from 1 in the order of the first stay at each: a stay within
+ * `SAME_PLACE_METERS` of a numbered place's first stay takes its number.
+ */
+export function placeNumbers(): (stay: { latitude: number; longitude: number }) => number {
+  const firsts: { latitude: number; longitude: number }[] = []
+  return (stay) => {
+    const known = firsts.findIndex(
+      (at) => haversine(at.latitude, at.longitude, stay.latitude, stay.longitude) <= SAME_PLACE_METERS
+    )
+    return known < 0 ? firsts.push(stay) : known + 1
+  }
+}

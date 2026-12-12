@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { isPlaceId } from "../places/placeList.ts"
+import { isPlaceId } from "../../../../../packages/shared/src/places.ts"
 
 export const SETTINGS_TABS = ["account", "devices", "users", "backups", "storage", "transfer", "trash"] as const
 

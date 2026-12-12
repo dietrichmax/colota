@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { NamedPlace } from "./placeList.ts"
+import type { NamedPlace } from "../../../../../packages/shared/src/places.ts"
 
 export type SortKey = "name" | "visits" | "radius" | "added"
 

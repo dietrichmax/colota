@@ -3,14 +3,8 @@ import { test } from "node:test"
 import type { StoredPlaces } from "../web/src/api.ts"
 import { blockKeyOf } from "../web/src/history/keys.ts"
 import { changePlaces, UnreadablePlaces } from "../web/src/places/changePlaces.ts"
-import {
-  EMPTY_LIST,
-  type NamedPlace,
-  newPlaceId,
-  openPlaces,
-  sealPlaces,
-  withPlace
-} from "../web/src/places/placeList.ts"
+import { newPlaceId, openPlaces, sealPlaces } from "../web/src/places/placeList.ts"
+import { EMPTY_LIST, type NamedPlace, withPlace } from "../../../packages/shared/src/places.ts"
 
 const key = await blockKeyOf(new Uint8Array(32).fill(7))
 const place = (name: string): NamedPlace => ({

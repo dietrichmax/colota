@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import type { Point } from "../web/src/history/points.ts"
-import type { NamedPlace } from "../web/src/places/placeList.ts"
+import type { NamedPlace } from "../../../packages/shared/src/places.ts"
 import { dateReader } from "../web/src/history/points.ts"
 import { timelineOf } from "../web/src/history/timeline.ts"
 import { stayCollector, visitsOf } from "../web/src/places/visits.ts"
