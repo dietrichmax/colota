@@ -27,16 +27,30 @@ export function smtpMailer({ host, port, security, auth, from }: MailSettings): 
   return { send: (mail) => transport.sendMail({ from, ...mail }), verify: () => transport.verify() }
 }
 
+const utcTime = (at: Date) => at.toLocaleString("en-GB", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" })
+const devicesPage = (url: string | undefined) =>
+  url ? `${url}, Settings › Devices & access` : "Settings › Devices & access"
+
 /** The owner's warning that a phone joined the account, which only someone with the password can make happen. */
 export function newPhoneMail(to: string, phone: string, at: Date, url: string | undefined): Mail {
-  const time = at.toLocaleString("en-GB", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" })
-  const where = url ? `${url}, Settings › Devices & access` : "Settings › Devices & access"
   return {
     to,
     subject: "New phone on your Colota Server",
     text:
-      `"${phone}" was paired with your account on ${time} UTC.\n\n` +
-      `If this wasn't you, remove it in ${where}. Pairing needs your password, so also ask an admin for a password reset.\n`
+      `"${phone}" was paired with your account on ${utcTime(at)} UTC.\n\n` +
+      `If this wasn't you, remove it in ${devicesPage(url)}. Pairing needs your password, so also ask an admin for a password reset.\n`
+  }
+}
+
+/** The owner asked to hear when a phone stops sending, so a dead or stopped phone doesn't leave a gap unnoticed. */
+export function silentPhoneMail(to: string, phone: string, lastContact: Date, url: string | undefined): Mail {
+  return {
+    to,
+    subject: "A phone stopped sending to your Colota Server",
+    text:
+      `"${phone}" last reached your Colota Server on ${utcTime(lastContact)} UTC and has sent nothing since.\n\n` +
+      "If it should be recording, open Colota on it and check that tracking is on and that it is online. " +
+      `To stop these emails, turn them off in ${devicesPage(url)}.\n`
   }
 }
 

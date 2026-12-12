@@ -8,12 +8,17 @@ import { buildApp } from "./app.ts"
 import { connect, migrate } from "./db/database.ts"
 import { deleteEndedAttempts } from "./limits.ts"
 import { deleteEndedLiveLinks } from "./liveLinks.ts"
+import { smtpMailer } from "./mail.ts"
+import { readSettings } from "./settings.ts"
+import { afterAWholeInterval, mailSilentPhones } from "./silentPhones.ts"
 import { loadWeb } from "./web/files.ts"
 
 async function start() {
   const url = process.env.DATABASE_URL
   if (!url) throw new Error("DATABASE_URL is not set")
 
+  const { url: address, mail } = readSettings(process.env)
+  const mailer = mail && smtpMailer(mail)
   const pool = connect(url)
   await migrate(pool)
 
@@ -26,12 +31,24 @@ async function start() {
     deleteEndedLiveLinks(pool).catch((error: Error) => console.error(`Live link cleanup failed: ${error.message}`))
   void endLiveLinks()
   setInterval(endLiveLinks, 60 * 1000).unref()
+  if (mailer) {
+    const tick = afterAWholeInterval(
+      () =>
+        pool.query("select 1").then(
+          () => true,
+          () => false
+        ),
+      () => mailSilentPhones(pool, mailer, address)
+    )
+    const mailSilent = () => tick().catch((error: Error) => console.error(`Silence mail failed: ${error.message}`))
+    setInterval(mailSilent, 15 * 60 * 1000).unref()
+  }
 
   const port = Number(process.env.PORT) || 3000
   const webDir = join(import.meta.dirname, "web")
   const web = loadWeb(webDir)
   if (!web) console.warn(`No web UI in ${webDir}, so the server answers only the API`)
-  const app = buildApp(pool, process.env, web)
+  const app = buildApp(pool, process.env, web, mailer)
 
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.once(signal, () => void app.close().then(() => pool.end()))

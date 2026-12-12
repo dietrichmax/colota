@@ -6,7 +6,7 @@
 import Fastify from "fastify"
 import type { Pool } from "pg"
 import { checkRequests } from "./http/requestChecks.ts"
-import { type Mailer, smtpMailer } from "./mail.ts"
+import type { Mailer } from "./mail.ts"
 import { accountRoutes } from "./routes/accounts.ts"
 import { checkRoutes } from "./routes/checks.ts"
 import { deviceRoutes } from "./routes/devices.ts"
@@ -26,21 +26,20 @@ import { webRoutes } from "./routes/web.ts"
 import { readSettings, type Settings } from "./settings.ts"
 import type { WebFiles } from "./web/files.ts"
 
-/** `mailer` replaces the one the SMTP settings make, for tests. */
+/** Without a `mailer` no mail goes out; `server.ts` makes it from the SMTP settings. */
 export function buildApp(pool: Pool, settings: Settings = {}, web?: WebFiles, mailer?: Mailer) {
-  const { trustProxy, setupToken, userLimit, url, mail } = readSettings(settings)
-  const mails = mailer ?? (mail && smtpMailer(mail))
+  const { trustProxy, setupToken, userLimit, url } = readSettings(settings)
 
   // Fastify's request log would write URLs and client addresses.
   const app = Fastify({ logger: false, trustProxy })
   checkRequests(app, pool)
 
   app.get("/health", { config: { public: true } }, async () => ({ status: "ok" }))
-  accountRoutes(app, pool, setupToken)
+  accountRoutes(app, pool, setupToken, mailer !== undefined)
   inviteRoutes(app, pool)
   userRoutes(app, pool)
   passwordResetRoutes(app, pool)
-  deviceRoutes(app, pool, mails, url)
+  deviceRoutes(app, pool, mailer, url)
   phoneRoutes(app, pool, userLimit)
   importRoutes(app, pool, userLimit)
   historyRoutes(app, pool)
@@ -50,7 +49,7 @@ export function buildApp(pool: Pool, settings: Settings = {}, web?: WebFiles, ma
   unlockRoutes(app, pool)
   liveLinkRoutes(app, pool)
   sessionRoutes(app, pool)
-  checkRoutes(app, pool, mails)
+  checkRoutes(app, pool, mailer)
   if (web) webRoutes(app, web)
 
   return app

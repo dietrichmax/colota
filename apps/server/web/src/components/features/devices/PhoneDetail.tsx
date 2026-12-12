@@ -11,6 +11,7 @@ import { passwordMessage } from "../../../utils/passwordMessage.ts"
 import { withLoginKey } from "../../../utils/signIn.ts"
 import { contactText } from "./accessText.ts"
 import { PhoneFacts } from "./PhoneFacts.tsx"
+import { SilenceMail } from "./SilenceMail.tsx"
 import { Button } from "../../ui/Button.tsx"
 import { Card } from "../../ui/Card.tsx"
 import { PasswordForm } from "../../ui/PasswordForm.tsx"
@@ -18,14 +19,16 @@ import "./PhoneDetail.css"
 
 type Props = {
   email: string
+  sendsMail: boolean
   device: Device
   recoveryKey: Uint8Array | null
   onUnlock: () => void
+  onChanged: () => void
   onRemoved: () => void
 }
 
-/** The picked phone: what the server knows about it, its last point once unlocked, and its removal. */
-export function PhoneDetail({ email, device, recoveryKey, onUnlock, onRemoved }: Props) {
+/** The picked phone: what the server knows about it, its last point once unlocked, the silence mail and its removal. */
+export function PhoneDetail({ email, sendsMail, device, recoveryKey, onUnlock, onChanged, onRemoved }: Props) {
   const [removing, setRemoving] = useState(false)
   const titleId = useId()
   const removeId = useId()
@@ -59,6 +62,7 @@ export function PhoneDetail({ email, device, recoveryKey, onUnlock, onRemoved }:
       {device.recording && device.identity && device.lastDay !== null && (
         <PhoneFacts recoveryKey={recoveryKey} identity={device.identity} lastDay={device.lastDay} onUnlock={onUnlock} />
       )}
+      <SilenceMail device={device} sendsMail={sendsMail} onSaved={onChanged} />
       {removing ? (
         <div className="phone-detail-remove">
           <p className="card-text">

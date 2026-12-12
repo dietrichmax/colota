@@ -6,9 +6,9 @@
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
 import { checkPassword } from "../accounts.ts"
-import { cancelPairing, createPairing, listDevices, pair, removeDevice } from "../devices.ts"
+import { cancelPairing, createPairing, listDevices, pair, removeDevice, setMailWhenSilent } from "../devices.ts"
 import { failure } from "../errors.ts"
-import { countNetworkAttempt } from "../limits.ts"
+import { countNetworkAttempt, countSessionRead } from "../limits.ts"
 import { withLoginLimits } from "../http/loginLimits.ts"
 import { type Mailer, newPhoneMail, sendLater } from "../mail.ts"
 import { idParams, loginKey, name } from "../http/schemas.ts"
@@ -43,6 +43,26 @@ export function deviceRoutes(app: FastifyInstance, pool: Pool, mailer: Mailer | 
   })
 
   app.get("/api/devices", async ({ user }) => listDevices(pool, user))
+
+  app.patch<{ Params: { id: string }; Body: { mailWhenSilent: boolean } }>(
+    "/api/devices/:id",
+    {
+      schema: {
+        params: idParams,
+        body: {
+          type: "object",
+          required: ["mailWhenSilent"],
+          additionalProperties: false,
+          properties: { mailWhenSilent: { type: "boolean" } }
+        }
+      }
+    },
+    async ({ user, body, params }, reply) => {
+      await countSessionRead(pool, user.id)
+      if (!(await setMailWhenSilent(pool, user, params.id, body.mailWhenSilent))) throw failure(404, "Not found")
+      return reply.code(204).send()
+    }
+  )
 
   app.delete<{ Params: { id: string }; Body: { password: string } }>(
     "/api/devices/:id",

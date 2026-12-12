@@ -64,12 +64,22 @@ test("a phone trades a pairing code for a device token that identifies it", asyn
     "identity",
     "lastDay",
     "lastUsedAt",
+    "mailWhenSilent",
     "name",
     "recording"
   ])
   assert.deepEqual(
     { ...listed, createdAt: undefined },
-    { id, name: "Pixel 7", createdAt: undefined, lastUsedAt: null, identity: null, lastDay: null, recording: false }
+    {
+      id,
+      name: "Pixel 7",
+      createdAt: undefined,
+      lastUsedAt: null,
+      identity: null,
+      lastDay: null,
+      recording: false,
+      mailWhenSilent: false
+    }
   )
   // No account has keys yet, so the phone sets one up instead of restoring.
   assert.deepEqual((await device(`Bearer ${token}`)).json(), { id, name: "Pixel 7", email: anna.email, account: null })

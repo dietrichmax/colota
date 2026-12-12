@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto"
 import { test } from "node:test"
 import type { Pool } from "pg"
 import { inHousehold } from "../src/db/database.ts"
+import { mailSilentPhones } from "../src/silentPhones.ts"
 import { loginKey } from "./loginKey.ts"
 import { anna, hashOf, makeBlock, makeLiveBlock, nextPhone, start, TODAY } from "./phone.ts"
 
@@ -127,6 +128,19 @@ test("the server stores no password, token or code in any column and shows no ro
   const liveBlocks = { blocks: [base64(makeLiveBlock(live.json().id))] }
   const fed = await post(server, `/v1/live-links/${live.json().id}/blocks`, liveBlocks, nextToken)
   assert.equal(fed.json().blocks[0].result, "stored")
+  // A phone silent for a day that asked for the mail, so the silence columns hold data too.
+  const { rows: phones } = await server.superuser.query("select id from devices where name = 'New phone'")
+  const silent = await server.app.inject({
+    method: "PATCH",
+    url: `/api/devices/${phones[0].id}`,
+    cookies: { "__Host-session": server.session },
+    payload: { mailWhenSilent: true }
+  })
+  assert.equal(silent.statusCode, 204)
+  await server.superuser.query("update devices set last_used_at = now() - interval '25 hours' where id = $1", [
+    phones[0].id
+  ])
+  await mailSilentPhones(server.pool, { send: async () => {}, verify: async () => {} }, undefined)
 
   const { stored, unset } = await everythingStored(server.superuser)
   assert.deepEqual(unset, [], "every column holds a value, so the search covers all of them")

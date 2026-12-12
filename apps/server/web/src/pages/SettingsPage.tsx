@@ -130,6 +130,7 @@ export function SettingsPage({
         {shown === "devices" && (
           <DevicesTab
             email={me.email}
+            sendsMail={me.sendsMail}
             recoveryKey={recoveryKey}
             onAddPhone={onAddPhone}
             onLockHere={onLockHere}

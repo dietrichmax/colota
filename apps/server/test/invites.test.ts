@@ -42,7 +42,8 @@ test("an invited person joins the admin's household as a user and is logged in",
     name: "Ben",
     email: ben.email,
     role: "user",
-    version: VERSION
+    version: VERSION,
+    sendsMail: false
   })
   const { rows } = await superuser.query("select count(distinct household_id)::int as households from users")
   assert.deepEqual(rows, [{ households: 1 }])
