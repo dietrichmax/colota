@@ -216,7 +216,7 @@ A newly paired phone takes over:
 
 ### Device Status
 
-`PUT /v1/device/status {"status": "…"}` stores what the phone says about itself, sealed as `FORMATS.md` describes (Device Status), and replaces the status that arrived before. Any device of the user may send its own, one request at a time, so an older status never lands last. The phone sends it during a sync pass when a field but `sealed` changed or 6 hours passed, and right away when tracking stops, since it then syncs no more. Every request counts as contact, and the server can email the owner of a phone without contact for 24 hours, so a phone that doesn't track sends nothing on a timer.
+`PUT /v1/device/status {"status": "…"}` stores what the phone says about itself, sealed as `FORMATS.md` describes (Device Status), and replaces the status that arrived before. Any device of the user may send its own, one request at a time, so an older status never lands last. The phone sends it when tracking starts, during a sync pass when a field but `sealed` changed or 6 hours passed, and once after tracking stops, since it then syncs no more. Every request counts as contact, and the server can email the owner of a phone without contact for 24 hours, so a phone that doesn't track sends nothing on a timer.
 
 | Status | Meaning                   |
 | ------ | ------------------------- |

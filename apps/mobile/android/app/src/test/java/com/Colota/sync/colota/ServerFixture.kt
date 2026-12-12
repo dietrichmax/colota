@@ -26,3 +26,14 @@ internal fun openLive(block: ByteArray, key: ByteArray): Pair<ByteArray, ByteArr
     }
     return json to plaintext
 }
+
+/** The server's ID of a test phone's device. */
+internal const val DEVICE_ID = "6f1c2a9e-4b3d-4e8a-9f21-7c5d0b8e3a14"
+
+/** What the browser does with a phone's status: the padded JSON, if [blockKey] opens it for server device [id]. */
+internal fun openStatus(status: ByteArray, id: String, blockKey: ByteArray): ByteArray =
+    Cipher.getInstance("AES/GCM/NoPadding").run {
+        init(Cipher.DECRYPT_MODE, SecretKeySpec(blockKey, "AES"), GCMParameterSpec(128, status.copyOf(12)))
+        updateAAD(Signed.frame(listOf("colota/device-status/v1".toByteArray(), id.toByteArray())))
+        doFinal(status, 12, status.size - 12)
+    }

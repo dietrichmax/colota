@@ -9,16 +9,19 @@ import com.Colota.sync.SyncSchedule
 import com.Colota.util.AppLogger
 import com.Colota.util.SecureStorageHelper
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_DEVICE_TOKEN
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Runs [ColotaSync] on a paired phone, beside any endpoint, keeps how each pass ended and holds the next periodic pass
- * after a failed one, then applies the account's trash. [onPass] runs after each pass.
+ * after a failed one, then applies the account's trash and sends the phone's [status]. [onPass] runs after each pass.
  */
 class ColotaUploads(
     private val sync: ColotaSync,
     private val storage: SecureStorageHelper,
     private val api: (baseUrl: String, token: String?) -> ColotaApi,
+    private val status: StatusSender,
     private val onPass: () -> Unit = {},
     private val clock: () -> Long = System::currentTimeMillis
 ) {
@@ -33,12 +36,25 @@ class ColotaUploads(
 
     fun paired(): Boolean = runCatching { storage.getString(KEY_COLOTA_DEVICE_TOKEN) != null }.getOrDefault(false)
 
+    /** Tells the server that tracking started, since the first pass waits a sync interval. Never throws. */
+    suspend fun started() {
+        try {
+            val client = storage.pairedClient(api) ?: return
+            status.send(client, withContext(Dispatchers.IO) { status.newestId() })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLogger.e(TAG, "Sending the status failed", e)
+        }
+    }
+
     /** One pass. [userAsked] ignores the hold and lets the days the server refused send again. Never throws. */
     suspend fun run(userAsked: Boolean) {
         if (!userAsked && clock() < holdUntilMs) return
         var historyMismatch = false
         val answer = try {
             val client = storage.pairedClient(api) ?: return
+            val upTo = withContext(Dispatchers.IO) { status.newestId() }
             if (userAsked) sync.release()
             val synced = try {
                 sync.sync(client)
@@ -47,7 +63,10 @@ class ColotaUploads(
                 historyMismatch = true
                 Answer.Retry(0)
             }
-            synced.also { applyTrash(client) }
+            synced.also {
+                applyTrash(client)
+                if (it !is Answer.RateLimited) status.send(client, upTo)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

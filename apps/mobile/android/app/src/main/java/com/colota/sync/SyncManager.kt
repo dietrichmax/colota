@@ -176,6 +176,7 @@ class SyncManager(
         // Its own loop on the same interval, so neither an endpoint backoff nor a long upload holds the other.
         colotaJob = colota?.takeIf { it.paired() }?.let { uploads ->
             scope.launch {
+                if (isSyncAllowed()) uploads.started()
                 while (isActive) {
                     delay(maxOf(syncIntervalSeconds.toLong(), COLOTA_MIN_INTERVAL_SECONDS) * 1000L)
                     if (isSyncAllowed()) uploads.run(userAsked = false)

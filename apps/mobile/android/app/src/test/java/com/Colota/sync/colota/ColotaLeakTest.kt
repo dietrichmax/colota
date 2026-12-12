@@ -66,6 +66,7 @@ class ColotaLeakTest {
         val browserReading: BrowserReading
         val phoneUnlock: PhoneUnlock
         val live: LiveSharing
+        val status: StatusSender
         var nowMs = 0L
 
         init {
@@ -80,6 +81,12 @@ class ColotaLeakTest {
             browserReading = BrowserReading(storage, keys, sync, api)
             phoneUnlock = PhoneUnlock(storage, keys, sync, api)
             live = LiveSharing(LiveLinks(storage), db, storage, api) { nowMs }
+            status = StatusSender(db, keys, { StatusSender.PhoneFacts("Pixel 7", "16", "1.23.0", true, false) })
+        }
+
+        suspend fun sendStatus() {
+            val upTo = PointRows.newestId(db.readableDatabase)
+            assertEquals(Answer.Ok(Unit), status.send(storage.pairedClient(api)!!, upTo))
         }
 
         suspend fun record(offset: Long, note: String? = null) {
@@ -115,6 +122,7 @@ class ColotaLeakTest {
         // Noon UTC lies on the same date in the phone zone of any test run.
         old.record(-43_200)
         old.record(3_600, note)
+        old.sendStatus()
         // The next day the day's points go up again as one day block.
         old.send(at(86_400 + 3_600))
         val trashed = LocalDate.ofEpochDay(day - 1L)
@@ -154,7 +162,8 @@ class ColotaLeakTest {
                 "POST /v1/account/wrapped-key", "DELETE /v1/device", "GET /v1/trash", "POST /v1/deletions",
                 "DELETE /v1/trash/$TRASH_ID", "GET /v1/unlock-requests/$UNLOCK_ID",
                 "POST /v1/unlock-requests/$UNLOCK_ID", "POST /v1/live-links",
-                "POST /v1/live-links/${WireServer.LINK}/blocks", "DELETE /v1/live-links/${WireServer.LINK}"
+                "POST /v1/live-links/${WireServer.LINK}/blocks", "DELETE /v1/live-links/${WireServer.LINK}",
+                "PUT /v1/device/status"
             ),
             requests.map { "${it.method} ${it.target.substringBefore('?')}" }.toSet()
         )
@@ -195,7 +204,9 @@ class ColotaLeakTest {
             "the longitude" to "11.5754".toByteArray(),
             "the latitude in 1e-7 degrees" to "4813712".toByteArray(),
             "the longitude in 1e-7 degrees" to "1157543".toByteArray()
-        ) + (plaintexts + livePlaintexts).flatMap {
+        ) + sent(otherRequests, "status").map {
+            "the status's plaintext" to openStatus(it, "device-1", blockKey)
+        } + (plaintexts + livePlaintexts).flatMap {
             listOf("a block's plaintext" to it, "a block's points" to BlockPoints.unpack(it))
         }
         val found = requests.flatMap { request ->

@@ -10,6 +10,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.nio.ByteBuffer
 import java.util.Base64
+import javax.crypto.AEADBadTagException
 import kotlin.random.Random
 
 /** The server's test vectors: what this code writes must be what the server and the browser read. */
@@ -152,6 +153,24 @@ class ColotaObjectsTest {
         val key = Base64.getUrlDecoder().decode(unlock.getString("code").substringAfter("key="))
         assertArrayEquals(bytes(unlock, "key"), key)
         assertArrayEquals(sealed, ColotaObjects.sealUnlock(unlock.getString("id"), key, seed, sealed.copyOf(12)))
+    }
+
+    @Test
+    fun `a status is the fixtures' bytes, so the browser opens what the phone seals for its own device only`() {
+        val status = fixture.getJSONObject("status")
+        val fields = status.getJSONObject("fields")
+        val plaintext = DeviceStatus(
+            fields.getString("model"), fields.getString("android"), fields.getString("app"),
+            fields.getBoolean("tracking"), fields.getBoolean("locationAlways"), fields.getBoolean("batteryOptimized"),
+            fields.getInt("unsent"), fields.getLong("unsentSince")
+        ).plaintext(fields.getLong("sealed"))
+        assertArrayEquals(bytes(status, "plaintext"), plaintext)
+
+        val sealed = bytes(status, "bytes")
+        val id = status.getString("id")
+        assertArrayEquals(sealed, ColotaObjects.sealStatus(id, plaintext, blockKey, sealed.copyOf(12)))
+        assertArrayEquals(plaintext, openStatus(sealed, id, blockKey))
+        assertThrows(AEADBadTagException::class.java) { openStatus(sealed, "another-device", blockKey) }
     }
 
     @Test

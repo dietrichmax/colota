@@ -83,7 +83,7 @@ class ColotaRestoreTest {
         db = DatabaseHelper.getInstance(ApplicationProvider.getApplicationContext())
         sync = ColotaSync(db, keys)
         restore = ColotaRestore(storage, keys, sync, { _, _ -> api }, now = { 1_800_000_000L })
-        coEvery { api.device() } returns Answer.Ok(DeviceInfo(EMAIL, account))
+        coEvery { api.device() } returns Answer.Ok(DeviceInfo(DEVICE_ID, EMAIL, account))
         coEvery { api.wrappedKey(any()) } returns Answer.Ok(wrapped)
         coEvery { api.eachDay(any(), any(), any()) } coAnswers { callOriginal() }
         switchAnswers(Answer.Ok(Unit))
@@ -442,7 +442,7 @@ class ColotaRestoreTest {
 
     @Test
     fun `an account without keys answers 404, so the screen offers to create one instead`() = runBlocking {
-        coEvery { api.device() } returns Answer.Ok(DeviceInfo(EMAIL, null))
+        coEvery { api.device() } returns Answer.Ok(DeviceInfo(DEVICE_ID, EMAIL, null))
 
         assertEquals(Answer.Refused(404), restore.restore(seed.copyOf(), PASSWORD))
         assertEquals(emptyList<Pair<ByteArray, String>>(), switches)

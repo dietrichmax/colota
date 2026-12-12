@@ -109,12 +109,14 @@ class ColotaApiTest {
         reply = Reply(200, """{"wrappedKey":"${b64(byteArrayOf(9))}"}""")
         assertArrayEquals(byteArrayOf(9), (api.wrappedKey(byteArrayOf(8)) as Answer.Ok).value)
         reply = Reply(204)
+        assertEquals(Answer.Ok(Unit), api.storeStatus(byteArrayOf(10)))
+        reply = Reply(204)
         assertEquals(Answer.Ok(Unit), api.unpair())
 
         assertEquals(
             listOf(
                 "POST /v1/account", "POST /v1/deletions", "POST /v1/account/switch", "PUT /v1/account/wrapped-key",
-                "POST /v1/account/wrapped-key", "DELETE /v1/device"
+                "POST /v1/account/wrapped-key", "PUT /v1/device/status", "DELETE /v1/device"
             ),
             requests.map { "${it.method} ${it.path}" }
         )
@@ -127,6 +129,7 @@ class ColotaApiTest {
                 mapOf("password" to b64(byteArrayOf(4)), "device" to b64(byteArrayOf(5))),
                 mapOf("password" to b64(byteArrayOf(6)), "wrappedKey" to b64(byteArrayOf(7))),
                 mapOf("password" to b64(byteArrayOf(8))),
+                mapOf("status" to b64(byteArrayOf(10))),
                 null
             ),
             bodies
@@ -186,10 +189,11 @@ class ColotaApiTest {
     }
 
     @Test
-    fun `the device's answer names the account and the email, which a takeover needs to unwrap the seed`() =
+    fun `the device's answer names its ID, the account and the email, which a status and a takeover need`() =
         runBlocking {
             reply = Reply(200, """{"id":"dev","name":"Pixel","email":"anna@example.com","account":"YWNj"}""")
             val device = (api.device() as Answer.Ok).value
+            assertEquals("The status is bound to this ID", "dev", device.id)
             assertEquals("YWNj", device.account)
             assertEquals("anna@example.com", device.email)
             reply = Reply(200, """{"id":"dev","name":"Pixel","email":"anna@example.com","account":null}""")
