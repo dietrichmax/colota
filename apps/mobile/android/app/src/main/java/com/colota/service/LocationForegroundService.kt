@@ -226,11 +226,11 @@ class LocationForegroundService : Service() {
 
         /** Shows a change made outside the service, such as a new live link, in its notification. */
         fun refreshNotification(context: Context) {
-            // The flag goes false before a stop, so a refresh racing it doesn't start an instance that only stops.
-            if (!isRunning || DatabaseHelper.getInstance(context).getSetting(SettingsKeys.TRACKING_ENABLED) != "true") {
-                return
-            }
             try {
+                // The flag goes false before a stop, so a refresh racing it doesn't start an instance that only stops.
+                if (!isRunning || DatabaseHelper.getInstance(context).getSetting(SettingsKeys.TRACKING_ENABLED) != "true") {
+                    return
+                }
                 context.startService(
                     Intent(context, LocationForegroundService::class.java).setAction(ACTION_REFRESH_NOTIFICATION)
                 )

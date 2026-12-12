@@ -536,7 +536,7 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
      */
     private fun deleteWithoutVacuum(delete: () -> Int): Int {
         val deleted = delete()
-        if (deleted > 0) refreshNotificationIfTracking()
+        if (deleted > 0) LocationForegroundService.refreshNotification(reactApplicationContext)
         return deleted
     }
 
@@ -582,15 +582,6 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
         }
     }
 
-    private fun refreshNotificationIfTracking() {
-        if (!LocationForegroundService.isRunning) return
-        try {
-            startServiceWithAction(LocationForegroundService.ACTION_REFRESH_NOTIFICATION)
-        } catch (e: Exception) {
-            AppLogger.w(TAG, "Notification refresh skipped: service not running")
-        }
-    }
-
     /** Asks the service to re-evaluate pause zones so the geofence change takes effect immediately. */
     private fun afterGeofenceMutation(changed: Boolean) {
         if (!changed) return
@@ -611,7 +602,7 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
      */
     private fun deleteThenVacuum(refresh: Boolean = false, delete: () -> Int): Int {
         val deleted = delete()
-        if (refresh) refreshNotificationIfTracking()
+        if (refresh) LocationForegroundService.refreshNotification(reactApplicationContext)
         // The rewrite runs detached so the delete returns at once, which leaves the file its old
         // size for as long as it takes. The event is how a caller learns the size it read is stale.
         moduleScope.launch(Dispatchers.IO) {
