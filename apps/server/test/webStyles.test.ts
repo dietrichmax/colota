@@ -1,9 +1,10 @@
 import assert from "node:assert/strict"
 import { readdirSync, readFileSync } from "node:fs"
-import { join } from "node:path"
+import { join, relative } from "node:path"
 import { test } from "node:test"
 
 const webSrc = join(import.meta.dirname, "../web/src")
+const sharedCss = join(import.meta.dirname, "../../../packages/shared/src/css")
 
 // The docs' rule from apps/docs/scripts/check-site.mjs, plus the font shorthand and each corner's radius: colours,
 // spacing, radii and type sizes come from tokens.css.
@@ -23,15 +24,18 @@ function literals(css: string): string[] {
   return problems
 }
 
-test("the web UI's CSS takes its colours, spacing, radii and type sizes from the shared tokens", () => {
-  const files = readdirSync(webSrc, { recursive: true, encoding: "utf8" }).filter(
-    (file) => file.endsWith(".css") && file !== "tokens.css"
+test("the web UI's CSS and the controls it shares with the docs take their colours, spacing, radii and type sizes from the shared tokens", () => {
+  const files = [webSrc, sharedCss].flatMap((dir) =>
+    readdirSync(dir, { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".css") && file !== "tokens.css")
+      .map((file) => join(dir, file))
   )
   const problems = files.flatMap((file) =>
-    literals(readFileSync(join(webSrc, file), "utf8")).map((problem) => `${file}: ${problem}`)
+    literals(readFileSync(file, "utf8")).map((problem) => `${relative(webSrc, file)}: ${problem}`)
   )
 
   assert.ok(files.length > 40, "the CSS files were found")
+  assert.ok(files.includes(join(sharedCss, "controls.css")), "the shared controls were found")
   assert.deepEqual(problems, [], "use a token from tokens.css or a calc() of tokens")
 })
 

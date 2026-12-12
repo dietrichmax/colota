@@ -1,0 +1,111 @@
+/*
+ * Copyright (C) 2026 Max Dietrich
+ * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
+ */
+
+/* The look of buttons, round glyph buttons and fields in Colota Server's web UI and the docs. Each site sets the sizes. */
+
+/* currentColor resolves where the variable is used, so the layer takes each element's content colour. */
+:root {
+  --hover-layer: linear-gradient(color-mix(in srgb, currentColor 8%, transparent) 0 0);
+  --press-layer: linear-gradient(color-mix(in srgb, currentColor 10%, transparent) 0 0);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button.primary,
+.button.danger {
+  color: var(--color-text-on-primary);
+}
+
+.button.primary {
+  background-color: var(--color-primary);
+}
+
+.button.danger {
+  background-color: var(--color-error);
+}
+
+/* A second action beside a primary one, as the app's secondary Button. */
+.button.secondary {
+  background-color: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+}
+
+.button.plain {
+  background-color: var(--color-card);
+  color: var(--color-text);
+}
+
+/* Disabled recedes as in the app: the well's fill and the disabled text, whatever the variant. */
+.button:disabled {
+  background-color: var(--color-well);
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .button:not(:disabled):hover {
+    background-image: var(--hover-layer);
+  }
+}
+
+.button:not(:disabled):active {
+  background-image: var(--press-layer);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Forced colours drop the fills, so every button keeps an outline. */
+@media (forced-colors: active) {
+  .button {
+    border: 1px solid ButtonText;
+  }
+
+  .button:disabled {
+    border-color: GrayText;
+  }
+}
+
+.button.icon-button {
+  flex: none;
+  padding: 0;
+  border-radius: var(--radius-pill);
+}
+
+/* 16px text, or a phone zooms in on focus. */
+.field-input {
+  box-sizing: border-box;
+  padding: 0 var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-card);
+  font: inherit;
+  font-size: var(--fs-label);
+  color: var(--color-text);
+}
+
+/* The ring covers the border, so a focused field reads as Material's 2px outline. */
+.field-input:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -1px;
+}
+
+/* Browsers paint their own autofill fill with !important; an inset shadow covers it. */
+.field-input:autofill {
+  box-shadow: inset 0 0 0 var(--size-touch) var(--color-card);
+  -webkit-text-fill-color: var(--color-text);
+}
