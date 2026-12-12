@@ -29,6 +29,7 @@
   background: none;
   color: var(--color-text-secondary);
   font: 500 var(--fs-small) var(--font);
+  text-decoration: none;
   cursor: pointer;
 }
 
