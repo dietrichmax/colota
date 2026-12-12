@@ -50,7 +50,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * Tests for LocationServiceModule:
  * - Companion object event methods (foreground gating, null context, event emission)
  * - Lifecycle methods (isAppInForeground toggle)
- * - Conditional service action dispatch (triggerProfileRecheck, refreshNotificationIfTracking)
+ * - Conditional service action dispatch (triggerProfileRecheck)
  * - CRUD side effects (cache invalidation + recheck triggers)
  */
 class LocationServiceModuleTest {
@@ -523,30 +523,6 @@ class LocationServiceModuleTest {
         invokePrivate(module, "triggerProfileRecheck")
 
         verify(exactly = 0) { module["startServiceWithAction"](any<String>()) }
-    }
-
-    // ========================================================================
-    // refreshNotificationIfTracking — only dispatches when the service is alive
-    // ========================================================================
-
-    @Test
-    fun `refreshNotificationIfTracking skips when the service is not running`() {
-        val (module, _) = createModuleWithDeps()
-        every { LocationForegroundService.isRunning } returns false
-
-        invokePrivate(module, "refreshNotificationIfTracking")
-
-        verify(exactly = 0) { module["startServiceWithAction"](any<String>()) }
-    }
-
-    @Test
-    fun `refreshNotificationIfTracking dispatches when the service is running`() {
-        val (module, _) = createModuleWithDeps()
-        every { LocationForegroundService.isRunning } returns true
-
-        invokePrivate(module, "refreshNotificationIfTracking")
-
-        verify { module["startServiceWithAction"](LocationForegroundService.ACTION_REFRESH_NOTIFICATION) }
     }
 
     // ========================================================================
@@ -1076,6 +1052,50 @@ class LocationServiceModuleTest {
 
         verify(exactly = 1) { db.deleteLocations(listOf(7L)) }
         assertNoVacuum(db)
+    }
+
+    // ========================================================================
+    // Which deletes refresh the notification, which counts the queued points
+    // ========================================================================
+
+    @Test
+    fun `deleting points refreshes the notification, since its queued count changed`() {
+        val db = stubDatabase()
+        every { db.deleteLocations(any()) } returns 1
+        every { LocationForegroundService.refreshNotification(any()) } just Runs
+
+        awaitPromise { promise ->
+            LocationServiceModule(mockContext).deleteLocationsByIds(JavaOnlyArray().apply { pushDouble(7.0) }, promise)
+        }
+
+        verify(exactly = 1) { LocationForegroundService.refreshNotification(any()) }
+    }
+
+    @Test
+    fun `a delete that removed nothing leaves the notification alone`() {
+        val db = stubDatabase()
+        every { db.deleteLocations(any()) } returns 0
+        every { LocationForegroundService.refreshNotification(any()) } just Runs
+
+        awaitPromise { promise ->
+            LocationServiceModule(mockContext).deleteLocationsByIds(JavaOnlyArray().apply { pushDouble(7.0) }, promise)
+        }
+
+        verify(exactly = 1) { db.deleteLocations(listOf(7L)) }
+        verify(exactly = 0) { LocationForegroundService.refreshNotification(any()) }
+    }
+
+    @Test
+    fun `clearing the queue refreshes the notification and clearing sent points does not, since only queued ones count`() {
+        stubDatabase()
+        every { LocationForegroundService.refreshNotification(any()) } just Runs
+        val module = LocationServiceModule(mockContext)
+
+        awaitPromise { promise -> module.clearSentHistory(promise) }
+        verify(exactly = 0) { LocationForegroundService.refreshNotification(any()) }
+
+        awaitPromise { promise -> module.clearQueue(promise) }
+        verify(exactly = 1) { LocationForegroundService.refreshNotification(any()) }
     }
 
     // ========================================================================

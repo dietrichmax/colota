@@ -12,6 +12,7 @@ import com.Colota.colotaserver.TrashEntry
 import com.Colota.colotaserver.UploadResult
 import com.Colota.colotaserver.blocks.DaySealer
 import com.Colota.colotaserver.blocks.NewPointDays
+import com.Colota.colotaserver.blocks.PointRows
 import com.Colota.colotaserver.format.BlockPoint
 import com.Colota.colotaserver.keys.ColotaKeys
 import com.Colota.colotaserver.takeover.HistoryCheck
@@ -26,7 +27,6 @@ import com.Colota.data.ColotaTables.PURGE
 import com.Colota.data.ColotaTables.PURGE_DAYS
 import com.Colota.data.ColotaTables.STATE
 import com.Colota.data.DatabaseHelper
-import com.Colota.data.DatabaseHelper.Companion.TABLE_LOCATIONS
 import com.Colota.data.inTransaction
 import com.Colota.util.AppLogger
 import kotlinx.coroutines.Dispatchers
@@ -111,7 +111,7 @@ class ColotaSync(
             // Until its switch goes through, a takeover may still change the phone ID its blocks carry.
             val account = ColotaState.account(db)?.takeIf { !it.switchPending } ?: return 0
             val blockKey = blockKey(account) ?: return 0
-            NewPointDays.mark(db, newestPoint())
+            NewPointDays.mark(db, PointRows.newestId(db))
             return sealer.seal(db, account, blockKey, nowSeconds)
         }
     }
@@ -126,12 +126,8 @@ class ColotaSync(
 
     fun floor(): Floor {
         val database = DatabaseHelper.replacements
-        return Floor(newestPoint(), database)
+        return Floor(PointRows.newestId(dbHelper.readableDatabase), database)
     }
-
-    private fun newestPoint(): Long =
-        dbHelper.readableDatabase.rawQuery("SELECT COALESCE(MAX(id), 0) FROM $TABLE_LOCATIONS", null)
-            .use { it.moveToFirst(); it.getLong(0) }
 
     /** Whether this phone has a sync state, so creating another account would replace the seed of this one. */
     fun started(): Boolean = ColotaState.started(dbHelper.readableDatabase)
