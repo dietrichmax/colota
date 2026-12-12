@@ -1,16 +1,7 @@
 .button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-sm);
   height: 40px;
   padding: 0 var(--space-lg);
-  border: 0;
-  border-radius: var(--radius-sm);
-  font: inherit;
   font-size: var(--fs-body);
-  font-weight: 600;
-  cursor: pointer;
 }
 
 /* A finger gets Material's 48px target. */
@@ -20,66 +11,9 @@
   }
 }
 
-.button.primary,
-.button.danger {
-  color: var(--color-text-on-primary);
-}
-
-.button.primary {
-  background-color: var(--color-primary);
-}
-
-.button.danger {
-  background-color: var(--color-error);
-}
-
-/* A second action beside a primary one, as the app's secondary Button. */
-.button.secondary {
-  background-color: var(--color-primary-container);
-  color: var(--color-on-primary-container);
-}
-
-.button.plain {
-  background-color: var(--color-card);
-  color: var(--color-text);
-}
-
 /* On a card, a row list or a floating card the card fill would vanish, so the button takes the well's. */
 .card .button.plain,
 .rows .button.plain,
 .floating .button.plain {
   background-color: var(--color-well);
-}
-
-/* Disabled recedes as in the app: the well's fill and the disabled text, whatever the variant. */
-.button:disabled {
-  background-color: var(--color-well);
-  color: var(--color-text-disabled);
-  cursor: default;
-}
-
-@media (hover: hover) {
-  .button:not(:disabled):hover {
-    background-image: var(--hover-layer);
-  }
-}
-
-.button:not(:disabled):active {
-  background-image: var(--press-layer);
-}
-
-.button:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
-/* Forced colours drop the fills, so every button keeps an outline. */
-@media (forced-colors: active) {
-  .button {
-    border: 1px solid ButtonText;
-  }
-
-  .button:disabled {
-    border-color: GrayText;
-  }
 }

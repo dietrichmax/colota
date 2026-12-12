@@ -27,7 +27,7 @@
     if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme
   } catch (e) {}
 </script>
-{{- $css := slice (resources.Get "css/tokens.css") (resources.Get "css/site.css") | resources.Concat "css/site.css" | minify | fingerprint }}
+{{- $css := slice (resources.Get "css/tokens.css") (resources.Get "shared/css/controls.css") (resources.Get "css/site.css") | resources.Concat "css/site.css" | minify | fingerprint }}
 <link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}" />
 {{- range slice "regular" "semibold" }}
   <link rel="preload" href="/fonts/inter-{{ . }}.woff" as="font" type="font/woff" crossorigin />

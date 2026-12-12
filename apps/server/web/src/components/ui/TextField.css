@@ -22,35 +22,14 @@
   min-width: 0;
 }
 
-/* 16px text, or a phone zooms in on focus. */
 .field-input {
-  box-sizing: border-box;
   height: 40px;
-  padding: 0 var(--space-md);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-card);
-  font: inherit;
-  font-size: var(--fs-label);
-  color: var(--color-text);
 }
 
 @media (pointer: coarse) {
   .field-input {
     height: 48px;
   }
-}
-
-/* The ring covers the border, so a focused field reads as Material's 2px outline. */
-.field-input:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -1px;
-}
-
-/* Browsers paint their own autofill fill with !important; an inset shadow covers it. */
-.field-input:autofill {
-  box-shadow: inset 0 0 0 var(--size-touch) var(--color-card);
-  -webkit-text-fill-color: var(--color-text);
 }
 
 .field-hint {

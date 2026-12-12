@@ -6,8 +6,8 @@
         <h1 class="hero-title">{{ .Params.headline }}</h1>
         <p class="hero-sub">{{ .Params.sub }}</p>
         <div class="hero-actions">
-          <a class="btn btn-pill" href="/install/">{{ partial "icon.html" (dict "name" "download") }}Install</a>
-          <a class="btn btn-plain" href="/docs/">Read the docs</a>
+          <a class="button primary pill" href="/install/">{{ partial "icon.html" (dict "name" "download") }}Install</a>
+          <a class="button plain" href="/docs/">Read the docs</a>
         </div>
         <ul class="hero-facts">
           {{- range .Params.facts }}<li>{{ . }}</li>{{ end }}

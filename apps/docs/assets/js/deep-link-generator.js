@@ -47,11 +47,11 @@ function control(kind, key, attrs = {}) {
   if (kind === "select") {
     return h(
       "select",
-      { class: "gen-input", id, "data-key": key },
+      { class: "field-input", id, "data-key": key },
       attrs.options.map(([value, label]) => h("option", { value }, label))
     )
   }
-  return h("input", { class: "gen-input", id, "data-key": key, ...attrs })
+  return h("input", { class: "field-input", id, "data-key": key, ...attrs })
 }
 
 function field(label, el, show) {
@@ -68,7 +68,7 @@ function removeButton(label) {
     "button",
     {
       type: "button",
-      class: "gen-remove",
+      class: "button icon-button gen-remove",
       "aria-label": label,
       onclick: (e) => (e.currentTarget.closest("[data-item]").remove(), update())
     },
@@ -84,13 +84,13 @@ function keyValueList(list, keyPlaceholder, valuePlaceholder, addLabel) {
         "div",
         { class: "gen-kv", "data-item": "" },
         h("input", {
-          class: "gen-input",
+          class: "field-input",
           "data-field": "key",
           placeholder: keyPlaceholder,
           "aria-label": keyPlaceholder
         }),
         h("input", {
-          class: "gen-input",
+          class: "field-input",
           "data-field": "value",
           placeholder: valuePlaceholder,
           "aria-label": valuePlaceholder
@@ -100,11 +100,11 @@ function keyValueList(list, keyPlaceholder, valuePlaceholder, addLabel) {
     )
     update()
   }
-  return [items, h("button", { type: "button", class: "gen-add", onclick: add }, addLabel)]
+  return [items, h("button", { type: "button", class: "button secondary gen-add", onclick: add }, addLabel)]
 }
 
 function itemField(label, name, attrs, show) {
-  const el = h("input", { class: "gen-input", id: `gen-${++uid}`, "data-field": name, ...attrs })
+  const el = h("input", { class: "field-input", id: `gen-${++uid}`, "data-field": name, ...attrs })
   return field(label, el, show)
 }
 
@@ -136,7 +136,7 @@ function geofenceCard() {
       { class: "gen-flags" },
       itemCheck("Pause when motionless", "pauseOnMotionless", g.pauseOnMotionless),
       h("input", {
-        class: "gen-input",
+        class: "field-input",
         type: "number",
         min: "1",
         "data-field": "motionlessTimeoutMinutes",
@@ -150,7 +150,7 @@ function geofenceCard() {
       { class: "gen-flags" },
       itemCheck("Stationary heartbeat", "heartbeatEnabled", g.heartbeatEnabled),
       h("input", {
-        class: "gen-input",
+        class: "field-input",
         type: "number",
         min: "1",
         "data-field": "heartbeatIntervalMinutes",
@@ -167,7 +167,7 @@ function profileCard() {
   const p = newProfile()
   const condition = h(
     "select",
-    { class: "gen-input", id: `gen-${++uid}`, "data-field": "conditionType" },
+    { class: "field-input", id: `gen-${++uid}`, "data-field": "conditionType" },
     Object.entries(PROFILE_CONDITION_LABELS).map(([value, label]) => h("option", { value }, label))
   )
   condition.value = p.conditionType
@@ -221,7 +221,11 @@ function cardList(list, make, addLabel) {
   const items = h("div", { class: "gen-list", "data-list": list })
   return [
     items,
-    h("button", { type: "button", class: "gen-add", onclick: () => (items.append(make()), update()) }, addLabel)
+    h(
+      "button",
+      { type: "button", class: "button secondary gen-add", onclick: () => (items.append(make()), update()) },
+      addLabel
+    )
   ]
 }
 
@@ -363,7 +367,7 @@ function update() {
     return
   }
   const link = buildSetupLinkFromConfig(config)
-  const copy = h("button", { type: "button", class: "gen-primary" }, "Copy link")
+  const copy = h("button", { type: "button", class: "button primary" }, "Copy link")
   copy.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(link)
@@ -372,7 +376,7 @@ function update() {
       flash(copy, "Select the link and copy it", "Copy link")
     }
   })
-  const download = h("button", { type: "button", class: "gen-secondary" }, "Download JSON")
+  const download = h("button", { type: "button", class: "button secondary" }, "Download JSON")
   download.addEventListener("click", () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify(config, null, 2)], { type: "application/json" }))
     h("a", { href: url, download: "colota-config.json" }).click()

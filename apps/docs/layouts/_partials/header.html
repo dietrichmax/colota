@@ -8,9 +8,9 @@
     {{- end }}
   </nav>
   <div class="hdr-tools">
-    <button class="icon-btn search-btn" type="button" data-search-open aria-label="Search the docs">{{ partial "icon.html" (dict "name" "search") }}</button>
+    <button class="button icon-button search-btn" type="button" data-search-open aria-label="Search the docs">{{ partial "icon.html" (dict "name" "search") }}</button>
     <a class="hdr-github" href="{{ hugo.Data.links.REPO_URL }}">GitHub{{ partial "icon.html" (dict "name" "external-link" "class" "sm") }}</a>
-    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch between light and dark theme">
+    <button class="button icon-button" type="button" data-theme-toggle aria-label="Switch between light and dark theme">
       {{- partial "icon.html" (dict "name" "sun" "class" "theme-sun") }}{{ partial "icon.html" (dict "name" "moon" "class" "theme-moon") -}}
     </button>
   </div>
