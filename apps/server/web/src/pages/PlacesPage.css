@@ -1,0 +1,50 @@
+.places-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+/* Small grey text on both Places pages: a status line, a hint or a note under the map. */
+.place-note {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--fs-description);
+}
+
+.places {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-lg);
+}
+
+.places > .card {
+  flex: 1 1 560px;
+  gap: var(--space-md);
+}
+
+.places-map {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+.places-map .place-map-canvas {
+  height: 640px;
+  border-radius: var(--radius-md);
+}
+
+@media (max-width: 700px) {
+  .places-map .place-map-canvas {
+    height: 360px;
+  }
+}
+
+.places-hint {
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--color-divider);
+}
+
+.places-hint a {
+  color: var(--color-link);
+}

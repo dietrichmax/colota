@@ -5,13 +5,6 @@
   margin: 0;
 }
 
-.place-map-canvas {
-  height: 160px;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  background: var(--color-well);
-}
-
 .place-map figcaption {
   display: flex;
   flex-wrap: wrap;

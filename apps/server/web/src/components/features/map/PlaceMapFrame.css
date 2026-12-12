@@ -1,0 +1,7 @@
+/* Here, not in PlaceMap.css, so the box has its size while the lazy map loads. Pages set their own height. */
+.place-map-canvas {
+  height: 160px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--color-well);
+}

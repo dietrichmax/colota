@@ -10,21 +10,30 @@ import { changePlaces } from "../places/changePlaces.ts"
 import { type NamedPlace, openPlaces, type PlaceList } from "../places/placeList.ts"
 
 /**
- * The account's named places, read once per seed; null while they load or when they can't be read, so the history
- * still shows and nothing offers to name a place on a list that may be missing some. `change` stores an edit and
- * throws when it fails.
+ * The account's named places, read once per seed; null while they load or when they can't be read (`failed`), so the
+ * history still shows and nothing offers to name a place on a list that may be missing some. `change` stores an edit
+ * and throws when it fails.
  */
 export function usePlaces(recoveryKey: Uint8Array, onSignedOut: () => void) {
   const blockKey = useMemo(() => blockKeyOf(recoveryKey), [recoveryKey])
   const [places, setPlaces] = useState<NamedPlace[] | null>(null)
+  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     let current = true
     Promise.all([blockKey, readPlaces()])
       .then(([key, stored]) => openPlaces(key, stored.places))
       .then(
-        (list) => current && setPlaces(list?.places ?? null),
-        (error) => current && error instanceof SignedOut && onSignedOut()
+        (list) => {
+          if (!current) return
+          setPlaces(list?.places ?? null)
+          setFailed(list === null)
+        },
+        (error) => {
+          if (!current) return
+          if (error instanceof SignedOut) onSignedOut()
+          else setFailed(true)
+        }
       )
     return () => {
       current = false
@@ -35,5 +44,5 @@ export function usePlaces(recoveryKey: Uint8Array, onSignedOut: () => void) {
     async (edit: (list: PlaceList) => PlaceList) => setPlaces((await changePlaces(await blockKey, edit)).places),
     [blockKey]
   )
-  return { places, change }
+  return { places, failed, change }
 }

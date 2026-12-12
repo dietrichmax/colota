@@ -106,6 +106,6 @@ Settings lists every browser signed in to your account. Sign out there ends that
 >
 > The encryption protects the history from anyone with a copy of the server's data, such as a backup or a stolen disk. It doesn't fully protect it from whoever runs the server or breaks into it: they control the web page you sign in on and can change it to capture your password and read your history. In a browser kept unlocked they don't even need the password. If you run the server, that's you, so keep it updated. If someone invited you, you trust them with your history.
 
-The browser loads the map tiles, fonts and icons straight from `maps.mxd.codes`, so Colota Server never learns which areas are viewed. The tile server sees the viewer's IP address, the address of your Colota Server and the areas around the shown day.
+The browser loads the map tiles, fonts and icons straight from `maps.mxd.codes`, so Colota Server never learns which areas are viewed. The tile server sees the viewer's IP address, the address of your Colota Server and the areas around the shown day and your named places.
 
 See [Using Your Own PostgreSQL](colota-server-postgres.md) for the database.

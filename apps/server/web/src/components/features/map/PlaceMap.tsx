@@ -9,26 +9,39 @@ import { useEffect, useRef } from "react"
 import { circleOf } from "../../../places/circle.ts"
 import { CREDITS, DARK, styleUrl, token } from "./mapSetup.ts"
 import "./PlaceMap.css"
+import "./PlaceMapFrame.css"
 
-type Props = { latitude: number; longitude: number; radius: number; label: string }
+/** A place to draw: its circle, its centre and, given a name, a label under it. */
+type MapPlace = { latitude: number; longitude: number; radius: number; name?: string }
 
-function featuresOf({ latitude, longitude, radius }: Omit<Props, "label">): FeatureCollection {
+type Props = {
+  places: MapPlace[]
+  label: string
+  /** Lets the map be moved and zoomed; without it the map only shows. */
+  interactive?: boolean
+}
+
+function featuresOf(places: MapPlace[]): FeatureCollection {
   return {
     type: "FeatureCollection",
-    features: [
+    features: places.flatMap(({ latitude, longitude, radius, name }) => [
       {
-        type: "Feature",
+        type: "Feature" as const,
         properties: {},
-        geometry: { type: "Polygon", coordinates: [circleOf(latitude, longitude, radius)] }
+        geometry: { type: "Polygon" as const, coordinates: [circleOf(latitude, longitude, radius)] }
       },
-      { type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [longitude, latitude] } }
-    ]
+      {
+        type: "Feature" as const,
+        properties: { name: name ?? "" },
+        geometry: { type: "Point" as const, coordinates: [longitude, latitude] }
+      }
+    ])
   }
 }
 
-function addLayers(map: MapLibre, place: Omit<Props, "label">) {
-  const [card, primary] = [token("--color-card"), token("--color-primary")]
-  map.addSource("place", { type: "geojson", data: featuresOf(place) })
+function addLayers(map: MapLibre, places: MapPlace[]) {
+  const [card, primary, text] = [token("--color-card"), token("--color-primary"), token("--color-text")]
+  map.addSource("place", { type: "geojson", data: featuresOf(places) })
   map.addLayer({
     id: "place-area",
     type: "fill",
@@ -50,28 +63,43 @@ function addLayers(map: MapLibre, place: Omit<Props, "label">) {
     filter: ["==", ["geometry-type"], "Point"],
     paint: { "circle-radius": 6, "circle-color": card, "circle-stroke-color": primary, "circle-stroke-width": 3 }
   })
+  map.addLayer({
+    id: "place-name",
+    type: "symbol",
+    source: "place",
+    filter: ["==", ["geometry-type"], "Point"],
+    layout: {
+      "text-field": ["get", "name"],
+      // The tile host serves only Noto Sans glyphs.
+      "text-font": ["Noto Sans Bold"],
+      "text-size": 13,
+      "text-anchor": "top",
+      "text-offset": [0, 0.8]
+    },
+    paint: { "text-color": text, "text-halo-color": card, "text-halo-width": 2 }
+  })
 }
 
-function fit(map: MapLibre, { latitude, longitude, radius }: Omit<Props, "label">, animate: boolean) {
-  const ring = circleOf(latitude, longitude, radius)
+function fit(map: MapLibre, places: MapPlace[], animate: boolean) {
+  const ring = places.flatMap(({ latitude, longitude, radius }) => circleOf(latitude, longitude, radius))
   const bounds = ring.reduce((box, point) => box.extend(point), new LngLatBounds(ring[0], ring[0]))
-  map.fitBounds(bounds, { padding: 24, animate })
+  map.fitBounds(bounds, { padding: 32, maxZoom: 17, animate })
 }
 
-/** One place and the circle within which a stay takes its name; it only shows, so it takes no input. */
-export function PlaceMap({ latitude, longitude, radius, label }: Props) {
+/** Places with the circles within which a stay takes their names, fitted to show them all. */
+export function PlaceMap({ places, label, interactive = false }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibre | null>(null)
-  const latest = useRef({ latitude, longitude, radius })
-  latest.current = { latitude, longitude, radius }
+  const latest = useRef(places)
+  latest.current = places
 
   useEffect(() => {
     const created = new MapLibre({
       container: container.current!,
       style: styleUrl(),
       attributionControl: false,
-      interactive: false,
-      center: [latest.current.longitude, latest.current.latitude],
+      interactive,
+      center: [latest.current[0].longitude, latest.current[0].latitude],
       zoom: 16
     })
     map.current = created
@@ -84,17 +112,18 @@ export function PlaceMap({ latitude, longitude, radius, label }: Props) {
       created.remove()
       map.current = null
     }
-  }, [])
+  }, [interactive])
 
+  const shape = JSON.stringify(places)
   useEffect(() => {
     const current = map.current!
-    ;(current.getSource("place") as GeoJSONSource | undefined)?.setData(featuresOf({ latitude, longitude, radius }))
-    fit(current, { latitude, longitude, radius }, true)
-  }, [latitude, longitude, radius])
+    ;(current.getSource("place") as GeoJSONSource | undefined)?.setData(featuresOf(latest.current))
+    fit(current, latest.current, true)
+  }, [shape])
 
   return (
     <figure className="place-map">
-      <div ref={container} className="place-map-canvas" role="img" aria-label={label} />
+      <div ref={container} className="place-map-canvas" role={interactive ? "region" : "img"} aria-label={label} />
       <figcaption>
         {CREDITS.map(({ url, label }) => (
           <a key={url} href={url} target="_blank" rel="noreferrer">

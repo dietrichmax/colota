@@ -1,0 +1,199 @@
+.place-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
+}
+
+.place-title {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.place-title > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.place-title h1 {
+  overflow-wrap: anywhere;
+}
+
+.place-actions {
+  display: flex;
+  gap: var(--space-md);
+}
+
+.place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-lg);
+}
+
+.place-main {
+  flex: 999 1 560px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.place-stats {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md) var(--space-xxl);
+  list-style: none;
+  white-space: nowrap;
+}
+
+.place-stats li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+}
+
+.place-stats strong {
+  font-size: var(--fs-stat-value);
+  line-height: 1.25;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.place-stats span {
+  color: var(--color-text-secondary);
+  font-size: var(--fs-caption);
+}
+
+.place-visits-title {
+  margin: var(--space-xs) 0 calc(-1 * var(--space-xs));
+  color: var(--color-text-secondary);
+  font-size: var(--fs-label);
+  font-weight: 600;
+}
+
+.place-main > .card {
+  gap: var(--space-md);
+  padding-top: var(--space-sm);
+}
+
+.place-main > .card > .button {
+  align-self: flex-start;
+}
+
+.place-visits {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(124px, auto) minmax(112px, auto) minmax(88px, auto) minmax(0, 1fr) auto;
+  column-gap: var(--space-md);
+  list-style: none;
+}
+
+/* Each visit takes the list's columns, so the times line up; the whole row opens the day through its link. */
+.place-visits li {
+  position: relative;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding: var(--space-md) var(--space-sm);
+  border-top: 1px solid var(--color-divider);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.place-visits li:first-child {
+  border-top-color: transparent;
+}
+
+.place-visits li > :nth-child(2) {
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.place-visits li > :nth-child(4) {
+  overflow-wrap: anywhere;
+}
+
+.place-visits a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.place-visits a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.place-visits a:focus-visible {
+  outline: none;
+}
+
+.place-visits li:focus-within {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .place-visits li:hover {
+    background-image: var(--hover-layer);
+  }
+}
+
+.place > .card {
+  flex: 1 1 340px;
+  max-width: 420px;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.place > .card .place-map-canvas {
+  height: 220px;
+  border-radius: 0;
+}
+
+.place > .card figcaption {
+  padding: var(--space-sm) var(--space-lg) 0;
+}
+
+.place-radius {
+  padding: var(--space-md) var(--space-lg);
+}
+
+@media (max-width: 700px) {
+  .place-title {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  /* The account stays beside the name; the actions get a line of their own. */
+  .place-actions {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .place-visits {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .place-visits li {
+    row-gap: var(--space-xxs);
+  }
+
+  .place-visits li > svg {
+    display: none;
+  }
+
+  .place > .card {
+    max-width: none;
+  }
+}

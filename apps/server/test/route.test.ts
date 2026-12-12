@@ -5,6 +5,8 @@ import { type Route, routeFrom, routeHash, SETTINGS_TABS } from "../web/src/util
 test("every page and settings section reads back from its own address, so a reload or the back gesture lands there", () => {
   const routes: Route[] = [
     { page: "history", tab: null },
+    { page: "places", tab: null },
+    { page: "places", tab: null, placeId: "AAAAAAAAAAAAAAAAAAAAAg" },
     { page: "settings", tab: null },
     ...SETTINGS_TABS.map((tab): Route => ({ page: "settings", tab })),
     { page: "addPhone", tab: null },
@@ -20,6 +22,11 @@ test("the addresses stay as they were given out, so bookmarks keep working", () 
   assert.equal(routeHash({ page: "settings", tab: "devices" }), "#settings/devices")
   assert.equal(routeHash({ page: "addPhone", tab: null }), "#add-phone")
   assert.equal(routeHash({ page: "import", tab: null }), "#import")
+  assert.equal(routeHash({ page: "places", tab: null }), "#places")
+  assert.equal(
+    routeHash({ page: "places", tab: null, placeId: "AAAAAAAAAAAAAAAAAAAAAg" }),
+    "#places/AAAAAAAAAAAAAAAAAAAAAg"
+  )
 })
 
 test("an address that names no page opens the history, and an unknown section the settings list", () => {
@@ -29,4 +36,15 @@ test("an address that names no page opens the history, and an unknown section th
   assert.deepEqual(routeFrom("#settings/billing"), { page: "settings", tab: null })
   assert.deepEqual(routeFrom("#settings/Devices"), { page: "settings", tab: null })
   assert.deepEqual(routeFrom("#settings/"), { page: "settings", tab: null })
+})
+
+test("an address with something but a place's ID after places opens the list", () => {
+  for (const hash of [
+    "#places/",
+    "#places/home",
+    "#places/AAAAAAAAAAAAAAAAAAAAAB",
+    "#places/AAAAAAAAAAAAAAAAAAAAAg/x"
+  ]) {
+    assert.deepEqual(routeFrom(hash), { page: "places", tab: null }, hash)
+  }
 })
