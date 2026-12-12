@@ -9,6 +9,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 const NAMES = [
+  "archive",
   "calendar",
   "check",
   "chevron-down",
@@ -16,6 +17,8 @@ const NAMES = [
   "chevron-right",
   "ellipsis-vertical",
   "eye",
+  "file-up",
+  "hard-drive",
   "info",
   "lock",
   "log-out",
@@ -31,7 +34,8 @@ const NAMES = [
   "trash-2",
   "triangle-alert",
   "upload",
-  "user"
+  "user",
+  "users"
 ]
 
 const iconDir = join(import.meta.dirname, "../../../../node_modules/lucide-react-native/dist/esm/icons")

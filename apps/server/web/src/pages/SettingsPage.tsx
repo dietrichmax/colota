@@ -6,9 +6,19 @@
 import type { ReactNode } from "react"
 import type { Me } from "../api.ts"
 import { BackLink } from "../components/ui/BackLink.tsx"
-import { ChevronRightIcon } from "../components/ui/icons.tsx"
+import {
+  BackupIcon,
+  ChevronRightIcon,
+  PhoneIcon,
+  StorageIcon,
+  TransferIcon,
+  TrashIcon,
+  UserIcon,
+  UsersIcon
+} from "../components/ui/icons.tsx"
 import { Row, Rows } from "../components/ui/Rows.tsx"
-import { panelId, tabId, Tabs } from "../components/ui/Tabs.tsx"
+import { routeHash, SETTINGS_TABS, type SettingsTab } from "../route.ts"
+import { useMediaQuery } from "../useMediaQuery.ts"
 import { BackupsTab } from "./BackupsTab.tsx"
 import { DevicesTab } from "./DevicesTab.tsx"
 import { StorageTab } from "./StorageTab.tsx"
@@ -17,21 +27,21 @@ import { TrashTab } from "./TrashTab.tsx"
 import { UsersTab } from "./UsersTab.tsx"
 import "./SettingsPage.css"
 
-export type SettingsTab = "account" | "devices" | "users" | "backups" | "storage" | "transfer" | "trash"
+type Section = { label: string; sub: (me: Me) => string; icon: ReactNode }
 
-const TABS: { id: SettingsTab; label: string }[] = [
-  { id: "account", label: "Account" },
-  { id: "devices", label: "Devices & access" },
-  { id: "users", label: "Users" },
-  { id: "backups", label: "Backups and updates" },
-  { id: "storage", label: "Storage" },
-  { id: "transfer", label: "Export & import" },
-  { id: "trash", label: "Trash" }
-]
+const SECTIONS: Record<SettingsTab, Section> = {
+  account: { label: "Account", sub: (me) => me.email, icon: <UserIcon /> },
+  devices: { label: "Devices & access", sub: () => "Phones, live links, browsers", icon: <PhoneIcon /> },
+  users: { label: "Users", sub: () => "People on this server", icon: <UsersIcon /> },
+  backups: { label: "Backups and updates", sub: (me) => `Version ${me.version}`, icon: <BackupIcon /> },
+  storage: { label: "Storage", sub: () => "Space your history uses", icon: <StorageIcon /> },
+  transfer: { label: "Export & import", sub: () => "GeoJSON, GPX, KML, CSV", icon: <TransferIcon /> },
+  trash: { label: "Trash", sub: () => "Days you moved there", icon: <TrashIcon /> }
+}
 
 const itemId = (id: SettingsTab) => `settings-item-${id}`
 
-// The list and the section swap by CSS, so focus moves once the new one shows.
+// The list and the section swap by CSS on a phone, so focus moves once the new one shows.
 const focusLater = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus())
 
 type Props = {
@@ -41,40 +51,42 @@ type Props = {
   accountMenu: ReactNode
   /** Null while the history is locked. */
   recoveryKey: Uint8Array | null
-  onTab: (tab: SettingsTab | null) => void
+  onTab: (tab: SettingsTab) => void
+  /** Back from a section to the list, on a phone. */
+  onBack: () => void
   onAddPhone: () => void
   onImport: () => void
   onLockHere: () => Promise<void>
   onUnlock: () => void
 }
 
-/** Tabs on a wide screen; on a phone a list of the sections, each opening on its own with a way back. */
+/** The sections as a list beside the open one, each at its own address; on a phone the list, then one section. */
 export function SettingsPage({
   me,
   tab,
   accountMenu,
   recoveryKey,
   onTab,
+  onBack,
   onAddPhone,
   onImport,
   onLockHere,
   onUnlock
 }: Props) {
   const admin = me.role === "admin"
-  const tabs = TABS.filter((entry) => entry.id !== "users" || admin)
-  const shown = tabs.find((entry) => entry.id === tab) ?? tabs[0]
+  const ids = SETTINGS_TABS.filter((id) => id !== "users" || admin)
+  const shown = ids.find((id) => id === tab) ?? ids[0]
+  const narrow = useMediaQuery("(max-width: 1000px)")
+  // A phone shows the list alone until a section is picked, so no row is the open one there.
+  const current = tab || !narrow ? shown : null
 
-  function openSection(id: SettingsTab) {
-    onTab(id)
-    focusLater("settings-section-title")
-  }
   function backToList() {
-    onTab(null)
-    focusLater(itemId(shown.id))
+    onBack()
+    focusLater(itemId(shown))
   }
 
   return (
-    <div className={tab ? "content settings settings-open" : "content settings"}>
+    <div className={tab ? "settings settings-open" : "settings"}>
       <div className="settings-head">
         <span className="settings-back">
           <BackLink label="Settings" onClick={backToList} />
@@ -82,34 +94,51 @@ export function SettingsPage({
         <div className="settings-title-row">
           <h1 className="settings-title">Settings</h1>
           <h1 className="settings-section-title" id="settings-section-title" tabIndex={-1}>
-            {shown.label}
+            {SECTIONS[shown].label}
           </h1>
           {accountMenu}
         </div>
       </div>
-      <Tabs label="Settings" tabs={tabs} current={shown.id} onChange={onTab} />
-      <ul className="settings-list" aria-label="Settings">
-        {tabs.map((entry) => (
-          <li key={entry.id}>
-            <button type="button" id={itemId(entry.id)} onClick={() => openSection(entry.id)}>
-              {entry.label}
-              <ChevronRightIcon />
-            </button>
-          </li>
-        ))}
-      </ul>
-      <div className="content settings-panel" role="tabpanel" id={panelId(shown.id)} aria-labelledby={tabId(shown.id)}>
-        {shown.id === "account" && (
+      <nav className="settings-nav" aria-label="Settings">
+        <ul className="settings-list">
+          {ids.map((id) => (
+            <li key={id}>
+              <a
+                href={routeHash({ page: "settings", tab: id })}
+                id={itemId(id)}
+                aria-current={id === current ? "page" : undefined}
+                onClick={(event) => {
+                  if (event.ctrlKey || event.metaKey || event.shiftKey) return
+                  event.preventDefault()
+                  onTab(id)
+                  if (narrow) focusLater("settings-section-title")
+                }}
+              >
+                {SECTIONS[id].icon}
+                <span className="settings-item-text">
+                  <span className="settings-item-label">{SECTIONS[id].label}</span>
+                  <span className="settings-item-sub">{SECTIONS[id].sub(me)}</span>
+                </span>
+                <span className="settings-item-chevron">
+                  <ChevronRightIcon />
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className="content settings-panel">
+        {shown === "account" && (
           <Rows label="Account" titled>
             <Row label="Email">{me.email}</Row>
           </Rows>
         )}
-        {shown.id === "devices" && <DevicesTab email={me.email} onAddPhone={onAddPhone} onLockHere={onLockHere} />}
-        {shown.id === "users" && <UsersTab email={me.email} />}
-        {shown.id === "backups" && <BackupsTab version={me.version} recoveryKey={recoveryKey} onUnlock={onUnlock} />}
-        {shown.id === "storage" && <StorageTab />}
-        {shown.id === "trash" && <TrashTab email={me.email} />}
-        {shown.id === "transfer" && <TransferTab onImport={onImport} />}
+        {shown === "devices" && <DevicesTab email={me.email} onAddPhone={onAddPhone} onLockHere={onLockHere} />}
+        {shown === "users" && <UsersTab email={me.email} />}
+        {shown === "backups" && <BackupsTab version={me.version} recoveryKey={recoveryKey} onUnlock={onUnlock} />}
+        {shown === "storage" && <StorageTab />}
+        {shown === "trash" && <TrashTab email={me.email} />}
+        {shown === "transfer" && <TransferTab onImport={onImport} />}
       </div>
     </div>
   )

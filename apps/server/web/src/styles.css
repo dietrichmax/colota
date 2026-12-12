@@ -168,6 +168,23 @@ code {
   min-height: 100vh;
 }
 
+/* Off screen until a keyboard reaches it, then over the rail's top corner. */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+}
+
+.skip-link:focus {
+  left: var(--space-lg);
+  top: var(--space-sm);
+  z-index: 3;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-card);
+  color: var(--color-text);
+  box-shadow: var(--shadow-floating);
+}
+
 .shell > .page {
   flex: 1 1 auto;
   min-width: 0;

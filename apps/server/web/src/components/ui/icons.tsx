@@ -54,6 +54,10 @@ export const ExitFullScreenIcon = glyph("minimize", 20)
 export const UploadIcon = glyph("upload", 20)
 export const MoreIcon = glyph("ellipsis-vertical", 20)
 export const TrashIcon = glyph("trash-2", 20)
+export const UsersIcon = glyph("users", 20)
+export const BackupIcon = glyph("archive", 20)
+export const StorageIcon = glyph("hard-drive", 20)
+export const TransferIcon = glyph("file-up", 20)
 
 /** The app's History mark on Lucide's grid: a track from a solid disc to a ring, the two ends the map draws on a trip. */
 export function TrackMark({ size = 24, strokeWidth = 1.5 }: Props) {

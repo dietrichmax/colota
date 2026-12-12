@@ -1,4 +1,17 @@
+/* The sections in a list beside the open one, as in the app's tablet layout; up to 1000px one of them at a time. */
+.settings {
+  display: grid;
+  grid-template-columns: 336px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "nav head"
+    "nav panel";
+  align-items: start;
+  gap: var(--space-xl);
+}
+
 .settings-head {
+  grid-area: head;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -14,91 +27,122 @@
 }
 
 .settings-back,
-.settings-section-title,
-.settings-list {
+.settings-title {
   display: none;
 }
 
+.settings-nav {
+  grid-area: nav;
+}
+
+.settings-panel {
+  grid-area: panel;
+}
+
 .settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
   margin: 0;
-  padding: 0;
-  overflow: hidden;
+  padding: var(--space-sm);
   border-radius: var(--radius-md);
   background-color: var(--color-card);
   list-style: none;
 }
 
-.settings-list li {
-  position: relative;
-}
-
-.settings-list li + li::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: var(--space-lg);
-  right: var(--space-lg);
-  border-top: 1px solid var(--color-divider);
-}
-
-.settings-list button {
+.settings-list a {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  width: 100%;
+  gap: var(--space-lg);
   min-height: var(--size-row);
-  padding: 0 var(--space-lg);
-  border: 0;
-  background-color: transparent;
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-sm);
   color: var(--color-text);
-  font: inherit;
-  font-size: var(--fs-label);
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
+  text-decoration: none;
 }
 
-.settings-list svg {
+.settings-list a > svg,
+.settings-item-sub,
+.settings-item-chevron {
   color: var(--color-text-secondary);
 }
 
+.settings-list a > svg {
+  flex: none;
+}
+
+.settings-item-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-item-label {
+  font-size: var(--fs-label);
+  line-height: 1.25;
+  font-weight: 500;
+}
+
+.settings-item-sub {
+  font-size: var(--fs-description);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.settings-item-chevron {
+  display: none;
+}
+
+/* The open section, as the app marks a selected row: the primary container, not a border. */
+.settings-list a[aria-current] {
+  background-color: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+}
+
+.settings-list a[aria-current] > svg,
+.settings-list a[aria-current] .settings-item-sub {
+  color: inherit;
+}
+
+.settings-list a[aria-current] .settings-item-label {
+  font-weight: 700;
+}
+
 @media (hover: hover) {
-  .settings-list button:hover {
+  .settings-list a:hover {
     background-image: var(--hover-layer);
   }
 }
 
-.settings-list button:active {
+.settings-list a:active {
   background-image: var(--press-layer);
 }
 
-.settings-list button:focus-visible {
+.settings-list a:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
 }
 
-.settings-list li:has(button:focus-visible)::before {
-  display: none;
-}
-
-/* Where the tabs don't fit beside the rail: the list of sections, then one section with a way back, as
-   Android's Settings does. */
 @media (max-width: 1000px) {
-  .settings .tabs {
-    display: none;
+  .settings {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
   }
 
-  .settings:not(.settings-open) .settings-list {
+  .settings:not(.settings-open) .settings-title,
+  .settings-open .settings-back {
     display: block;
   }
 
+  .settings:not(.settings-open) .settings-section-title,
   .settings:not(.settings-open) .settings-panel,
-  .settings-open .settings-title {
+  .settings-open .settings-nav {
     display: none;
   }
 
-  .settings-open .settings-back,
-  .settings-open .settings-section-title {
-    display: block;
+  .settings-item-chevron {
+    display: flex;
   }
 }

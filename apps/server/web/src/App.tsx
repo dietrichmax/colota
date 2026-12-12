@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react"
 import { logOut, type Me, readMe, readSetupStatus } from "./api.ts"
 import { Button } from "./components/ui/Button.tsx"
 import { Card } from "./components/ui/Card.tsx"
@@ -12,7 +12,7 @@ import { ErrorMessage } from "./components/ui/ErrorMessage.tsx"
 import { Header } from "./components/ui/Header.tsx"
 import { LockedHistory } from "./components/features/history/LockedHistory.tsx"
 import { AccountMenu } from "./components/features/account/AccountMenu.tsx"
-import { NavRail, type Page } from "./components/ui/NavRail.tsx"
+import { NavRail } from "./components/ui/NavRail.tsx"
 import { AcceptInvitePage } from "./pages/AcceptInvitePage.tsx"
 import { AddPhonePage } from "./pages/AddPhonePage.tsx"
 import { DayPage, type DayPlace } from "./pages/DayPage.tsx"
@@ -20,9 +20,10 @@ import { ImportPage } from "./pages/ImportPage.tsx"
 import { forget } from "./history/keepUnlocked.ts"
 import { LoginPage } from "./pages/LoginPage.tsx"
 import { ResetPasswordPage } from "./pages/ResetPasswordPage.tsx"
-import { SettingsPage, type SettingsTab } from "./pages/SettingsPage.tsx"
+import { SettingsPage } from "./pages/SettingsPage.tsx"
 import { SetupPage } from "./pages/SetupPage.tsx"
 import { UnlockPage } from "./pages/UnlockPage.tsx"
+import { type Page, type Route, routeFrom, routeHash, type SettingsTab } from "./route.ts"
 import { takeToken, type TokenLink } from "./tokenLink.ts"
 import { useIdleLock } from "./useIdleLock.ts"
 import { useSessionCheck } from "./useSessionCheck.ts"
@@ -31,18 +32,25 @@ type State =
   | { kind: "loading" }
   | { kind: "setup"; needsToken: boolean; version?: string }
   | { kind: "signedOut" }
-  | { kind: "signedIn"; me: Me; page: Page; tab: SettingsTab | null }
+  | { kind: "signedIn"; me: Me }
   | { kind: "unreachable" }
 
-async function readState(page: Page): Promise<State> {
+async function readState(): Promise<State> {
   const me = await readMe()
-  if (me) return { kind: "signedIn", me, page, tab: null }
+  if (me) return { kind: "signedIn", me }
   const setup = await readSetupStatus()
   return setup.needed ? { kind: "setup", needsToken: setup.needsToken, version: setup.version } : { kind: "signedOut" }
 }
 
+// The fragment names the page, so the skip link moves focus itself instead of following its href.
+function skipToMain(event: MouseEvent<HTMLAnchorElement>) {
+  event.preventDefault()
+  document.getElementById("main")?.focus()
+}
+
 export function App() {
   const [state, setState] = useState<State>({ kind: "loading" })
+  const [route, setRoute] = useState<Route>(() => routeFrom(location.hash))
   const [link, setLink] = useState<TokenLink | null>(null)
   const [recoveryKey, setRecoveryKey] = useState<Uint8Array | null>(null)
   const [kept, setKept] = useState(false)
@@ -52,6 +60,28 @@ export function App() {
   const signingOut = useRef(false)
   // The settings section that sent the user to unlock, to return to once unlocked.
   const unlockFor = useRef<SettingsTab | null>(null)
+
+  // Each page is a history entry of its own, so the back gesture and a reload stay in Colota.
+  const show = useCallback((next: Route) => {
+    // The unlock Backups asked for no longer applies once the user goes elsewhere.
+    if (next.page !== "history") unlockFor.current = null
+    setSignOutFailed(false)
+    setRoute(next)
+  }, [])
+  const go = useCallback(
+    (next: Route) => {
+      const hash = routeHash(next)
+      if (location.hash !== hash) history.pushState({ back: location.hash }, "", hash)
+      show(next)
+    },
+    [show]
+  )
+  // A back button returns through the history when it came from there, so the back gesture doesn't reopen this page.
+  const back = (to: Route) => {
+    if (history.state?.back !== routeHash(to)) return go(to)
+    history.back()
+    show(to)
+  }
   const lock = useCallback(() => {
     setKept(false)
     setRecoveryKey((key) => {
@@ -59,26 +89,30 @@ export function App() {
       return null
     })
   }, [])
-  const unlocked = useCallback((key: Uint8Array, kept: boolean) => {
-    setRecoveryKey((old) => {
-      if (old !== key) old?.fill(0)
-      return key
-    })
-    setKept(kept)
-    setPlace((place) => place ?? { from: today(), to: today(), selected: null, day: null })
-    const tab = unlockFor.current
-    unlockFor.current = null
-    if (tab) setState((s) => (s.kind === "signedIn" ? { ...s, page: "settings", tab } : s))
-  }, [])
+  const unlocked = useCallback(
+    (key: Uint8Array, kept: boolean) => {
+      setRecoveryKey((old) => {
+        if (old !== key) old?.fill(0)
+        return key
+      })
+      setKept(kept)
+      setPlace((place) => place ?? { from: today(), to: today(), selected: null, day: null })
+      const tab = unlockFor.current
+      unlockFor.current = null
+      if (tab) go({ page: "settings", tab })
+    },
+    [go]
+  )
   const signedOut = useCallback(() => {
     lock()
+    unlockFor.current = null
     setState({ kind: "signedOut" })
   }, [lock])
   useIdleLock(recoveryKey !== null && !kept, lock)
   useSessionCheck(recoveryKey !== null, kept, lock, signedOut)
 
-  const refresh = useCallback((page: Page = "history") => {
-    readState(page).then(setState, () => setState({ kind: "unreachable" }))
+  const refresh = useCallback(() => {
+    readState().then(setState, () => setState({ kind: "unreachable" }))
   }, [])
 
   useEffect(refresh, [refresh])
@@ -87,18 +121,15 @@ export function App() {
     const take = () => {
       const taken = takeToken(location, history)
       if (taken) setLink(taken)
+      show(routeFrom(location.hash))
     }
     take()
     addEventListener("hashchange", take)
     return () => removeEventListener("hashchange", take)
-  }, [])
+  }, [show])
 
   const showLink = link !== null && (state.kind === "signedIn" || state.kind === "signedOut")
-  const open = (page: Page, tab: SettingsTab | null = null) => {
-    unlockFor.current = null
-    setSignOutFailed(false)
-    setState((s) => (s.kind === "signedIn" ? { ...s, page, tab } : s))
-  }
+  const open = (page: Page, tab: SettingsTab | null = null) => go({ page, tab })
   const addPhone = () => open("addPhone")
 
   // Waits for the server, or the unlock page would open the kept key again at once. Also without `kept`: the server
@@ -117,6 +148,8 @@ export function App() {
         () => {
           lock()
           setPlace(null)
+          unlockFor.current = null
+          go({ page: "history", tab: null })
           setState({ kind: "signedOut" })
         },
         () => setSignOutFailed(true)
@@ -129,11 +162,13 @@ export function App() {
     stopKeeping().then(lock)
     setPlace(null)
     setLink(null)
+    go({ page: "history", tab: null })
     refresh()
   }
 
   if (!showLink && state.kind === "signedIn") {
-    const { me, page, tab } = state
+    const { me } = state
+    const { page, tab } = route
     const account = (
       <AccountMenu
         me={me}
@@ -144,9 +179,12 @@ export function App() {
     )
     return (
       <div className="shell">
-        <NavRail page={page} onOpen={open} />
+        <a className="skip-link" href="#main" onClick={skipToMain}>
+          Skip to content
+        </a>
+        <NavRail page={page} />
         <div className="page wide">
-          <main className="content">
+          <main className="content" id="main" tabIndex={-1}>
             {page === "history" && !recoveryKey && !place && <div className="account-row">{account}</div>}
             {signOutFailed && <ErrorMessage>Signing out didn't work. Try again.</ErrorMessage>}
             {page === "settings" && (
@@ -156,6 +194,7 @@ export function App() {
                 accountMenu={account}
                 recoveryKey={recoveryKey}
                 onTab={(tab) => open("settings", tab)}
+                onBack={() => back({ page: "settings", tab: null })}
                 onAddPhone={addPhone}
                 onImport={() => open("import")}
                 onLockHere={() => stopKeeping().then(lock)}
@@ -166,7 +205,11 @@ export function App() {
               />
             )}
             {page === "addPhone" && (
-              <AddPhonePage email={me.email} accountMenu={account} onBack={() => open("settings", "devices")} />
+              <AddPhonePage
+                email={me.email}
+                accountMenu={account}
+                onBack={() => back({ page: "settings", tab: "devices" })}
+              />
             )}
             {page === "import" && (
               <ImportPage
@@ -213,7 +256,10 @@ export function App() {
           <SetupPage
             needsToken={state.needsToken}
             version={state.version}
-            onDone={(importNext) => refresh(importNext ? "import" : "history")}
+            onDone={(importNext) => {
+              go({ page: importNext ? "import" : "history", tab: null })
+              refresh()
+            }}
           />
         )}
         {showLink && link.kind === "invite" && (
