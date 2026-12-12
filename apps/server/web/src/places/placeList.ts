@@ -41,6 +41,8 @@ const CONTROL = /\p{Cc}/u
 /** The list is too long to seal within 256 KiB. */
 export class TooManyPlaces extends Error {}
 
+const e7 = (degrees: number) => Math.round(degrees * 1e7)
+
 const whole = (value: unknown, min: number, max: number) =>
   Number.isSafeInteger(value) && (value as number) >= min && (value as number) <= max
 
@@ -131,8 +133,8 @@ export function withPlace(list: PlaceList, place: NamedPlace): PlaceList {
   const fields = {
     id: place.id,
     name: place.name,
-    lat: Math.round(place.latitude * 1e7),
-    lon: Math.round(place.longitude * 1e7),
+    lat: e7(place.latitude),
+    lon: e7(place.longitude),
     radius: place.radius,
     added: place.added
   }
@@ -143,6 +145,10 @@ export function withPlace(list: PlaceList, place: NamedPlace): PlaceList {
       : list.entries.map((entry, i) => (i === at ? { ...(entry as Fields), ...fields } : entry))
   return { ...list, entries, places: readable(entries) }
 }
+
+/** False where `place`'s stored centre is the stay's own: a new place there would tie, and `placeAt` keeps the first. */
+export const newPlaceTakes = (stay: { latitude: number; longitude: number }, place: NamedPlace | null) =>
+  !place || e7(place.latitude) !== e7(stay.latitude) || e7(place.longitude) !== e7(stay.longitude)
 
 /** The list without the place `id`: every entry a reader takes for it goes, and what it skips stays. */
 export function withoutPlace(list: PlaceList, id: string): PlaceList {

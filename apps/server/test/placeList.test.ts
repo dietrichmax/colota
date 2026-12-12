@@ -3,10 +3,12 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { concat, frame, fromBase64, text, toBase64 } from "../web/src/history/bytes.ts"
 import { blockKeyOf } from "../web/src/history/keys.ts"
+import { placeAt } from "../../../packages/shared/src/stays.ts"
 import {
   EMPTY_LIST,
   type NamedPlace,
   newPlaceId,
+  newPlaceTakes,
   openPlaces,
   sealPlaces,
   TooManyPlaces,
@@ -166,4 +168,22 @@ test("a list sealed under another key or label doesn't open, and an account with
   assert.equal(await openPlaces(await blockKeyOf(new Uint8Array(32).fill(8)), sealed), null)
   assert.equal(await openPlaces(await blockKeyOf(seed), await sealJson(JSON.stringify([stored({})]))), null)
   assert.deepEqual(await openPlaces(await blockKeyOf(seed), null), EMPTY_LIST)
+})
+
+test("a new place takes a stay inside another place, but not on that place's stored centre, where the first keeps it", () => {
+  const office = place("Office", { radius: 200 })
+  const stored = (at: { latitude: number; longitude: number }) =>
+    withPlace(withPlace(EMPTY_LIST, office), place("Café", at)).places
+  const cafe = { latitude: office.latitude + 0.0005, longitude: office.longitude }
+  const founding = { latitude: office.latitude + 3e-8, longitude: office.longitude - 3e-8 }
+  const pastHalfUnit = { latitude: office.latitude, longitude: office.longitude + 6e-8 }
+  for (const [stay, takes] of [
+    [cafe, true],
+    [founding, false],
+    [pastHalfUnit, true]
+  ] as const) {
+    assert.equal(newPlaceTakes(stay, office), takes)
+    assert.equal(placeAt(stay, stored(stay))?.name, takes ? "Café" : "Office")
+  }
+  assert.equal(newPlaceTakes(cafe, null), true)
 })

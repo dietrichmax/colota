@@ -22,7 +22,7 @@ import { SelectedDay } from "../components/features/history/SelectedDay.tsx"
 import { SelectedEntry } from "../components/features/history/SelectedEntry.tsx"
 import { NamePlaceDialog } from "../components/features/places/NamePlaceDialog.tsx"
 import { usePlaces } from "../hooks/usePlaces.ts"
-import { type NamedPlace, withPlace } from "../places/placeList.ts"
+import { type NamedPlace, newPlaceTakes, withPlace } from "../places/placeList.ts"
 import { pointsOf } from "../history/day.ts"
 import { countOf } from "../history/points.ts"
 import { type DayState, loadDay } from "../history/dayState.ts"
@@ -83,10 +83,11 @@ export function DayPage({
   // The trash changes only from this page, which reloads it then, or from Settings, which remounts the page.
   const trash = useRef<Promise<TrashEntry[]> | null>(null)
   const focusPicked = useRef(false)
+  const savedPlace = useRef(false)
   const [note, setNote] = useState<{ key: string; message: string; undo?: string } | null>(null)
   const closeNote = useCallback(() => setNote(null), [])
   const { places, change } = usePlaces(recoveryKey, onSignedOut)
-  const [naming, setNaming] = useState<Stay | null>(null)
+  const [naming, setNaming] = useState<{ stay: Stay; place: NamedPlace | null } | null>(null)
 
   useEffect(() => {
     const loading = new AbortController()
@@ -108,6 +109,13 @@ export function DayPage({
     )
     return () => loading.abort()
   }, [recoveryKey, range, attempt, onSignedOut])
+
+  useEffect(() => {
+    if (naming || !savedPlace.current) return
+    savedPlace.current = false
+    // The button that opened the dialog can give way to another once the place is saved.
+    if (document.activeElement === document.body) document.getElementById("selected-entry")?.focus()
+  }, [naming])
 
   useEffect(() => {
     if (view !== "map" || !focusPicked.current) return
@@ -133,6 +141,9 @@ export function DayPage({
     [single, timeline, days]
   )
   const shown = indexAt(timeline.entries, selected)
+  const picked = shown === null ? null : timeline.entries[shown]
+  const pickedStay = picked?.kind === "stay" ? picked : null
+  const pickedPlace = pickedStay && places ? placeAt(pickedStay, places) : null
   const shownDay = days?.days.findIndex((day) => day.date === place.day) ?? -1
   const unreadable = found?.unreadable ?? (state.kind === "empty" ? state.unreadable : 0)
   const listed = found !== null || state.kind === "loading"
@@ -233,8 +244,16 @@ export function DayPage({
                   label="Map of the day"
                   onSelect={select}
                 >
-                  {shown !== null && (
-                    <SelectedEntry entry={timeline.entries[shown]} onName={places ? setNaming : undefined} />
+                  {picked && (
+                    <SelectedEntry
+                      entry={picked}
+                      onName={
+                        places && pickedStay && newPlaceTakes(pickedStay, pickedPlace)
+                          ? (stay) => setNaming({ stay, place: null })
+                          : undefined
+                      }
+                      onRename={pickedPlace ? (stay) => setNaming({ stay, place: pickedPlace }) : undefined}
+                    />
                   )}
                 </DayMap>
               ) : (
@@ -297,10 +316,13 @@ export function DayPage({
       </div>
       {naming && (
         <NamePlaceDialog
-          key={naming.start}
-          at={naming}
-          place={placeAt(naming, places ?? NO_PLACES)}
-          onSave={(place) => change((list) => withPlace(list, place))}
+          key={naming.stay.start}
+          at={naming.stay}
+          place={naming.place}
+          onSave={async (place) => {
+            await change((list) => withPlace(list, place))
+            savedPlace.current = true
+          }}
           onClose={() => setNaming(null)}
           onSignedOut={onSignedOut}
         />
