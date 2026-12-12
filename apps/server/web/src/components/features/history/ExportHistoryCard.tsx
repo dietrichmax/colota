@@ -12,21 +12,16 @@ import { wait } from "../../../utils/wait.ts"
 import { Button } from "../../ui/Button.tsx"
 import { Card } from "../../ui/Card.tsx"
 import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
+import { exportProgressText, type Pace, paceFrom } from "./exportCardProgress.ts"
 import { FormatDialog } from "./FormatDialog.tsx"
 import { UploadIcon } from "../../ui/icons.tsx"
 
 type State =
   | { kind: "idle" }
-  | { kind: "running"; progress: ExportProgress | null }
+  | { kind: "running"; progress: ExportProgress | null; pace: Pace }
   | { kind: "saved"; points: number; name: string; unreadable: number }
   | { kind: "empty" }
   | { kind: "failed" }
-
-function progressText(progress: ExportProgress | null) {
-  if (progress?.waitSeconds) return `The server limits how fast history is read. Going on in ${progress.waitSeconds} s.`
-  const percent = progress ? Math.floor((progress.done / progress.total) * 100) : 0
-  return `Exporting… ${percent}%. Keep this page open.`
-}
 
 type Props = { recoveryKey: Uint8Array | null; onUnlock: () => void }
 
@@ -43,7 +38,8 @@ export function ExportHistoryCard({ recoveryKey, onUnlock }: Props) {
     if (!recoveryKey || running.current) return
     const controller = new AbortController()
     running.current = controller
-    setState({ kind: "running", progress: null })
+    let pace: Pace = { at: Date.now(), done: 0 }
+    setState({ kind: "running", progress: null, pace })
     try {
       const [account, trash] = await Promise.all([readAccount(), readTrash()])
       if (account?.firstDay == null || account.lastDay == null) return setState({ kind: "empty" })
@@ -53,7 +49,10 @@ export function ExportHistoryCard({ recoveryKey, onUnlock }: Props) {
         recoveryKey,
         range,
         { read: readDays, wait },
-        (progress) => setState({ kind: "running", progress }),
+        (progress) => {
+          pace = paceFrom(pace, progress, Date.now())
+          setState({ kind: "running", progress, pace })
+        },
         controller.signal
       )
       if (result.points === 0 && result.unreadable === 0) return setState({ kind: "empty" })
@@ -75,8 +74,7 @@ export function ExportHistoryCard({ recoveryKey, onUnlock }: Props) {
     <Card>
       <h2>Export your history</h2>
       <p className="card-text">
-        All your devices and years as one readable file, for QGIS, Google Earth or another app. Backups stay encrypted
-        and only restore this server.
+        All your devices and years as one readable file, for QGIS, Google Earth or another app.
       </p>
       {!recoveryKey ? (
         <>
@@ -88,7 +86,7 @@ export function ExportHistoryCard({ recoveryKey, onUnlock }: Props) {
       ) : state.kind === "running" ? (
         <>
           <p className="card-text" role="status">
-            {progressText(state.progress)}
+            {exportProgressText(state.progress, state.pace, Date.now())}
           </p>
           <div className="actions">
             <Button variant="plain" onClick={cancel}>

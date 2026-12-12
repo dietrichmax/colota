@@ -1,4 +1,4 @@
-.selected-entry {
+.map-card {
   position: absolute;
   top: var(--space-lg);
   left: var(--space-lg);
@@ -11,16 +11,16 @@
   border-radius: var(--radius-md);
 }
 
-.selected-entry-title {
+.map-card-title {
   font-weight: 600;
 }
 
-.selected-entry-sub {
+.map-card-sub {
   font-size: var(--fs-caption);
   color: var(--color-text-secondary);
 }
 
-.selected-entry .button {
+.map-card .button {
   flex: none;
   white-space: nowrap;
 }

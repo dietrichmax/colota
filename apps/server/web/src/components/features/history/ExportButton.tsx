@@ -37,9 +37,7 @@ export function ExportButton({ trips, range, today }: Props) {
       <span
         className="export-trigger"
         title={
-          year
-            ? "A year shows fewer points. Export your whole history under Settings › Backups and updates."
-            : undefined
+          year ? "A year shows fewer points. Export your whole history under Settings › Export & import." : undefined
         }
       >
         <Button variant="plain" disabled={year || trips.length === 0} onClick={() => dialog.current!.showModal()}>

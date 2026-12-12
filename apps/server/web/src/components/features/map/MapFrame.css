@@ -1,0 +1,16 @@
+.day-map {
+  box-sizing: border-box;
+  position: relative;
+  height: 100%;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--color-well);
+}
+
+.day-map-failed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-xl);
+  color: var(--color-text-secondary);
+}
