@@ -20,13 +20,17 @@ import { SpanSwitch } from "../components/features/history/SpanSwitch.tsx"
 import { RangeSummary } from "../components/features/history/RangeSummary.tsx"
 import { SelectedDay } from "../components/features/history/SelectedDay.tsx"
 import { SelectedEntry } from "../components/features/history/SelectedEntry.tsx"
+import { NamePlaceDialog } from "../components/features/history/NamePlaceDialog.tsx"
+import { usePlaces } from "../hooks/usePlaces.ts"
+import { type NamedPlace, withPlace } from "../places/placeList.ts"
 import { pointsOf } from "../history/day.ts"
 import { countOf } from "../history/points.ts"
 import { type DayState, loadDay } from "../history/dayState.ts"
 import { withoutTrash } from "../history/trash.ts"
 import { anchorOf, type DateRange, type Span, spanRange, unitOf } from "../history/range.ts"
 import { rangeDaysOf } from "../history/rangeDays.ts"
-import { type Entry, indexAt, startTime, timelineOf } from "../history/timeline.ts"
+import { type Entry, indexAt, type Stay, startTime, timelineOf } from "../history/timeline.ts"
+import { placeAt } from "../../../../../packages/shared/src/stays.ts"
 import "../components/features/map/MapFrame.css"
 import "./DayPage.css"
 
@@ -39,6 +43,7 @@ const DayMap = lazy(() => import("../components/features/map/DayMap.tsx").then((
 export type DayPlace = DateRange & { selected: number | null; day: string | null }
 
 const NO_ENTRIES: Entry[] = []
+const NO_PLACES: NamedPlace[] = []
 
 type Props = {
   recoveryKey: Uint8Array
@@ -80,6 +85,8 @@ export function DayPage({
   const focusPicked = useRef(false)
   const [note, setNote] = useState<{ key: string; message: string; undo?: string } | null>(null)
   const closeNote = useCallback(() => setNote(null), [])
+  const { places, change } = usePlaces(recoveryKey, onSignedOut)
+  const [naming, setNaming] = useState<Stay | null>(null)
 
   useEffect(() => {
     const loading = new AbortController()
@@ -110,8 +117,14 @@ export function DayPage({
 
   const state: DayState = loaded?.range === range ? loaded.state : { kind: "loading" }
   const found = state.kind === "points" ? state.day : null
-  const timeline = useMemo(() => timelineOf(single ? (found?.points ?? []) : []), [found, single])
-  const days = useMemo(() => (single || !found ? null : rangeDaysOf(found.points)), [found, single])
+  const timeline = useMemo(
+    () => timelineOf(single ? (found?.points ?? []) : [], places ?? NO_PLACES),
+    [found, single, places]
+  )
+  const days = useMemo(
+    () => (single || !found ? null : rangeDaysOf(found.points, places ?? NO_PLACES)),
+    [found, single, places]
+  )
   const trips = useMemo(
     () =>
       (single ? timeline.entries : (days?.entries ?? []))
@@ -220,7 +233,9 @@ export function DayPage({
                   label="Map of the day"
                   onSelect={select}
                 >
-                  {shown !== null && <SelectedEntry entry={timeline.entries[shown]} />}
+                  {shown !== null && (
+                    <SelectedEntry entry={timeline.entries[shown]} onName={places ? setNaming : undefined} />
+                  )}
                 </DayMap>
               ) : (
                 <DayMap
@@ -280,6 +295,16 @@ export function DayPage({
             />
           ))}
       </div>
+      {naming && (
+        <NamePlaceDialog
+          key={naming.start}
+          stay={naming}
+          place={placeAt(naming, places ?? NO_PLACES)}
+          onSave={(place) => change((list) => withPlace(list, place))}
+          onClose={() => setNaming(null)}
+          onSignedOut={onSignedOut}
+        />
+      )}
       {note && (
         <Snackbar
           key={note.key}

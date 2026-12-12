@@ -5,6 +5,7 @@
 
 import { haversine } from "../../../../../packages/shared/src/trips.ts"
 import { dateReader, type Point } from "./points.ts"
+import type { NamedPlace } from "../places/placeList.ts"
 import { type Entry, SAME_PLACE_METERS, type Timeline, timelineOf } from "./timeline.ts"
 
 export type RangeDay = { date: string; timeline: Timeline; trips: number }
@@ -24,7 +25,7 @@ export type RangeDays = {
  * midnight counts in part on each day. Places count across the whole range from its oldest day, so a number means
  * the same spot on every day, on the map and beside the bars. Points must be sorted by time.
  */
-export function rangeDaysOf(points: Point[]): RangeDays {
+export function rangeDaysOf(points: Point[], named: readonly NamedPlace[] = []): RangeDays {
   const localDate = dateReader()
   const byDate = new Map<string, Point[]>()
   for (const point of points) {
@@ -36,7 +37,7 @@ export function rangeDaysOf(points: Point[]): RangeDays {
   const days = [...byDate]
     .sort(([a], [b]) => (a < b ? 1 : -1))
     .map(([date, points]) => {
-      const timeline = timelineOf(points)
+      const timeline = timelineOf(points, named)
       return { date, timeline, trips: timeline.entries.filter((entry) => entry.kind === "trip").length }
     })
   numberPlaces(days.toReversed())

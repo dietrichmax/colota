@@ -7,6 +7,7 @@ on:
       - "apps/server/**"
       - "fixtures/server/**"
       - "fixtures/thin/**"
+      - "fixtures/stays/**"
       - "packages/shared/src/**"
       - "packages/shared/logo/logo.svg"
       - "apps/mobile/android/app/src/test/resources/golden/export/**"

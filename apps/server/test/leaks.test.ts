@@ -75,6 +75,13 @@ test("the server stores no password, token or code in any column and shows no ro
   })
   assert.equal(kept.statusCode, 204)
   assert.equal((await asAnna("/api/trash", { from: "2020-01-01", to: "2020-01-02", points: 3 })).statusCode, 201)
+  const places = await server.app.inject({
+    method: "PUT",
+    url: "/api/places",
+    cookies: { "__Host-session": server.session },
+    payload: { version: 0, places: base64(randomBytes(1052)) }
+  })
+  assert.equal(places.statusCode, 200)
 
   const next = nextPhone(phone)
   const nextToken = await server.pairPhone("New phone")

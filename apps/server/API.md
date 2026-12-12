@@ -60,6 +60,8 @@ Every route below answers 401 for an unknown token. Each request counts before i
 | `POST /v1/live-links/:id/blocks` | upload | 200 with a result per block |
 | `DELETE /v1/live-links/:id` | upload | 204 |
 | `PUT /v1/device/status` | upload | 204 |
+| `GET /v1/places` | read | 200 `{"version": …, "places": "…"}` |
+| `PUT /v1/places` | upload | 200 `{"version": …}` |
 | `DELETE /v1/device` | upload | 204 |
 
 A phone is the recording phone after a 201 or 200 from `POST /v1/account` or the switch, until it gets a 401. Uploads, `POST /v1/deletions`, `PUT /v1/account/wrapped-key` and `DELETE /v1/trash/:id` from any other device answer 403, also before the account has keys.
@@ -221,6 +223,17 @@ A newly paired phone takes over:
 | Status | Meaning                   |
 | ------ | ------------------------- |
 | 400    | `status` is not 540 bytes |
+
+### Places
+
+The account's named places are one list, sealed as `FORMATS.md` describes (Places), which the browser and every device of the user read and the browser and the recording phone replace whole, since among the phones only the recording one holds the seed. `GET /v1/places` answers `{"version": n, "places": "…"}`, where `version` counts the writes; before the first it is 0 and `places` is null. `PUT /v1/places {"version": n, "places": "…"}` stores a list based on the one read at `n` and answers the new version. When another writer stored a list since, it answers 409 and keeps that one, so the writer reads it, makes its change again and sends it with the new version. A writer that can't open the stored list doesn't write over it.
+
+| Status | Meaning |
+| --- | --- |
+| 400 | `places` is not a sealed list of a size `FORMATS.md` allows, in canonical base64, or the body has another field |
+| 403 | The device is not the recording phone |
+| 404 | The account has no keys yet |
+| 409 | Another writer stored a list after `version` |
 
 ### Unpairing
 

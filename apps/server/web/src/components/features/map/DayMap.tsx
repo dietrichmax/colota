@@ -8,37 +8,17 @@ import {
   type FilterSpecification,
   type GeoJSONSource,
   LngLatBounds,
-  Map as MapLibre,
-  setTrustedTypesPolicy,
-  setWorkerUrl
+  Map as MapLibre
 } from "maplibre-gl"
 import type { FeatureCollection } from "geojson"
-import "maplibre-gl/dist/maplibre-gl.css"
-import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { type Entry, RANGE_COLOR, tripColor } from "../../../history/timeline.ts"
-import { mapPolicy } from "../../../utils/trustedTypes.ts"
 import { FullScreenButton } from "./FullScreenButton.tsx"
+import { CREDITS, DARK, styleUrl, token } from "./mapSetup.ts"
 import { IconButton } from "../../ui/IconButton.tsx"
 import { InfoIcon, MinusIcon, PlusIcon } from "../../ui/icons.tsx"
 import "./DayMap.css"
 
-setTrustedTypesPolicy(mapPolicy)
-setWorkerUrl(workerUrl)
-
-// The tiles load from here in the browser, so the Colota server never learns which areas are looked at. Copies of the
-// app's MAP_STYLE_URL_* and FALLBACK_ATTRIBUTION_LINKS.
-const STYLES = {
-  light: "https://maps.mxd.codes/styles/bright/style.json",
-  dark: "https://maps.mxd.codes/styles/dark/style.json"
-}
-const CREDITS = [
-  { url: "https://www.openstreetmap.org/copyright", label: "© OpenStreetMap contributors" },
-  { url: "https://openmaptiles.org", label: "© OpenMapTiles" },
-  { url: "https://openfreemap.org", label: "OpenFreeMap" },
-  { url: "https://maps.mxd.codes", label: "maps.mxd.codes" }
-]
-const DARK = matchMedia("(prefers-color-scheme: dark)")
 const PADDING = { top: 48, right: 72, bottom: 48, left: 48 }
 // Where stays collide, the picked ones win, then the lower place number.
 const PLACE_FIRST: ExpressionSpecification = ["get", "place"]
@@ -83,7 +63,6 @@ function boundsOf(entries: Entry[], position: LngLat | null = null): LngLatBound
 
 /** Adds the day's layers; a new style drops them, so this runs after every style load, also to follow the theme. */
 function addLayers(map: MapLibre) {
-  const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
   const [card, primary, text] = [token("--color-card"), token("--color-primary"), token("--color-text")]
   map.addSource("day", { type: "geojson", data: featuresOf([], false) })
   const trips: FilterSpecification = ["==", ["geometry-type"], "LineString"]
@@ -201,7 +180,7 @@ export function DayMap({
   useEffect(() => {
     const created = new MapLibre({
       container: container.current!,
-      style: DARK.matches ? STYLES.dark : STYLES.light,
+      style: styleUrl(),
       attributionControl: false,
       center: [0, 20],
       zoom: 1
@@ -224,7 +203,7 @@ export function DayMap({
       created.on("mouseenter", layer, () => (created.getCanvas().style.cursor = "pointer"))
       created.on("mouseleave", layer, () => (created.getCanvas().style.cursor = ""))
     }
-    const theme = () => created.setStyle(DARK.matches ? STYLES.dark : STYLES.light)
+    const theme = () => created.setStyle(styleUrl())
     DARK.addEventListener("change", theme)
     return () => {
       DARK.removeEventListener("change", theme)

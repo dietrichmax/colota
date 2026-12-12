@@ -245,6 +245,20 @@ export const migrations = [
   create policy household on trash
     using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
 
+  -- The account's named places, sealed by the browser or a phone (FORMATS.md). Replaced whole; the version counts the
+  -- writes, so a write based on an older list gets 409.
+  create table places (
+    user_id uuid primary key,
+    household_id uuid not null,
+    version int not null check (version >= 1),
+    places bytea not null,
+    foreign key (household_id, user_id) references users (household_id, id) on delete cascade
+  );
+  alter table places enable row level security;
+  alter table places force row level security;
+  create policy household on places
+    using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
+
   -- A browser session asks a phone of its user to unlock it and, once a phone answered, holds the seed sealed under
   -- the one-time key of the QR code, which the server never sees. One per session.
   create table unlock_requests (

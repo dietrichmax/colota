@@ -13,6 +13,7 @@
 
 .map-card-title {
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .map-card-sub {

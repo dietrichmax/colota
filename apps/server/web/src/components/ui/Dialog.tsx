@@ -6,16 +6,23 @@
 import { type ReactNode, type RefObject, useId } from "react"
 import "./Dialog.css"
 
-type Props = { ref: RefObject<HTMLDialogElement | null>; title: string; subtitle?: string; children: ReactNode }
+type Props = {
+  ref: RefObject<HTMLDialogElement | null>
+  title: string
+  subtitle?: string
+  children: ReactNode
+  onClose?: () => void
+}
 
 /** A modal card with a title; a click beside it closes it. Opened with `showModal()`. */
-export function Dialog({ ref, title, subtitle, children }: Props) {
+export function Dialog({ ref, title, subtitle, children, onClose }: Props) {
   const titleId = useId()
   return (
     <dialog
       ref={ref}
       className="dialog floating"
       aria-labelledby={titleId}
+      onClose={onClose}
       onClick={(event) => event.target === ref.current && ref.current.close()}
     >
       <div className="dialog-body">

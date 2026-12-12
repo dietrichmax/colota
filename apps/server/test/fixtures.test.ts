@@ -133,7 +133,31 @@ test("the block key opens the phone's status for its own device only, as JSON pa
   )
 })
 
-test("the server takes the account, every block and the status of the test vectors", async (t) => {
+test("the block key opens the account's places, as JSON padded with spaces to 1 KiB", () => {
+  const { fields, plaintext } = fixture.places
+  const bytes = base64(fixture.places.bytes)
+  assert.equal(bytes.length, 12 + 1024 + 16)
+  const opened = open(
+    base64(fixture.seed.block),
+    bytes.subarray(0, 12),
+    bytes.subarray(12),
+    frame([Buffer.from("colota/places/v1")])
+  )
+  assert.equal(opened.toString("base64"), plaintext)
+  assert.match(opened.toString(), /^\{.*\} {2,}$/)
+  assert.deepEqual(JSON.parse(opened.toString()), fields)
+  // Under the status's label it doesn't open, so one sealed object can't pass for another.
+  assert.throws(() =>
+    open(
+      base64(fixture.seed.block),
+      bytes.subarray(0, 12),
+      bytes.subarray(12),
+      frame([Buffer.from("colota/device-status/v1")])
+    )
+  )
+})
+
+test("the server takes the account, every block, the status and the places of the test vectors", async (t) => {
   const { account, device, seed, day } = fixture
   const server = await start(t, undefined, { account, device, keyCheck: seed.keyCheck })
 
@@ -162,4 +186,11 @@ test("the server takes the account, every block and the status of the test vecto
     payload: { status: fixture.status.bytes }
   })
   assert.equal(status.statusCode, 204)
+  const places = await server.app.inject({
+    method: "PUT",
+    url: "/v1/places",
+    headers: { authorization: `Bearer ${server.token}` },
+    payload: { version: 0, places: fixture.places.bytes }
+  })
+  assert.equal(places.statusCode, 200)
 })

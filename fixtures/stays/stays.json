@@ -1,0 +1,214 @@
+{
+  "cases": [
+    {
+      "name": "a day without a trip is one stay at the mean of its points",
+      "points": [
+        [52.5, 13.4, 1772449200],
+        [52.5002, 13.4, 1772449800],
+        [52.5, 13.4003, 1772450400],
+        [52.4998, 13.4, 1772451000],
+        [52.5, 13.3997, 1772451600]
+      ],
+      "overrides": [],
+      "places": [],
+      "entries": [
+        { "stay": { "start": 1772449200, "end": 1772451600, "latitude": 52.5, "longitude": 13.4, "place": null } }
+      ]
+    },
+    {
+      "name": "a day of one point is one stay at that point",
+      "points": [[52.5, 13.4, 1772449200]],
+      "overrides": [],
+      "places": [],
+      "entries": [
+        { "stay": { "start": 1772449200, "end": 1772449200, "latitude": 52.5, "longitude": 13.4, "place": null } }
+      ]
+    },
+    {
+      "name": "stays run from the first point to the first trip and between trips, at the mean of the points between",
+      "points": [
+        [52.5, 13.4, 1772449200],
+        [52.5002, 13.4, 1772449320],
+        [52.5, 13.4003, 1772449440],
+        [52.501, 13.4, 1772450340],
+        [52.502, 13.4, 1772450400],
+        [52.503, 13.4, 1772450460],
+        [52.504, 13.4, 1772450520],
+        [52.505, 13.4, 1772450580],
+        [52.51, 13.4, 1772451480],
+        [52.5102, 13.4, 1772451600],
+        [52.51, 13.4003, 1772451720],
+        [52.509, 13.4, 1772452620],
+        [52.508, 13.4, 1772452680],
+        [52.507, 13.4, 1772452740]
+      ],
+      "overrides": [],
+      "places": [],
+      "entries": [
+        {
+          "stay": {
+            "start": 1772449200,
+            "end": 1772450340,
+            "latitude": 52.5000667,
+            "longitude": 13.4001,
+            "place": null
+          }
+        },
+        { "trip": { "start": 1772450340, "end": 1772450580 } },
+        {
+          "stay": {
+            "start": 1772450580,
+            "end": 1772452620,
+            "latitude": 52.5100667,
+            "longitude": 13.4001,
+            "place": null
+          }
+        },
+        { "trip": { "start": 1772452620, "end": 1772452740 } }
+      ]
+    },
+    {
+      "name": "a stay after the last trip runs to the last point",
+      "points": [
+        [52.5, 13.4, 1772449200],
+        [52.501, 13.4, 1772449260],
+        [52.502, 13.4, 1772449320],
+        [52.503, 13.4, 1772449380],
+        [52.504, 13.4, 1772449440],
+        [52.51, 13.4, 1772450400],
+        [52.5102, 13.4, 1772450700],
+        [52.51, 13.4003, 1772451000]
+      ],
+      "overrides": [],
+      "places": [],
+      "entries": [
+        { "trip": { "start": 1772449200, "end": 1772449440 } },
+        {
+          "stay": {
+            "start": 1772449440,
+            "end": 1772451000,
+            "latitude": 52.5100667,
+            "longitude": 13.4001,
+            "place": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "trips with no point between them leave a stay where the first one ended",
+      "points": [
+        [52.5, 13.4, 1772449200],
+        [52.501, 13.4, 1772449260],
+        [52.502, 13.4, 1772449320],
+        [52.503, 13.4, 1772449380],
+        [52.504, 13.4, 1772449440],
+        [52.515, 13.4, 1772450640],
+        [52.516, 13.4, 1772450700],
+        [52.517, 13.4, 1772450760],
+        [52.518, 13.4, 1772450820],
+        [52.519, 13.4, 1772450880]
+      ],
+      "overrides": [],
+      "places": [],
+      "entries": [
+        { "trip": { "start": 1772449200, "end": 1772449440 } },
+        { "stay": { "start": 1772449440, "end": 1772450640, "latitude": 52.504, "longitude": 13.4, "place": null } },
+        { "trip": { "start": 1772450640, "end": 1772450880 } }
+      ]
+    },
+    {
+      "name": "a merged gap leaves one trip and no stay",
+      "points": [
+        [52.5, 13.4, 1772449200],
+        [52.501, 13.4, 1772449260],
+        [52.502, 13.4, 1772449320],
+        [52.503, 13.4, 1772449380],
+        [52.504, 13.4, 1772449440],
+        [52.515, 13.4, 1772450640],
+        [52.516, 13.4, 1772450700],
+        [52.517, 13.4, 1772450760],
+        [52.518, 13.4, 1772450820],
+        [52.519, 13.4, 1772450880]
+      ],
+      "overrides": [[1772449440, 1772450640, 0]],
+      "places": [],
+      "entries": [{ "trip": { "start": 1772449200, "end": 1772450880 } }]
+    },
+    {
+      "name": "each stay takes the name of the place that reaches it",
+      "points": [
+        [52.5, 13.4, 1772449200],
+        [52.5002, 13.4, 1772449320],
+        [52.5, 13.4003, 1772449440],
+        [52.501, 13.4, 1772450340],
+        [52.502, 13.4, 1772450400],
+        [52.503, 13.4, 1772450460],
+        [52.504, 13.4, 1772450520],
+        [52.505, 13.4, 1772450580],
+        [52.51, 13.4, 1772451480],
+        [52.5102, 13.4, 1772451600],
+        [52.51, 13.4003, 1772451720],
+        [52.509, 13.4, 1772452620],
+        [52.508, 13.4, 1772452680],
+        [52.507, 13.4, 1772452740]
+      ],
+      "overrides": [],
+      "places": [
+        { "name": "Home", "latitude": 52.5, "longitude": 13.4, "radius": 75 },
+        { "name": "Office", "latitude": 52.51, "longitude": 13.4, "radius": 100 }
+      ],
+      "entries": [
+        {
+          "stay": {
+            "start": 1772449200,
+            "end": 1772450340,
+            "latitude": 52.5000667,
+            "longitude": 13.4001,
+            "place": "Home"
+          }
+        },
+        { "trip": { "start": 1772450340, "end": 1772450580 } },
+        {
+          "stay": {
+            "start": 1772450580,
+            "end": 1772452620,
+            "latitude": 52.5100667,
+            "longitude": 13.4001,
+            "place": "Office"
+          }
+        },
+        { "trip": { "start": 1772452620, "end": 1772452740 } }
+      ]
+    },
+    {
+      "name": "a place names a stay that lies within its radius",
+      "points": [[52.5, 13.4, 1772449200]],
+      "overrides": [],
+      "places": [{ "name": "Kiosk", "latitude": 52.5004, "longitude": 13.4, "radius": 45 }],
+      "entries": [
+        { "stay": { "start": 1772449200, "end": 1772449200, "latitude": 52.5, "longitude": 13.4, "place": "Kiosk" } }
+      ]
+    },
+    {
+      "name": "a place leaves a stay just outside its radius unnamed",
+      "points": [[52.5, 13.4, 1772449200]],
+      "overrides": [],
+      "places": [{ "name": "Kiosk", "latitude": 52.5004, "longitude": 13.4, "radius": 44 }],
+      "entries": [
+        { "stay": { "start": 1772449200, "end": 1772449200, "latitude": 52.5, "longitude": 13.4, "place": null } }
+      ]
+    },
+    {
+      "name": "of two places that reach a stay the nearer names it, wherever it is listed",
+      "points": [[52.5, 13.4, 1772449200]],
+      "overrides": [],
+      "places": [
+        { "name": "Kiosk", "latitude": 52.5004, "longitude": 13.4, "radius": 50 },
+        { "name": "Bench", "latitude": 52.5002, "longitude": 13.4, "radius": 50 }
+      ],
+      "entries": [
+        { "stay": { "start": 1772449200, "end": 1772449200, "latitude": 52.5, "longitude": 13.4, "place": "Bench" } }
+      ]
+    }
+  ]
+}
