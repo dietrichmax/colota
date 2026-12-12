@@ -31,11 +31,11 @@
   flex: 1 1 320px;
   max-width: 420px;
   box-sizing: border-box;
-  padding: var(--space-20);
+  padding: var(--space-lg);
   display: flex;
   flex-direction: column;
   gap: var(--space-xl);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--color-card);
 }
 
@@ -55,7 +55,7 @@
 
 .locked-bar {
   height: 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-pill);
   background: var(--color-well);
 }
 
@@ -69,29 +69,25 @@
   justify-content: center;
 }
 
+/* A dialog over the placeholders, so it keeps a dialog's corner. */
 .locked-overlay > .card {
   width: 460px;
   max-width: 100%;
-  padding: calc(var(--space-xl) + var(--space-xs));
+  padding: var(--space-xl);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-floating);
 }
 
 .locked-title {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-md);
 }
 
 .locked-badge {
   flex: none;
-  width: 44px;
-  height: 44px;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  color: var(--color-on-primary-container);
-  background: var(--color-primary-container);
+  color: var(--color-text-secondary);
 }
 
 @media (max-width: 700px) {

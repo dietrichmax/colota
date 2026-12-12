@@ -1,21 +1,39 @@
+/* The app's RadioRow: one card of rows, the choice shown by the dot alone. */
 .history-choices {
   margin: 0;
   padding: 0;
   border: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
 }
 
 .history-choice {
+  position: relative;
+  box-sizing: border-box;
+  min-height: var(--size-row);
   display: flex;
   align-items: center;
   gap: var(--space-md);
-  padding: var(--space-md) var(--space-lg);
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-md);
-  background-color: var(--color-card);
+  padding: var(--space-lg);
   cursor: pointer;
+}
+
+.history-choice:first-of-type {
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
+.history-choice:last-of-type {
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+
+/* The divider starts at the text, past the dot. */
+.history-choice + .history-choice::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: calc(var(--space-lg) + 24px + var(--space-md));
+  right: var(--space-lg);
+  border-top: 1px solid var(--color-divider);
 }
 
 @media (hover: hover) {
@@ -28,50 +46,65 @@
   background-image: var(--press-layer);
 }
 
+.history-choice:has(input:focus-visible) {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.history-choice:has(input:focus-visible)::before {
+  display: none;
+}
+
 .history-choice input {
   flex: none;
   box-sizing: border-box;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   margin: 0;
+  display: grid;
+  place-content: center;
   border: 2px solid var(--color-border);
   border-radius: var(--radius-pill);
   appearance: none;
   cursor: pointer;
 }
 
-/* The card's fill shows between the ring and the dot. */
+.history-choice input::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-pill);
+}
+
 .history-choice input:checked {
-  padding: 3px;
   border-color: var(--color-primary);
+}
+
+.history-choice input:checked::before {
   background-color: var(--color-primary);
-  background-clip: content-box;
 }
 
-.history-choice input:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
-/* Forced colours drop fills, so the dot keeps a system colour of its own. */
-@media (forced-colors: active) {
-  .history-choice input:checked {
-    forced-color-adjust: none;
-    border-color: Highlight;
-    background-color: Highlight;
+/* The row draws the ring; a browser without :has() keeps the radio's own. */
+@supports selector(:has(*)) {
+  .history-choice input:focus-visible {
+    outline: none;
   }
 }
 
-.history-choice-icon {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-pill);
-  background: var(--color-well);
-  color: var(--color-link);
+/* Forced colours drop fills, so the ring and the dot keep system colours of their own. */
+@media (forced-colors: active) {
+  .history-choice input {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+  }
+
+  .history-choice input:checked {
+    border-color: Highlight;
+  }
+
+  .history-choice input:checked::before {
+    background-color: Highlight;
+  }
 }
 
 .history-choice-text {
@@ -86,25 +119,6 @@
 
 .history-choice-title {
   font-size: var(--fs-input);
-  font-weight: 600;
-  color: var(--color-text);
-}
-
-.history-formats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-6);
-  margin-top: var(--space-xs);
-}
-
-.history-formats span {
-  display: inline-flex;
-  align-items: center;
-  height: 26px;
-  padding: 0 var(--space-sm);
-  border-radius: var(--radius-sm);
-  background: var(--color-well);
-  font-size: var(--fs-caption);
   font-weight: 500;
   color: var(--color-text);
 }

@@ -22,15 +22,15 @@ import { Calendar } from "./Calendar.tsx"
 import { RangeFields } from "./RangeFields.tsx"
 import { shortDate } from "./dates.ts"
 import { IconButton } from "./IconButton.tsx"
-import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx"
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx"
 import "./DayPicker.css"
 
 type Props = { range: DateRange; today: string; onChange: (range: DateRange) => void }
 
-/** The shown day or range as a pill between previous and next; the pill opens the presets and a calendar. */
+/** The shown day or range between previous and next, as in the app; it opens the presets and a calendar. */
 export function DayPicker({ range, today, onChange }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const pill = useRef<HTMLButtonElement>(null)
+  const date = useRef<HTMLButtonElement>(null)
   // Raised on every open, so the calendar starts afresh at the shown range.
   const [opens, setOpens] = useState(0)
   const [custom, setCustom] = useState<CustomRange | null>(null)
@@ -42,13 +42,15 @@ export function DayPicker({ range, today, onChange }: Props) {
   const error = custom && rangeError(custom, today)
 
   function show() {
-    const box = pill.current!.getBoundingClientRect()
-    dialog.current!.style.setProperty("--anchor-top", `${box.bottom + 8}px`)
-    dialog.current!.style.setProperty("--anchor-right", `${document.documentElement.clientWidth - box.right}px`)
+    const box = date.current!.getBoundingClientRect()
     setCustom(null)
     setShown(range.to < today ? range.to : today)
     setOpens((n) => n + 1)
     dialog.current!.showModal()
+    // Under the dates, moved left as far as the window needs.
+    const room = document.documentElement.clientWidth - dialog.current!.offsetWidth - 16
+    dialog.current!.style.setProperty("--anchor-top", `${box.bottom + 8}px`)
+    dialog.current!.style.setProperty("--anchor-left", `${Math.max(16, Math.min(box.left, room))}px`)
   }
   const close = () => dialog.current!.close()
   function choose(next: DateRange) {
@@ -71,16 +73,16 @@ export function DayPicker({ range, today, onChange }: Props) {
         <ChevronLeftIcon />
       </IconButton>
       <button
-        ref={pill}
+        ref={date}
         type="button"
-        id="day-picker-pill"
-        className="day-picker-pill"
+        id="day-picker-date"
+        className="day-picker-date"
         aria-haspopup="dialog"
         aria-label={`Choose dates, ${name}`}
         onClick={show}
       >
-        <CalendarIcon />
         <span>{name}</span>
+        <ChevronDownIcon size={16} />
       </button>
       <IconButton
         label={stepLabel(range, 1)}

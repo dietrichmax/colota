@@ -58,7 +58,7 @@ export function ImportPage({ email, accountMenu, onAddPhone, onOpenHistory, onSi
         />
         <div className="actions">
           {stage.kind === "running" && (
-            <Button variant="outlined" disabled={stage.pausing} onClick={pause}>
+            <Button variant="secondary" disabled={stage.pausing} onClick={pause}>
               {stage.pausing ? "Pausing…" : "Pause"}
             </Button>
           )}
@@ -89,7 +89,7 @@ export function ImportPage({ email, accountMenu, onAddPhone, onOpenHistory, onSi
               Reading the file. Nothing is sent to Colota Server yet.
             </p>
             <div className="actions">
-              <Button variant="outlined" onClick={cancelTest}>
+              <Button variant="plain" onClick={cancelTest}>
                 Cancel
               </Button>
             </div>
@@ -125,7 +125,7 @@ export function ImportPage({ email, accountMenu, onAddPhone, onOpenHistory, onSi
                 </p>
                 <div className="actions">
                   <Button onClick={onOpenHistory}>Open history</Button>
-                  <Button variant="outlined" onClick={another}>
+                  <Button variant="secondary" onClick={another}>
                     Import another file
                   </Button>
                 </div>

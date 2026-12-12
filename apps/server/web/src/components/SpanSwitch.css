@@ -1,67 +1,70 @@
-/* Material's segmented button: equal segments wide enough for the check, so picking one moves nothing. */
+/* The app's ChipGroup on the page: card chips, the current one on primaryContainer with a leading check. */
 .span-switch {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  overflow: hidden;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-card);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
 }
 
 .span-switch button {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: var(--space-6);
-  min-width: 96px;
-  height: 40px;
+  gap: var(--space-xs);
+  height: var(--size-chip);
   padding: 0 var(--space-md);
   border: 0;
-  background-color: transparent;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-card);
   color: var(--color-text);
   font: inherit;
-  font-size: var(--fs-body);
+  font-size: var(--fs-caption);
   font-weight: 500;
   cursor: pointer;
-}
-
-.span-switch button + button {
-  border-left: 1px solid var(--color-divider);
 }
 
 .span-switch button[aria-pressed="true"] {
   background-color: var(--color-primary-container);
   color: var(--color-on-primary-container);
-}
-
-.span-switch button:disabled {
-  color: var(--color-text-disabled);
-  cursor: default;
+  font-weight: 600;
 }
 
 @media (hover: hover) {
-  .span-switch button:enabled:hover {
+  .span-switch button:hover {
     background-image: var(--hover-layer);
   }
 }
 
-.span-switch button:enabled:active {
+.span-switch button:active {
   background-image: var(--press-layer);
 }
 
 .span-switch button:focus-visible {
   outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
 
-/* A phone gives the switch its own row, with less padding so four fit in 360px with the check. */
+/* A 32px chip, 48px to hit with a finger, as the app's hit slop. */
+@media (pointer: coarse) {
+  .span-switch button::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--space-sm)) 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .span-switch button {
+    border: 1px solid ButtonText;
+  }
+
+  .span-switch button[aria-pressed="true"] {
+    border-color: Highlight;
+  }
+}
+
+/* A phone gives the chips their own row. */
 @media (max-width: 700px) {
   .span-switch {
     flex: 1 1 100%;
-  }
-
-  .span-switch button {
-    min-width: 0;
-    padding: 0 var(--space-xs);
   }
 }

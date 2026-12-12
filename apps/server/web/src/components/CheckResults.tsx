@@ -14,8 +14,8 @@ export function CheckResults({ label, checks }: { label: string; checks: CheckRe
       {checks.map((check) => (
         <li key={check.title} className={check.ok === undefined ? "check" : check.ok ? "check ok" : "check warn"}>
           <span className="check-icon">
-            {check.ok === true && <CheckIcon />}
-            {check.ok === false && <WarningIcon />}
+            {check.ok === true && <CheckIcon size={20} />}
+            {check.ok === false && <WarningIcon size={20} />}
           </span>
           <div className="check-text">
             <span className="check-title">{check.title}</span>

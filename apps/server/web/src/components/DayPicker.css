@@ -1,41 +1,57 @@
 .day-picker {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
+  gap: var(--space-xs);
 }
 
 /* Wide enough for every name but a week across New Year, so stepping doesn't move the arrows. */
-.day-picker-pill {
+.day-picker-date {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-sm);
+  gap: var(--space-xs);
   min-width: 256px;
   height: 40px;
-  padding: 0 var(--space-lg);
+  padding: 0 var(--space-sm);
   border: 0;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-card);
+  border-radius: var(--radius-sm);
+  background-color: transparent;
   color: var(--color-text);
-  font: 500 var(--fs-body) var(--font);
+  font: 600 var(--fs-label) var(--font);
   white-space: nowrap;
   cursor: pointer;
 }
 
+.day-picker-date svg {
+  flex: none;
+  color: var(--color-text-secondary);
+}
+
 @media (hover: hover) {
-  .day-picker-pill:hover {
+  .day-picker-date:hover {
     background-image: var(--hover-layer);
   }
 }
 
-.day-picker-pill:active {
+.day-picker-date:active {
   background-image: var(--press-layer);
 }
 
-/* A popover under the pill: modal for the focus and Esc, but without a scrim. */
+.day-picker-date:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .day-picker-date {
+    height: 48px;
+  }
+}
+
+/* A popover under the dates: modal for the focus and Esc, but without a scrim. */
 .day-picker-dialog {
   position: fixed;
-  inset: var(--anchor-top, 96px) var(--anchor-right, 24px) auto auto;
+  inset: var(--anchor-top, 96px) auto auto var(--anchor-left, 24px);
   margin: 0;
   padding: 0;
   border: 0;
@@ -65,7 +81,7 @@
   height: 40px;
   padding: 0 var(--space-md);
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text);
   font: inherit;
@@ -119,12 +135,12 @@
     min-width: 0;
   }
 
-  .day-picker-pill {
+  .day-picker-date {
     flex: 1 1 auto;
     min-width: 0;
   }
 
-  .day-picker-pill span {
+  .day-picker-date span {
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -153,6 +169,7 @@
   }
 
   .day-picker-presets button {
+    position: relative;
     flex: none;
     height: var(--size-chip);
     background-color: var(--color-well);
@@ -164,6 +181,19 @@
 
   .day-picker-calendar .actions {
     align-self: stretch;
+  }
+}
+
+/* Chips keep their 32px and reach 48 for a finger, so the rows sit 16 apart. */
+@media (max-width: 700px) and (pointer: coarse) {
+  .day-picker-presets {
+    row-gap: var(--space-lg);
+  }
+
+  .day-picker-presets button::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--space-sm)) 0;
   }
 }
 

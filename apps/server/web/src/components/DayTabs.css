@@ -19,13 +19,13 @@
   color: var(--color-text-secondary);
   font: inherit;
   font-size: var(--fs-body);
-  font-weight: 600;
   cursor: pointer;
 }
 
 .day-tabs button[aria-pressed="true"] {
   border-bottom-color: var(--color-primary);
   color: var(--color-text);
+  font-weight: 700;
 }
 
 @media (hover: hover) {

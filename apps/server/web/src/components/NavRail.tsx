@@ -4,7 +4,7 @@
  */
 
 import type { ReactNode } from "react"
-import { HistoryIcon, SettingsIcon } from "./icons.tsx"
+import { SettingsIcon, TrackMark } from "./icons.tsx"
 import { Logo } from "./Logo.tsx"
 import "./NavRail.css"
 
@@ -17,7 +17,7 @@ type ItemProps = { icon: ReactNode; label: string; current?: boolean; onClick: (
 function Item({ icon, label, current, onClick }: ItemProps) {
   return (
     <button type="button" className="rail-item" aria-current={current ? "page" : undefined} onClick={onClick}>
-      <span className="rail-icon">{icon}</span>
+      {icon}
       {label}
     </button>
   )
@@ -30,7 +30,7 @@ export function NavRail({ page, onOpen }: Props) {
       <span className="rail-logo" title="Colota Server">
         <Logo />
       </span>
-      <Item icon={<HistoryIcon />} label="History" current={page === "history"} onClick={() => onOpen("history")} />
+      <Item icon={<TrackMark />} label="History" current={page === "history"} onClick={() => onOpen("history")} />
       <Item icon={<SettingsIcon />} label="Settings" current={page !== "history"} onClick={() => onOpen("settings")} />
     </nav>
   )

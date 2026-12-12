@@ -30,7 +30,7 @@ export function DevicesTab({ email, onAddPhone, onLockHere }: Props) {
           onRemoved={load}
           action={
             !local && (
-              <Button onClick={onAddPhone}>
+              <Button variant="secondary" onClick={onAddPhone}>
                 <PlusIcon />
                 Add a phone
               </Button>

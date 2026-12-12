@@ -18,7 +18,7 @@
   height: 40px;
   padding: 0 var(--space-md);
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-link);
   font: inherit;

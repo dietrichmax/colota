@@ -157,23 +157,27 @@ export function DayPage({
     <>
       <div className="day-header">
         <h1>History</h1>
-        <span className="day-account">{accountMenu}</span>
-        <DayPicker range={named} today={now} onChange={pick} />
-        <SpanSwitch range={range} onPick={switchSpan} />
-        <ExportButton trips={trips} range={range} today={now} />
-        <DayMenu
-          range={range}
-          today={now}
-          points={found?.points.length ?? 0}
-          onMoved={(entry) => {
-            setNote({
-              key: entry.id,
-              message: entry.from === entry.to ? "Day moved to trash" : "Days moved to trash",
-              undo: entry.id
-            })
-            retry()
-          }}
-        />
+        <div className="day-range">
+          <DayPicker range={named} today={now} onChange={pick} />
+          <SpanSwitch range={range} onPick={switchSpan} />
+        </div>
+        <div className="day-actions">
+          <ExportButton trips={trips} range={range} today={now} />
+          <DayMenu
+            range={range}
+            today={now}
+            points={found?.points.length ?? 0}
+            onMoved={(entry) => {
+              setNote({
+                key: entry.id,
+                message: entry.from === entry.to ? "Day moved to trash" : "Days moved to trash",
+                undo: entry.id
+              })
+              retry()
+            }}
+          />
+          {accountMenu}
+        </div>
       </div>
       <p className="visually-hidden" role="status">
         {state.kind === "loading" ? `Loading ${rangeText(range, now)}` : ""}
@@ -224,7 +228,7 @@ export function DayPage({
                       onOpen={() => {
                         openDay(place.day!)
                         // The card leaves with the range, so the focus moves to the dates, which now name the day.
-                        document.getElementById("day-picker-pill")?.focus()
+                        document.getElementById("day-picker-date")?.focus()
                       }}
                     />
                   )}

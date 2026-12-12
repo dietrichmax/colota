@@ -115,7 +115,7 @@ export function UnlockPage({ email, returning, onUnlocked, onAddPhone }: Props) 
       <Card role="region" aria-labelledby="locked-title">
         <div className="locked-title">
           <span className="locked-badge">
-            <LockIcon />
+            <LockIcon size={24} />
           </span>
           <div>
             <h2 id="locked-title">Your history is locked</h2>

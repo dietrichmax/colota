@@ -1,18 +1,45 @@
+.rows-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+/* The app's section title: above the card, in secondary text. */
+.rows-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-bottom: var(--space-xs);
+}
+
+.rows-head h2 {
+  font-size: var(--fs-label);
+  color: var(--color-text-secondary);
+}
+
 .rows {
-  padding: var(--space-sm) var(--space-20);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--color-card);
 }
 
 .row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-md);
-  padding: var(--space-md) 0;
+  padding: var(--space-md) var(--space-lg);
   font-size: var(--fs-body);
 }
 
-.row + .row {
+/* Dividers stop at the padding, as the app's. */
+.row + .row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--space-lg);
+  right: var(--space-lg);
   border-top: 1px solid var(--color-divider);
 }
 
@@ -24,15 +51,6 @@
 .row.warning,
 .row.warning .row-label {
   color: var(--color-warning);
-}
-
-.rows-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-md);
-  padding: var(--space-md) 0 var(--space-xs);
 }
 
 .rows-footer {

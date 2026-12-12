@@ -17,8 +17,7 @@ import { TrashTab } from "./TrashTab.tsx"
 import { UsersTab } from "./UsersTab.tsx"
 import "./SettingsPage.css"
 
-export type SettingsTab =
-  "account" | "devices" | "users" | "backups" | "storage" | "map" | "photos" | "transfer" | "trash"
+export type SettingsTab = "account" | "devices" | "users" | "backups" | "storage" | "transfer" | "trash"
 
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: "account", label: "Account" },
@@ -26,8 +25,6 @@ const TABS: { id: SettingsTab; label: string }[] = [
   { id: "users", label: "Users" },
   { id: "backups", label: "Backups and updates" },
   { id: "storage", label: "Storage" },
-  { id: "map", label: "Map" },
-  { id: "photos", label: "Photos" },
   { id: "transfer", label: "Export & import" },
   { id: "trash", label: "Trash" }
 ]
@@ -113,10 +110,7 @@ export function SettingsPage({
         {shown.id === "storage" && <StorageTab />}
         {shown.id === "trash" && <TrashTab email={me.email} />}
         {shown.id === "transfer" && <TransferTab onImport={onImport} />}
-        {(shown.id === "map" || shown.id === "photos") && <Later />}
       </div>
     </div>
   )
 }
-
-const Later = () => <p className="subtitle">Coming in a later version.</p>

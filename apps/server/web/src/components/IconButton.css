@@ -1,7 +1,19 @@
+/* A round glyph button: 40px to see, 48px to hit with a finger. */
 .button.icon-button {
+  position: relative;
   flex: none;
   width: 40px;
+  height: 40px;
   padding: 0;
+  border-radius: var(--radius-pill);
+}
+
+@media (pointer: coarse) {
+  .button.icon-button::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--space-xs));
+  }
 }
 
 .button.icon-button[aria-pressed="true"] {

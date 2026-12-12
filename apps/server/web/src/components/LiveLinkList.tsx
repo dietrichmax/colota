@@ -10,9 +10,9 @@ import { useLoad } from "../useLoad.ts"
 import { Button } from "./Button.tsx"
 import { ago } from "./dates.ts"
 import { ErrorMessage } from "./ErrorMessage.tsx"
-import { EyeIcon } from "./icons.tsx"
+import { ShareIcon } from "./icons.tsx"
 import { ListRow } from "./ListRow.tsx"
-import { Rows } from "./Rows.tsx"
+import { Row, Rows } from "./Rows.tsx"
 
 /** The running live links of the user's phones; the app creates them, and either side can end one. */
 export function LiveLinkList() {
@@ -51,12 +51,13 @@ export function LiveLinkList() {
         titled
         footer="A live link shows your phone's location to anyone who has it, from when it was created until it ends. Create one in the Colota app."
       >
+        {links.length === 0 && <Row label="No live link is running." />}
         {links.map((link) => {
           const status = `Started ${ago(link.createdAt, now)} · until ${endTime(link.endsAt, now)}`
           return (
             <ListRow
               key={link.id}
-              icon={<EyeIcon />}
+              icon={<ShareIcon />}
               title={link.device}
               status={status}
               actions={

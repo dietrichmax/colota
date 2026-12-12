@@ -26,18 +26,18 @@ type Props = {
 }
 
 type CardProps = {
-  tone: "primary" | "quiet" | "error"
+  error?: boolean
   icon: ReactNode
   title: string
   text: string
   children: ReactNode
 }
 
-function StatusCard({ tone, icon, title, text, children }: CardProps) {
+function StatusCard({ error, icon, title, text, children }: CardProps) {
   return (
-    <div className="day-status floating" role={tone === "error" ? "alert" : "status"}>
+    <div className="day-status floating" role={error ? "alert" : "status"}>
       <div className="day-status-heading">
-        <span className={`day-status-icon ${tone}`}>{icon}</span>
+        <span className={error ? "day-status-icon error" : "day-status-icon"}>{icon}</span>
         <h2>{title}</h2>
       </div>
       <p className="day-status-text">{text}</p>
@@ -56,8 +56,8 @@ function FailureCard({ failure, single, version, onRetry }: FailureProps) {
   const [report] = useState(() => failureReport(failure, version))
   return (
     <StatusCard
-      tone="error"
-      icon={<WarningIcon />}
+      error
+      icon={<WarningIcon size={24} />}
       title={single ? "This day couldn't be loaded" : "These days couldn't be loaded"}
       text={failureText(failure)}
     >
@@ -100,8 +100,7 @@ export function DayStatus({ state, range, today, version, onPick, onRetry, onAdd
     case "none":
       return (
         <StatusCard
-          tone="primary"
-          icon={<PhoneIcon />}
+          icon={<PhoneIcon size={24} />}
           title="No points yet"
           text="Points show up here a few minutes after your phone sends its first batch."
         >
@@ -116,8 +115,7 @@ export function DayStatus({ state, range, today, version, onPick, onRetry, onAdd
       const pickText = (next: DateRange) => (next.from === next.to ? shortDate(next.from) : spanOf(next, today))
       return (
         <StatusCard
-          tone="quiet"
-          icon={<CalendarIcon />}
+          icon={<CalendarIcon size={24} />}
           title={single ? `No points on ${name}` : `No points in ${name}`}
           text={
             state.trashed

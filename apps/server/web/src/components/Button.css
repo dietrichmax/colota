@@ -4,21 +4,28 @@
   justify-content: center;
   gap: var(--space-sm);
   height: 40px;
-  padding: 0 var(--space-20);
+  padding: 0 var(--space-lg);
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   font: inherit;
   font-size: var(--fs-body);
   font-weight: 600;
   cursor: pointer;
 }
 
-.button.filled,
+/* A finger gets Material's 48px target. */
+@media (pointer: coarse) {
+  .button {
+    height: 48px;
+  }
+}
+
+.button.primary,
 .button.danger {
   color: var(--color-text-on-primary);
 }
 
-.button.filled {
+.button.primary {
   background-color: var(--color-primary);
 }
 
@@ -26,28 +33,28 @@
   background-color: var(--color-error);
 }
 
+/* A second action beside a primary one, as the app's secondary Button. */
+.button.secondary {
+  background-color: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+}
+
 .button.plain {
   background-color: var(--color-card);
   color: var(--color-text);
 }
 
-/* A second action beside a filled one; the outline keeps it on any ground. */
-.button.outlined {
-  border: 1px solid var(--color-border);
-  background-color: var(--color-card);
-  color: var(--color-link);
-}
-
 /* On a card, a row list or a floating card the card fill would vanish, so the button takes the well's. */
 .card .button.plain,
 .rows .button.plain,
-.check-results .button.plain,
 .floating .button.plain {
   background-color: var(--color-well);
 }
 
+/* Disabled recedes as in the app: the well's fill and the disabled text, whatever the variant. */
 .button:disabled {
-  opacity: 0.6;
+  background-color: var(--color-well);
+  color: var(--color-text-disabled);
   cursor: default;
 }
 
@@ -59,4 +66,20 @@
 
 .button:not(:disabled):active {
   background-image: var(--press-layer);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Forced colours drop the fills, so every button keeps an outline. */
+@media (forced-colors: active) {
+  .button {
+    border: 1px solid ButtonText;
+  }
+
+  .button:disabled {
+    border-color: GrayText;
+  }
 }
