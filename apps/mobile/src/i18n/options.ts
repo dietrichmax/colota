@@ -5,10 +5,11 @@
 
 import en from "./locales/en.json"
 import es from "./locales/es.json"
+import hu from "./locales/hu.json"
 import ja from "./locales/ja.json"
 import zh from "./locales/zh.json"
 
-export const SUPPORTED_LANGUAGES = ["en", "es", "ja", "zh"] as const
+export const SUPPORTED_LANGUAGES = ["en", "es", "hu", "ja", "zh"] as const
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number]
 
 type CatalogKey = keyof typeof en
@@ -20,7 +21,13 @@ export type TranslationKey = CatalogKey | PluralBase<CatalogKey>
 export const FALLBACK_LANGUAGE: SupportedLanguage = "en"
 
 /** Each language in its own words, so a reader finds theirs whatever the app is set to. */
-export const LANGUAGE_NAMES: Record<SupportedLanguage, string> = { en: "English", es: "Español", ja: "日本語", zh: "简体中文" }
+export const LANGUAGE_NAMES: Record<SupportedLanguage, string> = {
+  en: "English",
+  es: "Español",
+  hu: "Magyar",
+  ja: "日本語",
+  zh: "简体中文"
+}
 
 /** The device tag carries a region, the catalogs do not. */
 export function resolveLanguage(tag: string | undefined): SupportedLanguage {
@@ -34,6 +41,7 @@ export const I18N_OPTIONS = {
   resources: {
     en: { translation: en },
     es: { translation: es },
+    hu: { translation: hu },
     ja: { translation: ja },
     zh: { translation: zh }
   },
