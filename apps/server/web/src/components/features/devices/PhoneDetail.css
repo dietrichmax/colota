@@ -1,0 +1,51 @@
+.phone-detail-name {
+  overflow-wrap: anywhere;
+}
+
+.phone-detail-sub {
+  margin-top: var(--space-xs);
+  font-size: var(--fs-description);
+  color: var(--color-text-secondary);
+}
+
+.phone-detail-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: var(--fs-description);
+}
+
+/* A state in words on a tint of its colour, as the app's status chip. */
+.phone-detail-chip {
+  padding: var(--space-xs) var(--space-md);
+  border-radius: var(--radius-sm);
+  background-color: color-mix(in srgb, var(--color-success) 12%, transparent);
+  color: var(--color-success);
+  font-weight: 500;
+}
+
+/* Name and value on one line, each under a divider, as the Devices mockup lists them. */
+.phone-facts {
+  margin: 0;
+  font-size: var(--fs-description);
+}
+
+.phone-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-sm) 0;
+  border-top: 1px solid var(--color-divider);
+}
+
+.phone-facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.phone-detail-remove {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}

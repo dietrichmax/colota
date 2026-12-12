@@ -29,6 +29,7 @@ type Props = {
   onPick: (range: DateRange) => void
   onRetry: () => void
   onAddPhone: () => void
+  onImport: () => void
   onOpenTrash: () => void
 }
 
@@ -75,7 +76,7 @@ function FailureCard({ failure, single, version, onRetry }: FailureProps) {
         </Button>
         <button
           type="button"
-          className="day-status-toggle"
+          className="day-status-link"
           aria-expanded={details}
           aria-controls="day-status-details"
           onClick={() => setDetails(!details)}
@@ -94,7 +95,7 @@ function FailureCard({ failure, single, version, onRetry }: FailureProps) {
 }
 
 /** What the map area shows instead of points: loading, nothing recorded yet, empty days or a failed load. */
-export function DayStatus({ state, range, today, version, onPick, onRetry, onAddPhone, onOpenTrash }: Props) {
+export function DayStatus({ state, range, today, version, onPick, onRetry, onAddPhone, onImport, onOpenTrash }: Props) {
   const single = range.from === range.to
   const name = rangeText(range, today)
   switch (state.kind) {
@@ -113,6 +114,9 @@ export function DayStatus({ state, range, today, version, onPick, onRetry, onAdd
         >
           <div className="actions">
             <Button onClick={onAddPhone}>Add a phone</Button>
+            <button type="button" className="day-status-link" onClick={onImport}>
+              Import older history
+            </button>
           </div>
         </StatusCard>
       )

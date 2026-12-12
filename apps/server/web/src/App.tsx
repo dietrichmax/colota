@@ -63,7 +63,7 @@ export function App() {
 
   // Each page is a history entry of its own, so the back gesture and a reload stay in Colota.
   const show = useCallback((next: Route) => {
-    // The unlock Backups asked for no longer applies once the user goes elsewhere.
+    // The unlock a section asked for no longer applies once the user goes elsewhere.
     if (next.page !== "history") unlockFor.current = null
     setSignOutFailed(false)
     setRoute(next)
@@ -200,7 +200,7 @@ export function App() {
                 onLockHere={() => stopKeeping().then(lock)}
                 onUnlock={() => {
                   open("history")
-                  unlockFor.current = "backups"
+                  unlockFor.current = tab
                 }}
               />
             )}
@@ -238,6 +238,7 @@ export function App() {
                 accountMenu={account}
                 onPlace={setPlace}
                 onAddPhone={addPhone}
+                onImport={() => open("import")}
                 onOpenTrash={() => open("settings", "trash")}
                 onSignedOut={signedOut}
               />

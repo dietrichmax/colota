@@ -13,6 +13,10 @@
   gap: var(--space-sm);
 }
 
+.card.well {
+  background-color: var(--color-well);
+}
+
 .card-text {
   color: var(--color-text-secondary);
 }

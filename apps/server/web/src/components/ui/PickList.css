@@ -1,0 +1,105 @@
+/* A card of rows that each open something beside it, as the app's list-detail; the open one is the selected row. */
+.pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  margin: 0;
+  padding: var(--space-sm);
+  border-radius: var(--radius-md);
+  background-color: var(--color-card);
+  list-style: none;
+}
+
+.pick-row {
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-lg);
+  min-height: var(--size-row);
+  padding: var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pick-row > svg,
+.pick-row-sub,
+.pick-row-chevron {
+  color: var(--color-text-secondary);
+}
+
+.pick-row > svg {
+  flex: none;
+}
+
+.pick-row-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pick-row-label {
+  overflow-wrap: anywhere;
+  font-size: var(--fs-label);
+  line-height: 1.25;
+  font-weight: 500;
+}
+
+.pick-row-sub {
+  font-size: var(--fs-description);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.pick-row-dot {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: var(--space-6);
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-success);
+}
+
+.pick-row-chevron {
+  flex: none;
+  display: flex;
+}
+
+/* The open one, as the app marks a selected row: the primary container, not a border. */
+.pick-row[aria-current] {
+  background-color: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+}
+
+.pick-row[aria-current] > svg,
+.pick-row[aria-current] .pick-row-sub,
+.pick-row[aria-current] .pick-row-chevron {
+  color: inherit;
+}
+
+.pick-row[aria-current] .pick-row-label {
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  .pick-row:hover {
+    background-image: var(--hover-layer);
+  }
+}
+
+.pick-row:active {
+  background-image: var(--press-layer);
+}
+
+.pick-row:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}

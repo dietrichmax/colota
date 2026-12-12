@@ -10,24 +10,19 @@ type Props = {
   icon: ReactNode
   title: string
   status: string
-  /** A success dot before the status; the words carry the state, the dot only repeats it. */
-  dot?: boolean
   actions?: ReactNode
-  /** Shown under the row, as a phone's removal form. */
+  /** Shown under the row, as a user's reset form. */
   children?: ReactNode
 }
 
-export function ListRow({ icon, title, status, dot, actions, children }: Props) {
+export function ListRow({ icon, title, status, actions, children }: Props) {
   return (
     <div className="row list-row">
       <div className="list-row-main">
         <span className="list-row-icon">{icon}</span>
         <span className="list-row-text">
           <span className="list-row-title">{title}</span>
-          <span className="list-row-status">
-            {dot && <span className="list-row-dot" />}
-            {status}
-          </span>
+          <span className="list-row-status">{status}</span>
         </span>
         {actions && <span className="list-row-actions">{actions}</span>}
       </div>

@@ -39,89 +39,9 @@
   grid-area: panel;
 }
 
-.settings-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xxs);
-  margin: 0;
-  padding: var(--space-sm);
-  border-radius: var(--radius-md);
-  background-color: var(--color-card);
-  list-style: none;
-}
-
-.settings-list a {
-  display: flex;
-  align-items: center;
-  gap: var(--space-lg);
-  min-height: var(--size-row);
-  padding: 0 var(--space-sm);
-  border-radius: var(--radius-sm);
-  color: var(--color-text);
-  text-decoration: none;
-}
-
-.settings-list a > svg,
-.settings-item-sub,
-.settings-item-chevron {
-  color: var(--color-text-secondary);
-}
-
-.settings-list a > svg {
-  flex: none;
-}
-
-.settings-item-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.settings-item-label {
-  font-size: var(--fs-label);
-  line-height: 1.25;
-  font-weight: 500;
-}
-
-.settings-item-sub {
-  font-size: var(--fs-description);
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
-.settings-item-chevron {
+/* The chevron only leads on where the list stands alone. */
+.settings-list .pick-row-chevron {
   display: none;
-}
-
-/* The open section, as the app marks a selected row: the primary container, not a border. */
-.settings-list a[aria-current] {
-  background-color: var(--color-primary-container);
-  color: var(--color-on-primary-container);
-}
-
-.settings-list a[aria-current] > svg,
-.settings-list a[aria-current] .settings-item-sub {
-  color: inherit;
-}
-
-.settings-list a[aria-current] .settings-item-label {
-  font-weight: 700;
-}
-
-@media (hover: hover) {
-  .settings-list a:hover {
-    background-image: var(--hover-layer);
-  }
-}
-
-.settings-list a:active {
-  background-image: var(--press-layer);
-}
-
-.settings-list a:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
 }
 
 @media (max-width: 1000px) {
@@ -142,7 +62,7 @@
     display: none;
   }
 
-  .settings-item-chevron {
+  .settings-list .pick-row-chevron {
     display: flex;
   }
 }

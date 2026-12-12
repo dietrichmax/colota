@@ -1,8 +1,15 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import type { BrowserSession, Device } from "../web/src/api.ts"
-import { browserName, browserStatus, phoneStatus } from "../web/src/components/features/devices/accessText.ts"
+import {
+  browserName,
+  batteryText,
+  browserStatus,
+  contactText,
+  phoneStatus
+} from "../web/src/components/features/devices/accessText.ts"
 import { ago, dayOf } from "../web/src/dates.ts"
+import { UNKNOWN } from "../web/src/history/points.ts"
 
 const NOW = Date.UTC(2026, 11, 5, 14)
 const before = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString()
@@ -12,6 +19,8 @@ const phone = (fields: Partial<Device>): Device => ({
   name: "Pixel 7",
   createdAt: before(60 * 24 * 30),
   lastUsedAt: null,
+  identity: null,
+  lastDay: null,
   recording: false,
   ...fields
 })
@@ -40,6 +49,19 @@ test("a phone says whether it records and when it last called, or that it never 
   )
   assert.equal(phoneStatus(phone({ lastUsedAt: before(2) }), NOW), "Last contact 2 min ago")
   assert.equal(phoneStatus(phone({}), NOW), `Paired ${dayOf(before(60 * 24 * 30))} · not connected yet`)
+})
+
+test("a phone's detail says when the server last heard from it, or that it never did", () => {
+  assert.equal(contactText(phone({ lastUsedAt: before(2) }), NOW), "Last contact 2 min ago")
+  assert.equal(contactText(phone({}), NOW), "Not connected yet")
+})
+
+test("the battery reads as the phone stored it, and not at all when it stored none", () => {
+  assert.equal(batteryText({ battery: 72, batteryStatus: 2 }), "72%, charging")
+  assert.equal(batteryText({ battery: 100, batteryStatus: 3 }), "100%, full")
+  assert.equal(batteryText({ battery: 18, batteryStatus: 1 }), "18%")
+  assert.equal(batteryText({ battery: 18, batteryStatus: UNKNOWN }), "18%")
+  assert.equal(batteryText({ battery: UNKNOWN, batteryStatus: 2 }), null)
 })
 
 test("a kept browser says until when, since that is when it locks by itself; another says on which day it was last used", () => {

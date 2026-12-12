@@ -349,7 +349,7 @@ export async function checkUpload(bytes: number): Promise<UploadCheck> {
   }
 }
 
-export type StoredDay = { day: number; inventory: { block?: string }[] }
+export type StoredDay = { day: number; inventory: { device?: string; block?: string }[] }
 
 /**
  * Every page of the UTC days from `from` to `to`, with their blocks. With `summary`, a day with a summary sends that
@@ -383,7 +383,16 @@ export async function logOut(): Promise<void> {
   if (!res.ok && res.status !== 401) throw new Error(`/api/logout answered ${res.status}`)
 }
 
-export type Device = { id: string; name: string; createdAt: string; lastUsedAt: string | null; recording: boolean }
+/** `identity` is the phone ID its blocks carry as `device`, null until it records; `lastDay` the newest UTC day of them. */
+export type Device = {
+  id: string
+  name: string
+  createdAt: string
+  lastUsedAt: string | null
+  identity: string | null
+  lastDay: number | null
+  recording: boolean
+}
 
 export type PasswordRefusal = { kind: "wrong" } | { kind: "limited"; retryAfterSeconds: number } | { kind: "failed" }
 

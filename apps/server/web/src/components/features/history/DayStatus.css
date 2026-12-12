@@ -33,7 +33,7 @@
   color: var(--color-text-secondary);
 }
 
-.day-status-toggle {
+.day-status-link {
   padding: 0;
   border: 0;
   background: none;
