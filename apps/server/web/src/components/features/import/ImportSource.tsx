@@ -5,7 +5,7 @@
 
 import { useId, useRef } from "react"
 import { Button } from "../../ui/Button.tsx"
-import { sizeText } from "../../../sizeText.ts"
+import { sizeText } from "../../../utils/sizeText.ts"
 import "./ImportSource.css"
 import "../../ui/TextField.css"
 

@@ -4,7 +4,7 @@
  */
 
 import type { BrowserSession, Device } from "../../../api.ts"
-import { ago, dayOf } from "../../../dates.ts"
+import { ago, dayOf } from "../../../utils/dates.ts"
 import { type Point, UNKNOWN } from "../../../history/points.ts"
 
 /** Only what the server knows: whether the phone records and when it last called. */

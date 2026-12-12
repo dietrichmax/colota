@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { PasswordRefusal } from "./api.ts"
+import type { PasswordRefusal } from "../api.ts"
 import { tooManyAttempts } from "./tooManyAttempts.ts"
 
 /** What a refused password check tells the user; `failed` names what didn't work. */

@@ -14,9 +14,9 @@ import { PageHeading } from "../components/ui/PageHeading.tsx"
 import { PasswordForm } from "../components/ui/PasswordForm.tsx"
 import { loginKey } from "../password/index.ts"
 import { isShortPassword, SHORT_PASSWORD_MESSAGE } from "../password/rules.ts"
-import { withLoginKey } from "../signIn.ts"
-import { tooManyAttempts } from "../tooManyAttempts.ts"
-import { useLoad } from "../useLoad.ts"
+import { withLoginKey } from "../utils/signIn.ts"
+import { tooManyAttempts } from "../utils/tooManyAttempts.ts"
+import { useLoad } from "../hooks/useLoad.ts"
 
 function messageFor(result: ResetRefusal, failed: string): string {
   switch (result.kind) {

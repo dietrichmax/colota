@@ -14,11 +14,11 @@ import { PairingCard } from "../components/features/devices/PairingCard.tsx"
 import { PasswordForm } from "../components/ui/PasswordForm.tsx"
 import { Steps } from "../components/ui/Steps.tsx"
 import { loginKey } from "../password/index.ts"
-import { onlyThisComputer, pairingLink } from "../pairingLink.ts"
-import { passwordMessage } from "../passwordMessage.ts"
-import { withLoginKey } from "../signIn.ts"
-import type { Waiting } from "../useNewPhone.ts"
-import { usePoll } from "../usePoll.ts"
+import { onlyThisComputer, pairingLink } from "../utils/pairingLink.ts"
+import { passwordMessage } from "../utils/passwordMessage.ts"
+import { withLoginKey } from "../utils/signIn.ts"
+import type { Waiting } from "../hooks/useNewPhone.ts"
+import { usePoll } from "../hooks/usePoll.ts"
 
 // Slower than the device list, since the session's reads are limited to 300 in 15 minutes.
 const ACCOUNT_POLL_MS = 10_000

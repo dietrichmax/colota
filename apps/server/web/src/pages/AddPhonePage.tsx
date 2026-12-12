@@ -16,7 +16,7 @@ import { BackLink } from "../components/ui/BackLink.tsx"
 import { Card } from "../components/ui/Card.tsx"
 import { LoopbackNote } from "../components/features/devices/LoopbackNote.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"
-import { onlyThisComputer } from "../pairingLink.ts"
+import { onlyThisComputer } from "../utils/pairingLink.ts"
 import "./AddPhonePage.css"
 
 type Props = { email: string; accountMenu: ReactNode; onBack: () => void }

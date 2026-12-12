@@ -4,10 +4,10 @@
  */
 
 import { useCallback } from "react"
-import { ago } from "../../../dates.ts"
+import { ago } from "../../../utils/dates.ts"
 import { isoTime } from "../../../history/exportText.ts"
 import { readLastPoint } from "../../../history/lastPoint.ts"
-import { useLoad } from "../../../useLoad.ts"
+import { useLoad } from "../../../hooks/useLoad.ts"
 import { batteryText } from "./accessText.ts"
 import { Button } from "../../ui/Button.tsx"
 import { ErrorMessage } from "../../ui/ErrorMessage.tsx"

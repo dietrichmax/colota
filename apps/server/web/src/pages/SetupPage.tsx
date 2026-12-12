@@ -19,8 +19,8 @@ import { SetupHistoryStep } from "./SetupHistoryStep.tsx"
 import { SetupPhoneStep } from "./SetupPhoneStep.tsx"
 import { loginKey } from "../password/index.ts"
 import { isShortPassword, SHORT_PASSWORD_MESSAGE } from "../password/rules.ts"
-import { withLoginKey } from "../signIn.ts"
-import { tooManyAttempts } from "../tooManyAttempts.ts"
+import { withLoginKey } from "../utils/signIn.ts"
+import { tooManyAttempts } from "../utils/tooManyAttempts.ts"
 
 const STEPS = ["Welcome", "Account", "Check", "Phone", "History"]
 

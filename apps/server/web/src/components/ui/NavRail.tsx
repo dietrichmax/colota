@@ -4,7 +4,7 @@
  */
 
 import type { ReactNode } from "react"
-import { type Page, routeHash } from "../../route.ts"
+import { type Page, routeHash } from "../../utils/route.ts"
 import { SettingsIcon, TrackMark } from "./icons.tsx"
 import { Logo } from "./Logo.tsx"
 import "./NavRail.css"

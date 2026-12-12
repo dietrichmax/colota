@@ -8,8 +8,8 @@ import { Bar } from "../components/ui/Bar.tsx"
 import { Button } from "../components/ui/Button.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
 import { Row, Rows } from "../components/ui/Rows.tsx"
-import { sizeText } from "../sizeText.ts"
-import { useLoad } from "../useLoad.ts"
+import { sizeText } from "../utils/sizeText.ts"
+import { useLoad } from "../hooks/useLoad.ts"
 import "./StorageTab.css"
 
 /** From here the bar warns that uploads stop soon. */

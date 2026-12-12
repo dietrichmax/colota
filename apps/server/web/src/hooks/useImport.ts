@@ -7,12 +7,12 @@ import { useEffect, useRef, useState } from "react"
 import { createImport, readDays, SignedOut, uploadImportBatch } from "../api.ts"
 import { unlockMessage, unlockWith } from "../history/unlock.ts"
 import { passwordKeys } from "../password/index.ts"
-import { passwordMessage } from "../passwordMessage.ts"
-import { wait } from "../wait.ts"
-import { NotDawarich, openExport } from "./dawarich.ts"
-import { type Tallies, totalOf } from "./progress.ts"
-import { ImportStopped, type ImportTarget, runImport, survey, type Survey, type Tally } from "./run.ts"
-import type { ZipEntry } from "./zip.ts"
+import { passwordMessage } from "../utils/passwordMessage.ts"
+import { wait } from "../utils/wait.ts"
+import { NotDawarich, openExport } from "../import/dawarich.ts"
+import { type Tallies, totalOf } from "../import/progress.ts"
+import { ImportStopped, type ImportTarget, runImport, survey, type Survey, type Tally } from "../import/run.ts"
+import type { ZipEntry } from "../import/zip.ts"
 
 export type Stage =
   | { kind: "choose"; problem: string | null }

@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { MailCheck, ServerChecks, UploadCheck } from "./api.ts"
+import type { MailCheck, ServerChecks, UploadCheck } from "../api.ts"
 
 /** The server's `PHONE_BODY_BYTES`: the largest body a phone sends. */
 export const PHONE_BODY_BYTES = 4 * 1024 * 1024

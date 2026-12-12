@@ -8,12 +8,12 @@ import { cancelInvite, createInvite, listInvites, listUsers, type User } from ".
 import { Button } from "../components/ui/Button.tsx"
 import { Card } from "../components/ui/Card.tsx"
 import { CopyButton } from "../components/ui/CopyButton.tsx"
-import { dayOf } from "../dates.ts"
+import { dayOf } from "../utils/dates.ts"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
 import { Row, Rows } from "../components/ui/Rows.tsx"
 import { UserList } from "../components/features/account/UserList.tsx"
-import { tokenLink } from "../tokenLink.ts"
-import { useLoad } from "../useLoad.ts"
+import { tokenLink } from "../utils/tokenLink.ts"
+import { useLoad } from "../hooks/useLoad.ts"
 
 export function UsersTab({ email }: { email: string }) {
   const { data: users, failed: usersFailed, reload: loadUsers } = useLoad(listUsers)

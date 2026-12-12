@@ -7,7 +7,7 @@ import { type ReactNode, useState } from "react"
 import type { DayState } from "../../../history/dayState.ts"
 import { type DateRange, rangeAround, spanOf } from "../../../history/range.ts"
 import { Button } from "../../ui/Button.tsx"
-import { rangeText, shortDate } from "../../../dates.ts"
+import { rangeText, shortDate } from "../../../utils/dates.ts"
 import { CopyButton } from "../../ui/CopyButton.tsx"
 import { failureReport, failureText } from "./dayStatusText.ts"
 import {

@@ -5,7 +5,7 @@
 
 import { type Account, fetchWrappedKey, readAccount, type WrappedKeyResult } from "../api.ts"
 import type { PasswordKeys } from "../password/derive.ts"
-import { passwordMessage } from "../passwordMessage.ts"
+import { passwordMessage } from "../utils/passwordMessage.ts"
 import { fromBase64 } from "./bytes.ts"
 import { openSeed } from "./keys.ts"
 

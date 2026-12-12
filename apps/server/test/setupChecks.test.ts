@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { PHONE_BODY_BYTES } from "../src/routes/phone.ts"
 import type { MailCheck } from "../web/src/api.ts"
-import { checkNote, countChecks, PHONE_BODY_BYTES as BROWSER_BYTES, setupChecks } from "../web/src/setupChecks.ts"
+import { checkNote, countChecks, PHONE_BODY_BYTES as BROWSER_BYTES, setupChecks } from "../web/src/utils/setupChecks.ts"
 
 const healthy = {
   origin: "https://colota.example.com",

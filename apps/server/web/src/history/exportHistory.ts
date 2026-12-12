@@ -4,7 +4,7 @@
  */
 
 import type { StoredDay } from "../api.ts"
-import { retryOnLimit } from "../wait.ts"
+import { retryOnLimit } from "../utils/wait.ts"
 import { openDays } from "./day.ts"
 import { EXPORT_FORMATS, exportRow } from "./exportFile.ts"
 import type { ExportFormat } from "./exportText.ts"

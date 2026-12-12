@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { RequestError } from "./api.ts"
+import { RequestError } from "../api.ts"
 
 /** Resolves after `seconds`, or rejects with the signal's reason once it aborts. */
 export const wait = (seconds: number, signal: AbortSignal) =>

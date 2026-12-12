@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { onlyThisComputer, pairingLink } from "../web/src/pairingLink.ts"
+import { onlyThisComputer, pairingLink } from "../web/src/utils/pairingLink.ts"
 
 test("the pairing link carries the server address encoded, so the app reads the scheme and port back unchanged", () => {
   const link = new URL(pairingLink("https://colota.example.com:8443", "AbC_12-x"))
