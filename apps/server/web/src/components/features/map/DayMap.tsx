@@ -219,7 +219,9 @@ export function DayMap({
     ;(current.getSource("position") as GeoJSONSource | undefined)?.setData(positionOf(position))
     const bounds = boundsOf(entries, position)
     if (!bounds || (fitOnce && fitted.current)) return
-    current.fitBounds(bounds, { padding: PADDING, maxZoom: 16, animate: false })
+    // A named place changes the entries but not the pick, so the map stays on it.
+    if (selected.length) fitTo(current, entries, selected, false)
+    else current.fitBounds(bounds, { padding: PADDING, maxZoom: 16, animate: false })
     fitted.current = true
   }, [entries, oneColor, longitude, latitude])
 
