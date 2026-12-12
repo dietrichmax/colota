@@ -5,31 +5,44 @@
 
 import { useId, useState } from "react"
 import { type Device, removeDevice } from "../../../api.ts"
-import { dayOf } from "../../../utils/dates.ts"
+import { type OpenedStatus, readable } from "../../../history/deviceStatus.ts"
 import { loginKey } from "../../../password/index.ts"
 import { passwordMessage } from "../../../utils/passwordMessage.ts"
 import { withLoginKey } from "../../../utils/signIn.ts"
 import { contactText } from "./accessText.ts"
 import { PhoneFacts } from "./PhoneFacts.tsx"
 import { SilenceMail } from "./SilenceMail.tsx"
+import { StatusFacts } from "./StatusFacts.tsx"
+import { diagnosticsText, phoneLine, problemsOf } from "./statusText.ts"
+import { StatusWarning } from "./StatusWarning.tsx"
 import { Button } from "../../ui/Button.tsx"
 import { Card } from "../../ui/Card.tsx"
+import { CopyButton } from "../../ui/CopyButton.tsx"
+import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
 import { PasswordForm } from "../../ui/PasswordForm.tsx"
 import "./PhoneDetail.css"
 
 type Props = {
   email: string
   sendsMail: boolean
+  version: string
   device: Device
+  /** Undefined while locked, while it opens and when the phone never sent one. */
+  status: OpenedStatus | undefined
   recoveryKey: Uint8Array | null
   onUnlock: () => void
   onChanged: () => void
   onRemoved: () => void
 }
 
-/** The picked phone: what the server knows about it, its last point once unlocked, the silence mail and its removal. */
-export function PhoneDetail({ email, sendsMail, device, recoveryKey, onUnlock, onChanged, onRemoved }: Props) {
+/**
+ * The picked phone: what the server knows about it, once unlocked what keeps it from tracking, its status and last
+ * point, the silence mail and its removal.
+ */
+export function PhoneDetail(props: Props) {
+  const { email, sendsMail, version, device, status, recoveryKey, onUnlock, onChanged, onRemoved } = props
   const [removing, setRemoving] = useState(false)
+  const open = readable(status)
   const titleId = useId()
   const removeId = useId()
 
@@ -53,16 +66,35 @@ export function PhoneDetail({ email, sendsMail, device, recoveryKey, onUnlock, o
         <h2 id={titleId} className="phone-detail-name">
           {device.name}
         </h2>
-        <p className="phone-detail-sub">Paired on {dayOf(device.createdAt)}</p>
+        <p className="phone-detail-sub">{phoneLine(device, open)}</p>
       </div>
       <p className="phone-detail-state">
         {device.recording && <span className="phone-detail-chip">Recording</span>}
         {contactText(device)}
       </p>
-      {device.recording && device.identity && device.lastDay !== null && (
-        <PhoneFacts recoveryKey={recoveryKey} identity={device.identity} lastDay={device.lastDay} onUnlock={onUnlock} />
+      {!recoveryKey && (device.status !== null || (device.recording && device.lastDay !== null)) && (
+        <>
+          <p className="card-text">Unlock your history to see how this phone is doing.</p>
+          <div className="actions">
+            <Button variant="plain" onClick={onUnlock}>
+              Unlock
+            </Button>
+          </div>
+        </>
       )}
+      {open &&
+        problemsOf(open).map((problem, index) => (
+          <StatusWarning key={problem.title} problem={problem} primary={index === 0} />
+        ))}
+      {status === "unreadable" && <ErrorMessage>This phone's status couldn't be opened.</ErrorMessage>}
+      {recoveryKey && device.recording && device.identity && device.lastDay !== null && (
+        <PhoneFacts recoveryKey={recoveryKey} identity={device.identity} lastDay={device.lastDay} />
+      )}
+      {open && <StatusFacts status={open} />}
       <SilenceMail device={device} sendsMail={sendsMail} onSaved={onChanged} />
+      {open && (
+        <CopyButton text={diagnosticsText(device, open, version)} variant="plain" label="Copy diagnostics" showOnFail />
+      )}
       {removing ? (
         <div className="phone-detail-remove">
           <p className="card-text">

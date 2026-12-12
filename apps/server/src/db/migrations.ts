@@ -136,6 +136,8 @@ export const migrations = [
     mail_when_silent boolean not null default false,
     -- The last contact before the silence it mailed about, so it mails again only after a newer one.
     mailed_silence timestamptz,
+    -- What the phone last said about itself, sealed under the block key (FORMATS.md, Device Status).
+    status bytea check (length(status) = 540),
     foreign key (household_id, user_id) references users (household_id, id) on delete cascade
   );
   create index on devices (household_id, user_id);

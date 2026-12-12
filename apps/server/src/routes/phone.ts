@@ -6,7 +6,7 @@
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
 import { deleteDays, storeBatch } from "../blocks.ts"
-import { removeDevice } from "../devices.ts"
+import { removeDevice, storeStatus } from "../devices.ts"
 import { failure } from "../errors.ts"
 import { ownerOf, readAccount, readDays } from "../history.ts"
 import { type Registration, registerAccount } from "../keys.ts"
@@ -120,6 +120,26 @@ export function phoneRoutes(app: FastifyInstance, pool: Pool, userLimit: number 
     name: device.name,
     ...(await ownerOf(pool, device))
   }))
+
+  app.put<{ Body: { status: string } }>(
+    "/v1/device/status",
+    {
+      config: { device: "upload" },
+      schema: {
+        body: {
+          type: "object",
+          required: ["status"],
+          additionalProperties: { not: {} },
+          properties: { status: bytes(540) }
+        }
+      }
+    },
+    async ({ device, body }, reply) => {
+      // Removed or replaced by a switch since its token was checked.
+      if (!(await storeStatus(pool, device, Buffer.from(body.status, "base64")))) throw failure(401, "Unknown device")
+      return reply.code(204).send()
+    }
+  )
 
   app.put<{ Body: { password: string; wrappedKey: string } }>(
     "/v1/account/wrapped-key",

@@ -393,6 +393,8 @@ export type Device = {
   lastDay: number | null
   recording: boolean
   mailWhenSilent: boolean
+  /** What the phone last said about itself, sealed (FORMATS.md, Device Status); null until it sends one. */
+  status: string | null
 }
 
 export type PasswordRefusal = { kind: "wrong" } | { kind: "limited"; retryAfterSeconds: number } | { kind: "failed" }

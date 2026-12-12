@@ -12,26 +12,10 @@ import { batteryText } from "./accessText.ts"
 import { Button } from "../../ui/Button.tsx"
 import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
 
-type Props = { recoveryKey: Uint8Array | null; identity: string; lastDay: number; onUnlock: () => void }
+type Props = { recoveryKey: Uint8Array; identity: string; lastDay: number }
 
 /** What the recording phone's newest point says; only an unlocked browser can open it. */
-export function PhoneFacts({ recoveryKey, identity, lastDay, onUnlock }: Props) {
-  if (!recoveryKey) {
-    return (
-      <>
-        <p className="card-text">Unlock your history to see the last point and battery.</p>
-        <div className="actions">
-          <Button variant="plain" onClick={onUnlock}>
-            Unlock
-          </Button>
-        </div>
-      </>
-    )
-  }
-  return <LastPoint recoveryKey={recoveryKey} identity={identity} lastDay={lastDay} />
-}
-
-function LastPoint({ recoveryKey, identity, lastDay }: { recoveryKey: Uint8Array; identity: string; lastDay: number }) {
+export function PhoneFacts({ recoveryKey, identity, lastDay }: Props) {
   const read = useCallback(() => readLastPoint(recoveryKey, identity, lastDay), [recoveryKey, identity, lastDay])
   const { data, failed, reload } = useLoad(read)
 

@@ -221,6 +221,27 @@ const liveBytes = frame([
   encrypt(liveKey, liveIv, livePlaintext, frame([Buffer.from("colota/live/v1"), liveHeaderBytes]))
 ])
 
+// The phone tracks, but Android still optimizes its battery use and 312 points wait since a minute after eight.
+const statusId = "6f1c2a9e-4b3d-4e8a-9f21-7c5d0b8e3a14"
+const statusFields = {
+  sealed: sealed(29_100),
+  model: "Pixel 7",
+  android: "16",
+  app: "1.23.0",
+  tracking: true,
+  locationAlways: true,
+  batteryOptimized: true,
+  unsent: 312,
+  unsentSince: sealed(28_860)
+}
+const statusPlaintext = Buffer.alloc(512, " ")
+statusPlaintext.write(JSON.stringify(statusFields))
+const statusIv = fixed("status/iv", 12)
+const status = Buffer.concat([
+  statusIv,
+  encrypt(blockKey, statusIv, statusPlaintext, frame([Buffer.from("colota/device-status/v1"), Buffer.from(statusId)]))
+])
+
 const fixture = {
   day,
   account,
@@ -245,7 +266,8 @@ const fixture = {
     notes: [],
     encoded: base64(liveEncoded),
     plaintext: base64(livePlaintext)
-  }
+  },
+  status: { id: statusId, fields: statusFields, plaintext: base64(statusPlaintext), bytes: base64(status) }
 }
 
 writeFileSync(OUT, await format(JSON.stringify(fixture), { ...(await resolveConfig(OUT)), parser: "json" }))

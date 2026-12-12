@@ -65,7 +65,14 @@
   width: 8px;
   height: 8px;
   border-radius: var(--radius-pill);
+}
+
+.pick-row-dot.success {
   background-color: var(--color-success);
+}
+
+.pick-row-dot.warning {
+  background-color: var(--color-warning);
 }
 
 .pick-row-chevron {

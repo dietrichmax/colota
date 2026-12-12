@@ -141,3 +141,37 @@ A live block is `frame([header, iv, ciphertext])` like a block, encrypted under 
 | `sealed` | Unix seconds when the phone sealed the block, within one day of the server's clock |
 
 Its points are encoded and padded as in [Points](#points), without trip edits. The note list is empty and every `note` is 0, and every `upload` is -2^31, so a link shares where the phone is but not its notes or the history's numbering. The phone sends only points recorded after the link was created. The server numbers the blocks in the order they arrive, and a reader takes them in that order and sorts the points by time.
+
+## Device Status
+
+A phone tells the browser whether it tracks and what keeps it from tracking (API.md, Device Status). The status is 540 bytes: a random 12-byte IV, 512 bytes encrypted with AES-256-GCM under `block` and the 16-byte tag. The additional data is `frame(["colota/device-status/v1", id])` with the server device ID as UTF-8, so a status moved to another device doesn't open. Another account's status doesn't open either, since its `block` key differs.
+
+The plaintext is UTF-8 JSON of at most 512 bytes, padded with spaces to 512, so its size tells nothing. A phone shortens `model` until it fits.
+
+```json
+{
+  "sealed": 1796026800,
+  "model": "Pixel 7",
+  "android": "16",
+  "app": "1.23.0",
+  "tracking": true,
+  "locationAlways": true,
+  "batteryOptimized": false,
+  "unsent": 312,
+  "unsentSince": 1796020000
+}
+```
+
+| Field              | Meaning                                                                                         |
+| ------------------ | ----------------------------------------------------------------------------------------------- |
+| `sealed`           | Unix seconds when the phone sealed it                                                           |
+| `model`            | The phone's model as Android names it                                                           |
+| `android`          | The Android version as Android names it                                                         |
+| `app`              | Colota's version                                                                                |
+| `tracking`         | Whether tracking is on                                                                          |
+| `locationAlways`   | Whether Colota may use the location all the time, not only while it is open                     |
+| `batteryOptimized` | Whether Android still optimizes Colota's battery use, which can stop tracking in the background |
+| `unsent`           | How many recorded points the server doesn't have yet                                            |
+| `unsentSince`      | Unix seconds of the oldest of them, null when `unsent` is 0                                     |
+
+A reader skips fields it doesn't know, so a newer phone can add fields under the same label. It takes as unknown a missing field, one of another JSON type, a count that isn't a whole number from 0 and a time outside 2000-01-01 to one day after its own clock. The server keeps only the status that arrived last and could hand out an older one, which `sealed` dates.

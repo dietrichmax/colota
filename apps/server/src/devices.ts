@@ -98,7 +98,8 @@ export function findDevice(pool: Pool, token: string): Promise<Device | undefine
 
 /**
  * `recording` marks the recording phone: removing it stops recording until a phone switch. `identity` is the phone ID
- * its blocks carry as `device`, null until it registers or switches, and `lastDay` the newest UTC day holding them.
+ * its blocks carry as `device`, null until it registers or switches, `lastDay` the newest UTC day holding them and
+ * `status` its sealed status, null until it sends one.
  */
 export async function listDevices(
   pool: Pool,
@@ -113,6 +114,7 @@ export async function listDevices(
     lastDay: number | null
     recording: boolean
     mailWhenSilent: boolean
+    status: string | null
   }[]
 > {
   const { rows } = await inHousehold(pool, user.householdId, (client) =>
@@ -121,12 +123,20 @@ export async function listDevices(
          encode(d.identity, 'base64') as identity,
          (select max(b.day) from blocks b where b.user_id = d.user_id and b.device_identity = d.identity) as "lastDay",
          exists (select 1 from account_keys a where a.user_id = d.user_id and a.device_identity = d.identity) as recording,
-         d.mail_when_silent as "mailWhenSilent"
+         d.mail_when_silent as "mailWhenSilent", d.status
        from devices d where d.user_id = $1 order by d.created_at`,
       [user.id]
     )
   )
-  return rows
+  return rows.map((row) => ({ ...row, status: row.status?.toString("base64") ?? null }))
+}
+
+/** Replaces what the device last said about itself, which the server can't open. False once the device is gone. */
+export async function storeStatus(pool: Pool, device: Device, status: Buffer): Promise<boolean> {
+  const { rowCount } = await inHousehold(pool, device.householdId, (client) =>
+    client.query("update devices set status = $2 where id = $1", [device.id, status])
+  )
+  return rowCount === 1
 }
 
 /** Whether the user's own device mails them once it sends nothing for 24 hours. False if it isn't theirs. */

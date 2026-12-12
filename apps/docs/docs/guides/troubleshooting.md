@@ -13,6 +13,12 @@ description: "Background tracking, sync, accuracy, logs and adb"
 - The time in the notification header is the last position fix Colota received. It keeps counting while a pause keeps GPS off. While you move, it only grows if location updates have stopped
 - If the notification stays but its time keeps counting while you move, Android may have brought the service back without starting it. Opening the app starts it. With battery set to **Unrestricted** it also starts on its own, usually within 15 to 30 minutes
 
+## Tracking Is Off
+
+Colota Server shows this warning in **Devices & access** when the phone reports that tracking is off. Colota records nothing until you open it on the phone and start tracking again.
+
+Below 5% battery Colota stops by itself and resumes once a charger is connected. If it doesn't, see [Tracking stopped on low battery and didn't resume](#tracking-stopped-on-low-battery-and-didnt-resume).
+
 ## Tracking doesn't start after reboot
 
 - Make sure tracking was active before the reboot

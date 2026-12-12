@@ -59,6 +59,7 @@ Every route below answers 401 for an unknown token. Each request counts before i
 | `POST /v1/live-links` | upload | 201 `{"id": "…", "createdAt": "…", "endsAt": "…"}` |
 | `POST /v1/live-links/:id/blocks` | upload | 200 with a result per block |
 | `DELETE /v1/live-links/:id` | upload | 204 |
+| `PUT /v1/device/status` | upload | 204 |
 | `DELETE /v1/device` | upload | 204 |
 
 A phone is the recording phone after a 201 or 200 from `POST /v1/account` or the switch, until it gets a 401. Uploads, `POST /v1/deletions`, `PUT /v1/account/wrapped-key` and `DELETE /v1/trash/:id` from any other device answer 403, also before the account has keys.
@@ -212,6 +213,14 @@ A newly paired phone takes over:
 | 404    | The account has no keys                                                            |
 | 409    | The phone ID is in use, or the password changed while it was checked               |
 | 429    | Wrong passwords count like wrong logins of the account, on top of the upload limit |
+
+### Device Status
+
+`PUT /v1/device/status {"status": "…"}` stores what the phone says about itself, sealed as `FORMATS.md` describes (Device Status), and replaces the status that arrived before. Any device of the user may send its own, one request at a time, so an older status never lands last. The phone sends it during a sync pass when a field but `sealed` changed or 6 hours passed, and right away when tracking stops, since it then syncs no more. Every request counts as contact, and the server can email the owner of a phone without contact for 24 hours, so a phone that doesn't track sends nothing on a timer.
+
+| Status | Meaning                   |
+| ------ | ------------------------- |
+| 400    | `status` is not 540 bytes |
 
 ### Unpairing
 

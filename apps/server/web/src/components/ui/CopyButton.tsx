@@ -6,10 +6,12 @@
 import { useState } from "react"
 import { Button } from "./Button.tsx"
 import { ErrorMessage } from "./ErrorMessage.tsx"
+import "./CopyButton.css"
 
-type Props = { text: string; variant?: "plain"; label?: string }
+/** `showOnFail` is for text the page doesn't show, so a failed copy shows it to select. */
+type Props = { text: string; variant?: "plain"; label?: string; showOnFail?: boolean }
 
-export function CopyButton({ text, variant, label = "Copy link" }: Props) {
+export function CopyButton({ text, variant, label = "Copy link", showOnFail }: Props) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle")
   return (
     <>
@@ -17,10 +19,13 @@ export function CopyButton({ text, variant, label = "Copy link" }: Props) {
         <Button
           variant={variant}
           onClick={() =>
-            navigator.clipboard.writeText(text).then(
-              () => setState("copied"),
-              () => setState("failed")
-            )
+            // Plain HTTP has no clipboard, which throws before any promise.
+            Promise.resolve()
+              .then(() => navigator.clipboard.writeText(text))
+              .then(
+                () => setState("copied"),
+                () => setState("failed")
+              )
           }
         >
           {state === "copied" ? "Copied" : label}
@@ -30,6 +35,7 @@ export function CopyButton({ text, variant, label = "Copy link" }: Props) {
         </span>
       </div>
       {state === "failed" && <ErrorMessage>Copying didn't work. Select the text and copy it yourself.</ErrorMessage>}
+      {state === "failed" && showOnFail && <pre className="copy-text">{text}</pre>}
     </>
   )
 }
