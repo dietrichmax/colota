@@ -14,13 +14,10 @@ import { cancelPairing } from "../api.ts"
 import { AddPhone } from "../components/AddPhone.tsx"
 import { BackLink } from "../components/BackLink.tsx"
 import { Card } from "../components/Card.tsx"
-import { CheckIcon } from "../components/icons.tsx"
 import { LoopbackNote } from "../components/LoopbackNote.tsx"
 import { PageHeading } from "../components/PageHeading.tsx"
 import { onlyThisComputer } from "../pairingLink.ts"
 import "./AddPhonePage.css"
-
-const LATER = ["OwnTracks", "Overland"]
 
 type Props = { email: string; accountMenu: ReactNode; onBack: () => void }
 
@@ -38,24 +35,8 @@ export function AddPhonePage({ email, accountMenu, onBack }: Props) {
       <div className="add-phone-head">
         <BackLink label="Devices & access" onClick={back} />
         <div className="add-phone-title">
-          <PageHeading title="Add a phone" subtitle="Pick the app on the phone, then pair it with a code." />
+          <PageHeading title="Add a phone" subtitle="Pair Colota on your phone with a code." />
           {accountMenu}
-        </div>
-      </div>
-      <div className="app-choice">
-        <span className="field-label" id="app-choice-label">
-          App on the phone
-        </span>
-        <div className="app-choice-chips" role="group" aria-labelledby="app-choice-label">
-          <button type="button" aria-pressed="true">
-            <CheckIcon />
-            Colota · Android
-          </button>
-          {LATER.map((app) => (
-            <button key={app} type="button" disabled>
-              {app} <span className="app-choice-later">Coming later</span>
-            </button>
-          ))}
         </div>
       </div>
       {local ? (

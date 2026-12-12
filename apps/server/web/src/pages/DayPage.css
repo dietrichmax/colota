@@ -2,17 +2,27 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-md);
+  gap: var(--space-md) var(--space-xl);
 }
 
-.day-header h1 {
-  flex: 1 1 auto;
-}
-
-/* Last on a wide screen; on a phone beside the title, above the dates. */
-.day-account {
-  order: 1;
+.day-range {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md) var(--space-xl);
+}
+
+/* At the end of the row; on a phone beside the title, above the dates. */
+.day-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-left: auto;
+}
+
+/* Bare, as the app's chevrons and app bar actions are. */
+.day-header .button.icon-button {
+  background-color: transparent;
 }
 
 .day {
@@ -46,9 +56,19 @@
   color: var(--color-text-secondary);
 }
 
+/* Too narrow for one row: the dates go under the title, so the account stays where the locked page has it. */
+@media (max-width: 1140px) {
+  .day-range {
+    order: 1;
+    flex: 1 1 100%;
+  }
+}
+
 @media (max-width: 700px) {
-  .day-account {
-    order: 0;
+  .day-range {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-md);
   }
 
   .day {

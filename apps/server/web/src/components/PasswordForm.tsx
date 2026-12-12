@@ -74,7 +74,7 @@ export function PasswordForm({
     <TextField label="Password" name="password" type="password" autoComplete="current-password" required autoFocus />
   )
   const button = (
-    <Button type="submit" variant={danger ? "danger" : "filled"} disabled={working || disabled}>
+    <Button type="submit" variant={danger ? "danger" : "primary"} disabled={working || disabled}>
       {working ? busy : submit}
     </Button>
   )

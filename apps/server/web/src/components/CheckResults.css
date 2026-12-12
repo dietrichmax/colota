@@ -1,26 +1,32 @@
 .check-results {
   margin: 0;
-  padding: var(--space-sm) var(--space-20);
-  border-radius: var(--radius-lg);
+  padding: var(--space-sm) var(--space-lg);
+  border-radius: var(--radius-md);
   background: var(--color-card);
   list-style: none;
 }
 
 .check {
+  position: relative;
   display: flex;
-  gap: var(--space-md);
+  gap: var(--space-lg);
   padding: var(--space-md) 0;
 }
 
-.check + .check {
+/* The divider starts at the text, past the glyph. */
+.check + .check::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: calc(20px + var(--space-lg));
+  right: 0;
   border-top: 1px solid var(--color-divider);
 }
 
 .check-icon {
   display: flex;
   flex: none;
-  width: 16px;
-  margin-top: var(--space-xxs);
+  width: 20px;
 }
 
 .check.ok .check-icon {
@@ -40,8 +46,8 @@
 }
 
 .check-title {
-  font-size: var(--fs-body);
-  font-weight: 600;
+  font-size: var(--fs-label);
+  font-weight: 500;
 }
 
 .check-detail {

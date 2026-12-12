@@ -13,51 +13,6 @@
   gap: var(--space-md);
 }
 
-.app-choice {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
-.app-choice-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-}
-
-.app-choice-chips button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-6);
-  height: var(--size-chip);
-  padding: 0 var(--space-md);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-card);
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--fs-description);
-  font-weight: 500;
-}
-
-.app-choice-chips svg {
-  width: 16px;
-  height: 16px;
-}
-
-.app-choice-chips button[aria-pressed="true"] {
-  background-color: var(--color-primary-container);
-  color: var(--color-on-primary-container);
-}
-
-.app-choice-chips button:disabled {
-  color: var(--color-text-disabled);
-}
-
-.app-choice-later {
-  font-size: var(--fs-caption);
-}
-
 /* The code sits in a narrow card, as wide as the QR code needs. */
 .add-phone {
   display: grid;

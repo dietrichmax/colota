@@ -23,7 +23,7 @@ export function SpanSwitch({ range, onPick }: Props) {
     <div className="span-switch" role="group" aria-label="Show">
       {SPANS.map(({ span, label }) => (
         <button key={span} type="button" aria-pressed={unit === span} onClick={() => unit !== span && onPick(span)}>
-          {unit === span && <CheckIcon />}
+          {unit === span && <CheckIcon strokeWidth={2} />}
           {label}
         </button>
       ))}

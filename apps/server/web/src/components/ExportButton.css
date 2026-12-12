@@ -1,8 +1,12 @@
-/* Beside the dates on a phone the glyph alone fits, as a round button; the word stays for screen readers. */
+/* Beside the title on a phone the glyph alone fits, bare as an app bar action; the word stays for screen readers. */
 @media (max-width: 700px) {
   .export-trigger .button {
+    position: relative;
     width: 40px;
+    height: 40px;
     padding: 0;
+    border-radius: var(--radius-pill);
+    background-color: transparent;
   }
 
   .export-label {
@@ -12,5 +16,13 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+}
+
+@media (max-width: 700px) and (pointer: coarse) {
+  .export-trigger .button::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--space-xs));
   }
 }

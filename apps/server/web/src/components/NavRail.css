@@ -1,3 +1,4 @@
+/* The app's navigation: the current item in primary with a heavier glyph and label, no pill. */
 .rail {
   position: sticky;
   top: 0;
@@ -9,55 +10,55 @@
   align-items: center;
   gap: var(--space-lg);
   overflow-y: auto;
-  padding: var(--space-20) 0;
-  background: var(--color-well);
+  padding: var(--space-xl) 0;
 }
 
 .rail-logo {
-  margin-bottom: var(--space-md);
+  margin-bottom: var(--space-sm);
 }
 
 .rail-item {
+  width: 72px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-xs);
-  padding: 0;
+  padding: var(--space-6) 0;
   border: 0;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--color-text-secondary);
-  font: 500 var(--fs-caption) var(--font);
+  font: 500 var(--fs-small) var(--font);
   cursor: pointer;
 }
 
-.rail-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 32px;
-  border-radius: var(--radius-pill);
-}
-
-.rail-icon svg {
-  width: 22px;
-  height: 22px;
-}
-
 .rail-item[aria-current="page"] {
-  color: var(--color-text);
+  color: var(--color-primary);
+  font-weight: 600;
 }
 
-.rail-item[aria-current="page"] .rail-icon {
-  background-color: var(--color-primary-container);
-  color: var(--color-on-primary-container);
+.rail-item[aria-current="page"] svg {
+  stroke-width: 2.25;
+}
+
+/* Forced colours paint every item alike, so the current one takes the highlight. */
+@media (forced-colors: active) {
+  .rail-item[aria-current="page"] {
+    color: Highlight;
+  }
+}
+
+@media (hover: hover) {
+  .rail-item:hover {
+    background-image: var(--hover-layer);
+  }
+}
+
+.rail-item:active {
+  background-image: var(--press-layer);
 }
 
 .rail-item:focus-visible {
-  outline: none;
-}
-
-.rail-item:focus-visible .rail-icon {
   outline: 2px solid var(--color-primary);
 }
 
@@ -66,24 +67,20 @@
     position: fixed;
     inset: auto 0 0;
     z-index: 1;
-    height: auto;
+    height: 72px;
     flex-direction: row;
     justify-content: space-around;
     gap: 0;
-    padding: var(--space-md) 0;
+    padding: 0;
+    border-top: 1px solid var(--color-divider);
+    background: var(--color-background);
   }
 
   .rail-logo {
     display: none;
   }
-}
 
-@media (hover: hover) {
-  .rail-item:hover .rail-icon {
-    background-image: var(--hover-layer);
+  .rail-item {
+    width: 96px;
   }
-}
-
-.rail-item:active .rail-icon {
-  background-image: var(--press-layer);
 }

@@ -23,12 +23,21 @@
   margin: 0;
   padding: 0;
   overflow: hidden;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background-color: var(--color-card);
   list-style: none;
 }
 
-.settings-list li + li {
+.settings-list li {
+  position: relative;
+}
+
+.settings-list li + li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--space-lg);
+  right: var(--space-lg);
   border-top: 1px solid var(--color-divider);
 }
 
@@ -38,7 +47,7 @@
   justify-content: space-between;
   width: 100%;
   min-height: var(--size-row);
-  padding: 0 var(--space-20);
+  padding: 0 var(--space-lg);
   border: 0;
   background-color: transparent;
   color: var(--color-text);
@@ -68,7 +77,11 @@
   outline-offset: -2px;
 }
 
-/* Where the nine tabs don't fit beside the rail: the list of sections, then one section with a way back, as
+.settings-list li:has(button:focus-visible)::before {
+  display: none;
+}
+
+/* Where the tabs don't fit beside the rail: the list of sections, then one section with a way back, as
    Android's Settings does. */
 @media (max-width: 1000px) {
   .settings .tabs {
