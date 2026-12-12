@@ -112,6 +112,7 @@ colota/
 │   │   │       │   ├── service/     # Foreground service, config & notifications
 │   │   │       │   ├── data/        # SQLite & geofencing
 │   │   │       │   ├── sync/        # Network sync & payloads
+│   │   │       │   ├── colotaserver/ # Colota Server: keys, blocks, sync & sharing
 │   │   │       │   ├── export/      # Auto-export worker, scheduler & converters
 │   │   │       │   ├── backup/      # Encrypted backup builder, restorer & crypto
 │   │   │       │   ├── util/        # Helpers & encryption

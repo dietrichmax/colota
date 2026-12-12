@@ -8,7 +8,7 @@ package com.Colota.service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.Colota.sync.colota.LiveSharing
+import com.Colota.colotaserver.live.LiveSharing
 import com.Colota.util.AppLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

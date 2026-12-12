@@ -1,7 +1,7 @@
 package com.Colota.sync
 
-import com.Colota.sync.colota.ColotaUploads
-import com.Colota.sync.colota.LiveSharing
+import com.Colota.colotaserver.sync.ColotaUploads
+import com.Colota.colotaserver.live.LiveSharing
 import com.Colota.bridge.LocationServiceModule
 import com.Colota.data.DatabaseHelper
 import com.Colota.data.QueuedLocation

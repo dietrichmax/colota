@@ -23,7 +23,7 @@ import com.Colota.data.SettingsKeys
 import com.Colota.export.AutoExportScheduler
 import com.Colota.export.AutoExportWorker
 import com.Colota.service.LocationForegroundService
-import com.Colota.sync.colota.ColotaSync
+import com.Colota.colotaserver.sync.ColotaSync
 import com.Colota.triggers.TrackingControl
 import com.Colota.util.AppLogger
 import com.Colota.util.SafPickerCoordinator

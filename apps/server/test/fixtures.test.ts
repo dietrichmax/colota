@@ -10,7 +10,7 @@ import { start } from "./phone.ts"
 
 const fixture = JSON.parse(readFileSync(new URL("../../../fixtures/server/v2.json", import.meta.url), "utf8"))
 const WORD_LIST = new URL(
-  "../../mobile/android/app/src/main/resources/com/Colota/sync/colota/bip39-english.txt",
+  "../../mobile/android/app/src/main/resources/com/Colota/colotaserver/keys/bip39-english.txt",
   import.meta.url
 )
 const base64 = (text: string) => Buffer.from(text, "base64")

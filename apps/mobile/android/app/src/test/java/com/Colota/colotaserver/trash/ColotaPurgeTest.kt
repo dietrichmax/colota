@@ -1,0 +1,316 @@
+package com.Colota.colotaserver.trash
+
+import android.content.Context
+import android.database.sqlite.SQLiteException
+import androidx.test.core.app.ApplicationProvider
+import com.Colota.colotaserver.Answer
+import com.Colota.colotaserver.RuleServer
+import com.Colota.colotaserver.TestAccount
+import com.Colota.colotaserver.TrashEntry
+import com.Colota.colotaserver.keys.ColotaKeys
+import com.Colota.colotaserver.sync.ColotaSync
+import com.Colota.colotaserver.sync.ColotaUploads
+import com.Colota.data.ColotaTables
+import com.Colota.data.DatabaseHelper
+import com.Colota.data.inTransaction
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.time.LocalDate
+import java.util.TimeZone
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+
+/** Deleting a due trash entry for good, against [RuleServer], which keeps the server's upload and delete rules. */
+@RunWith(RobolectricTestRunner::class)
+class ColotaPurgeTest {
+
+    private class FakeKeystore : ColotaKeys.Keystore {
+        val keys = mutableMapOf<String, SecretKey>()
+        override fun key(alias: String): SecretKey? = keys[alias]
+        override fun create(alias: String, needsUnlock: Boolean): SecretKey =
+            KeyGenerator.getInstance("AES").apply { init(256) }.generateKey().also { keys[alias] = it }
+        override fun delete(alias: String) {
+            keys.remove(alias)
+        }
+    }
+
+    // 2026-11-30 in Berlin, an hour ahead of UTC: its first half hour lies in the UTC day before.
+    private val date = LocalDate.of(2026, 11, 30)
+    private val day = date.toEpochDay().toInt()
+    private val dayBeforeNoon = at(day - 1, 11 * 3600)
+    private val justAfterMidnight = at(day - 1, 23 * 3600 + 1800)
+    private val morning = at(day, 7 * 3600)
+    private val nextDay = at(day + 1, 9 * 3600)
+    private val recorded = (day + 3) * 86_400L
+    private val entry = TrashEntry("6f1c2b8e-0d4a-4c43-9a51-2f7e8d3b1a90", date, date, recorded, due = true)
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val phoneZone = TimeZone.getDefault()
+    private val account = TestAccount()
+    private val phone = account.Phone()
+    private val colotaKeys =
+        ColotaKeys(context.getSharedPreferences("colota_purge_test", Context.MODE_PRIVATE), FakeKeystore())
+    private lateinit var server: RuleServer
+    private lateinit var db: DatabaseHelper
+
+    @Before
+    fun setUp() {
+        TimeZone.setDefault(TimeZone.getTimeZone("Europe/Berlin"))
+        fresh()
+    }
+
+    @After
+    fun tearDown() {
+        server.close()
+        db.close()
+        resetSingleton()
+        TimeZone.setDefault(phoneZone)
+    }
+
+    @Test
+    fun `a due entry leaves the server and the phone for good, and the rest of the UTC days it touched stays`() {
+        val (kept, gone) = recordAndTrash()
+
+        settle()
+
+        assertServerHolds(kept)
+        assertEquals(kept, timestamps())
+        assertTrue(gone.none { it in serverTimes() })
+        assertCleanedUp()
+    }
+
+    @Test
+    fun `a point deleted on the phone stays on the server in a block of its own and doesn't come back to the phone`() {
+        val (kept, _) = recordAndTrash()
+        val deletedHere = db.readableDatabase
+            .rawQuery("SELECT id FROM locations WHERE timestamp = $dayBeforeNoon", null)
+            .use { it.moveToFirst(); it.getLong(0) }
+        db.deleteLocations(listOf(deletedHere))
+
+        settle()
+
+        assertServerHolds(kept)
+        assertEquals(kept - dayBeforeNoon, timestamps())
+        val series = db.readableDatabase.rawQuery("SELECT series FROM colota_days WHERE day = ${day - 1}", null)
+            .use { it.moveToFirst(); it.getString(0) }
+        assertTrue("a series no block of the day replaces", server.blocks(day - 1).single().series != series)
+        assertCleanedUp()
+    }
+
+    @Test
+    fun `a point of an entry not due yet goes up again and stays hidden, so restoring it later still works`() {
+        val (kept, _) = recordAndTrash(
+            TrashEntry("0b6d1f7a-3c2e-4e8b-8f1d-5a9c7e2b4d61", date.minusDays(1), date.minusDays(1), recorded, false)
+        )
+
+        settle()
+
+        assertServerHolds(kept)
+        assertEquals(kept - dayBeforeNoon, timestamps())
+        assertEquals(1, count("colota_trash"))
+    }
+
+    @Test
+    fun `a phone clock behind the server's seals the deleted days after the delete, or they would read as deleted`() {
+        val (kept, _) = recordAndTrash(skew = 600)
+
+        settle(skew = 600)
+
+        assertServerHolds(kept)
+        assertCleanedUp()
+    }
+
+    @Test
+    fun `an entry waits while a block of its days is unsent, or a point of it would go up after the entry ended`() {
+        val (kept, gone) = recordAndTrash()
+        val late = at(day, 9 * 3600)
+        db.saveLocation(latitude = 48.0, longitude = 11.5, timestamp = late)
+        server.uploadsLimited = true
+        runBlocking { pass(recorded + 60) }
+        assertEquals("sealed and hidden, not sent", 1, count("colota_trash WHERE timestamp = $late"))
+
+        server.uploadsLimited = false
+        settle()
+
+        assertServerHolds(kept)
+        assertTrue((gone + late).none { it in serverTimes() })
+        assertCleanedUp()
+    }
+
+    @Test
+    fun `a block of another day that waits through the delete is stored after it`() {
+        val (kept, _) = recordAndTrash()
+        val early = at(day - 20, 12 * 3600)
+        db.saveLocation(latitude = 48.2, longitude = 11.7, timestamp = early)
+        server.uploadsLimited = true
+        runBlocking { pass(recorded + 60) }
+
+        server.uploadsLimited = false
+        settle()
+
+        assertEquals(emptyList<String>(), server.refusals())
+        assertEquals(listOf(12 * 3600), server.points(day - 20).map { it.time })
+        assertEquals(kept, serverTimes())
+        assertCleanedUp()
+    }
+
+    @Test
+    fun `a purge killed at any write or with a delete answer lost finishes later and loses nothing`() {
+        val (kept, gone) = recordAndTrash()
+        val writes = scenario(crashAt = 0).first
+        for (crashAt in 1..writes) {
+            fresh()
+            recordAndTrash()
+            assertTrue("write $crashAt was never killed", scenario(crashAt).second)
+            assertEquals("killed at write $crashAt", kept, serverTimes())
+            assertTrue("killed at write $crashAt", gone.none { it in timestamps() })
+            assertCleanedUp()
+        }
+        fresh()
+        recordAndTrash()
+        server.loseDeleteOf = 1
+        runBlocking { pass(recorded + 60) }
+        // A point that arrives late for a day being deleted goes up before the delete is sent again.
+        val late = at(day - 1, 20 * 3600)
+        db.saveLocation(latitude = 48.1, longitude = 11.6, timestamp = late)
+        settle()
+        // The late point's summary replaces one the delete took, which it tries again each time a block of its day
+        // goes through, until the delete is resent.
+        val refusals = server.refusals()
+        assertEquals(emptyList<String>(), refusals.filter { it != "overlap" })
+        assertTrue("the summary of the late point", "overlap" in refusals)
+        assertEquals(emptyList<String>(), server.lost())
+        assertEquals((kept + late).sorted(), serverTimes())
+        assertCleanedUp()
+    }
+
+    /** Records the points of three dates, uploads them, then trashes [entry] and [also]. */
+    private fun recordAndTrash(also: TrashEntry? = null, skew: Long = 0): Pair<List<Long>, List<Long>> = runBlocking {
+        for (time in listOf(dayBeforeNoon, justAfterMidnight, morning, nextDay)) {
+            db.saveLocation(latitude = 48.0, longitude = 11.5, timestamp = time)
+        }
+        server.now = recorded + skew
+        assertEquals(Answer.Ok(Unit), sync().sync(server.api) { recorded })
+        server.trash(listOfNotNull(entry, also))
+        listOf(dayBeforeNoon, nextDay) to listOf(justAfterMidnight, morning)
+    }
+
+    /** A few passes a minute apart, as [ColotaUploads] runs them, enough to delete, upload again and end. */
+    private fun settle(skew: Long = 0) = runBlocking {
+        var now = recorded
+        repeat(4) {
+            now += 60
+            server.now = now + skew
+            pass(now)
+        }
+    }
+
+    /**
+     * The settling passes with write [crashAt] killed, as a process dies there, then passes without a fault. Returns
+     * how many writes the faulty passes made and whether one was killed.
+     */
+    private fun scenario(crashAt: Int): Pair<Int, Boolean> = runBlocking {
+        armCrash(crashAt)
+        var killed = false
+        var now = recorded
+        repeat(4) {
+            now += 60
+            server.now = now
+            try {
+                pass(now)
+            } catch (e: SQLiteException) {
+                if (e.message?.contains("killed") != true) throw e
+                killed = true
+                disarm()
+            }
+        }
+        val writes = db.writableDatabase.run {
+            inTransaction { rawQuery("SELECT n FROM temp.crash", null).use { it.moveToFirst(); it.getInt(0) } }
+        }
+        disarm()
+        repeat(3) {
+            now += 60
+            server.now = now
+            pass(now)
+        }
+        writes to killed
+    }
+
+    /** One pass of [ColotaUploads] on a new [ColotaSync], as after a restart. */
+    private suspend fun pass(now: Long) = withTimeout(30_000) {
+        val sync = sync()
+        sync.sync(server.api) { now }
+        val trash = (server.api.trash() as Answer.Ok).value
+        sync.applyTrash(trash)
+        sync.purge(server.api, trash) { now }
+    }
+
+    private fun sync() = ColotaSync(db, colotaKeys)
+
+    private fun assertServerHolds(times: List<Long>) {
+        assertEquals(emptyList<String>(), server.refusals())
+        assertEquals(emptyList<String>(), server.lost())
+        assertEquals(times, serverTimes())
+    }
+
+    private fun assertCleanedUp() {
+        assertEquals("the entry ended", emptyList<TrashEntry>(), server.trash().filter { it.id == entry.id })
+        assertEquals(0, count("colota_purge"))
+        assertEquals(0, count("colota_purge_days"))
+        assertEquals(0, count("colota_trash WHERE entry = '${entry.id}'"))
+        assertEquals(emptyList<String>(), server.wrongSummaries())
+    }
+
+    private fun serverTimes() =
+        (day - 2..day + 2).flatMap { d -> server.points(d).map { at(d, it.time) } }.sorted()
+
+    private fun timestamps(): List<Long> =
+        db.readableDatabase.rawQuery("SELECT timestamp FROM locations ORDER BY timestamp", null)
+            .use { buildList { while (it.moveToNext()) add(it.getLong(0)) } }
+
+    private fun count(from: String) =
+        db.readableDatabase.rawQuery("SELECT COUNT(*) FROM $from", null).use { it.moveToFirst(); it.getInt(0) }
+
+    /** Throws inside the [crashAt]th insert, update or delete on a Colota table, which rolls its transaction back. */
+    private fun armCrash(crashAt: Int) = db.writableDatabase.run {
+        execSQL("DROP TABLE IF EXISTS temp.crash")
+        execSQL("CREATE TEMP TABLE crash (at INTEGER, n INTEGER)")
+        execSQL("INSERT INTO temp.crash VALUES ($crashAt, 0)")
+        with(ColotaTables) {
+            for (table in listOf(STATE, DAYS, BLOCKS, TRASH, PURGE, PURGE_DAYS)) {
+                for (op in listOf("INSERT", "UPDATE", "DELETE")) {
+                    execSQL(
+                        "CREATE TEMP TRIGGER crash_${table}_$op BEFORE $op ON main.$table BEGIN " +
+                            "UPDATE crash SET n = n + 1; " +
+                            "SELECT RAISE(ABORT, 'killed') WHERE (SELECT n = at FROM crash); END"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun disarm() = db.writableDatabase.execSQL("UPDATE temp.crash SET at = 0")
+
+    private fun fresh() {
+        if (::server.isInitialized) server.close()
+        if (::db.isInitialized) db.close()
+        resetSingleton()
+        context.deleteDatabase(DatabaseHelper.DATABASE_NAME)
+        db = DatabaseHelper.getInstance(context)
+        server = RuleServer(account.id, phone.device, account.keyCheck, account.blockKey)
+        colotaKeys.saveSeed(account.seed)
+        sync().start(account.id, phone.device, account.keyCheck)
+    }
+
+    private fun at(day: Int, seconds: Int) = day * 86_400L + seconds
+
+    private fun resetSingleton() =
+        DatabaseHelper::class.java.getDeclaredField("INSTANCE").apply { isAccessible = true }.set(null, null)
+}

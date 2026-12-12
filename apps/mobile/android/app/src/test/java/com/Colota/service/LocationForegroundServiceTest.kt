@@ -17,9 +17,9 @@ import com.Colota.location.LocationAccuracy
 import com.Colota.location.LocationProvider
 import com.Colota.location.LocationUpdateCallback
 import com.Colota.sync.PayloadBuilder
-import com.Colota.sync.colota.ColotaUploads
-import com.Colota.sync.colota.LiveSharing
-import com.Colota.sync.colota.StatusWorker
+import com.Colota.colotaserver.sync.ColotaUploads
+import com.Colota.colotaserver.live.LiveSharing
+import com.Colota.colotaserver.status.StatusWorker
 import com.Colota.sync.http.NetworkManager
 import com.Colota.network.NetworkMonitor
 import com.Colota.sync.SyncManager
