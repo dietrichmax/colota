@@ -30,7 +30,7 @@ Colota sends your location to your own server over HTTP(S). It works offline, su
 - **Quick Setup** - Configure devices via `colota://setup` deep links or QR codes.
 - **Authentication** - Basic Auth, Bearer Token or custom headers. Optional mutual TLS (mTLS) with a PKCS12 client certificate stored in Android Keystore.
 - **Dark Mode** - Full light and dark theme support.
-- **Languages** - English, Spanish, Japanese and Simplified Chinese. [Help translate](https://colota.app/docs/development/translations).
+- **Languages** - English, Spanish, Hungarian, Japanese and Simplified Chinese. [Help translate](https://colota.app/docs/development/translations).
 
 ## Screenshots
 
