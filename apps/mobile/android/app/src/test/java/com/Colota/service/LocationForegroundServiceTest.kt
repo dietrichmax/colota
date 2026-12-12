@@ -17,7 +17,9 @@ import com.Colota.location.LocationAccuracy
 import com.Colota.location.LocationProvider
 import com.Colota.location.LocationUpdateCallback
 import com.Colota.sync.PayloadBuilder
+import com.Colota.sync.colota.ColotaUploads
 import com.Colota.sync.colota.LiveSharing
+import com.Colota.sync.colota.StatusWorker
 import com.Colota.sync.http.NetworkManager
 import com.Colota.network.NetworkMonitor
 import com.Colota.sync.SyncManager
@@ -59,6 +61,7 @@ class LocationForegroundServiceTest {
     private lateinit var networkManager: NetworkManager
     private lateinit var networkMonitor: NetworkMonitor
     private lateinit var androidNotificationManager: NotificationManager
+    private val colotaUploads = mockk<ColotaUploads>(relaxed = true)
 
     private lateinit var testDispatcher: TestDispatcher
     private lateinit var testScope: TestScope
@@ -163,6 +166,7 @@ class LocationForegroundServiceTest {
         setField("geofenceHelper", geofenceHelper)
         setField("geofenceTransitions", GeofenceTransitions(geofenceHelper, dbHelper))
         setField("syncManager", syncManager)
+        setField("colotaUploads", colotaUploads)
         setField("liveSharing", mockk<LiveSharing>(relaxed = true) { every { runningUntil() } returns null })
         setField("deviceInfoHelper", deviceInfoHelper)
         setField("notificationHelper", notificationHelper)
@@ -2637,6 +2641,38 @@ class LocationForegroundServiceTest {
 
         verify { mockJob.cancel() }
         assertNull(getField<GeofenceHelper.Geofence?>("pendingPauseZone"))
+    }
+
+    @Test
+    fun `onDestroy after a stop queues the status for a paired phone, since no pass sends it any more`() {
+        mockkObject(StatusWorker.Companion)
+        try {
+            every { StatusWorker.enqueue(any()) } just Runs
+            every { dbHelper.getSetting(SettingsKeys.TRACKING_ENABLED, any()) } returns "false"
+            every { colotaUploads.paired() } returns false
+            invokeOnDestroy()
+            verify(exactly = 0) { StatusWorker.enqueue(any()) }
+
+            every { colotaUploads.paired() } returns true
+            invokeOnDestroy()
+            verify(exactly = 1) { StatusWorker.enqueue(any()) }
+        } finally {
+            unmockkObject(StatusWorker.Companion)
+        }
+    }
+
+    @Test
+    fun `onDestroy while tracking is still meant to run queues no status, as the next start sends one`() {
+        mockkObject(StatusWorker.Companion)
+        try {
+            every { StatusWorker.enqueue(any()) } just Runs
+            every { dbHelper.getSetting(SettingsKeys.TRACKING_ENABLED, any()) } returns "true"
+            every { colotaUploads.paired() } returns true
+            invokeOnDestroy()
+            verify(exactly = 0) { StatusWorker.enqueue(any()) }
+        } finally {
+            unmockkObject(StatusWorker.Companion)
+        }
     }
 
     @Test

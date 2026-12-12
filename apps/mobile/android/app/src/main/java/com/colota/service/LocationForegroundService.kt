@@ -33,6 +33,8 @@ import com.Colota.sync.colota.ColotaKeys
 import com.Colota.sync.colota.ColotaSync
 import com.Colota.sync.colota.ColotaUploads
 import com.Colota.sync.colota.LiveSharing
+import com.Colota.sync.colota.StatusSender
+import com.Colota.sync.colota.StatusWorker
 import com.Colota.sync.http.tls.ClientCertSslContextProvider
 import com.Colota.util.DeviceInfoHelper
 import com.Colota.util.SecureStorageHelper
@@ -63,6 +65,7 @@ class LocationForegroundService : Service() {
     private lateinit var geofenceTransitions: GeofenceTransitions
     private lateinit var secureStorage: SecureStorageHelper
     private lateinit var syncManager: SyncManager
+    private lateinit var colotaUploads: ColotaUploads
     private lateinit var liveSharing: LiveSharing
     private lateinit var profileHelper: ProfileHelper
     private lateinit var profileManager: ProfileManager
@@ -282,8 +285,10 @@ class LocationForegroundService : Service() {
         val colota = ColotaUploads(
             ColotaSync(dbHelper, ColotaKeys.getInstance(this)), secureStorage,
             { url, token -> ColotaApi(url, token) { ClientCertSslContextProvider.getInstance(this).get() } },
+            StatusSender.of(this),
             onPass = { LocationServiceModule.sendColotaSyncEvent() }
         )
+        colotaUploads = colota
         liveSharing = LiveSharing.of(this) {
             serviceScope?.launch(Dispatchers.Main) { updateNotification(forceUpdate = true) }
         }
@@ -542,6 +547,11 @@ class LocationForegroundService : Service() {
         teardownStep("locationUpdates") { stopLocationUpdates() }
         teardownStep("trackingHeartbeatLogger") { cancelTrackingHeartbeatLogger() }
         teardownStep("periodicSync") { syncManager.stopPeriodicSync() }
+        teardownStep("status") {
+            if (dbHelper.getSetting(SettingsKeys.TRACKING_ENABLED, "false") != "true" && colotaUploads.paired()) {
+                StatusWorker.enqueue(this)
+            }
+        }
         teardownStep("networkMonitor") { networkMonitor.destroy() }
 
         // Critical teardown: must run so pauseAllDbWriters' poll loop sees isRunning=false.

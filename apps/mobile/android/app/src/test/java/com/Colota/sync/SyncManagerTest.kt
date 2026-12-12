@@ -771,6 +771,7 @@ class SyncManagerTest {
             manager.startPeriodicSync()
             advanceTimeBy(61_000)
             coVerify(exactly = 0) { colota.run(any()) }
+            coVerify(exactly = 0) { colota.started() }
 
             every { networkMonitor.isUnmeteredConnection() } returns true
             advanceTimeBy(58_000)
@@ -783,9 +784,26 @@ class SyncManagerTest {
         }
 
     @Test
+    fun `the Colota loop tells the server at once that tracking started, before its first pass`() =
+        scope.runTest {
+            val colota = mockk<ColotaUploads>(relaxed = true) { every { paired() } returns true }
+            val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
+            manager.updateConfig(
+                "", 0, 900, isOfflineMode = false, syncCondition = "any", syncSsid = "", authHeaders = emptyMap()
+            )
+            every { networkMonitor.isNetworkAvailable() } returns true
+            manager.startPeriodicSync()
+            advanceTimeBy(1_000)
+            coVerify(exactly = 1) { colota.started() }
+            coVerify(exactly = 0) { colota.run(any()) }
+            manager.stopPeriodicSync()
+        }
+
+    @Test
     fun `a Colota pass that never ends doesn't hold the endpoint`() =
         scope.runTest {
             val colota = mockk<ColotaUploads> { every { paired() } returns true }
+            coEvery { colota.started() } just Runs
             coEvery { colota.run(any()) } coAnswers { awaitCancellation() }
             val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
             manager.updateConfig(

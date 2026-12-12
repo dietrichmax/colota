@@ -59,12 +59,16 @@ data class LiveHeader(val link: String, val day: Int, val sealed: Long) {
     fun toJson() = Signed.exactJson("v" to 1, "link" to link, "day" to day, "sealed" to sealed)
 }
 
-/** Blocks and the answer to a browser's unlock request, byte for byte as `apps/server/FORMATS.md` describes them. */
+/**
+ * Blocks, the answer to a browser's unlock request and the device status, byte for byte as `apps/server/FORMATS.md`
+ * describes them.
+ */
 object ColotaObjects {
 
     private const val BLOCK = "colota/block/v2"
     private const val PHONE_UNLOCK = "colota/phone-unlock/v2"
     private const val LIVE = "colota/live/v1"
+    private const val DEVICE_STATUS = "colota/device-status/v1"
     private const val IV_BYTES = 12
     internal const val KEY_BYTES = 32
     private val random = SecureRandom()
@@ -119,6 +123,19 @@ object ColotaObjects {
         } catch (e: GeneralSecurityException) {
             null
         }
+    }
+
+    /** The phone's [DeviceStatus.plaintext] for server device [id], under the block key and bound to that device. */
+    fun sealStatus(id: String, plaintext: ByteArray, blockKey: ByteArray): ByteArray =
+        sealStatus(id, plaintext, blockKey, randomBytes(IV_BYTES))
+
+    @VisibleForTesting
+    internal fun sealStatus(id: String, plaintext: ByteArray, blockKey: ByteArray, iv: ByteArray): ByteArray {
+        require(blockKey.size == KEY_BYTES && plaintext.size == DeviceStatus.SIZE && iv.size == IV_BYTES) {
+            "Wrong size"
+        }
+        val aad = Signed.frame(listOf(DEVICE_STATUS.toByteArray(), id.toByteArray()))
+        return iv + aesGcm(Cipher.ENCRYPT_MODE, blockKey, iv, aad).doFinal(plaintext)
     }
 
     /** The answer to unlock request `id`: the account's `seed` sealed under the browser's one-time `key`, 60 bytes. */

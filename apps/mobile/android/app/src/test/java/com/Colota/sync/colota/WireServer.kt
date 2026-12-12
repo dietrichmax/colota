@@ -5,9 +5,9 @@ import org.json.JSONObject
 import java.util.Base64
 
 /**
- * The routes of Colota Server that pairing, sync, the trash, a browser unlock, a live link, a takeover and unpairing
- * use, for one account. It keeps what it is sent without checking passwords or the upload rules (that is [RuleServer]) and records
- * every request as it came.
+ * The routes of Colota Server that pairing, sync, the trash, a browser unlock, a live link, the device status, a
+ * takeover and unpairing use, for one account. It keeps what it is sent without checking passwords or the upload
+ * rules (that is [RuleServer]) and records every request as it came.
  */
 internal class WireServer : AutoCloseable {
 
@@ -50,6 +50,7 @@ internal class WireServer : AutoCloseable {
             "GET /v1/device" -> ok(JSONObject().put("id", device).put("name", "Phone").put("email", EMAIL)
                 .put("account", account ?: JSONObject.NULL))
             "DELETE /v1/device" -> LocalServer.reply(204)
+            "PUT /v1/device/status" -> LocalServer.reply(204)
             "POST /v1/account" -> LocalServer.reply(201, "{}").also {
                 account = body.getString("account")
                 keyCheck = body.getString("keyCheck")

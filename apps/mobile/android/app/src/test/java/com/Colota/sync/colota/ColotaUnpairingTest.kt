@@ -74,7 +74,7 @@ class ColotaUnpairingTest {
     fun `only a 401 reads as removed, so no network, a rate limit or another refusal never offers to unpair`() =
         runBlocking {
             val outcomes = listOf(
-                Answer.Ok(DeviceInfo("anna@example.com", null)) to Answer.Ok(false),
+                Answer.Ok(DeviceInfo(DEVICE_ID, "anna@example.com", null)) to Answer.Ok(false),
                 Answer.Refused(401) to Answer.Ok(true),
                 Answer.Refused(403) to Answer.Refused(403),
                 Answer.RateLimited(60) to Answer.RateLimited(60),

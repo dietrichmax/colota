@@ -46,8 +46,8 @@ sealed class Answer<out T> {
 
 class Paired(val id: String, val token: String)
 
-/** [email] is the user's, which salts the password. */
-class DeviceInfo(val email: String, val account: String?)
+/** [id] is the server's ID of this device, which binds its status; [email] is the user's and salts the password. */
+class DeviceInfo(val id: String, val email: String, val account: String?)
 
 enum class UploadResult(val wire: String) {
     STORED("stored"),
@@ -129,8 +129,12 @@ class ColotaApi(
 
     suspend fun device(): Answer<DeviceInfo> = call("/v1/device", null, 200) { json ->
         val account = if (json.isNull("account")) null else json.getString("account")
-        DeviceInfo(json.getString("email"), account)
+        DeviceInfo(json.getString("id"), json.getString("email"), account)
     }
+
+    /** Replaces this device's status, sealed by `ColotaObjects.sealStatus`. */
+    suspend fun storeStatus(sealed: ByteArray): Answer<Unit> =
+        call("/v1/device/status", JSONObject().put("status", base64(sealed)), 204, method = "PUT") { }
 
     /** Removes this phone's device, so its token stops working. */
     suspend fun unpair(): Answer<Unit> = call("/v1/device", null, 204, method = "DELETE") { }

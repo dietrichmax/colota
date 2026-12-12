@@ -36,7 +36,7 @@ class BrowserReadingTest {
     private val keys = mockk<ColotaKeys> { every { seed() } answers { seed.copyOf() } }
     private val sync = mockk<ColotaSync>(relaxed = true) { every { account() } returns account }
     private val api = mockk<ColotaApi> {
-        coEvery { device() } returns Answer.Ok(DeviceInfo(password.getString("email"), accountId))
+        coEvery { device() } returns Answer.Ok(DeviceInfo(DEVICE_ID, password.getString("email"), accountId))
     }
     private val reading = BrowserReading(storage, keys, sync, { _, _ -> api })
 

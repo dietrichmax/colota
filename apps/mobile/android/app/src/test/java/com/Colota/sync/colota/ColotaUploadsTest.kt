@@ -35,7 +35,8 @@ class ColotaUploadsTest {
     private val api = mockk<ColotaApi>()
     private val clients = mutableListOf<Pair<String, String?>>()
     private var now = 0L
-    private val uploads = ColotaUploads(sync, storage, { url, token -> clients += url to token; api }) { now }
+    private val uploads =
+        ColotaUploads(sync, storage, { url, token -> clients += url to token; api }, statusSender(newest = 0)) { now }
 
     @Before
     fun setUp() {
@@ -49,6 +50,11 @@ class ColotaUploadsTest {
 
     @After
     fun tearDown() = unmockkObject(AppLogger)
+
+    private fun statusSender(newest: Long) = mockk<StatusSender> {
+        every { newestId() } returns newest
+        coEvery { send(any(), any()) } returns Answer.Ok(Unit)
+    }
 
     private fun pair() {
         stored[KEY_COLOTA_SERVER_URL] = "https://colota.example"
@@ -90,6 +96,61 @@ class ColotaUploadsTest {
         }
         assertEquals(listOf("https://colota.example" to "token", "https://colota.example" to "token"), clients)
     }
+
+    @Test
+    fun `a pass sends the status after its uploads and the trash, with only the points from before it as unsent`() =
+        runBlocking {
+            val status = statusSender(newest = 41)
+            val uploads = ColotaUploads(sync, storage, { _, _ -> api }, status) { now }
+            pair()
+
+            uploads.run(userAsked = false)
+
+            coVerifyOrder {
+                status.newestId()
+                sync.sync(api, any())
+                api.trash()
+                status.send(api, 41)
+            }
+        }
+
+    @Test
+    fun `the status never changes how a pass ended, and goes when the uploads failed but not into a rate limit`() =
+        runBlocking {
+            val status = statusSender(newest = 41)
+            coEvery { status.send(any(), any()) } returns Answer.Retry(503)
+            val uploads = ColotaUploads(sync, storage, { _, _ -> api }, status) { now }
+            pair()
+
+            uploads.run(userAsked = false)
+            verify { sync.recordOutcome(Answer.Ok(Unit), false) }
+            uploads.run(userAsked = false)
+            coVerify(exactly = 2) { sync.sync(any(), any()) }
+
+            coEvery { sync.sync(any(), any()) } returns Answer.Retry(0)
+            uploads.run(userAsked = false)
+            coVerify(exactly = 3) { status.send(api, 41) }
+
+            coEvery { sync.sync(any(), any()) } returns Answer.RateLimited(60)
+            uploads.run(userAsked = true)
+            coVerify(exactly = 4) { sync.sync(any(), any()) }
+            coVerify(exactly = 3) { status.send(any(), any()) }
+        }
+
+    @Test
+    fun `starting sends the status without waiting for a pass, and an unpaired phone sends none`() =
+        runBlocking {
+            val status = statusSender(newest = 7)
+            val uploads = ColotaUploads(sync, storage, { _, _ -> api }, status) { now }
+
+            uploads.started()
+            coVerify(exactly = 0) { status.send(any(), any()) }
+
+            pair()
+            uploads.started()
+            coVerify { status.send(api, 7) }
+            coVerify(exactly = 0) { sync.sync(any(), any()) }
+        }
 
     @Test
     fun `failed passes back off like the endpoint, the user asking ignores it and a success resets it`() = runBlocking {
@@ -207,7 +268,8 @@ class ColotaUploadsTest {
     fun `each pass keeps how it ended and tells the screen, and a held pass neither`() = runBlocking {
         pair()
         var passes = 0
-        val told = ColotaUploads(sync, storage, { _, _ -> api }, onPass = { passes++ }) { now }
+        val told =
+            ColotaUploads(sync, storage, { _, _ -> api }, statusSender(newest = 0), onPass = { passes++ }) { now }
         coEvery { sync.sync(any(), any()) } returns Answer.Refused(401)
 
         told.run(userAsked = false)
@@ -222,7 +284,8 @@ class ColotaUploadsTest {
     fun `a pass whose outcome can't be kept still tells the screen and never throws`() = runBlocking {
         pair()
         var passes = 0
-        val told = ColotaUploads(sync, storage, { _, _ -> api }, onPass = { passes++ }) { now }
+        val told =
+            ColotaUploads(sync, storage, { _, _ -> api }, statusSender(newest = 0), onPass = { passes++ }) { now }
         every { sync.recordOutcome(any()) } throws IllegalStateException("The database is being restored")
 
         told.run(userAsked = true)
