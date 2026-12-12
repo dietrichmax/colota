@@ -6,7 +6,7 @@
 import { placeAt } from "../../../../../packages/shared/src/stays.ts"
 import { dateReader, type Point } from "../history/points.ts"
 import { type Stay, timelineOf } from "../history/timeline.ts"
-import type { NamedPlace } from "./placeList.ts"
+import type { NamedPlace } from "../../../../../packages/shared/src/places.ts"
 
 /** A stay of the history on its local date, with the stay before it that date, where the trip there started. */
 export type HistoryStay = Stay & { date: string; before: Stay | null }

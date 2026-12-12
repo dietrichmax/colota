@@ -7,7 +7,8 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { readPlaces, SignedOut } from "../api.ts"
 import { blockKeyOf } from "../history/keys.ts"
 import { changePlaces } from "../places/changePlaces.ts"
-import { type NamedPlace, openPlaces, type PlaceList } from "../places/placeList.ts"
+import { openPlaces } from "../places/placeList.ts"
+import type { NamedPlace, PlaceList } from "../../../../../packages/shared/src/places.ts"
 
 /**
  * The account's named places, read once per seed; null while they load or when they can't be read (`failed`), so the

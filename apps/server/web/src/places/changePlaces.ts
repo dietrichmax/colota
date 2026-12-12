@@ -4,7 +4,8 @@
  */
 
 import { readPlaces, writePlaces } from "../api.ts"
-import { openPlaces, type PlaceList, sealPlaces } from "./placeList.ts"
+import { openPlaces, sealPlaces } from "./placeList.ts"
+import type { PlaceList } from "../../../../../packages/shared/src/places.ts"
 
 const TRIES = 3
 

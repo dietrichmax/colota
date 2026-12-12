@@ -6,7 +6,7 @@
 import { useLayoutEffect, useRef, useState } from "react"
 import { SignedOut } from "../../../api.ts"
 import { UnreadablePlaces } from "../../../places/changePlaces.ts"
-import type { NamedPlace } from "../../../places/placeList.ts"
+import type { NamedPlace } from "../../../../../../../packages/shared/src/places.ts"
 import { Button } from "../../ui/Button.tsx"
 import { Dialog } from "../../ui/Dialog.tsx"
 import { ErrorMessage } from "../../ui/ErrorMessage.tsx"

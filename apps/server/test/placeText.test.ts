@@ -7,7 +7,7 @@ import {
   placeStats,
   visitText
 } from "../web/src/components/features/places/placeText.ts"
-import type { NamedPlace } from "../web/src/places/placeList.ts"
+import type { NamedPlace } from "../../../packages/shared/src/places.ts"
 import type { HistoryStay } from "../web/src/places/visits.ts"
 
 const START = Date.UTC(2026, 10, 24, 11, 18) / 1000

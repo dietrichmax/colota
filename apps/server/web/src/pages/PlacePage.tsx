@@ -16,7 +16,7 @@ import { ChevronRightIcon, RenameIcon, TrashIcon } from "../components/ui/icons.
 import { PageHeading } from "../components/ui/PageHeading.tsx"
 import type { HistoryStays } from "../hooks/useHistoryStays.ts"
 import { usePlaces } from "../hooks/usePlaces.ts"
-import { withoutPlace, withPlace } from "../places/placeList.ts"
+import { withoutPlace, withPlace } from "../../../../../packages/shared/src/places.ts"
 import { type HistoryStay, visitsOf } from "../places/visits.ts"
 import { today } from "../utils/dates.ts"
 import "../components/features/map/PlaceMapFrame.css"

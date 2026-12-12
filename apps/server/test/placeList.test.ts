@@ -4,17 +4,14 @@ import { test } from "node:test"
 import { concat, frame, fromBase64, text, toBase64 } from "../web/src/history/bytes.ts"
 import { blockKeyOf } from "../web/src/history/keys.ts"
 import { placeAt } from "../../../packages/shared/src/stays.ts"
+import { newPlaceId, openPlaces, sealPlaces, TooManyPlaces } from "../web/src/places/placeList.ts"
 import {
   EMPTY_LIST,
   type NamedPlace,
-  newPlaceId,
   newPlaceTakes,
-  openPlaces,
-  sealPlaces,
-  TooManyPlaces,
   withPlace,
   withoutPlace
-} from "../web/src/places/placeList.ts"
+} from "../../../packages/shared/src/places.ts"
 
 const seed = new Uint8Array(32).fill(7)
 const ADDED = 1796026800
