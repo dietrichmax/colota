@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { RequestError } from "../web/src/api.ts"
 import { fromBase64 } from "../web/src/history/bytes.ts"
-import { exportHistory, exportName, type ExportProgress, STEP_DAYS } from "../web/src/history/exportHistory.ts"
+import { exportHistory, exportName, type ExportProgress } from "../web/src/history/exportHistory.ts"
+import { STEP_DAYS } from "../web/src/history/readHistory.ts"
 import { dateOf } from "../web/src/history/range.ts"
 
 const fixture = JSON.parse(readFileSync(new URL("../../../fixtures/server/v2.json", import.meta.url), "utf8"))

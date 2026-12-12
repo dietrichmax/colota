@@ -5,7 +5,6 @@
 
 import { type FormEvent, lazy, Suspense, useLayoutEffect, useRef, useState } from "react"
 import { SignedOut } from "../../../api.ts"
-import type { Stay } from "../../../history/timeline.ts"
 import { UnreadablePlaces } from "../../../places/changePlaces.ts"
 import {
   DEFAULT_RADIUS,
@@ -23,6 +22,7 @@ import { ErrorBoundary } from "../../ui/ErrorBoundary.tsx"
 import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
 import { Note } from "../../ui/Note.tsx"
 import { TextField } from "../../ui/TextField.tsx"
+import "../map/PlaceMapFrame.css"
 import "./NamePlaceDialog.css"
 
 const PlaceMap = lazy(() => import("../map/PlaceMap.tsx").then(({ PlaceMap }) => ({ default: PlaceMap })))
@@ -36,8 +36,9 @@ function failureText(error: unknown) {
 }
 
 type Props = {
-  stay: Stay
-  /** The named place the stay is at, which this renames; null names a new place at the stay. */
+  /** Where a new place goes: the stay it is named from. */
+  at: { latitude: number; longitude: number }
+  /** The named place to rename; null names a new place `at`. */
   place: NamedPlace | null
   /** Stores the place; throws when that fails. */
   onSave: (place: NamedPlace) => Promise<void>
@@ -46,17 +47,16 @@ type Props = {
 }
 
 /**
- * Names the place a stay is at, or renames it, with the distance within which a stay counts as there. Open while
+ * Names the place a stay is at, or renames a place, with the distance within which a stay counts as there. Open while
  * mounted: it shows before the map inside it starts, so the map fits the circle on a dialog that has a size.
  */
-export function NamePlaceDialog({ stay, place, onSave, onClose, onSignedOut }: Props) {
+export function NamePlaceDialog({ at, place, onSave, onClose, onSignedOut }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const [name, setName] = useState(place?.name ?? "")
   const [radius, setRadius] = useState(place?.radius ?? DEFAULT_RADIUS)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const latitude = place?.latitude ?? stay.latitude
-  const longitude = place?.longitude ?? stay.longitude
+  const { latitude, longitude } = place ?? at
 
   useLayoutEffect(() => ref.current?.showModal(), [])
 
@@ -114,9 +114,7 @@ export function NamePlaceDialog({ stay, place, onSave, onClose, onSignedOut }: P
         <ErrorBoundary fallback={null}>
           <Suspense fallback={<div className="place-map-canvas" />}>
             <PlaceMap
-              latitude={latitude}
-              longitude={longitude}
-              radius={radius}
+              places={[{ latitude, longitude, radius }]}
               label={`Map of the place with a circle of ${radius} m`}
             />
           </Suspense>

@@ -5,7 +5,7 @@
 
 import type { ReactNode } from "react"
 import { type Page, routeHash } from "../../utils/route.ts"
-import { SettingsIcon, TrackMark } from "./icons.tsx"
+import { PlacesIcon, SettingsIcon, TrackMark } from "./icons.tsx"
 import { Logo } from "./Logo.tsx"
 import "./NavRail.css"
 
@@ -30,7 +30,8 @@ export function NavRail({ page }: Props) {
         <Logo />
       </span>
       <Item icon={<TrackMark />} label="History" current={page === "history"} to="history" />
-      <Item icon={<SettingsIcon />} label="Settings" current={page !== "history"} to="settings" />
+      <Item icon={<PlacesIcon />} label="Places" current={page === "places"} to="places" />
+      <Item icon={<SettingsIcon />} label="Settings" current={page !== "history" && page !== "places"} to="settings" />
     </nav>
   )
 }

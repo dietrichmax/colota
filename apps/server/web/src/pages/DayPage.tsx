@@ -20,7 +20,7 @@ import { SpanSwitch } from "../components/features/history/SpanSwitch.tsx"
 import { RangeSummary } from "../components/features/history/RangeSummary.tsx"
 import { SelectedDay } from "../components/features/history/SelectedDay.tsx"
 import { SelectedEntry } from "../components/features/history/SelectedEntry.tsx"
-import { NamePlaceDialog } from "../components/features/history/NamePlaceDialog.tsx"
+import { NamePlaceDialog } from "../components/features/places/NamePlaceDialog.tsx"
 import { usePlaces } from "../hooks/usePlaces.ts"
 import { type NamedPlace, withPlace } from "../places/placeList.ts"
 import { pointsOf } from "../history/day.ts"
@@ -298,7 +298,7 @@ export function DayPage({
       {naming && (
         <NamePlaceDialog
           key={naming.start}
-          stay={naming}
+          at={naming}
           place={placeAt(naming, places ?? NO_PLACES)}
           onSave={(place) => change((list) => withPlace(list, place))}
           onClose={() => setNaming(null)}

@@ -3,23 +3,13 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { StoredDay } from "../api.ts"
-import { retryOnLimit } from "../utils/wait.ts"
-import { openDays } from "./day.ts"
 import { EXPORT_FORMATS, exportRow } from "./exportFile.ts"
 import type { ExportFormat } from "./exportText.ts"
 import { pointWriter } from "./pointExport.ts"
-import { type Trashed, withoutTrash } from "./trash.ts"
+import { type HistorySources, readHistory, type StepProgress } from "./readHistory.ts"
+import type { Trashed } from "./trash.ts"
 
-/** UTC days read and written at a time, so the whole history is never in memory at once. */
-export const STEP_DAYS = 31
-
-export type ExportProgress = { done: number; total: number; waitSeconds: number | null; points: number }
-
-type Sources = {
-  read: (from: number, to: number, signal: AbortSignal) => Promise<StoredDay[]>
-  wait: (seconds: number, signal: AbortSignal) => Promise<void>
-}
+export type ExportProgress = StepProgress & { points: number }
 
 const pad = (n: number) => String(n).padStart(2, "0")
 
@@ -35,42 +25,28 @@ export const exportName = (format: ExportFormat, now: Date) =>
 export async function exportHistory(
   format: ExportFormat,
   recoveryKey: Uint8Array,
-  { firstDay, lastDay, trash }: { firstDay: number; lastDay: number; trash: Trashed[] },
-  { read, wait }: Sources,
+  range: { firstDay: number; lastDay: number; trash: Trashed[] },
+  sources: HistorySources,
   onProgress: (progress: ExportProgress) => void,
   signal: AbortSignal,
   now = new Date()
 ): Promise<{ file: Blob; name: string; points: number; unreadable: number }> {
   const writer = pointWriter(format, now.getTime())
   const parts: BlobPart[] = [writer.header]
-  const total = lastDay - firstDay + 1
   let points = 0
-  let unreadable = 0
-  for (let from = firstDay; from <= lastDay; from += STEP_DAYS) {
-    const to = Math.min(from + STEP_DAYS - 1, lastDay)
-    onProgress({ done: from - firstDay, total, waitSeconds: null, points })
-    const days = await readStep(from, to)
-    const opened = await openDays(recoveryKey, days, signal)
-    signal.throwIfAborted()
-    const kept = withoutTrash(opened.points, trash)
-    // A Blob per step lets the browser keep the text out of the tab's memory.
-    parts.push(new Blob([writer.rows(kept.map(exportRow))]))
-    points += kept.length
-    unreadable += opened.unreadable
-  }
+  const { unreadable } = await readHistory(
+    recoveryKey,
+    range,
+    sources,
+    (kept) => {
+      // A Blob per step lets the browser keep the text out of the tab's memory.
+      parts.push(new Blob([writer.rows(kept.map(exportRow))]))
+      points += kept.length
+    },
+    (progress) => onProgress({ ...progress, points }),
+    signal
+  )
   parts.push(writer.footer())
-  onProgress({ done: total, total, waitSeconds: null, points })
   const { type } = EXPORT_FORMATS.find((entry) => entry.format === format)!
   return { file: new Blob(parts, { type }), name: exportName(format, now), points, unreadable }
-
-  function readStep(from: number, to: number): Promise<StoredDay[]> {
-    return retryOnLimit(
-      () => read(from, to, signal),
-      async (seconds) => {
-        onProgress({ done: from - firstDay, total, waitSeconds: seconds, points })
-        await wait(seconds, signal)
-        onProgress({ done: from - firstDay, total, waitSeconds: null, points })
-      }
-    )
-  }
 }

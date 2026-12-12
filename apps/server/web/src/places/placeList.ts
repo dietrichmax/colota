@@ -34,6 +34,8 @@ const MAX_PLAINTEXT = 256 * 1024
 const YEAR_2000 = 946_684_800
 // 16 bytes as base64url without padding: the last character carries four bits that must be zero.
 const ID = /^[A-Za-z0-9_-]{21}[AQgw]$/
+
+export const isPlaceId = (value: unknown): value is string => typeof value === "string" && ID.test(value)
 const CONTROL = /\p{Cc}/u
 
 /** The list is too long to seal within 256 KiB. */
@@ -55,8 +57,7 @@ function placeOf(entry: unknown): NamedPlace | null {
   if (!isObject(entry)) return null
   const { id, name, lat, lon, radius, added } = entry
   const valid =
-    typeof id === "string" &&
-    ID.test(id) &&
+    isPlaceId(id) &&
     isName(name) &&
     whole(lat, -900_000_000, 900_000_000) &&
     whole(lon, -1_800_000_000, 1_800_000_000) &&
@@ -140,5 +141,11 @@ export function withPlace(list: PlaceList, place: NamedPlace): PlaceList {
     at < 0
       ? [...list.entries, fields]
       : list.entries.map((entry, i) => (i === at ? { ...(entry as Fields), ...fields } : entry))
+  return { ...list, entries, places: readable(entries) }
+}
+
+/** The list without the place `id`: every entry a reader takes for it goes, and what it skips stays. */
+export function withoutPlace(list: PlaceList, id: string): PlaceList {
+  const entries = list.entries.filter((entry) => placeOf(entry)?.id !== id)
   return { ...list, entries, places: readable(entries) }
 }

@@ -17,6 +17,8 @@ import { AcceptInvitePage } from "./pages/AcceptInvitePage.tsx"
 import { AddPhonePage } from "./pages/AddPhonePage.tsx"
 import { DayPage, type DayPlace } from "./pages/DayPage.tsx"
 import { ImportPage } from "./pages/ImportPage.tsx"
+import { PlacePage } from "./pages/PlacePage.tsx"
+import { PlacesPage } from "./pages/PlacesPage.tsx"
 import { forget } from "./history/keepUnlocked.ts"
 import { LoginPage } from "./pages/LoginPage.tsx"
 import { ResetPasswordPage } from "./pages/ResetPasswordPage.tsx"
@@ -25,6 +27,7 @@ import { SetupPage } from "./pages/SetupPage.tsx"
 import { UnlockPage } from "./pages/UnlockPage.tsx"
 import { type Page, type Route, routeFrom, routeHash, type SettingsTab } from "./utils/route.ts"
 import { takeToken, type TokenLink } from "./utils/tokenLink.ts"
+import { useHistoryStays } from "./hooks/useHistoryStays.ts"
 import { useIdleLock } from "./hooks/useIdleLock.ts"
 import { useSessionCheck } from "./hooks/useSessionCheck.ts"
 
@@ -109,6 +112,7 @@ export function App() {
     setState({ kind: "signedOut" })
   }, [lock])
   useIdleLock(recoveryKey !== null && !kept, lock)
+  const historyStays = useHistoryStays(recoveryKey, route.page === "places", signedOut)
   useSessionCheck(recoveryKey !== null, kept, lock, signedOut)
 
   const refresh = useCallback(() => {
@@ -169,6 +173,7 @@ export function App() {
   if (!showLink && state.kind === "signedIn") {
     const { me } = state
     const { page, tab } = route
+    const lockedHere = (page === "history" && !place) || page === "places"
     const account = (
       <AccountMenu
         me={me}
@@ -185,7 +190,7 @@ export function App() {
         <NavRail page={page} />
         <div className="page wide">
           <main className="content" id="main" tabIndex={-1}>
-            {page === "history" && !recoveryKey && !place && <div className="account-row">{account}</div>}
+            {!recoveryKey && lockedHere && <div className="account-row">{account}</div>}
             {signOutFailed && <ErrorMessage>Signing out didn't work. Try again.</ErrorMessage>}
             {page === "settings" && (
               <SettingsPage
@@ -225,10 +230,37 @@ export function App() {
                 <UnlockPage email={me.email} returning onUnlocked={unlocked} onAddPhone={addPhone} />
               </LockedHistory>
             )}
-            {page === "history" && !recoveryKey && !place && (
+            {!recoveryKey && lockedHere && (
               <div className="locked">
                 <UnlockPage email={me.email} returning={false} onUnlocked={unlocked} onAddPhone={addPhone} />
               </div>
+            )}
+            {page === "places" && recoveryKey && !route.placeId && (
+              <PlacesPage
+                recoveryKey={recoveryKey}
+                stays={historyStays.stays}
+                accountMenu={account}
+                onRetry={historyStays.retry}
+                onOpen={(placeId) => go({ page: "places", tab: null, placeId })}
+                onOpenHistory={() => open("history")}
+                onSignedOut={signedOut}
+              />
+            )}
+            {page === "places" && recoveryKey && route.placeId && (
+              <PlacePage
+                key={route.placeId}
+                placeId={route.placeId}
+                recoveryKey={recoveryKey}
+                stays={historyStays.stays}
+                accountMenu={account}
+                onRetry={historyStays.retry}
+                onBack={() => back({ page: "places", tab: null })}
+                onOpenVisit={(visit) => {
+                  setPlace({ from: visit.date, to: visit.date, selected: visit.start, day: null })
+                  open("history")
+                }}
+                onSignedOut={signedOut}
+              />
             )}
             {page === "history" && recoveryKey && place && (
               <DayPage

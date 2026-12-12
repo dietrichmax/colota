@@ -10,7 +10,8 @@ import {
   openPlaces,
   sealPlaces,
   TooManyPlaces,
-  withPlace
+  withPlace,
+  withoutPlace
 } from "../web/src/places/placeList.ts"
 
 const seed = new Uint8Array(32).fill(7)
@@ -111,6 +112,22 @@ test("renaming keeps what a newer app stored and changes the entry a reader took
   assert.deepEqual(
     renamed.places.map((place) => place.name),
     ["Flat"]
+  )
+})
+
+test("deleting a place removes every entry a reader takes for it, so an older copy under its ID can't come back", async () => {
+  const key = await blockKeyOf(seed)
+  const skipped = stored({ radius: 5 })
+  const json = JSON.stringify({
+    places: [stored({}), skipped, stored({ name: "Old home" }), stored({ id: "BBBBBBBBBBBBBBBBBBBBBA", name: "Gym" })]
+  })
+  const list = (await openPlaces(key, await sealJson(json)))!
+
+  const left = (await openPlaces(key, await sealPlaces(key, withoutPlace(list, "AAAAAAAAAAAAAAAAAAAAAA"))))!
+  assert.deepEqual(left.entries, [skipped, stored({ id: "BBBBBBBBBBBBBBBBBBBBBA", name: "Gym" })])
+  assert.deepEqual(
+    left.places.map((place) => place.name),
+    ["Gym"]
   )
 })
 

@@ -10,6 +10,9 @@ import { join } from "node:path"
 
 const NAMES = [
   "archive",
+  "arrow-down",
+  "arrow-up",
+  "arrow-up-down",
   "calendar",
   "check",
   "chevron-down",
@@ -22,10 +25,12 @@ const NAMES = [
   "info",
   "lock",
   "log-out",
+  "map-pin",
   "maximize",
   "minimize",
   "minus",
   "monitor",
+  "pencil",
   "plus",
   "refresh-cw",
   "settings",
