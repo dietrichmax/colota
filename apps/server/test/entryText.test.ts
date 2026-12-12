@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { describe, distance, duration, endOf, startOf } from "../web/src/components/entryText.ts"
+import { describe, distance, duration, endOf, startOf } from "../web/src/components/features/history/entryText.ts"
 import type { Point } from "../web/src/history/points.ts"
 import { type Entry, timelineOf } from "../web/src/history/timeline.ts"
 

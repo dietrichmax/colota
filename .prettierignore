@@ -46,7 +46,7 @@ apps/docs/resources/
 apps/docs/assets/js/vendor/
 
 # Colota Server's glyphs, written by apps/server/web/scripts/icons.ts
-apps/server/web/src/components/glyphs.ts
+apps/server/web/src/components/ui/glyphs.ts
 
 # Other
 screenshots/

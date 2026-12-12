@@ -11,11 +11,11 @@ import {
   PLAY_STORE_WEB_URL
 } from "../../../../../packages/shared/src/links.ts"
 import { cancelPairing } from "../api.ts"
-import { AddPhone } from "../components/AddPhone.tsx"
-import { BackLink } from "../components/BackLink.tsx"
-import { Card } from "../components/Card.tsx"
-import { LoopbackNote } from "../components/LoopbackNote.tsx"
-import { PageHeading } from "../components/PageHeading.tsx"
+import { AddPhone } from "../components/features/devices/AddPhone.tsx"
+import { BackLink } from "../components/ui/BackLink.tsx"
+import { Card } from "../components/ui/Card.tsx"
+import { LoopbackNote } from "../components/features/devices/LoopbackNote.tsx"
+import { PageHeading } from "../components/ui/PageHeading.tsx"
 import { onlyThisComputer } from "../pairingLink.ts"
 import "./AddPhonePage.css"
 

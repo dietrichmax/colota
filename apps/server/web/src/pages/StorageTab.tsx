@@ -4,11 +4,11 @@
  */
 
 import { readStorage } from "../api.ts"
-import { Bar } from "../components/Bar.tsx"
-import { Button } from "../components/Button.tsx"
-import { ErrorMessage } from "../components/ErrorMessage.tsx"
-import { Row, Rows } from "../components/Rows.tsx"
-import { sizeText } from "../components/sizeText.ts"
+import { Bar } from "../components/ui/Bar.tsx"
+import { Button } from "../components/ui/Button.tsx"
+import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
+import { Row, Rows } from "../components/ui/Rows.tsx"
+import { sizeText } from "../sizeText.ts"
 import { useLoad } from "../useLoad.ts"
 import "./StorageTab.css"
 

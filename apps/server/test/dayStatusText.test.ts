@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { failureReport, failureText } from "../web/src/components/dayStatusText.ts"
+import { failureReport, failureText } from "../web/src/components/features/history/dayStatusText.ts"
 
 const AT = Date.UTC(2026, 10, 24, 13, 2)
 const time = new Date(AT).toLocaleTimeString(undefined, { timeStyle: "short" })

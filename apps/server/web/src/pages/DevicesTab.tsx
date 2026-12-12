@@ -4,13 +4,13 @@
  */
 
 import { listDevices } from "../api.ts"
-import { BrowserList } from "../components/BrowserList.tsx"
-import { Button } from "../components/Button.tsx"
-import { ErrorMessage } from "../components/ErrorMessage.tsx"
-import { LiveLinkList } from "../components/LiveLinkList.tsx"
-import { PlusIcon } from "../components/icons.tsx"
-import { LoopbackNote } from "../components/LoopbackNote.tsx"
-import { PhoneList } from "../components/PhoneList.tsx"
+import { BrowserList } from "../components/features/devices/BrowserList.tsx"
+import { Button } from "../components/ui/Button.tsx"
+import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
+import { LiveLinkList } from "../components/features/devices/LiveLinkList.tsx"
+import { PlusIcon } from "../components/ui/icons.tsx"
+import { LoopbackNote } from "../components/features/devices/LoopbackNote.tsx"
+import { PhoneList } from "../components/features/devices/PhoneList.tsx"
 import { onlyThisComputer } from "../pairingLink.ts"
 import { useLoad } from "../useLoad.ts"
 

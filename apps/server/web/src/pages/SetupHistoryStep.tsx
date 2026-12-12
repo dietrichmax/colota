@@ -4,9 +4,9 @@
  */
 
 import { useEffect, useRef, useState } from "react"
-import { Button } from "../components/Button.tsx"
-import { PageHeading } from "../components/PageHeading.tsx"
-import { Steps } from "../components/Steps.tsx"
+import { Button } from "../components/ui/Button.tsx"
+import { PageHeading } from "../components/ui/PageHeading.tsx"
+import { Steps } from "../components/ui/Steps.tsx"
 import "./SetupHistoryStep.css"
 
 type Choice = "fresh" | "google" | "files" | "app"

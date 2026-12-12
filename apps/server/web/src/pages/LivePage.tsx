@@ -4,19 +4,19 @@
  */
 
 import { lazy, Suspense, useMemo, useState } from "react"
-import { ErrorBoundary } from "../components/ErrorBoundary.tsx"
-import { Header } from "../components/Header.tsx"
-import { PageHeading } from "../components/PageHeading.tsx"
+import { ErrorBoundary } from "../components/ui/ErrorBoundary.tsx"
+import { Header } from "../components/ui/Header.tsx"
+import { PageHeading } from "../components/ui/PageHeading.tsx"
 import type { Point } from "../history/points.ts"
 import { type Entry, trackPoint } from "../history/timeline.ts"
 import { type LiveLink, liveLinkFrom } from "../live/liveLink.ts"
 import { untilText, updatedText } from "../live/liveText.ts"
 import { type LiveView, useLiveView } from "../live/useLiveView.ts"
-import "../components/SelectedEntry.css"
+import "../components/features/history/SelectedEntry.css"
 import "./DayPage.css"
 import "./LivePage.css"
 
-const DayMap = lazy(() => import("../components/DayMap.tsx").then(({ DayMap }) => ({ default: DayMap })))
+const DayMap = lazy(() => import("../components/features/map/DayMap.tsx").then(({ DayMap }) => ({ default: DayMap })))
 
 const NOTHING_SELECTED: number[] = []
 const ignore = () => {}
