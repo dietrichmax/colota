@@ -1,0 +1,137 @@
+/**
+ * Copyright (C) 2026 Max Dietrich
+ * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
+ */
+
+import { type FormEvent, lazy, Suspense, useLayoutEffect, useRef, useState } from "react"
+import { SignedOut } from "../../../api.ts"
+import type { Stay } from "../../../history/timeline.ts"
+import { UnreadablePlaces } from "../../../places/changePlaces.ts"
+import {
+  DEFAULT_RADIUS,
+  isName,
+  MAX_NAME,
+  type NamedPlace,
+  newPlaceId,
+  RADII,
+  TooManyPlaces
+} from "../../../places/placeList.ts"
+import { Button } from "../../ui/Button.tsx"
+import { ChipGroup } from "../../ui/ChipGroup.tsx"
+import { Dialog } from "../../ui/Dialog.tsx"
+import { ErrorBoundary } from "../../ui/ErrorBoundary.tsx"
+import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
+import { Note } from "../../ui/Note.tsx"
+import { TextField } from "../../ui/TextField.tsx"
+import "./NamePlaceDialog.css"
+
+const PlaceMap = lazy(() => import("../map/PlaceMap.tsx").then(({ PlaceMap }) => ({ default: PlaceMap })))
+
+const RADIUS_OPTIONS = RADII.map((value) => ({ value, label: `${value} m` }))
+
+function failureText(error: unknown) {
+  if (error instanceof UnreadablePlaces) return "Your places couldn't be opened, so nothing was saved."
+  if (error instanceof TooManyPlaces) return "There are too many places to save another one."
+  return "Saving didn't work. Try again."
+}
+
+type Props = {
+  stay: Stay
+  /** The named place the stay is at, which this renames; null names a new place at the stay. */
+  place: NamedPlace | null
+  /** Stores the place; throws when that fails. */
+  onSave: (place: NamedPlace) => Promise<void>
+  onClose: () => void
+  onSignedOut: () => void
+}
+
+/**
+ * Names the place a stay is at, or renames it, with the distance within which a stay counts as there. Open while
+ * mounted: it shows before the map inside it starts, so the map fits the circle on a dialog that has a size.
+ */
+export function NamePlaceDialog({ stay, place, onSave, onClose, onSignedOut }: Props) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const [name, setName] = useState(place?.name ?? "")
+  const [radius, setRadius] = useState(place?.radius ?? DEFAULT_RADIUS)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const latitude = place?.latitude ?? stay.latitude
+  const longitude = place?.longitude ?? stay.longitude
+
+  useLayoutEffect(() => ref.current?.showModal(), [])
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    const trimmed = name.trim()
+    if (!isName(trimmed)) return setError(`Enter a name of up to ${MAX_NAME} characters.`)
+    setSaving(true)
+    setError(null)
+    try {
+      await onSave({
+        id: place?.id ?? newPlaceId(),
+        name: trimmed,
+        latitude,
+        longitude,
+        radius,
+        added: place?.added ?? Math.floor(Date.now() / 1000)
+      })
+      ref.current?.close()
+    } catch (failure) {
+      if (failure instanceof SignedOut) return onSignedOut()
+      setError(failureText(failure))
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Dialog
+      ref={ref}
+      title={place ? "Rename place" : "Name this place"}
+      subtitle="Every stay within the distance below gets this name, on every day."
+      onClose={onClose}
+    >
+      <form className="name-place" onSubmit={save}>
+        <TextField
+          label="Name"
+          value={name}
+          maxLength={MAX_NAME}
+          autoComplete="off"
+          required
+          onChange={(event) => setName(event.target.value)}
+        />
+        <div className="field">
+          <span id="name-place-radius" className="field-label">
+            Counts as this place within
+          </span>
+          <ChipGroup
+            className="on-card"
+            labelledBy="name-place-radius"
+            options={RADIUS_OPTIONS}
+            value={radius}
+            onPick={setRadius}
+          />
+        </div>
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={<div className="place-map-canvas" />}>
+            <PlaceMap
+              latitude={latitude}
+              longitude={longitude}
+              radius={radius}
+              label={`Map of the place with a circle of ${radius} m`}
+            />
+          </Suspense>
+        </ErrorBoundary>
+        <Note>Your browser encrypts the name before it leaves. The server can't read it.</Note>
+        {error && <ErrorMessage>{error}</ErrorMessage>}
+        <div className="actions">
+          <Button variant="plain" onClick={() => ref.current?.close()}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={saving}>
+            {saving ? "Saving…" : "Save"}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  )
+}

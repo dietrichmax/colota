@@ -77,8 +77,11 @@
 }
 
 .day-bar-note {
+  min-width: 0;
+  overflow: hidden;
   color: var(--color-text-secondary);
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .day-bar-track {

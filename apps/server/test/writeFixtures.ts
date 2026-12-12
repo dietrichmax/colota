@@ -242,6 +242,35 @@ const status = Buffer.concat([
   encrypt(blockKey, statusIv, statusPlaintext, frame([Buffer.from("colota/device-status/v1"), Buffer.from(statusId)]))
 ])
 
+// Home, where the day's first points are, and the bakery its note names, as the browser seals the account's places.
+const placesFields = {
+  places: [
+    {
+      id: fixed("places/home", 16).toString("base64url"),
+      name: "Home",
+      lat: 525200000,
+      lon: 134050000,
+      radius: 75,
+      added: sealed(29_000)
+    },
+    {
+      id: fixed("places/bakery", 16).toString("base64url"),
+      name: "Bäckerei",
+      lat: 525210000,
+      lon: 134060000,
+      radius: 50,
+      added: sealed(29_060)
+    }
+  ]
+}
+const placesPlaintext = Buffer.alloc(1024, " ")
+placesPlaintext.write(JSON.stringify(placesFields))
+const placesIv = fixed("places/iv", 12)
+const places = Buffer.concat([
+  placesIv,
+  encrypt(blockKey, placesIv, placesPlaintext, frame([Buffer.from("colota/places/v1")]))
+])
+
 const fixture = {
   day,
   account,
@@ -267,7 +296,8 @@ const fixture = {
     encoded: base64(liveEncoded),
     plaintext: base64(livePlaintext)
   },
-  status: { id: statusId, fields: statusFields, plaintext: base64(statusPlaintext), bytes: base64(status) }
+  status: { id: statusId, fields: statusFields, plaintext: base64(statusPlaintext), bytes: base64(status) },
+  places: { fields: placesFields, plaintext: base64(placesPlaintext), bytes: base64(places) }
 }
 
 writeFileSync(OUT, await format(JSON.stringify(fixture), { ...(await resolveConfig(OUT)), parser: "json" }))

@@ -10,14 +10,15 @@ import type { TrackPoint } from "./timeline.ts"
 
 /** A stay or a trip as a share of its local day, from 0 at midnight to 1 at the next. */
 export type Segment =
-  { kind: "stay"; from: number; to: number; place: number } | { kind: "trip"; from: number; to: number }
+  | { kind: "stay"; from: number; to: number; place: number; name: string | null }
+  | { kind: "trip"; from: number; to: number }
 
 export type DayBar = {
   date: string
   active: boolean
   segments: Segment[]
   /** The day's longest stay, which names the day beside its bar. */
-  longest: { seconds: number; place: number } | null
+  longest: { seconds: number; place: number; name: string | null } | null
 }
 
 const clocks = new Map<string, Intl.DateTimeFormat>()
@@ -46,11 +47,11 @@ export function dayBarsOf(range: DateRange, days: RangeDay[]): DayBar[] {
     let longest: DayBar["longest"] = null
     for (const entry of day?.timeline.entries ?? []) {
       if (entry.kind === "stay") {
-        const place = entry.place
+        const { place, name } = entry
         const from = shareOfDay(entry.start, entry.startZone)
-        segments.push({ kind: "stay", from, to: Math.max(from, shareOfDay(entry.end, entry.endZone)), place })
+        segments.push({ kind: "stay", from, to: Math.max(from, shareOfDay(entry.end, entry.endZone)), place, name })
         const seconds = entry.end - entry.start
-        if (!longest || seconds > longest.seconds) longest = { seconds, place }
+        if (!longest || seconds > longest.seconds) longest = { seconds, place, name }
       } else {
         const from = shareAt(entry.trip.locations[0])
         segments.push({ kind: "trip", from, to: Math.max(from, shareAt(entry.trip.locations.at(-1)!)) })

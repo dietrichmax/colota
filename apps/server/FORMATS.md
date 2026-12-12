@@ -175,3 +175,34 @@ The plaintext is UTF-8 JSON of at most 512 bytes, padded with spaces to 512, so 
 | `unsentSince`      | Unix seconds of the oldest of them, null when `unsent` is 0                                     |
 
 A reader skips fields it doesn't know, so a newer phone can add fields under the same label. It takes as unknown a missing field, one of another JSON type, a count that isn't a whole number from 0 and a time outside 2000-01-01 to one day after its own clock. The server keeps only the status that arrived last and could hand out an older one, which `sealed` dates.
+
+## Places
+
+The account's named places are one list, which the browser and every phone of the user read and the browser and the recording phone replace whole (API.md, Places). A stay takes the name of the nearest place whose centre lies within that place's radius, by `placeAt` in `packages/shared/src/stays.ts`, which `fixtures/stays` pins with the stay rule.
+
+The list is sealed like the device status: a random 12-byte IV, the plaintext encrypted with AES-256-GCM under `block` and the 16-byte tag. The additional data is `frame(["colota/places/v1"])`. Another account's list doesn't open, since its `block` key differs. The plaintext is UTF-8 JSON padded with spaces to a power of two from 1 KiB to 256 KiB, so its size tells roughly how many places there are, but not which.
+
+```json
+{
+  "places": [
+    {
+      "id": "…",
+      "name": "Home",
+      "lat": 525200000,
+      "lon": 134050000,
+      "radius": 75,
+      "added": 1796029000
+    }
+  ]
+}
+```
+
+| Field        | Meaning                                                                                        |
+| ------------ | ---------------------------------------------------------------------------------------------- |
+| `id`         | 16 random bytes as base64url without padding, drawn when the place is named. A rename keeps it |
+| `name`       | 1 to 100 Unicode code points, without control characters                                       |
+| `lat`, `lon` | The centre in degrees × 10^7, as in [Points](#points)                                          |
+| `radius`     | Metres, 10 to 1000; the browser offers 50, 75, 100 and 150                                     |
+| `added`      | Unix seconds when it was named, from 2000-01-01                                                |
+
+A reader skips an entry of `places` that isn't an object, breaks a rule of this table or repeats the `id` of a place it took, and every field it doesn't know. A writer keeps all of that where it was, of the list and of each place, so an older reader doesn't drop what a newer app added, and a rename changes the entry a reader takes for that `id`. Every number in the list, in fields a reader doesn't know too, is one a 64-bit float holds exactly, since the browser reads and writes them as such. The server keeps only the list stored last and could hand out an older one.

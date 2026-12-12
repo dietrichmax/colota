@@ -55,3 +55,9 @@ test("a stay is named by its place number and a trip by its index, matching the 
   assert.equal(describe(trip).title, "Trip 1")
   assert.equal(describe(stay).time, startOf(stay))
 })
+
+test("a stay at a named place takes its name instead of its number", () => {
+  const [stay] = entries()
+
+  assert.equal(describe({ ...stay, name: "Home" } as Entry).title, "Home")
+})

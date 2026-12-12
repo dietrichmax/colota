@@ -92,21 +92,6 @@ test("a day without movement is one stay, and a day without points has no entrie
   assert.deepEqual(timelineOf([]), { entries: [], distance: 0, moving: 0, points: 0 })
 })
 
-test("a stay between two far-apart trips sits where the first ended, not halfway, when nothing was recorded in between", () => {
-  const munich = [48.137, 11.575]
-  const drive = (from: number, [lat, lon]: number[]) =>
-    Array.from({ length: 31 }, (_, i) => point(from + i, [lat + i * 1e-3, lon]))
-  const berlinEnd = [HOME[0] + 30e-3, HOME[1]]
-  const { entries } = timelineOf([...drive(0, HOME), ...drive(240, munich)])
-
-  assert.deepEqual(
-    entries.map((entry) => entry.kind),
-    ["trip", "stay", "trip"]
-  )
-  const stay = entries[1] as Stay
-  assert.ok(Math.abs(stay.latitude - berlinEnd[0]) < 1e-6 && Math.abs(stay.longitude - berlinEnd[1]) < 1e-6)
-})
-
 test("a stay ends in the zone of the point that ends it, so the times match the next trip after crossing zones", () => {
   const points = day()
   for (const point of points.slice(-2)) point.zoneName = "Europe/London"
@@ -114,13 +99,6 @@ test("a stay ends in the zone of the point that ends it, so the times match the 
   const office = timelineOf(points).entries[2] as Stay
 
   assert.deepEqual([office.startZone, office.endZone], ["Europe/Berlin", "Europe/London"])
-})
-
-test("a day of one point is a stay of no length, so the map still shows where it was", () => {
-  const { entries } = timelineOf([point(0, HOME)])
-
-  assert.equal(entries.length, 1)
-  assert.deepEqual([(entries[0] as Stay).start, (entries[0] as Stay).end], [START, START])
 })
 
 test("coming back to a place gives the stay the place's number again, so home reads as home all day", () => {
@@ -137,6 +115,31 @@ test("coming back to a place gives the stay the place's number again, so home re
     stays.map((stay) => stay.place),
     [1, 2, 1]
   )
+})
+
+test("a stay within a named place's radius takes its name, one beyond it keeps only its number", () => {
+  const named = (name: string, [latitude, longitude]: number[], radius: number) => ({
+    id: "AAAAAAAAAAAAAAAAAAAAAA",
+    name,
+    latitude,
+    longitude,
+    radius,
+    added: START
+  })
+  // The office's points wander 33 m from where the place was named.
+  const stays = (radius: number) =>
+    timelineOf(day(), [named("Office", OFFICE, radius)])
+      .entries.filter((entry): entry is Stay => entry.kind === "stay")
+      .map((stay) => [stay.place, stay.name])
+
+  assert.deepEqual(stays(75), [
+    [1, null],
+    [2, "Office"]
+  ])
+  assert.deepEqual(stays(10), [
+    [1, null],
+    [2, null]
+  ])
 })
 
 test("a stay a few hundred metres away is a new place, so the café next to the office keeps its own number", () => {

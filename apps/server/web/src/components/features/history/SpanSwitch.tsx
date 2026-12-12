@@ -4,14 +4,14 @@
  */
 
 import { type DateRange, type Span, unitOf } from "../../../history/range.ts"
-import { CheckIcon } from "../../ui/icons.tsx"
+import { ChipGroup } from "../../ui/ChipGroup.tsx"
 import "./SpanSwitch.css"
 
-const SPANS: { span: Span; label: string }[] = [
-  { span: "day", label: "Day" },
-  { span: "week", label: "Week" },
-  { span: "month", label: "Month" },
-  { span: "year", label: "Year" }
+const SPANS: { value: Span; label: string }[] = [
+  { value: "day", label: "Day" },
+  { value: "week", label: "Week" },
+  { value: "month", label: "Month" },
+  { value: "year", label: "Year" }
 ]
 
 type Props = { range: DateRange; onPick: (span: Span) => void }
@@ -20,13 +20,12 @@ type Props = { range: DateRange; onPick: (span: Span) => void }
 export function SpanSwitch({ range, onPick }: Props) {
   const unit = unitOf(range)
   return (
-    <div className="span-switch" role="group" aria-label="Show">
-      {SPANS.map(({ span, label }) => (
-        <button key={span} type="button" aria-pressed={unit === span} onClick={() => unit !== span && onPick(span)}>
-          {unit === span && <CheckIcon strokeWidth={2} />}
-          {label}
-        </button>
-      ))}
-    </div>
+    <ChipGroup
+      className="span-switch"
+      label="Show"
+      options={SPANS}
+      value={unit === "days" ? null : unit}
+      onPick={onPick}
+    />
   )
 }

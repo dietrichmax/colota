@@ -33,11 +33,14 @@ export const endOf = (entry: Entry) =>
     ? clock(entry.end, entry.endZone)
     : clock(entry.trip.endTime, zoneOf(entry.trip.locations.at(-1)!.point))
 
+/** A stay's name, or its number where no named place reaches it. */
+export const stayTitle = ({ place, name }: { place: number; name: string | null }) => name ?? `Place ${place}`
+
 export function describe(entry: Entry) {
   if (entry.kind === "stay") {
     return {
       time: startOf(entry),
-      title: `Place ${entry.place}`,
+      title: stayTitle(entry),
       sub: `until ${endOf(entry)} · ${duration(entry.end - entry.start)}`
     }
   }

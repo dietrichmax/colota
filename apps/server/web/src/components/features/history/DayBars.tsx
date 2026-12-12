@@ -9,7 +9,7 @@ import { type DateRange, formatDate } from "../../../history/range.ts"
 import type { RangeDays } from "../../../history/rangeDays.ts"
 import { RANGE_COLOR } from "../../../history/timeline.ts"
 import { longDate } from "../../../utils/dates.ts"
-import { daySub, duration } from "./entryText.ts"
+import { daySub, duration, stayTitle } from "./entryText.ts"
 import "./DayBars.css"
 
 const HOURS = ["00", "06", "12", "18", "24"]
@@ -19,15 +19,13 @@ const LABEL_SHARE = 0.25
 
 type Props = { range: DateRange; found: RangeDays; selected: string | null; onSelect: (date: string | null) => void }
 
-const placeText = (place: number) => `Place ${place}`
-
 function SegmentMark({ segment }: { segment: Segment }) {
   const left = `${segment.from * 100}%`
   const width = `${(segment.to - segment.from) * 100}%`
   if (segment.kind === "trip") return <span className="day-bar-trip" style={{ left, width, background: RANGE_COLOR }} />
   return (
     <span className="day-bar-stay" style={{ left, width }}>
-      {segment.to - segment.from >= LABEL_SHARE && placeText(segment.place)}
+      {segment.to - segment.from >= LABEL_SHARE && stayTitle(segment)}
     </span>
   )
 }
@@ -37,7 +35,7 @@ const dayName = (date: string) => formatDate(date, { weekday: "short", day: "num
 function barLabel(bar: DayBar, found: RangeDays): string {
   const day = found.days.find((entry) => entry.date === bar.date)
   if (!day) return `${longDate(bar.date)}, no points`
-  const longest = bar.longest ? `, longest at ${placeText(bar.longest.place)}, ${duration(bar.longest.seconds)}` : ""
+  const longest = bar.longest ? `, longest at ${stayTitle(bar.longest)}, ${duration(bar.longest.seconds)}` : ""
   return `${longDate(bar.date)}, ${daySub(day.timeline.distance, day.trips, day.timeline.moving)}${longest}`
 }
 
@@ -66,7 +64,7 @@ export function DayBars({ range, found, selected, onSelect }: Props) {
               <span className="day-bar-head">
                 <span className="day-bar-date">{dayName(bar.date)}</span>
                 <span className="day-bar-note">
-                  {bar.longest && `${duration(bar.longest.seconds)} at ${placeText(bar.longest.place)}`}
+                  {bar.longest && `${duration(bar.longest.seconds)} at ${stayTitle(bar.longest)}`}
                 </span>
               </span>
               <span className="day-bar-track">

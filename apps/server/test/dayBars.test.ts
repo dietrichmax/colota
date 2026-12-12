@@ -68,5 +68,18 @@ test("the longest stay names the day beside its bar", () => {
   const [monday] = dayBarsOf(WEEK, rangeDaysOf(commute("2026-11-30", 6)).days)
 
   // An hour at home until the trip's first point, 40 minutes at the office after its last.
-  assert.deepEqual(monday.longest, { seconds: 60 * 60, place: 1 })
+  assert.deepEqual(monday.longest, { seconds: 60 * 60, place: 1, name: null })
+})
+
+test("a named place titles its stays beside the bars, so the bars read as the list does", () => {
+  const office = { id: "AAAAAAAAAAAAAAAAAAAAAA", name: "Office", latitude: OFFICE[0], longitude: OFFICE[1], radius: 75 }
+  const [monday] = dayBarsOf(WEEK, rangeDaysOf(commute("2026-11-30", 6), [{ ...office, added: 0 }]).days)
+
+  assert.deepEqual(
+    monday.segments.flatMap((s) => (s.kind === "stay" ? [[s.place, s.name]] : [])),
+    [
+      [1, null],
+      [2, "Office"]
+    ]
+  )
 })

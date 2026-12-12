@@ -507,6 +507,32 @@ export async function restoreTrash(id: string): Promise<boolean> {
   }
 }
 
+/** The account's sealed places and how many writes they have seen: 0 and null before the first. */
+export type StoredPlaces = { version: number; places: string | null }
+
+export async function readPlaces(): Promise<StoredPlaces> {
+  const request = "GET /api/places"
+  const res = await get(request, "/api/places")
+  if (res.status === 401) throw new SignedOut()
+  if (!res.ok) throw await refusal(request, res)
+  return bodyOf<StoredPlaces>(
+    request,
+    res,
+    (body) => Number.isSafeInteger(body?.version) && (body.places === null || typeof body.places === "string")
+  )
+}
+
+/** The new version, or "changed" when someone stored another list after `version`. */
+export async function writePlaces(version: number, places: string): Promise<number | "changed"> {
+  const request = "PUT /api/places"
+  const res = await sendJson("/api/places", { version, places }, "PUT")
+  if (!res) throw new RequestError(request, { status: null })
+  if (res.status === 401) throw new SignedOut()
+  if (res.status === 409) return "changed"
+  if (!res.ok) throw await refusal(request, res)
+  return (await bodyOf<{ version: number }>(request, res, (body) => Number.isSafeInteger(body?.version))).version
+}
+
 /** Takes the login key, never the password itself. */
 export async function emptyTrash(loginKey: string): Promise<{ kind: "ok" } | PasswordRefusal> {
   const res = await sendJson("/api/trash/empty", { password: loginKey })
