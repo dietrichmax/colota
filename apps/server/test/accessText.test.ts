@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import type { BrowserSession, Device } from "../web/src/api.ts"
-import { browserName, browserStatus, phoneStatus } from "../web/src/components/accessText.ts"
-import { ago, dayOf } from "../web/src/components/dates.ts"
+import { browserName, browserStatus, phoneStatus } from "../web/src/components/features/devices/accessText.ts"
+import { ago, dayOf } from "../web/src/dates.ts"
 
 const NOW = Date.UTC(2026, 11, 5, 14)
 const before = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString()

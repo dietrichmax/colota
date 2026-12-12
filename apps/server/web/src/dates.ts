@@ -1,0 +1,36 @@
+/**
+ * Copyright (C) 2026 Max Dietrich
+ * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
+ */
+
+import { type DateRange, noon, spanOf } from "./history/range.ts"
+
+export const today = () => new Date().toLocaleDateString("en-CA")
+
+export const shortDate = (date: string) =>
+  noon(date).toLocaleDateString(undefined, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC"
+  })
+
+export const longDate = (date: string) =>
+  noon(date).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })
+
+/** A day by its long name, a range by its span. */
+export const rangeText = (range: DateRange, today: string) =>
+  range.from === range.to ? longDate(range.from) : spanOf(range, today)
+
+export const dayOf = (at: string) =>
+  new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
+
+/** "5 min ago" within a day, then the date. A clock behind the server's reads as just now. */
+export function ago(at: string, now = Date.now()): string {
+  const minutes = Math.floor((now - Date.parse(at)) / 60_000)
+  if (minutes < 1) return "just now"
+  if (minutes < 60) return `${minutes} min ago`
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h ago`
+  return `on ${dayOf(at)}`
+}

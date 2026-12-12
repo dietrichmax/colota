@@ -3,8 +3,8 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { Button } from "../components/Button.tsx"
-import { Card } from "../components/Card.tsx"
+import { Button } from "../components/ui/Button.tsx"
+import { Card } from "../components/ui/Card.tsx"
 
 export function TransferTab({ onImport }: { onImport: () => void }) {
   return (

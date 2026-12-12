@@ -5,20 +5,20 @@
 
 import { lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { type Account, readAccount, readDays, readTrash, restoreTrash, SignedOut, type TrashEntry } from "../api.ts"
-import { longDate, rangeText, today } from "../components/dates.ts"
-import { DayPicker } from "../components/DayPicker.tsx"
-import { DayStatus } from "../components/DayStatus.tsx"
-import { DaySummary } from "../components/DaySummary.tsx"
-import { DayTabs, type DayView } from "../components/DayTabs.tsx"
-import { ErrorBoundary } from "../components/ErrorBoundary.tsx"
-import { ErrorMessage } from "../components/ErrorMessage.tsx"
-import { DayMenu } from "../components/DayMenu.tsx"
-import { ExportButton } from "../components/ExportButton.tsx"
-import { Snackbar } from "../components/Snackbar.tsx"
-import { SpanSwitch } from "../components/SpanSwitch.tsx"
-import { RangeSummary } from "../components/RangeSummary.tsx"
-import { SelectedDay } from "../components/SelectedDay.tsx"
-import { SelectedEntry } from "../components/SelectedEntry.tsx"
+import { longDate, rangeText, today } from "../dates.ts"
+import { DayPicker } from "../components/features/history/DayPicker.tsx"
+import { DayStatus } from "../components/features/history/DayStatus.tsx"
+import { DaySummary } from "../components/features/history/DaySummary.tsx"
+import { DayTabs, type DayView } from "../components/features/history/DayTabs.tsx"
+import { ErrorBoundary } from "../components/ui/ErrorBoundary.tsx"
+import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
+import { DayMenu } from "../components/features/history/DayMenu.tsx"
+import { ExportButton } from "../components/features/history/ExportButton.tsx"
+import { Snackbar } from "../components/ui/Snackbar.tsx"
+import { SpanSwitch } from "../components/features/history/SpanSwitch.tsx"
+import { RangeSummary } from "../components/features/history/RangeSummary.tsx"
+import { SelectedDay } from "../components/features/history/SelectedDay.tsx"
+import { SelectedEntry } from "../components/features/history/SelectedEntry.tsx"
 import { pointsOf } from "../history/day.ts"
 import { countOf } from "../history/points.ts"
 import { type DayState, loadDay } from "../history/dayState.ts"
@@ -28,7 +28,7 @@ import { rangeDaysOf } from "../history/rangeDays.ts"
 import { type Entry, indexAt, startTime, timelineOf } from "../history/timeline.ts"
 import "./DayPage.css"
 
-const DayMap = lazy(() => import("../components/DayMap.tsx").then(({ DayMap }) => ({ default: DayMap })))
+const DayMap = lazy(() => import("../components/features/map/DayMap.tsx").then(({ DayMap }) => ({ default: DayMap })))
 
 /**
  * The open days, the start time of the selected entry on a single day and the selected day of a range, which outlive
