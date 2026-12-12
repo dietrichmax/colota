@@ -64,7 +64,7 @@ test("the count of visits says how far it got", () => {
   assert.equal(countingText({ done: 31, total: 77, waitSeconds: null }), "Counting visits in your history, 40%")
 })
 
-test("a place's numbers count from its oldest visit and show the newest as the last one", () => {
+test("a place's numbers count from its oldest visit, show the newest as the last one and average the time spent", () => {
   const older = { ...visit(null), start: START - 86400 * 30, end: START - 86400 * 30 + 3600, date: "2026-10-25" }
   const stats = placeStats([visit(null), older], "2026-12-12")!
   assert.deepEqual(
@@ -72,7 +72,8 @@ test("a place's numbers count from its oldest visit and show the newest as the l
     [
       `2 visits since ${dateIn("2026-10-25", { day: "numeric", month: "short" })}`,
       `${dateIn("2026-11-24", { day: "numeric", month: "short" })} last visit, ${clockAt(START)}–${clockAt(START + 34 * 60)}`,
-      "1 h 34 min time spent here"
+      "1 h 34 min time spent here",
+      "47 min average visit"
     ]
   )
   assert.equal(placeStats([], "2026-12-12"), null)
