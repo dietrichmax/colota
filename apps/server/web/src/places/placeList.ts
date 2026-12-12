@@ -24,8 +24,8 @@ type Fields = Record<string, unknown>
 export type PlaceList = { fields: Fields; entries: unknown[]; places: NamedPlace[] }
 
 export const EMPTY_LIST: PlaceList = { fields: {}, entries: [], places: [] }
-export const RADII = [50, 75, 100, 150]
-export const DEFAULT_RADIUS = 75
+export const RADII = [25, 50, 100, 200]
+export const DEFAULT_RADIUS = 50
 export const MAX_NAME = 100
 
 const LABEL = text.encode("colota/places/v1")

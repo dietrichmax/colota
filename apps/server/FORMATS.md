@@ -202,7 +202,7 @@ The list is sealed like the device status: a random 12-byte IV, the plaintext en
 | `id`         | 16 random bytes as base64url without padding, drawn when the place is named. A rename keeps it |
 | `name`       | 1 to 100 Unicode code points, without control characters                                       |
 | `lat`, `lon` | The centre in degrees × 10^7, as in [Points](#points)                                          |
-| `radius`     | Metres, 10 to 1000; the browser offers 50, 75, 100 and 150                                     |
+| `radius`     | Metres, 10 to 1000; the browser offers 25, 50, 100 and 200                                     |
 | `added`      | Unix seconds when it was named, from 2000-01-01                                                |
 
 A reader skips an entry of `places` that isn't an object, breaks a rule of this table or repeats the `id` of a place it took, and every field it doesn't know. A writer keeps all of that where it was, of the list and of each place, so an older reader doesn't drop what a newer app added, and a rename changes the entry a reader takes for that `id`. Every number in the list, in fields a reader doesn't know too, is one a 64-bit float holds exactly, since the browser reads and writes them as such. The server keeps only the list stored last and could hand out an older one.
