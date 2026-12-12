@@ -18,8 +18,8 @@ import java.util.concurrent.ConcurrentHashMap
 import com.Colota.sync.http.NetworkManager
 import com.Colota.sync.http.BatchResult
 import com.Colota.network.NetworkMonitor
-import com.Colota.sync.colota.ColotaUploads
-import com.Colota.sync.colota.LiveSharing
+import com.Colota.colotaserver.sync.ColotaUploads
+import com.Colota.colotaserver.live.LiveSharing
 
 /**
  * Two sync modes: instant (syncInterval=0) sends each location on arrival,

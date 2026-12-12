@@ -16,7 +16,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import com.Colota.sync.colota.TrashedPoints
+import com.Colota.colotaserver.trash.TrashedPoints
 import com.Colota.util.AppLogger
 import io.mockk.*
 import java.io.File

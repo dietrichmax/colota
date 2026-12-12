@@ -6,9 +6,8 @@
 package com.Colota.data
 
 import android.database.sqlite.SQLiteDatabase
+import com.Colota.colotaserver.trash.TrashedPoints
 import com.Colota.data.DatabaseHelper.Companion.TABLE_LOCATIONS
-import com.Colota.sync.colota.TrashedPoints
-import com.Colota.sync.colota.inTransaction
 import com.Colota.util.AppLogger
 
 /**

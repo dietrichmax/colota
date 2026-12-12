@@ -18,7 +18,7 @@ import { derivePasswordKeys } from "../web/src/password/derive.ts"
 
 const OUT = new URL("../../../fixtures/server/v2.json", import.meta.url)
 const WORD_LIST = new URL(
-  "../../mobile/android/app/src/main/resources/com/Colota/sync/colota/bip39-english.txt",
+  "../../mobile/android/app/src/main/resources/com/Colota/colotaserver/keys/bip39-english.txt",
   import.meta.url
 )
 

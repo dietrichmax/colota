@@ -6,6 +6,7 @@
 package com.Colota.backup
 
 import android.database.sqlite.SQLiteDatabase
+import com.Colota.colotaserver.sync.ColotaState
 import com.Colota.data.ColotaTables.BLOCKS
 import com.Colota.data.ColotaTables.DAYS
 import com.Colota.data.ColotaTables.HISTORY
@@ -14,7 +15,6 @@ import com.Colota.data.ColotaTables.PURGE_DAYS
 import com.Colota.data.ColotaTables.STATE
 import com.Colota.data.ColotaTables.TRASH
 import com.Colota.data.DatabaseHelper.Companion.TABLE_LOCATIONS
-import com.Colota.sync.colota.ColotaState
 import java.io.File
 
 /** What a restored database takes from the live one instead of the archive. */

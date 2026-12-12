@@ -5,7 +5,7 @@
 
 package com.Colota.importer
 
-import com.Colota.sync.colota.PointRows
+import com.Colota.colotaserver.blocks.PointRows
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

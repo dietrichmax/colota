@@ -7,9 +7,9 @@ package com.Colota.backup
 
 import android.content.ContentValues
 import androidx.test.core.app.ApplicationProvider
+import com.Colota.colotaserver.sync.ColotaState
 import com.Colota.data.ColotaTables
 import com.Colota.data.DatabaseHelper
-import com.Colota.sync.colota.ColotaState
 import com.Colota.util.AppLogger
 import com.Colota.util.SecureStorageHelper
 import io.mockk.Runs
