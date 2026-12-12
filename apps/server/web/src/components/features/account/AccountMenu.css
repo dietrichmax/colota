@@ -59,3 +59,16 @@
   display: flex;
   justify-content: flex-end;
 }
+
+/* The app bar's size on a phone; the coarse target around it stays 48px. */
+@media (max-width: 700px) {
+  .account-button {
+    width: 36px;
+    height: 36px;
+    font-size: var(--fs-input);
+  }
+
+  .account-button::after {
+    inset: calc(-1 * var(--space-6));
+  }
+}

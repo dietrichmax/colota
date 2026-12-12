@@ -3,6 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
+import { useState } from "react"
 import { listDevices } from "../api.ts"
 import { BrowserList } from "../components/features/devices/BrowserList.tsx"
 import { Button } from "../components/ui/Button.tsx"
@@ -10,45 +11,83 @@ import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
 import { LiveLinkList } from "../components/features/devices/LiveLinkList.tsx"
 import { PlusIcon } from "../components/ui/icons.tsx"
 import { LoopbackNote } from "../components/features/devices/LoopbackNote.tsx"
-import { PhoneList } from "../components/features/devices/PhoneList.tsx"
+import { PhoneDetail } from "../components/features/devices/PhoneDetail.tsx"
+import { PhoneList, phoneRowId } from "../components/features/devices/PhoneList.tsx"
 import { onlyThisComputer } from "../pairingLink.ts"
 import { useLoad } from "../useLoad.ts"
+import "./DevicesTab.css"
 
-type Props = { email: string; onAddPhone: () => void; onLockHere: () => Promise<void> }
+const ADD_PHONE_ID = "add-phone"
 
-/** The phones that record, the live links they share and the browsers signed in to the account. */
-export function DevicesTab({ email, onAddPhone, onLockHere }: Props) {
-  const { data: devices, failed: loadFailed, reload: load } = useLoad(listDevices)
+type Props = {
+  email: string
+  recoveryKey: Uint8Array | null
+  onAddPhone: () => void
+  onLockHere: () => Promise<void>
+  onUnlock: () => void
+}
+
+/** The phones that record, the picked one beside them, the live links they share and the browsers signed in to the account. */
+export function DevicesTab({ email, recoveryKey, onAddPhone, onLockHere, onUnlock }: Props) {
+  const { data: listed, failed: loadFailed, reload: load } = useLoad(listDevices)
+  const [picked, setPicked] = useState<string | null>(null)
+  // A removed phone leaves at once, before the list loads again or if that fails.
+  const [removed, setRemoved] = useState<string[]>([])
   const local = onlyThisComputer(location.hostname)
+  const devices = listed?.filter((device) => !removed.includes(device.id))
+  const shown = devices?.find((device) => device.id === picked) ?? devices?.[0]
+
+  function remove(id: string) {
+    setRemoved((ids) => [...ids, id])
+    load()
+    const rest = devices?.filter((device) => device.id !== id) ?? []
+    const at = devices?.findIndex((device) => device.id === id) ?? 0
+    const next = rest[Math.min(at, rest.length - 1)]
+    if (next) setPicked(next.id)
+    requestAnimationFrame(() => document.getElementById(next ? phoneRowId(next.id) : ADD_PHONE_ID)?.focus())
+  }
 
   return (
-    <>
-      {devices && (
-        <PhoneList
-          email={email}
-          devices={devices}
-          onRemoved={load}
-          action={
-            !local && (
-              <Button variant="secondary" onClick={onAddPhone}>
+    <div className="devices">
+      <div className="devices-grid">
+        <div className="devices-phones">
+          {devices && <PhoneList devices={devices} selected={shown?.id ?? null} onSelect={setPicked} />}
+          {loadFailed && (
+            <ErrorMessage>
+              Loading your phones didn't work.{" "}
+              <Button variant="plain" onClick={load}>
+                Try again
+              </Button>
+            </ErrorMessage>
+          )}
+        </div>
+        {shown && (
+          <PhoneDetail
+            key={shown.id}
+            email={email}
+            device={shown}
+            recoveryKey={recoveryKey}
+            onUnlock={onUnlock}
+            onRemoved={() => remove(shown.id)}
+          />
+        )}
+        <div className="devices-add">
+          {local ? (
+            <LoopbackNote />
+          ) : (
+            <div className="actions">
+              <Button id={ADD_PHONE_ID} variant="secondary" onClick={onAddPhone}>
                 <PlusIcon />
                 Add a phone
               </Button>
-            )
-          }
-        />
-      )}
-      {loadFailed && (
-        <ErrorMessage>
-          Loading your phones didn't work.{" "}
-          <Button variant="plain" onClick={load}>
-            Try again
-          </Button>
-        </ErrorMessage>
-      )}
-      {local && <LoopbackNote />}
-      <LiveLinkList />
-      <BrowserList onLockHere={onLockHere} />
-    </>
+            </div>
+          )}
+        </div>
+        <div className="devices-rest">
+          <LiveLinkList />
+          <BrowserList onLockHere={onLockHere} />
+        </div>
+      </div>
+    </div>
   )
 }

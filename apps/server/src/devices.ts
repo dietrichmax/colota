@@ -96,14 +96,29 @@ export function findDevice(pool: Pool, token: string): Promise<Device | undefine
   })
 }
 
-/** `recording` marks the recording phone: removing it stops recording until a phone switch. */
+/**
+ * `recording` marks the recording phone: removing it stops recording until a phone switch. `identity` is the phone ID
+ * its blocks carry as `device`, null until it registers or switches, and `lastDay` the newest UTC day holding them.
+ */
 export async function listDevices(
   pool: Pool,
   user: User
-): Promise<{ id: string; name: string; createdAt: Date; lastUsedAt: Date | null; recording: boolean }[]> {
+): Promise<
+  {
+    id: string
+    name: string
+    createdAt: Date
+    lastUsedAt: Date | null
+    identity: string | null
+    lastDay: number | null
+    recording: boolean
+  }[]
+> {
   const { rows } = await inHousehold(pool, user.householdId, (client) =>
     client.query(
       `select d.id, d.name, d.created_at as "createdAt", d.last_used_at as "lastUsedAt",
+         encode(d.identity, 'base64') as identity,
+         (select max(b.day) from blocks b where b.user_id = d.user_id and b.device_identity = d.identity) as "lastDay",
          exists (select 1 from account_keys a where a.user_id = d.user_id and a.device_identity = d.identity) as recording
        from devices d where d.user_id = $1 order by d.created_at`,
       [user.id]

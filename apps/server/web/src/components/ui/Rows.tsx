@@ -6,10 +6,18 @@
 import { type ReactNode, useId } from "react"
 import "./Rows.css"
 
-type Props = { label: string; titled?: boolean; action?: ReactNode; footer?: ReactNode; children: ReactNode }
+type Props = {
+  label: string
+  titled?: boolean
+  action?: ReactNode
+  footer?: ReactNode
+  /** The children bring their own card, as a `.pick-list` does. */
+  bare?: boolean
+  children: ReactNode
+}
 
 /** A card of rows; `titled` shows the label above it as a section title, with `action` beside it. `footer` is a note under it. */
-export function Rows({ label, titled, action, footer, children }: Props) {
+export function Rows({ label, titled, action, footer, bare, children }: Props) {
   const id = useId()
   return (
     <section className="rows-section" aria-label={titled ? undefined : label} aria-labelledby={titled ? id : undefined}>
@@ -19,7 +27,7 @@ export function Rows({ label, titled, action, footer, children }: Props) {
           {action}
         </div>
       )}
-      <div className="rows">{children}</div>
+      {bare ? children : <div className="rows">{children}</div>}
       {footer && <p className="rows-footer">{footer}</p>}
     </section>
   )

@@ -1,0 +1,52 @@
+/* The picked phone sits beside the list where the section is wide enough, as in the Devices mockup, else under it. */
+.devices {
+  container-type: inline-size;
+}
+
+.devices-grid,
+.devices-rest {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+}
+
+.devices-phones {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+@container (min-width: 800px) {
+  .devices-grid:has(> .card) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      "phones detail"
+      "add detail"
+      "rest detail";
+    align-items: start;
+    column-gap: var(--space-lg);
+  }
+
+  .devices-phones {
+    grid-area: phones;
+  }
+
+  /* It stays in view while a long list scrolls, and scrolls itself where it is taller than the window. */
+  .devices-grid > .card {
+    grid-area: detail;
+    position: sticky;
+    top: var(--space-lg);
+    max-height: calc(100dvh - 2 * var(--space-lg));
+    overflow-y: auto;
+  }
+
+  .devices-add {
+    grid-area: add;
+  }
+
+  .devices-rest {
+    grid-area: rest;
+  }
+}

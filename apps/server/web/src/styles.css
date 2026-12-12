@@ -201,3 +201,11 @@ code {
     padding-bottom: calc(var(--space-xxl) * 3);
   }
 }
+
+/* On a phone the page title sits in an app bar, as in the app and the phone mockups. */
+@media (max-width: 700px) {
+  .shell h1 {
+    font-size: var(--fs-card-title);
+    font-weight: 600;
+  }
+}

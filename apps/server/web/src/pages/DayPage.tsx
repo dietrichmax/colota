@@ -7,6 +7,7 @@ import { lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef
 import { type Account, readAccount, readDays, readTrash, restoreTrash, SignedOut, type TrashEntry } from "../api.ts"
 import { longDate, rangeText, today } from "../dates.ts"
 import { DayPicker } from "../components/features/history/DayPicker.tsx"
+import { daySub } from "../components/features/history/entryText.ts"
 import { DayStatus } from "../components/features/history/DayStatus.tsx"
 import { DaySummary } from "../components/features/history/DaySummary.tsx"
 import { DayTabs, type DayView } from "../components/features/history/DayTabs.tsx"
@@ -45,6 +46,7 @@ type Props = {
   accountMenu: ReactNode
   onPlace: (place: DayPlace) => void
   onAddPhone: () => void
+  onImport: () => void
   onOpenTrash: () => void
   onSignedOut: () => void
 }
@@ -56,6 +58,7 @@ export function DayPage({
   accountMenu,
   onPlace,
   onAddPhone,
+  onImport,
   onOpenTrash,
   onSignedOut
 }: Props) {
@@ -159,6 +162,10 @@ export function DayPage({
         <h1>History</h1>
         <div className="day-range">
           <DayPicker range={named} today={now} onChange={pick} />
+          {single && (
+            // Held empty while a day loads or has no points, so stepping days doesn't move the page.
+            <p className="day-glance">{found ? daySub(timeline.distance, trips.length, timeline.moving) : "\u00a0"}</p>
+          )}
           <SpanSwitch range={range} onPick={switchSpan} />
         </div>
         <div className="day-actions">
@@ -246,6 +253,7 @@ export function DayPage({
               onPick={pick}
               onRetry={retry}
               onAddPhone={onAddPhone}
+              onImport={onImport}
               onOpenTrash={onOpenTrash}
             />
           )}

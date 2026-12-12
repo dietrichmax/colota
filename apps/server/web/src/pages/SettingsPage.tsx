@@ -8,7 +8,6 @@ import type { Me } from "../api.ts"
 import { BackLink } from "../components/ui/BackLink.tsx"
 import {
   BackupIcon,
-  ChevronRightIcon,
   PhoneIcon,
   StorageIcon,
   TransferIcon,
@@ -16,6 +15,7 @@ import {
   UserIcon,
   UsersIcon
 } from "../components/ui/icons.tsx"
+import { PickRow } from "../components/ui/PickList.tsx"
 import { Row, Rows } from "../components/ui/Rows.tsx"
 import { routeHash, SETTINGS_TABS, type SettingsTab } from "../route.ts"
 import { useMediaQuery } from "../useMediaQuery.ts"
@@ -100,10 +100,11 @@ export function SettingsPage({
         </div>
       </div>
       <nav className="settings-nav" aria-label="Settings">
-        <ul className="settings-list">
+        <ul className="pick-list settings-list">
           {ids.map((id) => (
             <li key={id}>
               <a
+                className="pick-row"
                 href={routeHash({ page: "settings", tab: id })}
                 id={itemId(id)}
                 aria-current={id === current ? "page" : undefined}
@@ -114,14 +115,7 @@ export function SettingsPage({
                   if (narrow) focusLater("settings-section-title")
                 }}
               >
-                {SECTIONS[id].icon}
-                <span className="settings-item-text">
-                  <span className="settings-item-label">{SECTIONS[id].label}</span>
-                  <span className="settings-item-sub">{SECTIONS[id].sub(me)}</span>
-                </span>
-                <span className="settings-item-chevron">
-                  <ChevronRightIcon />
-                </span>
+                <PickRow icon={SECTIONS[id].icon} label={SECTIONS[id].label} sub={SECTIONS[id].sub(me)} />
               </a>
             </li>
           ))}
@@ -133,7 +127,15 @@ export function SettingsPage({
             <Row label="Email">{me.email}</Row>
           </Rows>
         )}
-        {shown === "devices" && <DevicesTab email={me.email} onAddPhone={onAddPhone} onLockHere={onLockHere} />}
+        {shown === "devices" && (
+          <DevicesTab
+            email={me.email}
+            recoveryKey={recoveryKey}
+            onAddPhone={onAddPhone}
+            onLockHere={onLockHere}
+            onUnlock={onUnlock}
+          />
+        )}
         {shown === "users" && <UsersTab email={me.email} />}
         {shown === "backups" && <BackupsTab version={me.version} recoveryKey={recoveryKey} onUnlock={onUnlock} />}
         {shown === "storage" && <StorageTab />}

@@ -40,16 +40,6 @@
   color: var(--color-text-secondary);
 }
 
-.list-row-dot {
-  display: inline-block;
-  vertical-align: middle;
-  margin-right: var(--space-6);
-  width: 8px;
-  height: 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-success);
-}
-
 .list-row-actions {
   display: flex;
   flex-wrap: wrap;

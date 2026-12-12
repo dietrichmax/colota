@@ -64,7 +64,20 @@
   }
 }
 
+/* The summary card says it beside the map; on a phone the map stands alone, so the date carries it. */
+.day-glance {
+  display: none;
+}
+
 @media (max-width: 700px) {
+  .day-glance {
+    display: block;
+    margin-top: calc(-1 * var(--space-sm));
+    text-align: center;
+    font-size: var(--fs-description);
+    color: var(--color-text-secondary);
+  }
+
   .day-range {
     flex-direction: column;
     align-items: stretch;

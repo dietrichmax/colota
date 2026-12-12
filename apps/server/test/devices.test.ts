@@ -6,7 +6,7 @@ import { inScope, migrate } from "../src/db/database.ts"
 import { countAccountAttempt, countRead, countUpload } from "../src/limits.ts"
 import { createDatabase } from "./database.ts"
 import { loginKey } from "./loginKey.ts"
-import { start as startRecording } from "./phone.ts"
+import { makeBlock, start as startRecording, TODAY } from "./phone.ts"
 
 const anna = { name: "Anna", email: "anna@example.com", password: loginKey("correct horse battery") }
 const ben = { name: "Ben", email: "ben@example.com", password: loginKey("another long password") }
@@ -58,10 +58,18 @@ test("a phone trades a pairing code for a device token that identifies it", asyn
   assert.ok(token.length >= 43)
   const [listed] = (await as(annaSession, "GET", "/api/devices")).json()
   // Nothing else goes to the browser, above all not the token hash.
-  assert.deepEqual(Object.keys(listed).sort(), ["createdAt", "id", "lastUsedAt", "name", "recording"])
+  assert.deepEqual(Object.keys(listed).sort(), [
+    "createdAt",
+    "id",
+    "identity",
+    "lastDay",
+    "lastUsedAt",
+    "name",
+    "recording"
+  ])
   assert.deepEqual(
     { ...listed, createdAt: undefined },
-    { id, name: "Pixel 7", createdAt: undefined, lastUsedAt: null, recording: false }
+    { id, name: "Pixel 7", createdAt: undefined, lastUsedAt: null, identity: null, lastDay: null, recording: false }
   )
   // No account has keys yet, so the phone sets one up instead of restoring.
   assert.deepEqual((await device(`Bearer ${token}`)).json(), { id, name: "Pixel 7", email: anna.email, account: null })
@@ -370,17 +378,20 @@ test("a phone removing itself counts against its upload limit, so a token alone 
   assert.equal((await device(`Bearer ${token}`)).statusCode, 200)
 })
 
-test("the list marks the recording phone, so the browser can warn that removing it stops recording", async (t) => {
-  const { app, session, pairPhone } = await startRecording(t)
+test("the list marks the recording phone and names its phone ID and newest day, so the browser reads its last point", async (t) => {
+  const { app, session, pairPhone, phone, send } = await startRecording(t)
   await pairPhone("Tablet")
+  await send([makeBlock(phone, { day: TODAY - 3 }), makeBlock(phone, { day: TODAY - 1 })])
 
   const listed = await app.inject({ url: "/api/devices", cookies: { "__Host-session": session } })
 
+  // The browser warns that removing the recording phone stops recording, and opens that one day's blocks of this ID.
+  type Listed = { name: string; identity: string | null; lastDay: number | null; recording: boolean }
   assert.deepEqual(
-    listed.json().map((device: { name: string; recording: boolean }) => [device.name, device.recording]),
+    listed.json().map((device: Listed) => [device.name, device.identity, device.lastDay, device.recording]),
     [
-      ["Pixel 7", true],
-      ["Tablet", false]
+      ["Pixel 7", phone.device, TODAY - 1, true],
+      ["Tablet", null, null, false]
     ]
   )
 })
