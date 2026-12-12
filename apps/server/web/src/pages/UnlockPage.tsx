@@ -83,7 +83,7 @@ export function UnlockPage({ email, returning, onUnlocked, onAddPhone }: Props) 
 
   const checkbox = (
     <Checkbox
-      label="Keep unlocked on this computer"
+      label="Keep unlocked in this browser"
       hint={`For 7 days. Anyone who uses this browser in that time can see your history. Otherwise it locks after ${IDLE_MINUTES} minutes without use.`}
       checked={keep}
       onChange={(event) => {

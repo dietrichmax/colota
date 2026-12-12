@@ -27,8 +27,6 @@ import "./NamePlaceDialog.css"
 
 const PlaceMap = lazy(() => import("../map/PlaceMap.tsx").then(({ PlaceMap }) => ({ default: PlaceMap })))
 
-const RADIUS_OPTIONS = RADII.map((value) => ({ value, label: `${value} m` }))
-
 function failureText(error: unknown) {
   if (error instanceof UnreadablePlaces) return "Your places couldn't be opened, so nothing was saved."
   if (error instanceof TooManyPlaces) return "There are too many places to save another one."
@@ -57,6 +55,7 @@ export function NamePlaceDialog({ at, place, onSave, onClose, onSignedOut }: Pro
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const { latitude, longitude } = place ?? at
+  const radii = place && !RADII.includes(place.radius) ? [...RADII, place.radius].sort((a, b) => a - b) : RADII
 
   useLayoutEffect(() => ref.current?.showModal(), [])
 
@@ -106,7 +105,7 @@ export function NamePlaceDialog({ at, place, onSave, onClose, onSignedOut }: Pro
           <ChipGroup
             className="on-card"
             labelledBy="name-place-radius"
-            options={RADIUS_OPTIONS}
+            options={radii.map((value) => ({ value, label: `${value} m` }))}
             value={radius}
             onPick={setRadius}
           />

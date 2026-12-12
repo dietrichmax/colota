@@ -25,3 +25,22 @@
   flex: none;
   white-space: nowrap;
 }
+
+.map-card:has(> .map-card-actions > .button + .button) {
+  flex-wrap: wrap;
+}
+
+.map-card:has(> .map-card-actions > .button + .button) > .map-card-text {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.map-card-actions {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.map-card-actions:has(> .button + .button) {
+  flex-basis: 100%;
+  justify-content: flex-end;
+}

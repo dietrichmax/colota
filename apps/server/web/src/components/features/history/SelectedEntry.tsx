@@ -9,25 +9,34 @@ import { EntryMark } from "./EntryMark.tsx"
 import { describe } from "./entryText.ts"
 import "../map/MapCard.css"
 
-/** `onName` is missing while the places load, so a stay can't be named twice. */
-type Props = { entry: Entry; onName?: (stay: Stay) => void }
+/** Both are missing while the places load, so a stay can't be named twice. */
+type Props = { entry: Entry; onName?: (stay: Stay) => void; onRename?: (stay: Stay) => void }
 
 /** The entry picked in the list or on the map, named over the map so it's clear what the map shows. */
-export function SelectedEntry({ entry, onName }: Props) {
+export function SelectedEntry({ entry, onName, onRename }: Props) {
   const { time, title, sub } = describe(entry)
   return (
     <div className="map-card floating" id="selected-entry" tabIndex={-1}>
       <EntryMark entry={entry} />
-      <div>
+      <div className="map-card-text">
         <p className="map-card-title">{title}</p>
         <p className="map-card-sub">
           {time} · {sub}
         </p>
       </div>
-      {entry.kind === "stay" && onName && (
-        <Button variant="plain" aria-haspopup="dialog" onClick={() => onName(entry)}>
-          {entry.name ? "Rename" : "Name this place"}
-        </Button>
+      {entry.kind === "stay" && (onName || onRename) && (
+        <div className="map-card-actions">
+          {onRename && (
+            <Button variant="plain" aria-haspopup="dialog" onClick={() => onRename(entry)}>
+              Rename
+            </Button>
+          )}
+          {onName && (
+            <Button variant="plain" aria-haspopup="dialog" onClick={() => onName(entry)}>
+              {entry.name ? "New place here" : "Name this place"}
+            </Button>
+          )}
+        </div>
       )}
     </div>
   )
