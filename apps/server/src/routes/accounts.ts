@@ -22,7 +22,7 @@ function sameSecret(a: string, b: string): boolean {
   return timingSafeEqual(hashA, hashB)
 }
 
-export function accountRoutes(app: FastifyInstance, pool: Pool, setupToken: string | undefined) {
+export function accountRoutes(app: FastifyInstance, pool: Pool, setupToken: string | undefined, sendsMail: boolean) {
   let setUpSeen = false
   app.get("/api/setup", { config: { public: true } }, async () => {
     setUpSeen ||= await isSetUp(pool)
@@ -92,7 +92,7 @@ export function accountRoutes(app: FastifyInstance, pool: Pool, setupToken: stri
   })
 
   // Signed-in people may see the version; GET /api/setup stops telling it after setup.
-  app.get("/api/me", async ({ user: { name, email, role } }) => ({ name, email, role, version: VERSION }))
+  app.get("/api/me", async ({ user: { name, email, role } }) => ({ name, email, role, version: VERSION, sendsMail }))
 
   app.post<{ Body: { password: string } }>(
     "/api/account/wrapped-key",

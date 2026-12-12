@@ -79,7 +79,8 @@ test("only the first visitor becomes admin, even if several try at once", async 
     name: first.name,
     email: first.email,
     role: "admin",
-    version: VERSION
+    version: VERSION,
+    sendsMail: false
   })
   for (const { email } of visitors.filter((visitor) => visitor !== first)) {
     const { rowCount } = await inScope(pool, "login_email", email, (client) => client.query("select 1 from users"))

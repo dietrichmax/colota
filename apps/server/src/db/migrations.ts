@@ -132,6 +132,10 @@ export const migrations = [
     last_used_at timestamptz,
     -- The phone ID its blocks carry, set when it registers the account or takes over.
     identity bytea unique check (length(identity) = 16),
+    -- The owner wants a mail once it sends nothing for 24 hours.
+    mail_when_silent boolean not null default false,
+    -- The last contact before the silence it mailed about, so it mails again only after a newer one.
+    mailed_silence timestamptz,
     foreign key (household_id, user_id) references users (household_id, id) on delete cascade
   );
   create index on devices (household_id, user_id);
@@ -141,6 +145,16 @@ export const migrations = [
     using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
   create policy device on devices for select
     using (token_hash = decode(current_setting('app.device_hash', true), 'hex'));
+  -- The silence mail reads every household's silent phones that asked for it and their owners; nothing else sets this.
+  create policy silent on devices for select
+    using (current_setting('app.silence_sweep', true) = 'on' and mail_when_silent
+      and coalesce(last_used_at, created_at) < now() - interval '24 hours');
+  create policy silent_update on devices for update
+    using (current_setting('app.silence_sweep', true) = 'on' and mail_when_silent
+      and coalesce(last_used_at, created_at) < now() - interval '24 hours');
+  create policy silent on users for select
+    using (current_setting('app.silence_sweep', true) = 'on'
+      and exists (select 1 from devices d where d.user_id = users.id));
 
   create table account_keys (
     user_id uuid primary key,

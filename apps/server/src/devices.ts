@@ -112,6 +112,7 @@ export async function listDevices(
     identity: string | null
     lastDay: number | null
     recording: boolean
+    mailWhenSilent: boolean
   }[]
 > {
   const { rows } = await inHousehold(pool, user.householdId, (client) =>
@@ -119,12 +120,21 @@ export async function listDevices(
       `select d.id, d.name, d.created_at as "createdAt", d.last_used_at as "lastUsedAt",
          encode(d.identity, 'base64') as identity,
          (select max(b.day) from blocks b where b.user_id = d.user_id and b.device_identity = d.identity) as "lastDay",
-         exists (select 1 from account_keys a where a.user_id = d.user_id and a.device_identity = d.identity) as recording
+         exists (select 1 from account_keys a where a.user_id = d.user_id and a.device_identity = d.identity) as recording,
+         d.mail_when_silent as "mailWhenSilent"
        from devices d where d.user_id = $1 order by d.created_at`,
       [user.id]
     )
   )
   return rows
+}
+
+/** Whether the user's own device mails them once it sends nothing for 24 hours. False if it isn't theirs. */
+export async function setMailWhenSilent(pool: Pool, user: User, id: string, on: boolean): Promise<boolean> {
+  const { rowCount } = await inHousehold(pool, user.householdId, (client) =>
+    client.query("update devices set mail_when_silent = $3 where id = $1 and user_id = $2", [id, user.id, on])
+  )
+  return rowCount === 1
 }
 
 /**

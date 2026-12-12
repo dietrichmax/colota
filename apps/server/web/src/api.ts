@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-export type Me = { name: string; email: string; role: "admin" | "user"; version: string }
+export type Me = { name: string; email: string; role: "admin" | "user"; version: string; sendsMail: boolean }
 
 /** This browser's session ended: signed out here or from another browser, or expired. */
 export class SignedOut extends Error {}
@@ -392,6 +392,7 @@ export type Device = {
   identity: string | null
   lastDay: number | null
   recording: boolean
+  mailWhenSilent: boolean
 }
 
 export type PasswordRefusal = { kind: "wrong" } | { kind: "limited"; retryAfterSeconds: number } | { kind: "failed" }
@@ -437,6 +438,12 @@ export async function removeDevice(id: string, loginKey: string): Promise<{ kind
   const res = await sendJson(`/api/devices/${encodeURIComponent(id)}`, { password: loginKey }, "DELETE")
   // 404: removed meanwhile, from another tab or by a phone switch.
   return res?.ok || res?.status === 404 ? { kind: "ok" } : refusalOf(res)
+}
+
+/** False when it didn't reach the server or was refused, 404 for a phone removed meanwhile included. */
+export async function setMailWhenSilent(id: string, on: boolean): Promise<boolean> {
+  const res = await sendJson(`/api/devices/${encodeURIComponent(id)}`, { mailWhenSilent: on }, "PATCH")
+  return res?.ok ?? false
 }
 
 /** A running live link of the user's, with the name of the phone that sends its points. */

@@ -21,6 +21,7 @@ const ADD_PHONE_ID = "add-phone"
 
 type Props = {
   email: string
+  sendsMail: boolean
   recoveryKey: Uint8Array | null
   onAddPhone: () => void
   onLockHere: () => Promise<void>
@@ -28,7 +29,7 @@ type Props = {
 }
 
 /** The phones that record, the picked one beside them, the live links they share and the browsers signed in to the account. */
-export function DevicesTab({ email, recoveryKey, onAddPhone, onLockHere, onUnlock }: Props) {
+export function DevicesTab({ email, sendsMail, recoveryKey, onAddPhone, onLockHere, onUnlock }: Props) {
   const { data: listed, failed: loadFailed, reload: load } = useLoad(listDevices)
   const [picked, setPicked] = useState<string | null>(null)
   // A removed phone leaves at once, before the list loads again or if that fails.
@@ -65,9 +66,11 @@ export function DevicesTab({ email, recoveryKey, onAddPhone, onLockHere, onUnloc
           <PhoneDetail
             key={shown.id}
             email={email}
+            sendsMail={sendsMail}
             device={shown}
             recoveryKey={recoveryKey}
             onUnlock={onUnlock}
+            onChanged={load}
             onRemoved={() => remove(shown.id)}
           />
         )}
