@@ -134,10 +134,9 @@ function AdminBackups({ me, onSignedOut }: Props) {
           <section className="backups-move">
             <h2>Moving to a new computer</h2>
             <p className="card-text">
-              Install Colota Server there and start it, copy a backup into its backups folder, give it to the server's
-              user with <code>sudo chown 65532:65532 &lt;file&gt;</code> and restore it with{" "}
-              <code>docker compose run --rm colota admin.cjs restore &lt;file&gt;</code>. Everyone unlocks their history
-              as before.
+              Install Colota Server there, copy a backup into its backups folder, give it to the server's user with{" "}
+              <code>sudo chown 65532:65532 &lt;file&gt;</code> and choose Restore from a backup on its first page.
+              Everyone unlocks their history as before.
             </p>
           </section>
         </div>

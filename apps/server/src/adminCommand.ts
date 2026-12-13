@@ -48,7 +48,7 @@ async function restore(pool: Pool, file: string, dir: string) {
   await migrate(pool, async () => (update = await backUpBeforeUpdate(pool, dir)))
   const updated = update ? `Saved ${update} with the state before the update\n` : ""
   // The backup before the update already holds what the restore replaces.
-  const { header, saved } = await restoreBackup(pool, file, update ? undefined : dir).catch((error) => {
+  const { header, saved } = await restoreBackup(pool, file, { saveIn: update ? undefined : dir }).catch((error) => {
     throw new Error(`${updated}${inFile(error).message}`)
   })
   const before = saved ? `Saved ${saved} with the state before the restore\n` : ""

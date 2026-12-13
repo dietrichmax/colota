@@ -98,7 +98,7 @@ Backups made by hand, before a restore or before an update stay until you delete
 To restore a backup on this server, pick it under **Backups and updates** and enter your password. To restore one on a new server or on one that doesn't start:
 
 1. Put the file into the folder mounted at `COLOTA_BACKUP_DIR` and give it to the server's user with `sudo chown 65532:65532 <file>`.
-2. Run the restore with the file's name:
+2. On a new server, open it and choose **Restore from a backup** on the first page, after the setup token if it asks for one. On a server that doesn't start, run the restore with the file's name:
 
    ```sh
    docker compose run --rm colota admin.cjs restore colota-2026-12-13-030000-000.backup

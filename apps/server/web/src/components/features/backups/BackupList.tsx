@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { useState } from "react"
+import { type ReactNode, useState } from "react"
 import { type BackupFile, startRestore } from "../../../api.ts"
 import { loginKey } from "../../../password/index.ts"
 import { passwordMessage } from "../../../utils/passwordMessage.ts"
@@ -38,32 +38,12 @@ export function BackupList({ email, files, restoring, onStarted }: Props) {
   }
 
   return files.map((file) => (
-    <div key={file.name} className="row backup-file">
-      <div className="backup-line">
-        <span className="backup-when">{fileWhenText(file.createdAt)}</span>
-        <span className={"kind" in file ? "backup-kind" : "backup-kind warning"}>
-          {kindText(file)}
-          {"kind" in file ? (
-            file.restoreWith && (
-              <span className="backup-note">Needs version {file.restoreWith} or later to restore</span>
-            )
-          ) : (
-            <span className="backup-note">{file.name}</span>
-          )}
-        </span>
-        <span className="backup-size">{sizeText(file.bytes)}</span>
-        {"kind" in file && !file.restoreWith && picked !== file.name && (
-          <Button
-            variant="plain"
-            disabled={restoring}
-            aria-label={`Restore the backup of ${whenText(file.createdAt)}`}
-            onClick={() => setPicked(file.name)}
-          >
-            <RestoreIcon />
-            Restore
-          </Button>
-        )}
-      </div>
+    <BackupRow
+      key={file.name}
+      file={file}
+      disabled={restoring}
+      onRestore={picked === file.name ? undefined : () => setPicked(file.name)}
+    >
       {picked === file.name && (
         <div className="backup-restore">
           <p className="card-text">
@@ -81,6 +61,48 @@ export function BackupList({ email, files, restoring, onStarted }: Props) {
           />
         </div>
       )}
-    </div>
+    </BackupRow>
   ))
+}
+
+type RowProps = {
+  file: BackupFile
+  disabled: boolean
+  /** Shows Restore on a backup this version restores. */
+  onRestore?: () => void
+  children?: ReactNode
+}
+
+/** A backup's date, kind and size in fixed columns, Restore after them, and what Restore opens under them. */
+export function BackupRow({ file, disabled, onRestore, children }: RowProps) {
+  return (
+    <div className="row backup-file">
+      <div className="backup-line">
+        <span className="backup-when">{fileWhenText(file.createdAt)}</span>
+        <span className={"kind" in file ? "backup-kind" : "backup-kind warning"}>
+          {kindText(file)}
+          {"kind" in file ? (
+            file.restoreWith && (
+              <span className="backup-note">Needs version {file.restoreWith} or later to restore</span>
+            )
+          ) : (
+            <span className="backup-note">{file.name}</span>
+          )}
+        </span>
+        <span className="backup-size">{sizeText(file.bytes)}</span>
+        {onRestore && "kind" in file && !file.restoreWith && (
+          <Button
+            variant="plain"
+            disabled={disabled}
+            aria-label={`Restore the backup of ${whenText(file.createdAt)}`}
+            onClick={onRestore}
+          >
+            <RestoreIcon />
+            Restore
+          </Button>
+        )}
+      </div>
+      {children}
+    </div>
+  )
 }

@@ -75,14 +75,22 @@ export async function readMe(): Promise<Me | null> {
   return res.json()
 }
 
-type SetupStatus = { needed: boolean; needsToken: boolean; version?: string }
+/**
+ * `restore` is a restore from the setup that runs or failed, a failed one also once the server is set up otherwise; one
+ * that ended well leaves a server that needs no setup.
+ */
+export type SetupStatus = {
+  needed: boolean
+  needsToken: boolean
+  version?: string
+  restore?: "running" | "failed" | null
+}
 
-export type SetupResult =
-  | { kind: "ok" }
-  | { kind: "wrongToken" }
-  | { kind: "alreadySetUp" }
-  | { kind: "limited"; retryAfterSeconds: number }
-  | { kind: "failed" }
+/** `busy`: a restore runs or the server was set up meanwhile, which the setup status tells apart. */
+export type SetupRefusal =
+  { kind: "wrongToken" } | { kind: "busy" } | { kind: "limited"; retryAfterSeconds: number } | { kind: "failed" }
+
+export type SetupResult = { kind: "ok" } | SetupRefusal
 
 async function sendJson(url: string, body: object, method = "POST"): Promise<Response | null> {
   try {
@@ -126,11 +134,13 @@ export async function setUp(account: {
 }): Promise<SetupResult> {
   const { name, email, loginKey, token } = account
   const res = await sendJson("/api/setup", { name, email, password: loginKey, ...(token && { token }) })
-  if (!res) return { kind: "failed" }
-  if (res.ok) return { kind: "ok" }
-  if (res.status === 403) return { kind: "wrongToken" }
-  if (res.status === 409) return { kind: "alreadySetUp" }
-  if (res.status === 429) return limited(res)
+  return res?.ok ? { kind: "ok" } : setupRefusalOf(res)
+}
+
+function setupRefusalOf(res: Response | null): SetupRefusal {
+  if (res?.status === 403) return { kind: "wrongToken" }
+  if (res?.status === 409) return { kind: "busy" }
+  if (res?.status === 429) return limited(res)
   return { kind: "failed" }
 }
 
@@ -300,6 +310,25 @@ export async function startRestore(
   if (res?.status === 404) return { kind: "gone" }
   if (res?.status === 409) return { kind: "running" }
   return refusalOf(res)
+}
+
+/** The backups a server without a setup offers to restore, with how its last restore from the setup failed. */
+export type SetupBackups = Pick<Backups, "dir" | "files" | "problem" | "restore">
+
+export async function listSetupBackups(token: string): Promise<{ kind: "ok"; backups: SetupBackups } | SetupRefusal> {
+  const res = await sendJson("/api/setup/backups", { ...(token && { token }) })
+  if (res?.ok) return { kind: "ok", backups: await res.json() }
+  return setupRefusalOf(res)
+}
+
+export async function startSetupRestore(
+  name: string,
+  token: string
+): Promise<{ kind: "ok" } | { kind: "gone" } | SetupRefusal> {
+  const res = await sendJson("/api/setup/restore", { name, ...(token && { token }) })
+  if (res?.status === 202) return { kind: "ok" }
+  if (res?.status === 404) return { kind: "gone" }
+  return setupRefusalOf(res)
 }
 
 /** Keeps the sealed recovery key with this session, so the browser opens the history without the password. */

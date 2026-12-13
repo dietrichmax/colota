@@ -64,3 +64,17 @@ export async function dropOldScheduled(dir: string, keep: number) {
   const scheduled = (await listBackups(dir)).filter(isScheduled)
   for (const { name } of scheduled.slice(keep)) await unlink(join(dir, name))
 }
+
+/** The folder's backups, or why it can't be read, such as a missing mount. */
+export function readFolder(dir: string): Promise<{ files: BackupFile[]; problem: string | null }> {
+  return listBackups(dir).then(
+    (files) => ({ files, problem: null }),
+    (error) => ({ files: [], problem: fileError(error, undefined, dir).message })
+  )
+}
+
+/** The folder's own name for a backup this version restores, never the asker's, so only that goes into a path. */
+export async function restorableName(dir: string, name: string): Promise<string | undefined> {
+  const files = await listBackups(dir).catch(() => [])
+  return files.find((file) => file.name === name && "kind" in file && !file.restoreWith)?.name
+}

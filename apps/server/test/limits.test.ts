@@ -672,7 +672,8 @@ test("the setup status tells a first visit to set up and whether it needs the to
   const { app, post } = await start(t, { COLOTA_SETUP_TOKEN: "only-the-owner-knows" })
   const status = async () => (await app.inject({ url: "/api/setup", remoteAddress: "192.0.2.1" })).json()
 
-  for (let i = 0; i < 40; i++) assert.deepEqual(await status(), { needed: true, needsToken: true, version: VERSION })
+  for (let i = 0; i < 40; i++)
+    assert.deepEqual(await status(), { needed: true, needsToken: true, version: VERSION, restore: null })
   assert.equal((await post("/api/setup", { ...anna, token: "only-the-owner-knows" })).statusCode, 204)
 
   assert.deepEqual(await status(), { needed: false, needsToken: false })

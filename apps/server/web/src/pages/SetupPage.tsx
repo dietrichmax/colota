@@ -17,17 +17,19 @@ import { TextField } from "../components/ui/TextField.tsx"
 import { SetupCheckStep } from "./SetupCheckStep.tsx"
 import { SetupHistoryStep } from "./SetupHistoryStep.tsx"
 import { SetupPhoneStep } from "./SetupPhoneStep.tsx"
+import { SetupRestore } from "./SetupRestore.tsx"
 import { loginKey } from "../password/index.ts"
 import { isShortPassword, SHORT_PASSWORD_MESSAGE } from "../password/rules.ts"
 import { withLoginKey } from "../utils/signIn.ts"
 import { tooManyAttempts } from "../utils/tooManyAttempts.ts"
+import "./SetupPage.css"
 
 const STEPS = ["Welcome", "Account", "Check", "Phone", "History"]
 
 function messageFor(result: Exclude<SetupResult, { kind: "ok" | "wrongToken" }>): string {
   switch (result.kind) {
-    case "alreadySetUp":
-      return "This server was already set up. Reload the page to sign in."
+    case "busy":
+      return "This server was set up meanwhile or is restoring a backup. Reload the page."
     case "limited":
       return tooManyAttempts(result.retryAfterSeconds)
     case "failed":
@@ -38,12 +40,15 @@ function messageFor(result: Exclude<SetupResult, { kind: "ok" | "wrongToken" }>)
 type Props = {
   needsToken: boolean
   version?: string
+  /** A restore from the setup runs, so the page opens on it. */
+  restoring: boolean
   /** True when the user chose to import another app's export next. */
   onDone: (importNext: boolean) => void
 }
 
-export function SetupPage({ needsToken, version, onDone }: Props) {
+export function SetupPage({ needsToken, version, restoring, onDone }: Props) {
   const [step, setStep] = useState(0)
+  const [restore, setRestore] = useState<"list" | "running" | null>(restoring ? "running" : null)
   const [token, setToken] = useState("")
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -83,6 +88,29 @@ export function SetupPage({ needsToken, version, onDone }: Props) {
   }
 
   const secure = window.isSecureContext
+
+  function openRestore() {
+    if (needsToken && !token) {
+      setMessage("Enter the setup token first.")
+      return
+    }
+    setMessage(null)
+    setRestore("list")
+  }
+
+  if (restore) {
+    return (
+      <SetupRestore
+        token={token}
+        running={restore === "running"}
+        onBack={(why) => {
+          setRestore(null)
+          setMessage(why ?? null)
+        }}
+        onSignIn={() => onDone(false)}
+      />
+    )
+  }
 
   if (step === 2) return <SetupCheckStep steps={STEPS} onDone={() => setStep(3)} />
 
@@ -144,6 +172,9 @@ export function SetupPage({ needsToken, version, onDone }: Props) {
           <Button type="submit" disabled={!secure}>
             Continue
           </Button>
+          <button type="button" className="setup-restore-link" disabled={!secure} onClick={openRestore}>
+            Restore from a backup
+          </button>
         </div>
       </form>
       <form className="content" onSubmit={submit} hidden={step !== 1}>
