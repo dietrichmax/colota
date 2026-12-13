@@ -36,8 +36,9 @@ async function everyRow(superuser: Pool) {
        and relkind in ('r', 'p') and relname not in ('attempts', 'migrations')`
     )
     for (const { name } of names) {
+      // The restore ID is the one value a restore doesn't bring back.
       const { rows } = await client.query<{ row: string }>(
-        `select row_to_json(t)::text as row from "${name}" t order by 1`
+        `select (to_jsonb(t) - 'restore_id')::text as row from "${name}" t order by 1`
       )
       tables.set(
         name,
@@ -121,6 +122,23 @@ test("a restore over a running server puts back the state of the backup and drop
   assert.equal(removed.statusCode, 401)
 })
 
+test("every restore gives the server a new restore ID, also a backup restored twice, so phones know to check their days", async (t) => {
+  const server = await start(t)
+  const restoreId = async () =>
+    (await server.app.inject({ url: "/v1/account", headers: { authorization: `Bearer ${server.token}` } })).json()
+      .restoreId as string
+  const first = await restoreId()
+  const file = await writeBackup(server.pool, await backupDir(t), "by-hand")
+  assert.equal(await restoreId(), first)
+
+  await restoreBackup(server.pool, file)
+  const second = await restoreId()
+  await restoreBackup(server.pool, file)
+  const third = await restoreId()
+
+  assert.equal(new Set([first, second, third]).size, 3)
+})
+
 test("a backup of another layout, cut off, with a row missing or added, or no backup at all changes nothing", async (t) => {
   const server = await start(t)
   assert.deepEqual(await server.results([makeBlock(server.phone)]), ["stored"])
@@ -136,6 +154,8 @@ test("a backup of another layout, cut off, with a row missing or added, or no ba
     i ? table : { ...table, columns: [...table.columns, "added"] }
   )
   const before = await everyRow(server.superuser)
+  const restoreId = async () => (await server.superuser.query("select restore_id from setup")).rows[0].restore_id
+  const id = await restoreId()
 
   for (const [name, bytes, message] of [
     ["other schema", joined([JSON.stringify({ ...header, schema: "0".repeat(64) }), ...lines.slice(1)]), /layout/],
@@ -152,6 +172,7 @@ test("a backup of another layout, cut off, with a row missing or added, or no ba
     await writeFile(path, bytes)
     await assert.rejects(restoreBackup(server.pool, path), message, name)
     assert.deepEqual(await everyRow(server.superuser), before, name)
+    assert.equal(await restoreId(), id, name)
   }
 })
 

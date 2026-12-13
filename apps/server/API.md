@@ -193,7 +193,7 @@ A live link shows the phone's new points to anyone who holds it, without an acco
 
 Every device of the user reads. An account without keys answers 404.
 
-`GET /v1/account` answers `{"account", "keyCheck", "firstDay", "lastDay", "wrappedKey"}`. `firstDay` and `lastDay` are the first and last day with blocks, null without any. `wrappedKey` is false until the recording phone stores a wrapped seed and again after a password reset.
+`GET /v1/account` answers `{"account", "keyCheck", "firstDay", "lastDay", "wrappedKey", "restoreId"}`. `firstDay` and `lastDay` are the first and last day with blocks, null without any. `wrappedKey` is false until the recording phone stores a wrapped seed and again after a password reset. `restoreId` is a random UUID that changes with every restore, also of the same backup twice. A restore puts the blocks back as they were at the backup, so a phone that reads a different `restoreId` from the one it kept, or has none kept, compares its days with `GET /v1/days` and keeps the new one only once that compare is done.
 
 `GET /v1/days?from=&to=` answers `{"days": […], "next": …}`, 400 when `from` is after `to`. Each day holds `day` and its `inventory` (`hash`, `device`, `series`, `first`, `last`, and `block` with `blocks=true`). Days without data are left out. A page holds whole days; a page with blocks carries about 2 MiB of them, and a bigger day comes alone. `next` is the first day not sent, null at the end. Always ask again with `from=<next>` and the same `to`. Each page is read from one snapshot.
 

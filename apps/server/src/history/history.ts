@@ -53,12 +53,19 @@ export function readAccount(
   firstDay: number | null
   lastDay: number | null
   wrappedKey: boolean
+  restoreId: string
 }> {
   return inHouseholdSnapshot(pool, asker.householdId, async (client) => {
     const { accountId, keyCheck } = await accountOf(client, asker)
-    const { rows: span } = await client.query<{ first: number | null; last: number | null; wrapped: boolean }>(
+    const { rows: span } = await client.query<{
+      first: number | null
+      last: number | null
+      wrapped: boolean
+      restore: string
+    }>(
       `select min(day) as first, max(day) as last,
-         (select wrapped_key is not null from account_keys where user_id = $1) as wrapped
+         (select wrapped_key is not null from account_keys where user_id = $1) as wrapped,
+         (select restore_id from setup) as restore
        from blocks where user_id = $1`,
       [asker.userId]
     )
@@ -67,7 +74,8 @@ export function readAccount(
       keyCheck: keyCheck.toString("base64"),
       firstDay: span[0].first,
       lastDay: span[0].last,
-      wrappedKey: span[0].wrapped
+      wrappedKey: span[0].wrapped,
+      restoreId: span[0].restore
     }
   })
 }

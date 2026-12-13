@@ -27,13 +27,16 @@ test("the recording phone reads the account and its days", async (t) => {
   const account = (await get(server, "/v1/account")).json()
   const days = (await get(server, `/v1/days?from=${TODAY - 7}&to=${TODAY}`)).json()
 
-  assert.deepEqual(account, {
+  const { restoreId, ...rest } = account
+  assert.deepEqual(rest, {
     account: phone.account,
     keyCheck: phone.keyCheck,
     firstDay: TODAY - 3,
     lastDay: TODAY,
     wrappedKey: false
   })
+  // A server that was never restored still has one, so a phone holds a value to compare from its first read.
+  assert.match(restoreId, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
   assert.deepEqual(
     days.days.map((day: { day: number }) => day.day),
     [TODAY - 3, TODAY]
