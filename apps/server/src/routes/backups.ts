@@ -110,10 +110,10 @@ export function backupRoutes(app: FastifyInstance, pool: Pool, jobs: BackupJobs)
       const { body } = request
       await checkAdminPassword(request, body.password)
       const files = await listBackups(jobs.dir).catch(() => [])
-      if (!files.some((file) => file.name === body.name && "kind" in file && !file.restoreWith)) {
-        throw failure(404, `There is no backup ${body.name} that this server can read`)
-      }
-      if (!jobs.startRestore(body.name)) throw failure(409, "A restore is running")
+      // The folder's own name for the file, never the request's, goes into the path.
+      const listed = files.find((file) => file.name === body.name && "kind" in file && !file.restoreWith)
+      if (!listed) throw failure(404, `There is no backup ${body.name} that this server can read`)
+      if (!jobs.startRestore(listed.name)) throw failure(409, "A restore is running")
       return reply.code(202).send()
     }
   )
