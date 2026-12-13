@@ -4,6 +4,7 @@
  */
 
 import pg, { type Pool, type PoolClient } from "pg"
+import { VERSION } from "../version.ts"
 import { migrations } from "./migrations.ts"
 
 export function connect(url: string): Pool {
@@ -77,6 +78,8 @@ export function inHouseholdSnapshot<T>(
   return transaction(
     pool,
     async (client) => {
+      // Before the snapshot, so a restore that rebuilds the tables, and holds `setup` first, is either done or not begun.
+      await client.query("lock table setup in access share mode")
       await setScope(client, "household_id", householdId)
       return work(client)
     },
@@ -84,7 +87,14 @@ export function inHouseholdSnapshot<T>(
   )
 }
 
-export async function migrate(pool: Pool): Promise<void> {
+/** Held while the database's version changes, by `migrate` and by a restore. */
+export const MIGRATIONS_LOCK = "hashtext('colota migrations')"
+
+/**
+ * Brings the database to this server's version. When steps are to come on a database that holds something,
+ * `beforeUpdate` runs before anything changes, and the update waits for it.
+ */
+export async function migrate(pool: Pool, beforeUpdate?: () => Promise<unknown>): Promise<void> {
   await transaction(pool, async (client) => {
     const role = await client.query(
       "select 1 from pg_roles where rolname = current_user and (rolsuper or rolbypassrls)"
@@ -94,8 +104,10 @@ export async function migrate(pool: Pool): Promise<void> {
     }
 
     await client.query("set local statement_timeout = 0")
+    // `beforeUpdate` can take minutes on another connection.
+    await client.query("set local idle_in_transaction_session_timeout = 0")
     // Several servers may start at once.
-    await client.query("select pg_advisory_xact_lock(hashtext('colota migrations'))")
+    await client.query(`select pg_advisory_xact_lock(${MIGRATIONS_LOCK})`)
     await client.query(
       "create table if not exists migrations (id int primary key, applied_at timestamptz not null default now())"
     )
@@ -104,10 +116,21 @@ export async function migrate(pool: Pool): Promise<void> {
     if (version > migrations.length) {
       throw new Error(`The database is at version ${version}, but this server only knows ${migrations.length}`)
     }
-    for (const [index, sql] of migrations.entries()) {
-      if (index < version) continue
-      await client.query(sql)
-      await client.query("insert into migrations (id) values ($1)", [index + 1])
-    }
+    if (version > 0 && version < migrations.length) await beforeUpdate?.()
+    await runSteps(client, version, migrations.length)
+    await markVersion(client)
   })
+}
+
+/** Runs the migration steps after the first `from` up to `to` and records each as its version. */
+export async function runSteps(client: PoolClient, from: number, to: number): Promise<void> {
+  for (let index = from; index < to; index++) {
+    await client.query(migrations[index])
+    await client.query("insert into migrations (id) values ($1)", [index + 1])
+  }
+}
+
+/** Records this server as the one that last ran on the database, which a backup before the next update names. */
+export async function markVersion(client: PoolClient): Promise<void> {
+  await client.query("update setup set server_version = $1 where server_version is distinct from $1", [VERSION])
 }

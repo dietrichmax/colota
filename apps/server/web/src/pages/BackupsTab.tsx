@@ -83,6 +83,7 @@ function AdminBackups({ me, onSignedOut }: Props) {
   if (!data) return null
   const { files, problem, lastFailure, backup, server } = data
   const restore = waiting ? started.restore : data.restore
+  const update = files.find((file) => "kind" in file && file.kind === "before-update" && file.updateTo === me.version)
 
   return (
     <div className="backups">
@@ -93,6 +94,8 @@ function AdminBackups({ me, onSignedOut }: Props) {
               <CheckIcon />
               Version {me.version} is running
             </div>
+            {update && <Row label="Updated">{whenText(update.createdAt)}</Row>}
+            {update && <Row label="Backup before the update">{sizeText(update.bytes)}</Row>}
             <Row label="Running since">{whenText(server.startedAt)}</Row>
           </Rows>
           <Rows

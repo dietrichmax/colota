@@ -10,6 +10,7 @@ import { type BackupFile, isScheduled, listBackups } from "../src/backups/backup
 import { type BackupSchedule, lastBackupTime, readSchedule, storeSchedule } from "../src/backups/backupSchedule.ts"
 import { writeBackup } from "../src/backups/writeBackup.ts"
 import { migrate } from "../src/db/database.ts"
+import { migrations } from "../src/db/migrations.ts"
 import { createDatabase } from "./database.ts"
 import { start } from "./phone.ts"
 
@@ -25,8 +26,13 @@ const kinds = async (dir: string) => (await listBackups(dir)).map(kindOf)
 const on = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute)
 /** A file with only a header, enough for the list; another version's or a wrong clock's by `fields`. */
 async function headerOnly(dir: string, name: string, fields: object) {
-  const header = { colota: "backup", format: 1, server: "0.1.0", kind: "scheduled", migrations: 3, tables: [] }
-  await writeFile(join(dir, name), gzipSync(`${JSON.stringify({ ...header, schema: schemaHash(), ...fields })}\n`))
+  const header = { colota: "backup", format: 1, server: "0.1.0", kind: "scheduled", tables: [] }
+  await writeFile(
+    join(dir, name),
+    gzipSync(
+      `${JSON.stringify({ ...header, migrations: migrations.length, schema: schemaHash(migrations.length), ...fields })}\n`
+    )
+  )
 }
 const daily = (hour: number, kept = 14): BackupSchedule => ({ every: "day", weekday: 0, hour, kept })
 const weekly = (weekday: number, hour: number, kept = 14): BackupSchedule => ({ every: "week", weekday, hour, kept })
@@ -186,14 +192,32 @@ test("two runs at once make one backup, also when the second already asks for th
   assert.deepEqual(await kinds(dir), ["scheduled"])
 })
 
-test("a scheduled backup that an older version made before an update doesn't stand in for this version's", async (t) => {
+/** A layout this version doesn't know, as a later version leaves its files behind when the server goes back. */
+const later = { server: "0.2.0", migrations: migrations.length + 1, schema: "later steps" }
+
+test("a scheduled backup that a later version made before going back doesn't stand in for this version's", async (t) => {
   const server = await start(t)
   const dir = await backupDir(t)
-  await headerOnly(dir, "older.backup", { server: "0.0.1", createdAt: on(13, 9).toISOString(), schema: "older steps" })
+  await headerOnly(dir, "later.backup", { ...later, createdAt: on(13, 9).toISOString() })
 
   await new BackupJobs(server.pool, dir).runScheduled(on(13, 10))
 
   assert.equal((await listBackups(dir)).filter((file) => isScheduled(file) && !("restoreWith" in file)).length, 1)
+})
+
+test("a scheduled backup of the version before an update stands in, since this version restores it", async (t) => {
+  const server = await start(t)
+  const dir = await backupDir(t)
+  const steps = migrations.length - 1
+  await headerOnly(dir, "older.backup", {
+    migrations: steps,
+    schema: schemaHash(steps),
+    createdAt: on(13, 9).toISOString()
+  })
+
+  await new BackupJobs(server.pool, dir).runScheduled(on(13, 10))
+
+  assert.deepEqual(await kinds(dir), ["scheduled"])
 })
 
 test("a scheduled backup dated ahead by a wrong clock doesn't hold off the next ones", async (t) => {
@@ -208,11 +232,11 @@ test("a scheduled backup dated ahead by a wrong clock doesn't hold off the next 
 
 test("a kind a later version made lists as it is and stays restorable, so a rollback can read its files", async (t) => {
   const dir = await backupDir(t)
-  await headerOnly(dir, "later.backup", { kind: "before-update", createdAt: on(13, 3).toISOString() })
+  await headerOnly(dir, "later.backup", { kind: "after-move", createdAt: on(13, 3).toISOString() })
 
   const [file] = await listBackups(dir)
 
-  assert.equal("kind" in file && file.kind, "before-update")
+  assert.equal("kind" in file && file.kind, "after-move")
   assert.ok(!("restoreWith" in file))
 })
 
@@ -241,12 +265,27 @@ test("the list shows every backup newest first, why the server can't read one, a
   assert.ok(files.every((file) => !("restoreWith" in file)))
 })
 
-test("a backup of another database layout names the version that restores it instead of failing after the password", async (t) => {
+test("a header whose step count isn't a whole number from 1 on is no backup, so no restore takes it as one", async (t) => {
   const dir = await backupDir(t)
-  await headerOnly(dir, "older.backup", { server: "0.0.1", createdAt: on(13, 3).toISOString(), schema: "older steps" })
+  for (const [name, migrations] of [
+    ["text", "2"],
+    ["zero", 0],
+    ["half", 1.5]
+  ] as const) {
+    await headerOnly(dir, `${name}.backup`, { migrations, createdAt: on(13, 3).toISOString() })
+  }
+
+  const files = await listBackups(dir)
+
+  assert.deepEqual(new Set(files.map(kindOf)), new Set(["This file is not a Colota Server backup"]))
+})
+
+test("a backup of a layout this version doesn't know names the version that restores it instead of failing after the password", async (t) => {
+  const dir = await backupDir(t)
+  await headerOnly(dir, "later.backup", { ...later, createdAt: on(13, 3).toISOString() })
 
   const [file] = await listBackups(dir)
 
   assert.ok("kind" in file)
-  assert.equal(file.restoreWith, "0.0.1")
+  assert.equal(file.restoreWith, "0.2.0")
 })

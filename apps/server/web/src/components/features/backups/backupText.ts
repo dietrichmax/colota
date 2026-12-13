@@ -58,8 +58,12 @@ export function scheduleText(backups: Backups): string {
   return `Every ${day} at ${hourText(hour)} ${timeZone} · last ${kept} kept${span} · in ${dir}`
 }
 
-/** The kind, one of a later version as it is, or why the server can't read it. */
-export const kindText = (file: BackupFile) => ("kind" in file ? (KINDS[file.kind] ?? file.kind) : file.problem)
+/** The kind with the version of an update, one a later version made as it is or why the server can't read it. */
+export function kindText(file: BackupFile): string {
+  if (!("kind" in file)) return file.problem
+  if (file.kind === "before-update" && file.updateTo) return `before the update to ${file.updateTo}`
+  return KINDS[file.kind] ?? file.kind
+}
 
 export function restoreText(restore: RestoreState): string {
   switch (restore.state) {

@@ -1,6 +1,6 @@
 ---
 title: "Colota Server Reference"
-description: "Environment variables, reverse proxies, limits, the map, backups and what Colota Server can read"
+description: "Environment variables, reverse proxies, limits, the map, backups, updates and what Colota Server can read"
 draft: true
 ---
 
@@ -93,7 +93,7 @@ The server backs itself up every day at 03:00 in its time zone (`TZ`) and keeps 
 docker compose run --rm colota admin.cjs backup
 ```
 
-Backups made by hand or before a restore stay until you delete them.
+Backups made by hand, before a restore or before an update stay until you delete them.
 
 To restore a backup on this server, pick it under **Backups and updates** and enter your password. To restore one on a new server or on one that doesn't start:
 
@@ -104,13 +104,37 @@ To restore a backup on this server, pick it under **Backups and updates** and en
    docker compose run --rm colota admin.cjs restore colota-2026-12-13-030000-000.backup
    ```
 
-The server then holds exactly what the backup holds. The server first saves the current state as a backup of its own, and a restore that fails changes nothing else. Requests to the server can fail while the restore runs, and it needs free disk space of about three times the database's size. A server whose update changed the database can't restore a backup from before the update. The list names the version that can.
+The server then holds exactly what the backup holds. The server first saves the current state as a backup of its own, and a restore that fails changes nothing else. Requests to the server can fail while the restore runs, and it needs free disk space of about three times the database's size. A backup from an older version is brought up to date as it is restored. One from a newer version needs that version or a later one, and the list names it.
 
 Access and the backup schedule come back as they were at the backup. A phone or browser removed since then can get in again and a changed password is the old one again, so remove them and change it again after the restore. A phone paired since then has to be paired again. Points that phones sent after the backup stay on the phones, but they don't send them again yet.
 
 > [!WARNING]
 >
 > A backup holds every account's password hash and its recovery key wrapped with the password, so anyone with the file can guess the passwords offline. Copy backups to another machine only with a tool that encrypts them, such as restic.
+
+## Updates
+
+When an update changes the database, the server first saves it as a backup in `COLOTA_BACKUP_DIR` and changes it only then. If it can't write that backup, it changes nothing and doesn't start, and its log says why. **Settings**, **Backups and updates** then shows when the update to the running version changed the database and the backup before it.
+
+The version before doesn't start on a database the update changed. To go back to it:
+
+1. Note the backup's name: the newest file the list calls "before the update to", or the `Saved ... before the update` line in the server's log.
+2. Build the image of the version you ran before the update.
+3. Stop the server and empty its database. With the bundled PostgreSQL:
+
+   ```sh
+   docker compose stop colota
+   docker compose exec db psql -U postgres -c "drop database colota" -c "create database colota owner colota"
+   ```
+
+4. Restore the backup with the version before and start it:
+
+   ```sh
+   docker compose run --rm colota admin.cjs restore colota-2026-12-13-030000-000.backup
+   docker compose up -d
+   ```
+
+Whatever came after the update is gone then, as after any restore.
 
 ## What the Server Can Read
 

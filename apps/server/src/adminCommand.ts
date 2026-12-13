@@ -5,6 +5,8 @@
 
 import { resolve } from "node:path"
 import type { Pool } from "pg"
+import { readHeader } from "./backups/backupFile.ts"
+import { backUpBeforeUpdate } from "./backups/beforeUpdate.ts"
 import { fileError } from "./backups/fileError.ts"
 import { restoreBackup } from "./backups/restoreBackup.ts"
 import { writeBackup } from "./backups/writeBackup.ts"
@@ -37,12 +39,20 @@ async function backUp(pool: Pool, dir: string) {
 }
 
 async function restore(pool: Pool, file: string, dir: string) {
-  await migrate(pool)
-  const { header, saved } = await restoreBackup(pool, file, dir).catch((error) => {
-    throw fileError(error, file, dir)
+  const inFile = (error: unknown) => fileError(error, file, dir)
+  // A file that can't be read leaves the database as it was, also when an update is due.
+  await readHeader(file).catch((error) => {
+    throw inFile(error)
+  })
+  let update: string | undefined
+  await migrate(pool, async () => (update = await backUpBeforeUpdate(pool, dir)))
+  const updated = update ? `Saved ${update} with the state before the update\n` : ""
+  // The backup before the update already holds what the restore replaces.
+  const { header, saved } = await restoreBackup(pool, file, update ? undefined : dir).catch((error) => {
+    throw new Error(`${updated}${inFile(error).message}`)
   })
   const before = saved ? `Saved ${saved} with the state before the restore\n` : ""
-  return `${before}Restored the backup Colota Server ${header.server} made at ${header.createdAt}`
+  return `${updated}${before}Restored the backup Colota Server ${header.server} made at ${header.createdAt}`
 }
 
 /** What the command prints, with links starting at `url` (COLOTA_URL). Throws with the message to show instead. */

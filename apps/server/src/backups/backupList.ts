@@ -5,7 +5,7 @@
 
 import { readdir, stat, unlink } from "node:fs/promises"
 import { join } from "node:path"
-import { readHeader, schemaHash } from "./backupFile.ts"
+import { readHeader, restorable } from "./backupFile.ts"
 import { fileError } from "./fileError.ts"
 
 /** What the folder shows of a backup, its kind or why the server can't read it; the header's row counts stay out. */
@@ -17,8 +17,10 @@ export type BackupFile = {
 } & (
   | {
       kind: string
-      /** The version that made it, set when that one alone restores it, since this one's database layout differs. */
+      /** The version that made it, set when this one doesn't know its database layout and only that or a later one restores it. */
       restoreWith?: string
+      /** The version a backup before an update was made for. */
+      updateTo?: string
     }
   | { problem: string }
 )
@@ -28,12 +30,11 @@ export const isScheduled = (file: BackupFile) => "kind" in file && file.kind ===
 /** Every `.backup` file in `dir`, newest first; one deleted while the list is read is left out. */
 export async function listBackups(dir: string): Promise<BackupFile[]> {
   const names = (await readdir(dir)).filter((name) => name.endsWith(".backup"))
-  const schema = schemaHash()
-  const files = await Promise.all(names.map((name) => describeFile(dir, name, schema)))
+  const files = await Promise.all(names.map((name) => describeFile(dir, name)))
   return files.filter((file) => file !== null).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }
 
-async function describeFile(dir: string, name: string, schema: string): Promise<BackupFile | null> {
+async function describeFile(dir: string, name: string): Promise<BackupFile | null> {
   const path = join(dir, name)
   let file
   try {
@@ -44,8 +45,15 @@ async function describeFile(dir: string, name: string, schema: string): Promise<
   }
   try {
     const header = await readHeader(path)
-    const { createdAt, kind, server } = header
-    return { name, bytes: file.size, createdAt, kind, ...(header.schema !== schema && { restoreWith: server }) }
+    const { createdAt, kind, server, updateTo } = header
+    return {
+      name,
+      bytes: file.size,
+      createdAt,
+      kind,
+      ...(!restorable(header) && { restoreWith: server }),
+      ...(typeof updateTo === "string" && { updateTo })
+    }
   } catch (error) {
     return { name, bytes: file.size, createdAt: file.mtime.toISOString(), problem: fileError(error, path, dir).message }
   }

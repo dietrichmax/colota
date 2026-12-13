@@ -16,7 +16,7 @@ export const BACKUP_LOCK = "hashtext('colota backups')"
 export type BackupTable = { name: string; columns: string[] }
 
 /** Why this version makes a backup, which decides whether the scheduled ones' turnover deletes it. */
-export type BackupKind = "scheduled" | "by-hand" | "before-restore"
+export type BackupKind = "scheduled" | "by-hand" | "before-restore" | "before-update"
 
 /** The first line of a backup: what made it and how many rows of each table follow, in that order. */
 export type BackupHeader = {
@@ -26,6 +26,8 @@ export type BackupHeader = {
   createdAt: string
   /** A `BackupKind`, or one a later version made, which this one restores alike and never deletes. */
   kind: string
+  /** The version a `before-update` backup was made for, while `server` is the one that ran on the database until then. */
+  updateTo?: string
   /** How many migration steps made it, so a later server can tell which of its own steps the backup lacks. */
   migrations: number
   /** The hash of those steps' SQL. */
@@ -33,7 +35,12 @@ export type BackupHeader = {
   tables: (BackupTable & { rows: number })[]
 }
 
-export const schemaHash = () => createHash("sha256").update(migrations.join("\0")).digest("hex")
+/** The hash of the first `steps` migrations' SQL, which names the layout of a database at that version. */
+export const schemaHash = (steps: number) =>
+  createHash("sha256").update(migrations.slice(0, steps).join("\0")).digest("hex")
+
+/** Made by this server's first steps, so it restores here: as it is, or brought up to date by the steps after them. */
+export const restorable = (header: BackupHeader) => header.schema === schemaHash(header.migrations)
 
 /**
  * The tables a backup holds, each after the tables it references, without the login attempts, which are unlogged,
@@ -107,6 +114,9 @@ export function parseHeader(line: string | undefined): BackupHeader {
     throw new Error("This file is not a Colota Server backup")
   }
   if (header.format !== FORMAT) throw new Error(`This backup has format ${header.format}, this server reads ${FORMAT}`)
+  if (!Number.isSafeInteger(header.migrations) || header.migrations! < 1) {
+    throw new Error("This file is not a Colota Server backup")
+  }
   return header as BackupHeader
 }
 
@@ -119,12 +129,12 @@ export async function readHeader(file: string): Promise<BackupHeader> {
   }
 }
 
-/** Throws unless the backup has this server's tables and columns, made by the same migrations. */
-export function checkHeader(header: BackupHeader, tables: BackupTable[]) {
+/** Throws unless the backup is `restorable` and, when given, `tables` are the tables and columns it was made from. */
+export function checkHeader(header: BackupHeader, tables?: BackupTable[]) {
   const layout = (list: BackupTable[]) => JSON.stringify(list.map(({ name, columns }) => ({ name, columns })))
-  if (header.schema !== schemaHash() || layout(header.tables) !== layout(tables)) {
+  if (!restorable(header) || (tables && layout(header.tables) !== layout(tables))) {
     throw new Error(
-      `This backup was made by Colota Server ${header.server} with another database layout, so only that version can restore it`
+      `This backup was made by Colota Server ${header.server} with a database layout this version doesn't know, so only that version or a later one can restore it`
     )
   }
 }

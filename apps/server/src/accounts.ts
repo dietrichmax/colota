@@ -8,6 +8,7 @@ import type { Pool, PoolClient } from "pg"
 import { inHousehold, inScope, setScope } from "./db/database.ts"
 import { failure } from "./errors.ts"
 import { hashPassword, verifyPassword } from "./passwords.ts"
+import { VERSION } from "./version.ts"
 
 export const SESSION_DAYS = 30
 export const BROWSER_DAYS = 180
@@ -103,7 +104,7 @@ export async function setUp(
   const userId = randomUUIDv7()
   return inHousehold(pool, householdId, async (client) => {
     // A second setup waits here for the first.
-    const first = await client.query("insert into setup default values on conflict do nothing")
+    const first = await client.query("insert into setup (server_version) values ($1) on conflict do nothing", [VERSION])
     if (!first.rowCount) return undefined
 
     await client.query("insert into households (id, name) values ($1, $2)", [householdId, name])
