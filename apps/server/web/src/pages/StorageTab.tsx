@@ -4,18 +4,28 @@
  */
 
 import { readStorage } from "../api.ts"
+import { pointCountingText, unreadablePointsText } from "../components/features/history/pointText.ts"
 import { Bar } from "../components/ui/Bar.tsx"
 import { Button } from "../components/ui/Button.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
 import { Row, Rows } from "../components/ui/Rows.tsx"
 import { sizeText } from "../utils/sizeText.ts"
+import type { HistoryStays } from "../hooks/useHistoryStays.ts"
 import { useLoad } from "../hooks/useLoad.ts"
 import "./StorageTab.css"
 
 /** From here the bar warns that uploads stop soon. */
 const NEARLY_FULL = 0.9
 
-export function StorageTab() {
+type Props = {
+  locked: boolean
+  /** The whole history's read, whose points the tab counts. */
+  history: HistoryStays
+  onRetry: () => void
+  onUnlock: () => void
+}
+
+export function StorageTab({ locked, history, onRetry, onUnlock }: Props) {
   const { data, failed, reload } = useLoad(readStorage)
 
   if (failed) {
@@ -50,6 +60,32 @@ export function StorageTab() {
         )}
         {!limit && <Row label="Limit">None</Row>}
         <Row label="Days with history">{days.toLocaleString()}</Row>
+        {days === 0 ? (
+          <Row label="Points">0</Row>
+        ) : locked ? (
+          <Row label="Points">
+            <Button variant="plain" onClick={onUnlock}>
+              Unlock to count
+            </Button>
+          </Row>
+        ) : history.kind === "failed" ? (
+          <Row label="Points couldn't be counted." warning>
+            <Button variant="plain" onClick={onRetry}>
+              Try again
+            </Button>
+          </Row>
+        ) : (
+          <Row label="Points">
+            <span aria-live="polite">
+              {history.kind === "read"
+                ? history.points.toLocaleString()
+                : pointCountingText(history.kind === "reading" ? history.progress : null)}
+            </span>
+          </Row>
+        )}
+        {!locked && history.kind === "read" && history.unreadable > 0 && (
+          <Row label={unreadablePointsText(history.unreadable)} warning />
+        )}
       </Rows>
       {household && (
         <Rows
