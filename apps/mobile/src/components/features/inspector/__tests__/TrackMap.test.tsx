@@ -4,11 +4,13 @@ import { TrackMap, POINT_HITBOX } from "../TrackMap"
 import { DEFAULT_MAP_ZOOM, MAP_FLY_DURATION_MS, size, space } from "../../../../constants"
 import type { LocationCoords, Trip } from "../../../../types/global"
 import type { Stay } from "../../../../utils/timeline"
+import { PixelRatio } from "react-native"
 
 const mockFitBounds = jest.fn()
 const mockSetStop = jest.fn()
 const mockEaseTo = jest.fn()
 const mockMapProps = jest.fn()
+const mockQueryRenderedFeatures = jest.fn()
 const mockBuildSegments = jest.fn()
 const mockBuildPoints = jest.fn()
 
@@ -40,7 +42,7 @@ jest.mock("../../map/ColotaMapView", () => {
       const onMapReady = props.onMapReady
       R.useImperativeHandle(ref, () => ({
         camera: { fitBounds: mockFitBounds, setStop: mockSetStop, easeTo: mockEaseTo },
-        mapView: null
+        mapView: { queryRenderedFeatures: mockQueryRenderedFeatures }
       }))
       mockMapProps(props)
       R.useEffect(() => {
@@ -61,6 +63,7 @@ jest.mock("@maplibre/maplibre-react-native", () => {
   }
   return {
     GeoJSONSource: stub("GeoJSONSource"),
+    Images: stub("Images"),
     Layer: stub("Layer")
   }
 })
@@ -143,6 +146,7 @@ beforeEach(() => {
   mockSetStop.mockClear()
   mockEaseTo.mockClear()
   mockMapProps.mockClear()
+  mockQueryRenderedFeatures.mockReset()
   mockBuildSegments.mockClear()
   mockBuildPoints.mockClear()
 })
@@ -228,7 +232,7 @@ describe("TrackMap track drawing", () => {
     const { getByTestId, getAllByTestId } = renderMap({ ...twoTrips, stays: [] })
 
     const layers = getAllByTestId(
-      /^(track-(casing|line)(-focused)?|track-point-circles|stay-(label|ring|number)|trip-(start|end)(-focused)?|highlight-circle)$/
+      /^(track-(casing|line)(-focused)?|track-point-circles|stay-(label|ring)|trip-(start|end)(-focused)?|highlight-circle)$/
     ).map((layer) => layer.props.testID)
     expect(layers).toEqual([
       "track-casing",
@@ -240,7 +244,6 @@ describe("TrackMap track drawing", () => {
       "trip-end",
       "stay-label",
       "stay-ring",
-      "stay-number",
       "trip-start-focused",
       "trip-end-focused",
       "highlight-circle"
@@ -262,12 +265,12 @@ describe("TrackMap track drawing", () => {
     const chain = (props: Partial<React.ComponentProps<typeof TrackMap>>) =>
       renderMap({ ...twoTrips, ...props })
         .getAllByTestId(
-          /^(track-(casing|line)(-focused)?|track-point-circles|stay-(label|ring|number)|trip-(start|end)(-focused)?|highlight-circle)$/
+          /^(track-(casing|line)(-focused)?|track-point-circles|stay-(label|ring)|trip-(start|end)(-focused)?|highlight-circle)$/
         )
         .map((layer) => [layer.props.testID, layer.props.afterId])
 
     const history = chain({ stays: [] })
-    expect(history).toHaveLength(13)
+    expect(history).toHaveLength(12)
     expect(history[0]).toEqual(["track-casing", undefined])
     history.slice(1).forEach(([, afterId], i) => expect(afterId).toBe(history[i][0]))
     // Trip Detail draws no stays, so its focused ends sit on the trip ends instead.
@@ -435,17 +438,67 @@ describe("TrackMap stays", () => {
     const { getByTestId } = renderMap({ ...twoTrips, stays, pickedStayKey: 1300 })
 
     expect(getByTestId("stays").props.data.features.map((f: any) => f.properties)).toEqual([
-      { key: 1100, number: 1, picked: false },
-      { key: 1300, number: 2, picked: true }
+      { key: 1100, keyText: "1100", number: 1, picked: false },
+      { key: 1300, keyText: "1300", number: 2, picked: true }
     ])
   })
 
-  it("draws the ring as the browser does and keeps its size when picked, since the dock and the dimming already say which", () => {
+  it("draws the browser's ring in the theme's colours, the same size when picked, since the dock and the dimming already say which", () => {
     const { getByTestId } = renderMap({ ...twoTrips, stays, pickedStayKey: 1300 })
 
     const ring = getByTestId("stay-ring").props.style
-    expect([ring.circleRadius, ring.circleStrokeWidth]).toEqual([10.5, 3])
-    expect(getByTestId("stay-number").props.style.textSize).toBe(13)
+    expect(ring.iconImage).toBe("stay-ring-#fff-#00f")
+    expect(ring.iconSize).toBeUndefined()
+    expect(ring.textSize).toBe(13)
+    expect(getByTestId("Images").props.images).toEqual({
+      "stay-ring-#fff-#00f": {
+        source: { uri: expect.stringMatching(/^data:image\/png;base64,/), scale: PixelRatio.get() }
+      }
+    })
+  })
+
+  it("puts the number in the ring's own symbol, so a ring that would cover another hides with it, the picked one and then the lower number winning", () => {
+    const ring = renderMap({ ...twoTrips, stays }).getByTestId("stay-ring")
+
+    expect(ring.props.type).toBe("symbol")
+    expect(ring.props.style.textField).toEqual(["to-string", ["get", "number"]])
+    expect([ring.props.style.iconAllowOverlap, ring.props.style.textAllowOverlap]).toEqual([undefined, undefined])
+    expect(ring.props.style.symbolSortKey).toEqual(["case", ["get", "picked"], 0, ["get", "number"]])
+  })
+
+  // Native reads a number in a filter as a float, so a key of 1.77e9 seconds would match no stay.
+  it("names only the stays whose ring the map drew once it settles, matched by text, so a hidden ring's name never stands under its neighbour", async () => {
+    mockQueryRenderedFeatures.mockResolvedValue([
+      { properties: { key: 1765612345 } },
+      { properties: { key: 1100 } },
+      { properties: { key: 1765612345 } }
+    ])
+    const { getByTestId } = renderMap({ ...twoTrips, stays: [...stays, stay(1765612345, 3, 52.6)] })
+    const namedKeys = () => getByTestId("stay-label").props.filter[2][2][1]
+    expect(namedKeys()).toEqual([])
+
+    await act(async () => mockMapProps.mock.calls.at(-1)![0].onIdle())
+
+    expect(mockQueryRenderedFeatures).toHaveBeenCalledWith({ layers: ["stay-ring"] })
+    expect(namedKeys()).toEqual(["1100", "1765612345"])
+  })
+
+  it("keeps the names when the map answers with no ring, as it does while another screen covers it", async () => {
+    mockQueryRenderedFeatures.mockResolvedValueOnce([{ properties: { key: 1100 } }]).mockResolvedValueOnce([])
+    const { getByTestId } = renderMap({ ...twoTrips, stays })
+
+    await act(async () => mockMapProps.mock.calls.at(-1)![0].onIdle())
+    await act(async () => mockMapProps.mock.calls.at(-1)![0].onIdle())
+
+    expect(getByTestId("stay-label").props.filter[2][2][1]).toEqual(["1100"])
+  })
+
+  it("reads no drawn stays on Trip Detail or a day without stays, which draw none", () => {
+    renderMap(twoTrips)
+    expect(mockMapProps.mock.calls.at(-1)![0].onIdle).toBeUndefined()
+
+    renderMap({ ...twoTrips, stays: [] })
+    expect(mockMapProps.mock.calls.at(-1)![0].onIdle).toBeUndefined()
   })
 
   it("names a named stay under its ring, cut short, and lets the picked one and then the lower number win a collision", () => {
@@ -472,7 +525,7 @@ describe("TrackMap stays", () => {
       "abcdefghijklmnopqrstuv🍕…"
     ])
     const label = getByTestId("stay-label")
-    expect(label.props.filter).toEqual(["has", "name"])
+    expect(label.props.filter).toEqual(["all", ["has", "name"], ["in", ["get", "keyText"], ["literal", []]]])
     expect(label.props.style.textAllowOverlap).toBeUndefined()
     expect(label.props.style.symbolSortKey).toEqual(["case", ["get", "picked"], 0, ["get", "number"]])
   })

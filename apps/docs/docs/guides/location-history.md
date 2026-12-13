@@ -20,7 +20,7 @@ Three tabs sit under the date:
 
 | View | Shows |
 | --- | --- |
-| **Map** | The day's track, one colour per trip. Each trip starts at a solid disc and ends at a ring. Each stay is a numbered ring in place of the trip ends it sits between, with its name under it once you name the place |
+| **Map** | The day's track, one colour per trip. Each trip starts at a solid disc and ends at a ring. Each stay is a numbered ring in place of the trip ends it sits between, with its name under it once you name the place. Where two rings would overlap, the one you picked or else the lower number shows until you zoom in |
 | **Timeline** | The day in order: a row per stay with its place and how long it lasted, and a row per trip with its start and end time, distance and duration |
 | **Data** | Every point as a table row: time, coordinates, accuracy, altitude, speed, bearing, battery, power, time since the previous fix, sync and note |
 

@@ -26,6 +26,7 @@ import type { Stay } from "../../../utils/timeline"
 import { STAY_TOP_LAYER, StayLayers } from "./StayLayers"
 import { DEFAULT_MAP_ZOOM, MAP_FLY_DURATION_MS, WORLD_MAP_ZOOM, size, space } from "../../../constants"
 import { t } from "../../../i18n/t"
+import { logger } from "../../../utils/logger"
 
 const FOCUSED_FILTER: ["==", ["get", "focused"], true] = ["==", ["get", "focused"], true]
 const START_FILTER: ["==", ["get", "kind"], "start"] = ["==", ["get", "kind"], "start"]
@@ -101,6 +102,7 @@ export function TrackMap({
   const mapRef = useRef<ColotaMapRef>(null)
   const [isCentered, setIsCentered] = useState(true)
   const [mapReady, setMapReady] = useState(false)
+  const [drawnStays, setDrawnStays] = useState<number[]>([])
 
   const focusedTrip = useMemo(
     () => (focusedTripIndex == null ? undefined : trips?.find((trip) => trip.index === focusedTripIndex)),
@@ -379,6 +381,20 @@ export function TrackMap({
     [onFocusTrip]
   )
 
+  const handleIdle = useCallback(() => {
+    mapRef.current?.mapView
+      ?.queryRenderedFeatures({ layers: [STAY_TOP_LAYER] })
+      .then((rings) => {
+        const keys = [...new Set(rings.map((ring) => ring.properties?.key as number))].sort((a, b) => a - b)
+        // A map paused behind another screen answers no features, so an empty answer keeps the names it had.
+        if (!keys.length) return
+        setDrawnStays((drawn) =>
+          drawn.length === keys.length && drawn.every((key, i) => key === keys[i]) ? drawn : keys
+        )
+      })
+      .catch((err) => logger.warn("[TrackMap] Failed to read the drawn stays:", err))
+  }, [])
+
   const handleMapPress = useCallback(() => {
     if (Date.now() - lastFeaturePressRef.current < FEATURE_PRESS_WINDOW_MS) return
     onFocusTrip(null)
@@ -405,6 +421,7 @@ export function TrackMap({
         onPress={handleMapPress}
         onRegionDidChange={handleRegionChange}
         onMapReady={handleMapReady}
+        onIdle={stays?.length ? handleIdle : undefined}
       >
         {/* Each layer names the one below it: a style reload adds the sources back in no set order. */}
         <GeoJSONSource id="track-segments" data={segmentsGeoJSON} onPress={handleLinePress}>
@@ -444,6 +461,7 @@ export function TrackMap({
             pickedKey={pickedStay?.key ?? null}
             dimmed={hasFocus}
             colors={colors}
+            drawnKeys={drawnStays}
             onPress={handleStayPress}
             afterId="trip-end"
           />
