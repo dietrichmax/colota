@@ -1,6 +1,13 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { describe, distance, duration, endOf, startOf } from "../web/src/components/features/history/entryText.ts"
+import {
+  describe,
+  distance,
+  duration,
+  endOf,
+  mapName,
+  startOf
+} from "../web/src/components/features/history/entryText.ts"
 import type { Point } from "../web/src/history/points.ts"
 import { type Entry, timelineOf } from "../web/src/history/timeline.ts"
 
@@ -60,4 +67,11 @@ test("a stay at a named place takes its name instead of its number", () => {
   const [stay] = entries()
 
   assert.equal(describe({ ...stay, name: "Home" } as Entry).title, "Home")
+})
+
+test("a name under a ring is cut at 24 characters with an ellipsis, counting a flag as one, so it never runs across the map or splits a character", () => {
+  assert.equal(mapName("Home"), "Home")
+  assert.equal(mapName("a".repeat(24)), "a".repeat(24))
+  assert.equal(mapName("a".repeat(25)), `${"a".repeat(23)}…`)
+  assert.equal(mapName(`${"🇩🇪".repeat(24)}x`), `${"🇩🇪".repeat(23)}…`)
 })

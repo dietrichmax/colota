@@ -36,6 +36,14 @@ export const endOf = (entry: Entry) =>
 /** A stay's name, or its number where no named place reaches it. */
 export const stayTitle = ({ place, name }: { place: number; name: string | null }) => name ?? `Place ${place}`
 
+const MAP_NAME_CHARS = 24
+
+/** Map text wraps but never ends in an ellipsis, so a long name is cut here. */
+export function mapName(name: string): string {
+  const chars = Array.from(new Intl.Segmenter().segment(name), ({ segment }) => segment)
+  return chars.length > MAP_NAME_CHARS ? chars.slice(0, MAP_NAME_CHARS - 1).join("") + "…" : name
+}
+
 export function describe(entry: Entry) {
   if (entry.kind === "stay") {
     return {
