@@ -46,6 +46,7 @@ type Scope =
   | "live_link"
   | "live_sweep"
   | "silence_sweep"
+  | "backup"
 
 export async function setScope(client: PoolClient, scope: Scope, value: string): Promise<void> {
   await client.query("select set_config($1, $2, true)", [`app.${scope}`, value])

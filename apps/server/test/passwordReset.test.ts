@@ -123,7 +123,7 @@ test("a reset link from the container sets a new password and ends every old ses
   const printed = await runAdminCommand(
     server.pool,
     ["reset-password", "ANNA@example.com"],
-    "https://colota.example.com"
+    readSettings({ COLOTA_URL: "https://colota.example.com" })
   )
   const link = new URL(printed.split("\n")[1])
   const { kind, token } = tokenFrom(link.hash)!
@@ -430,7 +430,7 @@ test("only a hash of the reset token is stored, and the link check only opens it
 
 test("the container command needs the email, names an unknown one and without COLOTA_URL says what goes in front", async (t) => {
   const { pool, emailOf } = await resetting(t)
-  const run = (...args: string[]) => runAdminCommand(pool, args)
+  const run = (...args: string[]) => runAdminCommand(pool, args, readSettings({}))
 
   for (const args of [[], ["reset-password"], ["delete-user", anna.email], ["reset-password", anna.email, "extra"]]) {
     await assert.rejects(run(...args), { message: USAGE })

@@ -14,11 +14,12 @@ Not released yet. Until the first release the database schema changes without a 
 
 ## Installation
 
-1. Clone the repository and create a folder for the deployment next to it:
+1. Clone the repository and create a folder for the deployment next to it, with a folder for backups that the server's user (65532) may write to:
 
    ```sh
    git clone https://github.com/dietrichmax/colota.git
-   mkdir colota-server && cd colota-server
+   mkdir -p colota-server/backups && cd colota-server
+   sudo chown 65532:65532 backups
    ```
 
 2. Create `.env` with your domain and three random secrets:
@@ -49,6 +50,8 @@ Not released yet. Until the first release the database schema changes without a 
        depends_on:
          db:
            condition: service_healthy
+       volumes:
+         - ./backups:/backups
        read_only: true
        cap_drop:
          - ALL
@@ -110,7 +113,7 @@ Not released yet. Until the first release the database schema changes without a 
    docker compose up -d --build
    ```
 
-7. Open `https://<your domain>` and enter the setup token (`grep SETUP_TOKEN .env`). Create the admin account.
+7. Open `https://<your domain>` and enter the setup token (`grep SETUP_TOKEN .env`). Create the admin account. Moving from another server? Restore its backup now instead (see [Backup](#backup)), and the setup is done.
 8. The check step tests HTTPS, the proxy, the upload limit, the database, the clocks and, with `COLOTA_SMTP_HOST` set, the login at the mail server. If the proxy row fails, put the `TRUST_PROXY` value it shows into `compose.yml` and run `docker compose up -d`.
 9. Scan the QR code of the phone step with the Colota app. Later phones are added under **Settings** › **Add a phone**.
 10. In the last step, choose **Another app** to import a Dawarich export next. The import is also under **Settings** › **Export & import**.
@@ -127,6 +130,7 @@ Only Caddy is reachable from outside. Don't add `ports` to `colota` or `db`: Doc
 | `COLOTA_SETUP_TOKEN` | none | Asked for at the first setup. Without it, whoever opens the server first creates the admin account |
 | `COLOTA_USER_STORAGE_MB` | no limit | Most a user may store |
 | `COLOTA_URL` | none | The server's `https://` address. The reset command prints whole links with it |
+| `COLOTA_BACKUP_DIR` | `/backups` | Folder in the container that backups are written to and restored from |
 | `COLOTA_SMTP_HOST` | none | Mail server for the email each account gets when a phone is paired with it or when a phone ticked in Devices & access sends nothing for 24 hours. Without it no mail is sent |
 | `COLOTA_SMTP_PORT` | by security | `587` for `starttls`, `465` for `tls`, `25` for `off` |
 | `COLOTA_SMTP_SECURITY` | `starttls` | `starttls`, `tls` or `off` |
@@ -170,16 +174,23 @@ After an emptied database, run the setup and pair the phone again.
 ## Backup
 
 ```sh
-docker compose exec db pg_dump -U postgres colota > colota-$(date +%F).sql
+docker compose run --rm colota admin.cjs backup
 ```
 
-To restore, stop `colota`, create an empty database as in step 2 of Updating and load the dump as `postgres`:
+This writes the whole server into one file in `backups`, such as `colota-2026-12-13-030000-000.backup`: every account with its phones, sessions and encrypted history. The server keeps running.
+
+A backup on the same disk goes with it, so copy the files to another machine. Only the server's user may read them, so copy them as root and only with a tool that encrypts them, such as restic: a backup holds every account's email, the hash of its password and its recovery key wrapped with the password, so anyone who has the file can guess the passwords offline.
+
+To restore, on this server or on a new one installed up to step 6, put the file into `backups`, give it to the server's user and run the restore:
 
 ```sh
-docker compose exec -T db psql -U postgres colota < colota-2026-12-06.sql
+sudo chown 65532:65532 backups/colota-2026-12-13-030000-000.backup
+docker compose run --rm colota admin.cjs restore colota-2026-12-13-030000-000.backup
 ```
 
-The dump holds the recovery key wrapped with your password. Anyone who has it can guess the password offline, so keep it as private as the password.
+The server then holds exactly what the backup holds, and whatever came after it is gone. Before it replaces anything, the command saves the current state as a backup of its own, and a restore that fails changes nothing else. Requests to the server can fail while the restore runs, and it needs free disk space of about three times the database's size. A server whose update changed the database can't restore a backup from before the update.
+
+Access comes back as it was then too: a phone or browser removed since can get in again, and a changed password is the old one again, so remove them and change it again after the restore. A phone paired since the backup has to be paired again. Points that phones sent after the backup stay on the phones, but they don't send them again yet.
 
 ## What the Server Sees
 

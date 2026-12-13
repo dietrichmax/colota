@@ -331,5 +331,15 @@ export const migrations = [
     using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
   create policy live on live_blocks for select
     using (link_id = decode(current_setting('app.live_link', true), 'hex'));
+
+  -- A backup reads every household's rows; nothing else sets this.
+  do $$
+  declare t regclass;
+  begin
+    for t in select oid::regclass from pg_class
+      where relnamespace = 'public'::regnamespace and relkind = 'r' and relrowsecurity loop
+      execute format('create policy backup on %s for select using (current_setting(''app.backup'', true) = ''on'')', t);
+    end loop;
+  end $$;
   `
 ]

@@ -125,3 +125,23 @@ test("every table with household data has forced row-level security and a househ
     ["attempts", "migrations", "setup"]
   )
 })
+
+test("a backup reads every table with row-level security and writes none", async () => {
+  const { rows } = await superuser.query<{ name: string }>(
+    `select c.relname as name from pg_class c
+     where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relrowsecurity
+       and not exists (select 1 from pg_policy p where p.polrelid = c.oid and p.polname = 'backup' and p.polcmd = 'r')
+     order by 1`
+  )
+  const writing = await superuser.query("select 1 from pg_policy where polname = 'backup' and polcmd <> 'r'")
+
+  assert.deepEqual(rows, [])
+  assert.equal(writing.rowCount, 0)
+})
+
+test("no table counts with a sequence, which a backup would not hold", async () => {
+  const { rows } = await superuser.query(
+    "select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'S'"
+  )
+  assert.deepEqual(rows, [])
+})

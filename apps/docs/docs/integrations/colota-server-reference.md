@@ -1,6 +1,6 @@
 ---
 title: "Colota Server Reference"
-description: "Environment variables, reverse proxies, limits, the map and what Colota Server can read"
+description: "Environment variables, reverse proxies, limits, the map, backups and what Colota Server can read"
 draft: true
 ---
 
@@ -16,6 +16,7 @@ Every setting is an environment variable of the server's container. [Colota Serv
 | `COLOTA_SETUP_TOKEN` | - | Token the setup form asks for. At most 256 characters |
 | `COLOTA_USER_STORAGE_MB` | - | Storage per user in whole MiB, encrypted history and its keys together. No limit when unset |
 | `COLOTA_URL` | - | The address you open the server at, such as `https://colota.example.com`, without a path. HTTP only for `localhost`, `127.0.0.1` or `[::1]`. The reset command prints its link with it and the emails name it |
+| `COLOTA_BACKUP_DIR` | `/backups` | Folder in the container that backups are written to and restored from. Mount a folder there that user 65532 may write to |
 | `COLOTA_SMTP_HOST` | - | Mail server. With it, each account gets an email when a phone is paired with it, so a phone paired with a stolen password doesn't go unseen. It also emails the owner of a phone ticked in Devices & access when that phone sends nothing for 24 hours |
 | `COLOTA_SMTP_PORT` | `587` | `465` with `tls` and `25` with `off` |
 | `COLOTA_SMTP_SECURITY` | `starttls` | `starttls`, `tls` or `off`. Use `off` only for a mail server on the same machine or network |
@@ -80,6 +81,31 @@ Opening the link asks for a new password. Setting it signs out every browser of 
 After a reset, check Devices in Settings and remove any phone you don't know.
 
 Whoever has the link can take over the account in the browser, so send it only to its owner. An admin can't read someone else's history with it: the history opens with the password the phone wraps it with.
+
+## Backups
+
+The backup command writes the whole server into one file in `COLOTA_BACKUP_DIR`: every account with its phones, sessions and encrypted history. The server keeps running.
+
+```sh
+docker compose run --rm colota admin.cjs backup
+```
+
+To restore a backup, on this server or on a new one:
+
+1. Put the file into the folder mounted at `COLOTA_BACKUP_DIR` and give it to the server's user with `sudo chown 65532:65532 <file>`.
+2. Run the restore with the file's name:
+
+   ```sh
+   docker compose run --rm colota admin.cjs restore colota-2026-12-13-030000-000.backup
+   ```
+
+The server then holds exactly what the backup holds. The command first saves the current state as a backup of its own, and a restore that fails changes nothing else. Requests to the server can fail while the restore runs, and it needs free disk space of about three times the database's size. A server whose update changed the database can't restore a backup from before the update.
+
+Access comes back as it was at the backup. A phone or browser removed since then can get in again and a changed password is the old one again, so remove them and change it again after the restore. A phone paired since then has to be paired again. Points that phones sent after the backup stay on the phones, but they don't send them again yet.
+
+> [!WARNING]
+>
+> A backup holds every account's password hash and its recovery key wrapped with the password, so anyone with the file can guess the passwords offline. Copy backups to another machine only with a tool that encrypts them, such as restic.
 
 ## What the Server Can Read
 
