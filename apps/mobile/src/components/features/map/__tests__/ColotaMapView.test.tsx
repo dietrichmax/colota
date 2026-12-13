@@ -1,7 +1,7 @@
 import React from "react"
 import { render, fireEvent, waitFor, act } from "@testing-library/react-native"
 import { Linking, StyleSheet } from "react-native"
-import { HIT_SLOP_SM, size, space, MAX_MAP_ZOOM, MAP_STYLE_URL_LIGHT } from "../../../../constants"
+import { HIT_SLOP_SM, size, space, MAX_MAP_ZOOM, MAP_SETTLE_MS, MAP_STYLE_URL_LIGHT } from "../../../../constants"
 
 const mockSetStop = jest.fn()
 const mockCameraProps = jest.fn()
@@ -120,6 +120,25 @@ describe("ColotaMapView camera padding", () => {
 
     expect(mockCameraProps.mock.calls[0][0].initialViewState).not.toHaveProperty("padding")
     expect(mockSetStop).not.toHaveBeenCalled()
+  })
+})
+
+describe("ColotaMapView idle", () => {
+  afterEach(() => jest.useRealTimers())
+
+  it("calls onIdle once the map drew no frame for a while, not once per frame", async () => {
+    jest.useFakeTimers()
+    const onIdle = jest.fn()
+    const { getByTestId } = await renderLoaded(<ColotaMapView initialCenter={center} onIdle={onIdle} />)
+
+    fireEvent(getByTestId("mapview"), "didFinishRenderingFrameFully")
+    act(() => jest.advanceTimersByTime(MAP_SETTLE_MS - 1))
+    fireEvent(getByTestId("mapview"), "didFinishRenderingFrameFully")
+    act(() => jest.advanceTimersByTime(MAP_SETTLE_MS - 1))
+    expect(onIdle).not.toHaveBeenCalled()
+
+    act(() => jest.advanceTimersByTime(1))
+    expect(onIdle).toHaveBeenCalledTimes(1)
   })
 })
 

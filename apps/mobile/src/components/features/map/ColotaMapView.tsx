@@ -17,8 +17,10 @@ import type { NativeSyntheticEvent } from "react-native"
 import { Compass, ExternalLink, Info } from "lucide-react-native"
 import { useIsFocused } from "@react-navigation/native"
 import { useTheme } from "../../../hooks/useTheme"
+import { useTimeout } from "../../../hooks/useTimeout"
 import {
   DEFAULT_MAP_ZOOM,
+  MAP_SETTLE_MS,
   MAP_STYLE_URL_DARK,
   MAP_STYLE_URL_LIGHT,
   MAX_MAP_ZOOM,
@@ -140,6 +142,8 @@ interface Props {
   onPress?: (coords: { latitude: number; longitude: number }) => void
   onRegionDidChange?: (payload: RegionChangePayload) => void
   onMapReady?: () => void
+  /** Once the map has settled after drawing, so a caller can read which symbols it placed. */
+  onIdle?: () => void
   cameraPadding?: ViewPadding
   controlsBottom?: number
   controlsEnd?: number
@@ -154,6 +158,7 @@ export const ColotaMapView = forwardRef<ColotaMapRef, Props>(function ColotaMapV
     onPress,
     onRegionDidChange,
     onMapReady,
+    onIdle,
     cameraPadding,
     controlsBottom,
     controlsEnd,
@@ -243,6 +248,11 @@ export const ColotaMapView = forwardRef<ColotaMapRef, Props>(function ColotaMapV
     [onRegionDidChange]
   )
 
+  const settle = useTimeout()
+  const handleFrameDrawn = useCallback(() => {
+    if (onIdle) settle.set(onIdle, MAP_SETTLE_MS)
+  }, [onIdle, settle])
+
   const handleCompassPress = useCallback(() => {
     if (cameraRef.current) {
       cameraRef.current.setStop({
@@ -292,6 +302,7 @@ export const ColotaMapView = forwardRef<ColotaMapRef, Props>(function ColotaMapV
         onDidFailLoadingMap={() => logger.error("[ColotaMapView] Map style failed to load")}
         onPress={onPress ? handlePress : undefined}
         onRegionDidChange={handleRegionDidChange}
+        onDidFinishRenderingFrameFully={handleFrameDrawn}
       >
         <Camera
           ref={cameraRef}

@@ -4,10 +4,11 @@
  */
 
 import React, { useMemo } from "react"
-import type { NativeSyntheticEvent } from "react-native"
-import { GeoJSONSource, Layer, type PressEventWithFeatures } from "@maplibre/maplibre-react-native"
+import { PixelRatio, type NativeSyntheticEvent } from "react-native"
+import { GeoJSONSource, Images, Layer, type PressEventWithFeatures } from "@maplibre/maplibre-react-native"
 import type { ThemeColors } from "../../../types/global"
 import type { Stay } from "../../../utils/timeline"
+import { ringImage } from "../../../utils/ringImage"
 import { ZONE_HITBOX } from "../map/mapUtils"
 
 type Props = {
@@ -16,16 +17,17 @@ type Props = {
   /** A trip or a stay is picked, so every ring but the picked one steps back. */
   dimmed: boolean
   colors: ThemeColors
+  /** The stays whose ring MapLibre drew, so a hidden ring's name never stands under its neighbour's. */
+  drawnKeys: number[]
   onPress: (event: NativeSyntheticEvent<PressEventWithFeatures>) => void
   /** The layer these are drawn above. */
   afterId: string
 }
 
 /** The stays' top layer, for a layer drawn above them. */
-export const STAY_TOP_LAYER = "stay-number"
+export const STAY_TOP_LAYER = "stay-ring"
 
 const PICKED = ["get", "picked"]
-const HAS_NAME: ["has", "name"] = ["has", "name"]
 const NAME_MAX_CHARS = 24
 
 // Map text wraps but never ends in an ellipsis, so a long name is cut here.
@@ -34,8 +36,8 @@ function mapName(name: string): string {
   return chars.length > NAME_MAX_CHARS ? chars.slice(0, NAME_MAX_CHARS - 1).join("") + "…" : name
 }
 
-/** Each stay as a ring with its place number, the picked one on top, and a named stay's name under its ring. */
-export function StayLayers({ stays, pickedKey, dimmed, colors, onPress, afterId }: Props) {
+/** Each stay as a ring with its place number and a named stay's name under its ring, hidden where it would cover another. */
+export function StayLayers({ stays, pickedKey, dimmed, colors, drawnKeys, onPress, afterId }: Props) {
   const data = useMemo<GeoJSON.FeatureCollection>(
     () => ({
       type: "FeatureCollection",
@@ -43,6 +45,7 @@ export function StayLayers({ stays, pickedKey, dimmed, colors, onPress, afterId 
         type: "Feature",
         properties: {
           key: stay.key,
+          keyText: String(stay.key),
           number: stay.number,
           picked: stay.key === pickedKey,
           ...(stay.place && { name: mapName(stay.place.name) })
@@ -53,28 +56,31 @@ export function StayLayers({ stays, pickedKey, dimmed, colors, onPress, afterId 
     [stays, pickedKey]
   )
 
+  // Native adds an image under a name only once, so new colours need a new name.
+  const ringName = `stay-ring-${colors.card}-${colors.primary}`
+  const images = useMemo(
+    () => ({ [ringName]: { source: ringImage(colors.card, colors.primary, PixelRatio.get()) } }),
+    [ringName, colors.card, colors.primary]
+  )
+  const nameFilter = useMemo(
+    // Native reads a number in a filter as a float, which cuts a key of 1.77e9 seconds to a multiple of 128.
+    () => ["all", ["has", "name"], ["in", ["get", "keyText"], ["literal", drawnKeys.map(String)]]] as any,
+    [drawnKeys]
+  )
+
   const styles = useMemo(() => {
     const opacity = ["case", ["any", !dimmed, PICKED], 1, 0.4] as any
     const pickedFirst = ["case", PICKED, 0, ["get", "number"]] as any
     return {
       ring: {
-        circleRadius: 10.5,
-        circleColor: colors.card,
-        circleStrokeColor: colors.primary,
-        circleStrokeWidth: 3,
-        circleOpacity: opacity,
-        circleStrokeOpacity: opacity,
-        circleSortKey: ["case", PICKED, 1, 0] as any
-      },
-      number: {
+        iconImage: ringName,
+        iconOpacity: opacity,
         textField: ["to-string", ["get", "number"]] as any,
         textFont: ["Noto Sans Bold"],
         textSize: 13,
         textColor: colors.text,
         textOpacity: opacity,
-        textAllowOverlap: true,
-        textIgnorePlacement: true,
-        symbolSortKey: ["case", PICKED, 1, 0] as any
+        symbolSortKey: pickedFirst
       },
       name: {
         textField: ["get", "name"] as any,
@@ -89,13 +95,16 @@ export function StayLayers({ stays, pickedKey, dimmed, colors, onPress, afterId 
         symbolSortKey: pickedFirst
       }
     }
-  }, [dimmed, colors.card, colors.primary, colors.text])
+  }, [dimmed, ringName, colors.card, colors.text])
 
   return (
-    <GeoJSONSource id="stays" data={data} onPress={onPress} hitbox={ZONE_HITBOX}>
-      <Layer id="stay-label" type="symbol" afterId={afterId} filter={HAS_NAME} style={styles.name} />
-      <Layer id="stay-ring" type="circle" afterId="stay-label" style={styles.ring} />
-      <Layer id={STAY_TOP_LAYER} type="symbol" afterId="stay-ring" style={styles.number} />
-    </GeoJSONSource>
+    <>
+      <Images images={images} />
+      <GeoJSONSource id="stays" data={data} onPress={onPress} hitbox={ZONE_HITBOX}>
+        {/* Under the rings, so a ring is placed first and a name that would cover one hides. */}
+        <Layer id="stay-label" type="symbol" afterId={afterId} filter={nameFilter} style={styles.name} />
+        <Layer id={STAY_TOP_LAYER} type="symbol" afterId="stay-label" style={styles.ring} />
+      </GeoJSONSource>
+    </>
   )
 }
