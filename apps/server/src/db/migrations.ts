@@ -354,5 +354,8 @@ export const migrations = [
   `,
   `
   alter table setup add column if not exists server_version text;
+  `,
+  `
+  alter table setup add column if not exists restore_id uuid not null default gen_random_uuid();
   `
 ]

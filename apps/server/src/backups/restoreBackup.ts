@@ -123,6 +123,8 @@ export async function restoreBackup(
     for (const { name } of forced) await client.query(`alter table "${name}" force row level security`)
     if (older) await runSteps(client, header.migrations, migrations.length)
     await markVersion(client)
+    // After the rows, which bring the backup's ID back, so even the same backup restored twice gets a new one.
+    await client.query("update setup set restore_id = gen_random_uuid()")
     await client.query("commit")
     return { header, saved }
   } finally {
