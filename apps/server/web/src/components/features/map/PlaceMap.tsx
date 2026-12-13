@@ -7,6 +7,7 @@ import type { FeatureCollection } from "geojson"
 import { type GeoJSONSource, LngLatBounds, Map as MapLibre } from "maplibre-gl"
 import { useEffect, useRef } from "react"
 import { circleOf } from "../../../places/circle.ts"
+import { mapName } from "../history/entryText.ts"
 import { CREDITS, DARK, styleUrl, token } from "./mapSetup.ts"
 import "./PlaceMap.css"
 import "./PlaceMapFrame.css"
@@ -32,7 +33,7 @@ function featuresOf(places: MapPlace[]): FeatureCollection {
       },
       {
         type: "Feature" as const,
-        properties: { name: name ?? "" },
+        properties: { name: name === undefined ? "" : mapName(name) },
         geometry: { type: "Point" as const, coordinates: [longitude, latitude] }
       }
     ])
