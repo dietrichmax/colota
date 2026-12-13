@@ -13,6 +13,7 @@ import {
 import type { FeatureCollection } from "geojson"
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { type Entry, RANGE_COLOR, tripColor } from "../../../history/timeline.ts"
+import { mapName } from "../history/entryText.ts"
 import { FullScreenButton } from "./FullScreenButton.tsx"
 import { CREDITS, DARK, styleUrl, token } from "./mapSetup.ts"
 import { IconButton } from "../../ui/IconButton.tsx"
@@ -24,6 +25,9 @@ const PADDING = { top: 48, right: 72, bottom: 48, left: 48 }
 const PLACE_FIRST: ExpressionSpecification = ["get", "place"]
 // Keeps the selected entry clear of the card that names it.
 const SELECTED_PADDING = { ...PADDING, top: 112 }
+
+// By the stay's start and not its index, so a filter left from the day before names nothing on the next.
+const namesOf = (starts: number[]): FilterSpecification => ["in", ["get", "start"], ["literal", starts]]
 
 const coordinatesOf = (entry: Entry): [number, number][] =>
   entry.kind === "trip"
@@ -38,7 +42,9 @@ function featuresOf(entries: Entry[], oneColor: boolean): FeatureCollection {
       properties: {
         entry: i,
         color: entry.kind === "trip" ? (oneColor ? RANGE_COLOR : tripColor(entry.trip)) : null,
-        place: entry.kind === "stay" ? entry.place : null
+        place: entry.kind === "stay" ? entry.place : null,
+        start: entry.kind === "stay" ? entry.start : null,
+        name: entry.kind === "stay" && entry.name !== null ? mapName(entry.name) : null
       },
       geometry:
         entry.kind === "trip"
@@ -82,6 +88,22 @@ function addLayers(map: MapLibre) {
     layout: { "line-cap": "round", "line-join": "round" },
     paint: { "line-color": ["get", "color"], "line-width": 5 }
   })
+  // Under the rings, so a ring is placed first and a name that would cover one hides.
+  map.addLayer({
+    id: "stay-name",
+    type: "symbol",
+    source: "day",
+    filter: namesOf([]),
+    layout: {
+      "text-field": ["get", "name"],
+      "text-font": ["Noto Sans Bold"],
+      "text-size": 13,
+      "text-anchor": "top",
+      "text-offset": [0, 1.4],
+      "symbol-sort-key": PLACE_FIRST
+    },
+    paint: { "text-color": text, "text-halo-color": card, "text-halo-width": 2 }
+  })
   map.addImage("stay-ring", ring(card, primary), { pixelRatio: devicePixelRatio })
   // A symbol and not a circle, so a stay that would cover another hides until the map zooms in.
   map.addLayer({
@@ -124,6 +146,13 @@ function ring(fill: string, line: string): ImageData {
   return context.getImageData(0, 0, size, size)
 }
 
+/** A ring that collides hides, and its name with it, or the name would stand under the neighbour's ring. */
+function nameDrawnRings(map: MapLibre) {
+  const drawn = map.queryRenderedFeatures({ layers: ["stay"] }).map((ring) => ring.properties.start as number)
+  const names = namesOf([...new Set(drawn)].sort((a, b) => a - b))
+  if (JSON.stringify(map.getFilter("stay-name")) !== JSON.stringify(names)) map.setFilter("stay-name", names)
+}
+
 function highlight(map: MapLibre, selected: number[]) {
   const none = selected.length === 0
   const picked: ExpressionSpecification = ["in", ["get", "entry"], ["literal", selected]]
@@ -131,7 +160,9 @@ function highlight(map: MapLibre, selected: number[]) {
   for (const layer of ["trip-casing", "trip-line"]) map.setPaintProperty(layer, "line-opacity", opacity)
   map.setPaintProperty("stay", "icon-opacity", opacity)
   map.setPaintProperty("stay", "text-opacity", opacity)
-  map.setLayoutProperty("stay", "symbol-sort-key", none ? PLACE_FIRST : ["case", picked, 0, PLACE_FIRST])
+  map.setPaintProperty("stay-name", "text-opacity", opacity)
+  for (const layer of ["stay", "stay-name"])
+    map.setLayoutProperty(layer, "symbol-sort-key", none ? PLACE_FIRST : ["case", picked, 0, PLACE_FIRST])
   map.setPaintProperty("trip-line", "line-width", none ? 5 : ["case", picked, 8, 5])
   map.setPaintProperty("trip-casing", "line-width", none ? 8 : ["case", picked, 11, 8])
 }
@@ -193,17 +224,18 @@ export function DayMap({
       ;(created.getSource("position") as GeoJSONSource).setData(positionOf(position))
       highlight(created, selected)
     })
+    created.on("idle", () => nameDrawnRings(created))
     created.on("click", (event) => {
-      const [hit] = created.queryRenderedFeatures(event.point, { layers: ["stay", "trip-line"] })
+      const [hit] = created.queryRenderedFeatures(event.point, { layers: ["stay", "stay-name", "trip-line"] })
       const entry = hit?.properties.entry as number | undefined
       // Right after a day change the map can still show the old day's features.
       latest.current.onSelect(entry !== undefined && entry < latest.current.entries.length ? entry : null)
     })
-    for (const layer of ["stay", "trip-line"]) {
-      created.on("mouseenter", layer, () => (created.getCanvas().style.cursor = "pointer"))
-      created.on("mouseleave", layer, () => (created.getCanvas().style.cursor = ""))
-    }
-    const theme = () => created.setStyle(styleUrl())
+    // One pair for all three, or moving from a name onto its ring would leave the ring with the default cursor.
+    const pickable = ["stay", "stay-name", "trip-line"]
+    created.on("mouseenter", pickable, () => (created.getCanvas().style.cursor = "pointer"))
+    created.on("mouseleave", pickable, () => (created.getCanvas().style.cursor = ""))
+    const theme = () => created.setStyle(styleUrl(), { diff: false })
     DARK.addEventListener("change", theme)
     return () => {
       DARK.removeEventListener("change", theme)
