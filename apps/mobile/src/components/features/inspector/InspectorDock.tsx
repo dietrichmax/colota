@@ -11,13 +11,14 @@ import { useTheme } from "../../../hooks/useTheme"
 import { HIT_SLOP_MD, size, space, STATE_LAYER_ALPHA } from "../../../constants"
 import { fonts, fontSizes } from "../../../styles/typography"
 import { formatDistance, formatTime } from "../../../utils/geo"
-import type { Trip } from "../../../types/global"
+import { stayLabel, type TimelineEntry } from "../../../utils/timeline"
 import { Divider } from "../../ui/Divider"
 import { ListItem } from "../../ui/ListItem"
 import { MapDock } from "../../ui/MapDock"
 import { StateLine } from "../../ui/StateLine"
 import { PointCard, type PointCardProps } from "./PointCard"
 import { StayCard, type StayCardProps } from "./StayCard"
+import { StayRing } from "./StayRow"
 import { TripRow, TripSwatch } from "./TripRow"
 import { t } from "../../../i18n/t"
 
@@ -29,7 +30,14 @@ export type DockEmptyAction = {
 }
 
 export type DockContent =
-  | { kind: "legend"; trips: Trip[]; focusedTripIndex: number | null; onFocusTrip: (index: number | null) => void }
+  | {
+      kind: "legend"
+      entries: TimelineEntry[]
+      focusedTripIndex: number | null
+      onFocusTrip: (index: number | null) => void
+      pickedStay: StayCardProps | null
+      onPickStay: (key: number | null) => void
+    }
   | { kind: "points"; count: number; startTime: number; endTime: number }
   | ({ kind: "point" } & PointCardProps)
   | ({ kind: "stay" } & StayCardProps)
@@ -43,44 +51,62 @@ type InspectorDockProps = {
   onLayout?: (event: LayoutChangeEvent) => void
 }
 
-type TripChipProps = {
-  trip: Trip
+type DockChipProps = {
+  testID: string
+  label: string
+  time: string
   selected: boolean
   onPress: () => void
+  children: React.ReactNode
 }
 
-function TripChip({ trip, selected, onPress }: TripChipProps) {
+function DockChip({ testID, label, time, selected, onPress, children }: DockChipProps) {
   const { colors } = useTheme()
-  const content = selected ? colors.onPrimaryContainer : colors.text
-  const start = formatTime(trip.startTime)
-
   return (
     <Pressable
-      testID={`dock-trip-${trip.index}`}
+      testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={t("dock.tripStarts", { index: trip.index, time: start })}
+      accessibilityLabel={label}
       accessibilityState={{ selected }}
       android_ripple={{ color: colors.text + STATE_LAYER_ALPHA }}
       hitSlop={HIT_SLOP_MD}
       onPress={onPress}
       style={[styles.chip, { backgroundColor: selected ? colors.primaryContainer : colors.well }]}
     >
-      {selected ? <Check size={size.icon.sm} color={content} strokeWidth={2} /> : <TripSwatch index={trip.index} />}
-      <Text style={[styles.chipLabel, selected && styles.chipLabelSelected, { color: content }]}>{start}</Text>
+      {children}
+      <Text
+        style={[
+          styles.chipLabel,
+          selected && styles.chipLabelSelected,
+          { color: selected ? colors.onPrimaryContainer : colors.text }
+        ]}
+      >
+        {time}
+      </Text>
     </Pressable>
   )
 }
 
-function Legend({ trips, focusedTripIndex, onFocusTrip }: Extract<DockContent, { kind: "legend" }>) {
+function Legend({
+  entries,
+  focusedTripIndex,
+  onFocusTrip,
+  pickedStay,
+  onPickStay
+}: Extract<DockContent, { kind: "legend" }>) {
   const { colors } = useTheme()
+  const trips = entries.flatMap((entry) => (entry.kind === "trip" ? [entry.trip] : []))
   const focused = trips.find((trip) => trip.index === focusedTripIndex) ?? null
+  const pickedKey = pickedStay?.stay.key ?? null
   const first = trips[0]
   const last = trips[trips.length - 1]
   const distance = trips.reduce((sum, trip) => sum + trip.distance, 0)
 
   return (
     <>
-      {focused ? (
+      {pickedStay ? (
+        <StayCard {...pickedStay} />
+      ) : focused ? (
         <TripRow
           trip={focused}
           index={focused.index}
@@ -107,14 +133,43 @@ function Legend({ trips, focusedTripIndex, onFocusTrip }: Extract<DockContent, {
         contentContainerStyle={styles.stripContent}
         testID="dock-trip-strip"
       >
-        {trips.map((trip) => (
-          <TripChip
-            key={trip.index}
-            trip={trip}
-            selected={trip.index === focusedTripIndex}
-            onPress={() => onFocusTrip(trip.index === focusedTripIndex ? null : trip.index)}
-          />
-        ))}
+        {entries.map((entry) => {
+          if (entry.kind === "trip") {
+            const { trip } = entry
+            const time = formatTime(trip.startTime)
+            const selected = trip.index === focusedTripIndex
+            return (
+              <DockChip
+                key={`trip-${trip.index}`}
+                testID={`dock-trip-${trip.index}`}
+                label={t("dock.tripStarts", { index: trip.index, time })}
+                time={time}
+                selected={selected}
+                onPress={() => onFocusTrip(selected ? null : trip.index)}
+              >
+                {selected ? (
+                  <Check size={size.icon.sm} color={colors.onPrimaryContainer} strokeWidth={2} />
+                ) : (
+                  <TripSwatch index={trip.index} />
+                )}
+              </DockChip>
+            )
+          }
+          const { stay } = entry
+          const selected = stay.key === pickedKey
+          return (
+            <DockChip
+              key={`stay-${stay.key}`}
+              testID={`dock-stay-${stay.key}`}
+              label={stayLabel(stay)}
+              time={formatTime(stay.from.timestamp ?? 0)}
+              selected={selected}
+              onPress={() => onPickStay(selected ? null : stay.key)}
+            >
+              <StayRing number={stay.number} />
+            </DockChip>
+          )
+        })}
       </ScrollView>
     </>
   )
@@ -204,7 +259,7 @@ const styles = StyleSheet.create({
     gap: space.xs,
     minHeight: size.chip,
     borderRadius: radius.sm,
-    paddingVertical: space.sm,
+    paddingVertical: space.xs,
     paddingHorizontal: space.md
   },
   chipLabel: {

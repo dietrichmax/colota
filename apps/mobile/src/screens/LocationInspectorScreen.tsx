@@ -643,13 +643,20 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
     setFocusedTripIndex(null)
   }, [])
 
-  const showStay = useCallback(
-    (key: number) => {
+  const pickStayFromDock = useCallback(
+    (key: number | null) => {
       pickStay(key)
       setFitVersion((v) => v + 1)
+    },
+    [pickStay]
+  )
+
+  const showStay = useCallback(
+    (key: number) => {
+      pickStayFromDock(key)
       changeTab("map")
     },
-    [pickStay, changeTab]
+    [pickStayFromDock, changeTab]
   )
 
   const stayActions = (stay: Stay) => {
@@ -706,6 +713,11 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
   const emptyAction = dockEmptyAction && { label: dockEmptyAction.label, onPress: dockEmptyAction.onPress }
 
   const selectedPoint = selectedPointId == null ? undefined : trackLocations.find((l) => l.id === selectedPointId)
+  const stayCard = pickedStay && {
+    stay: pickedStay,
+    onClose: () => pickStayFromDock(null),
+    ...stayActions(pickedStay)
+  }
   let dockContent: DockContent
   if (selectedPoint && selectedPointId != null) {
     const id = selectedPointId
@@ -718,19 +730,26 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
       onClose: () => setSelectedPointId(null),
       onSaveNote: (note) => handlePointNoteChange(id, note)
     }
-  } else if (pickedStay) {
-    dockContent = { kind: "stay", stay: pickedStay, onClose: () => setPickedStayKey(null), ...stayActions(pickedStay) }
   } else if (trackLocations.length === 0) {
     dockContent = { kind: "empty", title: empty.title, hint: empty.hint, action: dockEmptyAction }
   } else if (trips.length === 0) {
-    dockContent = {
-      kind: "points",
-      count: trackLocations.length,
-      startTime: trackLocations[0].timestamp ?? 0,
-      endTime: trackLocations[trackLocations.length - 1].timestamp ?? 0
-    }
+    dockContent = stayCard
+      ? { kind: "stay", ...stayCard }
+      : {
+          kind: "points",
+          count: trackLocations.length,
+          startTime: trackLocations[0].timestamp ?? 0,
+          endTime: trackLocations[trackLocations.length - 1].timestamp ?? 0
+        }
   } else {
-    dockContent = { kind: "legend", trips, focusedTripIndex, onFocusTrip: focusTripFromDock }
+    dockContent = {
+      kind: "legend",
+      entries: timeline,
+      focusedTripIndex,
+      onFocusTrip: focusTripFromDock,
+      pickedStay: stayCard ?? null,
+      onPickStay: pickStayFromDock
+    }
   }
 
   const spinner = showSpinner ? (

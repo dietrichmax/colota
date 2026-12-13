@@ -5,11 +5,17 @@ import { CirclePause } from "lucide-react-native"
 import { lightColors } from "@colota/shared"
 import { space } from "../../../../constants"
 import type { LocationCoords, Trip } from "../../../../types/global"
-import type { Stay } from "../../../../utils/timeline"
+import type { Stay, TimelineEntry } from "../../../../utils/timeline"
 import { Card } from "../../../ui/Card"
 import { Divider } from "../../../ui/Divider"
 import { InspectorDock, type DockContent } from "../InspectorDock"
 import { TripRow } from "../TripRow"
+
+let mockFontScale = 1
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => ({ width: 400, height: 800, scale: 2, fontScale: mockFontScale })
+}))
 
 jest.mock("../../../../hooks/useTheme", () => ({
   useTheme: () => ({ colors: require("@colota/shared").lightColors })
@@ -62,6 +68,20 @@ const stay = (place: typeof HOME | null): Stay => ({
   place
 })
 
+const tripEntries = (list: Trip[]): TimelineEntry[] => list.map((trip) => ({ kind: "trip", trip }))
+
+function legend(entries: TimelineEntry[], props: Partial<Extract<DockContent, { kind: "legend" }>> = {}): DockContent {
+  return {
+    kind: "legend",
+    entries,
+    focusedTripIndex: null,
+    onFocusTrip: jest.fn(),
+    pickedStay: null,
+    onPickStay: jest.fn(),
+    ...props
+  }
+}
+
 function renderDock(content: DockContent, props: Partial<React.ComponentProps<typeof InspectorDock>> = {}) {
   return render(<InspectorDock content={content} left={16} right={16} maxHeight={400} {...props} />)
 }
@@ -69,12 +89,7 @@ function renderDock(content: DockContent, props: Partial<React.ComponentProps<ty
 describe("InspectorDock", () => {
   it("summarises the day over one chip per trip, so ten trips take no more of the map than one", () => {
     const many = Array.from({ length: 10 }, (_, i) => makeTrip(i + 1, 7 + i))
-    const { getByTestId, UNSAFE_queryAllByType } = renderDock({
-      kind: "legend",
-      trips: many,
-      focusedTripIndex: null,
-      onFocusTrip: jest.fn()
-    })
+    const { getByTestId, UNSAFE_queryAllByType } = renderDock(legend(tripEntries(many)))
 
     expect(getByTestId("dock-legend").props.accessibilityLabel).toBe("10 trips, 07:00 - 16:06 · 11.0 km")
     expect(UNSAFE_queryAllByType(TripRow)).toHaveLength(0)
@@ -84,12 +99,7 @@ describe("InspectorDock", () => {
 
   it("focuses a trip from its chip and shows that trip's row in place of the summary until it is tapped off", () => {
     const onFocusTrip = jest.fn()
-    const { getByTestId, queryByTestId, rerender } = renderDock({
-      kind: "legend",
-      trips,
-      focusedTripIndex: null,
-      onFocusTrip
-    })
+    const { getByTestId, queryByTestId, rerender } = renderDock(legend(tripEntries(trips), { onFocusTrip }))
 
     fireEvent.press(getByTestId("dock-trip-2"))
     expect(onFocusTrip).toHaveBeenLastCalledWith(2)
@@ -97,7 +107,7 @@ describe("InspectorDock", () => {
 
     rerender(
       <InspectorDock
-        content={{ kind: "legend", trips, focusedTripIndex: 2, onFocusTrip }}
+        content={legend(tripEntries(trips), { focusedTripIndex: 2, onFocusTrip })}
         left={16}
         right={16}
         maxHeight={400}
@@ -113,6 +123,67 @@ describe("InspectorDock", () => {
     expect(onFocusTrip).toHaveBeenLastCalledWith(null)
     fireEvent.press(getByTestId("dock-focused-trip"))
     expect(onFocusTrip).toHaveBeenLastCalledWith(null)
+  })
+
+  describe("the stays between trips", () => {
+    const between: Stay = { ...stay(null), from: point(8 * 3600 + 6 * 60), key: 8 * 3600 + 6 * 60 }
+    const entries: TimelineEntry[] = [
+      { kind: "trip", trip: trips[0] },
+      { kind: "stay", stay: between },
+      { kind: "trip", trip: trips[1] }
+    ]
+
+    it("sit in the strip in time order, each as its ring and start time", () => {
+      const { getByTestId } = renderDock(legend(entries))
+
+      const chips = getByTestId("dock-trip-strip").findAll(
+        (node) => typeof node.props.testID === "string" && /^dock-(trip|stay)-\d+$/.test(node.props.testID),
+        { deep: false }
+      )
+      expect(chips.map((chip) => chip.props.testID)).toEqual(["dock-trip-1", "dock-stay-29160", "dock-trip-2"])
+      expect(getByTestId("dock-stay-29160").props.accessibilityLabel).toBe("Place 2, 08:06 to 09:30, 1 hour 24 minutes")
+      expect(getByTestId("dock-legend").props.accessibilityLabel).toBe("2 trips, 08:00 - 12:06 · 2.2 km")
+    })
+
+    it("picks a stay from its chip and shows its card over the strip until the chip is tapped again", () => {
+      const onPickStay = jest.fn()
+      const onName = jest.fn()
+      const { getByTestId, queryByTestId, rerender } = renderDock(legend(entries, { onPickStay }))
+
+      fireEvent.press(getByTestId("dock-stay-29160"))
+      expect(onPickStay).toHaveBeenLastCalledWith(29160)
+
+      rerender(
+        <InspectorDock
+          content={legend(entries, { onPickStay, pickedStay: { stay: between, onClose: jest.fn(), onName } })}
+          left={16}
+          right={16}
+          maxHeight={400}
+        />
+      )
+      expect(getByTestId("dock-stay-29160").props.accessibilityState.selected).toBe(true)
+      expect(queryByTestId("dock-legend")).toBeNull()
+      expect(getByTestId("stay-title").props.children).toBe("Place 2")
+      fireEvent.press(getByTestId("stay-name"))
+      expect(onName).toHaveBeenCalled()
+      expect(getByTestId("dock-trip-strip")).toBeTruthy()
+
+      fireEvent.press(getByTestId("dock-stay-29160"))
+      expect(onPickStay).toHaveBeenLastCalledWith(null)
+    })
+
+    it("grow their ring with the text size, so a place number stays inside it at 200 %", () => {
+      mockFontScale = 2
+      try {
+        const { getByTestId } = renderDock(legend(entries))
+        const ring = getByTestId("dock-stay-29160").findByProps({ children: 2 }).parent!
+        const style = StyleSheet.flatten(ring.props.style)
+        expect(style.width).toBe(40)
+        expect(style.height).toBe(40)
+      } finally {
+        mockFontScale = 1
+      }
+    })
   })
 
   it("names a day of points that formed no trip, with their count and span", () => {
