@@ -15,12 +15,17 @@ export const BACKUP_LOCK = "hashtext('colota backups')"
 
 export type BackupTable = { name: string; columns: string[] }
 
+/** Why this version makes a backup, which decides whether the scheduled ones' turnover deletes it. */
+export type BackupKind = "scheduled" | "by-hand" | "before-restore"
+
 /** The first line of a backup: what made it and how many rows of each table follow, in that order. */
 export type BackupHeader = {
   colota: "backup"
   format: number
   server: string
   createdAt: string
+  /** A `BackupKind`, or one a later version made, which this one restores alike and never deletes. */
+  kind: string
   /** How many migration steps made it, so a later server can tell which of its own steps the backup lacks. */
   migrations: number
   /** The hash of those steps' SQL. */
@@ -97,11 +102,21 @@ export function parseHeader(line: string | undefined): BackupHeader {
     header = line ? JSON.parse(line) : undefined
   } catch {}
   const counted = (table: { rows?: unknown }) => Number.isSafeInteger(table?.rows) && (table.rows as number) >= 0
-  if (header?.colota !== "backup" || !Array.isArray(header.tables) || !header.tables.every(counted)) {
+  const kind = typeof header?.kind === "string" && header.kind !== ""
+  if (header?.colota !== "backup" || !kind || !Array.isArray(header.tables) || !header.tables.every(counted)) {
     throw new Error("This file is not a Colota Server backup")
   }
   if (header.format !== FORMAT) throw new Error(`This backup has format ${header.format}, this server reads ${FORMAT}`)
   return header as BackupHeader
+}
+
+export async function readHeader(file: string): Promise<BackupHeader> {
+  const lines = gzipLines(file)
+  try {
+    return parseHeader((await lines.next()).value || undefined)
+  } finally {
+    await lines.return(undefined)
+  }
 }
 
 /** Throws unless the backup has this server's tables and columns, made by the same migrations. */

@@ -1,0 +1,68 @@
+.backup-file {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/* Every row is a grid of its own, so the columns have fixed widths to line up, and each row is as tall as a `.button`
+   (`Button.css`), with or without one. */
+.backup-line {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr) 4.5rem minmax(7rem, max-content);
+  grid-template-areas: "when kind size action";
+  align-items: center;
+  column-gap: var(--space-md);
+  min-height: 40px;
+}
+
+@media (pointer: coarse) {
+  .backup-line {
+    min-height: 48px;
+  }
+}
+
+.backup-when {
+  grid-area: when;
+}
+
+.backup-kind {
+  grid-area: kind;
+  color: var(--color-text-secondary);
+}
+
+.backup-kind.warning {
+  color: var(--color-warning);
+}
+
+.backup-note {
+  display: block;
+  font-size: var(--fs-caption);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.backup-size {
+  grid-area: size;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.backup-line .button {
+  grid-area: action;
+  justify-self: end;
+}
+
+/* On a narrow card the kind goes under the date. */
+@container (max-width: 480px) {
+  .backup-line {
+    grid-template-columns: minmax(0, 1fr) 4.5rem minmax(7rem, max-content);
+    grid-template-areas:
+      "when size action"
+      "kind size action";
+  }
+}
+
+.backup-restore {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}

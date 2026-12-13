@@ -341,5 +341,16 @@ export const migrations = [
       execute format('create policy backup on %s for select using (current_setting(''app.backup'', true) = ''on'')', t);
     end loop;
   end $$;
+  `,
+  // Until the first server release, steps after the first are folded into it before the release.
+  `
+  alter table setup
+    add column if not exists backup_hour smallint not null default 3 check (backup_hour between 0 and 23),
+    add column if not exists backups_kept smallint not null default 14 check (backups_kept between 1 and 365);
+  `,
+  `
+  alter table setup
+    add column if not exists backup_every text not null default 'day' check (backup_every in ('day', 'week', 'off')),
+    add column if not exists backup_weekday smallint not null default 0 check (backup_weekday between 0 and 6);
   `
 ]

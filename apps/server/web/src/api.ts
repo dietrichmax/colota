@@ -233,6 +233,71 @@ export async function readStorage(): Promise<Storage> {
   return bodyOf<Storage>(request, res, (body) => typeof body === "object" && body !== null)
 }
 
+/** A backup's kind (`scheduled`, `by-hand`, `before-restore` or one of a later version) and, when only the version that made it restores it, that version; or why the server can't read it. */
+export type BackupFile = { name: string; bytes: number; createdAt: string } & (
+  { kind: string; restoreWith?: string } | { problem: string }
+)
+
+/** Every day or every week on `weekday` (0 is Sunday) at `hour` in the server's time zone, or never. */
+export type BackupSchedule = { every: "day" | "week" | "off"; weekday: number; hour: number; kept: number }
+
+export type RestoreState = { name: string; startedAt: string } & (
+  | { state: "running" }
+  | { state: "done"; server: string; createdAt: string; saved?: string }
+  | { state: "failed"; message: string }
+)
+
+/** A backup by hand while it runs or after it failed. */
+export type BackupState = { startedAt: string } & ({ state: "running" } | { state: "failed"; message: string })
+
+/** Admins only: the backup folder, the schedule, the last backup by hand and restore and the server's own numbers. */
+export type Backups = BackupSchedule & {
+  dir: string
+  timeZone: string
+  files: BackupFile[]
+  /** Why the folder can't be read, such as a missing mount. */
+  problem: string | null
+  lastFailure: { at: string; message: string } | null
+  backup: BackupState | null
+  restore: RestoreState | null
+  server: { startedAt: string; memory: number; database: number; users: number }
+}
+
+export async function readBackups(): Promise<Backups> {
+  const request = "GET /api/backups"
+  const res = await get(request, "/api/backups")
+  if (res.status === 401) throw new SignedOut()
+  if (!res.ok) throw await refusal(request, res)
+  return bodyOf<Backups>(request, res, (body) => typeof body === "object" && body !== null && Array.isArray(body.files))
+}
+
+/** Starts a backup by hand; true when one runs now, this one or one started before. */
+export async function startBackup(): Promise<boolean> {
+  const res = await sendJson("/api/backups", {})
+  return res?.status === 202 || res?.status === 409
+}
+
+/** Sets when the scheduled backup runs and how many scheduled backups stay; takes the login key. */
+export async function saveSchedule(
+  schedule: BackupSchedule,
+  loginKey: string
+): Promise<{ kind: "ok" } | PasswordRefusal> {
+  const res = await sendJson("/api/backups/schedule", { ...schedule, password: loginKey }, "PUT")
+  return res?.ok ? { kind: "ok" } : refusalOf(res)
+}
+
+/** Starts restoring a backup from the folder; takes the login key. */
+export async function startRestore(
+  name: string,
+  loginKey: string
+): Promise<{ kind: "ok" } | { kind: "gone" } | { kind: "running" } | PasswordRefusal> {
+  const res = await sendJson("/api/backups/restore", { name, password: loginKey })
+  if (res?.status === 202) return { kind: "ok" }
+  if (res?.status === 404) return { kind: "gone" }
+  if (res?.status === 409) return { kind: "running" }
+  return refusalOf(res)
+}
+
 /** Keeps the sealed recovery key with this session, so the browser opens the history without the password. */
 export async function storeKeptKey(keptKey: string): Promise<boolean> {
   const res = await sendJson("/api/session/kept-key", { keptKey }, "PUT")
@@ -305,6 +370,7 @@ export type ServerChecks = {
   database: string
   /** The server's and the database's clock. */
   times: number[]
+  backups: { dir: string; writable: boolean }
 }
 
 /** The server's side of the setup check, with when it was asked and answered, to compare the clocks. */
