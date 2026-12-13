@@ -7,7 +7,7 @@ import { createHash } from "node:crypto"
 import { isIP } from "node:net"
 import ipaddr from "ipaddr.js"
 import type { Pool } from "pg"
-import { failure } from "./errors.ts"
+import { failure } from "../errors.ts"
 
 const PER_NETWORK = 30
 const PER_ACCOUNT_AND_NETWORK = 10

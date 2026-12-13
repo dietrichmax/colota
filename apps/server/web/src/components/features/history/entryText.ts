@@ -6,7 +6,7 @@
 import { zoneOf } from "../../../history/points.ts"
 import type { Entry } from "../../../history/timeline.ts"
 
-export const clock = (at: number, zone: string) =>
+const clock = (at: number, zone: string) =>
   new Date(at * 1000).toLocaleTimeString(undefined, { timeStyle: "short", timeZone: zone })
 
 export function duration(seconds: number): string {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { browserLabel } from "../src/browserLabel.ts"
+import { browserLabel } from "../src/accounts/browserLabel.ts"
 
 test("a browser is named by its family and system, so its owner recognises it without the version", () => {
   const cases: [string, string][] = [

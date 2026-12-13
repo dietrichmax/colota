@@ -4,9 +4,9 @@
  */
 
 import type { Pool, PoolClient } from "pg"
-import { inHousehold, inHouseholdSnapshot } from "./db/database.ts"
-import type { Device } from "./devices.ts"
-import { failure } from "./errors.ts"
+import { inHousehold, inHouseholdSnapshot } from "../db/database.ts"
+import type { Device } from "../devices/devices.ts"
+import { failure } from "../errors.ts"
 
 // About 15 to 30 ordinary days with their blocks; a bigger day still goes alone.
 const PAGE_BYTES = 2 * 1024 * 1024
@@ -80,7 +80,7 @@ type Day = { day: number; inventory: Stored[] }
  * or, for a year, each phone's summaries of a day where it sealed one, since a summary sums up only its own phone's
  * points, and its other blocks where it didn't.
  */
-export type Pick = "all" | "points" | "summaries"
+type Pick = "all" | "points" | "summaries"
 const PICKS: Record<Pick, string> = {
   all: "true",
   points: "not b.summary",

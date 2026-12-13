@@ -11,7 +11,7 @@ import java.util.Base64
 
 /**
  * `POST /v1/account`, which takes any registration, and `POST /v1/batches` with the rules of `storeBlock` in
- * `apps/server/src/blocks.ts` that a phone can break by itself, copied by hand. It opens every block with the
+ * `apps/server/src/history/blocks.ts` that a phone can break by itself, copied by hand. It opens every block with the
  * account's block key, so it notices a replace that would drop a point the server held. For the trash it also reads
  * back (`GET /v1/account`, one page of `GET /v1/days`), deletes days as `deleteDays` does and keeps [trash].
  */

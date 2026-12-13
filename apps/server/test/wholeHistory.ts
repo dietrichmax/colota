@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { randomBytes } from "node:crypto"
 import type { TestContext } from "node:test"
-import { mailSilentPhones } from "../src/silentPhones.ts"
+import { mailSilentPhones } from "../src/devices/silentPhones.ts"
 import { loginKey } from "./loginKey.ts"
 import { anna, makeBlock, makeLiveBlock, nextPhone, start, TODAY } from "./phone.ts"
 

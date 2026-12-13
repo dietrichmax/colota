@@ -4,13 +4,11 @@
  */
 
 import type { Pool, PoolClient } from "pg"
-import { lockRecording } from "./blocks.ts"
-import { inHousehold } from "./db/database.ts"
-import type { Device } from "./devices.ts"
-import { failure } from "./errors.ts"
-import type { Browser } from "./history.ts"
-
-type Owner = { householdId: string; userId: string }
+import { lockRecording, type Owner } from "../history/blocks.ts"
+import { inHousehold } from "../db/database.ts"
+import type { Device } from "../devices/devices.ts"
+import { failure } from "../errors.ts"
+import type { Browser } from "../history/history.ts"
 
 async function needKeys(client: PoolClient, owner: Owner) {
   const { rowCount } = await client.query("select 1 from account_keys where user_id = $1", [owner.userId])

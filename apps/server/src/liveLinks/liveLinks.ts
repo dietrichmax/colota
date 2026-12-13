@@ -5,12 +5,12 @@
 
 import { createHash, randomBytes } from "node:crypto"
 import type { Pool, PoolClient } from "pg"
-import type { User } from "./accounts.ts"
-import { MAX_BLOCK_BYTES, today } from "./blocks.ts"
-import { inHousehold, inScope } from "./db/database.ts"
-import type { Device } from "./devices.ts"
-import { failure } from "./errors.ts"
-import { readExact, unframe } from "./keys.ts"
+import type { User } from "../accounts/accounts.ts"
+import { MAX_BLOCK_BYTES, today } from "../history/blocks.ts"
+import { inHousehold, inScope } from "../db/database.ts"
+import type { Device } from "../devices/devices.ts"
+import { failure } from "../errors.ts"
+import { readExact, unframe } from "../history/bytes.ts"
 
 export const LIVE_HOURS = [1, 8, 24]
 const MAX_RUNNING = 3
@@ -19,12 +19,12 @@ const MAX_LINK_BYTES = 8 * 1024 * 1024
 // What a viewer gets at once; it asks again for the rest.
 const PAGE_BYTES = 2 * 1024 * 1024
 
-export type LiveResult = "stored" | "already_stored" | "invalid" | "too_big" | "out_of_range" | "over_quota"
+type LiveResult = "stored" | "already_stored" | "invalid" | "too_big" | "out_of_range" | "over_quota"
 
 type LiveHeader = { v: 1; link: string; day: number; sealed: number }
 const LIVE_ORDER = ["v", "link", "day", "sealed"] as const
 
-export type LiveLink = { id: string; createdAt: Date; endsAt: Date }
+type LiveLink = { id: string; createdAt: Date; endsAt: Date }
 
 const linkId = (id: Buffer) => id.toString("base64url")
 
@@ -149,7 +149,7 @@ export function storeLiveBlocks(
   })
 }
 
-export type LiveView = { endsAt: Date; blocks: { number: number; block: string }[]; more: boolean }
+type LiveView = { endsAt: Date; blocks: { number: number; block: string }[]; more: boolean }
 
 /** The blocks after `after`, up to a page; undefined once the link ended, also before the cleanup deletes it. */
 export function readLive(pool: Pool, id: Buffer, after: number): Promise<LiveView | undefined> {

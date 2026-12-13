@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { countImportUpload } from "../src/limits.ts"
+import { countImportUpload } from "../src/http/limits.ts"
 import { loginKey } from "./loginKey.ts"
 import { anna, makeBlock, type Phone, start } from "./phone.ts"
 

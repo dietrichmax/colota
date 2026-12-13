@@ -6,7 +6,7 @@
 import Fastify from "fastify"
 import type { Pool } from "pg"
 import { checkRequests } from "./http/requestChecks.ts"
-import type { Mailer } from "./mail.ts"
+import type { Mailer } from "./mail/mail.ts"
 import { accountRoutes } from "./routes/accounts.ts"
 import { checkRoutes } from "./routes/checks.ts"
 import { deviceRoutes } from "./routes/devices.ts"

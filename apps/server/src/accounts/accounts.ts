@@ -5,10 +5,10 @@
 
 import { createHash, randomBytes, randomUUIDv7 } from "node:crypto"
 import type { Pool, PoolClient } from "pg"
-import { inHousehold, inScope, setScope } from "./db/database.ts"
-import { failure } from "./errors.ts"
+import { inHousehold, inScope, setScope } from "../db/database.ts"
+import { failure } from "../errors.ts"
 import { hashPassword, verifyPassword } from "./passwords.ts"
-import { VERSION } from "./version.ts"
+import { VERSION } from "../version.ts"
 
 export const SESSION_DAYS = 30
 export const BROWSER_DAYS = 180

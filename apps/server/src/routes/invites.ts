@@ -5,12 +5,12 @@
 
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
-import { requireAdmin } from "../accounts.ts"
-import { browserLabel } from "../browserLabel.ts"
+import { requireAdmin } from "../accounts/accounts.ts"
+import { browserLabel } from "../accounts/browserLabel.ts"
 import { setLoginCookies } from "../http/cookies.ts"
 import { failure } from "../errors.ts"
-import { acceptInvite, cancelInvite, createInvite, isOpenInvite, listInvites } from "../invites.ts"
-import { countNetworkAttempt, giveBackNetworkAttempt } from "../limits.ts"
+import { acceptInvite, cancelInvite, createInvite, isOpenInvite, listInvites } from "../accounts/invites.ts"
+import { countNetworkAttempt, giveBackNetworkAttempt } from "../http/limits.ts"
 import { inPasswordQueue } from "../http/loginLimits.ts"
 import { email, idParams, loginKey, name } from "../http/schemas.ts"
 

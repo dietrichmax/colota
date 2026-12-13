@@ -5,16 +5,16 @@
 
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
-import { deleteDays, storeBatch } from "../blocks.ts"
-import { removeDevice, storeStatus } from "../devices.ts"
+import { deleteDays, storeBatch } from "../history/blocks.ts"
+import { removeDevice, storeStatus } from "../devices/devices.ts"
 import { failure } from "../errors.ts"
-import { ownerOf, readAccount, readDays } from "../history.ts"
-import { type Registration, registerAccount } from "../keys.ts"
+import { ownerOf, readAccount, readDays } from "../history/history.ts"
+import { type Registration, registerAccount } from "../accounts/keys.ts"
 import { withLoginLimits } from "../http/loginLimits.ts"
 import { base64, bytes, dayNumber, dayRange, loginKey } from "../http/schemas.ts"
-import { verifyPassword } from "../passwords.ts"
-import { switchPhone } from "../switch.ts"
-import { loginOf, readWrappedKey, storeWrappedKey } from "../wrappedKey.ts"
+import { verifyPassword } from "../accounts/passwords.ts"
+import { switchPhone } from "../devices/switch.ts"
+import { loginOf, readWrappedKey, storeWrappedKey } from "../accounts/wrappedKey.ts"
 
 /** The largest body a phone sends: an upload. */
 export const PHONE_BODY_BYTES = 4 * 1024 * 1024

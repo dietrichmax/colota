@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { randomBytes } from "node:crypto"
 import { test } from "node:test"
 import type { PoolClient } from "pg"
-import { countRead, countSessionRead, countUpload } from "../src/limits.ts"
+import { countRead, countSessionRead, countUpload } from "../src/http/limits.ts"
 import { hashOf, makeBlock, newPhone, SERIES, start, TODAY } from "./phone.ts"
 import { loginKey } from "./loginKey.ts"
 

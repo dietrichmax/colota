@@ -6,7 +6,7 @@
 import { formatDate } from "../history/range.ts"
 import type { Tally } from "./run.ts"
 
-export type MonthCheck = "same" | "importing" | "waiting" | "differs"
+type MonthCheck = "same" | "importing" | "waiting" | "differs"
 
 export type MonthRow = { month: string; inFile: number; onServer: number; check: MonthCheck }
 

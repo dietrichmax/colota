@@ -5,10 +5,10 @@
 
 import { createHash } from "node:crypto"
 import type { Pool, PoolClient } from "pg"
-import { inHousehold } from "./db/database.ts"
-import type { Device } from "./devices.ts"
-import { failure } from "./errors.ts"
-import { isKey, readExact, unframe } from "./keys.ts"
+import { inHousehold } from "../db/database.ts"
+import type { Device } from "../devices/devices.ts"
+import { failure } from "../errors.ts"
+import { readExact, unframe } from "./bytes.ts"
 
 export const MAX_BLOCK_BYTES = 2 * 1024 * 1024
 // A day of one point a second packs to about 0.5 MiB.
@@ -16,7 +16,7 @@ const MAX_DAY_BYTES = 8 * 1024 * 1024
 const MAX_UPLOAD_NUMBER = 2 ** 31 - 1
 const FIRST_DAY = Date.UTC(2000, 0, 1) / 86_400_000
 
-export type Result =
+type Result =
   "stored" | "already_stored" | "deleted" | "overlap" | "too_big" | "out_of_range" | "over_quota" | "invalid"
 
 type BlockHeader = {
@@ -34,7 +34,7 @@ type BlockHeader = {
 const BLOCK_ORDER = ["v", "account", "device", "series", "day", "first", "last", "kind", "replaces", "sealed"] as const
 
 /** Who writes blocks: the account and the ID its blocks carry as `device`, the recording phone's or an import's. */
-export type Uploader = { accountId: Buffer; identity: Buffer }
+type Uploader = { accountId: Buffer; identity: Buffer }
 
 /** Whose blocks they are. */
 export type Owner = Pick<Device, "userId" | "householdId">
@@ -58,6 +58,11 @@ export async function lockRecording(client: PoolClient, device: Device): Promise
 export const today = () => Math.floor(Date.now() / 86_400_000)
 // UTC days since 1970, from 2000-01-01 to tomorrow for a phone clock slightly ahead.
 const isDay = (day: unknown) => Number.isInteger(day) && (day as number) >= FIRST_DAY && (day as number) <= today() + 1
+
+const isKey = (value: unknown, length: number) =>
+  typeof value === "string" &&
+  Buffer.from(value, "base64").length === length &&
+  Buffer.from(value, "base64").toString("base64") === value
 
 type Block = { bytes: Buffer; hash: Buffer; header: BlockHeader }
 

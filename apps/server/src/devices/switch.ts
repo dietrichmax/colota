@@ -4,10 +4,10 @@
  */
 
 import type { Pool } from "pg"
-import { holdPassword } from "./accounts.ts"
-import { inHousehold } from "./db/database.ts"
+import { holdPassword } from "../accounts/accounts.ts"
+import { inHousehold } from "../db/database.ts"
 import type { Device } from "./devices.ts"
-import { failure } from "./errors.ts"
+import { failure } from "../errors.ts"
 
 /**
  * A newly paired phone takes over recording under a new phone ID, while the password the route checked against

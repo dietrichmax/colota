@@ -7,8 +7,8 @@ import type { FastifyInstance, FastifyRequest } from "fastify"
 import type { Pool } from "pg"
 import { failure } from "../errors.ts"
 import { readCookie, SESSION_COOKIE } from "../http/cookies.ts"
-import { forgetKeptKey, readKeptKey, storeKeptKey } from "../keptKey.ts"
-import { countSessionRead } from "../limits.ts"
+import { forgetKeptKey, readKeptKey, storeKeptKey } from "../accounts/keptKey.ts"
+import { countSessionRead } from "../http/limits.ts"
 
 const sessionOf = (request: FastifyRequest) => readCookie(request, SESSION_COOKIE)!
 

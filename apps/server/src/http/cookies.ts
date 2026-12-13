@@ -5,7 +5,7 @@
 
 import type { FastifyReply, FastifyRequest } from "fastify"
 import { createHash } from "node:crypto"
-import { BROWSER_DAYS, type Login, SESSION_DAYS } from "../accounts.ts"
+import { BROWSER_DAYS, type Login, SESSION_DAYS } from "../accounts/accounts.ts"
 
 export const SESSION_COOKIE = "__Host-session"
 

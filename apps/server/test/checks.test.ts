@@ -4,9 +4,9 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test, type TestContext } from "node:test"
 import { PHONE_BODY_BYTES } from "../src/routes/phone.ts"
-import { countSessionRead } from "../src/limits.ts"
+import { countSessionRead } from "../src/http/limits.ts"
 import { loginKey } from "./loginKey.ts"
-import type { Mailer } from "../src/mail.ts"
+import type { Mailer } from "../src/mail/mail.ts"
 import { start } from "./phone.ts"
 
 async function checking(t: TestContext, settings?: Parameters<typeof start>[1], mailer?: Mailer) {

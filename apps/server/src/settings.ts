@@ -4,7 +4,7 @@
  */
 
 import { isIP } from "node:net"
-import { readMailSettings, type SmtpVariables } from "./mailSettings.ts"
+import { readMailSettings, type SmtpVariables } from "./mail/mailSettings.ts"
 
 export const SETUP_TOKEN_MAX = 256
 

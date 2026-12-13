@@ -5,12 +5,12 @@
 
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
-import { checkPassword, listUsers, requireAdmin } from "../accounts.ts"
+import { checkPassword, listUsers, requireAdmin } from "../accounts/accounts.ts"
 import { failure } from "../errors.ts"
 import { withLoginLimits } from "../http/loginLimits.ts"
 import { idParams, loginKey } from "../http/schemas.ts"
-import { countSessionRead } from "../limits.ts"
-import { createReset } from "../passwordResets.ts"
+import { countSessionRead } from "../http/limits.ts"
+import { createReset } from "../accounts/passwordResets.ts"
 
 export function userRoutes(app: FastifyInstance, pool: Pool) {
   app.get("/api/users", async ({ user }) => {

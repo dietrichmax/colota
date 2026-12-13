@@ -5,10 +5,10 @@
 
 import { randomBytes } from "node:crypto"
 import type { Pool } from "pg"
-import { createToken, hashToken, type User } from "./accounts.ts"
+import { createToken, hashToken, type User } from "../accounts/accounts.ts"
 import { storeBlocks } from "./blocks.ts"
-import { inHousehold } from "./db/database.ts"
-import { failure } from "./errors.ts"
+import { inHousehold } from "../db/database.ts"
+import { failure } from "../errors.ts"
 
 /**
  * A new import for the session, whose blocks carry the returned ID as their device. Its token stays in the page's memory,

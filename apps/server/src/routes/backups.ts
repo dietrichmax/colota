@@ -5,7 +5,7 @@
 
 import type { FastifyInstance, FastifyRequest } from "fastify"
 import type { Pool } from "pg"
-import { checkPassword, requireAdmin } from "../accounts.ts"
+import { checkPassword, requireAdmin } from "../accounts/accounts.ts"
 import type { BackupJobs } from "../backups/backupJobs.ts"
 import { listBackups } from "../backups/backupList.ts"
 import { BACKUP_EVERY, type BackupSchedule, readSchedule, storeSchedule } from "../backups/backupSchedule.ts"
@@ -14,7 +14,7 @@ import { inHousehold } from "../db/database.ts"
 import { failure } from "../errors.ts"
 import { withLoginLimits } from "../http/loginLimits.ts"
 import { loginKey } from "../http/schemas.ts"
-import { countSessionRead } from "../limits.ts"
+import { countSessionRead } from "../http/limits.ts"
 
 const startedAt = new Date().toISOString()
 

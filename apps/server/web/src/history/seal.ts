@@ -6,7 +6,7 @@
 import { type Bytes, concat, frame, text } from "./bytes.ts"
 import { BLOCK_LABEL, COLUMNS, type Decoded, type EncodedEdit, SUMMARY_COLUMNS } from "./points.ts"
 
-export type BlockHeader = {
+type BlockHeader = {
   account: string
   device: string
   series: string

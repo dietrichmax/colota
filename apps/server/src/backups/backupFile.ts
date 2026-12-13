@@ -13,7 +13,7 @@ export const FORMAT = 1
 /** Both a backup and a restore hold it, so neither runs while the other does. */
 export const BACKUP_LOCK = "hashtext('colota backups')"
 
-export type BackupTable = { name: string; columns: string[] }
+type BackupTable = { name: string; columns: string[] }
 
 /** Why this version makes a backup, which decides whether the scheduled ones' turnover deletes it. */
 export type BackupKind = "scheduled" | "by-hand" | "before-restore" | "before-update"

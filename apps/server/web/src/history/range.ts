@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-export type Preset = "today" | "last7" | "thisWeek" | "lastWeek" | "thisMonth" | "lastMonth"
+type Preset = "today" | "last7" | "thisWeek" | "lastWeek" | "thisMonth" | "lastMonth"
 
 /** Local dates as YYYY-MM-DD, both ends included; one day when they are equal. `preset` is the one it was picked as. */
 export type DateRange = { from: string; to: string; preset?: Preset }

@@ -6,8 +6,8 @@
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
 import { bytes } from "../http/schemas.ts"
-import { countSessionRead } from "../limits.ts"
-import { readPlaces, storePlaces } from "../places.ts"
+import { countSessionRead } from "../http/limits.ts"
+import { readPlaces, storePlaces } from "../places/places.ts"
 
 type Body = { version: number; places: string }
 

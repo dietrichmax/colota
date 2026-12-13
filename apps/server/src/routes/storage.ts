@@ -5,8 +5,8 @@
 
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
-import { countSessionRead } from "../limits.ts"
-import { readStorage } from "../storage.ts"
+import { countSessionRead } from "../http/limits.ts"
+import { readStorage } from "../history/storage.ts"
 
 export function storageRoutes(app: FastifyInstance, pool: Pool, userLimit: number | undefined) {
   app.get("/api/storage", async ({ user }) => {

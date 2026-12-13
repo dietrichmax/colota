@@ -55,7 +55,7 @@ export async function zipEntries(file: Blob): Promise<ZipEntry[]> {
 }
 
 /** An entry's bytes, inflated as they are read. */
-export async function entryStream(file: Blob, entry: ZipEntry): Promise<ReadableStream<Uint8Array>> {
+async function entryStream(file: Blob, entry: ZipEntry): Promise<ReadableStream<Uint8Array>> {
   const local = await bytesOf(file, entry.headerOffset, entry.headerOffset + 30)
   if (local.byteLength < 30 || local.getUint32(0, true) !== LOCAL_SIGNATURE)
     throw new NotAZip("A file header is broken")

@@ -6,19 +6,19 @@
 import { randomUUIDv7 } from "node:crypto"
 import type { Pool } from "pg"
 import { lockRecording } from "./blocks.ts"
-import { inHousehold } from "./db/database.ts"
-import type { Device } from "./devices.ts"
-import { failure } from "./errors.ts"
+import { inHousehold } from "../db/database.ts"
+import type { Device } from "../devices/devices.ts"
+import { failure } from "../errors.ts"
 
 /** Days a trashed range can be restored before the recording phone removes it for good. */
-export const TRASH_DAYS = 30
+const TRASH_DAYS = 30
 const MAX_ENTRIES = 1000
 const MAX_SPAN_DAYS = 400
 const FIRST_DATE = "2000-01-01"
 
 type Owner = { householdId: string; id: string }
 
-export type TrashEntry = {
+type TrashEntry = {
   id: string
   from: string
   to: string

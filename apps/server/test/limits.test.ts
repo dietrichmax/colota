@@ -13,8 +13,8 @@ import {
   deleteEndedAttempts,
   loginSucceeded,
   networkOf
-} from "../src/limits.ts"
-import { createQueue } from "../src/queue.ts"
+} from "../src/http/limits.ts"
+import { createQueue } from "../src/http/queue.ts"
 import { createDatabase } from "./database.ts"
 import { loginKey } from "./loginKey.ts"
 

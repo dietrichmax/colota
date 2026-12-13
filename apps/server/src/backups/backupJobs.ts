@@ -11,15 +11,15 @@ import { fileError } from "./fileError.ts"
 import { restoreBackup } from "./restoreBackup.ts"
 import { writeBackup } from "./writeBackup.ts"
 
-export type BackupFailure = { at: string; message: string }
+type BackupFailure = { at: string; message: string }
 
 /** A failed scheduled backup is tried again after this long, until the next one is due. */
 const RETRY_MS = 60 * 60 * 1000
 
 /** A backup by hand while it runs or after it failed; none after it worked, since the list shows it. */
-export type BackupState = { startedAt: string } & ({ state: "running" } | { state: "failed"; message: string })
+type BackupState = { startedAt: string } & ({ state: "running" } | { state: "failed"; message: string })
 
-export type RestoreState = { name: string; startedAt: string } & (
+type RestoreState = { name: string; startedAt: string } & (
   | { state: "running" }
   | { state: "done"; server: string; createdAt: string; saved?: string }
   | { state: "failed"; message: string }

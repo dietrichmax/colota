@@ -5,9 +5,9 @@
 
 import type { Pool } from "pg"
 import { hashToken, type User } from "./accounts.ts"
-import { inHousehold } from "./db/database.ts"
+import { inHousehold } from "../db/database.ts"
 
-export const KEPT_DAYS = 7
+const KEPT_DAYS = 7
 
 /** Keeps the browser's sealed seed with its session, which logout deletes. */
 export async function storeKeptKey(pool: Pool, user: User, session: string, keptKey: Buffer): Promise<void> {

@@ -5,7 +5,7 @@
 
 const PORTS = { starttls: 587, tls: 465, off: 25 }
 
-export type Security = keyof typeof PORTS
+type Security = keyof typeof PORTS
 
 export type MailSettings = {
   host: string

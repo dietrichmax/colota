@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { failure } from "./errors.ts"
+import { failure } from "../errors.ts"
 
 /** Runs up to `parallel` tasks at once, lets `waiting` more wait and refuses the rest. */
 export function createQueue(parallel: number, waiting: number) {

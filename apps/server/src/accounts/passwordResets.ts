@@ -5,12 +5,12 @@
 
 import type { Pool, PoolClient } from "pg"
 import { createLogin, createToken, hashToken, holdPassword, type Login, type User } from "./accounts.ts"
-import { inHousehold, inScope, setScope } from "./db/database.ts"
+import { inHousehold, inScope, setScope } from "../db/database.ts"
 import { hashPassword } from "./passwords.ts"
 
 export const RESET_MINUTES = 60
 
-export type Reset = { token: string; expiresAt: Date }
+type Reset = { token: string; expiresAt: Date }
 
 /** Replaces the user's open link, so only the newest one works, also when two are created at once. */
 async function replaceReset(client: PoolClient, householdId: string, userId: string): Promise<Reset> {

@@ -5,13 +5,13 @@
 
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
-import { checkPassword } from "../accounts.ts"
+import { checkPassword } from "../accounts/accounts.ts"
 import { failure } from "../errors.ts"
 import { readCookie, SESSION_COOKIE } from "../http/cookies.ts"
 import { withLoginLimits } from "../http/loginLimits.ts"
 import { base64, loginKey } from "../http/schemas.ts"
-import { createImport, storeImportBatch } from "../imports.ts"
-import { countImportUpload } from "../limits.ts"
+import { createImport, storeImportBatch } from "../history/imports.ts"
+import { countImportUpload } from "../http/limits.ts"
 import { PHONE_BODY_BYTES } from "./phone.ts"
 
 /** A browser importing another app's export: it seals the blocks, the server stores them as a phone's. */
