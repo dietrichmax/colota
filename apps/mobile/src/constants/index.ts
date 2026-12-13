@@ -57,6 +57,7 @@ export const WORLD_MAP_ZOOM = 2
 export const MAX_MAP_ZOOM = 22
 export const GEOFENCE_ZOOM_PADDING = [80, 80, 80, 80] as const
 export const MAP_ANIMATION_DURATION_MS = 400
+export const MAP_FLY_DURATION_MS = 700
 export const LOADING_INDICATOR_DELAY_MS = 200
 
 export const PROFILE_CONDITIONS: {

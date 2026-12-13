@@ -24,7 +24,7 @@ import {
 } from "../map/mapUtils"
 import type { Stay } from "../../../utils/timeline"
 import { STAY_TOP_LAYER, StayLayers } from "./StayLayers"
-import { DEFAULT_MAP_ZOOM, MAP_ANIMATION_DURATION_MS, WORLD_MAP_ZOOM, size, space } from "../../../constants"
+import { DEFAULT_MAP_ZOOM, MAP_FLY_DURATION_MS, WORLD_MAP_ZOOM, size, space } from "../../../constants"
 import { t } from "../../../i18n/t"
 
 const FOCUSED_FILTER: ["==", ["get", "focused"], true] = ["==", ["get", "focused"], true]
@@ -130,7 +130,8 @@ export function TrackMap({
           center: bounds.sw,
           zoom: DEFAULT_MAP_ZOOM,
           padding: cameraPadding,
-          duration: MAP_ANIMATION_DURATION_MS
+          duration: MAP_FLY_DURATION_MS,
+          easing: "fly"
         })
       } else {
         let [west, east] = [bounds.sw[0], bounds.ne[0]]
@@ -138,7 +139,7 @@ export function TrackMap({
         if (widen > 0) [west, east] = [west - widen, east + widen]
         camera.fitBounds([west, bounds.sw[1], east, bounds.ne[1]], {
           padding: cameraPadding,
-          duration: MAP_ANIMATION_DURATION_MS
+          duration: MAP_FLY_DURATION_MS
         })
       }
     },
@@ -165,7 +166,7 @@ export function TrackMap({
           center: target,
           zoom: DEFAULT_MAP_ZOOM,
           padding: cameraPadding,
-          duration: MAP_ANIMATION_DURATION_MS
+          duration: MAP_FLY_DURATION_MS
         })
         return
       }

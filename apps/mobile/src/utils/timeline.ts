@@ -6,6 +6,7 @@
 import { dayEntriesOf, placeAt, placeNumbers, type NamedPlace, type StaySpan } from "@colota/shared"
 import type { LocationCoords, Trip } from "../types/global"
 import { t } from "../i18n/t"
+import { formatTime, spokenDuration } from "./geo"
 
 export type Stay = StaySpan<LocationCoords> & {
   /** The stay's first point's time, which names it across reloads of the day. */
@@ -37,3 +38,14 @@ export function timelineOf(track: LocationCoords[], trips: Trip[], places: reado
 
 /** The name a stay shows: its named place's, else its number on the day. */
 export const stayTitle = (stay: Stay) => stay.place?.name ?? t("history.place", { n: stay.number })
+
+export function stayLabel(stay: Stay): string {
+  const from = stay.from.timestamp ?? 0
+  const to = stay.to.timestamp ?? 0
+  return t("history.stay.a11y", {
+    name: stayTitle(stay),
+    start: formatTime(from),
+    end: formatTime(to),
+    duration: spokenDuration(to - from)
+  })
+}

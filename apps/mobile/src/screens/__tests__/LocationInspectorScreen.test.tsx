@@ -137,17 +137,38 @@ jest.mock("../../components", () => {
         : null,
     InspectorDock: ({ content }: any) => {
       const children = [R.createElement(Text, { key: "kind", testID: "dock-kind" }, content.kind)]
+      const stayCard = (card: any) => [
+        R.createElement(Text, { key: "sk", testID: "stay-key" }, String(card.stay.key)),
+        R.createElement(Pressable, { key: "sx", testID: "stay-close", onPress: card.onClose }),
+        card.onName && R.createElement(Pressable, { key: "sn", testID: "stay-name", onPress: card.onName }),
+        card.onRename && R.createElement(Pressable, { key: "sr", testID: "stay-rename", onPress: card.onRename }),
+        card.onNewPlace && R.createElement(Pressable, { key: "sp", testID: "stay-new-place", onPress: card.onNewPlace })
+      ]
       if (content.kind === "legend") {
         children.push(R.createElement(Text, { key: "f", testID: "dock-focused" }, String(content.focusedTripIndex)))
-        content.trips.forEach((t: any) =>
-          children.push(
-            R.createElement(Pressable, {
-              key: t.index,
-              testID: `dock-trip-${t.index}`,
-              onPress: () => content.onFocusTrip(content.focusedTripIndex === t.index ? null : t.index)
-            })
-          )
-        )
+        if (content.pickedStay) children.push(...stayCard(content.pickedStay))
+        content.entries.forEach((entry: any) => {
+          if (entry.kind === "trip") {
+            const t = entry.trip
+            children.push(
+              R.createElement(Pressable, {
+                key: `t${t.index}`,
+                testID: `dock-trip-${t.index}`,
+                onPress: () => content.onFocusTrip(content.focusedTripIndex === t.index ? null : t.index)
+              })
+            )
+          } else {
+            const stayKey = entry.stay.key
+            const picked = content.pickedStay?.stay.key === stayKey
+            children.push(
+              R.createElement(Pressable, {
+                key: `s${stayKey}`,
+                testID: `dock-stay-${stayKey}`,
+                onPress: () => content.onPickStay(picked ? null : stayKey)
+              })
+            )
+          }
+        })
       }
       if (content.kind === "points") children.push(R.createElement(Text, { key: "c" }, `${content.count} points`))
       if (content.kind === "point") {
@@ -165,17 +186,7 @@ jest.mock("../../components", () => {
           })
         )
       }
-      if (content.kind === "stay") {
-        children.push(
-          R.createElement(Text, { key: "sk", testID: "stay-key" }, String(content.stay.key)),
-          R.createElement(Pressable, { key: "sx", testID: "stay-close", onPress: content.onClose }),
-          content.onName && R.createElement(Pressable, { key: "sn", testID: "stay-name", onPress: content.onName }),
-          content.onRename &&
-            R.createElement(Pressable, { key: "sr", testID: "stay-rename", onPress: content.onRename }),
-          content.onNewPlace &&
-            R.createElement(Pressable, { key: "sp", testID: "stay-new-place", onPress: content.onNewPlace })
-        )
-      }
+      if (content.kind === "stay") children.push(...stayCard(content))
       if (content.kind === "empty") {
         children.push(
           R.createElement(Text, { key: "t" }, content.title),
@@ -201,6 +212,7 @@ jest.mock("../../components", () => {
         R.createElement(Text, { key: "s", testID: "TrackMap-selected" }, String(props.selectedPointId)),
         R.createElement(Text, { key: "f", testID: "TrackMap-focused" }, String(props.focusedTripIndex)),
         R.createElement(Text, { key: "st", testID: "TrackMap-stay" }, String(props.pickedStayKey)),
+        R.createElement(Text, { key: "fv", testID: "TrackMap-fit" }, String(props.fitVersion)),
         R.createElement(Pressable, {
           key: "ps",
           testID: "map-pick-stay",
@@ -487,6 +499,11 @@ describe("lenses", () => {
     expect(getByTestId("dock-kind").props.children).toBe("points")
     expect(getByText("5 points")).toBeTruthy()
 
+    fireEvent.press(getByTestId("map-pick-stay"))
+    expect(getByTestId("dock-kind").props.children).toBe("stay")
+    fireEvent.press(getByTestId("stay-close"))
+    expect(getByTestId("dock-kind").props.children).toBe("points")
+
     fireEvent.press(getByText("Timeline"))
     expect(getByTestId("TimelineList").props.children.map((row: any) => row.props.testID)).toEqual(["stay-row-1000"])
   })
@@ -535,9 +552,35 @@ describe("stays", () => {
     fireEvent.press(getByTestId("stay-row-1300"))
 
     expect(getByTestId("TrackMap-stay").props.children).toBe("1300")
-    expect(getByTestId("dock-kind").props.children).toBe("stay")
+    expect(getByTestId("dock-kind").props.children).toBe("legend")
+    expect(getByTestId("stay-key").props.children).toBe("1300")
     fireEvent.press(getByTestId("stay-name"))
     expect(props.navigation.navigate).toHaveBeenCalledWith("Place Editor", { latitude: 52.55, longitude: 13.405 })
+  })
+
+  it("the dock lists the stays between the trips, and a stay chip picks it and fits the map until tapped again", async () => {
+    withDay()
+    const { getByTestId, queryByTestId } = render(<LocationHistoryScreen {...createProps()} />)
+    await settled(getByTestId)
+    const fit = () => Number(getByTestId("TrackMap-fit").props.children)
+    const chips = getByTestId("InspectorDock")
+      .props.children.filter((child: any) => /^dock-(trip|stay)-/.test(child?.props?.testID ?? ""))
+      .map((child: any) => child.props.testID)
+    expect(chips).toEqual(["dock-trip-1", "dock-stay-1100", "dock-trip-2", "dock-stay-1300", "dock-trip-3"])
+
+    fireEvent.press(getByTestId("dock-trip-2"))
+    const before = fit()
+    fireEvent.press(getByTestId("dock-stay-1300"))
+    expect(getByTestId("TrackMap-stay").props.children).toBe("1300")
+    expect(getByTestId("TrackMap-focused").props.children).toBe("null")
+    expect(getByTestId("dock-kind").props.children).toBe("legend")
+    expect(getByTestId("stay-key").props.children).toBe("1300")
+    expect(fit()).toBe(before + 1)
+
+    fireEvent.press(getByTestId("dock-stay-1300"))
+    expect(getByTestId("TrackMap-stay").props.children).toBe("null")
+    expect(queryByTestId("stay-key")).toBeNull()
+    expect(fit()).toBe(before + 2)
   })
 
   it("a stay at a named place offers Rename and New place here, which sits at the stay", async () => {
@@ -578,7 +621,7 @@ describe("stays", () => {
 
     fireEvent.press(getByTestId("map-pick-stay"))
 
-    expect(getByTestId("dock-kind").props.children).toBe("stay")
+    expect(getByTestId("stay-key").props.children).toBe("1100")
     expect(queryByTestId("stay-name")).toBeNull()
     expect(queryByTestId("stay-rename")).toBeNull()
   })
@@ -611,7 +654,7 @@ describe("stays", () => {
 
   it("a point on the map or in the table, a trip, the close button or another day puts the picked stay down", async () => {
     withDay()
-    const { getByTestId, getByText } = render(<LocationHistoryScreen {...createProps()} />)
+    const { getByTestId, getByText, queryByTestId } = render(<LocationHistoryScreen {...createProps()} />)
     await settled(getByTestId)
     const stay = () => getByTestId("TrackMap-stay").props.children
 
@@ -626,9 +669,12 @@ describe("stays", () => {
     expect(stay()).toBe("null")
 
     fireEvent.press(getByTestId("map-pick-stay"))
+    const fit = Number(getByTestId("TrackMap-fit").props.children)
     fireEvent.press(getByTestId("stay-close"))
     expect(stay()).toBe("null")
     expect(getByTestId("dock-kind").props.children).toBe("legend")
+    expect(queryByTestId("stay-key")).toBeNull()
+    expect(Number(getByTestId("TrackMap-fit").props.children)).toBe(fit + 1)
 
     fireEvent.press(getByTestId("map-pick-stay"))
     fireEvent.press(getByText("Data"))

@@ -4,21 +4,28 @@
  */
 
 import React from "react"
-import { Pressable, StyleSheet, Text, View } from "react-native"
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native"
 import { radius } from "@colota/shared"
 import { useTheme } from "../../../hooks/useTheme"
 import { fontSizes, fonts } from "../../../styles/typography"
 import { size, STATE_LAYER_ALPHA } from "../../../constants"
 import { rowStyles } from "./timelineRowStyles"
-import { formatDuration, formatTime, spokenDuration } from "../../../utils/geo"
-import { stayTitle, type Stay } from "../../../utils/timeline"
+import { formatDuration, formatTime } from "../../../utils/geo"
+import { stayLabel, stayTitle, type Stay } from "../../../utils/timeline"
 import { useTranslation } from "../../../i18n/useTranslation"
 
 /** The ring a stay's place number sits in, the mark the map draws the stay with. */
 export function StayRing({ number }: { number: number }) {
   const { colors } = useTheme()
+  const { fontScale } = useWindowDimensions()
+  const diameter = Math.round(size.icon.md * Math.max(fontScale, 1))
   return (
-    <View style={[styles.ring, { borderColor: colors.primary, backgroundColor: colors.card }]}>
+    <View
+      style={[
+        styles.ring,
+        { width: diameter, height: diameter, borderColor: colors.primary, backgroundColor: colors.card }
+      ]}
+    >
       <Text style={[styles.number, { color: colors.text }]}>{number}</Text>
     </View>
   )
@@ -43,7 +50,7 @@ export function StayRow({ stay, disabled, onPress, testID }: StayRowProps) {
     <Pressable
       testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={t("history.stay.a11y", { name: title, start, end, duration: spokenDuration(length) })}
+      accessibilityLabel={stayLabel(stay)}
       accessibilityHint={t("history.stay.hint")}
       accessibilityState={{ disabled }}
       disabled={disabled}
@@ -69,8 +76,6 @@ export function StayRow({ stay, disabled, onPress, testID }: StayRowProps) {
 
 const styles = StyleSheet.create({
   ring: {
-    width: size.icon.md,
-    height: size.icon.md,
     borderRadius: radius.pill,
     borderWidth: 3,
     alignItems: "center",

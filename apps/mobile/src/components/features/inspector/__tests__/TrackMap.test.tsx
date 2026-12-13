@@ -1,7 +1,7 @@
 import React from "react"
 import { render, act, fireEvent, within } from "@testing-library/react-native"
 import { TrackMap, POINT_HITBOX } from "../TrackMap"
-import { DEFAULT_MAP_ZOOM, MAP_ANIMATION_DURATION_MS, size, space } from "../../../../constants"
+import { DEFAULT_MAP_ZOOM, MAP_FLY_DURATION_MS, size, space } from "../../../../constants"
 import type { LocationCoords, Trip } from "../../../../types/global"
 import type { Stay } from "../../../../utils/timeline"
 
@@ -558,11 +558,13 @@ describe("TrackMap stays", () => {
     expect(onPickStay).toHaveBeenCalledWith(null)
   })
 
-  it("frames the picked stay when a fit is requested, before a focused trip or the day", () => {
+  it("flies to the picked stay when a fit is requested, before a focused trip or the day, so the eye can follow", () => {
     renderMap({ ...twoTrips, stays, pickedStayKey: 1300, focusedTripIndex: 1, fitVersion: 1 })
 
     expect(mockFitBounds).not.toHaveBeenCalled()
-    expect(mockSetStop).toHaveBeenCalledWith(expect.objectContaining({ center: [13.45, 52.58] }))
+    expect(mockSetStop).toHaveBeenCalledWith(
+      expect.objectContaining({ center: [13.45, 52.58], duration: MAP_FLY_DURATION_MS, easing: "fly" })
+    )
   })
 })
 
@@ -572,7 +574,7 @@ describe("TrackMap camera", () => {
 
     expect(mockFitBounds).toHaveBeenCalledWith([13.4, 52.5, 13.5, 52.6], {
       padding: cameraPadding,
-      duration: MAP_ANIMATION_DURATION_MS
+      duration: MAP_FLY_DURATION_MS
     })
   })
 
@@ -660,7 +662,7 @@ describe("TrackMap camera", () => {
       center: [13.5, 52.6],
       zoom: DEFAULT_MAP_ZOOM,
       padding: cameraPadding,
-      duration: MAP_ANIMATION_DURATION_MS
+      duration: MAP_FLY_DURATION_MS
     })
     expect(mockFitBounds).not.toHaveBeenCalled()
   })

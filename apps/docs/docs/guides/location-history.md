@@ -24,7 +24,7 @@ Three tabs sit under the date:
 | **Timeline** | The day in order: a row per stay with its place and how long it lasted, and a row per trip with its start and end time, distance and duration |
 | **Data** | Every point as a table row: time, coordinates, accuracy, altitude, speed, bearing, battery, power, time since the previous fix, sync and note |
 
-On the map, tap a trip in the strip at the bottom to highlight it, and tap it again to show the whole day. Tap a stay's ring on the map or its row in the Timeline to show it on its own. In the Data view, tap a row's time to show that point on the map.
+On the map, the strip at the bottom lists the day's trips and stays in order. Tap one to highlight it and tap it again to show the whole day. A stay's ring on the map or its row in the Timeline highlights it too. In the Data view, tap a row's time to show that point on the map.
 
 ## Points
 
@@ -57,7 +57,7 @@ A stay is the time between two trips, plus the time before the first trip and af
 
 To name a place:
 
-1. Tap a stay on the map or in the Timeline
+1. Tap a stay on the map, in the strip under it or in the Timeline
 2. Tap **Name this place**
 3. Enter a name and pick how far from the stay still counts as this place: 25, 50, 100 or 200 m
 4. Tap **Save**
