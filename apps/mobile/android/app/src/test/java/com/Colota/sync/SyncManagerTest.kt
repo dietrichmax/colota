@@ -841,8 +841,9 @@ class SyncManagerTest {
     @Test
     fun `a live link runs every minute whatever the sync condition, says when offline mode is on and stops with tracking`() =
         scope.runTest {
+            val colota = mockk<ColotaUploads>(relaxed = true) { every { paired() } returns true }
             val live = mockk<LiveSharing>(relaxed = true)
-            val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, live = live)
+            val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota, live = live)
             // Wi-Fi only on mobile data, with an hour between syncs.
             manager.updateConfig("", 3600, 30, isOfflineMode = false, syncCondition = "wifi_any", syncSsid = "", authHeaders = emptyMap())
             every { networkMonitor.isNetworkAvailable() } returns true
@@ -862,15 +863,17 @@ class SyncManagerTest {
         }
 
     @Test
-    fun `an unpaired phone starts no Colota loop`() = scope.runTest {
+    fun `an unpaired phone starts neither the Colota nor the live loop, since both need the account`() = scope.runTest {
         val colota = mockk<ColotaUploads>(relaxed = true) { every { paired() } returns false }
-        val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
+        val live = mockk<LiveSharing>(relaxed = true)
+        val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota, live = live)
         manager.updateConfig("", 0, 30, isOfflineMode = false, syncCondition = "any", syncSsid = "", authHeaders = emptyMap())
         every { networkMonitor.isNetworkAvailable() } returns true
         manager.startPeriodicSync()
         advanceTimeBy(600_000)
         verify(exactly = 1) { colota.paired() }
         coVerify(exactly = 0) { colota.run(any()) }
+        coVerify(exactly = 0) { live.run(any(), any()) }
         manager.stopPeriodicSync()
     }
 

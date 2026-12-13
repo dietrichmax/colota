@@ -174,8 +174,9 @@ class SyncManager(
                 }
             }
         }
+        val paired = colota?.paired() == true
         // Its own loop on the same interval, so neither an endpoint backoff nor a long upload holds the other.
-        colotaJob = colota?.takeIf { it.paired() }?.let { uploads ->
+        colotaJob = colota?.takeIf { paired }?.let { uploads ->
             scope.launch {
                 if (isSyncAllowed()) uploads.started()
                 while (isActive) {
@@ -185,7 +186,7 @@ class SyncManager(
             }
         }
         // A live link sends over any connection, whatever the sync condition says.
-        liveJob = live?.let { sharing ->
+        liveJob = live?.takeIf { paired }?.let { sharing ->
             scope.launch {
                 while (isActive) {
                     delay(LIVE_INTERVAL_SECONDS * 1000L)
