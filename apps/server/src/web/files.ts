@@ -19,7 +19,7 @@ const TYPES: Record<string, { type: string; compress: boolean }> = {
   ".woff2": { type: "font/woff2", compress: false }
 }
 
-export type WebFile = { type: string; raw: Buffer; br?: Buffer; gzip?: Buffer }
+type WebFile = { type: string; raw: Buffer; br?: Buffer; gzip?: Buffer }
 export type WebFiles = Map<string, WebFile>
 
 /** The built web UI, read once at start: the server answers only for the files it found here. */

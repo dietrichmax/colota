@@ -8,7 +8,7 @@ import { gzipSync } from "node:zlib"
 import { BackupJobs } from "../src/backups/backupJobs.ts"
 import { listBackups } from "../src/backups/backupList.ts"
 import { writeBackup } from "../src/backups/writeBackup.ts"
-import { countSessionRead } from "../src/limits.ts"
+import { countSessionRead } from "../src/http/limits.ts"
 import { loginKey } from "./loginKey.ts"
 import { anna, makeBlock, start, TODAY } from "./phone.ts"
 

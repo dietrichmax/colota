@@ -8,7 +8,7 @@ import { openDays } from "./day.ts"
 import type { Point } from "./points.ts"
 import { type Trashed, withoutTrash } from "./trash.ts"
 
-export type LastPoint = { point: Point | null; unreadable: number }
+type LastPoint = { point: Point | null; unreadable: number }
 
 /**
  * The newest point outside the trash among the stored days' blocks that carry this phone ID, or null when there is

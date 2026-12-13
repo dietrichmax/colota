@@ -23,13 +23,13 @@ export const COLUMNS = [
 
 export const SUMMARY_COLUMNS = [...COLUMNS, "count", "path"] as const
 
-export type Columns = Record<(typeof COLUMNS)[number], number>
+type Columns = Record<(typeof COLUMNS)[number], number>
 export type Decoded = Columns & { count?: number; path?: number }
 /** An unknown value. */
 export const UNKNOWN = -(2 ** 31)
 
 /** A trip edit at the boundary before a point: the time of the point before it, in Unix seconds, and the action. */
-export type Edit = { before: number; action: BoundaryAction }
+type Edit = { before: number; action: BoundaryAction }
 
 /** A trip edit as a block encodes it: the index of the point after the boundary, the seconds back to the one before. */
 export type EncodedEdit = { index: number; gap: number; action: BoundaryAction }

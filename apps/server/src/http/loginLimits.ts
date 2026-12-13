@@ -5,7 +5,7 @@
 
 import type { FastifyRequest } from "fastify"
 import type { Pool } from "pg"
-import { isKnownBrowser } from "../accounts.ts"
+import { isKnownBrowser } from "../accounts/accounts.ts"
 import { browserCookie, readCookie } from "./cookies.ts"
 import {
   countAccountAttempt,
@@ -14,8 +14,8 @@ import {
   giveBackBrowserAttempt,
   giveBackNetworkAttempt,
   loginSucceeded
-} from "../limits.ts"
-import { createQueue } from "../queue.ts"
+} from "./limits.ts"
+import { createQueue } from "./queue.ts"
 
 // For everything that hashes a password. Two at once leave Node's four threads room for other work,
 // such as new database connections.

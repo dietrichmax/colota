@@ -5,9 +5,9 @@
 
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
-import { type Browser, readAccount, readDays } from "../history.ts"
+import { type Browser, readAccount, readDays } from "../history/history.ts"
 import { browserDayRange } from "../http/schemas.ts"
-import { countSessionRead } from "../limits.ts"
+import { countSessionRead } from "../http/limits.ts"
 
 const browserOf = (user: { householdId: string; id: string }): Browser => ({
   householdId: user.householdId,

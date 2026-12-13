@@ -6,7 +6,7 @@
 import { type ReactNode, useRef } from "react"
 import "./Menu.css"
 
-export type MenuItem = { label: string; icon: ReactNode; onSelect: () => void }
+type MenuItem = { label: string; icon: ReactNode; onSelect: () => void }
 
 type Props = {
   label: string

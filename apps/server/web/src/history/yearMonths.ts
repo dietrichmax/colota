@@ -7,7 +7,7 @@ import type { DateRange } from "./range.ts"
 import type { RangeDay } from "./rangeDays.ts"
 
 /** A month of a year: its first date and the totals of its days with points. */
-export type MonthRow = { month: string; distance: number; moving: number; trips: number; days: number }
+type MonthRow = { month: string; distance: number; moving: number; trips: number; days: number }
 
 /** The twelve months of a year range, each adding up its days as the range's totals do. */
 export function monthsOf(range: DateRange, days: RangeDay[]): MonthRow[] {

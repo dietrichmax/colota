@@ -75,7 +75,7 @@ export async function readMe(): Promise<Me | null> {
   return res.json()
 }
 
-export type SetupStatus = { needed: boolean; needsToken: boolean; version?: string }
+type SetupStatus = { needed: boolean; needsToken: boolean; version?: string }
 
 export type SetupResult =
   | { kind: "ok" }
@@ -134,7 +134,7 @@ export async function setUp(account: {
   return { kind: "failed" }
 }
 
-export type Invite = { id: string; expiresAt: string }
+type Invite = { id: string; expiresAt: string }
 
 export type AcceptResult =
   | { kind: "ok" }
@@ -215,10 +215,10 @@ export async function readAccount(): Promise<Account | null> {
   return bodyOf<Account>(request, res, (body) => typeof body === "object" && body !== null)
 }
 
-export type Usage = { id: string; name: string; email: string; used: number; days: number }
+type Usage = { id: string; name: string; email: string; used: number; days: number }
 
 /** Bytes as the upload limit counts them; `household` only for admins. */
-export type Storage = {
+type Storage = {
   used: number
   days: number
   limit: number | null
@@ -252,7 +252,7 @@ export type RestoreState = { name: string; startedAt: string } & (
 )
 
 /** A backup by hand while it runs or after it failed. */
-export type BackupState = { startedAt: string } & ({ state: "running" } | { state: "failed"; message: string })
+type BackupState = { startedAt: string } & ({ state: "running" } | { state: "failed"; message: string })
 
 /** Admins only: the backup folder, the schedule, the last backup by hand and restore and the server's own numbers. */
 export type Backups = BackupSchedule & {
@@ -333,7 +333,7 @@ export async function openUnlockRequest(): Promise<{ id: string }> {
 }
 
 /** The phone's sealed answer, which the server hands over once; `gone` once the code expired or another replaced it. */
-export type UnlockAnswer = { kind: "sealed"; sealed: string } | { kind: "waiting" } | { kind: "gone" }
+type UnlockAnswer = { kind: "sealed"; sealed: string } | { kind: "waiting" } | { kind: "gone" }
 
 export async function readUnlockAnswer(id: string): Promise<UnlockAnswer> {
   const request = "GET /api/unlock-request/:id"
@@ -519,7 +519,7 @@ export async function setMailWhenSilent(id: string, on: boolean): Promise<boolea
 }
 
 /** A running live link of the user's, with the name of the phone that sends its points. */
-export type LiveLinkRow = { id: string; device: string; createdAt: string; endsAt: string }
+type LiveLinkRow = { id: string; device: string; createdAt: string; endsAt: string }
 
 export async function listLiveLinks(): Promise<LiveLinkRow[]> {
   const res = await fetch("/api/live-links")
@@ -534,7 +534,7 @@ export async function endLiveLink(id: string): Promise<void> {
   if (!res.ok && res.status !== 404) throw new Error(`/api/live-links answered ${res.status}`)
 }
 
-export type LiveBlocks = { endsAt: string; blocks: { number: number; block: string }[]; more: boolean }
+type LiveBlocks = { endsAt: string; blocks: { number: number; block: string }[]; more: boolean }
 
 /** The blocks a live link holds after `after`, or null once it ended, also for a link that never existed. */
 export async function readLiveBlocks(id: string, after: number, signal?: AbortSignal): Promise<LiveBlocks | null> {

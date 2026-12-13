@@ -7,9 +7,9 @@ import { constants } from "node:fs"
 import { access } from "node:fs/promises"
 import type { FastifyInstance, FastifyRequest } from "fastify"
 import type { Pool } from "pg"
-import { requireAdmin } from "../accounts.ts"
-import { countCheckUpload, countSessionRead } from "../limits.ts"
-import { checkMail, type Mailer } from "../mail.ts"
+import { requireAdmin } from "../accounts/accounts.ts"
+import { countCheckUpload, countSessionRead } from "../http/limits.ts"
+import { checkMail, type Mailer } from "../mail/mail.ts"
 import { PHONE_BODY_BYTES } from "./phone.ts"
 
 /**

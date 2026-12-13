@@ -11,7 +11,7 @@ import { fileError } from "./backups/fileError.ts"
 import { restoreBackup } from "./backups/restoreBackup.ts"
 import { writeBackup } from "./backups/writeBackup.ts"
 import { migrate } from "./db/database.ts"
-import { createResetByEmail, RESET_MINUTES } from "./passwordResets.ts"
+import { createResetByEmail, RESET_MINUTES } from "./accounts/passwordResets.ts"
 import type { readSettings } from "./settings.ts"
 
 export const USAGE = `Usage:

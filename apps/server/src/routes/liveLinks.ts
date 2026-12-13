@@ -7,8 +7,15 @@ import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
 import { failure } from "../errors.ts"
 import { base64 } from "../http/schemas.ts"
-import { countLiveRead, countSessionRead } from "../limits.ts"
-import { createLiveLink, endLiveLink, LIVE_HOURS, readLive, storeLiveBlocks, userLiveLinks } from "../liveLinks.ts"
+import { countLiveRead, countSessionRead } from "../http/limits.ts"
+import {
+  createLiveLink,
+  endLiveLink,
+  LIVE_HOURS,
+  readLive,
+  storeLiveBlocks,
+  userLiveLinks
+} from "../liveLinks/liveLinks.ts"
 import { PHONE_BODY_BYTES } from "./phone.ts"
 
 // Canonical base64url of 16 bytes, as the link spells it, so one link has one ID.

@@ -4,13 +4,13 @@
  */
 
 import type { Pool } from "pg"
-import type { User } from "./accounts.ts"
+import type { User } from "../accounts/accounts.ts"
 import { storedBytes } from "./blocks.ts"
-import { inHouseholdSnapshot } from "./db/database.ts"
+import { inHouseholdSnapshot } from "../db/database.ts"
 
 type Usage = { id: string; name: string; email: string; used: number; days: number }
 
-export type Storage = {
+type Storage = {
   used: number
   days: number
   limit: number | null

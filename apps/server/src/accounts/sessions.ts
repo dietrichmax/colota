@@ -5,7 +5,7 @@
 
 import type { Pool } from "pg"
 import { hashToken, SESSION_DAYS, type User } from "./accounts.ts"
-import { inHousehold } from "./db/database.ts"
+import { inHousehold } from "../db/database.ts"
 
 type Session = {
   id: string

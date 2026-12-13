@@ -12,7 +12,7 @@ import { createCipheriv, createHash, hkdfSync } from "node:crypto"
 import { readFileSync, writeFileSync } from "node:fs"
 import { deflateRawSync } from "node:zlib"
 import { format, resolveConfig } from "prettier"
-import { frame } from "../src/keys.ts"
+import { frame } from "../src/history/bytes.ts"
 import { codeText } from "../web/src/history/phoneUnlock.ts"
 import { derivePasswordKeys } from "../web/src/password/derive.ts"
 

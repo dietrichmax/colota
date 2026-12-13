@@ -19,7 +19,7 @@ import {
 } from "./exportText.ts"
 
 /** Writes a file in parts, so a whole history never has to be one string: the header, rows page by page, the end. */
-export type PointWriter = { header: string; rows: (rows: ExportRow[]) => string; footer: () => string }
+type PointWriter = { header: string; rows: (rows: ExportRow[]) => string; footer: () => string }
 
 function csv(): PointWriter {
   let id = 0
@@ -178,10 +178,4 @@ export function pointWriter(format: ExportFormat, now = Date.now()): PointWriter
     case "kml":
       return kml()
   }
-}
-
-/** The points as one file, as the app's `ExportConverters.convert` writes them. */
-export function convertPoints(format: ExportFormat, rows: ExportRow[], now = Date.now()): string {
-  const writer = pointWriter(format, now)
-  return writer.header + writer.rows(rows) + writer.footer()
 }

@@ -22,10 +22,10 @@ export type Stage =
   | { kind: "paused"; problem: string | null }
   | { kind: "done" }
 
-export type Tested = { entries: ZipEntry[]; survey: Survey; now: number }
+type Tested = { entries: ZipEntry[]; survey: Survey; now: number }
 
 /** The files' tallies, and where the pace for the time left is counted from. */
-export type Progress = { tallies: Tallies; start: { at: number; done: number } }
+type Progress = { tallies: Tallies; start: { at: number; done: number } }
 
 const NO_PROGRESS: Progress = { tallies: new Map(), start: { at: 0, done: 0 } }
 

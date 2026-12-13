@@ -2,8 +2,8 @@ import assert from "node:assert/strict"
 import { createServer } from "node:net"
 import { test } from "node:test"
 import { setImmediate } from "node:timers/promises"
-import { type Mail, newPhoneMail, smtpMailer } from "../src/mail.ts"
-import { readMailSettings } from "../src/mailSettings.ts"
+import { type Mail, newPhoneMail, smtpMailer } from "../src/mail/mail.ts"
+import { readMailSettings } from "../src/mail/mailSettings.ts"
 import { anna, newPhone, start } from "./phone.ts"
 
 const collect = () => {

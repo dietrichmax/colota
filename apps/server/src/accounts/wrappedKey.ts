@@ -5,10 +5,10 @@
 
 import type { Pool } from "pg"
 import type { User } from "./accounts.ts"
-import { lockRecording } from "./blocks.ts"
-import { inHousehold } from "./db/database.ts"
-import type { Device } from "./devices.ts"
-import { failure } from "./errors.ts"
+import { lockRecording } from "../history/blocks.ts"
+import { inHousehold } from "../db/database.ts"
+import type { Device } from "../devices/devices.ts"
+import { failure } from "../errors.ts"
 
 /** The email that salts the login key, and the hash it is checked against. */
 export function loginOf(pool: Pool, device: Device): Promise<{ email: string; passwordHash: string }> {

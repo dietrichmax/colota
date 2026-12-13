@@ -9,7 +9,7 @@ import { passwordMessage } from "../utils/passwordMessage.ts"
 import { fromBase64 } from "./bytes.ts"
 import { openSeed } from "./keys.ts"
 
-export type UnlockResult =
+type UnlockResult =
   | { kind: "ok"; recoveryKey: Uint8Array; account: string }
   | Exclude<WrappedKeyResult, { kind: "ok" }>
   | { kind: "stale" }

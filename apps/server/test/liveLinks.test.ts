@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import { randomBytes } from "node:crypto"
 import { test } from "node:test"
-import { countLiveRead, countSessionRead, countUpload } from "../src/limits.ts"
-import { deleteEndedLiveLinks } from "../src/liveLinks.ts"
+import { countLiveRead, countSessionRead, countUpload } from "../src/http/limits.ts"
+import { deleteEndedLiveLinks } from "../src/liveLinks/liveLinks.ts"
 import { loginKey } from "./loginKey.ts"
 import { makeLiveBlock as liveBlock, start, TODAY } from "./phone.ts"
 

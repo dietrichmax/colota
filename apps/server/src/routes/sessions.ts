@@ -8,8 +8,8 @@ import type { Pool } from "pg"
 import { failure } from "../errors.ts"
 import { readCookie, SESSION_COOKIE } from "../http/cookies.ts"
 import { idParams } from "../http/schemas.ts"
-import { countSessionRead } from "../limits.ts"
-import { endSession, listSessions } from "../sessions.ts"
+import { countSessionRead } from "../http/limits.ts"
+import { endSession, listSessions } from "../accounts/sessions.ts"
 
 /** The browsers signed in to the user's own account, each of which can unlock the history with the password. */
 export function sessionRoutes(app: FastifyInstance, pool: Pool) {

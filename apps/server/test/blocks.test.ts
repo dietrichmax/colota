@@ -2,8 +2,8 @@ import assert from "node:assert/strict"
 import { randomBytes } from "node:crypto"
 import { test } from "node:test"
 import { buildApp } from "../src/app.ts"
-import { frame } from "../src/keys.ts"
-import { countRead, countUpload } from "../src/limits.ts"
+import { frame } from "../src/history/bytes.ts"
+import { countRead, countUpload } from "../src/http/limits.ts"
 import { anna, hashOf, makeBlock, newPhone, SERIES, start, TODAY, waitingFor } from "./phone.ts"
 
 test("a block is stored, and sending it again is safe", async (t) => {

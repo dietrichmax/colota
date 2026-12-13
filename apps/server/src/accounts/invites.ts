@@ -6,13 +6,13 @@
 import { randomUUIDv7 } from "node:crypto"
 import type { Pool } from "pg"
 import { createLogin, createToken, hashToken, type Login, type User } from "./accounts.ts"
-import { inHousehold, inScope, setScope } from "./db/database.ts"
-import { failure } from "./errors.ts"
+import { inHousehold, inScope, setScope } from "../db/database.ts"
+import { failure } from "../errors.ts"
 import { hashPassword } from "./passwords.ts"
 
 const INVITE_DAYS = 7
 
-export type Invite = { id: string; expiresAt: Date }
+type Invite = { id: string; expiresAt: Date }
 
 export function createInvite(pool: Pool, admin: User): Promise<Invite & { token: string }> {
   const token = createToken()

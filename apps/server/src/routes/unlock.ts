@@ -8,8 +8,13 @@ import type { Pool } from "pg"
 import { failure } from "../errors.ts"
 import { readCookie, SESSION_COOKIE } from "../http/cookies.ts"
 import { bytes, idParams } from "../http/schemas.ts"
-import { countSessionRead, countUnlockPoll } from "../limits.ts"
-import { answerUnlockRequest, openUnlockRequest, readUnlockRequest, unlockRequestFor } from "../unlockRequests.ts"
+import { countSessionRead, countUnlockPoll } from "../http/limits.ts"
+import {
+  answerUnlockRequest,
+  openUnlockRequest,
+  readUnlockRequest,
+  unlockRequestFor
+} from "../accounts/unlockRequests.ts"
 
 /**
  * A browser shows a QR code and waits; a phone of the same user sends it the seed sealed under the code's one-time key,

@@ -7,11 +7,11 @@ import { randomBytes } from "node:crypto"
 import { STATUS_CODES } from "node:http"
 import type { FastifyInstance, FastifyRequest } from "fastify"
 import type { Pool } from "pg"
-import { findSession, SESSION_DAYS, type User } from "../accounts.ts"
+import { findSession, SESSION_DAYS, type User } from "../accounts/accounts.ts"
 import { readCookie, SESSION_COOKIE, setCookie } from "./cookies.ts"
-import { type Device, findDevice } from "../devices.ts"
+import { type Device, findDevice } from "../devices/devices.ts"
 import { type Failure, failure } from "../errors.ts"
-import { countRead, countUpload } from "../limits.ts"
+import { countRead, countUpload } from "./limits.ts"
 
 declare module "fastify" {
   interface FastifyContextConfig {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { test } from "node:test"
-import { countUpload } from "../src/limits.ts"
+import { countUpload } from "../src/http/limits.ts"
 import { makeBlock, start, TODAY, waitingFor } from "./phone.ts"
 
 type Server = Awaited<ReturnType<typeof start>>

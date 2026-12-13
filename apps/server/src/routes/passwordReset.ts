@@ -5,13 +5,13 @@
 
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
-import { browserLabel } from "../browserLabel.ts"
+import { browserLabel } from "../accounts/browserLabel.ts"
 import { setLoginCookies } from "../http/cookies.ts"
 import { failure } from "../errors.ts"
 import { inPasswordQueue } from "../http/loginLimits.ts"
 import { loginKey } from "../http/schemas.ts"
-import { countNetworkAttempt, giveBackNetworkAttempt } from "../limits.ts"
-import { resetEmail, resetPassword } from "../passwordResets.ts"
+import { countNetworkAttempt, giveBackNetworkAttempt } from "../http/limits.ts"
+import { resetEmail, resetPassword } from "../accounts/passwordResets.ts"
 
 const token = { type: "string", maxLength: 64 }
 const gone = () => failure(404, "This reset link doesn't exist, was used or has expired")

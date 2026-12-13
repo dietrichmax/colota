@@ -5,12 +5,12 @@
 
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
-import { checkPassword } from "../accounts.ts"
+import { checkPassword } from "../accounts/accounts.ts"
 import { failure } from "../errors.ts"
 import { withLoginLimits } from "../http/loginLimits.ts"
 import { idParams, loginKey } from "../http/schemas.ts"
-import { countSessionRead } from "../limits.ts"
-import { emptyTrash, listTrash, moveToTrash, purgeTrash, restoreTrash, trashOfDevice } from "../trash.ts"
+import { countSessionRead } from "../http/limits.ts"
+import { emptyTrash, listTrash, moveToTrash, purgeTrash, restoreTrash, trashOfDevice } from "../history/trash.ts"
 
 const date = { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
 

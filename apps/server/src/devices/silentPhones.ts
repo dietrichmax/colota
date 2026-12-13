@@ -4,8 +4,8 @@
  */
 
 import type { Pool } from "pg"
-import { inScope } from "./db/database.ts"
-import { type Mailer, sendLater, silentPhoneMail } from "./mail.ts"
+import { inScope } from "../db/database.ts"
+import { type Mailer, sendLater, silentPhoneMail } from "../mail/mail.ts"
 
 /** Marks each phone before its mail goes out, so a failed mail is logged and not retried. */
 export async function mailSilentPhones(pool: Pool, mailer: Mailer, url: string | undefined): Promise<void> {

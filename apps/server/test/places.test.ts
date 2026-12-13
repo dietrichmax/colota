@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { randomBytes } from "node:crypto"
 import { test } from "node:test"
-import { countRead, countSessionRead, countUpload } from "../src/limits.ts"
+import { countRead, countSessionRead, countUpload } from "../src/http/limits.ts"
 import { loginKey } from "./loginKey.ts"
 import { newPhone, start } from "./phone.ts"
 

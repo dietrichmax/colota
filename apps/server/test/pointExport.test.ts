@@ -2,7 +2,13 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import type { ExportFormat, ExportRow } from "../web/src/history/exportText.ts"
-import { convertPoints, pointWriter } from "../web/src/history/pointExport.ts"
+import { pointWriter } from "../web/src/history/pointExport.ts"
+
+/** The points as one file, as the app's `ExportConverters.convert` writes them. */
+function convertPoints(format: ExportFormat, rows: ExportRow[], now = Date.now()): string {
+  const writer = pointWriter(format, now)
+  return writer.header + writer.rows(rows) + writer.footer()
+}
 
 const golden = (name: string) =>
   readFileSync(new URL(`../../mobile/android/app/src/test/resources/golden/export/${name}`, import.meta.url), "utf8")

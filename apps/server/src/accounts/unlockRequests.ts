@@ -6,8 +6,8 @@
 import { randomUUID } from "node:crypto"
 import type { Pool } from "pg"
 import { hashToken, type User } from "./accounts.ts"
-import { inHousehold } from "./db/database.ts"
-import type { Device } from "./devices.ts"
+import { inHousehold } from "../db/database.ts"
+import type { Device } from "../devices/devices.ts"
 
 /** How long a QR code stays good; the browser shows a new one with a new key after it. */
 const UNLOCK_SECONDS = 120
@@ -30,7 +30,7 @@ export async function openUnlockRequest(
   return rows[0]
 }
 
-export type UnlockState = { kind: "sealed"; sealed: string } | { kind: "waiting" } | { kind: "none" }
+type UnlockState = { kind: "sealed"; sealed: string } | { kind: "waiting" } | { kind: "none" }
 
 /** Hands the session's request its phone's answer once, so a later read or another tab can't take it again. */
 export function readUnlockRequest(pool: Pool, user: User, session: string, id: string): Promise<UnlockState> {

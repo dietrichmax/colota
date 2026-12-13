@@ -7,7 +7,7 @@ import { CheckIcon, WarningIcon } from "../../ui/icons.tsx"
 import { Row, Rows } from "../../ui/Rows.tsx"
 import "./CheckRows.css"
 
-export type Check = { label: string; value: string; ok?: boolean }
+type Check = { label: string; value: string; ok?: boolean }
 
 export function CheckRows({ label, checks }: { label: string; checks: Check[] }) {
   return (

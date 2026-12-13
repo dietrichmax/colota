@@ -12,15 +12,15 @@ import { DEFAULT_GAP_SECONDS, haversine } from "../../../../../packages/shared/s
  */
 
 /** How far, in meters, the kept line may leave the points it stands for. */
-export const THIN_TOLERANCE_METERS = 25
+const THIN_TOLERANCE_METERS = 25
 
-export type ThinPoint = { latitude: number; longitude: number; timestamp: number }
+type ThinPoint = { latitude: number; longitude: number; timestamp: number }
 
 /**
  * A kept point: its index, how many points it stands for (itself and the dropped ones before it) and the length in
  * centimeters of the path from the kept point before it through the dropped ones, 0 for the first.
  */
-export type Kept = { index: number; count: number; path: number }
+type Kept = { index: number; count: number; path: number }
 
 /**
  * Thins points sorted by time, which `dateOf` names the local date of. Pieces end at every gap of the trip rule, every

@@ -6,16 +6,16 @@
 import { createHash, timingSafeEqual } from "node:crypto"
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
-import { checkPassword, isSetUp, logIn, logOut, setUp } from "../accounts.ts"
-import { browserLabel } from "../browserLabel.ts"
+import { checkPassword, isSetUp, logIn, logOut, setUp } from "../accounts/accounts.ts"
+import { browserLabel } from "../accounts/browserLabel.ts"
 import { readCookie, SESSION_COOKIE, setCookie, setLoginCookies } from "../http/cookies.ts"
 import { failure } from "../errors.ts"
-import { countNetworkAttempt, giveBackNetworkAttempt } from "../limits.ts"
+import { countNetworkAttempt, giveBackNetworkAttempt } from "../http/limits.ts"
 import { inPasswordQueue, withLoginLimits } from "../http/loginLimits.ts"
 import { email, loginKey, name } from "../http/schemas.ts"
 import { SETUP_TOKEN_MAX } from "../settings.ts"
 import { VERSION } from "../version.ts"
-import { readWrappedKey } from "../wrappedKey.ts"
+import { readWrappedKey } from "../accounts/wrappedKey.ts"
 
 function sameSecret(a: string, b: string): boolean {
   const [hashA, hashB] = [a, b].map((value) => createHash("sha256").update(value).digest())
