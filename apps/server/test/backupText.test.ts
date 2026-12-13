@@ -45,7 +45,8 @@ test("the number kept says how far back it reaches, since 14 weekly backups reac
 test("a backup shows its kind, one a later version made as it is, or why the server can't read it in its place", () => {
   const file = { name: "a.backup", bytes: 1, createdAt: "2026-12-13T02:00:00.000Z" }
   assert.equal(kindText({ ...file, kind: "before-restore" }), "before a restore")
-  assert.equal(kindText({ ...file, kind: "before-update" }), "before-update")
+  assert.equal(kindText({ ...file, kind: "before-update", updateTo: "0.2.0" }), "before the update to 0.2.0")
+  assert.equal(kindText({ ...file, kind: "after-move" }), "after-move")
   assert.equal(kindText({ ...file, problem: "Can't read it" }), "Can't read it")
 })
 

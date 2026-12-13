@@ -6,12 +6,14 @@
 import { join } from "node:path"
 import { buildApp } from "./app.ts"
 import { BackupJobs } from "./backups/backupJobs.ts"
+import { backUpBeforeUpdate } from "./backups/beforeUpdate.ts"
 import { connect, migrate } from "./db/database.ts"
 import { deleteEndedAttempts } from "./limits.ts"
 import { deleteEndedLiveLinks } from "./liveLinks.ts"
 import { smtpMailer } from "./mail.ts"
 import { readSettings } from "./settings.ts"
 import { afterAWholeInterval, mailSilentPhones } from "./silentPhones.ts"
+import { VERSION } from "./version.ts"
 import { loadWeb } from "./web/files.ts"
 
 async function start() {
@@ -21,7 +23,11 @@ async function start() {
   const { url: address, mail, backupDir } = readSettings(process.env)
   const mailer = mail && smtpMailer(mail)
   const pool = connect(url)
-  await migrate(pool)
+  await migrate(pool, async () => {
+    console.log(`Backing up the database before the update to ${VERSION}`)
+    const file = await backUpBeforeUpdate(pool, backupDir)
+    if (file) console.log(`Saved ${file} before the update`)
+  })
 
   const cleanUp = () =>
     deleteEndedAttempts(pool).catch((error: Error) => console.error(`Cleanup failed: ${error.message}`))

@@ -2,7 +2,7 @@
 
 Keeps the history of the [Colota](https://colota.app) app and shows it in the browser. The phone encrypts every point before it uploads it, so the server stores only ciphertext and can't read positions.
 
-Not released yet. Until the first release the database schema changes without a migration, and an update can mean starting with an empty database. Keep the history on the phone as your main copy.
+Not released yet. Until the first release an update can still mean starting with an empty database. Keep the history on the phone as your main copy.
 
 **Reference:** [API.md](API.md) (the phone's routes) · [FORMATS.md](FORMATS.md) (signed objects and encryption)
 
@@ -150,27 +150,41 @@ The link works for one hour. Phones stay paired. The browser can only unlock the
 
 ## Updating
 
-1. Pull and check whether the schema changed:
+Note the commit you run, which is the version to go back to, then pull, build and start:
+
+```sh
+git -C ../colota rev-parse --short HEAD
+git -C ../colota pull
+docker compose up -d --build
+```
+
+When an update changes the database, the server first saves it as a backup in `backups` and changes it only then. If it can't write that backup, it changes nothing and doesn't start, and `docker compose logs colota` says why. **Settings**, **Backups and updates** then shows when the update to the running version changed the database and the backup before it.
+
+The version before doesn't start on a database the update changed. To go back to it:
+
+1. Note the backup's name: the newest file the list calls "before the update to", or the `Saved ... before the update` line in `docker compose logs colota`.
+2. Build the version before with the commit you noted:
 
    ```sh
-   git -C ../colota pull
-   git -C ../colota diff --stat ORIG_HEAD -- apps/server/src/db/migrations.ts
+   git -C ../colota checkout <commit>
+   docker compose build colota
    ```
 
-2. If the second command printed anything, the schema changed. The server doesn't notice that by itself, so empty the database first:
+3. Stop the server and empty the database:
 
    ```sh
    docker compose stop colota
    docker compose exec db psql -U postgres -c "drop database colota" -c "create database colota owner colota"
    ```
 
-3. Build and start:
+4. Restore the backup and start:
 
    ```sh
-   docker compose up -d --build
+   docker compose run --rm colota admin.cjs restore colota-2026-12-13-030000-000.backup
+   docker compose up -d
    ```
 
-After an emptied database, run the setup and pair the phone again.
+Whatever came after the update is gone then, as after any restore. To update again later, run `git -C ../colota switch main` before the pull.
 
 ## Backup
 
@@ -182,7 +196,7 @@ The server backs itself up every day at 03:00 and keeps the last 14 of these sch
 docker compose run --rm colota admin.cjs backup
 ```
 
-Backups made by hand or before a restore stay until you delete them. The server keeps running while it backs up.
+Backups made by hand, before a restore or before an update stay until you delete them. The server keeps running while it backs up.
 
 A backup on the same disk goes with it, so copy the files to another machine. Only the server's user may read them, so copy them as root and only with a tool that encrypts them, such as restic: a backup holds every account's email, the hash of its password and its recovery key wrapped with the password, so anyone who has the file can guess the passwords offline.
 
@@ -193,7 +207,7 @@ sudo chown 65532:65532 backups/colota-2026-12-13-030000-000.backup
 docker compose run --rm colota admin.cjs restore colota-2026-12-13-030000-000.backup
 ```
 
-The server then holds exactly what the backup holds, and whatever came after it is gone. Before it replaces anything, the server saves the current state as a backup of its own, and a restore that fails changes nothing else. Requests to the server can fail while the restore runs, and it needs free disk space of about three times the database's size. A server whose update changed the database can't restore a backup from before the update, and the list names the version that can.
+The server then holds exactly what the backup holds, and whatever came after it is gone. Before it replaces anything, the server saves the current state as a backup of its own, and a restore that fails changes nothing else. Requests to the server can fail while the restore runs, and it needs free disk space of about three times the database's size. A backup from an older version is brought up to date as it is restored. One from a newer version needs that version or a later one, and the list names it.
 
 Access and the backup schedule come back as they were then too: a phone or browser removed since can get in again, and a changed password is the old one again, so remove them and change it again after the restore. A phone paired since the backup has to be paired again. Points that phones sent after the backup stay on the phones, but they don't send them again yet.
 

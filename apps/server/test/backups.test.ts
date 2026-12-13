@@ -7,10 +7,11 @@ import { gunzipSync, gzipSync } from "node:zlib"
 import type { Pool } from "pg"
 import { runAdminCommand, USAGE } from "../src/adminCommand.ts"
 import { buildApp } from "../src/app.ts"
-import type { BackupHeader } from "../src/backups/backupFile.ts"
+import { type BackupHeader, readHeader } from "../src/backups/backupFile.ts"
 import { restoreBackup } from "../src/backups/restoreBackup.ts"
 import { writeBackup } from "../src/backups/writeBackup.ts"
 import { migrate, setScope } from "../src/db/database.ts"
+import { migrations } from "../src/db/migrations.ts"
 import { readSettings } from "../src/settings.ts"
 import { createDatabase } from "./database.ts"
 import { makeBlock, start, TODAY, waitingFor } from "./phone.ts"
@@ -267,20 +268,21 @@ test("a server without a setup has nothing to back up", async (t) => {
   assert.deepEqual(await readdir(dir), [])
 })
 
-test("a database another server version left behind is not backed up, since no version could restore that file", async (t) => {
+test("a database the version before left is backed up as that version's, and a later version's is refused", async (t) => {
   const server = await start(t)
   const dir = await backupDir(t)
+  await server.superuser.query("update setup set server_version = '0.0.9'")
+  await server.superuser.query("delete from migrations where id = (select max(id) from migrations)")
 
-  const older = "delete from migrations where id = (select max(id) from migrations)"
-  const newer = "insert into migrations (id) select coalesce(max(id), 0) + 2 from migrations"
-  for (const change of [older, newer]) {
-    await server.superuser.query(change)
-    await assert.rejects(
-      writeBackup(server.pool, dir, "by-hand"),
-      /The database is at version \d+, but this server is at/
-    )
-  }
-  assert.deepEqual(await readdir(dir), [])
+  const older = await readHeader(await writeBackup(server.pool, dir, "by-hand"))
+
+  assert.deepEqual([older.server, older.migrations], ["0.0.9", migrations.length - 1])
+  await server.superuser.query("insert into migrations (id) values ($1)", [migrations.length + 1])
+  await assert.rejects(
+    writeBackup(server.pool, dir, "by-hand"),
+    /The database is at version \d+, but this server only knows \d+/
+  )
+  assert.equal((await readdir(dir)).length, 1)
 })
 
 test("the container command backs up and restores, first saving the state it replaces, also into a new database", async (t) => {

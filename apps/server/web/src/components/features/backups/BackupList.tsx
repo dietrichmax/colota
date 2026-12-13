@@ -44,7 +44,9 @@ export function BackupList({ email, files, restoring, onStarted }: Props) {
         <span className={"kind" in file ? "backup-kind" : "backup-kind warning"}>
           {kindText(file)}
           {"kind" in file ? (
-            file.restoreWith && <span className="backup-note">Needs version {file.restoreWith} to restore</span>
+            file.restoreWith && (
+              <span className="backup-note">Needs version {file.restoreWith} or later to restore</span>
+            )
           ) : (
             <span className="backup-note">{file.name}</span>
           )}

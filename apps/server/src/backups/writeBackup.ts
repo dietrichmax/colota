@@ -42,10 +42,21 @@ async function sync(path: string) {
 }
 
 /**
- * Writes every row the client sees into a new file in `dir`. The caller sets the `backup` scope and keeps the rows from
- * changing meanwhile, by a snapshot or by locks.
+ * Writes every row the client sees into a new file in `dir`, under the database's version and the server that last ran
+ * on it. The caller sets the `backup` scope and keeps the rows from changing meanwhile, by a snapshot or by locks.
  */
 export async function saveRows(client: PoolClient, dir: string, kind: BackupKind): Promise<string> {
+  // A database from before `server_version` existed names no server.
+  const made = await client.query<{ steps: number; server: string | null }>(
+    `select (select coalesce(max(id), 0) from migrations)::int as steps,
+       (select to_jsonb(setup) ->> 'server_version' from setup) as server`
+  )
+  const { steps, server } = made.rows[0]
+  if (steps > migrations.length) {
+    throw new Error(
+      `The database is at version ${steps}, but this server only knows ${migrations.length}. Back up with the server that last ran on it`
+    )
+  }
   const at = new Date()
   const file = join(dir, backupName(at))
   const partial = `${file}.partial`
@@ -57,11 +68,12 @@ export async function saveRows(client: PoolClient, dir: string, kind: BackupKind
   const header: BackupHeader = {
     colota: "backup",
     format: FORMAT,
-    server: VERSION,
+    server: server ?? "unknown",
     createdAt: at.toISOString(),
     kind,
-    migrations: migrations.length,
-    schema: schemaHash(),
+    ...(kind === "before-update" && { updateTo: VERSION }),
+    migrations: steps,
+    schema: schemaHash(steps),
     tables
   }
   try {
@@ -89,13 +101,6 @@ export async function writeBackup(pool: Pool, dir: string, kind: BackupKind): Pr
     await setScope(client, "backup", "on")
     if (!(await client.query("select 1 from setup")).rowCount) {
       throw new Error("There is nothing to back up before the setup")
-    }
-    // Neither this server nor the one that last ran could restore a backup whose header and tables disagree.
-    const { rows } = await client.query<{ version: number }>("select coalesce(max(id), 0) as version from migrations")
-    if (rows[0].version !== migrations.length) {
-      throw new Error(
-        `The database is at version ${rows[0].version}, but this server is at ${migrations.length}. Back up with the server that last ran on it`
-      )
     }
     return await saveRows(client, dir, kind)
   } finally {

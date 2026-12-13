@@ -3,8 +3,8 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-// One step, changed in place, until the first server release. From then on only append: a migration's position is
-// its version.
+// Until the first server release, a change goes into a step appended after the first, and before the release every
+// step is folded into the first. From then on only append: a migration's position is its version.
 // Row-level security hides all rows here, so switch `force` off and back on to change data.
 export const migrations = [
   `
@@ -342,7 +342,6 @@ export const migrations = [
     end loop;
   end $$;
   `,
-  // Until the first server release, steps after the first are folded into it before the release.
   `
   alter table setup
     add column if not exists backup_hour smallint not null default 3 check (backup_hour between 0 and 23),
@@ -352,5 +351,8 @@ export const migrations = [
   alter table setup
     add column if not exists backup_every text not null default 'day' check (backup_every in ('day', 'week', 'off')),
     add column if not exists backup_weekday smallint not null default 0 check (backup_weekday between 0 and 6);
+  `,
+  `
+  alter table setup add column if not exists server_version text;
   `
 ]

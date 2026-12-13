@@ -122,7 +122,7 @@ export class BackupJobs {
 }
 
 /**
- * The newest scheduled backup this version restores, so one an older version made before an update doesn't stand in
+ * The newest scheduled backup this version restores, so one a later version made before going back doesn't stand in
  * for it; one dated after `now`, by a clock that was ahead, would hold off every backup until then.
  */
 function newestScheduled(files: BackupFile[], now: Date) {

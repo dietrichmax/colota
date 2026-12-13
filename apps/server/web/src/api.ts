@@ -233,9 +233,13 @@ export async function readStorage(): Promise<Storage> {
   return bodyOf<Storage>(request, res, (body) => typeof body === "object" && body !== null)
 }
 
-/** A backup's kind (`scheduled`, `by-hand`, `before-restore` or one of a later version) and, when only the version that made it restores it, that version; or why the server can't read it. */
+/**
+ * A backup's kind (`scheduled`, `by-hand`, `before-restore`, `before-update` with the version it was made for or one
+ * of a later version) and, when only the version that made it or a later one restores it, that version; or why the
+ * server can't read it.
+ */
 export type BackupFile = { name: string; bytes: number; createdAt: string } & (
-  { kind: string; restoreWith?: string } | { problem: string }
+  { kind: string; restoreWith?: string; updateTo?: string } | { problem: string }
 )
 
 /** Every day or every week on `weekday` (0 is Sunday) at `hour` in the server's time zone, or never. */
