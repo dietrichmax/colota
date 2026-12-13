@@ -5,35 +5,59 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { readAccount, readDays, readTrash, SignedOut } from "../api.ts"
-import { readHistory, type StepProgress } from "../history/readHistory.ts"
+import { countOf } from "../history/points.ts"
+import { type HistorySources, readHistory, type StepProgress } from "../history/readHistory.ts"
+import type { Trashed } from "../history/trash.ts"
 import { type HistoryStay, stayCollector } from "../places/visits.ts"
 import { wait } from "../utils/wait.ts"
 
 export type HistoryStays =
   | { kind: "idle" }
   | { kind: "reading"; progress: StepProgress | null }
-  | { kind: "read"; stays: HistoryStay[]; unreadable: number }
+  | { kind: "read"; stays: HistoryStay[]; points: number; unreadable: number }
   | { kind: "failed" }
+
+/** One read of the whole history for the stays Places counts visits in and the points Storage counts. */
+export async function readWholeHistory(
+  recoveryKey: Uint8Array,
+  range: { firstDay: number; lastDay: number; trash: Trashed[] },
+  sources: HistorySources,
+  onProgress: (progress: StepProgress) => void,
+  signal: AbortSignal
+) {
+  const collector = stayCollector()
+  let points = 0
+  const { unreadable } = await readHistory(
+    recoveryKey,
+    range,
+    sources,
+    (step) => {
+      points += countOf(step)
+      collector.add(step)
+    },
+    onProgress,
+    signal
+  )
+  return { stays: collector.done(), points, unreadable }
+}
 
 async function readStays(recoveryKey: Uint8Array, onProgress: (progress: StepProgress) => void, signal: AbortSignal) {
   const [account, trash] = await Promise.all([readAccount(), readTrash()])
-  if (account?.firstDay == null || account.lastDay == null) return { stays: [], unreadable: 0 }
-  const collector = stayCollector()
-  const { unreadable } = await readHistory(
+  if (account?.firstDay == null || account.lastDay == null) return { stays: [], points: 0, unreadable: 0 }
+  return readWholeHistory(
     recoveryKey,
     { firstDay: account.firstDay, lastDay: account.lastDay, trash },
     // A summary holds the points the trip rule needs, in a fraction of the bytes.
     { read: (from, to, signal) => readDays(from, to, signal, true), wait },
-    collector.add,
     onProgress,
     signal
   )
-  return { stays: collector.done(), unreadable }
 }
 
 /**
- * The stays of the whole history, which Places counts visits in. Read once a Places page shows (`asked`) and kept
- * while the history stays unlocked, so the list and a place's page share one read; a lock drops them.
+ * The stays of the whole history, which Places counts visits in, and its points, which Storage counts. Read once a
+ * Places page or Storage shows (`asked`) and kept while the history stays unlocked, so they share one read; a lock
+ * drops them.
  */
 export function useHistoryStays(recoveryKey: Uint8Array | null, asked: boolean, onSignedOut: () => void) {
   const [wanted, setWanted] = useState(false)

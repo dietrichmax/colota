@@ -18,6 +18,7 @@ import {
 import { PickRow } from "../components/ui/PickList.tsx"
 import { Row, Rows } from "../components/ui/Rows.tsx"
 import { routeHash, SETTINGS_TABS, type SettingsTab } from "../utils/route.ts"
+import type { HistoryStays } from "../hooks/useHistoryStays.ts"
 import { useMediaQuery } from "../hooks/useMediaQuery.ts"
 import { BackupsTab } from "./BackupsTab.tsx"
 import { DevicesTab } from "./DevicesTab.tsx"
@@ -51,6 +52,8 @@ type Props = {
   accountMenu: ReactNode
   /** Null while the history is locked. */
   recoveryKey: Uint8Array | null
+  /** The whole history's read, which Storage counts the points of. */
+  history: { stays: HistoryStays; retry: () => void }
   onTab: (tab: SettingsTab) => void
   /** Back from a section to the list, on a phone. */
   onBack: () => void
@@ -67,6 +70,7 @@ export function SettingsPage({
   tab,
   accountMenu,
   recoveryKey,
+  history,
   onTab,
   onBack,
   onAddPhone,
@@ -142,7 +146,9 @@ export function SettingsPage({
         )}
         {shown === "users" && <UsersTab email={me.email} />}
         {shown === "backups" && <BackupsTab me={me} onSignedOut={onSignedOut} />}
-        {shown === "storage" && <StorageTab />}
+        {shown === "storage" && (
+          <StorageTab locked={!recoveryKey} history={history.stays} onRetry={history.retry} onUnlock={onUnlock} />
+        )}
         {shown === "trash" && <TrashTab email={me.email} />}
         {shown === "transfer" && <TransferTab recoveryKey={recoveryKey} onUnlock={onUnlock} onImport={onImport} />}
       </div>

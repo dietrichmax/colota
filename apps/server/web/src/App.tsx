@@ -112,7 +112,11 @@ export function App() {
     setState({ kind: "signedOut" })
   }, [lock])
   useIdleLock(recoveryKey !== null && !kept, lock)
-  const historyStays = useHistoryStays(recoveryKey, route.page === "places", signedOut)
+  const historyStays = useHistoryStays(
+    recoveryKey,
+    route.page === "places" || (route.page === "settings" && route.tab === "storage"),
+    signedOut
+  )
   useSessionCheck(recoveryKey !== null, kept, lock, signedOut)
 
   const refresh = useCallback(() => {
@@ -198,6 +202,7 @@ export function App() {
                 tab={tab}
                 accountMenu={account}
                 recoveryKey={recoveryKey}
+                history={historyStays}
                 onTab={(tab) => open("settings", tab)}
                 onBack={() => back({ page: "settings", tab: null })}
                 onAddPhone={addPhone}
