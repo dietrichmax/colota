@@ -34,6 +34,8 @@ export type Settings = {
   COLOTA_USER_STORAGE_MB?: string
   /** The address the browser opens, which links the server prints start with. */
   COLOTA_URL?: string
+  /** Where backups are written and restored from. */
+  COLOTA_BACKUP_DIR?: string
 } & SmtpVariables
 
 /** What `buildApp` reads from the settings, checked so that nothing is misread. */
@@ -53,6 +55,7 @@ export function readSettings(settings: Settings) {
       "COLOTA_URL needs an https:// address without a path, such as https://colota.example.com, or http:// to this machine"
     )
   }
+  const backupDir = settings.COLOTA_BACKUP_DIR || "/backups"
   const mail = readMailSettings(settings)
-  return { trustProxy: TRUST_PROXY || false, setupToken: COLOTA_SETUP_TOKEN, userLimit, url, mail }
+  return { trustProxy: TRUST_PROXY || false, setupToken: COLOTA_SETUP_TOKEN, userLimit, url, mail, backupDir }
 }

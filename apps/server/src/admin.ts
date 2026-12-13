@@ -13,7 +13,7 @@ async function main() {
   const settings = readSettings(process.env)
   const pool = connect(url)
   try {
-    console.log(await runAdminCommand(pool, process.argv.slice(2), settings.url))
+    console.log(await runAdminCommand(pool, process.argv.slice(2), settings))
   } finally {
     await pool.end()
   }

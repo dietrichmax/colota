@@ -1,0 +1,115 @@
+/**
+ * Copyright (C) 2026 Max Dietrich
+ * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
+ */
+
+import { createHash } from "node:crypto"
+import { createReadStream } from "node:fs"
+import { createGunzip } from "node:zlib"
+import type { PoolClient } from "pg"
+import { migrations } from "../db/migrations.ts"
+
+export const FORMAT = 1
+/** Both a backup and a restore hold it, so neither runs while the other does. */
+export const BACKUP_LOCK = "hashtext('colota backups')"
+
+export type BackupTable = { name: string; columns: string[] }
+
+/** The first line of a backup: what made it and how many rows of each table follow, in that order. */
+export type BackupHeader = {
+  colota: "backup"
+  format: number
+  server: string
+  createdAt: string
+  /** How many migration steps made it, so a later server can tell which of its own steps the backup lacks. */
+  migrations: number
+  /** The hash of those steps' SQL. */
+  schema: string
+  tables: (BackupTable & { rows: number })[]
+}
+
+export const schemaHash = () => createHash("sha256").update(migrations.join("\0")).digest("hex")
+
+/**
+ * The tables a backup holds, each after the tables it references, without the login attempts, which are unlogged,
+ * and the migrations, which the header names. `forced` says whether row-level security applies to the owner.
+ */
+export async function backupTables(client: PoolClient): Promise<(BackupTable & { forced: boolean })[]> {
+  const { rows } = await client.query<BackupTable & { forced: boolean; parents: string[] }>(
+    `select c.relname as name, c.relforcerowsecurity as forced,
+       array(select attname::text from pg_attribute
+         where attrelid = c.oid and attnum > 0 and not attisdropped order by attnum) as columns,
+       array(select distinct p.relname::text from pg_constraint f join pg_class p on p.oid = f.confrelid
+         where f.conrelid = c.oid and f.contype = 'f' and f.confrelid <> c.oid) as parents
+     from pg_class c
+     where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relpersistence = 'p'
+       and c.relname <> 'migrations'
+     order by c.relname`
+  )
+  const ordered: (BackupTable & { forced: boolean })[] = []
+  const placed = new Set<string>()
+  while (ordered.length < rows.length) {
+    const ready = rows.filter((table) => !placed.has(table.name) && table.parents.every((name) => placed.has(name)))
+    if (!ready.length) throw new Error("The tables reference each other in a circle")
+    for (const { name, columns, forced } of ready) {
+      placed.add(name)
+      ordered.push({ name, columns, forced })
+    }
+  }
+  return ordered
+}
+
+export const cutOff = () => new Error("The backup is cut off or damaged")
+
+/** The lines of a gzipped file without their ends. A cut or damaged file throws, also after the lines it read. */
+export async function* gzipLines(file: string): AsyncGenerator<string> {
+  const input = createReadStream(file)
+  const text = createGunzip()
+  input.on("error", (error) => text.destroy(error))
+  input.pipe(text).setEncoding("utf8")
+  // A row can be megabytes long, so its pieces are joined once instead of at every chunk.
+  let pieces: string[] = []
+  try {
+    for await (const chunk of text as AsyncIterable<string>) {
+      let start = 0
+      for (let end = chunk.indexOf("\n"); end !== -1; end = chunk.indexOf("\n", start)) {
+        pieces.push(chunk.slice(start, end))
+        yield pieces.join("")
+        pieces = []
+        start = end + 1
+      }
+      if (start < chunk.length) pieces.push(chunk.slice(start))
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code?.startsWith("Z_")) throw cutOff()
+    throw error
+  } finally {
+    input.destroy()
+    text.destroy()
+  }
+  if (pieces.length) yield pieces.join("")
+}
+
+/** The header of the first line, or throws when the file is no backup. */
+export function parseHeader(line: string | undefined): BackupHeader {
+  let header: Partial<BackupHeader> | undefined
+  try {
+    header = line ? JSON.parse(line) : undefined
+  } catch {}
+  const counted = (table: { rows?: unknown }) => Number.isSafeInteger(table?.rows) && (table.rows as number) >= 0
+  if (header?.colota !== "backup" || !Array.isArray(header.tables) || !header.tables.every(counted)) {
+    throw new Error("This file is not a Colota Server backup")
+  }
+  if (header.format !== FORMAT) throw new Error(`This backup has format ${header.format}, this server reads ${FORMAT}`)
+  return header as BackupHeader
+}
+
+/** Throws unless the backup has this server's tables and columns, made by the same migrations. */
+export function checkHeader(header: BackupHeader, tables: BackupTable[]) {
+  const layout = (list: BackupTable[]) => JSON.stringify(list.map(({ name, columns }) => ({ name, columns })))
+  if (header.schema !== schemaHash() || layout(header.tables) !== layout(tables)) {
+    throw new Error(
+      `This backup was made by Colota Server ${header.server} with another database layout, so only that version can restore it`
+    )
+  }
+}
