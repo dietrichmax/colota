@@ -77,3 +77,7 @@ export function restoreText(restore: RestoreState): string {
       return `Restoring ${restore.name} didn't work, so nothing changed: ${restore.message}`
   }
 }
+
+/** After a restore from the setup, with the backup's date when this page started it. */
+export const restoredText = (createdAt?: string) =>
+  `This server now holds the backup${createdAt ? ` from ${whenText(createdAt)}` : ""}. Sign in with your account from the old server.`

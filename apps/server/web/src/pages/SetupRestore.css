@@ -1,0 +1,9 @@
+/* `BackupList.css` puts the kind under the date on a narrow card, by this width. */
+.setup-restore {
+  container-type: inline-size;
+}
+
+/* `COLOTA_BACKUP_DIR` can be a long path without spaces. */
+.setup-restore .rows-head h2 {
+  overflow-wrap: anywhere;
+}

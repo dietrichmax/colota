@@ -155,7 +155,7 @@ test("the updated server restores a backup of the version before into that versi
   t.after(fresh.drop)
   await migrate(fresh.pool)
 
-  const { saved } = await restoreBackup(server.pool, file, dir)
+  const { saved } = await restoreBackup(server.pool, file, { saveIn: dir })
 
   assert.deepEqual(await stateOf(server.superuser), { version: migrations.length, blocks: 1, server: VERSION })
   assert.equal((await server.superuser.query("select test_step from setup")).rows[0].test_step, 7)

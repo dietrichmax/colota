@@ -26,6 +26,7 @@ import { userRoutes } from "./routes/users.ts"
 import { webRoutes } from "./routes/web.ts"
 import { BackupJobs } from "./backups/backupJobs.ts"
 import { backupRoutes } from "./routes/backups.ts"
+import { setupRoutes } from "./routes/setup.ts"
 import { readSettings, type Settings } from "./settings.ts"
 import type { WebFiles } from "./web/files.ts"
 
@@ -41,7 +42,9 @@ export function buildApp(pool: Pool, settings: Settings = {}, web?: WebFiles, ma
   checkRequests(app, pool)
 
   app.get("/health", { config: { public: true } }, async () => ({ status: "ok" }))
-  accountRoutes(app, pool, setupToken, mailer !== undefined)
+  const jobs = backups ?? new BackupJobs(pool, backupDir)
+  setupRoutes(app, pool, setupToken, jobs)
+  accountRoutes(app, pool, mailer !== undefined)
   inviteRoutes(app, pool)
   userRoutes(app, pool)
   passwordResetRoutes(app, pool)
@@ -57,7 +60,7 @@ export function buildApp(pool: Pool, settings: Settings = {}, web?: WebFiles, ma
   liveLinkRoutes(app, pool)
   sessionRoutes(app, pool)
   checkRoutes(app, pool, mailer, backupDir)
-  backupRoutes(app, pool, backups ?? new BackupJobs(pool, backupDir))
+  backupRoutes(app, pool, jobs)
   if (web) webRoutes(app, web)
 
   return app

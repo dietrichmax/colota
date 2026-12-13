@@ -7,9 +7,8 @@ import type { FastifyInstance, FastifyRequest } from "fastify"
 import type { Pool } from "pg"
 import { checkPassword, requireAdmin } from "../accounts/accounts.ts"
 import type { BackupJobs } from "../backups/backupJobs.ts"
-import { listBackups } from "../backups/backupList.ts"
+import { readFolder, restorableName } from "../backups/backupList.ts"
 import { BACKUP_EVERY, type BackupSchedule, readSchedule, storeSchedule } from "../backups/backupSchedule.ts"
-import { fileError } from "../backups/fileError.ts"
 import { inHousehold } from "../db/database.ts"
 import { failure } from "../errors.ts"
 import { withLoginLimits } from "../http/loginLimits.ts"
@@ -33,10 +32,7 @@ export function backupRoutes(app: FastifyInstance, pool: Pool, jobs: BackupJobs)
     // Before the list, so a backup or restore that has ended lists the file it saved.
     const { dir, backup = null, restore = null, lastFailure = null } = jobs
     const [listed, server] = await Promise.all([
-      listBackups(dir).then(
-        (files) => ({ files, problem: null }),
-        (error) => ({ files: [], problem: fileError(error, undefined, dir).message })
-      ),
+      readFolder(dir),
       inHousehold(pool, user.householdId, async (client) => {
         const schedule = await readSchedule(client)
         const { rows } = await client.query<{ users: number; database: string }>(
@@ -109,11 +105,9 @@ export function backupRoutes(app: FastifyInstance, pool: Pool, jobs: BackupJobs)
     async (request, reply) => {
       const { body } = request
       await checkAdminPassword(request, body.password)
-      const files = await listBackups(jobs.dir).catch(() => [])
-      // The folder's own name for the file, never the request's, goes into the path.
-      const listed = files.find((file) => file.name === body.name && "kind" in file && !file.restoreWith)
-      if (!listed) throw failure(404, `There is no backup ${body.name} that this server can read`)
-      if (!jobs.startRestore(listed.name)) throw failure(409, "A restore is running")
+      const name = await restorableName(jobs.dir, body.name)
+      if (!name) throw failure(404, `There is no backup ${body.name} that this server can read`)
+      if (!jobs.startRestore(name)) throw failure(409, "A restore is running")
       return reply.code(202).send()
     }
   )

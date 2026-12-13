@@ -6,6 +6,7 @@ import {
   cancelPairing,
   createPairing,
   createPasswordReset,
+  listSetupBackups,
   listUsers,
   logIn,
   logOut,
@@ -21,7 +22,8 @@ import {
   resetPassword,
   setUp,
   SignedOut,
-  signOutSession
+  signOutSession,
+  startSetupRestore
 } from "../web/src/api.ts"
 
 function answer(t: TestContext, response: Response | Error) {
@@ -114,7 +116,7 @@ test("setup sends the token only when one was typed, and tells each refusal apar
   assert.equal(JSON.parse(String(withToken[0].init?.body)).token, "secret")
 
   const answers: [Response | Error, object][] = [
-    [new Response(null, { status: 409 }), { kind: "alreadySetUp" }],
+    [new Response(null, { status: 409 }), { kind: "busy" }],
     [
       new Response(null, { status: 429, headers: { "retry-after": "120" } }),
       { kind: "limited", retryAfterSeconds: 120 }
@@ -126,6 +128,36 @@ test("setup sends the token only when one was typed, and tells each refusal apar
     t.mock.restoreAll()
     answer(t, response)
     assert.deepEqual(await setUp(account), result)
+  }
+})
+
+test("the setup's backup list and restore send the token only when one was typed, and a running restore is no lost file", async (t) => {
+  const backups = { dir: "/backups", files: [], problem: null, restore: null }
+  const list = answer(t, Response.json(backups))
+  assert.deepEqual(await listSetupBackups(""), { kind: "ok", backups })
+  assert.equal(list[0].url, "/api/setup/backups")
+  assert.deepEqual(JSON.parse(String(list[0].init?.body)), {})
+
+  t.mock.restoreAll()
+  const withToken = answer(t, new Response(null, { status: 403 }))
+  assert.deepEqual(await listSetupBackups("secret"), { kind: "wrongToken" })
+  assert.deepEqual(JSON.parse(String(withToken[0].init?.body)), { token: "secret" })
+
+  t.mock.restoreAll()
+  const start = answer(t, new Response(null, { status: 202 }))
+  assert.deepEqual(await startSetupRestore("colota-1.backup", "secret"), { kind: "ok" })
+  assert.equal(start[0].url, "/api/setup/restore")
+  assert.deepEqual(JSON.parse(String(start[0].init?.body)), { name: "colota-1.backup", token: "secret" })
+
+  const answers: [Response, object][] = [
+    [new Response(null, { status: 404 }), { kind: "gone" }],
+    [new Response(null, { status: 409 }), { kind: "busy" }],
+    [new Response(null, { status: 429, headers: { "retry-after": "30" } }), { kind: "limited", retryAfterSeconds: 30 }]
+  ]
+  for (const [response, result] of answers) {
+    t.mock.restoreAll()
+    answer(t, response)
+    assert.deepEqual(await startSetupRestore("colota-1.backup", ""), result)
   }
 })
 

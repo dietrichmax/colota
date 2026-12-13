@@ -33,16 +33,24 @@ import { useSessionCheck } from "./hooks/useSessionCheck.ts"
 
 type State =
   | { kind: "loading" }
-  | { kind: "setup"; needsToken: boolean; version?: string }
+  | { kind: "setup"; needsToken: boolean; version?: string; restoring: boolean }
   | { kind: "signedOut" }
   | { kind: "signedIn"; me: Me }
   | { kind: "unreachable" }
 
+/** The setup status first: it answers during a restore from the setup, while `/api/me` would wait on its locks. */
 async function readState(): Promise<State> {
-  const me = await readMe()
-  if (me) return { kind: "signedIn", me }
   const setup = await readSetupStatus()
-  return setup.needed ? { kind: "setup", needsToken: setup.needsToken, version: setup.version } : { kind: "signedOut" }
+  if (setup.needed) {
+    return {
+      kind: "setup",
+      needsToken: setup.needsToken,
+      version: setup.version,
+      restoring: setup.restore === "running"
+    }
+  }
+  const me = await readMe()
+  return me ? { kind: "signedIn", me } : { kind: "signedOut" }
 }
 
 // The fragment names the page, so the skip link moves focus itself instead of following its href.
@@ -290,6 +298,7 @@ export function App() {
           <SetupPage
             needsToken={state.needsToken}
             version={state.version}
+            restoring={state.restoring}
             onDone={(importNext) => {
               go({ page: importNext ? "import" : "history", tab: null })
               refresh()

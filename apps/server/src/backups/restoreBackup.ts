@@ -75,12 +75,13 @@ async function rebuild(client: PoolClient, header: BackupHeader) {
  * Replaces every household's rows with the backup's in one transaction, so a backup that doesn't fit or doesn't read
  * to its end changes nothing. Sessions, devices and keys come back as they were, so a restore is also a rollback.
  * A backup from before an update comes back in its own layout and is then brought up to date by the steps after it.
- * With `saveIn`, a set-up server's rows are saved there first, under the same locks.
+ * With `saveIn`, a set-up server's rows are saved there first, under the same locks. `fromSetup` refuses a set-up server
+ * under them instead, so a setup that committed just before the restore stays.
  */
 export async function restoreBackup(
   pool: Pool,
   file: string,
-  saveIn?: string
+  { saveIn, fromSetup = false }: { saveIn?: string; fromSetup?: boolean } = {}
 ): Promise<{ header: BackupHeader; saved?: string }> {
   const lines = gzipLines(file)
   const client = await pool.connect()
@@ -90,6 +91,7 @@ export async function restoreBackup(
     let tables = await lockTables(client, header, older)
     await setScope(client, "backup", "on")
     const setUp = Boolean((await client.query("select 1 from setup")).rowCount)
+    if (fromSetup && setUp) throw new Error("This server is already set up")
     const saved = saveIn && setUp ? await saveRows(client, saveIn, "before-restore") : undefined
     if (older) tables = await rebuild(client, header)
     // The owner reads and writes past row-level security only while it isn't forced.

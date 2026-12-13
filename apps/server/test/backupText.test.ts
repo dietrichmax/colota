@@ -4,6 +4,7 @@ import type { Backups } from "../web/src/api.ts"
 import {
   fileWhenText,
   kindText,
+  restoredText,
   restoreText,
   scheduleText,
   spanText,
@@ -74,4 +75,14 @@ test("a restore says while it runs that requests wait, and afterwards where the 
     restoreText({ ...started, state: "failed", message: "The backup is cut off or damaged" }),
     "Restoring a.backup didn't work, so nothing changed: The backup is cut off or damaged"
   )
+})
+
+test("after a restore from the setup, the page names the backup's date when it knows it and says whose account signs in", () => {
+  const createdAt = "2026-12-12T02:00:00.000Z"
+  assert.equal(
+    restoredText(createdAt),
+    `This server now holds the backup from ${whenText(createdAt)}. Sign in with your account from the old server.`
+  )
+  // A page reloaded during the restore never saw which backup it was.
+  assert.equal(restoredText(), "This server now holds the backup. Sign in with your account from the old server.")
 })

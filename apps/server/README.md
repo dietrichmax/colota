@@ -113,7 +113,7 @@ Not released yet. Until the first release an update can still mean starting with
    docker compose up -d --build
    ```
 
-7. Open `https://<your domain>` and enter the setup token (`grep SETUP_TOKEN .env`). Create the admin account. Moving from another server? Restore its backup now instead (see [Backup](#backup)), and the setup is done.
+7. Open `https://<your domain>` and enter the setup token (`grep SETUP_TOKEN .env`). Create the admin account. Moving from another server? Put its backup into `backups` and give it to the server's user (see [Backup](#backup)), then choose **Restore from a backup** instead. That finishes the setup.
 8. The check step tests HTTPS, the proxy, the upload limit, the database, the clocks and, with `COLOTA_SMTP_HOST` set, the login at the mail server. If the proxy row fails, put the `TRUST_PROXY` value it shows into `compose.yml` and run `docker compose up -d`.
 9. Scan the QR code of the phone step with the Colota app. Later phones are added under **Settings** › **Add a phone**.
 10. In the last step, choose **Another app** to import a Dawarich export next. The import is also under **Settings** › **Export & import**.
@@ -200,10 +200,15 @@ Backups made by hand, before a restore or before an update stay until you delete
 
 A backup on the same disk goes with it, so copy the files to another machine. Only the server's user may read them, so copy them as root and only with a tool that encrypts them, such as restic: a backup holds every account's email, the hash of its password and its recovery key wrapped with the password, so anyone who has the file can guess the passwords offline.
 
-To restore a backup on this server, pick it under **Backups and updates** and enter your password. On a new server installed up to step 6, or one that doesn't start, put the file into `backups`, give it to the server's user and run the restore:
+To restore a backup on this server, pick it under **Backups and updates** and enter your password. To restore one on another server, put the file into its `backups` and give it to the server's user:
 
 ```sh
 sudo chown 65532:65532 backups/colota-2026-12-13-030000-000.backup
+```
+
+On a new server installed up to step 6, then choose **Restore from a backup** on the first page. On one that doesn't start, run the restore instead:
+
+```sh
 docker compose run --rm colota admin.cjs restore colota-2026-12-13-030000-000.backup
 ```
 

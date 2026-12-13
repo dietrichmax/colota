@@ -61,7 +61,12 @@ test("GET /health tells a container check that the server is up without a login"
 test("without a setup token the setup status says anyone who opens the server may set it up", async (t) => {
   const { app } = await start(t)
 
-  assert.deepEqual((await app.inject("/api/setup")).json(), { needed: true, needsToken: false, version: VERSION })
+  assert.deepEqual((await app.inject("/api/setup")).json(), {
+    needed: true,
+    needsToken: false,
+    version: VERSION,
+    restore: null
+  })
 })
 
 test("only the first visitor becomes admin, even if several try at once", async (t) => {
