@@ -1,4 +1,7 @@
 import assert from "node:assert/strict"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { test, type TestContext } from "node:test"
 import { PHONE_BODY_BYTES } from "../src/routes/phone.ts"
 import { countSessionRead } from "../src/limits.ts"
@@ -44,6 +47,16 @@ test("the setup check learns how requests reach the server, its database and its
   assert.ok(Number.parseInt(checks.database) >= 16, checks.database)
   assert.equal(checks.times.length, 2, "Node's clock and the database's, since deletions use the database's")
   for (const time of checks.times) assert.ok(Math.abs(time - before) < 60_000, String(time))
+})
+
+test("the setup check tells whether the server can write its backups, so a missing mount shows before the first one", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "colota-checks-"))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+
+  const mounted = await checking(t, { COLOTA_BACKUP_DIR: dir })
+  assert.deepEqual((await mounted.read()).json().backups, { dir, writable: true })
+  const missing = await checking(t, { COLOTA_BACKUP_DIR: join(dir, "missing") })
+  assert.deepEqual((await missing.read()).json().backups, { dir: join(dir, "missing"), writable: false })
 })
 
 test("a proxy that TRUST_PROXY doesn't name is reported with its address, so the admin can add it", async (t) => {

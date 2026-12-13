@@ -64,7 +64,7 @@ test("a backup brings every row back on an empty server, where its sessions and 
   }
   const dir = await backupDir(t)
 
-  const file = await writeBackup(server.pool, dir)
+  const file = await writeBackup(server.pool, dir, "by-hand")
   const target = await createDatabase()
   t.after(target.drop)
   await migrate(target.pool)
@@ -91,7 +91,7 @@ test("a backup brings every row back on an empty server, where its sessions and 
 test("a restore over a running server puts back the state of the backup and drops what came after it", async (t) => {
   const server = await start(t)
   assert.deepEqual(await server.results([makeBlock(server.phone, { day: TODAY - 1 })]), ["stored"])
-  const file = await writeBackup(server.pool, await backupDir(t))
+  const file = await writeBackup(server.pool, await backupDir(t), "by-hand")
   const before = await everyRow(server.superuser)
 
   assert.deepEqual(await server.results([makeBlock(server.phone, { day: TODAY })]), ["stored"])
@@ -124,7 +124,7 @@ test("a backup of another layout, cut off, with a row missing or added, or no ba
   const server = await start(t)
   assert.deepEqual(await server.results([makeBlock(server.phone)]), ["stored"])
   const dir = await backupDir(t)
-  const file = await writeBackup(server.pool, dir)
+  const file = await writeBackup(server.pool, dir, "by-hand")
   // A block the backup lacks, so a restore that went through shows.
   assert.deepEqual(await server.results([makeBlock(server.phone, { day: TODAY - 1 })]), ["stored"])
   const raw = await readFile(file)
@@ -158,7 +158,7 @@ test("a backup that starts during a restore waits for it and holds what it broug
   const server = await start(t)
   assert.deepEqual(await server.results([makeBlock(server.phone, { day: TODAY - 1 })]), ["stored"])
   const dir = await backupDir(t)
-  const file = await writeBackup(server.pool, dir)
+  const file = await writeBackup(server.pool, dir, "by-hand")
   assert.deepEqual(await server.results([makeBlock(server.phone, { day: TODAY })]), ["stored"])
 
   // A reader of the blocks keeps the restore waiting after it took the backup lock.
@@ -170,7 +170,7 @@ test("a backup that starts during a restore waits for it and holds what it broug
     await reader.query("lock table blocks in access share mode")
     restored = restoreBackup(server.pool, file)
     await waitingFor(server.superuser, "lock table%")
-    backedUp = writeBackup(server.pool, dir)
+    backedUp = writeBackup(server.pool, dir, "by-hand")
     await waitingFor(server.superuser, "%pg_advisory_lock%")
   } finally {
     await reader.query("commit")
@@ -188,7 +188,7 @@ test("a backup that starts during a restore waits for it and holds what it broug
 test("a restore that deadlocks with an upload starts again and goes through", async (t) => {
   const server = await start(t)
   assert.deepEqual(await server.results([makeBlock(server.phone, { day: TODAY - 1 })]), ["stored"])
-  const file = await writeBackup(server.pool, await backupDir(t))
+  const file = await writeBackup(server.pool, await backupDir(t), "by-hand")
   const before = await everyRow(server.superuser)
   const { rows } = await server.superuser.query("select user_id, household_id from devices")
   const [{ user_id: userId, household_id: householdId }] = rows
@@ -220,7 +220,7 @@ test("a restore that deadlocks with an upload starts again and goes through", as
 test("a request whose snapshot began before a restore still reads the rows from before it", async (t) => {
   const server = await start(t)
   assert.deepEqual(await server.results([makeBlock(server.phone, { day: TODAY - 1 })]), ["stored"])
-  const file = await writeBackup(server.pool, await backupDir(t))
+  const file = await writeBackup(server.pool, await backupDir(t), "by-hand")
   assert.deepEqual(await server.results([makeBlock(server.phone, { day: TODAY })]), ["stored"])
   const { rows } = await server.superuser.query("select household_id from users")
 
@@ -253,7 +253,7 @@ test("a backup whose connection drops on the way leaves no file behind", async (
     }
   } as unknown as Pool
 
-  await assert.rejects(writeBackup(dropping, dir), /Connection lost/)
+  await assert.rejects(writeBackup(dropping, dir, "by-hand"), /Connection lost/)
   assert.deepEqual(await readdir(dir), [])
 })
 
@@ -263,7 +263,7 @@ test("a server without a setup has nothing to back up", async (t) => {
   await migrate(db.pool)
   const dir = await backupDir(t)
 
-  await assert.rejects(writeBackup(db.pool, dir), /nothing to back up/)
+  await assert.rejects(writeBackup(db.pool, dir, "by-hand"), /nothing to back up/)
   assert.deepEqual(await readdir(dir), [])
 })
 
@@ -275,7 +275,10 @@ test("a database another server version left behind is not backed up, since no v
   const newer = "insert into migrations (id) select coalesce(max(id), 0) + 2 from migrations"
   for (const change of [older, newer]) {
     await server.superuser.query(change)
-    await assert.rejects(writeBackup(server.pool, dir), /The database is at version \d+, but this server is at/)
+    await assert.rejects(
+      writeBackup(server.pool, dir, "by-hand"),
+      /The database is at version \d+, but this server is at/
+    )
   }
   assert.deepEqual(await readdir(dir), [])
 })

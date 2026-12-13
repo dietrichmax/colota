@@ -24,12 +24,17 @@ import { trashRoutes } from "./routes/trash.ts"
 import { unlockRoutes } from "./routes/unlock.ts"
 import { userRoutes } from "./routes/users.ts"
 import { webRoutes } from "./routes/web.ts"
+import { BackupJobs } from "./backups/backupJobs.ts"
+import { backupRoutes } from "./routes/backups.ts"
 import { readSettings, type Settings } from "./settings.ts"
 import type { WebFiles } from "./web/files.ts"
 
-/** Without a `mailer` no mail goes out; `server.ts` makes it from the SMTP settings. */
-export function buildApp(pool: Pool, settings: Settings = {}, web?: WebFiles, mailer?: Mailer) {
-  const { trustProxy, setupToken, userLimit, url } = readSettings(settings)
+/**
+ * Without a `mailer` no mail goes out; `server.ts` makes it from the SMTP settings and passes the `backups` it runs
+ * the daily backup with.
+ */
+export function buildApp(pool: Pool, settings: Settings = {}, web?: WebFiles, mailer?: Mailer, backups?: BackupJobs) {
+  const { trustProxy, setupToken, userLimit, url, backupDir } = readSettings(settings)
 
   // Fastify's request log would write URLs and client addresses.
   const app = Fastify({ logger: false, trustProxy })
@@ -51,7 +56,8 @@ export function buildApp(pool: Pool, settings: Settings = {}, web?: WebFiles, ma
   unlockRoutes(app, pool)
   liveLinkRoutes(app, pool)
   sessionRoutes(app, pool)
-  checkRoutes(app, pool, mailer)
+  checkRoutes(app, pool, mailer, backupDir)
+  backupRoutes(app, pool, backups ?? new BackupJobs(pool, backupDir))
   if (web) webRoutes(app, web)
 
   return app

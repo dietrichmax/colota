@@ -203,6 +203,7 @@ export function App() {
                 onAddPhone={addPhone}
                 onImport={() => open("import")}
                 onLockHere={() => stopKeeping().then(lock)}
+                onSignedOut={signedOut}
                 onUnlock={() => {
                   open("history")
                   unlockFor.current = tab

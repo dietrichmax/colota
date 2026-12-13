@@ -12,7 +12,7 @@ import type { Pool, PoolClient } from "pg"
 import { setScope } from "../db/database.ts"
 import { migrations } from "../db/migrations.ts"
 import { VERSION } from "../version.ts"
-import { BACKUP_LOCK, backupTables, FORMAT, schemaHash, type BackupHeader } from "./backupFile.ts"
+import { BACKUP_LOCK, backupTables, FORMAT, schemaHash, type BackupHeader, type BackupKind } from "./backupFile.ts"
 
 /** A block row is up to 4 MiB of hex, so a fetch stays near 32 MiB. */
 const FETCH_ROWS = 8
@@ -45,7 +45,7 @@ async function sync(path: string) {
  * Writes every row the client sees into a new file in `dir`. The caller sets the `backup` scope and keeps the rows from
  * changing meanwhile, by a snapshot or by locks.
  */
-export async function saveRows(client: PoolClient, dir: string): Promise<string> {
+export async function saveRows(client: PoolClient, dir: string, kind: BackupKind): Promise<string> {
   const at = new Date()
   const file = join(dir, backupName(at))
   const partial = `${file}.partial`
@@ -59,6 +59,7 @@ export async function saveRows(client: PoolClient, dir: string): Promise<string>
     format: FORMAT,
     server: VERSION,
     createdAt: at.toISOString(),
+    kind,
     migrations: migrations.length,
     schema: schemaHash(),
     tables
@@ -77,7 +78,7 @@ export async function saveRows(client: PoolClient, dir: string): Promise<string>
 }
 
 /** Writes every household's rows from one snapshot into `dir` and returns the file. */
-export async function writeBackup(pool: Pool, dir: string): Promise<string> {
+export async function writeBackup(pool: Pool, dir: string, kind: BackupKind): Promise<string> {
   const client = await pool.connect()
   try {
     // Before the snapshot, so a backup that waited for a restore holds what the restore brought back.
@@ -96,7 +97,7 @@ export async function writeBackup(pool: Pool, dir: string): Promise<string> {
         `The database is at version ${rows[0].version}, but this server is at ${migrations.length}. Back up with the server that last ran on it`
       )
     }
-    return await saveRows(client, dir)
+    return await saveRows(client, dir, kind)
   } finally {
     // Ending the connection ends its snapshot, lock and timeout.
     client.release(true)

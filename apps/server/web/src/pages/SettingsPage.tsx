@@ -58,6 +58,7 @@ type Props = {
   onImport: () => void
   onLockHere: () => Promise<void>
   onUnlock: () => void
+  onSignedOut: () => void
 }
 
 /** The sections as a list beside the open one, each at its own address; on a phone the list, then one section. */
@@ -71,7 +72,8 @@ export function SettingsPage({
   onAddPhone,
   onImport,
   onLockHere,
-  onUnlock
+  onUnlock,
+  onSignedOut
 }: Props) {
   const admin = me.role === "admin"
   const ids = SETTINGS_TABS.filter((id) => id !== "users" || admin)
@@ -139,7 +141,7 @@ export function SettingsPage({
           />
         )}
         {shown === "users" && <UsersTab email={me.email} />}
-        {shown === "backups" && <BackupsTab version={me.version} />}
+        {shown === "backups" && <BackupsTab me={me} onSignedOut={onSignedOut} />}
         {shown === "storage" && <StorageTab />}
         {shown === "trash" && <TrashTab email={me.email} />}
         {shown === "transfer" && <TransferTab recoveryKey={recoveryKey} onUnlock={onUnlock} onImport={onImport} />}

@@ -59,7 +59,7 @@ export async function restoreBackup(
     const tables = await lockTables(client, header)
     await setScope(client, "backup", "on")
     const setUp = Boolean((await client.query("select 1 from setup")).rowCount)
-    const saved = saveIn && setUp ? await saveRows(client, saveIn) : undefined
+    const saved = saveIn && setUp ? await saveRows(client, saveIn, "before-restore") : undefined
     // The owner reads and writes past row-level security only while it isn't forced.
     const forced = tables.filter((table) => table.forced)
     for (const { name } of forced) await client.query(`alter table "${name}" no force row level security`)

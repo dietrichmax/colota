@@ -7,7 +7,7 @@ import { checkNote, countChecks, PHONE_BODY_BYTES as BROWSER_BYTES, setupChecks 
 const healthy = {
   origin: "https://colota.example.com",
   local: false,
-  server: { proxy: "trusted" as const, database: "19.0", times: [0, 0] },
+  server: { proxy: "trusted" as const, database: "19.0", times: [0, 0], backups: { dir: "/backups", writable: true } },
   clockOffsetMs: 0,
   upload: "ok" as const,
   mail: { mail: "ok" } as MailCheck | null
@@ -84,12 +84,22 @@ test("the clock row itself says what an hour off breaks, since the note only nam
 
 const emailRow = (mail: MailCheck | null) => setupChecks({ ...healthy, mail }).find((check) => check.title === "Email")!
 
+test("a backup folder the server can't write fails with the lines that mount one", () => {
+  const [backups] = setupChecks({
+    ...healthy,
+    server: { ...healthy.server, backups: { dir: "/backups", writable: false } }
+  }).filter((check) => check.ok === false)
+
+  assert.equal(backups.title, "Backups")
+  assert.match(backups.fix!.code, /chown 65532:65532 backups[\s\S]+- \.\/backups:\/backups$/)
+})
+
 test("mail left off is said but not counted, since the server works without it", () => {
   const checks = setupChecks({ ...healthy, mail: { mail: "off" } })
 
   assert.equal(emailRow({ mail: "off" }).ok, undefined)
   assert.match(emailRow({ mail: "off" }).detail, /COLOTA_SMTP_HOST/)
-  assert.deepEqual(countChecks(checks), { passed: 5, total: 5 })
+  assert.deepEqual(countChecks(checks), { passed: 6, total: 6 })
   assert.equal(checkNote(checks), undefined)
 })
 
@@ -107,5 +117,5 @@ test("a mail check that didn't run tells nothing either way, but still counts as
   const checks = setupChecks({ ...healthy, mail: null })
 
   assert.equal(emailRow(null).ok, undefined)
-  assert.deepEqual(countChecks(checks), { passed: 5, total: 6 })
+  assert.deepEqual(countChecks(checks), { passed: 6, total: 7 })
 })

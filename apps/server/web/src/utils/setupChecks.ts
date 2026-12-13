@@ -120,6 +120,25 @@ function serverClock({ clockOffsetMs }: Input): CheckResult {
   }
 }
 
+function backupFolder({ server }: Input): CheckResult {
+  const title = "Backups"
+  const { dir, writable } = server.backups
+  if (writable) return { title, detail: `Made every day in ${dir}`, ok: true }
+  return {
+    title,
+    detail: `Colota Server can't write to ${dir}, so it makes no backups.`,
+    ok: false,
+    consequence: "There are no backups until Colota Server can write to the folder.",
+    fix: {
+      text: "Create the folder beside compose.yml, give it to the server's user, mount it under the colota service and restart Colota Server:",
+      code: `mkdir backups && sudo chown 65532:65532 backups
+
+volumes:
+  - ./backups:${dir}`
+    }
+  }
+}
+
 const MAIL_ERRORS: Record<string, string> = {
   EAUTH: "The mail server refused the login. Check COLOTA_SMTP_USERNAME and COLOTA_SMTP_PASSWORD.",
   ETLS: "The secure connection to the mail server failed. Check COLOTA_SMTP_SECURITY and COLOTA_SMTP_PORT."
@@ -160,5 +179,7 @@ export function countChecks(checks: CheckResult[]): { passed: number; total: num
 }
 
 export function setupChecks(input: Input): CheckResult[] {
-  return [secureConnection, reverseProxy, uploadLimit, database, serverClock, email].map((check) => check(input))
+  return [secureConnection, reverseProxy, uploadLimit, database, serverClock, backupFolder, email].map((check) =>
+    check(input)
+  )
 }

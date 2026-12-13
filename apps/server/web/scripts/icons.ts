@@ -33,6 +33,7 @@ const NAMES = [
   "pencil",
   "plus",
   "refresh-cw",
+  "rotate-ccw",
   "settings",
   "share-2",
   "smartphone",

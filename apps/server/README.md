@@ -131,6 +131,7 @@ Only Caddy is reachable from outside. Don't add `ports` to `colota` or `db`: Doc
 | `COLOTA_USER_STORAGE_MB` | no limit | Most a user may store |
 | `COLOTA_URL` | none | The server's `https://` address. The reset command prints whole links with it |
 | `COLOTA_BACKUP_DIR` | `/backups` | Folder in the container that backups are written to and restored from |
+| `TZ` | `UTC` | Time zone of the scheduled backup, such as `Europe/Berlin` |
 | `COLOTA_SMTP_HOST` | none | Mail server for the email each account gets when a phone is paired with it or when a phone ticked in Devices & access sends nothing for 24 hours. Without it no mail is sent |
 | `COLOTA_SMTP_PORT` | by security | `587` for `starttls`, `465` for `tls`, `25` for `off` |
 | `COLOTA_SMTP_SECURITY` | `starttls` | `starttls`, `tls` or `off` |
@@ -173,24 +174,28 @@ After an emptied database, run the setup and pair the phone again.
 
 ## Backup
 
+The server backs itself up every day at 03:00 and keeps the last 14 of these scheduled backups. Under **Settings**, **Backups and updates** you can make it weekly or turn it off, pick the hour and keep more or fewer, with your password. The time is in the server's time zone, so set `TZ` for another one than UTC. A server that was off at that time makes the backup when it starts, and a backup that failed is tried again an hour later. Each backup is one file in `backups`, such as `colota-2026-12-13-030000-000.backup`, with every account and its phones, sessions and encrypted history.
+
+**Back up now** on that page makes a backup by hand, and so does this command:
+
 ```sh
 docker compose run --rm colota admin.cjs backup
 ```
 
-This writes the whole server into one file in `backups`, such as `colota-2026-12-13-030000-000.backup`: every account with its phones, sessions and encrypted history. The server keeps running.
+Backups made by hand or before a restore stay until you delete them. The server keeps running while it backs up.
 
 A backup on the same disk goes with it, so copy the files to another machine. Only the server's user may read them, so copy them as root and only with a tool that encrypts them, such as restic: a backup holds every account's email, the hash of its password and its recovery key wrapped with the password, so anyone who has the file can guess the passwords offline.
 
-To restore, on this server or on a new one installed up to step 6, put the file into `backups`, give it to the server's user and run the restore:
+To restore a backup on this server, pick it under **Backups and updates** and enter your password. On a new server installed up to step 6, or one that doesn't start, put the file into `backups`, give it to the server's user and run the restore:
 
 ```sh
 sudo chown 65532:65532 backups/colota-2026-12-13-030000-000.backup
 docker compose run --rm colota admin.cjs restore colota-2026-12-13-030000-000.backup
 ```
 
-The server then holds exactly what the backup holds, and whatever came after it is gone. Before it replaces anything, the command saves the current state as a backup of its own, and a restore that fails changes nothing else. Requests to the server can fail while the restore runs, and it needs free disk space of about three times the database's size. A server whose update changed the database can't restore a backup from before the update.
+The server then holds exactly what the backup holds, and whatever came after it is gone. Before it replaces anything, the server saves the current state as a backup of its own, and a restore that fails changes nothing else. Requests to the server can fail while the restore runs, and it needs free disk space of about three times the database's size. A server whose update changed the database can't restore a backup from before the update, and the list names the version that can.
 
-Access comes back as it was then too: a phone or browser removed since can get in again, and a changed password is the old one again, so remove them and change it again after the restore. A phone paired since the backup has to be paired again. Points that phones sent after the backup stay on the phones, but they don't send them again yet.
+Access and the backup schedule come back as they were then too: a phone or browser removed since can get in again, and a changed password is the old one again, so remove them and change it again after the restore. A phone paired since the backup has to be paired again. Points that phones sent after the backup stay on the phones, but they don't send them again yet.
 
 ## What the Server Sees
 

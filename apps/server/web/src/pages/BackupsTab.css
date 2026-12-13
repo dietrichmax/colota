@@ -1,0 +1,46 @@
+/* The server's numbers and the move sit beside the backups where the section is wide enough, as in the mockup. */
+.backups {
+  container-type: inline-size;
+}
+
+.backups-grid,
+.backups-main,
+.backups-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+}
+
+@container (min-width: 800px) {
+  .backups-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    align-items: start;
+    column-gap: var(--space-lg);
+  }
+}
+
+.backups-version {
+  font-size: var(--fs-label);
+  font-weight: 600;
+}
+
+.backups-version svg {
+  color: var(--color-success);
+}
+
+.backups-side .row {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A note rather than a list, so it sits on the well with its title inside. */
+.backups-move {
+  padding: var(--space-lg);
+  border-radius: var(--radius-md);
+  background: var(--color-well);
+}
+
+.backups-move h2 {
+  margin-bottom: var(--space-6);
+  font-size: var(--fs-label);
+}

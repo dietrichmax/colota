@@ -17,6 +17,7 @@ Every setting is an environment variable of the server's container. [Colota Serv
 | `COLOTA_USER_STORAGE_MB` | - | Storage per user in whole MiB, encrypted history and its keys together. No limit when unset |
 | `COLOTA_URL` | - | The address you open the server at, such as `https://colota.example.com`, without a path. HTTP only for `localhost`, `127.0.0.1` or `[::1]`. The reset command prints its link with it and the emails name it |
 | `COLOTA_BACKUP_DIR` | `/backups` | Folder in the container that backups are written to and restored from. Mount a folder there that user 65532 may write to |
+| `TZ` | `UTC` | Time zone of the scheduled backup, such as `Europe/Berlin` |
 | `COLOTA_SMTP_HOST` | - | Mail server. With it, each account gets an email when a phone is paired with it, so a phone paired with a stolen password doesn't go unseen. It also emails the owner of a phone ticked in Devices & access when that phone sends nothing for 24 hours |
 | `COLOTA_SMTP_PORT` | `587` | `465` with `tls` and `25` with `off` |
 | `COLOTA_SMTP_SECURITY` | `starttls` | `starttls`, `tls` or `off`. Use `off` only for a mail server on the same machine or network |
@@ -84,13 +85,17 @@ Whoever has the link can take over the account in the browser, so send it only t
 
 ## Backups
 
-The backup command writes the whole server into one file in `COLOTA_BACKUP_DIR`: every account with its phones, sessions and encrypted history. The server keeps running.
+The server backs itself up every day at 03:00 in its time zone (`TZ`) and keeps the last 14 of these scheduled backups. Under **Settings**, **Backups and updates** an admin can make it weekly or turn it off, pick the hour and keep more or fewer, with their password. A server that was off at that time makes the backup when it starts. A backup that failed is tried again an hour later. Each backup is one file in `COLOTA_BACKUP_DIR` with every account and its phones, sessions and encrypted history. The server keeps running while it backs up.
+
+**Back up now** on the same page or the backup command makes a backup by hand:
 
 ```sh
 docker compose run --rm colota admin.cjs backup
 ```
 
-To restore a backup, on this server or on a new one:
+Backups made by hand or before a restore stay until you delete them.
+
+To restore a backup on this server, pick it under **Backups and updates** and enter your password. To restore one on a new server or on one that doesn't start:
 
 1. Put the file into the folder mounted at `COLOTA_BACKUP_DIR` and give it to the server's user with `sudo chown 65532:65532 <file>`.
 2. Run the restore with the file's name:
@@ -99,9 +104,9 @@ To restore a backup, on this server or on a new one:
    docker compose run --rm colota admin.cjs restore colota-2026-12-13-030000-000.backup
    ```
 
-The server then holds exactly what the backup holds. The command first saves the current state as a backup of its own, and a restore that fails changes nothing else. Requests to the server can fail while the restore runs, and it needs free disk space of about three times the database's size. A server whose update changed the database can't restore a backup from before the update.
+The server then holds exactly what the backup holds. The server first saves the current state as a backup of its own, and a restore that fails changes nothing else. Requests to the server can fail while the restore runs, and it needs free disk space of about three times the database's size. A server whose update changed the database can't restore a backup from before the update. The list names the version that can.
 
-Access comes back as it was at the backup. A phone or browser removed since then can get in again and a changed password is the old one again, so remove them and change it again after the restore. A phone paired since then has to be paired again. Points that phones sent after the backup stay on the phones, but they don't send them again yet.
+Access and the backup schedule come back as they were at the backup. A phone or browser removed since then can get in again and a changed password is the old one again, so remove them and change it again after the restore. A phone paired since then has to be paired again. Points that phones sent after the backup stay on the phones, but they don't send them again yet.
 
 > [!WARNING]
 >
