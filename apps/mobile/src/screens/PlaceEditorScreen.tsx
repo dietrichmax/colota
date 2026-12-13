@@ -13,6 +13,7 @@ import { useTheme } from "../hooks/useTheme"
 import NativeLocationService from "../services/NativeLocationService"
 import { showAlert, showConfirm } from "../services/modalService"
 import { changePlaces, readPlaces, UnreadablePlaces } from "../utils/placeStore"
+import { syncPlaces } from "../utils/placeSync"
 import { metersToInput, shortDistanceUnit } from "../utils/geo"
 import { logger } from "../utils/logger"
 import { fontSizes, fonts, lineHeights } from "../styles/typography"
@@ -78,6 +79,7 @@ export function PlaceEditorScreen({ navigation, route }: RootScreenProps<"Place 
       setSaving(true)
       try {
         await store()
+        syncPlaces(true)
         navigation.goBack()
       } catch (err) {
         logger.error("[PlaceEditor] Failed to store the places:", err)

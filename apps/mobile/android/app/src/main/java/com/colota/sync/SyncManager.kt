@@ -18,6 +18,7 @@ import java.util.concurrent.ConcurrentHashMap
 import com.Colota.sync.http.NetworkManager
 import com.Colota.sync.http.BatchResult
 import com.Colota.network.NetworkMonitor
+import com.Colota.network.SyncConditions
 import com.Colota.colotaserver.sync.ColotaUploads
 import com.Colota.colotaserver.live.LiveSharing
 
@@ -290,12 +291,7 @@ class SyncManager(
 
     fun isSyncAllowed(): Boolean {
         if (isOfflineMode || !networkMonitor.isNetworkAvailable()) return false
-        val allowed = when (syncCondition) {
-            "wifi_any" -> networkMonitor.isUnmeteredConnection()
-            "wifi_ssid" -> networkMonitor.isConnectedToSsid(syncSsid)
-            "vpn" -> networkMonitor.isVpnConnected()
-            else -> true // "any"
-        }
+        val allowed = SyncConditions.met(syncCondition, networkMonitor) { networkMonitor.isConnectedToSsid(syncSsid) }
         if (!allowed && syncCondition != "any") {
             AppLogger.d(TAG, "Sync skipped: condition=$syncCondition not met")
         }

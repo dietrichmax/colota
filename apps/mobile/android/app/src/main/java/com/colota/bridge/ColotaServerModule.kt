@@ -20,6 +20,8 @@ import com.Colota.colotaserver.pairing.ColotaUnpairing
 import com.Colota.colotaserver.live.LiveSharing
 import com.Colota.colotaserver.browser.PhoneUnlock
 import com.Colota.colotaserver.live.SharedLink
+import com.Colota.colotaserver.pairedClient
+import com.Colota.colotaserver.places.AccountPlaces
 import com.Colota.colotaserver.keys.RecoveryWords
 import com.Colota.colotaserver.takeover.WrongSeed
 import com.Colota.sync.http.tls.ClientCertSslContextProvider
@@ -44,7 +46,7 @@ import kotlinx.coroutines.withContext
  * Pairs this phone with a Colota Server, says which one it is paired with, creates the account, takes one over with
  * the password and, when the server holds no wrapped seed, the recovery words, shows the words, lets a browser read
  * with the password or unlocks it from its QR code, the last five only after [DeviceUnlock] confirmed the owner,
- * shares live links and unpairs.
+ * shares live links, syncs the places list and unpairs.
  */
 class ColotaServerModule internal constructor(
     reactContext: ReactApplicationContext,
@@ -56,8 +58,11 @@ class ColotaServerModule internal constructor(
     makeBrowserReading: () -> BrowserReading,
     makePhoneUnlock: () -> PhoneUnlock,
     makeLive: () -> LiveSharing,
+    makePlaces: () -> AccountPlaces,
     private val unlock: DeviceUnlock,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val api: (baseUrl: String, token: String?) -> ColotaApi,
+    private val syncGate: SyncGate
 ) : ReactContextBaseJavaModule(reactContext) {
 
     constructor(reactContext: ReactApplicationContext) : this(
@@ -70,8 +75,11 @@ class ColotaServerModule internal constructor(
         { browserReadingFor(reactContext) },
         { phoneUnlockFor(reactContext) },
         { LiveSharing.of(reactContext) { LocationForegroundService.refreshNotification(reactContext) } },
+        { AccountPlaces.of(reactContext) },
         DeviceUnlock(reactContext),
-        CoroutineScope(Dispatchers.IO + SupervisorJob())
+        CoroutineScope(Dispatchers.IO + SupervisorJob()),
+        apiFor(reactContext),
+        SyncGate.of(reactContext)
     )
 
     companion object {
@@ -120,12 +128,14 @@ class ColotaServerModule internal constructor(
     private val browserReading by lazy(makeBrowserReading)
     private val phoneUnlock by lazy(makePhoneUnlock)
     private val live by lazy(makeLive)
+    private val places by lazy(makePlaces)
 
     override fun getName(): String = "ColotaServerModule"
 
     override fun invalidate() {
         scope.cancel()
         unlock.release()
+        syncGate.release()
         super.invalidate()
     }
 
@@ -391,6 +401,55 @@ class ColotaServerModule internal constructor(
 
     @ReactMethod
     fun endLiveLinks(promise: Promise) = ending(promise) { live.endAll() }
+
+    /**
+     * The account's places list on the server and the one this phone synced last, as `{ version, list, syncedVersion,
+     * synced }` with the lists as JSON, null before the first write. Null while this phone doesn't record to the
+     * account or the settings keep sync off now. Rejects like [pair] or with `E_PLACES`, also for a list the account's
+     * key doesn't open, which nothing may write over.
+     */
+    @ReactMethod
+    fun pullPlaces(promise: Promise) = placesCall(promise) {
+        val client = storage.pairedClient(api)?.takeIf { syncGate.allows() }
+        val answer = client?.let { places.pull(it) } ?: return@placesCall promise.resolve(null)
+        settle(answer, promise) { pulled ->
+            Arguments.createMap().apply {
+                putDouble("version", pulled.version.toDouble())
+                putString("list", pulled.list)
+                putDouble("syncedVersion", pulled.synced.version.toDouble())
+                putString("synced", pulled.synced.list)
+            }
+        }
+    }
+
+    /**
+     * Stores the places JSON [list] on the server's list read at [version] and resolves the new version. Rejects like
+     * [pair] (`E_REFUSED` 409 when another writer stored a list since) or with `E_PLACES`.
+     */
+    @ReactMethod
+    fun storePlaces(version: Double, list: String, promise: Promise) = placesCall(promise) {
+        val answer = storage.pairedClient(api)?.let { places.store(it, version.toLong(), list) }
+            ?: return@placesCall promise.reject("E_PLACES", "This phone doesn't record to the account")
+        settle(answer, promise) { it.toDouble() }
+    }
+
+    /** Keeps [list] as the places list the server holds at [version]. Rejects with `E_PLACES`. */
+    @ReactMethod
+    fun keepSyncedPlaces(version: Double, list: String, promise: Promise) = placesCall(promise) {
+        places.keep(version.toLong(), list)
+        promise.resolve(null)
+    }
+
+    private fun placesCall(promise: Promise, run: suspend () -> Unit) {
+        scope.launch {
+            try {
+                run()
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "Syncing the places failed", e)
+                promise.reject("E_PLACES", e.message ?: "Could not sync the places", e)
+            }
+        }
+    }
 
     private fun SharedLink.toMap() = Arguments.createMap().apply {
         putString("id", id)

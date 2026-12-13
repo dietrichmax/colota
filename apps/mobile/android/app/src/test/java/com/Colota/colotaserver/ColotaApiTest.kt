@@ -206,6 +206,31 @@ class ColotaApiTest {
         }
 
     @Test
+    fun `the places list is read with its version and none before the first write, and stored on a version`() =
+        runBlocking {
+            reply = Reply(200, """{"version":0,"places":null}""")
+            val none = (api.places() as Answer.Ok).value
+            assertEquals("GET /v1/places", requests.last().let { "${it.method} ${it.path}" })
+            assertEquals(0L, none.version)
+            assertNull(none.sealed)
+
+            reply = Reply(200, """{"version":3,"places":"AQID"}""")
+            val stored = (api.places() as Answer.Ok).value
+            assertEquals(3L, stored.version)
+            assertArrayEquals(byteArrayOf(1, 2, 3), stored.sealed)
+
+            reply = Reply(200, """{"version":4}""")
+            assertEquals(Answer.Ok(4L), api.storePlaces(3, byteArrayOf(4, 5)))
+            val sent = requests.last()
+            assertEquals("PUT /v1/places", "${sent.method} ${sent.path}")
+            assertEquals(3L, sent.body!!.getLong("version"))
+            assertEquals("BAU=", sent.body.getString("places"))
+            // Another writer stored a list since: final for these bytes, the phone merges before it sends again.
+            reply = Reply(409, "{}", mapOf("Content-Type" to "application/problem+json"))
+            assertEquals(Answer.Refused(409), api.storePlaces(3, byteArrayOf(4, 5)))
+        }
+
+    @Test
     fun `the trash is read with its dates, and dates that aren't real or in order are not taken`() = runBlocking {
         val id = "6f1c2b8e-0d4a-4c43-9a51-2f7e8d3b1a90"
         reply = Reply(

@@ -72,6 +72,11 @@ jest.mock("../../components", () => {
   }
 })
 
+const mockSyncPlaces = jest.fn()
+jest.mock("../../utils/placeSync", () => ({
+  syncPlaces: (...args: unknown[]) => mockSyncPlaces(...args)
+}))
+
 import { PlaceEditorScreen } from "../PlaceEditorScreen"
 
 const HOME_ID = "AAAAAAAAAAAAAAAAAAAAAA"
@@ -90,6 +95,7 @@ beforeEach(() => {
   mockSavePlaces.mockResolvedValue(true)
   mockNewPlaceId.mockResolvedValue(NEW_ID)
   mockShowConfirm.mockResolvedValue(true)
+  mockSyncPlaces.mockResolvedValue(false)
 })
 
 describe("naming a new place", () => {
@@ -106,6 +112,17 @@ describe("naming a new place", () => {
       HOME,
       { id: NEW_ID, name: "Café", lat: 482_000_000, lon: 116_000_000, radius: 100, added: expect.any(Number) }
     ])
+    expect(navigation.goBack).toHaveBeenCalled()
+  })
+
+  it("syncs the new place at once, past the wait between syncs, and goes back without waiting for the server", async () => {
+    mockSyncPlaces.mockReturnValue(new Promise(() => {}))
+    const { getByTestId } = renderEditor({ latitude: 48.2, longitude: 11.6 })
+
+    fireEvent.changeText(getByTestId("place-name-input"), "Café")
+    await act(async () => fireEvent.press(getByTestId("place-save-btn")))
+
+    expect(mockSyncPlaces).toHaveBeenCalledWith(true)
     expect(navigation.goBack).toHaveBeenCalled()
   })
 
@@ -126,6 +143,7 @@ describe("naming a new place", () => {
     await act(async () => fireEvent.press(getByTestId("place-save-btn")))
 
     expect(mockSavePlaces).not.toHaveBeenCalled()
+    expect(mockSyncPlaces).not.toHaveBeenCalled()
     expect(mockShowAlert).toHaveBeenCalledWith("Error", "The place couldn't be saved.", "error")
     expect(navigation.goBack).not.toHaveBeenCalled()
   })
@@ -184,6 +202,7 @@ describe("renaming a place", () => {
 
     expect(mockShowConfirm).toHaveBeenCalledWith(expect.objectContaining({ title: "Delete Home?", destructive: true }))
     expect(saved()).toEqual([])
+    expect(mockSyncPlaces).toHaveBeenCalledWith(true)
     expect(navigation.goBack).toHaveBeenCalled()
   })
 

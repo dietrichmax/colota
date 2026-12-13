@@ -8,9 +8,9 @@ import org.json.JSONObject
 import java.util.Base64
 
 /**
- * The routes of Colota Server that pairing, sync, the trash, a browser unlock, a live link, the device status, a
- * takeover and unpairing use, for one account. It keeps what it is sent without checking passwords or the upload
- * rules (that is [RuleServer]) and records every request as it came.
+ * The routes of Colota Server that pairing, sync, the trash, a browser unlock, a live link, the device status, the
+ * places list, a takeover and unpairing use, for one account. It keeps what it is sent without checking passwords or
+ * the upload rules (that is [RuleServer]) and records every request as it came.
  */
 internal class WireServer : AutoCloseable {
 
@@ -25,6 +25,8 @@ internal class WireServer : AutoCloseable {
     private var keyCheck: String? = null
     private var wrappedKey: String? = null
     private val blocks = mutableMapOf<String, Pair<BlockHeader, ByteArray>>()
+    private var places: String? = null
+    private var placesVersion = 0
 
     /** What `GET /v1/trash` lists; `DELETE /v1/trash/:id` removes an entry. */
     @Volatile var trash = listOf<TrashEntry>()
@@ -74,6 +76,11 @@ internal class WireServer : AutoCloseable {
                     .put("trashedAt", it.trashedAt).put("due", it.due)
             })))
             "POST /v1/deletions" -> delete(body)
+            "GET /v1/places" -> ok(JSONObject().put("version", placesVersion).put("places", places ?: JSONObject.NULL))
+            "PUT /v1/places" -> {
+                places = body.getString("places")
+                ok(JSONObject().put("version", ++placesVersion))
+            }
             else -> error("No route ${request.method} $path")
         }
     }

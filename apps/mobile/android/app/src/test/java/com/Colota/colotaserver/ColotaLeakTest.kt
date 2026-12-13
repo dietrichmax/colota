@@ -13,12 +13,14 @@ import com.Colota.colotaserver.keys.ColotaKeys
 import com.Colota.colotaserver.keys.SeedKeys
 import com.Colota.colotaserver.live.LiveLinks
 import com.Colota.colotaserver.live.LiveSharing
+import com.Colota.colotaserver.places.AccountPlaces
 import com.Colota.colotaserver.pairing.ColotaPairing
 import com.Colota.colotaserver.pairing.ColotaUnpairing
 import com.Colota.colotaserver.status.StatusSender
 import com.Colota.colotaserver.sync.ColotaSync
 import com.Colota.colotaserver.takeover.ColotaRestore
 import com.Colota.data.DatabaseHelper
+import com.Colota.data.replacePlaces
 import com.Colota.util.SecureStorageHelper
 import io.mockk.every
 import io.mockk.mockk
@@ -38,9 +40,9 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
 /**
- * Everything the app sends Colota Server from pairing to unpairing, a live link and a takeover by a new phone included,
- * searched for the points and every secret key as bytes, hex or base64. Block headers name each block's day and its
- * first and last second on purpose, so times are not searched.
+ * Everything the app sends Colota Server from pairing to unpairing, a live link, a named place and a takeover by a new
+ * phone included, searched for the points and every secret key as bytes, hex or base64. Block headers name each
+ * block's day and its first and last second on purpose, so times are not searched.
  */
 @RunWith(RobolectricTestRunner::class)
 class ColotaLeakTest {
@@ -62,6 +64,7 @@ class ColotaLeakTest {
     private val day = 20787
     private val note = "Gartenhaus hinter der Isarbruecke"
     private val password = "Lindwurm am Viktualienmarkt"
+    private val placeName = "Laube am Nordbad"
     private val server = WireServer()
     private lateinit var db: DatabaseHelper
 
@@ -83,6 +86,7 @@ class ColotaLeakTest {
         val phoneUnlock: PhoneUnlock
         val live: LiveSharing
         val status: StatusSender
+        val places: AccountPlaces
         var nowMs = 0L
 
         init {
@@ -98,6 +102,22 @@ class ColotaLeakTest {
             phoneUnlock = PhoneUnlock(storage, keys, sync, api)
             live = LiveSharing(LiveLinks(storage), db, storage, api) { nowMs }
             status = StatusSender(db, keys, { StatusSender.PhoneFacts("Pixel 7", "16", "1.23.0", true, false) })
+            places = AccountPlaces(db, keys)
+        }
+
+        /** Names a place where the points are and sends it, as a pass does, then reads it back as JS would. */
+        suspend fun namePlace(name: String) {
+            val list = JSONObject().put(
+                "places",
+                JSONArray().put(
+                    JSONObject().put("id", "gRk0pXmpKidRqRNGR-MHdw").put("name", name).put("lat", 481371234)
+                        .put("lon", 115754321).put("radius", 50).put("added", at(0))
+                )
+            ).toString()
+            assertTrue(db.replacePlaces(null, list))
+            val client = storage.pairedClient(api)!!
+            places.push(client)
+            assertEquals(list, (places.pull(client) as Answer.Ok).value.list)
         }
 
         suspend fun sendStatus() {
@@ -139,6 +159,7 @@ class ColotaLeakTest {
         old.record(-43_200)
         old.record(3_600, note)
         old.sendStatus()
+        old.namePlace(placeName)
         // The next day the day's points go up again as one day block.
         old.send(at(86_400 + 3_600))
         val trashed = LocalDate.ofEpochDay(day - 1L)
@@ -179,7 +200,7 @@ class ColotaLeakTest {
                 "DELETE /v1/trash/$TRASH_ID", "GET /v1/unlock-requests/$UNLOCK_ID",
                 "POST /v1/unlock-requests/$UNLOCK_ID", "POST /v1/live-links",
                 "POST /v1/live-links/${WireServer.LINK}/blocks", "DELETE /v1/live-links/${WireServer.LINK}",
-                "PUT /v1/device/status"
+                "PUT /v1/device/status", "GET /v1/places", "PUT /v1/places"
             ),
             requests.map { "${it.method} ${it.target.substringBefore('?')}" }.toSet()
         )
@@ -216,12 +237,15 @@ class ColotaLeakTest {
             "the recovery words" to words.joinToString(" ").toByteArray(),
             "the password" to password.toByteArray(),
             "the note" to note.toByteArray(),
+            "the place's name" to placeName.toByteArray(),
             "the latitude" to "48.1371".toByteArray(),
             "the longitude" to "11.5754".toByteArray(),
             "the latitude in 1e-7 degrees" to "4813712".toByteArray(),
             "the longitude in 1e-7 degrees" to "1157543".toByteArray()
         ) + sent(otherRequests, "status").map {
             "the status's plaintext" to openStatus(it, "device-1", blockKey)
+        } + sent(otherRequests, "places").map {
+            "the places list" to ColotaObjects.openPlaces(it, blockKey)!!.toByteArray()
         } + (plaintexts + livePlaintexts).flatMap {
             listOf("a block's plaintext" to it, "a block's points" to BlockPoints.unpack(it))
         }

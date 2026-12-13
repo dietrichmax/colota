@@ -179,6 +179,36 @@ class ColotaObjectsTest {
     }
 
     @Test
+    fun `the places list seals to the fixtures' bytes, so the browser reads what the phone stores and back`() {
+        val places = fixture.getJSONObject("places")
+        val json = String(bytes(places, "plaintext"), Charsets.UTF_8).trimEnd(' ')
+        val sealed = bytes(places, "bytes")
+
+        assertArrayEquals(sealed, ColotaObjects.sealPlaces(json, blockKey, sealed.copyOf(12)))
+        assertEquals(json, ColotaObjects.openPlaces(sealed, blockKey))
+    }
+
+    @Test
+    fun `a places list opens only under its own account's key and unchanged`() {
+        val sealed = bytes(fixture.getJSONObject("places"), "bytes")
+
+        assertNull(ColotaObjects.openPlaces(sealed, Random(1).nextBytes(32)))
+        assertNull(ColotaObjects.openPlaces(sealed.copyOf().also { it[20] = (it[20] + 1).toByte() }, blockKey))
+        assertNull(ColotaObjects.openPlaces(sealed.copyOf(12), blockKey))
+    }
+
+    @Test
+    fun `a places list pads to a power of two and refuses one past 256 KiB, as the server takes no other size`() {
+        val list = "{\"places\":[],\"note\":\"${"a".repeat(1100)}\"}"
+        assertEquals(12 + 2048 + 16, ColotaObjects.sealPlaces(list, blockKey).size)
+        assertEquals(list, ColotaObjects.openPlaces(ColotaObjects.sealPlaces(list, blockKey), blockKey))
+
+        assertThrows(IllegalArgumentException::class.java) {
+            ColotaObjects.sealPlaces("\"${"a".repeat(256 * 1024)}\"", blockKey)
+        }
+    }
+
+    @Test
     fun `a block opens to its points only with the account's block key and unchanged`() {
         for (block in blocks) {
             val (header, plaintext) = ColotaObjects.openBlock(bytes(block, "bytes"), blockKey)!!

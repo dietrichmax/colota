@@ -26,6 +26,12 @@ export type LiveLink = { id: string; url: string; createdAt: number; endsAt: num
 
 export type LiveHours = 1 | 8 | 24
 
+/**
+ * The account's places list on the server at `version` and the one this phone synced last at `syncedVersion`, both
+ * as JSON and null before the first write.
+ */
+export type PulledPlaces = { version: number; list: string | null; syncedVersion: number; synced: string | null }
+
 class ColotaServerService {
   private static ensureModule(): void {
     if (!ColotaServerModule) {
@@ -170,6 +176,30 @@ class ColotaServerService {
   static async endLiveLinks(): Promise<void> {
     this.ensureModule()
     return ColotaServerModule.endLiveLinks()
+  }
+
+  /**
+   * Null while this phone doesn't record to the account or the settings keep sync off now. Rejects like `pair` or with
+   * `E_PLACES`, also for a list the account's key doesn't open, which nothing may write over.
+   */
+  static async pullPlaces(): Promise<PulledPlaces | null> {
+    this.ensureModule()
+    return ColotaServerModule.pullPlaces()
+  }
+
+  /**
+   * Stores the places JSON `list` on the server's list read at `version` and resolves the new version. Rejects like
+   * `pair` (`E_REFUSED` 409 when another writer stored a list since) or with `E_PLACES`.
+   */
+  static async storePlaces(version: number, list: string): Promise<number> {
+    this.ensureModule()
+    return ColotaServerModule.storePlaces(version, list)
+  }
+
+  /** Keeps `list` as the places list the server holds at `version`. Rejects with `E_PLACES`. */
+  static async keepSyncedPlaces(version: number, list: string): Promise<void> {
+    this.ensureModule()
+    return ColotaServerModule.keepSyncedPlaces(version, list)
   }
 
   /**

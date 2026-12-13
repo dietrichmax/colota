@@ -12,7 +12,8 @@ import com.Colota.util.AppLogger
 
 /**
  * What this phone keeps of its Colota Server sync: the account the state belongs to, per UTC day the series, the
- * sealed blocks, the points in the account's trash and the trash entry being deleted for good.
+ * sealed blocks, the points in the account's trash, the trash entry being deleted for good and the places list as
+ * last synced.
  */
 internal object ColotaTables {
 
@@ -23,6 +24,7 @@ internal object ColotaTables {
     const val TRASH = "colota_trash"
     const val PURGE = "colota_purge"
     const val PURGE_DAYS = "colota_purge_days"
+    const val PLACES = "colota_places"
 
     const val PENDING = 0
     const val STORED = 1
@@ -149,14 +151,21 @@ internal object ColotaTables {
     // encoded as in a block, sealed again once the day is deleted.
     private const val CREATE_PURGE_DAYS = "CREATE TABLE $PURGE_DAYS (day INTEGER PRIMARY KEY, points BLOB NOT NULL)"
 
-    private val TABLES = listOf(STATE, DAYS, BLOCKS, HISTORY, TRASH, PURGE, PURGE_DAYS)
+    // The account's places list as this phone last synced it: the server held `list` at `version`, null before the
+    // first write. A change made since goes up only while the server is still at `version`; `behind` says it isn't.
+    private const val CREATE_PLACES =
+        "CREATE TABLE $PLACES (id INTEGER PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL, list TEXT, " +
+            "behind INTEGER NOT NULL)"
+
+    private val TABLES = listOf(STATE, DAYS, BLOCKS, HISTORY, TRASH, PURGE, PURGE_DAYS, PLACES)
 
     // Tables of earlier development builds.
     private val GONE = listOf("colota_key_copies")
 
     fun create(db: SQLiteDatabase) {
         val tables = listOf(
-            CREATE_STATE, CREATE_DAYS, CREATE_BLOCKS, CREATE_HISTORY, CREATE_TRASH, CREATE_PURGE, CREATE_PURGE_DAYS
+            CREATE_STATE, CREATE_DAYS, CREATE_BLOCKS, CREATE_HISTORY, CREATE_TRASH, CREATE_PURGE, CREATE_PURGE_DAYS,
+            CREATE_PLACES
         )
         for (statement in tables) {
             db.execSQL(statement)
