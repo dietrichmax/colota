@@ -6,6 +6,7 @@
 import type { FeatureCollection } from "geojson"
 import { type GeoJSONSource, LngLatBounds, Map as MapLibre } from "maplibre-gl"
 import { useEffect, useRef } from "react"
+import { MAP_ANIMATION_DURATION_MS } from "../../../../../../../packages/shared/src/map.ts"
 import { circleOf } from "../../../places/circle.ts"
 import { mapName } from "../history/entryText.ts"
 import { CREDITS, DARK, styleUrl, token } from "./mapSetup.ts"
@@ -84,7 +85,7 @@ function addLayers(map: MapLibre, places: MapPlace[]) {
 function fit(map: MapLibre, places: MapPlace[], animate: boolean) {
   const ring = places.flatMap(({ latitude, longitude, radius }) => circleOf(latitude, longitude, radius))
   const bounds = ring.reduce((box, point) => box.extend(point), new LngLatBounds(ring[0], ring[0]))
-  map.fitBounds(bounds, { padding: 32, maxZoom: 17, animate })
+  map.fitBounds(bounds, { padding: 32, maxZoom: 17, animate, duration: MAP_ANIMATION_DURATION_MS })
 }
 
 /** Places with the circles within which a stay takes their names, fitted to show them all. */
