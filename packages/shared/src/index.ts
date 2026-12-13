@@ -10,6 +10,7 @@ export { radius } from "./radius"
 export type { RadiusName } from "./radius"
 export { space } from "./space"
 export { size } from "./size"
+export { MAP_ANIMATION_DURATION_MS, MAP_FLY_DURATION_MS } from "./map"
 export {
   REPO_URL,
   ISSUES_URL,

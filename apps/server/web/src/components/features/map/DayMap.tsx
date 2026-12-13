@@ -12,6 +12,7 @@ import {
 } from "maplibre-gl"
 import type { FeatureCollection } from "geojson"
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
+import { MAP_FLY_DURATION_MS } from "../../../../../../../packages/shared/src/map.ts"
 import { type Entry, RANGE_COLOR, tripColor } from "../../../history/timeline.ts"
 import { mapName } from "../history/entryText.ts"
 import { FullScreenButton } from "./FullScreenButton.tsx"
@@ -171,7 +172,10 @@ function highlight(map: MapLibre, selected: number[]) {
 function fitTo(map: MapLibre, entries: Entry[], selected: number[], animate: boolean) {
   const picked = selected.flatMap((index) => entries[index] ?? [])
   const bounds = boundsOf(picked.length ? picked : entries)
-  if (bounds) map.fitBounds(bounds, { padding: picked.length ? SELECTED_PADDING : PADDING, maxZoom: 16, animate })
+  if (bounds) {
+    const padding = picked.length ? SELECTED_PADDING : PADDING
+    map.fitBounds(bounds, { padding, maxZoom: 16, animate, duration: MAP_FLY_DURATION_MS })
+  }
 }
 
 type Props = {
