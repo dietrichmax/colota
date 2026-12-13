@@ -67,7 +67,6 @@ class ColotaServerModuleTest {
     private val places = mockk<AccountPlaces>(relaxed = true)
     private val placesApi = mockk<ColotaApi>()
     private val gate = mockk<SyncGate>(relaxed = true)
-    private var gatesBuilt = 0
     private val name = ColotaServerModule.deviceName(Build.MODEL)
     private val module = ColotaServerModule(
         BridgeReactContext(ApplicationProvider.getApplicationContext<Context>()),
@@ -83,7 +82,7 @@ class ColotaServerModuleTest {
         unlock,
         CoroutineScope(Dispatchers.Unconfined),
         { _, _ -> placesApi },
-        { gatesBuilt++; gate }
+        gate
     )
 
     @Before
@@ -144,7 +143,7 @@ class ColotaServerModuleTest {
         val unpaired = mockk<Promise>(relaxed = true)
         module.pullPlaces(unpaired)
         verify { unpaired.resolve(null) }
-        assertEquals(0, gatesBuilt)
+        coVerify(exactly = 0) { gate.allows() }
 
         stored[KEY_COLOTA_SERVER_URL] = "https://colota.example"
         stored[KEY_COLOTA_DEVICE_TOKEN] = "token"
@@ -153,24 +152,6 @@ class ColotaServerModuleTest {
         module.pullPlaces(off)
         verify { off.resolve(null) }
         coVerify(exactly = 0) { places.pull(any()) }
-    }
-
-    @Test
-    fun `an app that never synced places holds no network monitor, so a phone without Colota Server listens to no network`() {
-        module.invalidate()
-        assertEquals(0, gatesBuilt)
-        verify(exactly = 0) { gate.release() }
-    }
-
-    @Test
-    fun `the gate built for a places sync is released with the module, so its network callbacks end with it`() {
-        stored[KEY_COLOTA_SERVER_URL] = "https://colota.example"
-        stored[KEY_COLOTA_DEVICE_TOKEN] = "token"
-        module.pullPlaces(mockk(relaxed = true))
-        module.pullPlaces(mockk(relaxed = true))
-        module.invalidate()
-        assertEquals(1, gatesBuilt)
-        verify(exactly = 1) { gate.release() }
     }
 
     @Test

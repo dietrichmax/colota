@@ -62,7 +62,7 @@ class ColotaServerModule internal constructor(
     private val unlock: DeviceUnlock,
     private val scope: CoroutineScope,
     private val api: (baseUrl: String, token: String?) -> ColotaApi,
-    makeSyncGate: () -> SyncGate
+    private val syncGate: SyncGate
 ) : ReactContextBaseJavaModule(reactContext) {
 
     constructor(reactContext: ReactApplicationContext) : this(
@@ -79,7 +79,7 @@ class ColotaServerModule internal constructor(
         DeviceUnlock(reactContext),
         CoroutineScope(Dispatchers.IO + SupervisorJob()),
         apiFor(reactContext),
-        { SyncGate.of(reactContext) }
+        SyncGate.of(reactContext)
     )
 
     companion object {
@@ -129,14 +129,13 @@ class ColotaServerModule internal constructor(
     private val phoneUnlock by lazy(makePhoneUnlock)
     private val live by lazy(makeLive)
     private val places by lazy(makePlaces)
-    private val syncGate = lazy(makeSyncGate)
 
     override fun getName(): String = "ColotaServerModule"
 
     override fun invalidate() {
         scope.cancel()
         unlock.release()
-        if (syncGate.isInitialized()) syncGate.value.release()
+        syncGate.release()
         super.invalidate()
     }
 
@@ -411,7 +410,7 @@ class ColotaServerModule internal constructor(
      */
     @ReactMethod
     fun pullPlaces(promise: Promise) = placesCall(promise) {
-        val client = storage.pairedClient(api)?.takeIf { syncGate.value.allows() }
+        val client = storage.pairedClient(api)?.takeIf { syncGate.allows() }
         val answer = client?.let { places.pull(it) } ?: return@placesCall promise.resolve(null)
         settle(answer, promise) { pulled ->
             Arguments.createMap().apply {
