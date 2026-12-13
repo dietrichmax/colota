@@ -222,7 +222,7 @@ Orchestrates batch location uploads with:
 - Manual flush support
 - One pass at a time: a periodic tick and a manual flush wait for the running pass. An instant send leaves its row queued while a pass runs, and a pass skips rows an instant send is still posting
 - On a phone paired with Colota Server, a second loop runs a Colota Server pass (`ColotaUploads`) on the same interval and sync condition, at least a minute apart, so an endpoint backoff and a long upload never hold each other. Colota Server reads `locations`, not the queue, and backs off on its own. Sync now runs a pass when it flushes an endpoint
-- A third loop sends every running live link (`LiveSharing`) the points recorded since its last block, once a minute over any connection whatever the sync condition says. Offline mode holds the points but not an end, which carries no location
+- On a paired phone, a third loop sends every running live link (`LiveSharing`) the points recorded since its last block, once a minute over any connection whatever the sync condition says. Offline mode holds the points but not an end, which carries no location
 
 ### Colota Server sync
 
