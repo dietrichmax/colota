@@ -4,6 +4,11 @@ import android.content.Context
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import com.Colota.colotaserver.Answer
+import com.Colota.colotaserver.ColotaApi
+import com.Colota.colotaserver.places.AccountPlaces
+import com.Colota.colotaserver.places.PulledPlaces
+import com.Colota.colotaserver.places.SyncedPlaces
+import com.Colota.colotaserver.places.UnreadablePlaces
 import com.Colota.colotaserver.browser.BrowserReading
 import com.Colota.colotaserver.pairing.ColotaPairing
 import com.Colota.colotaserver.takeover.ColotaRestore
@@ -59,6 +64,9 @@ class ColotaServerModuleTest {
     private val phoneUnlock = mockk<PhoneUnlock>()
     private val live = mockk<LiveSharing>(relaxed = true)
     private val unlock = mockk<DeviceUnlock>(relaxed = true)
+    private val places = mockk<AccountPlaces>(relaxed = true)
+    private val placesApi = mockk<ColotaApi>()
+    private val gate = mockk<SyncGate>(relaxed = true)
     private val name = ColotaServerModule.deviceName(Build.MODEL)
     private val module = ColotaServerModule(
         BridgeReactContext(ApplicationProvider.getApplicationContext<Context>()),
@@ -70,8 +78,11 @@ class ColotaServerModuleTest {
         { browserReading },
         { phoneUnlock },
         { live },
+        { places },
         unlock,
-        CoroutineScope(Dispatchers.Unconfined)
+        CoroutineScope(Dispatchers.Unconfined),
+        { _, _ -> placesApi },
+        gate
     )
 
     @Before
@@ -124,6 +135,78 @@ class ColotaServerModuleTest {
         val ok = mockk<Promise>(relaxed = true)
         module.pair("https://colota.example", "code", ok)
         verify { ok.resolve(null) }
+    }
+
+    @Test
+    fun `the places sync asks the server nothing while the settings keep sync off or the phone isn't paired`() {
+        coEvery { gate.allows() } returns true
+        val unpaired = mockk<Promise>(relaxed = true)
+        module.pullPlaces(unpaired)
+        verify { unpaired.resolve(null) }
+        coVerify(exactly = 0) { gate.allows() }
+
+        stored[KEY_COLOTA_SERVER_URL] = "https://colota.example"
+        stored[KEY_COLOTA_DEVICE_TOKEN] = "token"
+        coEvery { gate.allows() } returns false
+        val off = mockk<Promise>(relaxed = true)
+        module.pullPlaces(off)
+        verify { off.resolve(null) }
+        coVerify(exactly = 0) { places.pull(any()) }
+    }
+
+    @Test
+    fun `the server's places reach JS beside the synced list, and a list that doesn't open is refused`() {
+        stored[KEY_COLOTA_SERVER_URL] = "https://colota.example"
+        stored[KEY_COLOTA_DEVICE_TOKEN] = "token"
+        coEvery { gate.allows() } returns true
+        val server = PulledPlaces(5, "server", SyncedPlaces(4, "synced", false))
+        coEvery { places.pull(placesApi) } returns Answer.Ok(server)
+        val promise = mockk<Promise>(relaxed = true)
+        module.pullPlaces(promise)
+        val pulled = slot<WritableMap>()
+        verify { promise.resolve(capture(pulled)) }
+        assertEquals(5.0 to "server", pulled.captured.getDouble("version") to pulled.captured.getString("list"))
+        assertEquals(4.0 to "synced", pulled.captured.getDouble("syncedVersion") to pulled.captured.getString("synced"))
+
+        coEvery { places.pull(placesApi) } returns null
+        val notRecording = mockk<Promise>(relaxed = true)
+        module.pullPlaces(notRecording)
+        verify { notRecording.resolve(null) }
+
+        coEvery { places.pull(placesApi) } throws UnreadablePlaces()
+        val unreadable = mockk<Promise>(relaxed = true)
+        module.pullPlaces(unreadable)
+        verify { unreadable.reject("E_PLACES", any<String>(), any<Throwable>()) }
+
+        coEvery { places.pull(placesApi) } returns Answer.RateLimited(30)
+        val limited = mockk<Promise>(relaxed = true)
+        module.pullPlaces(limited)
+        verify { limited.reject("E_RATE_LIMITED", "30") }
+    }
+
+    @Test
+    fun `a stored list resolves its new version, and another writer's list rejects as 409 for JS to merge`() {
+        stored[KEY_COLOTA_SERVER_URL] = "https://colota.example"
+        stored[KEY_COLOTA_DEVICE_TOKEN] = "token"
+        coEvery { places.store(placesApi, 5, "merged") } returns Answer.Ok(6)
+        val storedList = mockk<Promise>(relaxed = true)
+        module.storePlaces(5.0, "merged", storedList)
+        verify { storedList.resolve(6.0) }
+
+        coEvery { places.store(placesApi, 5, "merged") } returns Answer.Refused(409)
+        val conflict = mockk<Promise>(relaxed = true)
+        module.storePlaces(5.0, "merged", conflict)
+        verify { conflict.reject("E_REFUSED", "409") }
+
+        coEvery { places.store(placesApi, 5, "merged") } returns null
+        val notRecording = mockk<Promise>(relaxed = true)
+        module.storePlaces(5.0, "merged", notRecording)
+        verify { notRecording.reject("E_PLACES", any<String>()) }
+
+        val kept = mockk<Promise>(relaxed = true)
+        module.keepSyncedPlaces(6.0, "merged", kept)
+        verify { places.keep(6, "merged") }
+        verify { kept.resolve(null) }
     }
 
     @Test

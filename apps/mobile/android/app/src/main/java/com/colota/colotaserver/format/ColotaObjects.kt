@@ -9,6 +9,8 @@ import androidx.annotation.VisibleForTesting
 import com.Colota.colotaserver.keys.SeedKeys
 import org.json.JSONException
 import org.json.JSONObject
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
 import java.security.GeneralSecurityException
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -61,8 +63,8 @@ data class LiveHeader(val link: String, val day: Int, val sealed: Long) {
 }
 
 /**
- * Blocks, the answer to a browser's unlock request and the device status, byte for byte as `apps/server/FORMATS.md`
- * describes them.
+ * Blocks, the answer to a browser's unlock request, the device status and the places list, byte for byte as
+ * `apps/server/FORMATS.md` describes them.
  */
 object ColotaObjects {
 
@@ -70,6 +72,9 @@ object ColotaObjects {
     private const val PHONE_UNLOCK = "colota/phone-unlock/v2"
     private const val LIVE = "colota/live/v1"
     private const val DEVICE_STATUS = "colota/device-status/v1"
+    private const val PLACES = "colota/places/v1"
+    private const val MIN_PLACES = 1024
+    private const val MAX_PLACES = 256 * 1024
     private const val IV_BYTES = 12
     internal const val KEY_BYTES = 32
     private val random = SecureRandom()
@@ -148,5 +153,40 @@ object ColotaObjects {
         require(key.size == KEY_BYTES && seed.size == SeedKeys.SEED_BYTES && iv.size == IV_BYTES) { "Wrong size" }
         val aad = Signed.frame(listOf(PHONE_UNLOCK.toByteArray(), id.toByteArray()))
         return iv + aesGcm(Cipher.ENCRYPT_MODE, key, iv, aad).doFinal(seed)
+    }
+
+    /**
+     * The places list's JSON [list] padded with spaces to a power of two from 1 KiB, under the block key. Throws
+     * `IllegalArgumentException` past 256 KiB.
+     */
+    fun sealPlaces(list: String, blockKey: ByteArray): ByteArray = sealPlaces(list, blockKey, randomBytes(IV_BYTES))
+
+    @VisibleForTesting
+    internal fun sealPlaces(list: String, blockKey: ByteArray, iv: ByteArray): ByteArray {
+        val json = list.toByteArray(Charsets.UTF_8)
+        var size = MIN_PLACES
+        while (size < json.size) size *= 2
+        require(size <= MAX_PLACES) { "Too many places" }
+        require(blockKey.size == KEY_BYTES && iv.size == IV_BYTES) { "Wrong size" }
+        val plaintext = ByteArray(size) { ' '.code.toByte() }
+        json.copyInto(plaintext)
+        val aad = Signed.frame(listOf(PLACES.toByteArray()))
+        return iv + aesGcm(Cipher.ENCRYPT_MODE, blockKey, iv, aad).doFinal(plaintext)
+    }
+
+    /** The JSON of a sealed places list without its padding, or null unless [blockKey] opens it to UTF-8 text. */
+    fun openPlaces(sealed: ByteArray, blockKey: ByteArray): String? {
+        if (sealed.size <= IV_BYTES || blockKey.size != KEY_BYTES) return null
+        val iv = sealed.copyOfRange(0, IV_BYTES)
+        val aad = Signed.frame(listOf(PLACES.toByteArray()))
+        return try {
+            val cipher = aesGcm(Cipher.DECRYPT_MODE, blockKey, iv, aad)
+            val plaintext = cipher.doFinal(sealed, IV_BYTES, sealed.size - IV_BYTES)
+            Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(plaintext)).toString().trimEnd(' ')
+        } catch (e: GeneralSecurityException) {
+            null
+        } catch (e: CharacterCodingException) {
+            null
+        }
     }
 }

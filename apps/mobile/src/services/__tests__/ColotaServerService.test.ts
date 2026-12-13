@@ -1,5 +1,6 @@
 const mockAccountKeys = jest.fn()
 const mockLive = { createLiveLink: jest.fn(), getLiveLinks: jest.fn(), endLiveLink: jest.fn(), endLiveLinks: jest.fn() }
+const mockPlaces = { pullPlaces: jest.fn(), storePlaces: jest.fn(), keepSyncedPlaces: jest.fn() }
 jest.mock("react-native", () => ({
   NativeModules: {
     ColotaServerModule: {
@@ -7,7 +8,10 @@ jest.mock("react-native", () => ({
       createLiveLink: (hours: number) => mockLive.createLiveLink(hours),
       getLiveLinks: () => mockLive.getLiveLinks(),
       endLiveLink: (id: string) => mockLive.endLiveLink(id),
-      endLiveLinks: () => mockLive.endLiveLinks()
+      endLiveLinks: () => mockLive.endLiveLinks(),
+      pullPlaces: () => mockPlaces.pullPlaces(),
+      storePlaces: (version: number, list: string) => mockPlaces.storePlaces(version, list),
+      keepSyncedPlaces: (version: number, list: string) => mockPlaces.keepSyncedPlaces(version, list)
     }
   }
 }))
@@ -40,4 +44,20 @@ it("hands the live link calls to the module as they are", async () => {
   expect(mockLive.endLiveLink).toHaveBeenCalledWith("a")
   await ColotaServerService.endLiveLinks()
   expect(mockLive.endLiveLinks).toHaveBeenCalledTimes(1)
+})
+
+it("hands the places calls to the module as they are, a refusal included, which the sync reads as a conflict", async () => {
+  const pulled = { version: 3, list: '{"places":[]}', syncedVersion: 2, synced: null }
+  mockPlaces.pullPlaces.mockResolvedValueOnce(pulled).mockResolvedValueOnce(null)
+  await expect(ColotaServerService.pullPlaces()).resolves.toBe(pulled)
+  await expect(ColotaServerService.pullPlaces()).resolves.toBeNull()
+
+  mockPlaces.storePlaces.mockResolvedValueOnce(4)
+  await expect(ColotaServerService.storePlaces(3, "{}")).resolves.toBe(4)
+  expect(mockPlaces.storePlaces).toHaveBeenCalledWith(3, "{}")
+  mockPlaces.storePlaces.mockRejectedValueOnce(Object.assign(new Error("409"), { code: "E_REFUSED" }))
+  await expect(ColotaServerService.storePlaces(3, "{}")).rejects.toMatchObject({ code: "E_REFUSED", message: "409" })
+
+  await ColotaServerService.keepSyncedPlaces(4, "{}")
+  expect(mockPlaces.keepSyncedPlaces).toHaveBeenCalledWith(4, "{}")
 })

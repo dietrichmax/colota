@@ -23,6 +23,7 @@ import com.Colota.colotaserver.trash.TrashedPoints
 import com.Colota.data.ColotaTables.BLOCKS
 import com.Colota.data.ColotaTables.DAYS
 import com.Colota.data.ColotaTables.HISTORY
+import com.Colota.data.ColotaTables.PLACES
 import com.Colota.data.ColotaTables.PURGE
 import com.Colota.data.ColotaTables.PURGE_DAYS
 import com.Colota.data.ColotaTables.STATE
@@ -250,7 +251,7 @@ class ColotaSync(
         val db = dbHelper.writableDatabase
         db.inTransaction {
             TrashedPoints.restoreAll(db)
-            for (table in listOf(BLOCKS, DAYS, STATE, HISTORY, PURGE, PURGE_DAYS)) {
+            for (table in listOf(BLOCKS, DAYS, STATE, HISTORY, PURGE, PURGE_DAYS, PLACES)) {
                 db.execSQL("DELETE FROM $table")
             }
         }

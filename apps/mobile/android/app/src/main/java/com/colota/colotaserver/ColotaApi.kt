@@ -101,6 +101,9 @@ data class TrashEntry(val id: String, val from: LocalDate, val to: LocalDate, va
 /** A live link the server created: [id] in base64url, [endsAt] in Unix seconds. */
 class CreatedLiveLink(val id: String, val endsAt: Long)
 
+/** The account's sealed places list, null before the first write; [version] counts the writes. */
+class StoredPlaces(val version: Long, val sealed: ByteArray?)
+
 /**
  * The phone's routes of Colota Server. [baseUrl] is the server's address, [token] the device token from [pair] (null
  * before pairing). Bodies, answers and tokens are never logged, since they hold the pairing code, passwords and blocks.
@@ -262,6 +265,16 @@ class ColotaApi(
     suspend fun endLiveLink(id: String): Answer<Unit> {
         require(id.matches(LINK_ID)) { "Not a link ID" }
         return call("/v1/live-links/$id", null, 204, method = "DELETE", route = "DELETE /v1/live-links/:id") { }
+    }
+
+    suspend fun places(): Answer<StoredPlaces> = call("/v1/places", null, 200) { json ->
+        StoredPlaces(json.getLong("version"), if (json.isNull("places")) null else bytes(json.getString("places")))
+    }
+
+    /** Replaces the list read at [version] and answers the new version; 409 when another writer stored one since. */
+    suspend fun storePlaces(version: Long, sealed: ByteArray): Answer<Long> {
+        val body = JSONObject().put("version", version).put("places", base64(sealed))
+        return call("/v1/places", body, 200, method = "PUT") { json -> json.getLong("version") }
     }
 
     private suspend fun <T> call(

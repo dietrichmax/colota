@@ -132,6 +132,21 @@ class BackupRestorerTest {
     }
 
     @Test
+    fun `a restore forgets the synced places list, so the next sync joins the restored places to the account's`() {
+        seedDatabase(latPrefix = 51.0)
+        saveColotaState(account = "live", takeover = ColotaState.MADE_HERE)
+        db.writableDatabase.execSQL("INSERT INTO colota_places (id, version, list, behind) VALUES (1, 3, 'archive', 0)")
+        val backup = backupBytes()
+        db.writableDatabase.execSQL("UPDATE colota_places SET version = 7, list = 'live'")
+
+        restorer.restore(ByteArrayInputStream(backup), password)
+
+        // With either list a place named since the backup would read as deleted on this phone.
+        assertEquals("0", colotaQuery("SELECT COUNT(*) FROM colota_places"))
+        assertEquals("live", colotaQuery("SELECT account FROM colota_state"))
+    }
+
+    @Test
     fun `a fresh account sends the restored points, so restoring right after creating it brings the history up`() {
         seedDatabase(latPrefix = 51.0)
         val backup = backupBytes()

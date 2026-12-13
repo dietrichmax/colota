@@ -10,6 +10,7 @@ import com.Colota.colotaserver.sync.ColotaState
 import com.Colota.data.ColotaTables.BLOCKS
 import com.Colota.data.ColotaTables.DAYS
 import com.Colota.data.ColotaTables.HISTORY
+import com.Colota.data.ColotaTables.PLACES
 import com.Colota.data.ColotaTables.PURGE
 import com.Colota.data.ColotaTables.PURGE_DAYS
 import com.Colota.data.ColotaTables.STATE
@@ -22,7 +23,8 @@ internal object LiveState {
 
     /**
      * Keeps the live location id sequence when it is higher, since Colota Server numbers a point by its id, and the
-     * live Colota Server tables, since the sync state belongs to this phone's keys, which no backup holds.
+     * live Colota Server tables but the synced places list, since the sync state belongs to this phone's keys, which
+     * no backup holds.
      */
     fun keep(candidate: File, live: String) {
         SQLiteDatabase.openDatabase(candidate.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
@@ -62,6 +64,9 @@ internal object LiveState {
         }
         // The live history ids name live rows, not restored ones.
         db.execSQL("DELETE FROM main.$HISTORY")
+        // Without a synced list the next sync merges the restored places into the account's, so the places named
+        // since the backup stay.
+        db.execSQL("DELETE FROM main.$PLACES")
         val restored = db.rawQuery("SELECT COALESCE(MAX(id), 0) FROM main.$TABLE_LOCATIONS", null)
             .use { it.moveToFirst(); it.getLong(0) }
         // A fresh account sends the restored points; one that gave points to days or took over an account never does,

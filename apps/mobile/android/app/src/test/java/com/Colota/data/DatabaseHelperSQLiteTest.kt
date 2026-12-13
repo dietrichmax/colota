@@ -789,7 +789,7 @@ class DatabaseHelperSQLiteTest {
             buildList { while (it.moveToNext()) add(it.getString(1)) }
         }
         SQLiteDatabase.openDatabase(candidate.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { migrated ->
-            assertEquals(9, colotaSchema().size)
+            assertEquals(10, colotaSchema().size)
             assertEquals(colotaSchema(), colotaSchema(migrated))
             assertEquals(columns(db.readableDatabase), columns(migrated))
         }
@@ -840,6 +840,23 @@ class DatabaseHelperSQLiteTest {
 
         assertEquals(expected, colotaSchema())
         assertEquals(listOf(trashed), db.getLocationsChronological(10, 0).map { it["id"] })
+        assertEquals(0L, DatabaseUtils.queryNumEntries(db.readableDatabase, ColotaTables.STATE))
+    }
+
+    @Test
+    fun `a version 12 database from before the synced places list gets it, so its phone takes the account again`() {
+        val expected = colotaSchema()
+        db.writableDatabase.run {
+            execSQL(
+                "INSERT INTO colota_state (id, account, device, key_check, registered, takeover, seen_id, base_id) " +
+                    "VALUES (1, 'account', 'device', 'check', 1, 0, 0, 0)"
+            )
+            execSQL("DROP TABLE colota_places")
+        }
+
+        reopen()
+
+        assertEquals(expected, colotaSchema())
         assertEquals(0L, DatabaseUtils.queryNumEntries(db.readableDatabase, ColotaTables.STATE))
     }
 
