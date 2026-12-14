@@ -25,8 +25,17 @@ function sameSecret(a: string, b: string): boolean {
   return timingSafeEqual(hashA, hashB)
 }
 
-/** The first account, or a backup restored in its place, while the server has no setup. */
-export function setupRoutes(app: FastifyInstance, pool: Pool, setupToken: string | undefined, jobs: BackupJobs) {
+/**
+ * The first account, or a backup restored in its place, while the server has no setup. `resetByMail` tells the sign-in
+ * page whether Forgot password? can mail a link.
+ */
+export function setupRoutes(
+  app: FastifyInstance,
+  pool: Pool,
+  setupToken: string | undefined,
+  jobs: BackupJobs,
+  resetByMail: boolean
+) {
   let setUpSeen = false
   const isSetUpNow = async () => (setUpSeen ||= await isSetUp(pool))
 
@@ -34,12 +43,12 @@ export function setupRoutes(app: FastifyInstance, pool: Pool, setupToken: string
     const { restore } = jobs
     // A restore holds every table, so while one runs the answer comes from memory; only an admin restores a set-up server.
     if (restore?.state === "running") {
-      if (!restore.fromSetup) return { needed: false, needsToken: false }
+      if (!restore.fromSetup) return { needed: false, needsToken: false, resetByMail }
       return { needed: true, needsToken: Boolean(setupToken), version: VERSION, restore: "running" }
     }
     // Also once set up, so a page whose restore a setup beat doesn't take that for its own.
     const failed = restore?.fromSetup && restore.state === "failed" ? "failed" : null
-    if (await isSetUpNow()) return { needed: false, needsToken: false, ...(failed && { restore: failed }) }
+    if (await isSetUpNow()) return { needed: false, needsToken: false, resetByMail, ...(failed && { restore: failed }) }
     return { needed: true, needsToken: Boolean(setupToken), version: VERSION, restore: failed }
   })
 

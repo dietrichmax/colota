@@ -7,6 +7,9 @@ import { hkdf } from "@noble/hashes/hkdf.js"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { type Bytes, concat, frame, text } from "./bytes.ts"
 
+/** The label FORMATS.md binds a wrapped seed to, beside the account ID. */
+export const WRAPPED_KEY_LABEL = "colota/wrapped-key/v2"
+
 const derived = (seed: Uint8Array, info: string) => concat(hkdf(sha256, seed, undefined, text.encode(info), 32))
 
 const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((byte, i) => byte === b[i])
@@ -47,4 +50,19 @@ export async function openSeed(
   if (sameBytes(derived(seed, "colota/key-check/v2"), keyCheck)) return seed
   seed.fill(0)
   return null
+}
+
+/** The 60 bytes FORMATS.md stores as the wrapped seed: IV, the seed encrypted under `unlockKey` and the tag. */
+export async function wrapSeed(
+  unlockKey: Bytes,
+  seed: Uint8Array,
+  account: Uint8Array,
+  iv: Bytes = crypto.getRandomValues(new Uint8Array(12))
+): Promise<Bytes> {
+  const sealed = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv, additionalData: frame([text.encode(WRAPPED_KEY_LABEL), account]) },
+    await crypto.subtle.importKey("raw", unlockKey, "AES-GCM", false, ["encrypt"]),
+    seed as Bytes
+  )
+  return concat(iv, new Uint8Array(sealed))
 }

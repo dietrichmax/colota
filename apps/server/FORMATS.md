@@ -44,7 +44,7 @@ The unlock key is 32 bytes of HKDF-SHA256 with the same 32 Argon2id bytes as the
 
 The wrapped seed is 60 bytes: a random 12-byte IV, the seed encrypted with AES-256-GCM under the unlock key and the 16-byte tag. The additional data is `frame(["colota/wrapped-key/v2", account])` with the account's 16 raw bytes, so a wrapped seed doesn't open for another account. A reader drops the seed when the tag doesn't match, which means a wrong password or a wrapped seed made with an older password or email, and when its `keyCheck` isn't the account's.
 
-A wrapped seed opens only with the password and email it was made with, so changing either needs a new one. Anyone who holds it, a database backup included, can guess passwords offline at one Argon2id run per guess, and a right guess opens the whole history. New Argon2id parameters come with new `login`, `unlock` and `wrapped-key` labels.
+A wrapped seed opens only with the password and email it was made with, so changing either needs a new one, which the browser that changes them makes from the old one. Anyone who holds it, a database backup included, can guess passwords offline at one Argon2id run per guess, and a right guess opens the whole history. New Argon2id parameters come with new `login`, `unlock` and `wrapped-key` labels.
 
 ## Phone Unlock
 

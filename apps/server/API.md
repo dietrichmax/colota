@@ -152,6 +152,8 @@ The recording phone removes each due entry for good:
 
 A password reset deletes the wrapped seed and leaves every device paired, so the phone keeps uploading. The browser can't read again until the phone wraps the seed with the new password, and a wrap with the old password gets 403. When `GET /v1/account` answers `"wrappedKey": false`, the recording phone asks the user for the password and stores the wrapped seed again.
 
+A change of the email or password in the browser stores the seed wrapped for the new ones, so the phone needs nothing; without a wrapped seed before, there is none after. The email can change, so the phone reads it from `GET /v1/device` each time it wraps.
+
 ### Unlocking a Browser
 
 A browser shows a QR code for 2 minutes (`FORMATS.md`, Phone Unlock), and any device of the same user may answer it once.

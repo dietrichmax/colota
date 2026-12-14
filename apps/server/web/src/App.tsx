@@ -19,7 +19,7 @@ import { DayPage, type DayPlace } from "./pages/DayPage.tsx"
 import { ImportPage } from "./pages/ImportPage.tsx"
 import { PlacePage } from "./pages/PlacePage.tsx"
 import { PlacesPage } from "./pages/PlacesPage.tsx"
-import { forget } from "./history/keepUnlocked.ts"
+import { forget, keepUnlocked } from "./history/keepUnlocked.ts"
 import { LoginPage } from "./pages/LoginPage.tsx"
 import { ResetPasswordPage } from "./pages/ResetPasswordPage.tsx"
 import { SettingsPage } from "./pages/SettingsPage.tsx"
@@ -173,6 +173,19 @@ export function App() {
       .finally(() => (signingOut.current = false))
   }
 
+  // The change ended the session and with it the kept key, so a tab kept unlocked keeps it again under the new email.
+  async function loginChanged(email: string) {
+    // Lock zeroes the key: a copy stays whole while this waits, and a Lock meanwhile keeps nothing.
+    const key = kept && recoveryKey ? recoveryKey.slice() : null
+    try {
+      await stopKeeping()
+      if (key && recoveryKey?.some(Boolean) && !(await keepUnlocked(email, key))) setKept(false)
+    } finally {
+      key?.fill(0)
+    }
+    refresh()
+  }
+
   // Both links sign this browser in to the link's account, so the old one's history must close.
   function linkDone() {
     stopKeeping().then(lock)
@@ -217,6 +230,8 @@ export function App() {
                 onImport={() => open("import")}
                 onLockHere={() => stopKeeping().then(lock)}
                 onSignedOut={signedOut}
+                onRenamed={refresh}
+                onLoginChanged={loginChanged}
                 onUnlock={() => {
                   open("history")
                   unlockFor.current = tab

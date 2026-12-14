@@ -1,0 +1,72 @@
+.account-you {
+  flex-direction: row;
+  align-items: center;
+}
+
+.account-initial {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-touch);
+  height: var(--size-touch);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-primary);
+  color: var(--color-text-on-primary);
+  font-size: var(--fs-heading);
+  font-weight: 600;
+}
+
+.account-who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  overflow-wrap: anywhere;
+}
+
+.account-name {
+  font-size: var(--fs-card-title);
+  font-weight: 600;
+}
+
+.account-email,
+.sign-in-hint {
+  font-size: var(--fs-description);
+  color: var(--color-text-secondary);
+}
+
+.account-role {
+  padding: var(--space-xs) var(--space-md);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+  font-size: var(--fs-description);
+  font-weight: 600;
+}
+
+.sign-in-row {
+  flex-wrap: wrap;
+}
+
+.sign-in-label {
+  flex: 0 0 9em;
+  color: var(--color-text-secondary);
+}
+
+.sign-in-value {
+  flex: 1 1 12em;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  overflow-wrap: anywhere;
+}
+
+/* On a phone the label goes above, so the value and its button share a line. */
+@media (max-width: 700px) {
+  .sign-in-label {
+    flex-basis: 100%;
+  }
+}

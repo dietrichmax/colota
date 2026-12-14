@@ -54,6 +54,30 @@ export function silentPhoneMail(to: string, phone: string, lastContact: Date, ur
   }
 }
 
+/** The link a user asked for at Forgot password?, to the address the account signs in with. */
+export function resetMail(to: string, url: string, token: string): Mail {
+  return {
+    to,
+    subject: "Reset your Colota Server password",
+    text:
+      `Someone asked to reset the password for this address on ${url}. Open this link within an hour to set a new one:\n\n` +
+      `${url}/#reset=${token}\n\n` +
+      "The link works once. If you didn't ask, ignore this email and your password stays as it is.\n\n" +
+      "After the reset your history stays locked until Colota on your phone takes the new password.\n"
+  }
+}
+
+/** Goes to the old address, so someone who changed it with a stolen password doesn't do it unseen. */
+export function emailChangedMail(to: string, newEmail: string, at: Date, url: string | undefined): Mail {
+  return {
+    to,
+    subject: "Your Colota Server email changed",
+    text:
+      `Your account on ${url ?? "your Colota Server"} signs in with ${newEmail} instead of this address since ${utcTime(at)} UTC.\n\n` +
+      "If this wasn't you, someone knows your password. Ask an admin of the server to reset it.\n"
+  }
+}
+
 /** Sends without holding up the request. The log names only the kind of failure: an SMTP answer can carry the address. */
 export function sendLater(mailer: Mailer | undefined, mail: Mail) {
   if (!mailer) return

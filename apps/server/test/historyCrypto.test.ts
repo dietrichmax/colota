@@ -4,7 +4,7 @@ import { test } from "node:test"
 import { deflateRawSync } from "node:zlib"
 import { type Bytes, frame, fromBase64, text, unframe } from "../web/src/history/bytes.ts"
 import { openSealedKey, sealKey } from "../web/src/history/keptKey.ts"
-import { blockKeyOf, openSeed } from "../web/src/history/keys.ts"
+import { blockKeyOf, openSeed, wrapSeed } from "../web/src/history/keys.ts"
 import { pointsOf } from "../web/src/history/day.ts"
 import { decodePoints, localDate, openBlock, type Point } from "../web/src/history/points.ts"
 
@@ -50,6 +50,14 @@ test("the browser opens the seed with the password and reads the blocks of fixtu
       })
     )
   }
+})
+
+test("the browser wraps the seed byte for byte as fixtures/server, so a phone and every browser open it", async () => {
+  const wrapped = fromBase64(fixture.password.wrappedKey)
+
+  const made = await wrapSeed(fromBase64(fixture.password.unlockKey), seed(), account, wrapped.slice(0, 12))
+
+  assert.deepEqual(made, wrapped)
 })
 
 test("a wrong password, a wrapped seed of another account or a seed that isn't the account's opens nothing", async () => {

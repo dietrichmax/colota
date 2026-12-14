@@ -109,7 +109,7 @@ test("mail set up but failing fails, naming the settings to look at by the mail 
   assert.deepEqual(failedTitles({ mail: { mail: "failed", mailError: "EAUTH" } }), ["Email"])
   assert.equal(
     checkNote(setupChecks({ ...healthy, mail: { mail: "failed" } })),
-    "No email arrives when a phone is paired."
+    "No email arrives when a phone is paired, and Forgot password? mails no reset link."
   )
 })
 

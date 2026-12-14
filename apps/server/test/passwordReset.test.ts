@@ -361,6 +361,24 @@ test("a pairing code or reset link asked with a password that a reset changes me
   assert.equal((await link.superuser.query("select 1 from password_resets")).rowCount, 0)
 })
 
+test("a login change checked with a password that a reset changes meanwhile changes nothing", async (t) => {
+  const changed = await resetDuring(t, ({ asAnna }) =>
+    asAnna("POST", "/api/me/login", {
+      password: anna.password,
+      email: "anna@mail.example.org",
+      newPassword: loginKey("a third password"),
+      wrappedKey: WRAPPED
+    })
+  )
+
+  // The reset ended the session the change came with.
+  assert.equal(changed.res.statusCode, 401)
+  assert.equal(sessionOf(changed.res), undefined)
+  assert.equal((await changed.login(anna.email, newPassword)).statusCode, 204)
+  const { rows } = await changed.superuser.query("select wrapped_key from account_keys")
+  assert.deepEqual(rows, [{ wrapped_key: null }])
+})
+
 test("a wrapped key store that waits for a reset is refused, since the password it was checked with is gone", async (t) => {
   const { linkFor, reset, storeWrapped, superuser } = await resetting(t)
   const { token } = (await linkFor(anna.email)).json()

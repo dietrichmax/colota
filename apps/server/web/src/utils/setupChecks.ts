@@ -150,7 +150,8 @@ function email({ mail }: Input): CheckResult {
   if (mail.mail === "off") {
     return {
       title,
-      detail: "Off. Set COLOTA_SMTP_HOST to get an email when a phone is paired with your account.",
+      detail:
+        "Off. Set COLOTA_SMTP_HOST to get an email when a phone is paired with your account, and with COLOTA_URL for Forgot password? to mail reset links.",
       off: true
     }
   }
@@ -161,7 +162,7 @@ function email({ mail }: Input): CheckResult {
       MAIL_ERRORS[mail.mailError ?? ""] ??
       `Colota Server can't reach the mail server (${mail.mailError}). Check COLOTA_SMTP_HOST, COLOTA_SMTP_PORT and COLOTA_SMTP_SECURITY.`,
     ok: false,
-    consequence: "No email arrives when a phone is paired."
+    consequence: "No email arrives when a phone is paired, and Forgot password? mails no reset link."
   }
 }
 

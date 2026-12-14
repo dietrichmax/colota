@@ -676,7 +676,7 @@ test("the setup status tells a first visit to set up and whether it needs the to
     assert.deepEqual(await status(), { needed: true, needsToken: true, version: VERSION, restore: null })
   assert.equal((await post("/api/setup", { ...anna, token: "only-the-owner-knows" })).statusCode, 204)
 
-  assert.deepEqual(await status(), { needed: false, needsToken: false })
+  assert.deepEqual(await status(), { needed: false, needsToken: false, resetByMail: false })
 })
 
 test("a queue runs some tasks, lets some wait in order and refuses the rest, also after a task fails", async () => {
