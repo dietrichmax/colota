@@ -37,12 +37,13 @@ internal object ColotaTables {
 
     /**
      * A locations row a bulk delete may take: unpaired, before the server's range, taken unedited from the account's
-     * history or in a day the server holds.
+     * history or in a day the server holds and no purge is about to delete.
      */
     const val BACKED_UP = "(NOT EXISTS (SELECT 1 FROM $STATE) OR timestamp / 86400 < $FIRST_DAY OR " +
         "id IN (SELECT id FROM $HISTORY WHERE edited = 0) OR ($OWN AND id <= (SELECT seen_id FROM $STATE) AND " +
         "timestamp / 86400 IN (SELECT d.day FROM $DAYS d WHERE d.dirty = 0 AND d.edits = 0 AND " +
-        "NOT EXISTS (SELECT 1 FROM $BLOCKS b WHERE b.day = d.day AND b.state = $PENDING))))"
+        "NOT EXISTS (SELECT 1 FROM $BLOCKS b WHERE b.day = d.day AND b.state = $PENDING) AND " +
+        "d.day NOT IN (SELECT day FROM $PURGE_DAYS))))"
 
     // Every edit of a point that is ever sent counts, even of one no block holds yet, since a pass may be sealing it
     // without the edit.
@@ -65,7 +66,8 @@ internal object ColotaTables {
     // account made here, 1 while a takeover waits for its switch or reads the history, 2 after. `seen_id` is the last
     // locations id given to a day. Points at or below `base_id` are never sent: they were on the phone when it took
     // over an account, or came back with a backup. `uploaded_at` is when the server last stored a block, `failure` and
-    // `failure_status` why the last pass stopped (see ColotaStatus).
+    // `failure_status` why the last pass stopped (see ColotaStatus). `restore_id` is the server's restore ID the phone's
+    // blocks were last compared under, null until the first compare.
     private const val CREATE_STATE = """
         CREATE TABLE $STATE (
             id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -78,7 +80,8 @@ internal object ColotaTables {
             base_id INTEGER NOT NULL,
             uploaded_at INTEGER,
             failure TEXT,
-            failure_status INTEGER
+            failure_status INTEGER,
+            restore_id TEXT
         )
     """
 

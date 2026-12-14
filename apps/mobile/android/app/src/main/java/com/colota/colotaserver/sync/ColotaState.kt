@@ -94,6 +94,14 @@ internal object ColotaState {
         check(db.update(STATE, values, "device = ?", arrayOf(device)) == 1) { "The sync state holds another phone ID" }
     }
 
+    /** The server's restore ID the phone's blocks were last compared under, null before the first compare. */
+    fun restoreId(db: SQLiteDatabase): String? =
+        db.rawQuery("SELECT restore_id FROM $STATE", null).use { if (it.moveToFirst()) it.getString(0) else null }
+
+    fun keepRestoreId(db: SQLiteDatabase, restoreId: String) {
+        db.update(STATE, ContentValues().apply { put("restore_id", restoreId) }, null, null)
+    }
+
     fun markTakenOver(db: SQLiteDatabase) {
         db.update(STATE, ContentValues().apply { put("takeover", TAKEN_OVER) }, "takeover = $TAKING_OVER", null)
     }

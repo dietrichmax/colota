@@ -169,14 +169,19 @@ class ColotaApiTest {
     @Test
     fun `account and days are read with nulls for what the server leaves empty`() = runBlocking {
         val info = """{"account":"YWNj","keyCheck":"AQI=","firstDay":null,"lastDay":null"""
-        reply = Reply(200, "$info,\"wrappedKey\":false}")
+        val restore = """"restoreId":"8c0e6a52-4f3b-4d7a-9e21-6b5f0c3d2a18""""
+        reply = Reply(200, "$info,\"wrappedKey\":false,$restore}")
         val account = (api.account() as Answer.Ok).value
         assertEquals("YWNj", account.account)
         assertArrayEquals(byteArrayOf(1, 2), account.keyCheck)
         assertNull(account.firstDay)
         assertFalse("The phone asks for the password again", account.wrappedKey)
+        assertEquals("8c0e6a52-4f3b-4d7a-9e21-6b5f0c3d2a18", account.restoreId)
         // A server that doesn't say is not taken as holding one, nor as missing one.
-        reply = Reply(200, "$info}")
+        reply = Reply(200, "$info,$restore}")
+        assertEquals(Answer.Retry(200), api.account())
+        // Nor as never restored, which would keep the phone from comparing its days after a restore.
+        reply = Reply(200, "$info,\"wrappedKey\":false}")
         assertEquals(Answer.Retry(200), api.account())
 
         reply = Reply(200, page(20425, next = "20426"))
@@ -186,6 +191,18 @@ class ColotaApiTest {
         val stored = page.days.single().inventory.single()
         assertArrayEquals("b".toByteArray(), stored.block)
         assertEquals("ZA==" to "cw==", stored.device to stored.series)
+    }
+
+    @Test
+    fun `a listing of the days asks for no blocks and reads an inventory without bytes`() = runBlocking {
+        reply = Reply(200, """{"days":[{"day":20425,"inventory":[{"hash":"aA==","device":"ZA==","series":"cw==",""" +
+            """"first":1,"last":59}]}],"next":null}""")
+        val days = mutableListOf<StoredDay>()
+        assertEquals(Answer.Ok(Unit), api.eachDay(20000, 20500, blocks = false) { days += it })
+        assertEquals("GET /v1/days?from=20000&to=20500&blocks=false", requests.last().let { "${it.method} ${it.path}" })
+        val listed = days.single().inventory.single()
+        assertEquals("aA==" to 59, listed.hash to listed.last)
+        assertNull(listed.block)
     }
 
     @Test

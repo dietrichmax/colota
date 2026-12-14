@@ -191,6 +191,84 @@ class ColotaPurgeTest {
         assertCleanedUp()
     }
 
+    @Test
+    fun `a purge a server restore undid runs again, and the phone's points don't land on the server twice`() {
+        val (kept, _) = recordAndTrash()
+        val backup = server.state()
+        settle()
+
+        server.restoreBackup(backup)
+        settle(passes = 6, from = recorded + 600)
+
+        assertServerHolds(kept)
+        assertEquals(kept, timestamps())
+        assertCleanedUp()
+    }
+
+    @Test
+    fun `a restore of a backup from before the entry brings its points back once, since the backup holds them`() {
+        val (kept, gone) = recordAndTrash()
+        val backup = server.state().let { RuleServer.State(it.live, it.replaced, it.deletions, restoreId = it.restoreId) }
+        settle()
+
+        server.restoreBackup(backup)
+        settle(passes = 6, from = recorded + 600)
+
+        assertServerHolds((kept + gone).sorted())
+        assertEquals("the phone deleted them for good", kept, timestamps())
+        assertCleanedUp()
+    }
+
+    @Test
+    fun `a rebuild whose delete the server refused is compared again, so a point sent since the backup goes up`() {
+        val (kept, gone) = recordAndTrash()
+        val backup = server.state().let { RuleServer.State(it.live, it.replaced, it.deletions, restoreId = it.restoreId) }
+        settle()
+        val late = at(day - 1, 20 * 3600)
+        db.saveLocation(latitude = 48.1, longitude = 11.6, timestamp = late)
+        settle(from = recorded + 300)
+
+        server.restoreBackup(backup)
+        server.refuseDeleteOf = 1
+        settle(passes = 6, from = recorded + 900)
+
+        assertServerHolds((kept + gone + late).sorted())
+        assertCleanedUp()
+    }
+
+    @Test
+    fun `a purge that hasn't read its days yet doesn't keep the phone from comparing them after a restore`() {
+        val (kept, _) = recordAndTrash()
+        val backup = server.state()
+        val late = at(day + 1, 12 * 3600)
+        db.saveLocation(latitude = 48.1, longitude = 11.6, timestamp = late)
+        runBlocking { sync().sync(server.api) { recorded + 60 } }
+        // As the purge writes it before its read, which a read that failed leaves in place.
+        db.writableDatabase.execSQL("INSERT INTO colota_purge (entry, read) VALUES (?, 0)", arrayOf(entry.id))
+
+        server.restoreBackup(backup)
+        val later = at(day + 1, 13 * 3600)
+        db.saveLocation(latitude = 48.1, longitude = 11.6, timestamp = later)
+        settle(passes = 6, from = recorded + 600)
+
+        assertServerHolds((kept + late + later).sorted())
+        assertCleanedUp()
+    }
+
+    @Test
+    fun `a day the server deleted before its answer got lost keeps the phone's points through a bulk delete`() {
+        val (kept, _) = recordAndTrash()
+        server.loseDeleteOf = 1
+        runBlocking { pass(recorded + 60) }
+
+        db.deleteOlderThan(0)
+        settle(from = recorded + 60)
+
+        assertServerHolds(kept)
+        assertEquals("only the day the server still held went", listOf(dayBeforeNoon), timestamps())
+        assertCleanedUp()
+    }
+
     /** Records the points of three dates, uploads them, then trashes [entry] and [also]. */
     private fun recordAndTrash(also: TrashEntry? = null, skew: Long = 0): Pair<List<Long>, List<Long>> = runBlocking {
         for (time in listOf(dayBeforeNoon, justAfterMidnight, morning, nextDay)) {
@@ -203,9 +281,9 @@ class ColotaPurgeTest {
     }
 
     /** A few passes a minute apart, as [ColotaUploads] runs them, enough to delete, upload again and end. */
-    private fun settle(skew: Long = 0) = runBlocking {
-        var now = recorded
-        repeat(4) {
+    private fun settle(skew: Long = 0, passes: Int = 4, from: Long = recorded) = runBlocking {
+        var now = from
+        repeat(passes) {
             now += 60
             server.now = now + skew
             pass(now)
