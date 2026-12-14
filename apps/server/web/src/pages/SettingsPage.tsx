@@ -5,6 +5,7 @@
 
 import type { ReactNode } from "react"
 import type { Me } from "../api.ts"
+import { AccountSection } from "../components/features/account/AccountSection.tsx"
 import { BackLink } from "../components/ui/BackLink.tsx"
 import {
   BackupIcon,
@@ -16,7 +17,6 @@ import {
   UsersIcon
 } from "../components/ui/icons.tsx"
 import { PickRow } from "../components/ui/PickList.tsx"
-import { Row, Rows } from "../components/ui/Rows.tsx"
 import { routeHash, SETTINGS_TABS, type SettingsTab } from "../utils/route.ts"
 import type { HistoryStays } from "../hooks/useHistoryStays.ts"
 import { useMediaQuery } from "../hooks/useMediaQuery.ts"
@@ -62,6 +62,9 @@ type Props = {
   onLockHere: () => Promise<void>
   onUnlock: () => void
   onSignedOut: () => void
+  onRenamed: () => void
+  /** The email and password changed, which signed this browser in again under `email`. */
+  onLoginChanged: (email: string) => Promise<void>
 }
 
 /** The sections as a list beside the open one, each at its own address; on a phone the list, then one section. */
@@ -77,7 +80,9 @@ export function SettingsPage({
   onImport,
   onLockHere,
   onUnlock,
-  onSignedOut
+  onSignedOut,
+  onRenamed,
+  onLoginChanged
 }: Props) {
   const admin = me.role === "admin"
   const ids = SETTINGS_TABS.filter((id) => id !== "users" || admin)
@@ -129,9 +134,7 @@ export function SettingsPage({
       </nav>
       <div className="content settings-panel">
         {shown === "account" && (
-          <Rows label="Account" titled>
-            <Row label="Email">{me.email}</Row>
-          </Rows>
+          <AccountSection me={me} onRenamed={onRenamed} onLoginChanged={onLoginChanged} onSignedOut={onSignedOut} />
         )}
         {shown === "devices" && (
           <DevicesTab

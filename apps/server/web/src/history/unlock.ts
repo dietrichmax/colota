@@ -7,7 +7,7 @@ import { type Account, fetchWrappedKey, readAccount, type WrappedKeyResult } fro
 import type { PasswordKeys } from "../password/derive.ts"
 import { passwordMessage } from "../utils/passwordMessage.ts"
 import { fromBase64 } from "./bytes.ts"
-import { openSeed } from "./keys.ts"
+import { openSeed, WRAPPED_KEY_LABEL } from "./keys.ts"
 
 type UnlockResult =
   | { kind: "ok"; recoveryKey: Uint8Array; account: string }
@@ -55,7 +55,7 @@ export async function unlockWith(keys: PasswordKeys): Promise<UnlockResult> {
     const recoveryKey = await openSeed(
       fromBase64(keys.unlockKey),
       fromBase64(wrapped.wrappedKey),
-      "colota/wrapped-key/v2",
+      WRAPPED_KEY_LABEL,
       fromBase64(wrapped.account),
       keyCheckOf(account)
     )

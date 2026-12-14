@@ -34,8 +34,8 @@ async function everythingStored(superuser: Pool) {
 
 test("the server stores no password, token or code in any column and shows no row to another household", async (t) => {
   const history = await wholeHistory(t)
-  const { server, phone, nextToken, ben, bensNewPassword, bensSession, bensBrowser, userAgent } = history
-  const { invite, pairing, usedReset, openReset, importToken } = history
+  const { server, phone, nextToken, ben, bensNewPassword, bensChangedPassword, bensSession, bensBrowser } = history
+  const { bensChangedSession, userAgent, invite, pairing, usedReset, openReset, mailedReset, importToken } = history
 
   const { stored, unset } = await everythingStored(server.superuser)
   assert.deepEqual(unset, [], "every column holds a value, so the search covers all of them")
@@ -54,15 +54,21 @@ test("the server stores no password, token or code in any column and shows no ro
     ["device token", tokenForms(server.token)],
     ["new device token", tokenForms(nextToken)],
     ["invited person's new login key", [Buffer.from(bensNewPassword), Buffer.from(bensNewPassword, "base64")]],
+    [
+      "invited person's login key after the change",
+      [Buffer.from(bensChangedPassword), Buffer.from(bensChangedPassword, "base64")]
+    ],
     ["invite token", tokenForms(invite.token)],
     ["used reset token", tokenForms(usedReset.token)],
     ["open reset token", tokenForms(openReset.token)],
+    ["mailed reset token", tokenForms(mailedReset)],
     ["pairing code", tokenForms(pairing.code)],
     ["import token", tokenForms(importToken)],
     ["session cookie", tokenForms(server.session)],
     ["browser cookie", tokenForms(server.browser)],
     ["invited person's session cookie after the reset", tokenForms(bensSession)],
     ["invited person's browser cookie after the reset", tokenForms(bensBrowser)],
+    ["invited person's session cookie after the change", tokenForms(bensChangedSession)],
     ["User-Agent", [Buffer.from(userAgent), Buffer.from("Gecko")]]
   ])
   for (const [name, forms] of secrets) {

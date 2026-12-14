@@ -4,7 +4,7 @@
  */
 
 import type { Pool, PoolClient } from "pg"
-import { createLogin, createToken, hashToken, holdPassword, type Login, type User } from "./accounts.ts"
+import { createToken, hashToken, holdPassword, type Login, replaceLogins, type User } from "./accounts.ts"
 import { inHousehold, inScope, setScope } from "../db/database.ts"
 import { hashPassword } from "./passwords.ts"
 
@@ -40,7 +40,7 @@ export function createReset(
   })
 }
 
-/** For the command in the container, which knows the email but no household. */
+/** For the command in the container and Forgot password?, which know the email but no household. */
 export function createResetByEmail(pool: Pool, email: string): Promise<Reset | undefined> {
   const address = email.toLowerCase()
   return inScope(pool, "login_email", address, async (client) => {
@@ -96,9 +96,6 @@ export async function resetPassword(
     // account_keys before users, as a wrapped key store locks them, or the two could deadlock.
     await client.query("update account_keys set wrapped_key = null where user_id = $1", [user_id])
     await client.query("update users set password_hash = $2 where id = $1", [user_id, passwordHash])
-    for (const table of ["sessions", "browsers", "pairings"]) {
-      await client.query(`delete from ${table} where user_id = $1`, [user_id])
-    }
-    return createLogin(client, household_id, user_id, label)
+    return replaceLogins(client, household_id, user_id, label)
   })
 }

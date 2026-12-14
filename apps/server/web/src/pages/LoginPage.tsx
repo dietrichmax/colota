@@ -4,7 +4,8 @@
  */
 
 import { type FormEvent, useState } from "react"
-import type { LoginResult } from "../api.ts"
+import { type LoginResult, readSetupStatus } from "../api.ts"
+import { ResetByMail, ResetHint } from "../components/features/account/ForgotPassword.tsx"
 import { Button } from "../components/ui/Button.tsx"
 import { Card } from "../components/ui/Card.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
@@ -28,6 +29,20 @@ function messageFor(result: Exclude<LoginResult, { kind: "ok" }>): string {
 export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const [email, setEmail] = useState("")
+  const [forgot, setForgot] = useState<"hint" | "mail" | null>(null)
+
+  // A failed read shows the way through an admin.
+  async function openForgot() {
+    if (forgot) return setForgot(null)
+    const mails = await readSetupStatus().then(
+      (status) => status.resetByMail === true,
+      () => false
+    )
+    setForgot(mails ? "mail" : "hint")
+  }
+
+  if (forgot === "mail") return <ResetByMail email={email} onBack={() => setForgot(null)} />
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -48,14 +63,26 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
       )}
       <form onSubmit={submit}>
         <Card>
-          <TextField label="Email" name="email" type="email" autoComplete="username" required />
+          <TextField
+            label="Email"
+            name="email"
+            type="email"
+            autoComplete="username"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
           <TextField label="Password" name="password" type="password" autoComplete="current-password" required />
           {message && <ErrorMessage>{message}</ErrorMessage>}
           <div className="actions">
             <Button type="submit" disabled={busy}>
               {busy ? "Signing in…" : "Sign in"}
             </Button>
+            <Button variant="plain" aria-expanded={forgot === "hint"} onClick={openForgot}>
+              Forgot password?
+            </Button>
           </div>
+          {forgot === "hint" && <ResetHint email={email} />}
         </Card>
       </form>
     </>

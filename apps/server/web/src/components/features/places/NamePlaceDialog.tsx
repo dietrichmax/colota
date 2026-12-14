@@ -22,7 +22,6 @@ import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
 import { Note } from "../../ui/Note.tsx"
 import { TextField } from "../../ui/TextField.tsx"
 import "../map/PlaceMapFrame.css"
-import "./NamePlaceDialog.css"
 
 const PlaceMap = lazy(() => import("../map/PlaceMap.tsx").then(({ PlaceMap }) => ({ default: PlaceMap })))
 
@@ -88,7 +87,7 @@ export function NamePlaceDialog({ at, place, onSave, onClose, onSignedOut }: Pro
       subtitle="Every stay within the distance below gets this name, on every day."
       onClose={onClose}
     >
-      <form className="name-place" onSubmit={save}>
+      <form className="dialog-form" onSubmit={save}>
         <TextField
           label="Name"
           value={name}

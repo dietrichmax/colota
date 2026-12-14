@@ -60,6 +60,8 @@ export function pair(
     if (!rows.length) return undefined
     const [{ household_id, user_id }] = rows
     await setScope(client, "household_id", household_id)
+    // Before the code: an email change locks the user and then deletes the code, which a pairing holding it deadlocks.
+    await client.query("select 1 from users where id = $1 for key share", [user_id])
 
     // A second phone with the same code waits here and then finds nothing.
     const used = await client.query("delete from pairings where code_hash = decode($1, 'hex')", [hash])

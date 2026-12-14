@@ -86,6 +86,19 @@ export async function createLogin(
   }
 }
 
+/** Ends every session, remembered browser and pairing code of the user and signs this browser in alone. */
+export async function replaceLogins(
+  client: PoolClient,
+  householdId: string,
+  userId: string,
+  label: string | null
+): Promise<Login> {
+  for (const table of ["sessions", "browsers", "pairings", "password_resets"]) {
+    await client.query(`delete from ${table} where user_id = $1`, [userId])
+  }
+  return createLogin(client, householdId, userId, label)
+}
+
 export async function isSetUp(pool: Pool): Promise<boolean> {
   return Boolean((await pool.query("select 1 from setup")).rowCount)
 }

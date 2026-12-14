@@ -4,11 +4,9 @@
  */
 
 import { type FormEvent, type ReactNode, useState } from "react"
-import { MIN_PASSWORD_LENGTH } from "../../password/rules.ts"
 import { Button } from "./Button.tsx"
 import { ErrorMessage } from "./ErrorMessage.tsx"
-import { IconButton } from "./IconButton.tsx"
-import { EyeIcon } from "./icons.tsx"
+import { NewPasswordField } from "./NewPasswordField.tsx"
 import { TextField } from "./TextField.tsx"
 import "./PasswordForm.css"
 
@@ -42,7 +40,6 @@ export function PasswordForm({
 }: Props) {
   const [working, setWorking] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
-  const [shown, setShown] = useState(false)
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -55,21 +52,7 @@ export function PasswordForm({
   }
 
   const field = newPassword ? (
-    <TextField
-      label="New password"
-      name="password"
-      type={shown ? "text" : "password"}
-      autoComplete="new-password"
-      required
-      autoFocus
-      minLength={MIN_PASSWORD_LENGTH}
-      hint={`At least ${MIN_PASSWORD_LENGTH} characters.`}
-      trailing={
-        <IconButton label="Show password" aria-pressed={shown} onClick={() => setShown(!shown)}>
-          <EyeIcon />
-        </IconButton>
-      }
-    />
+    <NewPasswordField name="password" autoFocus />
   ) : (
     <TextField label="Password" name="password" type="password" autoComplete="current-password" required autoFocus />
   )

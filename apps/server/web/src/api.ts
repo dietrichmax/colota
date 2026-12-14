@@ -84,6 +84,8 @@ export type SetupStatus = {
   needsToken: boolean
   version?: string
   restore?: "running" | "failed" | null
+  /** Set up only: whether Forgot password? can mail a link. */
+  resetByMail?: boolean
 }
 
 /** `busy`: a restore runs or the server was set up meanwhile, which the setup status tells apart. */
@@ -726,4 +728,38 @@ export async function readResetEmail(token: string): Promise<{ kind: "ok"; email
 export async function resetPassword(token: string, loginKey: string): Promise<{ kind: "ok" } | ResetRefusal> {
   const res = await sendJson("/api/password-reset", { token, password: loginKey })
   return res?.ok ? { kind: "ok" } : resetRefusalOf(res)
+}
+
+/** Mails a reset link if an account uses the email; the answer is the same when none does. */
+export async function requestReset(
+  email: string
+): Promise<{ kind: "ok" } | { kind: "limited"; retryAfterSeconds: number } | { kind: "failed" }> {
+  const res = await sendJson("/api/password-reset/request", { email })
+  if (res?.ok) return { kind: "ok" }
+  return res?.status === 429 ? limited(res) : { kind: "failed" }
+}
+
+export async function rename(
+  name: string
+): Promise<{ kind: "ok" } | { kind: "limited"; retryAfterSeconds: number } | { kind: "failed" }> {
+  const res = await sendJson("/api/me", { name }, "PATCH")
+  if (res?.status === 401) throw new SignedOut()
+  if (res?.ok) return { kind: "ok" }
+  return res?.status === 429 ? limited(res) : { kind: "failed" }
+}
+
+export type LoginChange = { password: string; email: string; newPassword: string; wrappedKey: string | null }
+
+export type LoginChangeResult = { kind: "ok" } | { kind: "emailTaken" } | PasswordRefusal
+
+/**
+ * Sets the email and the password with the seed wrapped again for both, and signs this browser in again. Takes login
+ * keys, never the passwords themselves.
+ */
+export async function changeLogin(change: LoginChange): Promise<LoginChangeResult> {
+  const res = await sendJson("/api/me/login", change)
+  // Also when a reset ended the session while the password was checked.
+  if (res?.status === 401) throw new SignedOut()
+  if (res?.ok) return { kind: "ok" }
+  return res?.status === 409 ? { kind: "emailTaken" } : refusalOf(res)
 }

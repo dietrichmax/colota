@@ -57,7 +57,7 @@ test("a new server restores a backup from its folder in place of the setup, and 
   assert.equal(started.headers["set-cookie"], undefined)
 
   assert.equal(done.state, "done", "message" in done ? done.message : "")
-  assert.deepEqual(await status(), { needed: false, needsToken: false })
+  assert.deepEqual(await status(), { needed: false, needsToken: false, resetByMail: false })
   assert.equal((await superuser.query("select 1 from blocks")).rowCount, 1)
   assert.equal((await post("/api/login", { email: anna.email, password: anna.password })).statusCode, 204)
   // Once set up, the folder's backups are an admin's to see and restore.
@@ -128,7 +128,7 @@ test("a restore from the setup leaves a server alone that was set up while it wa
   const failed = await restored()
   assert.deepEqual([failed.state, "message" in failed && failed.message], ["failed", "This server is already set up"])
   // Set up, but the page that started the restore must not read that as its backup restored.
-  assert.deepEqual(await status(), { needed: false, needsToken: false, restore: "failed" })
+  assert.deepEqual(await status(), { needed: false, needsToken: false, resetByMail: false, restore: "failed" })
   assert.equal((await superuser.query("select 1 from blocks")).rowCount, 0)
   assert.deepEqual((await superuser.query("select email from users")).rows, [{ email: "ben@example.com" }])
   // Nothing was there to save first.
@@ -148,7 +148,7 @@ test("while an admin restores a set-up server, the status says it is set up with
   await holder.query("commit")
   holder.release()
 
-  assert.deepEqual(during, { needed: false, needsToken: false })
+  assert.deepEqual(during, { needed: false, needsToken: false, resetByMail: false })
   assert.equal((await restored()).state, "done")
 })
 

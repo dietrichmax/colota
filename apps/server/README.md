@@ -129,10 +129,10 @@ Only Caddy is reachable from outside. Don't add `ports` to `colota` or `db`: Doc
 | `TRUST_PROXY` | none | Addresses or ranges of the reverse proxies, separated by commas, or one of `loopback`, `linklocal` and `uniquelocal`. Without it, everyone behind the proxy shares one login limit |
 | `COLOTA_SETUP_TOKEN` | none | Asked for at the first setup. Without it, whoever opens the server first creates the admin account |
 | `COLOTA_USER_STORAGE_MB` | no limit | Most a user may store |
-| `COLOTA_URL` | none | The server's `https://` address. The reset command prints whole links with it |
+| `COLOTA_URL` | none | The server's `https://` address. The reset command prints whole links with it, and Forgot password? needs it to mail one |
 | `COLOTA_BACKUP_DIR` | `/backups` | Folder in the container that backups are written to and restored from |
 | `TZ` | `UTC` | Time zone of the scheduled backup, such as `Europe/Berlin` |
-| `COLOTA_SMTP_HOST` | none | Mail server for the email each account gets when a phone is paired with it or when a phone ticked in Devices & access sends nothing for 24 hours. Without it no mail is sent |
+| `COLOTA_SMTP_HOST` | none | Mail server for the email each account gets when a phone is paired with it, when its email changes or when a phone ticked in Devices & access sends nothing for 24 hours, and for reset links from Forgot password?, which also need `COLOTA_URL`. Without it no mail is sent |
 | `COLOTA_SMTP_PORT` | by security | `587` for `starttls`, `465` for `tls`, `25` for `off` |
 | `COLOTA_SMTP_SECURITY` | `starttls` | `starttls`, `tls` or `off` |
 | `COLOTA_SMTP_USERNAME`, `COLOTA_SMTP_PASSWORD` | none | Login at the mail server, both or neither |
@@ -140,7 +140,7 @@ Only Caddy is reachable from outside. Don't add `ports` to `colota` or `db`: Doc
 
 ## Forgotten Password
 
-Admins create reset links under **Users**. If no other admin can, create one on the server:
+With `COLOTA_SMTP_HOST` and `COLOTA_URL` set, Forgot password? on the sign-in page mails a reset link. Admins also create reset links under **Users**. If no other admin can, create one on the server:
 
 ```sh
 docker compose run --rm colota admin.cjs reset-password you@example.com

@@ -15,10 +15,10 @@ Every setting is an environment variable of the server's container. [Colota Serv
 | `TRUST_PROXY` | - | Reverse proxies whose `X-Forwarded-For` the server believes, separated by commas: addresses, ranges such as `172.18.0.0/16`, `loopback`, `linklocal` or `uniquelocal` |
 | `COLOTA_SETUP_TOKEN` | - | Token the setup form asks for. At most 256 characters |
 | `COLOTA_USER_STORAGE_MB` | - | Storage per user in whole MiB, encrypted history and its keys together. No limit when unset |
-| `COLOTA_URL` | - | The address you open the server at, such as `https://colota.example.com`, without a path. HTTP only for `localhost`, `127.0.0.1` or `[::1]`. The reset command prints its link with it and the emails name it |
+| `COLOTA_URL` | - | The address you open the server at, such as `https://colota.example.com`, without a path. HTTP only for `localhost`, `127.0.0.1` or `[::1]`. The reset command and Forgot password? make their links with it, and the emails name it |
 | `COLOTA_BACKUP_DIR` | `/backups` | Folder in the container that backups are written to and restored from. Mount a folder there that user 65532 may write to |
 | `TZ` | `UTC` | Time zone of the scheduled backup, such as `Europe/Berlin` |
-| `COLOTA_SMTP_HOST` | - | Mail server. With it, each account gets an email when a phone is paired with it, so a phone paired with a stolen password doesn't go unseen. It also emails the owner of a phone ticked in Devices & access when that phone sends nothing for 24 hours |
+| `COLOTA_SMTP_HOST` | - | Mail server. With it, each account gets an email when a phone is paired with it, so a phone paired with a stolen password doesn't go unseen, and its old address gets one when the email changes. It also emails the owner of a phone ticked in Devices & access when that phone sends nothing for 24 hours, and with `COLOTA_URL` mails reset links from Forgot password? |
 | `COLOTA_SMTP_PORT` | `587` | `465` with `tls` and `25` with `off` |
 | `COLOTA_SMTP_SECURITY` | `starttls` | `starttls`, `tls` or `off`. Use `off` only for a mail server on the same machine or network |
 | `COLOTA_SMTP_USERNAME`, `COLOTA_SMTP_PASSWORD` | - | Login at the mail server, both or neither |
@@ -45,6 +45,7 @@ Without `TRUST_PROXY` the server sees the proxy's address on every request, so a
 | Limit | Value |
 | --- | --- |
 | Logins, setup, invites, reset links and pairing per network | 30 attempts in 15 minutes |
+| Reset links mailed per address | 3 in 15 minutes |
 | Logins per account and network | 10 attempts in 15 minutes |
 | Logins per account | 100 attempts in 15 minutes |
 | Logins from a browser that logged in to the account before | 10 attempts in 15 minutes |
@@ -52,7 +53,7 @@ Without `TRUST_PROXY` the server sees the proxy's address on every request, so a
 | Uploads per phone, including registration, phone switch, deletes, live links and places | 180 in 15 minutes, 4 MiB each |
 | History and place reads per phone | 300 in 15 minutes |
 | Import uploads per signed-in user | 180 in 15 minutes, 4 MiB each |
-| History reads, the user list, browser sign-outs, live links and places per signed-in user | 300 in 15 minutes |
+| History reads, the user list, name changes, browser sign-outs, live links and places per signed-in user | 300 in 15 minutes |
 | Stored per user and day | 8 MiB |
 | Upload checks of the setup per admin | 10 in 15 minutes, 4 MiB each |
 | Live link views per network | 300 in 15 minutes |
@@ -64,10 +65,15 @@ A network is one IPv4 address or one IPv6 /64. A refused request gets `429` with
 
 When a request fails on the server, its log line starts with an error ID such as `Error 0a1b2c3d:`. Show details on the History page shows the same ID, so an ID from a bug report leads to the matching log line.
 
+## Changing the Email or Password
+
+**Settings**, **Account** changes the name, the email and the password. A new email or password asks for the current password. The email is part of the key the password makes, so the browser opens the history's recovery key with the old password and seals it again for the new one before the server stores the change. The history stays readable and the phone needs nothing. Every other browser of the account signs out, an open pairing code ends and paired phones stay. With `COLOTA_SMTP_HOST` set, a changed email mails the old address.
+
 ## Resetting a Password
 
-Colota Server sends no email, so a password is reset with a link that works once and for 1 hour. A newer link for the same account replaces the older one.
+A password is reset with a link that works once and for 1 hour. A newer link for the same account replaces the older one.
 
+- With `COLOTA_SMTP_HOST` and `COLOTA_URL` set, **Forgot password?** on the sign-in page mails the link to the account's address. The page answers the same whether an account uses the address or not. Without them it says to ask an admin and shows the reset command.
 - An admin opens Users, picks Reset password on the account and enters their own password. The link is shown once. Admins can reset each other's passwords too.
 - If the only admin forgot their password, run the reset command with the account's email. `colota` is the server's service in your Compose file:
 
@@ -149,7 +155,7 @@ The phone encrypts the history before it uploads it, and so does the browser for
 - roughly how many places each user named, from the size of their encrypted list, and how often it changed, but no name and no position
 - the IP address of every request, also the phone's on each upload, which tells roughly where it is, and that of everyone who opens a live link. Colota Server writes no access log, but a reverse proxy in front of it may
 
-For reading in the browser the server also keeps each user's recovery key, encrypted with a key derived from their password. Anyone with a copy of the database can try passwords against it offline. A long password makes that slow, and the browser asks for at least 12 characters when an account is created.
+For reading in the browser the server also keeps each user's recovery key, encrypted with a key derived from their password. Anyone with a copy of the database can try passwords against it offline. A long password makes that slow, and the browser asks for at least 12 characters for every new password.
 
 A browser can keep the history unlocked for 7 days. The server then also keeps the recovery key for that browser's session, encrypted with a key that never leaves the browser. Lock and signing out delete it. After 7 days the server no longer hands it out and deletes it at the next login. Anyone who uses that browser in the meantime sees the whole history.
 

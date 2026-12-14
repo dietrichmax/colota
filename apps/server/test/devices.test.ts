@@ -7,7 +7,7 @@ import { countAccountAttempt, countRead, countUpload } from "../src/http/limits.
 import { storeStatus } from "../src/devices/devices.ts"
 import { createDatabase } from "./database.ts"
 import { loginKey } from "./loginKey.ts"
-import { makeBlock, start as startRecording, TODAY } from "./phone.ts"
+import { makeBlock, start as startRecording, TODAY, waitingFor } from "./phone.ts"
 
 const anna = { name: "Anna", email: "anna@example.com", password: loginKey("correct horse battery") }
 const ben = { name: "Ben", email: "ben@example.com", password: loginKey("another long password") }
@@ -184,6 +184,24 @@ test("two phones with the same code can't both pair", async (t) => {
 
   assert.deepEqual(results.map((res) => res.statusCode).sort(), [201, 404, 404])
   assert.equal((await superuser.query("select 1 from devices")).rowCount, 1)
+})
+
+test("a phone pairing during an email change waits for it and finds the code gone, instead of deadlocking", async (t) => {
+  const { code, pair, superuser } = await start(t)
+  const { code: value } = await code()
+  // An email change's locks in its order: the user row, then the open code.
+  const change = await superuser.connect()
+  try {
+    await change.query("begin")
+    await change.query("update users set email = 'anna@mail.example.org' where email = $1", [anna.email])
+    const pairing = pair(value)
+    await waitingFor(superuser, "%for key share%")
+    await change.query("delete from pairings")
+    await change.query("commit")
+    assert.equal((await pairing).statusCode, 404)
+  } finally {
+    change.release()
+  }
 })
 
 test("a device's last use is updated at most once a minute", async (t) => {

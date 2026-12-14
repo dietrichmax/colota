@@ -1,8 +1,12 @@
-/** A history from setup to a phone switch, an accepted invite and a password reset, with every column of every table set. */
+/**
+ * A history from setup to a phone switch, an accepted invite, a password reset and a login change, with every column of
+ * every table set.
+ */
 import assert from "node:assert/strict"
 import { randomBytes } from "node:crypto"
 import type { TestContext } from "node:test"
 import { mailSilentPhones } from "../src/devices/silentPhones.ts"
+import type { Mail } from "../src/mail/mail.ts"
 import { loginKey } from "./loginKey.ts"
 import { anna, makeBlock, makeLiveBlock, nextPhone, start, TODAY } from "./phone.ts"
 
@@ -15,7 +19,11 @@ const post = (server: Server, url: string, payload: object, token = server.token
   server.app.inject({ method: "POST", url, headers: as(token), payload })
 
 export async function wholeHistory(t: TestContext) {
-  const server = await start(t)
+  const mails: Mail[] = []
+  const server = await start(t, { COLOTA_URL: "https://colota.example.org" }, undefined, {
+    send: async (mail) => void mails.push(mail),
+    verify: async () => {}
+  })
   const { phone } = server
   const asAnna = (url: string, payload?: object) =>
     server.app.inject({ method: "POST", url, payload, cookies: { "__Host-session": server.session } })
@@ -85,10 +93,40 @@ export async function wholeHistory(t: TestContext) {
     payload: { token: usedReset.token, password: bensNewPassword }
   })
   assert.equal(reset.statusCode, 204)
+  const bensChangedPassword = loginKey("battery correct staple horse")
+  const changed = await server.app.inject({
+    method: "POST",
+    url: "/api/me/login",
+    headers: { "user-agent": userAgent },
+    cookies: { "__Host-session": reset.cookies.find((cookie) => cookie.name === "__Host-session")!.value },
+    payload: {
+      password: bensNewPassword,
+      email: "ben@mail.example.org",
+      newPassword: bensChangedPassword,
+      wrappedKey: null
+    }
+  })
+  assert.equal(changed.statusCode, 204)
   // Open links and codes, so their tables hold data too.
   const invite = (await asAnna("/api/invites")).json()
   const pairing = (await asAnna("/api/pairings", { password: anna.password })).json()
   const openReset = (await asAnna(`/api/users/${bensId}/password-reset`, { password: anna.password })).json()
+  const asked = await server.app.inject({
+    method: "POST",
+    url: "/api/password-reset/request",
+    payload: { email: anna.email }
+  })
+  assert.equal(asked.statusCode, 204)
+  // The link is made and mailed after the answer.
+  const mailedLink = async () => {
+    for (let i = 0; i < 500; i++) {
+      const link = mails.map((mail) => mail.text.match(/#reset=(\S+)/)?.[1]).find(Boolean)
+      if (link) return link
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+    throw new Error("No reset link mailed")
+  }
+  const mailedReset = await mailedLink()
   const unlock = (await asAnna("/api/unlock-request", {})).json()
   const answered = await post(
     server,
@@ -131,6 +169,7 @@ export async function wholeHistory(t: TestContext) {
 
   const bensSession = reset.cookies.find((cookie) => cookie.name === "__Host-session")!.value
   const bensBrowser = reset.cookies.find((cookie) => cookie.name.startsWith("__Host-browser-"))!.value
+  const bensChangedSession = changed.cookies.find((cookie) => cookie.name === "__Host-session")!.value
   return {
     server,
     phone,
@@ -138,13 +177,16 @@ export async function wholeHistory(t: TestContext) {
     nextToken,
     ben,
     bensNewPassword,
+    bensChangedPassword,
     bensSession,
     bensBrowser,
+    bensChangedSession,
     userAgent,
     invite,
     pairing,
     usedReset,
     openReset,
+    mailedReset,
     importToken
   }
 }
