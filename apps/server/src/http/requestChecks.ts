@@ -53,6 +53,11 @@ export function checkRequests(app: FastifyInstance, pool: Pool) {
   app.setNotFoundHandler(async () => {
     throw failure(404, "Not found")
   })
+  // Android's HttpURLConnection names this type on every DELETE without a body, which Fastify would refuse with 415.
+  app.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string" }, (request, body, done) => {
+    if (request.routeOptions.config?.device && body === "") done(null)
+    else done(failure(415, "Unsupported media type"))
+  })
 
   let warned = false
   app.addHook("onRequest", async (request, reply) => {
