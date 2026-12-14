@@ -6,6 +6,7 @@
 import { formatWhen } from "./geo"
 import { t } from "../i18n/t"
 import type { SyncStatus } from "../services/ColotaServerService"
+import type { ThemeColors } from "../types/global"
 
 export interface SyncStatusLine {
   text: string
@@ -39,4 +40,9 @@ export function describeSyncStatus(status: SyncStatus, now: Date = new Date()): 
   if (fullDays > 0) return line(t("colotaServer.status.full", { count: fullDays, n: fullDays }), "warning")
   if (clockDays > 0) return line(t("colotaServer.status.clock", { count: clockDays, n: clockDays }), "warning")
   return { text: upload, tone: "info" }
+}
+
+/** The glyph colour of a sync line: an error or warning tints it, anything else leaves the row's own. */
+export function syncTint(tone: string | undefined, colors: ThemeColors): string | undefined {
+  return tone === "error" ? colors.error : tone === "warning" ? colors.warning : undefined
 }

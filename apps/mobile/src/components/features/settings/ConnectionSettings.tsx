@@ -284,7 +284,7 @@ export function ConnectionSettings({
 
   return (
     <View>
-      <SectionTitle>{t("connection.section.server")}</SectionTitle>
+      <SectionTitle>{t("common.server")}</SectionTitle>
       <Card rows>
         <StateLine
           icon={ServerGlyph}

@@ -4,21 +4,31 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from "react"
-import { ActivityIndicator, DeviceEventEmitter, ScrollView, StyleSheet, Text, View } from "react-native"
+import { ActivityIndicator, DeviceEventEmitter, ScrollView, StyleSheet, View } from "react-native"
 import { useFocusEffect } from "@react-navigation/native"
+import { CircleAlert, KeyRound, Server } from "lucide-react-native"
 import { useTheme } from "../hooks/useTheme"
 import { useTracking } from "../contexts/TrackingProvider"
-import { Button, Card, Container, FieldMessage } from "../components"
+import {
+  Button,
+  Card,
+  Container,
+  Description,
+  Divider,
+  Intro,
+  ListItem,
+  SectionTitle,
+  SpinningLoader,
+  StateLine
+} from "../components"
 import { PairingForm } from "../components/features/colotaServer/PairingForm"
 import { RecoveryWordsView } from "../components/features/colotaServer/RecoveryWordsView"
 import { RestoreForm } from "../components/features/colotaServer/RestoreForm"
 import { accountError } from "../components/features/colotaServer/accountErrors"
 import { BrowserReadingCard } from "../components/features/colotaServer/BrowserReadingCard"
 import { LiveLinksCard } from "../components/features/colotaServer/LiveLinksCard"
-import { ServerAddress } from "../components/features/colotaServer/ServerAddress"
-import { SyncNowButton } from "../components/features/colotaServer/SyncNowButton"
+import { SyncNowCard } from "../components/features/colotaServer/SyncNowCard"
 import { UnpairButton } from "../components/features/colotaServer/UnpairButton"
-import { fontSizes, fonts } from "../styles/typography"
 import ColotaServerService, { type SyncStatus } from "../services/ColotaServerService"
 import NativeLocationService from "../services/NativeLocationService"
 import { showAlert } from "../services/modalService"
@@ -216,17 +226,21 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
   )
 
   const statusLine = account === "own" && !removed && status ? describeSyncStatus(status) : null
+  const host = server ? (setupEndpointHost(server) ?? server) : ""
 
-  const pairedCard = server ? (
-    <Card>
-      <ServerAddress label={t("colotaServer.paired")} host={setupEndpointHost(server) ?? server} address={server} />
-      {statusLine && <FieldMessage variant={statusLine.tone}>{statusLine.text}</FieldMessage>}
-    </Card>
-  ) : null
+  const serverLine = (
+    <StateLine
+      icon={Server}
+      iconColor={colors.textSecondary}
+      label={host}
+      caption={server ?? ""}
+      testID="server-line"
+    />
+  )
 
   return (
     <Container>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {recovery ? (
           <RecoveryWordsView
             words={recovery.words}
@@ -238,7 +252,7 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
           />
         ) : askPassword ? (
           <>
-            <BrowserReadingCard waiting={wrappedKey === null} primary onTurnedOn={passwordSet} />
+            <BrowserReadingCard waitingFor={wrappedKey === null ? host : undefined} primary onTurnedOn={passwordSet} />
             <Button
               title={t("colotaServer.browser.skip")}
               variant="ghost"
@@ -248,36 +262,70 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
           </>
         ) : server && removed ? (
           <>
-            {pairedCard}
-            <Text style={[styles.label, { color: colors.textSecondary }]}>{t("colotaServer.removed")}</Text>
+            <View style={styles.section}>
+              <SectionTitle>{t("common.server")}</SectionTitle>
+              <Card rows>
+                <StateLine
+                  icon={CircleAlert}
+                  iconColor={colors.error}
+                  label={t("colotaServer.status.removed")}
+                  caption={host}
+                  testID="removed-line"
+                />
+                <Divider tight />
+                <View style={styles.detail}>
+                  <Description>{t("colotaServer.removed")}</Description>
+                </View>
+              </Card>
+            </View>
             {unpairButton}
           </>
         ) : server && account === "own" ? (
           <>
-            {pairedCard}
-            <SyncNowButton />
-            {wrappedKey === false && <BrowserReadingCard onTurnedOn={passwordSet} />}
-            <Button
-              title={t("colotaServer.words.show")}
-              variant="secondary"
-              onPress={handleShowWords}
-              loading={busy}
-              testID="show-words-btn"
-            />
-            <LiveLinksCard />
+            <View style={styles.section} testID="server-section">
+              <SectionTitle>{t("common.server")}</SectionTitle>
+              <SyncNowCard status={statusLine}>{serverLine}</SyncNowCard>
+            </View>
+            {wrappedKey === false && (
+              <View style={styles.section}>
+                <BrowserReadingCard onTurnedOn={passwordSet} />
+              </View>
+            )}
+            <View style={styles.section} testID="live-section">
+              <LiveLinksCard />
+            </View>
+            <View style={styles.section}>
+              <Card rows>
+                <ListItem
+                  icon={KeyRound}
+                  trailingIcon={busy ? SpinningLoader : undefined}
+                  label={t("colotaServer.words")}
+                  onPress={handleShowWords}
+                  testID="show-words-row"
+                />
+              </Card>
+            </View>
             {unpairButton}
           </>
         ) : server && account === "other" ? (
           <>
-            {pairedCard}
-            <RestoreForm wrappedKey={wrappedKey === true} onRestored={startSync} onAccountChanged={readServer} />
+            <View style={styles.section}>
+              <SectionTitle>{t("common.server")}</SectionTitle>
+              <Card rows>{serverLine}</Card>
+            </View>
+            <View style={styles.section}>
+              <RestoreForm wrappedKey={wrappedKey === true} onRestored={startSync} onAccountChanged={readServer} />
+            </View>
             {unpairButton}
           </>
         ) : server ? (
           <>
-            {pairedCard}
-            <Text style={[styles.label, { color: colors.textSecondary }]}>{t("colotaServer.create.hint")}</Text>
-            <Button title={t("colotaServer.create")} onPress={handleCreate} loading={busy} testID="create-btn" />
+            <Intro>{t("colotaServer.create.hint")}</Intro>
+            <View style={styles.section}>
+              <SectionTitle>{t("common.server")}</SectionTitle>
+              <Card rows>{serverLine}</Card>
+              <Button title={t("colotaServer.create")} onPress={handleCreate} loading={busy} testID="create-btn" />
+            </View>
             {unpairButton}
           </>
         ) : (
@@ -292,16 +340,17 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: space.lg,
     paddingTop: space.lg,
-    paddingBottom: space.xxl,
-    gap: space.md
+    paddingBottom: space.xxl
+  },
+  section: {
+    marginBottom: space.xl
+  },
+  detail: {
+    paddingVertical: space.lg
   },
   loading: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center"
-  },
-  label: {
-    fontSize: fontSizes.body,
-    ...fonts.regular
   }
 })

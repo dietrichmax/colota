@@ -4,10 +4,8 @@
  */
 
 import React, { useRef, useState } from "react"
-import { StyleSheet, Text } from "react-native"
-import { Button, Card, FieldMessage, TextField } from "../../index"
-import { useTheme } from "../../../hooks/useTheme"
-import { fontSizes, fonts } from "../../../styles/typography"
+import { StyleSheet, View } from "react-native"
+import { Button, Card, Description, FieldMessage, TextField } from "../../index"
 import { space } from "../../../constants"
 import { useTranslation } from "../../../i18n/useTranslation"
 import type { TranslationKey } from "../../../i18n/options"
@@ -38,7 +36,6 @@ type Props = {
 
 /** Takes the paired account over from its other phone with the password, and the recovery words when needed. */
 export function RestoreForm({ wrappedKey, onRestored, onAccountChanged }: Props) {
-  const { colors } = useTheme()
   const { t } = useTranslation()
   const [useWords, setUseWords] = useState(false)
   const [password, setPassword] = useState("")
@@ -105,37 +102,37 @@ export function RestoreForm({ wrappedKey, onRestored, onAccountChanged }: Props)
   return (
     <>
       <Card>
-        <Text style={[styles.body, { color: colors.textSecondary }]}>
-          {t(withWords ? "colotaServer.restore.wordsHint" : "colotaServer.restore.hint")}
-        </Text>
-        {withWords && (
-          <>
-            <TextField
-              label={t("colotaServer.words")}
-              value={text}
-              onChangeText={handleChange}
-              multiline
-              error={problem}
-              {...wordFieldProps}
-              testID="restore-input"
-            />
-            <FieldMessage>{t("colotaServer.restore.count", { count: check.count })}</FieldMessage>
-          </>
-        )}
-        <TextField
-          label={t("colotaServer.browser.password")}
-          value={password}
-          onChangeText={(value) => {
-            setPassword(value)
-            setPasswordProblem(null)
-          }}
-          error={passwordProblem ?? undefined}
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="password"
-          secure
-          testID="restore-password"
-        />
+        <View style={styles.fields}>
+          <Description>{t(withWords ? "colotaServer.restore.wordsHint" : "colotaServer.restore.hint")}</Description>
+          {withWords && (
+            <View>
+              <TextField
+                label={t("colotaServer.words")}
+                value={text}
+                onChangeText={handleChange}
+                multiline
+                error={problem}
+                {...wordFieldProps}
+                testID="restore-input"
+              />
+              <FieldMessage>{t("colotaServer.restore.count", { count: check.count })}</FieldMessage>
+            </View>
+          )}
+          <TextField
+            label={t("colotaServer.browser.password")}
+            value={password}
+            onChangeText={(value) => {
+              setPassword(value)
+              setPasswordProblem(null)
+            }}
+            error={passwordProblem ?? undefined}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="password"
+            secure
+            testID="restore-password"
+          />
+        </View>
       </Card>
       <Button
         title={t("colotaServer.restore")}
@@ -157,9 +154,7 @@ export function RestoreForm({ wrappedKey, onRestored, onAccountChanged }: Props)
 }
 
 const styles = StyleSheet.create({
-  body: {
-    fontSize: fontSizes.body,
-    ...fonts.regular,
-    paddingVertical: space.sm
+  fields: {
+    gap: space.lg
   }
 })

@@ -34,7 +34,7 @@ import {
 import { getTimeFormat, getUnitSystem } from "../utils/geo"
 import { trackingSummary } from "../utils/dashboardState"
 import { describeServer } from "../utils/serverState"
-import { describeSyncStatus } from "../utils/colotaSyncStatus"
+import { describeSyncStatus, syncTint } from "../utils/colotaSyncStatus"
 import ColotaServerService, { type SyncStatus } from "../services/ColotaServerService"
 import { profileStateLabel } from "../utils/profileRow"
 import { dataRowSub, loggingRowSub, offlineMapsRowSub, versionLine } from "../utils/settingsRow"
@@ -177,8 +177,7 @@ export function SettingsScreen({ navigation }: Props) {
   const profileSummary =
     profileCount === 0 ? t("settings.profiles.none") : profileStateLabel(activeProfileName, tracking)
   const inForce = profileCount > 0 && tracking && !!activeProfileName
-  const tint = (tone?: string) => (tone === "error" ? colors.error : tone === "warning" ? colors.warning : undefined)
-  const serverTint = tint(server.tone)
+  const serverTint = syncTint(server.tone, colors)
   const colotaLine = colotaStatus ? describeSyncStatus(colotaStatus) : null
 
   const openLink = useCallback(
@@ -220,7 +219,7 @@ export function SettingsScreen({ navigation }: Props) {
                 <ListItem
                   testID="nav-colota-server"
                   icon={Server}
-                  iconColor={tint(colotaLine?.tone)}
+                  iconColor={syncTint(colotaLine?.tone, colors)}
                   label={t("screen.colotaServer")}
                   sub={colotaLine?.text}
                   subLines={2}

@@ -14,7 +14,8 @@ type StateLineProps = {
   icon: LucideIcon | React.ReactNode
   iconColor: string
   label: string
-  caption: string
+  /** Left out only where the detail is unknown; the row keeps its height either way. */
+  caption?: string
   testID?: string
 }
 
@@ -23,7 +24,12 @@ export function StateLine({ icon, iconColor, label, caption, testID }: StateLine
   const Icon = icon as LucideIcon
 
   return (
-    <View style={styles.row} testID={testID} accessibilityRole="text" accessibilityLabel={`${label}, ${caption}`}>
+    <View
+      style={styles.row}
+      testID={testID}
+      accessibilityRole="text"
+      accessibilityLabel={caption ? `${label}, ${caption}` : label}
+    >
       <View style={styles.glyph}>
         {React.isValidElement(icon) ? icon : <Icon size={size.icon.md} color={iconColor} />}
       </View>
@@ -31,9 +37,11 @@ export function StateLine({ icon, iconColor, label, caption, testID }: StateLine
         <Text style={[styles.label, { color: colors.text }]} numberOfLines={1}>
           {label}
         </Text>
-        <Text style={[styles.caption, { color: colors.textSecondary }]} numberOfLines={1}>
-          {caption}
-        </Text>
+        {caption ? (
+          <Text style={[styles.caption, { color: colors.textSecondary }]} numberOfLines={1}>
+            {caption}
+          </Text>
+        ) : null}
       </View>
     </View>
   )

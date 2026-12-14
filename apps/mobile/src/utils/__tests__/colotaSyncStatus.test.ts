@@ -1,4 +1,5 @@
-import { describeSyncStatus } from "../colotaSyncStatus"
+import { lightColors } from "@colota/shared"
+import { describeSyncStatus, syncTint } from "../colotaSyncStatus"
 import { loadDisplayPreferences } from "../geo"
 import type { SyncStatus } from "../../services/ColotaServerService"
 
@@ -71,5 +72,15 @@ describe("describeSyncStatus", () => {
     expect(describeSyncStatus({ ...both, failure: "refused", httpStatus: 401 }, NOW).text).toBe(
       "Removed from the server. Last upload 14:02"
     )
+  })
+})
+
+// The Colota Server screen and its Settings row tint the same glyph; one rule keeps them from disagreeing.
+describe("syncTint", () => {
+  it("tints only a line that asks for attention, and leaves the row's own colour otherwise", () => {
+    expect(syncTint("error", lightColors)).toBe(lightColors.error)
+    expect(syncTint("warning", lightColors)).toBe(lightColors.warning)
+    expect(syncTint("info", lightColors)).toBeUndefined()
+    expect(syncTint(undefined, lightColors)).toBeUndefined()
   })
 })

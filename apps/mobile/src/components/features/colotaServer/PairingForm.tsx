@@ -4,7 +4,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from "react"
-import { Button, Card, FieldMessage, TextField } from "../../index"
+import { Button, Card, FieldMessage, Intro, SectionTitle, TextField } from "../../index"
 import { ServerAddress } from "./ServerAddress"
 import ColotaServerService from "../../../services/ColotaServerService"
 import NativeLocationService from "../../../services/NativeLocationService"
@@ -68,8 +68,10 @@ export function PairingForm({ params, onPaired }: Props) {
   if (link) {
     return (
       <>
+        <Intro>{t("colotaServer.confirm")}</Intro>
+        <SectionTitle>{t("common.server")}</SectionTitle>
         <Card>
-          <ServerAddress label={t("colotaServer.confirm")} host={link.host} address={link.server} />
+          <ServerAddress host={link.host} address={link.server} />
           {/^http:/i.test(link.server) && (
             <FieldMessage variant="warning">{t("connection.endpoint.privateHttp")}</FieldMessage>
           )}
