@@ -67,3 +67,35 @@ export function deleteText(visits: number | null) {
 
 export const unreadableText = (count: number) =>
   `${count === 1 ? "1 part" : `${count.toLocaleString()} parts`} of your history couldn't be opened, so visits there are missing.`
+
+const visitCount = (visits: number) =>
+  visits === 0 ? "no visits" : visits === 1 ? "1 visit" : `${visits.toLocaleString()} visits`
+
+/** The card that asks whether `other` is the same place, with its visits once they are counted. */
+export const sameText = (other: NamedPlace, distance: number, visits: number | null) =>
+  `“${other.name}” is ${Math.round(distance)} m away${visits === null ? "" : ` and has ${visitCount(visits)}`}.`
+
+/** The visits of the kept place now and after a merge, and of each other place the grown circle takes some from. */
+export type MergeCounts = {
+  keep: number
+  merged: number
+  losing: { place: NamedPlace; before: number; after: number }[]
+}
+
+const thenHas = (name: string, before: number, after: number) =>
+  before === after ? "" : ` ${name} then has ${visitCount(after)} instead of ${before.toLocaleString()}.`
+
+/** What merging `other` into `keep` at `radius` does, and with the visits counted, what it does to them. */
+export function mergeText(keep: NamedPlace, other: NamedPlace, radius: number, counts: MergeCounts | null) {
+  const circle =
+    radius === keep.radius
+      ? `${keep.name} keeps its name and its ${radius} m`
+      : `${keep.name} keeps its name and counts visits within ${radius} m instead of ${keep.radius} m`
+  const visits =
+    counts &&
+    [
+      thenHas("It", counts.keep, counts.merged),
+      ...counts.losing.map(({ place, before, after }) => thenHas(place.name, before, after))
+    ].join("")
+  return `${circle}, and ${other.name} goes.${visits ?? ""}`
+}

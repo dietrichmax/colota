@@ -8,16 +8,16 @@ import { readPlaces, SignedOut } from "../api.ts"
 import { blockKeyOf } from "../history/keys.ts"
 import { changePlaces } from "../places/changePlaces.ts"
 import { openPlaces } from "../places/placeList.ts"
-import type { NamedPlace, PlaceList } from "../../../../../packages/shared/src/places.ts"
+import type { PlaceList } from "../../../../../packages/shared/src/places.ts"
 
 /**
  * The account's named places, read once per seed; null while they load or when they can't be read (`failed`), so the
- * history still shows and nothing offers to name a place on a list that may be missing some. `change` stores an edit
- * and throws when it fails.
+ * history still shows and nothing offers to name a place on a list that may be missing some. `list` is the whole list
+ * they came in. `change` stores an edit and throws when it fails.
  */
 export function usePlaces(recoveryKey: Uint8Array, onSignedOut: () => void) {
   const blockKey = useMemo(() => blockKeyOf(recoveryKey), [recoveryKey])
-  const [places, setPlaces] = useState<NamedPlace[] | null>(null)
+  const [list, setList] = useState<PlaceList | null>(null)
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
@@ -27,7 +27,7 @@ export function usePlaces(recoveryKey: Uint8Array, onSignedOut: () => void) {
       .then(
         (list) => {
           if (!current) return
-          setPlaces(list?.places ?? null)
+          setList(list)
           setFailed(list === null)
         },
         (error) => {
@@ -42,8 +42,8 @@ export function usePlaces(recoveryKey: Uint8Array, onSignedOut: () => void) {
   }, [blockKey, onSignedOut])
 
   const change = useCallback(
-    async (edit: (list: PlaceList) => PlaceList) => setPlaces((await changePlaces(await blockKey, edit)).places),
+    async (edit: (list: PlaceList) => PlaceList) => setList(await changePlaces(await blockKey, edit)),
     [blockKey]
   )
-  return { places, failed, change }
+  return { places: list?.places ?? null, list, failed, change }
 }

@@ -242,7 +242,8 @@ const status = Buffer.concat([
   encrypt(blockKey, statusIv, statusPlaintext, frame([Buffer.from("colota/device-status/v1"), Buffer.from(statusId)]))
 ])
 
-// Home, where the day's first points are, and the bakery its note names, as the browser seals the account's places.
+// Home, where the day's first points are, and the bakery its note names, kept apart though their circles overlap,
+// as the browser seals the account's places.
 const placesFields = {
   places: [
     {
@@ -261,7 +262,8 @@ const placesFields = {
       radius: 50,
       added: sealed(29_060)
     }
-  ]
+  ],
+  apart: [[fixed("places/home", 16).toString("base64url"), fixed("places/bakery", 16).toString("base64url")]]
 }
 const placesPlaintext = Buffer.alloc(1024, " ")
 placesPlaintext.write(JSON.stringify(placesFields))

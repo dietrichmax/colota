@@ -9,7 +9,7 @@ Test vectors for the objects a phone sends to Colota Server, described in `apps/
 - `unlock` - a phone unlock: the request `id`, the one-time `key`, the QR `code` and the `sealed` answer, which holds the seed
 - `live` - a live link's `id` and `key`, the fragment that opens it (`link`) and one live block of the morning's two points, with its `header`, `bytes`, `points`, `zones`, the empty `notes` list, `encoded` and `plaintext`
 - `status` - a phone's status for the server device `id`: its `fields`, the `plaintext` padded with spaces and the `bytes` sealed under the block key
-- `places` - the account's named places: home and the bakery the day's note names, their `fields`, the `plaintext` padded with spaces to 1 KiB and the `bytes` sealed under the block key
+- `places` - the account's named places: home and the bakery the day's note names, kept apart, their `fields`, the `plaintext` padded with spaces to 1 KiB and the `bytes` sealed under the block key
 
 `apps/server/test/writeFixtures.ts` writes the file from fixed inputs (`npm run fixtures` in `apps/server`), IVs included, so running it again changes nothing. An encoder must produce `encoded` exactly, while its deflate output may differ. A decoder must open `bytes` and get back `plaintext`, `encoded` and `points`.
 

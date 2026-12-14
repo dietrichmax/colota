@@ -24,6 +24,7 @@ export type PlaceList = { fields: Fields; entries: unknown[]; places: NamedPlace
 export const EMPTY_LIST: PlaceList = { fields: {}, entries: [], places: [] }
 export const RADII = [25, 50, 100, 200]
 export const DEFAULT_RADIUS = 50
+export const MAX_RADIUS = 1000
 export const MAX_NAME = 100
 
 const YEAR_2000 = 946_684_800
@@ -55,7 +56,7 @@ function placeOf(entry: unknown): NamedPlace | null {
     isName(name) &&
     whole(lat, -900_000_000, 900_000_000) &&
     whole(lon, -1_800_000_000, 1_800_000_000) &&
-    whole(radius, 10, 1000) &&
+    whole(radius, 10, MAX_RADIUS) &&
     whole(added, YEAR_2000, Number.MAX_SAFE_INTEGER)
   if (!valid) return null
   return {
@@ -114,4 +115,22 @@ export const newPlaceTakes = (stay: { latitude: number; longitude: number }, pla
 export function withoutPlace(list: PlaceList, id: string): PlaceList {
   const entries = list.entries.filter((entry) => placeOf(entry)?.id !== id)
   return { ...list, entries, places: readable(entries) }
+}
+
+const isPair = (pair: unknown): pair is [string, string] =>
+  Array.isArray(pair) && pair.length === 2 && isPlaceId(pair[0]) && isPlaceId(pair[1])
+
+/** The places the user kept apart from `id`: the other place of each pair of the list's `apart` that names it. */
+export function apartFrom(list: PlaceList, id: string): string[] {
+  const pairs = Array.isArray(list.fields.apart) ? list.fields.apart : []
+  return pairs.filter(isPair).flatMap(([a, b]) => (a === id ? [b] : b === id ? [a] : []))
+}
+
+export const keptApart = (list: PlaceList, a: string, b: string) => apartFrom(list, a).includes(b)
+
+/** The list with `a` and `b` kept apart, keeping every pair it holds as it is. */
+export function withApart(list: PlaceList, a: string, b: string): PlaceList {
+  if (keptApart(list, a, b)) return list
+  const pairs = Array.isArray(list.fields.apart) ? list.fields.apart : []
+  return { ...list, fields: { ...list.fields, apart: [...pairs, [a, b]] } }
 }
