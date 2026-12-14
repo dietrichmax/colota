@@ -9,12 +9,12 @@ import { useTheme } from "../../../hooks/useTheme"
 import { fontSizes, fonts, type } from "../../../styles/typography"
 import { space } from "../../../constants"
 
-export function ServerAddress({ label, host, address }: { label: string; host: string; address: string }) {
+/** The server a pairing link names. Never cut to one line like a StateLine, because the host is what the owner trusts. */
+export function ServerAddress({ host, address }: { host: string; address: string }) {
   const { colors } = useTheme()
   return (
     <View style={styles.address}>
-      <Text style={[styles.body, { color: colors.textSecondary }]}>{label}</Text>
-      <Text style={[type.title, { color: colors.text }]}>{host}</Text>
+      <Text style={[styles.host, { color: colors.text }]}>{host}</Text>
       <Text style={[type.mono, { color: colors.textSecondary }]}>{address}</Text>
     </View>
   )
@@ -22,11 +22,10 @@ export function ServerAddress({ label, host, address }: { label: string; host: s
 
 const styles = StyleSheet.create({
   address: {
-    paddingVertical: space.sm,
     gap: space.xxs
   },
-  body: {
-    fontSize: fontSizes.body,
-    ...fonts.regular
+  host: {
+    fontSize: fontSizes.label,
+    ...fonts.semiBold
   }
 })

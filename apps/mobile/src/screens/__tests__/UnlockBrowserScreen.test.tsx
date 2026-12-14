@@ -1,5 +1,6 @@
 import React from "react"
-import { act, fireEvent, render, waitFor } from "@testing-library/react-native"
+import { act, fireEvent, render, waitFor, within } from "@testing-library/react-native"
+import { lightColors } from "@colota/shared"
 import en from "../../i18n/locales/en.json"
 import { UnlockBrowserScreen } from "../UnlockBrowserScreen"
 
@@ -27,6 +28,16 @@ jest.mock("../../components", () => {
   return {
     Container: ({ children }: any) => R.createElement(View, null, children),
     Card: ({ children }: any) => R.createElement(View, null, children),
+    Divider: () => R.createElement(View, null),
+    Description: ({ children }: any) => R.createElement(Text, null, children),
+    FieldMessage: ({ children, variant }: any) => R.createElement(Text, { variant }, children),
+    StateLine: ({ icon, iconColor, label, caption, testID }: any) =>
+      R.createElement(
+        View,
+        { testID, glyph: icon?.displayName, iconColor, caption },
+        R.createElement(Text, null, label),
+        caption ? R.createElement(Text, null, caption) : null
+      ),
     Button: (props: any) =>
       R.createElement(
         Pressable,
@@ -56,10 +67,21 @@ describe("UnlockBrowserScreen", () => {
   it("names the browser and warns before anything is sent, since any page can open the link", async () => {
     const screen = renderScreen()
 
-    await waitFor(() => expect(screen.getByText("Firefox on Linux asks to open your history.")).toBeTruthy())
-    expect(screen.getByText(en["unlockBrowser.warning"])).toBeTruthy()
+    await waitFor(() => expect(screen.getByTestId("unlock-request")).toBeTruthy())
+    const request = within(screen.getByTestId("unlock-request"))
+    expect(request.getByText("Firefox on Linux")).toBeTruthy()
+    expect(request.getByText(en["unlockBrowser.ask"])).toBeTruthy()
+    expect(screen.getByText(en["unlockBrowser.warning"]).props.variant).toBe("warning")
     expect(mockReadUnlockRequest).toHaveBeenCalledWith(ID)
     expect(mockUnlockBrowser).not.toHaveBeenCalled()
+  })
+
+  it("still asks when the browser didn't give its name", async () => {
+    mockReadUnlockRequest.mockResolvedValue(null)
+    const screen = renderScreen()
+
+    await waitFor(() => expect(screen.getByTestId("unlock-request")).toBeTruthy())
+    expect(within(screen.getByTestId("unlock-request")).getByText(en["unlockBrowser.unnamed"])).toBeTruthy()
   })
 
   it("unlocks behind the screen lock and says it's done", async () => {
@@ -74,6 +96,29 @@ describe("UnlockBrowserScreen", () => {
     expect(mockNavigation.popTo).toHaveBeenCalledWith("Dashboard")
   })
 
+  // Read at a glance, a done and a failed unlock must not differ only in their words.
+  it("marks done and failed with their own glyph and colour", async () => {
+    const done = renderScreen()
+    await waitFor(() => done.getByTestId("unlock-btn"))
+    await act(async () => fireEvent.press(done.getByTestId("unlock-btn")))
+    expect(done.getByTestId("unlock-result").props).toMatchObject({
+      glyph: "CircleCheckBig",
+      iconColor: lightColors.success
+    })
+    done.unmount()
+
+    mockUnlockBrowser.mockRejectedValue({ code: "E_RETRY", message: "0" })
+    const failed = renderScreen()
+    await waitFor(() => failed.getByTestId("unlock-btn"))
+    await act(async () => fireEvent.press(failed.getByTestId("unlock-btn")))
+    const result = failed.getByTestId("unlock-result")
+    expect(result.props).toMatchObject({ glyph: "CircleAlert", iconColor: lightColors.error })
+    expect(within(result).getByText(en["unlockBrowser.failed"])).toBeTruthy()
+    expect(within(result).getByText("Firefox on Linux")).toBeTruthy()
+    expect(failed.getByText(en["colotaServer.err.offline"])).toBeTruthy()
+    expect(failed.getByTestId("retry-btn")).toBeTruthy()
+  })
+
   it("stays ready when the owner cancels the screen lock", async () => {
     mockUnlockBrowser.mockRejectedValue({ code: "E_CANCELLED" })
     const screen = renderScreen()
@@ -82,6 +127,29 @@ describe("UnlockBrowserScreen", () => {
     await act(async () => fireEvent.press(screen.getByTestId("unlock-btn")))
 
     expect(screen.getByTestId("unlock-btn")).toBeTruthy()
+  })
+
+  // "A browser" under "Couldn't unlock" would claim a request the phone never read.
+  it("names no browser when the request was never read", async () => {
+    const screen = renderScreen({ id: "../device", key: KEY })
+
+    await waitFor(() => expect(screen.getByText(en["unlockBrowser.err.link"])).toBeTruthy())
+    expect(screen.getByTestId("unlock-result").props.caption).toBeUndefined()
+    expect(screen.queryByText(en["unlockBrowser.unnamed"])).toBeNull()
+  })
+
+  it("keeps the browser's name across Try again, since the same request is read again", async () => {
+    mockUnlockBrowser.mockRejectedValue({ code: "E_RETRY", message: "0" })
+    const screen = renderScreen()
+    await waitFor(() => screen.getByTestId("unlock-btn"))
+    await act(async () => fireEvent.press(screen.getByTestId("unlock-btn")))
+    expect(screen.getByTestId("unlock-result").props.caption).toBe("Firefox on Linux")
+
+    mockReadUnlockRequest.mockRejectedValueOnce({ code: "E_RETRY", message: "0" })
+    await act(async () => fireEvent.press(screen.getByTestId("retry-btn")))
+
+    expect(mockReadUnlockRequest).toHaveBeenCalledTimes(2)
+    expect(screen.getByTestId("unlock-result").props.caption).toBe("Firefox on Linux")
   })
 
   it("asks the server nothing for a link that isn't an unlock code", async () => {
@@ -112,6 +180,7 @@ describe("UnlockBrowserScreen", () => {
 
     await waitFor(() => expect(screen.getByText(en["unlockBrowser.err.gone"])).toBeTruthy())
     expect(screen.queryByTestId("retry-btn")).toBeNull()
+    expect(screen.getByTestId("unlock-result").props.caption).toBeUndefined()
   })
 
   it("offers to try again when the server didn't answer, and reads the code again", async () => {

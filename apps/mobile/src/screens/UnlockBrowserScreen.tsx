@@ -4,11 +4,11 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native"
+import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native"
+import { CircleAlert, CircleCheckBig, Monitor } from "lucide-react-native"
 import { useTheme } from "../hooks/useTheme"
-import { Button, Card, Container } from "../components"
+import { Button, Card, Container, Description, Divider, FieldMessage, StateLine } from "../components"
 import { accountError } from "../components/features/colotaServer/accountErrors"
-import { fontSizes, fonts } from "../styles/typography"
 import ColotaServerService from "../services/ColotaServerService"
 import { logger } from "../utils/logger"
 import { readUnlockLink } from "../utils/unlockLink"
@@ -20,7 +20,7 @@ import { t as translate } from "../i18n/t"
 
 type State =
   | { kind: "loading" }
-  | { kind: "ready"; browser: string | null }
+  | { kind: "ready" }
   | { kind: "done" }
   | { kind: "failed"; message: TranslationKey; retry: boolean }
 
@@ -41,6 +41,8 @@ export function UnlockBrowserScreen({ route, navigation }: RootScreenProps<"Unlo
   const { colors } = useTheme()
   const { t } = useTranslation()
   const [state, setState] = useState<State>({ kind: "loading" })
+  // The name the browser sent with its request, null until a read brings one; Try again keeps it.
+  const [browser, setBrowser] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   // A second tap before the re-render would otherwise open a second unlock prompt.
   const busyRef = useRef(false)
@@ -57,7 +59,9 @@ export function UnlockBrowserScreen({ route, navigation }: RootScreenProps<"Unlo
       if (!(await ColotaServerService.hasAccount())) {
         return setState({ kind: "failed", message: "unlockBrowser.err.noAccount", retry: false })
       }
-      setState({ kind: "ready", browser: await ColotaServerService.readUnlockRequest(link.id) })
+      const name = await ColotaServerService.readUnlockRequest(link.id)
+      if (name) setBrowser(name)
+      setState({ kind: "ready" })
     } catch (err) {
       logger.error("[UnlockBrowser] Reading the unlock request failed:", (err as { code?: string }).code)
       setState({ kind: "failed", ...(failure(err) ?? { message: "colotaServer.err.account", retry: true }) })
@@ -103,31 +107,51 @@ export function UnlockBrowserScreen({ route, navigation }: RootScreenProps<"Unlo
       <ScrollView contentContainerStyle={styles.content}>
         {state.kind === "ready" ? (
           <>
-            <Card>
-              <Text style={[styles.title, { color: colors.text }]}>
-                {state.browser ? t("unlockBrowser.ask", { browser: state.browser }) : t("unlockBrowser.askUnnamed")}
-              </Text>
-              <Text style={[styles.body, { color: colors.textSecondary }]}>{t("unlockBrowser.warning")}</Text>
+            <Card rows>
+              <StateLine
+                icon={Monitor}
+                iconColor={colors.textSecondary}
+                label={browser ?? t("unlockBrowser.unnamed")}
+                caption={t("unlockBrowser.ask")}
+                testID="unlock-request"
+              />
+              <View style={styles.caveat}>
+                <FieldMessage variant="warning">{t("unlockBrowser.warning")}</FieldMessage>
+              </View>
             </Card>
             <Button title={t("unlockBrowser.unlock")} onPress={handleUnlock} loading={busy} testID="unlock-btn" />
             <Button title={t("common.cancel")} variant="ghost" onPress={close} testID="cancel-btn" />
           </>
+        ) : state.kind === "done" ? (
+          <>
+            <Card rows>
+              <StateLine
+                icon={CircleCheckBig}
+                iconColor={colors.success}
+                label={t("unlockBrowser.done")}
+                caption={t("unlockBrowser.done.caption")}
+                testID="unlock-result"
+              />
+            </Card>
+            <Button title={t("colotaServer.words.done")} onPress={close} testID="close-btn" />
+          </>
         ) : (
           <>
-            <Card>
-              <Text style={[styles.body, { color: colors.text }]} testID="unlock-message">
-                {state.kind === "done" ? t("unlockBrowser.done") : t(state.message)}
-              </Text>
+            <Card rows>
+              <StateLine
+                icon={CircleAlert}
+                iconColor={colors.error}
+                label={t("unlockBrowser.failed")}
+                caption={browser ?? undefined}
+                testID="unlock-result"
+              />
+              <Divider tight />
+              <View style={styles.detail}>
+                <Description>{t(state.message)}</Description>
+              </View>
             </Card>
-            {state.kind === "failed" && state.retry && (
-              <Button title={t("error.retry")} variant="secondary" onPress={load} testID="retry-btn" />
-            )}
-            <Button
-              title={state.kind === "done" ? t("colotaServer.words.done") : t("common.close")}
-              variant={state.kind === "done" ? "primary" : "ghost"}
-              onPress={close}
-              testID="close-btn"
-            />
+            {state.retry && <Button title={t("error.retry")} variant="secondary" onPress={load} testID="retry-btn" />}
+            <Button title={t("common.close")} variant="ghost" onPress={close} testID="close-btn" />
           </>
         )}
       </ScrollView>
@@ -139,22 +163,17 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: space.lg,
     paddingTop: space.lg,
-    paddingBottom: space.xxl,
-    gap: space.md
+    paddingBottom: space.xxl
   },
   loading: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center"
   },
-  title: {
-    fontSize: fontSizes.body,
-    ...fonts.semiBold,
-    paddingTop: space.sm
+  caveat: {
+    paddingBottom: space.lg
   },
-  body: {
-    fontSize: fontSizes.body,
-    ...fonts.regular,
-    paddingVertical: space.sm
+  detail: {
+    paddingVertical: space.lg
   }
 })

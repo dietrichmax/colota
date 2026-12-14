@@ -4,10 +4,8 @@
  */
 
 import React, { useState } from "react"
-import { StyleSheet, Text } from "react-native"
-import { Button, Card, FieldMessage, TextField } from "../../index"
-import { useTheme } from "../../../hooks/useTheme"
-import { fontSizes, fonts } from "../../../styles/typography"
+import { StyleSheet, View } from "react-native"
+import { Button, Card, FieldMessage, Intro, TextField } from "../../index"
 import { space } from "../../../constants"
 import { useTranslation } from "../../../i18n/useTranslation"
 import { wordFieldProps } from "./wordFieldProps"
@@ -24,7 +22,6 @@ function pickPositions(count: number): number[] {
 type Props = { words: string[]; onPassed: () => void; onBack: () => void }
 
 export function RecoveryWordCheck({ words, onPassed, onBack }: Props) {
-  const { colors } = useTheme()
   const { t } = useTranslation()
   const [positions] = useState(() => pickPositions(words.length))
   const [answers, setAnswers] = useState<string[]>(() => Array(CHECKED_WORDS).fill(""))
@@ -38,21 +35,23 @@ export function RecoveryWordCheck({ words, onPassed, onBack }: Props) {
 
   return (
     <>
+      <Intro>{t("colotaServer.check.hint")}</Intro>
       <Card>
-        <Text style={[styles.body, { color: colors.textSecondary }]}>{t("colotaServer.check.hint")}</Text>
-        {positions.map((position, i) => (
-          <TextField
-            key={position}
-            label={t("colotaServer.check.word", { n: position + 1 })}
-            value={answers[i]}
-            onChangeText={(text) => {
-              setAnswers((current) => current.map((answer, j) => (j === i ? text : answer)))
-              setMismatch(false)
-            }}
-            {...wordFieldProps}
-            testID={`check-input-${i}`}
-          />
-        ))}
+        <View style={styles.fields}>
+          {positions.map((position, i) => (
+            <TextField
+              key={position}
+              label={t("colotaServer.check.word", { n: position + 1 })}
+              value={answers[i]}
+              onChangeText={(text) => {
+                setAnswers((current) => current.map((answer, j) => (j === i ? text : answer)))
+                setMismatch(false)
+              }}
+              {...wordFieldProps}
+              testID={`check-input-${i}`}
+            />
+          ))}
+        </View>
         {mismatch && <FieldMessage variant="error">{t("colotaServer.check.mismatch")}</FieldMessage>}
       </Card>
       <Button
@@ -67,9 +66,7 @@ export function RecoveryWordCheck({ words, onPassed, onBack }: Props) {
 }
 
 const styles = StyleSheet.create({
-  body: {
-    fontSize: fontSizes.body,
-    ...fonts.regular,
-    paddingVertical: space.sm
+  fields: {
+    gap: space.lg
   }
 })

@@ -4,10 +4,9 @@
  */
 
 import React, { useRef, useState } from "react"
-import { StyleSheet, Text } from "react-native"
-import { Button, Card, SectionTitle, TextField } from "../../index"
+import { ActivityIndicator, StyleSheet, View } from "react-native"
+import { Button, Card, Description, Intro, SectionTitle, StateLine, TextField } from "../../index"
 import { useTheme } from "../../../hooks/useTheme"
-import { fontSizes, fonts } from "../../../styles/typography"
 import { space } from "../../../constants"
 import { useTranslation } from "../../../i18n/useTranslation"
 import { t as translate } from "../../../i18n/t"
@@ -17,15 +16,15 @@ import { logger } from "../../../utils/logger"
 import { accountError, passwordError } from "./accountErrors"
 
 type Props = {
-  /** Until the server says it holds no wrapped key, the card says it waits instead of asking. */
-  waiting?: boolean
-  /** Set up as the step's only action. */
+  /** The server's host while it hasn't said whether it holds a wrapped key: the card waits for it instead of asking. */
+  waitingFor?: string
+  /** The step of its own after a new account's word check: the hint opens the screen and Set up is its action. */
   primary?: boolean
   onTurnedOn: () => void
 }
 
 /** Stores the seed wrapped with the password on the server, so a browser or a new phone opens the history with it. */
-export function BrowserReadingCard({ waiting = false, primary = false, onTurnedOn }: Props) {
+export function BrowserReadingCard({ waitingFor, primary = false, onTurnedOn }: Props) {
   const { colors } = useTheme()
   const { t } = useTranslation()
   const [password, setPassword] = useState("")
@@ -62,31 +61,40 @@ export function BrowserReadingCard({ waiting = false, primary = false, onTurnedO
 
   return (
     <>
+      {primary && <Intro>{t("colotaServer.browser.hint")}</Intro>}
       <SectionTitle>{t("colotaServer.browser")}</SectionTitle>
-      <Card>
-        <Text style={[styles.body, { color: colors.textSecondary }]}>{t("colotaServer.browser.hint")}</Text>
-        {waiting ? (
-          <Text style={[styles.body, { color: colors.textSecondary }]} testID="browser-waiting">
-            {t("colotaServer.browser.waiting")}
-          </Text>
-        ) : (
-          <TextField
-            label={t("colotaServer.browser.password")}
-            value={password}
-            onChangeText={(value) => {
-              setPassword(value)
-              setError(null)
-            }}
-            error={error ?? undefined}
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="password"
-            secure
-            testID="browser-password"
+      {waitingFor !== undefined ? (
+        <Card rows>
+          <StateLine
+            icon={<ActivityIndicator size="small" color={colors.textLight} />}
+            iconColor={colors.textLight}
+            label={t("colotaServer.browser.waiting")}
+            caption={waitingFor}
+            testID="browser-waiting"
           />
-        )}
-      </Card>
-      {!waiting && (
+        </Card>
+      ) : (
+        <Card>
+          <View style={styles.fields}>
+            {!primary && <Description>{t("colotaServer.browser.hint")}</Description>}
+            <TextField
+              label={t("colotaServer.browser.password")}
+              value={password}
+              onChangeText={(value) => {
+                setPassword(value)
+                setError(null)
+              }}
+              error={error ?? undefined}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="password"
+              secure
+              testID="browser-password"
+            />
+          </View>
+        </Card>
+      )}
+      {waitingFor === undefined && (
         <Button
           title={t("colotaServer.browser.setUp")}
           variant={primary ? "primary" : "secondary"}
@@ -101,9 +109,7 @@ export function BrowserReadingCard({ waiting = false, primary = false, onTurnedO
 }
 
 const styles = StyleSheet.create({
-  body: {
-    fontSize: fontSizes.body,
-    ...fonts.regular,
-    paddingVertical: space.sm
+  fields: {
+    gap: space.lg
   }
 })

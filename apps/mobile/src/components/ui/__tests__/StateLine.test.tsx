@@ -71,4 +71,13 @@ describe("StateLine", () => {
     const box = UNSAFE_getAllByType(View).find((v) => StyleSheet.flatten(v.props.style)?.width === size.icon.md)
     expect(StyleSheet.flatten(box?.props.style).alignItems).toBe("center")
   })
+
+  it("leaves the caption out when the detail is unknown, rather than a placeholder that claims one", () => {
+    const { getByTestId, queryAllByText } = render(
+      <StateLine icon={CircleDot} iconColor="#000" label="Couldn't unlock" testID="state-line" />
+    )
+
+    expect(getByTestId("state-line").props.accessibilityLabel).toBe("Couldn't unlock")
+    expect(queryAllByText(/./)).toHaveLength(1)
+  })
 })
