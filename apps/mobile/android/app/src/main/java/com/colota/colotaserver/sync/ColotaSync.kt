@@ -53,6 +53,7 @@ class ColotaSync(
     private val sealer = DaySealer(maxPendingBytes)
     private val outbox = ColotaOutbox(maxBodyBytes)
     private val purger = TrashPurge(dbHelper, PASS)
+    private val reconcile = ColotaReconcile(dbHelper, PASS)
 
     companion object {
         private const val TAG = "ColotaSync"
@@ -134,11 +135,12 @@ class ColotaSync(
     fun started(): Boolean = ColotaState.started(dbHelper.readableDatabase)
 
     /**
-     * Registers the phone ID if the server hasn't taken it yet, then seals and sends the blocks of every day that isn't
-     * held, the same bytes until the server answers for them, until nothing is left, and after a phone switch reads
-     * the account's history onto the phone. The phone's own points go up whether the history reads or not, so one
-     * block that doesn't check out can't stop the backup. Answers Ok, or the first other answer as [ColotaApi] gives
-     * it; throws [HistoryMismatch] once the uploads are done.
+     * Registers the phone ID if the server hasn't taken it yet, compares the days with the server's after it restored
+     * a backup ([ColotaReconcile]), then seals and sends the blocks of every day that isn't held, the same bytes until
+     * the server answers for them, until nothing is left, and after a phone switch reads the account's history onto
+     * the phone. The phone's own points go up whether the history reads or checks out or not, so one block that
+     * doesn't check out can't stop the backup. Answers Ok, or the first other answer as [ColotaApi] gives it; throws
+     * [HistoryMismatch] once the uploads are done.
      */
     suspend fun sync(api: ColotaApi, now: () -> Long = { System.currentTimeMillis() / 1000 }): Answer<Unit> =
         SENDING.withLock {
@@ -148,10 +150,28 @@ class ColotaSync(
                 return@withLock Answer.Ok(Unit)
             }
             if (!account.registered) register(api, account).let { if (it !is Answer.Ok) return@withLock it }
+            var mismatch: HistoryMismatch? = null
+            if (account.takeover != ColotaState.TAKING_OVER) {
+                val compared = try {
+                    compare(api, account)
+                } catch (e: HistoryMismatch) {
+                    mismatch = e
+                    Answer.Ok(Unit)
+                }
+                if (compared !is Answer.Ok) return@withLock compared
+            }
             val sent = rounds(api, now)
+            mismatch?.let { throw it }
             if (account.takeover != ColotaState.TAKING_OVER) return@withLock sent
             val read = readHistory(api, account, now)
             if (sent is Answer.Ok) read else sent
+        }
+
+    /** [ColotaReconcile] under the account's block key, nothing without it, as after a restore from another phone. */
+    private suspend fun compare(api: ColotaApi, account: SyncAccount): Answer<Unit> =
+        withContext(Dispatchers.IO) {
+            val blockKey = blockKey(account) ?: return@withContext Answer.Ok(Unit)
+            reconcile.run(api, account, blockKey)
         }
 
     /** Reads the history after a switch, for a takeover whose read didn't finish. */

@@ -103,7 +103,7 @@ class ColotaRestoreTest {
         restore = ColotaRestore(storage, keys, sync, { _, _ -> api }, now = { 1_800_000_000L })
         coEvery { api.device() } returns Answer.Ok(DeviceInfo(DEVICE_ID, EMAIL, account))
         coEvery { api.wrappedKey(any()) } returns Answer.Ok(wrapped)
-        coEvery { api.eachDay(any(), any(), any()) } coAnswers { callOriginal() }
+        coEvery { api.eachDay(any(), any(), any(), any()) } coAnswers { callOriginal() }
         switchAnswers(Answer.Ok(Unit))
     }
 
@@ -300,7 +300,7 @@ class ColotaRestoreTest {
     @Test
     fun `the history read leaves this phone's own blocks to it, which it uploaded while the read was stopped`() =
         runBlocking {
-            coEvery { api.account() } returns Answer.Ok(AccountInfo(account, testAccount.keyCheck, day, day, true))
+            coEvery { api.account() } returns Answer.Ok(AccountInfo(account, testAccount.keyCheck, day, day, true, "r1"))
             coEvery { api.days(day, day, true) } answers {
                 val mine = testAccount.Phone(sync.account()!!.device).block(day, 60)
                 Answer.Ok(DaysPage(listOf(StoredDay(day, listOf(old.block(day, 0), mine))), null))
@@ -350,7 +350,7 @@ class ColotaRestoreTest {
             val archive = File(context.cacheDir, "restored.db")
             context.getDatabasePath(DatabaseHelper.DATABASE_NAME).copyTo(archive, overwrite = true)
             DatabaseHelper.replaceLiveDatabase(context, archive)
-            Answer.Ok(AccountInfo(account, testAccount.keyCheck, null, null, true))
+            Answer.Ok(AccountInfo(account, testAccount.keyCheck, null, null, true, "r1"))
         }
 
         assertThrows(IllegalStateException::class.java) { runBlocking { restore.restore(seed.copyOf(), PASSWORD) } }
@@ -500,7 +500,7 @@ class ColotaRestoreTest {
     private fun serve(vararg days: StoredDay) {
         val first = days.minOfOrNull { it.day }
         val last = days.maxOfOrNull { it.day }
-        coEvery { api.account() } returns Answer.Ok(AccountInfo(account, testAccount.keyCheck, first, last, true))
+        coEvery { api.account() } returns Answer.Ok(AccountInfo(account, testAccount.keyCheck, first, last, true, "r1"))
         if (first != null && last != null) {
             coEvery { api.days(first, last, true) } returns Answer.Ok(DaysPage(days.toList(), null))
         }

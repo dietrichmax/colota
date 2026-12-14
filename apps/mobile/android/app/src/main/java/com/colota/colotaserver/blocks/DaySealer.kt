@@ -28,18 +28,35 @@ internal class DaySealer(private val maxPendingBytes: Int) {
         // About one upload, held days included, so a full account doesn't seal its whole history to wait here.
         const val MAX_PENDING_BYTES = 4 * 1024 * 1024
 
-        fun saveBlock(db: SQLiteDatabase, day: Int, series: String, next: NextBlock, bytes: ByteArray) {
+        fun saveBlock(db: SQLiteDatabase, day: Int, series: String, next: NextBlock, bytes: ByteArray) = insertBlock(
+            db, ColotaObjects.hash(bytes), day, series, next.first, next.last, next.points.size, next.kind,
+            next.replaces, bytes
+        )
+
+        /** A block row, pending with its [bytes] until the server holds it, and stored without them. */
+        fun insertBlock(
+            db: SQLiteDatabase,
+            hash: String,
+            day: Int,
+            series: String,
+            first: Int,
+            last: Int,
+            count: Int,
+            kind: String,
+            replaces: List<String>,
+            bytes: ByteArray?
+        ) {
             db.insertOrThrow(BLOCKS, null, ContentValues().apply {
-                put("hash", ColotaObjects.hash(bytes))
+                put("hash", hash)
                 put("day", day)
                 put("series", series)
-                put("first", next.first)
-                put("last", next.last)
-                put("count", next.points.size)
-                put("kind", next.kind)
-                put("replaces", next.replaces.joinToString(" "))
-                put("bytes", bytes)
-                put("state", PENDING)
+                put("first", first)
+                put("last", last)
+                put("count", count)
+                put("kind", kind)
+                put("replaces", replaces.joinToString(" "))
+                if (bytes != null) put("bytes", bytes)
+                put("state", if (bytes == null) STORED else PENDING)
             })
         }
     }

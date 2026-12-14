@@ -102,6 +102,24 @@ class ColotaCrashTest {
     }
 
     @Test
+    fun `a compare after a server restore killed between any two of its writes loses nothing`() {
+        val start = runBlocking {
+            for (single in 0 until 60) syncPoint(offset(single))
+            val backup = server.state()
+            // Past 120 singles the phone combines them, so the restored singles are blocks it no longer knows.
+            for (single in 60 until 130) syncPoint(offset(single))
+            server.restoreBackup(backup)
+            Start(copyOfDatabase(), server.state())
+        }
+        val writes = run(start).writes
+        assertWhole("no fault")
+        for (crashAt in 1..writes) {
+            assertTrue("write $crashAt was never killed", run(start, crashAt = crashAt).killed)
+            assertWhole("killed at write $crashAt")
+        }
+    }
+
+    @Test
     fun `an old copy of the database put back from outside the app holds its day, and the server keeps every point`() =
         runBlocking {
             for (single in 0 until 3) syncPoint(offset(single))

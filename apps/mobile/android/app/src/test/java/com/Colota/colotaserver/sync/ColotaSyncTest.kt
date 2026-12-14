@@ -856,8 +856,9 @@ class ColotaSyncTest {
     }
 
     /**
-     * Plays `POST /v1/account`, answering [registerStatus], and `POST /v1/batches`: answers each block with [result]
-     * and keeps every request, answered or not, with its size as Android's JSON would write it.
+     * Plays `GET /v1/account` of a server never restored, `GET /v1/days` without a block, `POST /v1/account`,
+     * answering [registerStatus], and `POST /v1/batches`: answers each block with [result] and keeps every request,
+     * answered or not, with its size as Android's JSON would write it.
      */
     private class FakeServer : AutoCloseable {
         val registered: MutableList<Map<String, Any>> = Collections.synchronizedList(mutableListOf())
@@ -872,6 +873,12 @@ class ColotaSyncTest {
         val api = server.api
 
         private fun answer(request: LocalServer.Request): String {
+            if (request.method == "GET" && request.target == "/v1/account") {
+                val info = """{"account":"YWNj","keyCheck":"AQI=","firstDay":null,"lastDay":null,""" +
+                    """"wrappedKey":false,"restoreId":"r1"}"""
+                return LocalServer.reply(200, info)
+            }
+            if (request.method == "GET") return LocalServer.reply(200, """{"days":[],"next":null}""")
             val body = request.body
             val json = JSONObject(String(body))
             if (request.target == "/v1/account") {

@@ -8,12 +8,14 @@ import com.Colota.colotaserver.format.Signed
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Base64
+import java.util.UUID
 
 /**
  * `POST /v1/account`, which takes any registration, and `POST /v1/batches` with the rules of `storeBlock` in
  * `apps/server/src/history/blocks.ts` that a phone can break by itself, copied by hand. It opens every block with the
- * account's block key, so it notices a replace that would drop a point the server held. For the trash it also reads
- * back (`GET /v1/account`, one page of `GET /v1/days`), deletes days as `deleteDays` does and keeps [trash].
+ * account's block key, so it notices a replace that would drop a point the server held. For the trash and a restore it
+ * also reads back (`GET /v1/account` with its restore ID, `GET /v1/days` in pages of [daysPerPage] days), deletes days
+ * as `deleteDays` does and keeps [trash]; [restoreBackup] puts a [state] back as a restore of a backup does.
  */
 internal class RuleServer(
     private val account: String,
@@ -29,14 +31,17 @@ internal class RuleServer(
         val live: Map<String, Stored>,
         val replaced: Set<String>,
         val deletions: Map<Int, Long> = emptyMap(),
-        val trash: List<TrashEntry> = emptyList()
+        val trash: List<TrashEntry> = emptyList(),
+        val restoreId: String = ""
     )
 
     private var live = mutableMapOf<String, Stored>()
     private var replaced = mutableSetOf<String>()
     private var deletions = mutableMapOf<Int, Long>()
     private var trash = mutableListOf<TrashEntry>()
+    private var restoreId = UUID.randomUUID().toString()
     private var uploads = 0
+    private var dayReads = 0
     private var deletes = 0
     private val refusals = mutableListOf<String>()
     private val lost = mutableListOf<String>()
@@ -48,17 +53,27 @@ internal class RuleServer(
     /** The delete, counted from 1 after [restore], that deletes but is answered 503. */
     @Volatile var loseDeleteOf = 0
 
+    /** The delete, counted from 1 after [restore], that is refused and deletes nothing. */
+    @Volatile var refuseDeleteOf = 0
+
     /** Answers every upload with 429, as when the phone used up its uploads but may still read. */
     @Volatile var uploadsLimited = false
 
     /** The server's clock, in Unix seconds. */
     @Volatile var now = 0L
 
+    /** Answers every `GET /v1/days` with 429, as when the phone used up its reads. */
+    @Volatile var readsLimited = false
+
+    /** Restores this state right after the next `GET /v1/account` has answered, as a restore that lands mid-pass. */
+    @Volatile var restoreAfterAccountRead: State? = null
+
     private val server = LocalServer {
         val path = it.target.substringBefore('?')
         when {
             it.method == "POST" && path == "/v1/account" -> LocalServer.reply(201, "{}")
-            path == "/v1/account" -> account()
+            path == "/v1/account" -> account().also { restoreAfterAccountRead?.let(::restoreBackup) }
+            path == "/v1/days" && readsLimited -> LocalServer.reply(429, "{}", "Retry-After: 60\r\n")
             path == "/v1/days" -> days(it.target.substringAfter('?'))
             path == "/v1/deletions" -> delete(JSONObject(String(it.body)))
             it.method == "GET" && path == "/v1/trash" -> listTrash()
@@ -69,21 +84,47 @@ internal class RuleServer(
     }
     val api = server.api
 
-    @Synchronized fun state() = State(live.toMap(), replaced.toSet(), deletions.toMap(), trash.toList())
+    @Synchronized fun state() = State(live.toMap(), replaced.toSet(), deletions.toMap(), trash.toList(), restoreId)
 
+    /** Puts [state] back as it was, its restore ID included, as when a test starts again from it. */
     @Synchronized fun restore(state: State) {
         live = state.live.toMutableMap()
         replaced = state.replaced.toMutableSet()
         deletions = state.deletions.toMutableMap()
         trash = state.trash.toMutableList()
+        restoreId = state.restoreId
         uploads = 0
+        dayReads = 0
         deletes = 0
         refusals.clear()
         lost.clear()
         stored.clear()
     }
 
+    /** Puts [state] back as a restore of a backup does, with a new restore ID. */
+    @Synchronized fun restoreBackup(state: State) {
+        restoreAfterAccountRead = null
+        restore(state)
+        restoreId = UUID.randomUUID().toString()
+    }
+
+    /** Stores [block], which another phone ID or an import sealed, as the server took it then. */
+    @Synchronized fun add(block: ByteArray) {
+        val (header, _) = ColotaObjects.openBlock(block, blockKey)!!
+        val (points, counts) = open(block)!!
+        live[ColotaObjects.hash(block)] = Stored(header, points, block, counts)
+    }
+
+    /** Stores [block], sealed under [key] instead of the account's block key, so the phone can't open it. */
+    @Synchronized fun addUnreadable(block: ByteArray, key: ByteArray) {
+        val (header, _) = ColotaObjects.openBlock(block, key)!!
+        live[ColotaObjects.hash(block)] = Stored(header, emptyList(), block, null)
+    }
+
     @Synchronized fun uploads() = uploads
+
+    /** How many pages of `GET /v1/days` were read since [restore]. */
+    @Synchronized fun dayReads() = dayReads
 
     /** Every result other than `stored` and `already_stored`, and every upload that broke the server. */
     @Synchronized fun refusals() = refusals.toList()
@@ -97,16 +138,24 @@ internal class RuleServer(
     /** The points the server holds for [day], from every block not replaced but a summary. */
     @Synchronized fun points(day: Int) = blocksOf(day).flatMap { it.points }
 
+    /** The points of [day] in blocks of the phone ID [device]. */
+    @Synchronized fun points(day: Int, device: String) =
+        blocksOf(day).filter { it.header.device == device }.flatMap { it.points }
+
     @Synchronized fun blocks(day: Int) = blocksOf(day).map { it.header }
 
     /** The summaries of [day] not replaced, with their kept points. */
     @Synchronized fun summaries(day: Int) =
         live.values.filter { it.header.day == day && it.header.kind == BlockHeader.SUMMARY }
 
-    /** Every summary that doesn't stand for exactly the points of its day, which a year would show instead. */
+    /**
+     * Every summary that doesn't stand for exactly the points of its day and phone ID, which a year would show
+     * instead; another phone ID's or an import's blocks of the day count apart, as the server reads them.
+     */
     @Synchronized fun wrongSummaries() = live.values.filter { it.header.kind == BlockHeader.SUMMARY }
-        .filter { it.counts!!.sum() != points(it.header.day).size }
-        .map { "day ${it.header.day}: ${it.counts!!.sum()} of ${points(it.header.day).size} points" }
+        .map { it to points(it.header.day, it.header.device).size }
+        .filter { (summary, points) -> summary.counts!!.sum() != points }
+        .map { (summary, points) -> "day ${summary.header.day}: ${summary.counts!!.sum()} of $points points" }
 
     private fun blocksOf(day: Int) =
         live.values.filter { it.header.day == day && it.header.kind != BlockHeader.SUMMARY }
@@ -121,20 +170,24 @@ internal class RuleServer(
         val days = live.values.map { it.header.day }
         val answer = JSONObject().put("account", account).put("keyCheck", Base64.getEncoder().encodeToString(keyCheck))
             .put("firstDay", days.minOrNull() ?: JSONObject.NULL).put("lastDay", days.maxOrNull() ?: JSONObject.NULL)
-            .put("wrappedKey", false)
+            .put("wrappedKey", false).put("restoreId", restoreId)
         return LocalServer.reply(200, answer.toString())
     }
 
-    /** Every day of the range in one page. */
+    /** The days of the range with blocks, each block's bytes only with `blocks=true`. */
     @Synchronized private fun days(query: String): String {
+        dayReads++
         val params = query.split('&').associate { it.substringBefore('=') to it.substringAfter('=') }
         val range = params.getValue("from").toInt()..params.getValue("to").toInt()
-        val days = live.values.map { it.header.day }.filter { it in range }
-        val answer = JSONArray(days.distinct().sorted().map { day ->
+        val withBlocks = params["blocks"] == "true"
+        val days = live.values.map { it.header.day }.filter { it in range }.distinct().sorted()
+        val answer = JSONArray(days.map { day ->
             val inventory = live.filterValues { it.header.day == day }.map { (hash, block) ->
                 JSONObject().put("hash", hash).put("device", block.header.device)
                     .put("series", block.header.series).put("first", block.header.first)
-                    .put("last", block.header.last).put("block", Base64.getEncoder().encodeToString(block.bytes))
+                    .put("last", block.header.last).apply {
+                        if (withBlocks) put("block", Base64.getEncoder().encodeToString(block.bytes))
+                    }
             }
             JSONObject().put("day", day).put("inventory", JSONArray(inventory))
         })
@@ -143,12 +196,13 @@ internal class RuleServer(
 
     /** `deleteDays`: every block of the days, each day marked at a whole second. */
     @Synchronized private fun delete(json: JSONObject): String {
+        if (++deletes == refuseDeleteOf) return LocalServer.reply(400, "{}", LocalServer.PROBLEM)
         val days = json.getInt("from")..json.getInt("to")
         val gone = live.filterValues { it.header.day in days }
         for (day in days) deletions[day] = now
         live.keys.removeAll(gone.keys)
         replaced += gone.keys
-        if (++deletes == loseDeleteOf) return LocalServer.reply(503)
+        if (deletes == loseDeleteOf) return LocalServer.reply(503)
         return LocalServer.reply(200, JSONObject().put("deletedAt", now).toString())
     }
 

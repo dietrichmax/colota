@@ -111,7 +111,7 @@ class ColotaPairingTest {
         runBlocking {
             stored[KEY_COLOTA_SERVER_URL] = "https://colota.example"
             stored[KEY_COLOTA_DEVICE_TOKEN] = "token"
-            fun keyed(wrapped: Boolean) = Answer.Ok(AccountInfo("account", ByteArray(32), null, null, wrapped))
+            fun keyed(wrapped: Boolean) = Answer.Ok(AccountInfo("account", ByteArray(32), null, null, wrapped, "r1"))
             coEvery { api.account() } returnsMany
                 listOf(keyed(true), keyed(false), Answer.Refused(404), Answer.Retry(0))
 

@@ -65,7 +65,7 @@ internal class WireServer : AutoCloseable {
                 JSONObject().put("account", account).put("keyCheck", keyCheck)
                     .put("firstDay", blocks.values.minOfOrNull { it.first.day } ?: JSONObject.NULL)
                     .put("lastDay", blocks.values.maxOfOrNull { it.first.day } ?: JSONObject.NULL)
-                    .put("wrappedKey", wrappedKey != null)
+                    .put("wrappedKey", wrappedKey != null).put("restoreId", "8c0e6a52-4f3b-4d7a-9e21-6b5f0c3d2a18")
             )
             "PUT /v1/account/wrapped-key" -> LocalServer.reply(204).also { wrappedKey = body.getString("wrappedKey") }
             "POST /v1/account/wrapped-key" -> ok(JSONObject().put("wrappedKey", wrappedKey))
@@ -107,16 +107,18 @@ internal class WireServer : AutoCloseable {
         return LocalServer.reply(201, JSONObject().put("id", "device-$n").put("token", "token$n").toString())
     }
 
-    /** Every day of the range with blocks, in one page. */
+    /** Every day of the range with blocks, in one page, their bytes only with `blocks=true`. */
     private fun days(target: String): String {
         val query = target.substringAfter('?').split('&').associate { it.substringBefore('=') to it.substringAfter('=') }
         val range = query.getValue("from").toInt()..query.getValue("to").toInt()
+        val withBlocks = query["blocks"] == "true"
         val days = blocks.values.map { it.first.day }.filter { it in range }.distinct().sorted().map { day ->
             JSONObject().put("day", day)
                 .put("inventory", JSONArray(blocks.filterValues { it.first.day == day }.map { (hash, block) ->
                     val (header, bytes) = block
                     JSONObject().put("hash", hash).put("device", header.device).put("series", header.series)
-                        .put("first", header.first).put("last", header.last).put("block", base64(bytes))
+                        .put("first", header.first).put("last", header.last)
+                        .apply { if (withBlocks) put("block", base64(bytes)) }
                 }))
         }
         return ok(JSONObject().put("days", JSONArray(days)).put("next", JSONObject.NULL))

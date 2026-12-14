@@ -67,14 +67,16 @@ enum class UploadResult(val wire: String) {
 
 /**
  * [keyCheck] tells whether a seed is the account's. [wrappedKey] says whether the server holds the seed wrapped with
- * the password, so a browser or a new phone can read with the password alone.
+ * the password, so a browser or a new phone can read with the password alone. [restoreId] changes with every restore
+ * of a backup, which puts the blocks back as they were then.
  */
 class AccountInfo(
     val account: String,
     val keyCheck: ByteArray,
     val firstDay: Int?,
     val lastDay: Int?,
-    val wrappedKey: Boolean
+    val wrappedKey: Boolean,
+    val restoreId: String
 )
 
 /** A stored block of the phone ID [device]; [block] is its bytes when the days were read with blocks. */
@@ -174,7 +176,7 @@ class ColotaApi(
     suspend fun account(): Answer<AccountInfo> = call("/v1/account", null, 200) { json ->
         AccountInfo(
             json.getString("account"), bytes(json.getString("keyCheck")), json.optIntOrNull("firstDay"),
-            json.optIntOrNull("lastDay"), json.getBoolean("wrappedKey")
+            json.optIntOrNull("lastDay"), json.getBoolean("wrappedKey"), json.getString("restoreId")
         )
     }
 
@@ -188,11 +190,14 @@ class ColotaApi(
             DaysPage(days, next)
         }
 
-    /** Every day from [from] to [to] with its blocks, page by page; stops at the first answer other than Ok. */
-    suspend fun eachDay(from: Int, to: Int, each: (StoredDay) -> Unit): Answer<Unit> {
+    /**
+     * Every day from [from] to [to] with its inventory, with [blocks] also each block's bytes, page by page; stops at
+     * the first answer other than Ok.
+     */
+    suspend fun eachDay(from: Int, to: Int, blocks: Boolean = true, each: (StoredDay) -> Unit): Answer<Unit> {
         var at = from
         while (true) {
-            val page = when (val answer = days(at, to, blocks = true)) {
+            val page = when (val answer = days(at, to, blocks)) {
                 is Answer.Ok -> answer.value
                 is Answer.Refused -> return answer
                 is Answer.RateLimited -> return answer

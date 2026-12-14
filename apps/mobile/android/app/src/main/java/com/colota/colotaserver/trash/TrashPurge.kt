@@ -41,9 +41,52 @@ import kotlin.concurrent.withLock
  * keeps the points of those days that aren't the entry's and that the phone doesn't send itself, deletes every day
  * that held one of the entry's points, seals the kept points again into one block per day in a series of their own,
  * lets the day's own points go up again with the next sync and ends the entry. Each step is written before the next
- * request, so a crash or a lost answer repeats the step and loses nothing.
+ * request, so a crash or a lost answer repeats the step and loses nothing. A [REBUILD] does the same for days a server
+ * restore brought back in a series the phone no longer seals, without an entry to end.
  */
 internal class TrashPurge(private val dbHelper: DatabaseHelper, private val pass: ReentrantLock) {
+
+    companion object {
+        /** The entry of a purge that only deletes and seals its days again, with no trash entry to end. */
+        const val REBUILD = "rebuild"
+
+        /** Whether a purge read its days and deletes them, so comparing them now would undo its work. */
+        fun underWay(db: SQLiteDatabase): Boolean =
+            db.rawQuery("SELECT 1 FROM $PURGE WHERE read = 1", null).use { it.moveToFirst() }
+
+        /**
+         * Lets the next purge delete [day] on the server and seal it again, keeping [points] but those the phone sends
+         * itself, as a purge keeps a day; the caller waits while a purge is [underWay].
+         */
+        fun rebuild(db: SQLiteDatabase, day: Int, points: List<BlockPoint>) = db.inTransaction {
+            // A purge that hasn't read its days deleted nothing yet and starts again once its entry is due again.
+            db.execSQL("DELETE FROM $PURGE_DAYS WHERE NOT EXISTS (SELECT 1 FROM $PURGE WHERE read = 1)")
+            db.execSQL("DELETE FROM $PURGE WHERE read = 0")
+            keepDay(db, day, points)
+            db.execSQL("INSERT OR IGNORE INTO $PURGE (entry, read) VALUES (?, 1)", arrayOf(REBUILD))
+        }
+
+        /** The runs of consecutive days in [days], which are sorted. */
+        fun runs(days: List<Int>): List<IntRange> = buildList {
+            for (day in days) {
+                val last = lastOrNull()
+                if (last != null && last.last + 1 == day) set(size - 1, last.first..day) else add(day..day)
+            }
+        }
+
+        private fun keepDay(db: SQLiteDatabase, day: Int, points: List<BlockPoint>) {
+            // The phone sends its own points of the day again by itself.
+            val own = PointRows.held(db, day, own = true)
+            val kept = points
+                .filterNot { PointRows.Held(day * SECONDS_PER_DAY + it.time, it.lat, it.lon) in own }
+                .sortedBy { it.time }
+                .mapIndexed { index, point -> point.copy(upload = index + 1) }
+            db.execSQL(
+                "INSERT OR REPLACE INTO $PURGE_DAYS (day, points) VALUES (?, ?)",
+                arrayOf<Any>(day, BlockPoints.encode(kept))
+            )
+        }
+    }
 
     private class Purge(val entry: String, val read: Boolean)
 
@@ -102,18 +145,7 @@ internal class TrashPurge(private val dbHelper: DatabaseHelper, private val pass
                 TrashedPoints.zoneOf(point.zone)
             })
         if (points.none(::trashed)) return
-        locked { db ->
-            // The phone sends its own points of the day again by itself.
-            val own = PointRows.held(db, day, own = true)
-            val kept = points
-                .filterNot { trashed(it) || PointRows.Held(day * SECONDS_PER_DAY + it.time, it.lat, it.lon) in own }
-                .sortedBy { it.time }
-                .mapIndexed { index, point -> point.copy(upload = index + 1) }
-            db.execSQL(
-                "INSERT OR REPLACE INTO $PURGE_DAYS (day, points) VALUES (?, ?)",
-                arrayOf<Any>(day, BlockPoints.encode(kept))
-            )
-        }
+        locked { keepDay(it, day, points.filterNot(::trashed)) }
     }
 
     /** Deletes the days still to delete, a run of consecutive days per request, then ends the entry. */
@@ -136,6 +168,7 @@ internal class TrashPurge(private val dbHelper: DatabaseHelper, private val pass
                 is Answer.Retry -> return answer
             }
         }
+        if (entry == REBUILD) return Answer.Ok(Unit).also { locked { finish(it) } }
         // No block holds the entry's points any more, so ending it shows none of them.
         return when (val answer = api.endTrash(entry)) {
             is Answer.Ok -> Answer.Ok(Unit).also { locked { finish(it, entry) } }
@@ -214,13 +247,6 @@ internal class TrashPurge(private val dbHelper: DatabaseHelper, private val pass
         if (ended != null) TrashedPoints.drop(db, ended)
         db.execSQL("DELETE FROM $PURGE")
         db.execSQL("DELETE FROM $PURGE_DAYS")
-    }
-
-    private fun runs(days: List<Int>): List<IntRange> = buildList {
-        for (day in days) {
-            val last = lastOrNull()
-            if (last != null && last.last + 1 == day) set(size - 1, last.first..day) else add(day..day)
-        }
     }
 
     private fun <T> locked(block: (SQLiteDatabase) -> T): T = pass.withLock {
