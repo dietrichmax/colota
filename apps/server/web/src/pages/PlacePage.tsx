@@ -6,6 +6,7 @@
 import { lazy, type MouseEvent, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { DeletePlaceDialog } from "../components/features/places/DeletePlaceDialog.tsx"
 import { NamePlaceDialog } from "../components/features/places/NamePlaceDialog.tsx"
+import { SamePlaceCard } from "../components/features/places/SamePlaceCard.tsx"
 import { PlacesStatus } from "../components/features/places/PlacesStatus.tsx"
 import { countingText, namedOn, placeStats, visitText } from "../components/features/places/placeText.ts"
 import { BackLink } from "../components/ui/BackLink.tsx"
@@ -17,6 +18,7 @@ import { PageHeading } from "../components/ui/PageHeading.tsx"
 import type { HistoryStays } from "../hooks/useHistoryStays.ts"
 import { usePlaces } from "../hooks/usePlaces.ts"
 import { withoutPlace, withPlace } from "../../../../../packages/shared/src/places.ts"
+import { samePlaceAs } from "../places/mergePlaces.ts"
 import { type HistoryStay, visitsOf } from "../places/visits.ts"
 import { today } from "../utils/dates.ts"
 import "../components/features/map/PlaceMapFrame.css"
@@ -40,7 +42,7 @@ type Props = {
   onSignedOut: () => void
 }
 
-/** One named place: its numbers, its visits newest first and its circle, with Rename and Delete. */
+/** One named place: its numbers, its visits newest first and its circle, with Rename and Delete, and Merge for a place it overlaps. */
 export function PlacePage({
   placeId,
   recoveryKey,
@@ -51,9 +53,10 @@ export function PlacePage({
   onOpenVisit,
   onSignedOut
 }: Props) {
-  const { places, failed, change } = usePlaces(recoveryKey, onSignedOut)
+  const { places, list, failed, change } = usePlaces(recoveryKey, onSignedOut)
   const [dialog, setDialog] = useState<"rename" | "delete" | null>(null)
   const [shown, setShown] = useState(PAGE)
+  const [answered, setAnswered] = useState(0)
   // A delete that ends after the page was left doesn't pull the user back to the list.
   const here = useRef(true)
   useEffect(() => {
@@ -63,11 +66,18 @@ export function PlacePage({
     }
   }, [])
 
+  // The button that was pressed goes with the card once two places are merged or kept apart.
+  useEffect(() => {
+    if (answered && document.activeElement === document.body) document.getElementById("place-location")?.focus()
+  }, [answered])
+
   const place = places?.find((place) => place.id === placeId) ?? null
-  const visits = useMemo(
-    () => (places && stays.kind === "read" ? (visitsOf(stays.stays, places).get(placeId) ?? []) : null),
-    [places, stays, placeId]
+  const byPlace = useMemo(
+    () => (places && stays.kind === "read" ? visitsOf(stays.stays, places) : null),
+    [places, stays]
   )
+  const visits = byPlace && (byPlace.get(placeId) ?? [])
+  const same = place && list && samePlaceAs(place, list)
   const now = today()
   const stats = visits && placeStats(visits, now)
   const open = (visit: HistoryStay) => (event: MouseEvent) => {
@@ -151,17 +161,33 @@ export function PlacePage({
               </>
             )}
           </div>
-          <Card aria-label="Location">
-            <ErrorBoundary fallback={null}>
-              <Suspense fallback={<div className="place-map-canvas" />}>
-                <PlaceMap
-                  places={[{ latitude: place.latitude, longitude: place.longitude, radius: place.radius }]}
-                  label={`Map of ${place.name} with a circle of ${place.radius} m`}
-                />
-              </Suspense>
-            </ErrorBoundary>
-            <p className="place-note place-radius">Counts as a visit within {place.radius} m</p>
-          </Card>
+          <div className="place-side">
+            <Card aria-label="Location" id="place-location" tabIndex={-1}>
+              <ErrorBoundary fallback={null}>
+                <Suspense fallback={<div className="place-map-canvas" />}>
+                  <PlaceMap
+                    places={[{ latitude: place.latitude, longitude: place.longitude, radius: place.radius }]}
+                    label={`Map of ${place.name} with a circle of ${place.radius} m`}
+                  />
+                </Suspense>
+              </ErrorBoundary>
+              <p className="place-note place-radius">Counts as a visit within {place.radius} m</p>
+            </Card>
+            {same && list && (
+              <SamePlaceCard
+                key={same.other.id}
+                place={place}
+                other={same.other}
+                distance={same.distance}
+                list={list}
+                stays={stays.kind === "read" ? stays.stays : null}
+                visits={byPlace}
+                change={change}
+                onDone={() => setAnswered((count) => count + 1)}
+                onSignedOut={onSignedOut}
+              />
+            )}
+          </div>
         </div>
       )}
       {place && dialog === "rename" && (

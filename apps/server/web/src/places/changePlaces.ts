@@ -15,8 +15,9 @@ export class UnreadablePlaces extends Error {}
 type Store = { read: typeof readPlaces; write: typeof writePlaces }
 
 /**
- * Reads the list, applies `change` and stores it. When another browser or a phone stored a list in between, it reads
- * that one and applies `change` to it, so neither write drops the other's place.
+ * Reads the list, applies `change` and stores it, unless `change` gave the list back as it was. When another browser or
+ * a phone stored a list in between, it reads that one and applies `change` to it, so neither write drops the other's
+ * place.
  */
 export async function changePlaces(
   blockKey: CryptoKey,
@@ -28,6 +29,7 @@ export async function changePlaces(
     const list = await openPlaces(blockKey, stored.places)
     if (!list) throw new UnreadablePlaces()
     const changed = change(list)
+    if (changed === list) return list
     const written = await store.write(stored.version, await sealPlaces(blockKey, changed))
     if (written !== "changed") return changed
     if (tries === TRIES) throw new Error("The places kept changing while saving")

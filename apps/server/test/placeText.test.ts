@@ -4,7 +4,9 @@ import {
   addedText,
   countingText,
   deleteText,
+  mergeText,
   placeStats,
+  sameText,
   visitText
 } from "../web/src/components/features/places/placeText.ts"
 import type { NamedPlace } from "../../../packages/shared/src/places.ts"
@@ -84,4 +86,27 @@ test("deleting a place says its visits stay in the history as numbered places", 
   assert.equal(deleteText(1), "Your history stays as it is. The visit shows as a numbered place again.")
   assert.equal(deleteText(0), "Your history stays as it is.")
   assert.equal(deleteText(null), "Your history stays as it is. Its stays show as numbered places again.")
+})
+
+test("the same place card names the other place and its distance, and its visits once they are counted", () => {
+  const markt = { ...office, name: "Cafe Markt" }
+  assert.equal(sameText(markt, 17.6, null), "“Cafe Markt” is 18 m away.")
+  assert.equal(sameText(markt, 17.6, 0), "“Cafe Markt” is 18 m away and has no visits.")
+  assert.equal(sameText(markt, 17.6, 1), "“Cafe Markt” is 18 m away and has 1 visit.")
+  assert.equal(sameText(markt, 17.6, 1200), `“Cafe Markt” is 18 m away and has ${(1200).toLocaleString()} visits.`)
+})
+
+test("merging says how the kept circle grows and what it does to the visits once they are counted", () => {
+  const markt = { ...office, name: "Cafe Markt" }
+  const station = { ...office, name: "Station" }
+  assert.equal(
+    mergeText(office, markt, 139, { keep: 3, merged: 12, losing: [{ place: station, before: 5, after: 4 }] }),
+    "Office keeps its name and counts visits within 139 m instead of 75 m, and Cafe Markt goes. It then has 12 visits instead of 3. Station then has 4 visits instead of 5."
+  )
+  // A circle that already covers the other one stays as it is, and a count that stays the same says nothing.
+  assert.equal(
+    mergeText(office, markt, 75, { keep: 0, merged: 0, losing: [] }),
+    "Office keeps its name and its 75 m, and Cafe Markt goes."
+  )
+  assert.equal(mergeText(office, markt, 75, null), "Office keeps its name and its 75 m, and Cafe Markt goes.")
 })

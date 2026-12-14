@@ -148,20 +148,27 @@
   }
 }
 
-.place > .card {
+.place-side {
   flex: 1 1 340px;
   max-width: 420px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.place-side > .card:first-child {
   gap: 0;
   padding: 0;
   overflow: hidden;
 }
 
-.place > .card .place-map-canvas {
+.place-side > .card:first-child .place-map-canvas {
   height: 220px;
   border-radius: 0;
 }
 
-.place > .card figcaption {
+.place-side > .card:first-child figcaption {
   padding: var(--space-sm) var(--space-lg) 0;
 }
 
@@ -193,7 +200,7 @@
     display: none;
   }
 
-  .place > .card {
+  .place-side {
     max-width: none;
   }
 }

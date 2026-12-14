@@ -73,3 +73,10 @@ test("a stored list that doesn't open under this seed is never written over", as
   )
   assert.equal(remote.writes(), 0)
 })
+
+test("an edit that gives the list back as it was writes nothing, so another writer's version isn't pushed on", async () => {
+  const remote = server({ version: 4, places: await sealPlaces(key, withPlace(EMPTY_LIST, place("Home"))) })
+  await changePlaces(key, (list) => list, remote)
+  assert.equal(remote.writes(), 0)
+  assert.equal(remote.store.version, 4)
+})

@@ -7,8 +7,10 @@ import { placeAt } from "../../../packages/shared/src/stays.ts"
 import { newPlaceId, openPlaces, sealPlaces, TooManyPlaces } from "../web/src/places/placeList.ts"
 import {
   EMPTY_LIST,
+  keptApart,
   type NamedPlace,
   newPlaceTakes,
+  withApart,
   withPlace,
   withoutPlace
 } from "../../../packages/shared/src/places.ts"
@@ -59,6 +61,7 @@ test("the browser reads the places of the test vectors", async () => {
       })
     )
   )
+  assert.equal(keptApart(list, list.places[1].id, list.places[0].id), true)
 })
 
 test("a list the browser seals opens again with every place, padded so its size shows little", async () => {
@@ -183,4 +186,28 @@ test("a new place takes a stay inside another place, but not on that place's sto
     assert.equal(placeAt(stay, stored(stay))?.name, takes ? "Café" : "Office")
   }
   assert.equal(newPlaceTakes(cafe, null), true)
+})
+
+test("places kept apart stay apart in either order, through a rename and past pairs only a newer app reads", async () => {
+  const key = await blockKeyOf(seed)
+  const [home, gym, cafe] = ["AAAAAAAAAAAAAAAAAAAAAA", "BBBBBBBBBBBBBBBBBBBBBA", "CCCCCCCCCCCCCCCCCCCCCA"]
+  const json = JSON.stringify({
+    places: [stored({}), stored({ id: gym, name: "Gym" }), stored({ id: cafe, name: "Cafe" })],
+    apart: [[gym, home], "a later kind of pair", [home], [home, cafe, gym]]
+  })
+  const list = (await openPlaces(key, await sealJson(json)))!
+
+  assert.equal(keptApart(list, home, gym), true)
+  assert.equal(keptApart(list, gym, home), true)
+  // Only a pair of exactly two IDs counts, so the three-ID entry keeps nothing apart here.
+  assert.equal(keptApart(list, home, cafe), false)
+  assert.equal(withApart(list, home, gym), list)
+
+  const apart = (await openPlaces(key, await sealPlaces(key, withApart(list, cafe, home))))!
+  assert.deepEqual(apart.fields.apart, [[gym, home], "a later kind of pair", [home], [home, cafe, gym], [cafe, home]])
+  assert.equal(keptApart(apart, home, cafe), true)
+
+  const renamed = withPlace(apart, { ...apart.places[0], name: "Flat" })
+  assert.equal(keptApart(renamed, home, cafe), true)
+  assert.equal(keptApart(withApart(EMPTY_LIST, home, gym), gym, home), true)
 })
