@@ -111,7 +111,7 @@ Values are rounded to the nearest integer, halves towards positive infinity, as 
 
 A point belongs to the local date of its time in its own zone. Apps and the browser show days by that rule, so a reader showing one local day reads the UTC days around it.
 
-A trip edit is the app's manual change at the boundary between two points: a merge keeps a gap of the trip rule from starting a new trip, a split starts one where the rule wouldn't. A block lists the edits at the boundary before each of its points; the point before may lie in the day before. A reader applies an edit only where the point before the boundary is the one the edit names, so an edit next to a deleted or hidden point changes nothing.
+A trip edit is the app's manual change at the boundary between two points: a merge keeps a gap of the trip rule from starting a new trip, a split starts one where the rule wouldn't. A block lists the edits at the boundary before each of its points; the point before may lie in the day before. A reader applies an edit only where the point before the boundary is the one the edit names, so an edit next to a deleted or hidden point changes nothing. The account's [Trip Edits](#trip-edits) list goes over these: where it names a boundary, its edit counts and the block's doesn't.
 
 ### Summary
 
@@ -209,3 +209,23 @@ The list is sealed like the device status: a random 12-byte IV, the plaintext en
 `apart` lists pairs of place `id`s the user kept apart, so a reader doesn't offer to merge them again. A pair is an array of two `id`s in either order. A reader skips a pair that isn't one, and a writer keeps a pair whose place was deleted. A list without `apart`, or with one that isn't an array, keeps no places apart, and a writer that keeps two places apart replaces such a value.
 
 A reader skips an entry of `places` that isn't an object, breaks a rule of this table or repeats the `id` of a place it took, and every field it doesn't know. A writer keeps all of that where it was, of the list and of each place, so an older reader doesn't drop what a newer app added, and a rename changes the entry a reader takes for that `id`. Every number in the list, in fields a reader doesn't know too, is one a 64-bit float holds exactly, since the browser reads and writes them as such. The server keeps only the list stored last and could hand out an older one.
+
+## Trip Edits
+
+The account's trip edits are one list, which the browser and every phone of the user read and the browser and the recording phone replace whole (API.md, Trip Edits). It holds the edits made where a phone can't seal them into its blocks, such as in the browser, and a phone takes them into its own.
+
+The list is sealed as the places are, with the additional data `frame(["colota/trip-edits/v1"])` and the same sizes.
+
+```json
+{
+  "edits": [{ "before": 1796029000, "after": 1796029060, "action": 1, "at": 1796029500 }]
+}
+```
+
+| Field             | Meaning                                                                                |
+| ----------------- | -------------------------------------------------------------------------------------- |
+| `before`, `after` | Unix seconds of the points either side of the boundary, from 2000-01-01, `after` later |
+| `action`          | 0 for merge, 1 for split, 2 for none: the trip rule decides, as before the first edit  |
+| `at`              | Unix seconds when the edit was made, from 2000-01-01                                   |
+
+A reader takes for each boundary the entry with the latest `at`, and of two with the same `at` the later in the list. It applies the entry as a block's trip edit is applied, only where the two points are next to each other, and in place of any edit a block lists for that boundary; `2` removes that one too. A reader skips an entry that isn't an object or breaks a rule of this table and every field it doesn't know. A writer replaces the readable entries of each boundary it edits with one and keeps everything else as it was, so the list holds one entry per edited boundary. Undoing an edit writes the boundary's action from before it, `2` where there was none. As for the places, every number is one a 64-bit float holds exactly, and the server keeps only the list stored last.

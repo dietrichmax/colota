@@ -23,6 +23,7 @@ import { type HistoryStay, visitsOf } from "../places/visits.ts"
 import { today } from "../utils/dates.ts"
 import "../components/features/map/PlaceMapFrame.css"
 import "./PlacesPage.css"
+import "./detail.css"
 import "./PlacePage.css"
 
 const PlaceMap = lazy(() =>
@@ -87,9 +88,9 @@ export function PlacePage({
 
   return (
     <>
-      <div className="place-head">
+      <div className="detail-head">
         <BackLink label="Places" onClick={onBack} />
-        <div className="place-title">
+        <div className="detail-title place-title">
           <PageHeading title={place?.name ?? "Place"} subtitle={place ? namedOn(place) : undefined} />
           {place && (
             <div className="place-actions">
@@ -111,8 +112,8 @@ export function PlacePage({
         <p className="place-note">{places ? "This place doesn't exist anymore." : "Loading the place…"}</p>
       )}
       {place && (
-        <div className="place">
-          <div className="place-main">
+        <div className="detail">
+          <div className="detail-main place-main">
             {(stays.kind === "idle" || stays.kind === "reading") && (
               <p className="place-note" aria-live="polite">
                 {countingText(stays.kind === "reading" ? stays.progress : null)}
@@ -161,7 +162,7 @@ export function PlacePage({
               </>
             )}
           </div>
-          <div className="place-side">
+          <div className="detail-side place-side">
             <Card aria-label="Location" id="place-location" tabIndex={-1}>
               <ErrorBoundary fallback={null}>
                 <Suspense fallback={<div className="place-map-canvas" />}>

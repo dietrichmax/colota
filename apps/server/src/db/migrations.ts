@@ -357,5 +357,22 @@ export const migrations = [
   `,
   `
   alter table setup add column if not exists restore_id uuid not null default gen_random_uuid();
+  `,
+  `
+  -- The account's trip edits, sealed by the browser or a phone (FORMATS.md) and replaced whole, as the places are.
+  create table if not exists trip_edits (
+    user_id uuid primary key,
+    household_id uuid not null,
+    version int not null check (version >= 1),
+    edits bytea not null,
+    foreign key (household_id, user_id) references users (household_id, id) on delete cascade
+  );
+  alter table trip_edits enable row level security;
+  alter table trip_edits force row level security;
+  drop policy if exists household on trip_edits;
+  create policy household on trip_edits
+    using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
+  drop policy if exists backup on trip_edits;
+  create policy backup on trip_edits for select using (current_setting('app.backup', true) = 'on');
   `
 ]

@@ -237,6 +237,10 @@ The account's named places are one list, sealed as `FORMATS.md` describes (Place
 | 404 | The account has no keys yet |
 | 409 | Another writer stored a list after `version` |
 
+### Trip Edits
+
+The account's trip edits are one list, sealed as `FORMATS.md` describes (Trip Edits), which the browser and every device of the user read and the browser and the recording phone replace whole, just as the places. `GET /v1/trip-edits` answers `{"version": n, "edits": "…"}` and `PUT /v1/trip-edits {"version": n, "edits": "…"}` stores a list based on the one read at `n`, with the same answers and statuses as Places; 409 says another writer stored a list since.
+
 ### Unpairing
 
 `DELETE /v1/device` removes the phone's own device: its token stops working at once, and an upload already under way finishes first. Its blocks stay with the account. After the recording phone unpairs, the account records again only through a switch. A retry after a lost answer gets 401, which means the same. The token alone is enough, as for every self-removal, so a stolen token of the recording phone can end its recording; the owner then takes over with the password or the recovery words.

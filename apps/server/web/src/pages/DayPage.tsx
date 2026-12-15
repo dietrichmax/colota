@@ -4,7 +4,7 @@
  */
 
 import { lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { type Account, readAccount, readDays, readTrash, restoreTrash, SignedOut, type TrashEntry } from "../api.ts"
+import { restoreTrash } from "../api.ts"
 import { longDate, rangeText, today } from "../utils/dates.ts"
 import { DayPicker } from "../components/features/history/DayPicker.tsx"
 import { daySub } from "../components/features/history/entryText.ts"
@@ -20,17 +20,18 @@ import { SpanSwitch } from "../components/features/history/SpanSwitch.tsx"
 import { RangeSummary } from "../components/features/history/RangeSummary.tsx"
 import { SelectedDay } from "../components/features/history/SelectedDay.tsx"
 import { SelectedEntry } from "../components/features/history/SelectedEntry.tsx"
+import { UnreadableNote } from "../components/features/history/UnreadableNote.tsx"
 import { NamePlaceDialog } from "../components/features/places/NamePlaceDialog.tsx"
+import { useDay } from "../hooks/useDay.ts"
 import { usePlaces } from "../hooks/usePlaces.ts"
+import { type EditNote, storeWithUndo, useTripEdits } from "../hooks/useTripEdits.ts"
+import { mergeTrips } from "../history/tripEditing.ts"
 import { type NamedPlace, newPlaceTakes, withPlace } from "../../../../../packages/shared/src/places.ts"
-import { pointsOf } from "../history/day.ts"
-import { countOf } from "../history/points.ts"
-import { type DayState, loadDay } from "../history/dayState.ts"
-import { withoutTrash } from "../history/trash.ts"
 import { anchorOf, type DateRange, type Span, spanRange, unitOf } from "../history/range.ts"
 import { rangeDaysOf } from "../history/rangeDays.ts"
-import { type Entry, indexAt, type Stay, startTime, timelineOf } from "../history/timeline.ts"
+import { type Entry, indexAt, type Stay, startTime, timelineOf, type TripEntry } from "../history/timeline.ts"
 import { placeAt } from "../../../../../packages/shared/src/stays.ts"
+import { routeHash } from "../utils/route.ts"
 import "../components/features/map/MapFrame.css"
 import "./DayPage.css"
 
@@ -54,6 +55,7 @@ type Props = {
   onAddPhone: () => void
   onImport: () => void
   onOpenTrash: () => void
+  onOpenTrip: (date: string, start: number) => void
   onSignedOut: () => void
 }
 
@@ -66,6 +68,7 @@ export function DayPage({
   onAddPhone,
   onImport,
   onOpenTrash,
+  onOpenTrip,
   onSignedOut
 }: Props) {
   const { from, to, preset, selected } = place
@@ -74,41 +77,18 @@ export function DayPage({
   const named = { from, to, preset }
   const single = from === to
   const now = today()
-  // Kept with the range it belongs to, so a new range never shows the last one's points for a render.
-  const [loaded, setLoaded] = useState<{ range: DateRange; state: DayState } | null>(null)
-  const [attempt, setAttempt] = useState(0)
+  const { state, retry, unreadable } = useDay(recoveryKey, range, onSignedOut)
   const [view, setView] = useState<DayView>("map")
-  // Read once, and again on Try again, so stepping through empty days costs one read each.
-  const account = useRef<Promise<Account | null> | null>(null)
-  // The trash changes only from this page, which reloads it then, or from Settings, which remounts the page.
-  const trash = useRef<Promise<TrashEntry[]> | null>(null)
   const focusPicked = useRef(false)
   const savedPlace = useRef(false)
-  const [note, setNote] = useState<{ key: string; message: string; undo?: string } | null>(null)
+  const [note, setNote] = useState<EditNote | null>(null)
+  // A merge that ends after the user moved on leaves the day and the pick they moved to.
+  const shownPlace = useRef(place)
+  shownPlace.current = place
   const closeNote = useCallback(() => setNote(null), [])
   const { places, change } = usePlaces(recoveryKey, onSignedOut)
+  const tripEdits = useTripEdits(recoveryKey, onSignedOut)
   const [naming, setNaming] = useState<{ stay: Stay; place: NamedPlace | null } | null>(null)
-
-  useEffect(() => {
-    const loading = new AbortController()
-    const { signal } = loading
-    setLoaded(null)
-    loadDay(range, today(), {
-      points: async () => {
-        const [day, hidden] = await Promise.all([
-          pointsOf(recoveryKey, range, (from, to) => readDays(from, to, signal, unitOf(range) === "year"), signal),
-          (trash.current ??= readTrash())
-        ])
-        const points = withoutTrash(day.points, hidden)
-        return { ...day, points, trashed: countOf(day.points) - countOf(points) }
-      },
-      account: () => (account.current ??= readAccount())
-    }).then(
-      (state) => !signal.aborted && setLoaded({ range, state }),
-      (error) => !signal.aborted && error instanceof SignedOut && onSignedOut()
-    )
-    return () => loading.abort()
-  }, [recoveryKey, range, attempt, onSignedOut])
 
   useEffect(() => {
     if (naming || !savedPlace.current) return
@@ -123,15 +103,14 @@ export function DayPage({
     document.getElementById("selected-entry")?.focus()
   }, [view])
 
-  const state: DayState = loaded?.range === range ? loaded.state : { kind: "loading" }
   const found = state.kind === "points" ? state.day : null
   const timeline = useMemo(
-    () => timelineOf(single ? (found?.points ?? []) : [], places ?? NO_PLACES),
-    [found, single, places]
+    () => timelineOf(single ? (found?.points ?? []) : [], places ?? NO_PLACES, tripEdits.edits),
+    [found, single, places, tripEdits.edits]
   )
   const days = useMemo(
-    () => (single || !found ? null : rangeDaysOf(found.points, places ?? NO_PLACES)),
-    [found, single, places]
+    () => (single || !found ? null : rangeDaysOf(found.points, places ?? NO_PLACES, tripEdits.edits)),
+    [found, single, places, tripEdits.edits]
   )
   const trips = useMemo(
     () =>
@@ -144,8 +123,10 @@ export function DayPage({
   const picked = shown === null ? null : timeline.entries[shown]
   const pickedStay = picked?.kind === "stay" ? picked : null
   const pickedPlace = pickedStay && places ? placeAt(pickedStay, places) : null
+  const before = pickedStay ? timeline.entries[shown! - 1] : undefined
+  const after = pickedStay ? timeline.entries[shown! + 1] : undefined
+  const around = before?.kind === "trip" && after?.kind === "trip" ? ([before, after] as const) : null
   const shownDay = days?.days.findIndex((day) => day.date === place.day) ?? -1
-  const unreadable = found?.unreadable ?? (state.kind === "empty" ? state.unreadable : 0)
   const listed = found !== null || state.kind === "loading"
 
   const pick = (next: DateRange) => onPlace({ ...next, selected: null, day: null })
@@ -170,15 +151,19 @@ export function DayPage({
     focusPicked.current = view === "trips"
     setView("map")
   }
-  function retry() {
-    account.current = null
-    trash.current = null
-    setAttempt((n) => n + 1)
-  }
-  async function undo(id: string) {
+  async function undoTrash(id: string) {
     setNote(null)
     if (await restoreTrash(id)) return retry()
     setNote({ key: `${id}-failed`, message: "Undo didn't work. Restore it under Settings › Trash." })
+  }
+  /** Joins the trips on both sides of the picked stop and picks the trip they make. */
+  async function merge([earlier, later]: readonly [TripEntry, TripEntry]) {
+    if (tripEdits.storing) return
+    const change = mergeTrips(timeline.track, earlier.trip, later.trip, timeline.edits)
+    if (!(await storeWithUndo(tripEdits.store, change, "Trips merged", setNote)) || shownPlace.current !== place) return
+    onPlace({ ...place, selected: earlier.trip.startTime })
+    // The button goes with the stop, so the focus moves to the card, which now names the trip.
+    requestAnimationFrame(() => document.getElementById("selected-entry")?.focus())
   }
 
   return (
@@ -203,7 +188,7 @@ export function DayPage({
               setNote({
                 key: entry.id,
                 message: entry.from === entry.to ? "Day moved to trash" : "Days moved to trash",
-                undo: entry.id
+                undo: () => undoTrash(entry.id)
               })
               retry()
             }}
@@ -214,11 +199,9 @@ export function DayPage({
       <p className="visually-hidden" role="status">
         {state.kind === "loading" ? `Loading ${rangeText(range, now)}` : ""}
       </p>
-      {unreadable > 0 && (
-        <ErrorMessage>
-          {unreadable === 1 ? "1 part" : `${unreadable} parts`} of your history around{" "}
-          {single ? "this day" : "these days"} couldn't be opened, so some points may be missing.
-        </ErrorMessage>
+      <UnreadableNote count={unreadable} single={single} />
+      {tripEdits.failed && (
+        <ErrorMessage>Your trip edits couldn't be read, so the trips show as they were recorded.</ErrorMessage>
       )}
       {listed && (
         <DayTabs
@@ -253,6 +236,15 @@ export function DayPage({
                           : undefined
                       }
                       onRename={pickedPlace ? (stay) => setNaming({ stay, place: pickedPlace }) : undefined}
+                      onMerge={around && tripEdits.ready ? () => merge(around) : undefined}
+                      details={
+                        picked.kind === "trip"
+                          ? {
+                              href: routeHash({ page: "trip", tab: null, date: from, start: picked.trip.startTime }),
+                              onOpen: () => onOpenTrip(from, picked.trip.startTime)
+                            }
+                          : undefined
+                      }
                     />
                   )}
                 </DayMap>
@@ -331,7 +323,7 @@ export function DayPage({
         <Snackbar
           key={note.key}
           message={note.message}
-          action={note.undo ? { label: "Undo", onClick: () => undo(note.undo!) } : undefined}
+          action={note.undo ? { label: "Undo", onClick: note.undo } : undefined}
           onClose={closeNote}
         />
       )}

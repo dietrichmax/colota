@@ -24,14 +24,15 @@ function Item({ icon, label, current, to }: ItemProps) {
 
 /** The signed-in navigation: a rail on the left, a bar at the bottom on a phone. */
 export function NavRail({ page }: Props) {
+  const history = page === "history" || page === "trip"
   return (
     <nav className="rail" aria-label="Main">
       <span className="rail-logo" title="Colota Server">
         <Logo />
       </span>
-      <Item icon={<TrackMark />} label="History" current={page === "history"} to="history" />
+      <Item icon={<TrackMark />} label="History" current={history} to="history" />
       <Item icon={<PlacesIcon />} label="Places" current={page === "places"} to="places" />
-      <Item icon={<SettingsIcon />} label="Settings" current={page !== "history" && page !== "places"} to="settings" />
+      <Item icon={<SettingsIcon />} label="Settings" current={!history && page !== "places"} to="settings" />
     </nav>
   )
 }

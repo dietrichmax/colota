@@ -5,7 +5,7 @@
 
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react"
 import { SignedOut } from "../../../api.ts"
-import { UnreadablePlaces } from "../../../places/changePlaces.ts"
+import { UnreadableList } from "../../../utils/sealedList.ts"
 import type { NamedPlace } from "../../../../../../../packages/shared/src/places.ts"
 import { Button } from "../../ui/Button.tsx"
 import { Dialog } from "../../ui/Dialog.tsx"
@@ -46,7 +46,7 @@ export function MergePlaceDialog({ keep, other, radius, counts, onMerge, onClose
     } catch (failure) {
       if (failure instanceof SignedOut) return onSignedOut()
       setError(
-        failure instanceof UnreadablePlaces
+        failure instanceof UnreadableList
           ? "Your places couldn't be opened, so nothing was merged."
           : "Merging didn't work. Try again."
       )

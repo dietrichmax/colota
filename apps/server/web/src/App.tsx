@@ -24,6 +24,7 @@ import { LoginPage } from "./pages/LoginPage.tsx"
 import { ResetPasswordPage } from "./pages/ResetPasswordPage.tsx"
 import { SettingsPage } from "./pages/SettingsPage.tsx"
 import { SetupPage } from "./pages/SetupPage.tsx"
+import { TripPage } from "./pages/TripPage.tsx"
 import { UnlockPage } from "./pages/UnlockPage.tsx"
 import { type Page, type Route, routeFrom, routeHash, type SettingsTab } from "./utils/route.ts"
 import { takeToken, type TokenLink } from "./utils/tokenLink.ts"
@@ -89,7 +90,8 @@ export function App() {
   )
   // A back button returns through the history when it came from there, so the back gesture doesn't reopen this page.
   const back = (to: Route) => {
-    if (history.state?.back !== routeHash(to)) return go(to)
+    const from = history.state?.back
+    if (typeof from !== "string" || routeHash(routeFrom(from)) !== routeHash(to)) return go(to)
     history.back()
     show(to)
   }
@@ -197,8 +199,8 @@ export function App() {
 
   if (!showLink && state.kind === "signedIn") {
     const { me } = state
-    const { page, tab } = route
-    const lockedHere = (page === "history" && !place) || page === "places"
+    const { page, tab, date, start } = route
+    const lockedHere = (page === "history" && !place) || page === "places" || page === "trip"
     const account = (
       <AccountMenu
         me={me}
@@ -301,6 +303,22 @@ export function App() {
                 onAddPhone={addPhone}
                 onImport={() => open("import")}
                 onOpenTrash={() => open("settings", "trash")}
+                onOpenTrip={(date, start) => go({ page: "trip", tab: null, date, start })}
+                onSignedOut={signedOut}
+              />
+            )}
+            {page === "trip" && recoveryKey && date && start && (
+              <TripPage
+                key={routeHash(route)}
+                recoveryKey={recoveryKey}
+                version={me.version}
+                date={date}
+                start={start}
+                accountMenu={account}
+                onOpenDay={(selected) => {
+                  setPlace({ from: date, to: date, selected, day: null })
+                  back({ page: "history", tab: null })
+                }}
                 onSignedOut={signedOut}
               />
             )}

@@ -6,7 +6,9 @@
 import { countOf, type Point, zoneOf } from "./points.ts"
 import type { NamedPlace } from "../../../../../packages/shared/src/places.ts"
 import { dayEntriesOf, placeAt, placeNumbers } from "../../../../../packages/shared/src/stays.ts"
+import { type TripEdit, withListEdits } from "../../../../../packages/shared/src/tripEdits.ts"
 import {
+  type BoundaryAction,
   buildBoundaryOverrideMap,
   DEFAULT_GAP_SECONDS,
   haversine,
@@ -33,7 +35,18 @@ export type Stay = {
 export type TripEntry = { kind: "trip"; trip: Trip<TrackPoint> }
 export type Entry = Stay | TripEntry
 
-export type Timeline = { entries: Entry[]; distance: number; moving: number; points: number }
+/**
+ * `track` is every point the trips were cut from, which their `startIndex` counts in, and `edits` the edits they were cut
+ * by, so a split or merge starts from both.
+ */
+export type Timeline = {
+  entries: Entry[]
+  distance: number
+  moving: number
+  points: number
+  track: TrackPoint[]
+  edits: Map<string, BoundaryAction>
+}
 
 export const trackPoint = (point: Point): TrackPoint => ({
   latitude: point.lat / 1e7,
@@ -42,17 +55,27 @@ export const trackPoint = (point: Point): TrackPoint => ({
   point
 })
 
-/**
- * A day's trips by the app's trip rule with the trip edits the points carry, and the stays around them by the shared
- * rule, each named by the place it is at. Points must be sorted by time.
- */
-export function timelineOf(points: Point[], named: readonly NamedPlace[] = []): Timeline {
-  const track = points.map(trackPoint)
-  const edits = buildBoundaryOverrideMap(
+/** The trip edits the points carry with the account's edit list over them (FORMATS.md, Trip Edits). */
+function boundaryEditsOf(points: Point[], listEdits: readonly TripEdit[] = []) {
+  const carried = buildBoundaryOverrideMap(
     points.flatMap(({ at, edit }) =>
       edit ? [{ before_timestamp: edit.before, after_timestamp: at, action: edit.action }] : []
     )
   )
+  return withListEdits(carried, listEdits)
+}
+
+/**
+ * A day's trips by the app's trip rule with the trip edits the points carry and those of the account's list, and the
+ * stays around them by the shared rule, each named by the place it is at. Points must be sorted by time.
+ */
+export function timelineOf(
+  points: Point[],
+  named: readonly NamedPlace[] = [],
+  listEdits: readonly TripEdit[] = []
+): Timeline {
+  const track = points.map(trackPoint)
+  const edits = boundaryEditsOf(points, listEdits)
   const trips = segmentTrips(track, DEFAULT_GAP_SECONDS, edits).map((trip) => ({
     ...trip,
     distance: pathOf(trip.locations)
@@ -81,7 +104,9 @@ export function timelineOf(points: Point[], named: readonly NamedPlace[] = []): 
     entries,
     distance: trips.reduce((sum, trip) => sum + trip.distance, 0),
     moving: trips.reduce((sum, trip) => sum + trip.endTime - trip.startTime, 0),
-    points: countOf(points)
+    points: countOf(points),
+    track,
+    edits
   }
 }
 
@@ -111,4 +136,13 @@ export const startTime = (entry: Entry) => (entry.kind === "stay" ? entry.start 
 export function indexAt(entries: Entry[], at: number | null): number | null {
   const index = entries.findIndex((entry) => startTime(entry) === at)
   return index < 0 ? null : index
+}
+
+/** The trip that starts at `start` with the stays right before and after it, or null once no trip starts there. */
+export function tripAt(entries: Entry[], start: number) {
+  const at = indexAt(entries, start) ?? -1
+  const entry = entries[at]
+  if (entry?.kind !== "trip") return null
+  const stay = (next?: Entry) => (next?.kind === "stay" ? next : null)
+  return { entry, from: stay(entries[at - 1]), to: stay(entries[at + 1]) }
 }
