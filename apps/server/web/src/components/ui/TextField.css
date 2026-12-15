@@ -7,7 +7,6 @@
 
 .field-label {
   font-size: var(--fs-caption);
-  font-weight: 500;
   color: var(--color-text-secondary);
 }
 
@@ -26,6 +25,11 @@
   height: 40px;
 }
 
+/* A secondary ring, so the primary action stays the one ink block. */
+.field-input:focus-visible {
+  outline-color: var(--color-text-secondary);
+}
+
 @media (pointer: coarse) {
   .field-input {
     height: 48px;
@@ -33,7 +37,7 @@
 }
 
 .field-hint {
-  font-size: var(--fs-description);
+  font-size: var(--fs-caption);
   line-height: 1.45;
   color: var(--color-text-secondary);
 }

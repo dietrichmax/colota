@@ -69,13 +69,20 @@
   justify-content: center;
 }
 
-/* A dialog over the placeholders, so it keeps a dialog's corner. */
+/* A dialog over the placeholders, so it keeps a dialog's surface and corner. */
 .locked-overlay > .card {
   width: 460px;
   max-width: 100%;
   padding: var(--space-xl);
   border-radius: var(--radius-lg);
+  background-color: var(--color-surface-raised);
   box-shadow: var(--shadow-floating);
+}
+
+@media (prefers-color-scheme: dark) {
+  .locked-overlay > .card {
+    --color-step-back: var(--color-background);
+  }
 }
 
 .locked-title {

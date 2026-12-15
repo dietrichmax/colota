@@ -64,8 +64,9 @@
 .day-bar-head {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   gap: var(--space-sm);
-  font-size: var(--fs-description);
+  font-size: var(--fs-body);
 }
 
 .day-bar-date {
@@ -79,6 +80,7 @@
 .day-bar-note {
   min-width: 0;
   overflow: hidden;
+  font-size: var(--fs-caption);
   color: var(--color-text-secondary);
   white-space: nowrap;
   text-overflow: ellipsis;

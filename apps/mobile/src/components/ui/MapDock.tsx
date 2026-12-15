@@ -7,6 +7,7 @@ import React from "react"
 import { ScrollView, StyleSheet } from "react-native"
 import { space } from "../../constants"
 import { Card } from "./Card"
+import { RaisedSurface } from "./RaisedSurface"
 
 type MapDockProps = {
   maxHeight: number
@@ -17,13 +18,15 @@ type MapDockProps = {
 export function MapDock({ maxHeight, children }: MapDockProps) {
   return (
     <Card variant="elevated" rows>
-      <ScrollView
-        style={[styles.scroll, { maxHeight }]}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {children}
-      </ScrollView>
+      <RaisedSurface.Provider value>
+        <ScrollView
+          style={[styles.scroll, { maxHeight }]}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {children}
+        </ScrollView>
+      </RaisedSurface.Provider>
     </Card>
   )
 }

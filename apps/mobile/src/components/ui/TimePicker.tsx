@@ -113,7 +113,7 @@ const styles = StyleSheet.create({
     minWidth: 64
   },
   separator: {
-    fontSize: fontSizes.input,
+    fontSize: fontSizes.label,
     ...fonts.semiBold,
     paddingHorizontal: space.xxs
   }

@@ -111,6 +111,21 @@ describe("TripRow", () => {
     expect(row.props.accessibilityState.selected).toBe(true)
   })
 
+  it("draws the focused trip as itself on the card, its colour dot and ink, while a screen reader still hears it selected", () => {
+    const { getByTestId, getByText, queryByText, UNSAFE_getAllByType } = renderRow({ focused: true })
+    const { View } = require("react-native")
+    const row = getByTestId("trip-row")
+
+    expect(StyleSheet.flatten(row.props.style).backgroundColor).toBeUndefined()
+    expect(queryByText("Check")).toBeNull()
+    const swatch = UNSAFE_getAllByType(View).find((v: any) => StyleSheet.flatten(v.props.style)?.width === 8)
+    expect(StyleSheet.flatten(swatch?.props.style).backgroundColor).toBe(
+      require("../../../../utils/trips").getTripColor(2)
+    )
+    expect(StyleSheet.flatten(getByText("Trip 2").props.style).color).toBe(lightColors.text)
+    expect(row.props.accessibilityState.selected).toBe(true)
+  })
+
   it("fires a tap and a long press separately, so the list can open a trip or start selecting", () => {
     const onPress = jest.fn()
     const onLongPress = jest.fn()

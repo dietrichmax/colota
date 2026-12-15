@@ -63,8 +63,8 @@ export function Card({
       case "elevated":
         return {
           backgroundColor: colors.surfaceRaised,
-          borderColor: "transparent",
-          borderWidth: 0,
+          borderColor: colors.divider,
+          borderWidth: 1,
           elevation: elevation.raised
         }
       case "outlined":

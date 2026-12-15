@@ -33,7 +33,6 @@ export function PhoneList({ devices, statuses, selected, onSelect }: Props) {
     <Rows
       label="Devices"
       titled
-      bare
       footer="Lost a phone? Remove it here, so it can't send or read any more. Its history stays."
     >
       <ul className="pick-list">

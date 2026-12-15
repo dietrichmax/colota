@@ -3,11 +3,6 @@
   align-items: stretch;
 }
 
-/* The divider starts at the text, past the glyph. */
-.row + .row.list-row::before {
-  left: calc(2 * var(--space-lg) + 20px);
-}
-
 .list-row-main {
   display: flex;
   flex-wrap: wrap;
@@ -31,12 +26,11 @@
 }
 
 .list-row-title {
-  font-size: var(--fs-label);
-  font-weight: 600;
+  font-size: var(--fs-body);
 }
 
 .list-row-status {
-  font-size: var(--fs-description);
+  font-size: var(--fs-caption);
   color: var(--color-text-secondary);
 }
 

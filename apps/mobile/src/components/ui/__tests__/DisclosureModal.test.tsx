@@ -1,6 +1,6 @@
 import React from "react"
 import { render, fireEvent, act } from "@testing-library/react-native"
-import { Text } from "react-native"
+import { StyleSheet, Text, View } from "react-native"
 
 jest.mock("../../../hooks/useTheme", () => ({
   useTheme: () => ({
@@ -10,7 +10,9 @@ jest.mock("../../../hooks/useTheme", () => ({
       text: "#000",
       textSecondary: "#666",
       border: "#e5e7eb",
-      textOnPrimary: "#fff"
+      textOnPrimary: "#fff",
+      card: "#121314",
+      surfaceRaised: "#26282B"
     }
   })
 }))
@@ -56,6 +58,18 @@ describe("DisclosureModal", () => {
       fireEvent.press(getByText("Not now"))
     })
     expect(await resultPromise!).toBe(false)
+  })
+
+  it("paints its card on the raised surface, since the page's card fill barely parts from the scrim in dark", async () => {
+    const { UNSAFE_getAllByType } = render(<DisclosureModal {...defaultProps} />)
+
+    await act(async () => {
+      triggerModal()
+    })
+
+    const fills = UNSAFE_getAllByType(View).map((v) => StyleSheet.flatten(v.props.style)?.backgroundColor)
+    expect(fills).toContain("#26282B")
+    expect(fills).not.toContain("#121314")
   })
 
   it("announces both choices as buttons", async () => {

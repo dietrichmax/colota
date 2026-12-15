@@ -36,7 +36,6 @@ export function AppearanceScreen({ navigation }: ScreenProps) {
   const {
     preference,
     setPreference,
-    colors,
     wallpaperColors,
     setWallpaperColors,
     wallpaperColorsAvailable,
@@ -247,7 +246,6 @@ export function AppearanceScreen({ navigation }: ScreenProps) {
                   onBlur={() => commitStyleUrl("mapStyleUrlLight", draftLight)}
                   error={lightError}
                   placeholder={t("appearance.mapStyle.placeholder")}
-                  placeholderTextColor={colors.placeholder}
                   autoCapitalize="none"
                   autoCorrect={false}
                   keyboardType="url"
@@ -261,7 +259,6 @@ export function AppearanceScreen({ navigation }: ScreenProps) {
                   onBlur={() => commitStyleUrl("mapStyleUrlDark", draftDark)}
                   error={darkError}
                   placeholder={t("appearance.mapStyle.placeholder")}
-                  placeholderTextColor={colors.placeholder}
                   autoCapitalize="none"
                   autoCorrect={false}
                   keyboardType="url"

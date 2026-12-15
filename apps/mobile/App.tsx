@@ -262,7 +262,7 @@ function AppNavigator() {
       },
       headerTintColor: colors.text,
       headerTitleStyle: {
-        ...fonts.bold,
+        ...fonts.semiBold,
         fontSize: 18,
         color: colors.text
       },

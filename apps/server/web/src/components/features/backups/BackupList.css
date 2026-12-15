@@ -60,9 +60,3 @@
       "kind size action";
   }
 }
-
-.backup-restore {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-}

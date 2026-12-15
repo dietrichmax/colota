@@ -27,6 +27,8 @@ type TripRowProps = {
   trip: Trip
   index: number
   selected: boolean
+  /** The trip the map is focused on: selected for a screen reader, drawn with its colour dot and no fill. */
+  focused?: boolean
   selecting: boolean
   onPress: () => void
   onLongPress: () => void
@@ -38,7 +40,16 @@ export function TripSwatch({ index }: { index: number }) {
   return <View style={[styles.swatch, { backgroundColor: getTripColor(index) }]} />
 }
 
-export function TripRow({ trip, index, selected, selecting, onPress, onLongPress, testID }: TripRowProps) {
+export function TripRow({
+  trip,
+  index,
+  selected,
+  focused = false,
+  selecting,
+  onPress,
+  onLongPress,
+  testID
+}: TripRowProps) {
   const { colors } = useTheme()
   useTranslation()
   const duration = trip.endTime - trip.startTime
@@ -64,7 +75,7 @@ export function TripRow({ trip, index, selected, selecting, onPress, onLongPress
         duration: spokenDuration(duration)
       })}
       accessibilityHint={selecting ? undefined : t("trip.opensDetails")}
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected: selected || focused }}
       android_ripple={{ color: colors.text + STATE_LAYER_ALPHA }}
       onPress={onPress}
       onLongPress={onLongPress}

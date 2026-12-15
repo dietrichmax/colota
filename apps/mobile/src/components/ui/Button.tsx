@@ -19,6 +19,7 @@ import { fontSizes, fonts } from "../../styles/typography"
 import { type LucideIcon } from "lucide-react-native"
 import { elevation, size, space, STATE_LAYER_ALPHA } from "../../constants"
 import { radius } from "@colota/shared"
+import { useStepBackFill } from "./RaisedSurface"
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger"
 type ButtonShape = "rounded" | "pill"
@@ -55,11 +56,12 @@ export function Button({
   testID
 }: Props) {
   const { colors } = useTheme()
+  const stepBack = useStepBackFill()
   const getVariantStyles = () => {
     // Disabled recedes: the container drops to the recessed fill and the content to the disabled
     // token. Painting the fill itself disabled left a filled button wearing its enabled label.
     if (disabled) {
-      return { bg: variant === "ghost" ? "transparent" : colors.well, text: colors.textDisabled }
+      return { bg: variant === "ghost" ? "transparent" : stepBack, text: colors.textDisabled }
     }
     switch (variant) {
       case "primary":

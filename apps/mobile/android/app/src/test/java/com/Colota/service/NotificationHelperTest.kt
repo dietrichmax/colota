@@ -3,6 +3,7 @@ package com.Colota.service
 import android.app.Notification
 import android.app.NotificationManager
 import android.text.format.DateFormat
+import androidx.core.graphics.ColorUtils
 import com.Colota.R
 import io.mockk.*
 import org.junit.Assert.*
@@ -13,6 +14,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.io.File
 import java.util.Date
 
 /**
@@ -174,16 +176,20 @@ class NotificationHelperTest {
         }
 
         @Test
-        fun `the icon color is the launcher background`() {
+        fun `the icon color is the gold of the launcher shell`() {
             helper.update(input(hasFix = true))
 
-            assertEquals(0xFF0D9387.toInt(), posted().color)
+            val foreground = File("src/main/res/drawable/ic_launcher_foreground.xml").readText()
+            val shell = Regex("android:fillColor=\"#([0-9A-Fa-f]{6})\"").find(foreground)!!.groupValues[1]
+
+            assertEquals(0xFF000000.toInt() or shell.toInt(16), posted().color)
         }
 
         @Test
-        fun `the icon color constant is the launcher background resource`() {
-            val app = RuntimeEnvironment.getApplication()
-            assertEquals(app.getColor(R.color.ic_launcher_background), NotificationHelper.ICON_COLOR)
+        fun `the icon disc stands apart from the ink launcher background on a dark shade`() {
+            val ink = RuntimeEnvironment.getApplication().getColor(R.color.ic_launcher_background)
+
+            assertTrue(ColorUtils.calculateContrast(NotificationHelper.ICON_COLOR, ink) >= 3.0)
         }
 
         @Test
@@ -191,7 +197,7 @@ class NotificationHelperTest {
             val n = helper.buildStoppedNotification(NotificationHelper.StopReason.KILLED, unexpected = true)
 
             assertEquals(R.drawable.ic_notification, n.smallIcon.resId)
-            assertEquals(0xFF0D9387.toInt(), n.color)
+            assertEquals(0xFFFAAB35.toInt(), n.color)
         }
 
         @Test

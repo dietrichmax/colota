@@ -1,8 +1,6 @@
 .check-results {
   margin: 0;
-  padding: var(--space-sm) var(--space-lg);
-  border-radius: var(--radius-md);
-  background: var(--color-card);
+  padding: 0;
   list-style: none;
 }
 
@@ -13,12 +11,11 @@
   padding: var(--space-md) 0;
 }
 
-/* The divider starts at the text, past the glyph. */
 .check + .check::before {
   content: "";
   position: absolute;
   top: 0;
-  left: calc(20px + var(--space-lg));
+  left: 0;
   right: 0;
   border-top: 1px solid var(--color-divider);
 }
@@ -46,12 +43,11 @@
 }
 
 .check-title {
-  font-size: var(--fs-label);
-  font-weight: 500;
+  font-size: var(--fs-body);
 }
 
 .check-detail {
-  font-size: var(--fs-description);
+  font-size: var(--fs-caption);
   line-height: 1.45;
   color: var(--color-text-secondary);
 }

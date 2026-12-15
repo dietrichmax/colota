@@ -1,7 +1,11 @@
 :root {
   --space-6: calc(var(--space-xs) + var(--space-xxs));
   --space-20: calc(var(--space-lg) + var(--space-xs));
-  --shadow-floating: 0 1px 3px color-mix(in srgb, var(--color-overlay) 40%, transparent);
+  /* A divider hairline under the shadow, so a raised card keeps its edge where the shadow fades into the paper. */
+  --shadow-floating:
+    0 0 0 1px var(--color-divider), 0 1px 3px color-mix(in srgb, var(--color-overlay) 40%, transparent);
+  /* A well fill one neutral step back from the ground it sits on. */
+  --color-step-back: var(--color-well);
   font-family: var(--font);
   color: var(--color-text);
   background: var(--color-background);
@@ -14,7 +18,7 @@ body {
 h1 {
   margin: 0;
   font-size: var(--fs-screen-title);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 h2 {
@@ -31,6 +35,10 @@ p {
 
 code {
   font-size: var(--fs-caption);
+}
+
+a {
+  color: var(--color-link);
 }
 
 .page {
@@ -74,6 +82,13 @@ code {
 .floating {
   background: var(--color-surface-raised);
   box-shadow: var(--shadow-floating);
+}
+
+/* In dark the raised surface is the tint, so a well on it steps back to the paper. */
+@media (prefers-color-scheme: dark) {
+  .floating {
+    --color-step-back: var(--color-background);
+  }
 }
 
 .content[hidden] {
@@ -131,10 +146,6 @@ code {
 .split > .card {
   grid-column: 2;
   grid-row: 1 / span 2;
-}
-
-.unlock > .card {
-  padding: var(--space-xl);
 }
 
 .brand {

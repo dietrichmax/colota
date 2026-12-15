@@ -67,7 +67,6 @@
   color: var(--color-text-secondary);
   font: inherit;
   font-size: var(--fs-caption);
-  font-weight: 500;
   cursor: pointer;
 }
 
@@ -117,8 +116,6 @@
 .place-table-name a {
   overflow: hidden;
   color: var(--color-text);
-  font-size: var(--fs-input);
-  font-weight: 500;
   text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;

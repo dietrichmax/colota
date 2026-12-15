@@ -58,7 +58,7 @@ describe("MapActionButton", () => {
     expect(style.elevation).toBe(elevation.floating)
   })
 
-  it("paints the elevated surface, so the disc matches the dock it floats beside in dark mode", () => {
+  it("paints the dock's surface and hairline, so the disc matches the dock it floats beside", () => {
     const { getByRole } = render(
       <MapActionButton onPress={jest.fn()} accessibilityRole="button" accessibilityLabel="Do it">
         <Text>x</Text>
@@ -67,6 +67,8 @@ describe("MapActionButton", () => {
 
     const style = flat(disc(getByRole("button")))
     expect(style.backgroundColor).toBe(lightColors.surfaceRaised)
+    expect(style.borderColor).toBe(lightColors.divider)
+    expect(style.borderWidth).toBe(1)
     expect(style.overflow).toBe("hidden")
   })
 
@@ -80,8 +82,8 @@ describe("MapActionButton", () => {
     const button = getByRole("button")
     expect(rippleOf(button)).toEqual({ color: lightColors.text + STATE_LAYER_ALPHA })
     expect(flat(button).backgroundColor).toBeUndefined()
-    expect(flat(button).width).toBe(size.iconColumn)
-    expect(flat(button).height).toBe(size.iconColumn)
+    // It fills the disc inside the hairline, so the glyph stays centred and the ripple leaves the line alone.
+    expect(flat(button).flex).toBe(1)
 
     const parent = flat(disc(button))
     expect(parent.overflow).toBe("hidden")

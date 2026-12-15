@@ -38,7 +38,12 @@ export function MapActionButton({
     // The wrapper paints, clips and carries the slop: a touch never extends past the parent's bounds.
     <View
       hitSlop={hitSlop}
-      style={[styles.disc, anchored && styles.anchored, { backgroundColor: colors.surfaceRaised }, style]}
+      style={[
+        styles.disc,
+        anchored && styles.anchored,
+        { backgroundColor: colors.surfaceRaised, borderColor: colors.divider },
+        style
+      ]}
     >
       <Pressable
         android_ripple={{ color: colors.text + STATE_LAYER_ALPHA }}
@@ -62,12 +67,12 @@ const styles = StyleSheet.create({
     width: size.iconColumn,
     height: size.iconColumn,
     borderRadius: radius.md,
+    borderWidth: 1,
     elevation: elevation.floating,
     zIndex: 10
   },
   button: {
-    width: size.iconColumn,
-    height: size.iconColumn,
+    flex: 1,
     justifyContent: "center",
     alignItems: "center"
   },

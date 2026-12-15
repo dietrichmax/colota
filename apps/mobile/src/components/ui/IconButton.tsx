@@ -9,6 +9,7 @@ import { type LucideIcon } from "lucide-react-native"
 import { useTheme } from "../../hooks/useTheme"
 import { size, space, HIT_SLOP_MD, STATE_LAYER_ALPHA } from "../../constants"
 import { radius } from "@colota/shared"
+import { useStepBackFill } from "./RaisedSurface"
 
 type IconButtonTone = "neutral" | "primary" | "danger"
 
@@ -39,8 +40,9 @@ export function IconButton({
   testID
 }: IconButtonProps) {
   const { colors } = useTheme()
+  const stepBack = useStepBackFill()
   const hue = tone === "danger" ? colors.error : tone === "primary" ? colors.primary : colors.textSecondary
-  const fill = tone === "neutral" ? colors.well : hue + "15"
+  const fill = tone === "neutral" ? stepBack : hue + "15"
   const content = disabled ? colors.textDisabled : hue
 
   return (

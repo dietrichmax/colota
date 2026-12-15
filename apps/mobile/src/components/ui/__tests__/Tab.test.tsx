@@ -58,13 +58,12 @@ describe("Tab", () => {
     expect(resting.borderBottomColor).toBe("transparent")
   })
 
-  it("marks the shown tab with weight and the text colour, not the accent", () => {
-    // Primary as text is under the contrast floor on the ground; the rule and the weight already carry the state.
+  it("marks the shown tab with a 600 weight and the text colour, leaving the rule to carry the state", () => {
     const { getByText, rerender } = render(<Tab {...props} active />)
 
     const active = StyleSheet.flatten(getByText("Trips").props.style)
     expect(active.color).toBe(lightColors.text)
-    expect(active.fontFamily).toBe(fonts.bold.fontFamily)
+    expect(active.fontFamily).toBe(fonts.semiBold.fontFamily)
 
     rerender(<Tab {...props} active={false} />)
     const inactive = StyleSheet.flatten(getByText("Trips").props.style)

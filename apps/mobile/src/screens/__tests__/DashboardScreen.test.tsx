@@ -181,7 +181,7 @@ describe("DashboardScreen", () => {
     expect(mockSetOptions).toHaveBeenCalledWith({ headerShown: false })
   })
 
-  it("offers Start as the teal pill with the Play glyph while idle", async () => {
+  it("offers Start as the primary pill with the Play glyph while idle", async () => {
     const { getByText, getByTestId } = renderScreen()
     await settle()
 

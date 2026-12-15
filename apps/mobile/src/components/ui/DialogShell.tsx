@@ -9,6 +9,7 @@ import { radius } from "@colota/shared"
 import { useTheme } from "../../hooks/useTheme"
 import { type } from "../../styles/typography"
 import { elevation, space } from "../../constants"
+import { RaisedSurface } from "./RaisedSurface"
 
 interface DialogShellProps {
   visible: boolean
@@ -61,13 +62,15 @@ export function DialogShell({
             { backgroundColor: colors.surfaceRaised }
           ]}
         >
-          {title ? (
-            <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
-              {title}
-            </Text>
-          ) : null}
-          {children}
-          {footer ? <View style={styles.footer}>{footer}</View> : null}
+          <RaisedSurface.Provider value>
+            {title ? (
+              <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+                {title}
+              </Text>
+            ) : null}
+            {children}
+            {footer ? <View style={styles.footer}>{footer}</View> : null}
+          </RaisedSurface.Provider>
         </Pressable>
       </Pressable>
     </Modal>

@@ -1,5 +1,5 @@
 .subtitle {
   margin-top: var(--space-6);
-  font-size: var(--fs-label);
+  font-size: var(--fs-body);
   color: var(--color-text-secondary);
 }

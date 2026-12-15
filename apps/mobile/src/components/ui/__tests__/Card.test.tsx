@@ -78,4 +78,17 @@ describe("Card", () => {
     expect(style.backgroundColor).toBe(lightColors.card)
     expect(style.borderWidth).toBeUndefined()
   })
+
+  it("lifts the elevated variant off the tiles with a divider hairline on top of its shadow", () => {
+    const tree = render(
+      <Card variant="elevated">
+        <Text>a</Text>
+      </Card>
+    )
+    const style = surfaceOf(tree)
+
+    expect(style.backgroundColor).toBe(lightColors.surfaceRaised)
+    expect(style.borderColor).toBe(lightColors.divider)
+    expect(style.borderWidth).toBe(1)
+  })
 })

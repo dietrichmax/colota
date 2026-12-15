@@ -24,5 +24,5 @@
   border-radius: var(--radius-pill);
   background: var(--color-card);
   font-size: var(--fs-caption);
-  font-weight: 700;
+  font-weight: 600;
 }

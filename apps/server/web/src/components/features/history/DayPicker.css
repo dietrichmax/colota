@@ -17,7 +17,7 @@
   border-radius: var(--radius-sm);
   background-color: transparent;
   color: var(--color-text);
-  font: 600 var(--fs-label) var(--font);
+  font: 600 var(--fs-heading) var(--font);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -86,7 +86,6 @@
   color: var(--color-text);
   font: inherit;
   font-size: var(--fs-body);
-  font-weight: 500;
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
@@ -96,6 +95,7 @@
 .day-picker-presets button[aria-pressed="true"] {
   background-color: var(--color-primary-container);
   color: var(--color-on-primary-container);
+  font-weight: 600;
 }
 
 @media (hover: hover) {
@@ -172,7 +172,7 @@
     position: relative;
     flex: none;
     height: var(--size-chip);
-    background-color: var(--color-well);
+    background-color: var(--color-step-back);
   }
 
   .day-picker-calendar {

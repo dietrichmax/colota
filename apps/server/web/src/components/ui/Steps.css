@@ -30,13 +30,20 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: var(--fs-description);
+  font-size: var(--fs-caption);
 }
 
 .step.current .step-mark {
   border-color: var(--color-primary);
   color: var(--color-primary);
-  font-weight: 700;
+}
+
+/* Forced colours paint every ring alike, so the current one takes the highlight. */
+@media (forced-colors: active) {
+  .step.current .step-mark {
+    border-color: Highlight;
+    color: Highlight;
+  }
 }
 
 .step.done .step-mark {

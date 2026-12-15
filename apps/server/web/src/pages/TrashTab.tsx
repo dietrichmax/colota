@@ -16,7 +16,6 @@ import { passwordMessage } from "../utils/passwordMessage.ts"
 import { loginKey } from "../password/index.ts"
 import { withLoginKey } from "../utils/signIn.ts"
 import { useLoad } from "../hooks/useLoad.ts"
-import "./TrashTab.css"
 
 const pointsText = (points: number) => (points === 1 ? "1 point" : `${points.toLocaleString()} points`)
 
@@ -75,7 +74,7 @@ export function TrashTab({ email }: { email: string }) {
         footer="Days in the trash are hidden on every device and in exports, but not in files you already saved. After 30 days, or once you empty the trash, your phone deletes them for good."
       >
         {emptying && (
-          <div className="row trash-empty">
+          <div className="well">
             <p className="card-text">
               Emptying can't be undone: your phone then deletes these points for good. Enter your password to empty the
               trash.

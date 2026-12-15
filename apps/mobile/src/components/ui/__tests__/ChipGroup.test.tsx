@@ -42,6 +42,17 @@ describe("ChipGroup", () => {
 
     expect(getByTestId("chip-b").props.accessibilityState.checked).toBe(true)
     expect(getByTestId("chip-a").props.accessibilityState.checked).toBe(false)
+    expect(getByTestId("chip-b").findByProps({ testID: "icon-Check" }).props.color).toBe(lightColors.onPrimaryContainer)
+    expect(getByTestId("chip-a").findAllByProps({ testID: "icon-Check" })).toHaveLength(0)
+  })
+
+  it("sets every label at 400, chosen or not, so the check and the fill carry the choice and the row does not reflow", () => {
+    const { getByText } = render(<ChipGroup options={OPTIONS} selected="b" onSelect={jest.fn()} />)
+
+    const chosen = StyleSheet.flatten(getByText("Basic auth").props.style)
+    expect(chosen.fontFamily).toBe("Inter-Regular")
+    expect(chosen.color).toBe(lightColors.onPrimaryContainer)
+    expect(StyleSheet.flatten(getByText("None").props.style).fontFamily).toBe("Inter-Regular")
   })
 
   it("clears the 48 touch target with its slop, which the chip alone does not", () => {

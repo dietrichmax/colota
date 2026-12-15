@@ -1,32 +1,10 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="512"
-    android:viewportHeight="512">
-  <group
-      android:scaleX="0.7088889"
-      android:scaleY="0.7088889"
-      android:translateX="74.524445"
-      android:translateY="74.524445">
-    <!-- Pin shape with inner circle as hole via even-odd fill -->
-    <path
-        android:pathData="M256,120C196,120 152,164 152,224C152,300 256,392 256,392C256,392 360,300 360,224C360,164 316,120 256,120Z M220,224A36,36 0,1,1 292,224A36,36 0,1,1 220,224Z"
-        android:fillColor="#000000"
-        android:fillType="evenOdd"/>
-    <!-- Signal arcs -->
-    <path
-        android:pathData="M256,88a168,168 0,0 1,168 168"
-        android:strokeWidth="16"
-        android:strokeAlpha="0.6"
-        android:fillColor="#00000000"
-        android:strokeColor="#000000"
-        android:strokeLineCap="round"/>
-    <path
-        android:pathData="M256,56a200,200 0,0 1,200 200"
-        android:strokeWidth="12"
-        android:strokeAlpha="0.4"
-        android:fillColor="#00000000"
-        android:strokeColor="#000000"
-        android:strokeLineCap="round"/>
-  </group>
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+  <path
+      android:pathData="M47.19,37.12c-9,0 -17.49,6.72 -21.51,15.06c11.92,5.2 28.94,2.29 39.19,-5.89c-4.4,-5.78 -10.71,-9.16 -17.68,-9.16zM85.62,45.95c0,0.77 -0.23,1.46 -0.66,2.1c-1.03,1.54 -3.39,2.06 -5.08,2.53c-5.12,1.43 -6.41,2.47 -10.01,6.23c-1.81,-1.48 -3.85,-2.44 -6.16,-2.44c-7.15,0 -8.39,8.43 -21.75,8.69c-1.81,0 -3.17,-0.36 -4.52,-0.9c-3.16,4.04 -7.69,5.48 -11.57,4.64c-1.89,-0.41 -2.74,-0.13 -1.85,-2.25c1.19,-2.83 4.29,-5.14 5.94,-5.51c-0.81,-0.2 -7.17,-2.74 -7.42,-3.42c-0.14,-0.39 1.06,-0.79 1.84,-0.45c12.82,5.59 31.62,2.37 42.54,-6.33c1.47,-1.17 3.58,-5.82 4.34,-6.43c1.77,-1.39 4.15,-2.35 6.42,-2.35c3.47,0 7.95,2.06 7.95,5.89zM78.8,47.09c1.06,0 1.92,-0.86 1.92,-1.92c0,-1.06 -0.86,-1.92 -1.92,-1.92c-1.06,0 -1.92,0.86 -1.92,1.92c0,1.06 0.86,1.92 1.92,1.92zM75.58,72.47c1.96,0 2.8,-0.59 2.8,-2.71c0,-5.04 -8.66,-10.11 -12.68,-11.49c-5.29,-1.89 -8.32,3.48 -12.12,4.82c6.96,1.62 14.56,9.38 22,9.38z"
+      android:fillColor="#000000"
+      android:fillType="evenOdd"/>
 </vector>

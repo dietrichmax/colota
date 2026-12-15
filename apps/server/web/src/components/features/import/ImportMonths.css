@@ -22,6 +22,15 @@
   color: var(--color-text-secondary);
 }
 
+/* Flat on the paper: the outer columns line up with the title. */
+.import-months tr > :first-child {
+  padding-left: 0;
+}
+
+.import-months tr > :last-child {
+  padding-right: 0;
+}
+
 .import-months tbody > tr > * {
   border-top: 1px solid var(--color-divider);
 }
@@ -49,17 +58,17 @@
 
 .import-check.same {
   color: var(--color-success);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .import-check.importing {
   color: var(--color-info);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .import-check.differs {
   color: var(--color-warning);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .import-check svg {

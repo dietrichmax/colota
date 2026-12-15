@@ -44,69 +44,69 @@ export interface ThemeColors {
 }
 
 export const lightColors: ThemeColors = {
-  primary: "#0B7D73",
-  primaryDark: "#115E59",
-  primaryContainer: "#B9E4DC",
-  onPrimaryContainer: "#115E59",
-  well: "#E9EDF0",
+  primary: "#202124",
+  primaryDark: "#202124",
+  primaryContainer: "#D4D6DA",
+  onPrimaryContainer: "#202124",
+  well: "#EFF0F3",
 
   success: "#2E7D32",
   warning: "#C2410C",
   error: "#D32F2F",
   info: "#1870C8",
 
-  background: "#F1F4F6",
+  background: "#FFFFFF",
   backgroundElevated: "#FFFFFF",
   card: "#FFFFFF",
   surfaceRaised: "#FFFFFF",
   surface: "#FFFFFF",
 
   text: "#202124",
-  textSecondary: "#5F6368",
-  textLight: "#697077",
-  textDisabled: "#9AA0A6",
+  textSecondary: "#585B60",
+  textLight: "#585B60",
+  textDisabled: "#96989D",
 
-  border: "#7e889c",
-  borderLight: "#f3f4f6",
-  divider: "#e5e7eb",
+  border: "#85888D",
+  borderLight: "#D4D6DA",
+  divider: "#D4D6DA",
 
-  placeholder: "#9AA0A6",
-  link: "#115E59",
+  placeholder: "#96989D",
+  link: "#202124",
   overlay: "rgba(0, 0, 0, 0.5)",
 
   textOnPrimary: "#FFFFFF"
 }
 
 export const darkColors: ThemeColors = {
-  primary: "#2DD4BF",
-  primaryDark: "#0FA698",
-  primaryContainer: "#0F3B36",
-  onPrimaryContainer: "#99F6E4",
-  well: "#232323",
+  primary: "#E6E8EB",
+  primaryDark: "#E6E8EB",
+  primaryContainer: "#35373A",
+  onPrimaryContainer: "#E6E8EB",
+  well: "#26282B",
 
   success: "#4CAF50",
   warning: "#FB923C",
   error: "#F16765",
   info: "#5793F5",
 
-  background: "#121212",
-  backgroundElevated: "#1E1E1E",
-  card: "#2D2D2D",
-  surfaceRaised: "#353535",
-  surface: "#1E1E1E",
+  background: "#121314",
+  backgroundElevated: "#121314",
+  card: "#121314",
+  surfaceRaised: "#26282B",
+  surface: "#121314",
 
-  text: "#E8EAED",
-  textSecondary: "#AAAAAA",
-  textLight: "#949494",
-  textDisabled: "#666666",
+  text: "#E6E8EB",
+  textSecondary: "#9FA1A6",
+  textLight: "#9FA1A6",
+  textDisabled: "#616367",
 
-  border: "#767676",
-  borderLight: "#333333",
-  divider: "#505050",
+  border: "#7D8086",
+  borderLight: "#35373A",
+  divider: "#35373A",
 
-  placeholder: "#AAAAAA",
-  link: "#2DD4BF",
+  placeholder: "#616367",
+  link: "#E6E8EB",
   overlay: "rgba(0, 0, 0, 0.7)",
 
-  textOnPrimary: "#121212"
+  textOnPrimary: "#121314"
 }

@@ -307,33 +307,33 @@ export function computeTrackBounds(locations: TrackLocation[]): { sw: [number, n
 // ============================================================================
 
 // Base
-const DARK_BG = "#1a1a2e"
-const DARK_WATER = "#0d1b2a"
-const DARK_LAND = "#16213e"
+const DARK_BG = "#17181B"
+const DARK_WATER = "#0E1823"
+const DARK_LAND = "#17181B"
 
 // Nature
-const DARK_PARK = "#162e20"
-const DARK_WOOD = "#132618"
+const DARK_PARK = "#1B271F"
+const DARK_WOOD = "#1B271F"
 const DARK_SAND = "#2a2820"
 
 // Land use
-const DARK_RESIDENTIAL = "#181c36"
-const DARK_COMMERCIAL = "#1a1a32"
+const DARK_RESIDENTIAL = "#1B1C1F"
+const DARK_COMMERCIAL = "#1B1C1F"
 
 // Buildings
-const DARK_BUILDING = "#252545"
-const DARK_BUILDING_OUTLINE = "#3a3a60"
+const DARK_BUILDING = "#222327"
+const DARK_BUILDING_OUTLINE = "#2B2D31"
 
 // Roads
-const DARK_ROAD = "#2a2a4a"
-const DARK_ROAD_SECONDARY = "#323252"
-const DARK_ROAD_MAJOR = "#3a3a5c"
-const DARK_RAILWAY = "#3d3050"
+const DARK_ROAD = "#2B2D31"
+const DARK_ROAD_SECONDARY = "#33353A"
+const DARK_ROAD_MAJOR = "#3A3C42"
+const DARK_RAILWAY = "#3C3E44"
 
 // Other
-const DARK_BORDER = "#4a4a6a"
-const DARK_TEXT = "#c8c8d8"
-const DARK_TEXT_HALO = "#1a1a2e"
+const DARK_BORDER = "#52545A"
+const DARK_TEXT = "#9A9DA3"
+const DARK_TEXT_HALO = "#17181B"
 
 /**
  * Transforms a vector tile style JSON into a dark theme variant.

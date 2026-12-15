@@ -1,5 +1,6 @@
 import React from "react"
 import { render, fireEvent, within } from "@testing-library/react-native"
+import { StyleSheet } from "react-native"
 import { DEFAULT_SETTINGS, API_TEMPLATES, Settings } from "../../types/global"
 
 // --- Mocks ---
@@ -305,6 +306,14 @@ describe("ApiSettingsScreen", () => {
 
       expect(getByRole("button", { name: "Reset all" })).toBeTruthy()
     })
+
+    it("underlines Reset all, since its ink matches the text around it and colour no longer marks it", () => {
+      const { getByText, getByDisplayValue } = renderScreen()
+
+      fireEvent.changeText(getByDisplayValue("lat"), "latitude")
+
+      expect(StyleSheet.flatten(getByText("Reset all").props.style).textDecorationLine).toBe("underline")
+    })
   })
 
   describe("duplicate field warning", () => {
@@ -332,6 +341,12 @@ describe("ApiSettingsScreen", () => {
       const { getByRole } = renderScreen()
 
       expect(getByRole("button", { name: "Copy" })).toBeTruthy()
+    })
+
+    it("underlines Copy, since its ink matches the text around it and colour no longer marks it", () => {
+      const { getByText } = renderScreen()
+
+      expect(StyleSheet.flatten(getByText("Copy").props.style).textDecorationLine).toBe("underline")
     })
   })
 

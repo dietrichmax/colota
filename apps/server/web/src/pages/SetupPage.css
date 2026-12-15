@@ -7,18 +7,13 @@
   background: none;
   color: var(--color-link);
   font: inherit;
+  text-decoration: underline;
   cursor: pointer;
 }
 
 .setup-restore-link:disabled {
   color: var(--color-text-disabled);
   cursor: default;
-}
-
-@media (hover: hover) {
-  .setup-restore-link:enabled:hover {
-    text-decoration: underline;
-  }
 }
 
 .setup-restore-link:focus-visible {

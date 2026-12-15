@@ -26,11 +26,11 @@ function renderToggle(props: { value: boolean; disabled?: boolean; onValueChange
 }
 
 describe("Toggle", () => {
-  it("paints on as a primary thumb on the container, the same for every switch", () => {
+  it("paints on as Material 3's selected switch, an on-primary thumb on a primary track, so on never passes for off", () => {
     const el = renderToggle({ value: true })
 
-    expect(el.props.trackTintColor).toBe(lightColors.primaryContainer)
-    expect(el.props.thumbTintColor).toBe(lightColors.primary)
+    expect(el.props.trackTintColor).toBe(lightColors.primary)
+    expect(el.props.thumbTintColor).toBe(lightColors.textOnPrimary)
   })
 
   it("paints off from the app theme, not the system's night mode", () => {
@@ -43,7 +43,7 @@ describe("Toggle", () => {
   it("hands native both tracks, because a tap swaps the track before JS re-renders", () => {
     const el = renderToggle({ value: false })
 
-    expect(el.props.trackColorForTrue).toBe(lightColors.primaryContainer)
+    expect(el.props.trackColorForTrue).toBe(lightColors.primary)
     expect(el.props.trackColorForFalse).toBe(lightColors.border + SWITCH_TRACK_ALPHA)
   })
 
@@ -53,7 +53,7 @@ describe("Toggle", () => {
 
     expect(on.props.enabled).toBe(false)
     expect(on.props.thumbTintColor).toBe(lightColors.textDisabled)
-    expect(on.props.trackTintColor).toBe(lightColors.primaryContainer)
+    expect(on.props.trackTintColor).toBe(lightColors.primary)
     expect(off.props.thumbTintColor).toBe(lightColors.textDisabled)
     expect(off.props.trackTintColor).toBe(lightColors.border + SWITCH_TRACK_ALPHA)
   })

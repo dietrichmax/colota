@@ -838,7 +838,8 @@ const styles = StyleSheet.create({
   },
   resetAllText: {
     fontSize: fontSizes.label,
-    ...fonts.semiBold
+    ...fonts.semiBold,
+    textDecorationLine: "underline"
   },
   fieldsCard: {
     padding: space.md,
@@ -923,7 +924,8 @@ const styles = StyleSheet.create({
   },
   copyButtonText: {
     fontSize: fontSizes.label,
-    ...fonts.semiBold
+    ...fonts.semiBold,
+    textDecorationLine: "underline"
   },
   exampleCard: {
     padding: space.lg,

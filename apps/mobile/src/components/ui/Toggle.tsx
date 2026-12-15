@@ -32,8 +32,8 @@ export function Toggle({ value, onValueChange, accessibilityLabel, disabled = fa
       onValueChange={onValueChange}
       disabled={disabled}
       accessibilityLabel={accessibilityLabel}
-      trackColor={{ false: colors.border + SWITCH_TRACK_ALPHA, true: colors.primaryContainer }}
-      thumbColor={disabled ? colors.textDisabled : value ? colors.primary : colors.textSecondary}
+      trackColor={{ false: colors.border + SWITCH_TRACK_ALPHA, true: colors.primary }}
+      thumbColor={disabled ? colors.textDisabled : value ? colors.textOnPrimary : colors.textSecondary}
     />
   )
 }

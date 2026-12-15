@@ -4,7 +4,7 @@
   gap: var(--space-sm);
 }
 
-/* The app's section title: above the card, in secondary text. */
+/* The section title above its rows. */
 .rows-head {
   display: flex;
   flex-wrap: wrap;
@@ -14,32 +14,22 @@
   margin-bottom: var(--space-xs);
 }
 
-.rows-head h2 {
-  font-size: var(--fs-label);
-  color: var(--color-text-secondary);
-}
-
-.rows {
-  border-radius: var(--radius-md);
-  background: var(--color-card);
-}
-
 .row {
   position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-md);
-  padding: var(--space-md) var(--space-lg);
+  padding: var(--space-md) 0;
   font-size: var(--fs-body);
 }
 
-/* Dividers stop at the padding, as the app's. */
+/* Flat on the paper: the text lines up with the title and the hairlines run the full width. */
 .row + .row::before {
   content: "";
   position: absolute;
   top: 0;
-  left: var(--space-lg);
-  right: var(--space-lg);
+  left: 0;
+  right: 0;
   border-top: 1px solid var(--color-divider);
 }
 
@@ -54,6 +44,6 @@
 }
 
 .rows-footer {
-  font-size: var(--fs-description);
+  font-size: var(--fs-caption);
   color: var(--color-text-secondary);
 }

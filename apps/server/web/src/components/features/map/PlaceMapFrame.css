@@ -3,5 +3,5 @@
   height: 160px;
   border-radius: var(--radius-sm);
   overflow: hidden;
-  background: var(--color-well);
+  background: var(--color-step-back);
 }

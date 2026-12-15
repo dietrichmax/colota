@@ -53,7 +53,7 @@ export function ChipGroup<T extends string>({
             onPress={() => onSelect(value)}
           >
             {isSelected ? <Check size={size.icon.sm} color={content} strokeWidth={2} /> : null}
-            <Text style={[styles.label, isSelected && styles.labelSelected, { color: content }]}>{label}</Text>
+            <Text style={[styles.label, { color: content }]}>{label}</Text>
           </Pressable>
         )
       })}
@@ -79,10 +79,6 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: fontSizes.caption,
-    ...fonts.medium
-  },
-  // Selection is a check and a weight step as well as the fill, so it does not rest on colour alone.
-  labelSelected: {
-    ...fonts.semiBold
+    ...fonts.regular
   }
 })

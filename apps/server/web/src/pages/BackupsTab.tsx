@@ -102,7 +102,7 @@ function AdminBackups({ me, onSignedOut }: Props) {
             label="Backups"
             titled
             action={
-              <Button variant="secondary" disabled={starting || backingUp} onClick={backUp}>
+              <Button variant="plain" disabled={starting || backingUp} onClick={backUp}>
                 {starting || backingUp ? "Backing up…" : "Back up now"}
               </Button>
             }
@@ -125,7 +125,7 @@ function AdminBackups({ me, onSignedOut }: Props) {
             <BackupList email={me.email} files={files} restoring={restoring} onStarted={restoreStarted} />
           </Rows>
         </div>
-        <div className="backups-side">
+        <div className="backups-side well">
           <Rows label="This server" titled>
             <Row label="Memory">{sizeText(server.memory)}</Row>
             <Row label="Database">{sizeText(server.database)}</Row>

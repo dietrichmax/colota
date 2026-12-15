@@ -1,11 +1,9 @@
 .facts {
   margin: 0;
-  padding: var(--space-lg);
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
-  border-radius: var(--radius-md);
-  background: var(--color-well);
   font-size: var(--fs-body);
   line-height: 1.5;
   list-style: none;
@@ -20,8 +18,4 @@
   flex: none;
   margin-top: var(--space-xxs);
   color: var(--color-success);
-}
-
-.facts a {
-  color: var(--color-link);
 }

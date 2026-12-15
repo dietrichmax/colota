@@ -9,7 +9,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-sm);
-  font-size: var(--fs-micro);
+  font-size: var(--fs-caption);
 }
 
 .place-map figcaption a {

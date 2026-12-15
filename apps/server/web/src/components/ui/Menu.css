@@ -44,7 +44,6 @@
   color: var(--color-text);
   font: inherit;
   font-size: var(--fs-body);
-  font-weight: 500;
   text-align: left;
   cursor: pointer;
 }

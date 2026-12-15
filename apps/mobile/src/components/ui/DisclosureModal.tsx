@@ -63,7 +63,7 @@ export function DisclosureModal({ icon, title, paragraphs, confirmLabel, registe
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent>
       <View style={[styles.overlay, { backgroundColor: colors.overlay }]}>
-        <View style={[styles.card, { backgroundColor: colors.card, borderRadius: radius.lg }]}>
+        <View style={[styles.card, { backgroundColor: colors.surfaceRaised, borderRadius: radius.lg }]}>
           {/* Icon */}
           <View style={[styles.iconContainer, { backgroundColor: colors.primary + "15" }]}>{icon}</View>
 

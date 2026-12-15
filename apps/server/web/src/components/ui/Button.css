@@ -11,9 +11,12 @@
   }
 }
 
-/* On a card, a row list or a floating card the card fill would vanish, so the button takes the well's. */
-.card .button.plain,
-.rows .button.plain,
-.floating .button.plain {
-  background-color: var(--color-well);
+/* Text only, so the view's one primary action is its one filled button. */
+.button.plain:not(:disabled) {
+  background-color: transparent;
+}
+
+/* Disabled keeps the well of every variant, one step back on a raised surface. */
+.button:disabled {
+  background-color: var(--color-step-back);
 }

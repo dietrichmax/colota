@@ -21,7 +21,7 @@ export function LoadingOverlay({ visible, title, message }: Props) {
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent>
       <View style={[styles.overlay, { backgroundColor: colors.overlay }]}>
-        <View style={[styles.card, { backgroundColor: colors.card }]}>
+        <View style={[styles.card, { backgroundColor: colors.surfaceRaised }]}>
           <ActivityIndicator size="large" color={colors.primary} />
           <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
           {message ? <Text style={[styles.message, { color: colors.textSecondary }]}>{message}</Text> : null}

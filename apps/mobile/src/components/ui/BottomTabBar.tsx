@@ -10,11 +10,12 @@ import { TrackMark } from "./TrackMark"
 import { useTheme } from "../../hooks/useTheme"
 import { fontSizes, fonts } from "../../styles/typography"
 import { size, space, STATE_LAYER_ALPHA, elevation } from "../../constants"
+import { radius } from "@colota/shared"
 import type { RootStackRoute } from "../../types/navigation"
 import { useTranslation } from "../../i18n/useTranslation"
 import type { TranslationKey } from "../../i18n/options"
 
-type TabIcon = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>
+type TabIcon = React.ComponentType<{ size?: number; color?: string }>
 
 interface Tab {
   name: string
@@ -33,9 +34,6 @@ const TABS: Tab[] = [
 /** Routes where the tab bar is visible. The one list; App.tsx reads it rather than repeating it. */
 // Typed loosely on purpose: lookups come from navigation state, which is a bare string.
 export const TAB_ROUTES: Set<string> = new Set(TABS.map((t) => t.route))
-
-/** The semibold of a glyph: with no filled variants in the set, weight carries the active tab. */
-const ACTIVE_STROKE = 2.25
 
 interface BottomTabBarProps {
   currentRoute: string | undefined
@@ -61,7 +59,6 @@ export function BottomTabBar({ currentRoute, onNavigate }: BottomTabBarProps) {
     >
       {TABS.map((tab) => {
         const active = currentRoute === tab.route
-        const color = active ? colors.primary : colors.textSecondary
         return (
           <Pressable
             key={tab.name}
@@ -72,9 +69,17 @@ export function BottomTabBar({ currentRoute, onNavigate }: BottomTabBarProps) {
             style={styles.tab}
             onPress={() => onNavigate(tab.route)}
           >
-            {/* The set has no filled variants, so weight is what marks the active glyph. */}
-            <tab.icon size={size.icon.lg} color={color} strokeWidth={active ? ACTIVE_STROKE : undefined} />
-            <Text numberOfLines={2} style={[styles.label, active && fonts.semiBold, { color }]}>
+            <View style={[styles.pill, active && { backgroundColor: colors.primaryContainer }]}>
+              <tab.icon size={size.icon.lg} color={active ? colors.onPrimaryContainer : colors.textSecondary} />
+            </View>
+            <Text
+              numberOfLines={2}
+              style={[
+                styles.label,
+                active ? fonts.semiBold : fonts.regular,
+                { color: active ? colors.text : colors.textSecondary }
+              ]}
+            >
               {t(tab.labelKey)}
             </Text>
           </Pressable>
@@ -98,8 +103,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: space.xs
   },
+  pill: {
+    width: 64,
+    height: 32,
+    borderRadius: radius.pill,
+    alignItems: "center",
+    justifyContent: "center"
+  },
   label: {
-    fontSize: fontSizes.small,
-    ...fonts.medium
+    fontSize: fontSizes.caption
   }
 })

@@ -25,7 +25,7 @@
 
 .dialog-subtitle {
   margin: var(--space-xs) 0 0;
-  font-size: var(--fs-description);
+  font-size: var(--fs-caption);
   color: var(--color-text-secondary);
 }
 

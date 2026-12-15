@@ -54,7 +54,7 @@
   margin: 0;
   padding: var(--space-sm) var(--space-md);
   border-radius: var(--radius-sm);
-  background: var(--color-well);
+  background: var(--color-step-back);
   font-size: var(--fs-caption);
   white-space: pre-wrap;
   overflow-wrap: anywhere;

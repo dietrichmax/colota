@@ -20,7 +20,9 @@ export function TransferTab({ recoveryKey, onUnlock, onImport }: Props) {
           app.
         </p>
         <div className="actions">
-          <Button onClick={onImport}>Import</Button>
+          <Button variant="plain" onClick={onImport}>
+            Import
+          </Button>
         </div>
       </Card>
     </>

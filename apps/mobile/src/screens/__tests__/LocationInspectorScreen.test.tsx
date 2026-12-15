@@ -455,6 +455,16 @@ describe("lenses", () => {
     expect(queryByTestId("TimelineList")).toBeNull()
   })
 
+  it("lets the map meet the tabs, since its edge is the seam, and keeps the divider over the lists", async () => {
+    withDay()
+    const { getByText, getByTestId, queryByTestId } = render(<LocationHistoryScreen {...createProps()} />)
+    await settled(getByTestId)
+    expect(queryByTestId("divider")).toBeNull()
+
+    fireEvent.press(getByText("Timeline"))
+    expect(getByTestId("divider")).toBeTruthy()
+  })
+
   it("tells the table whether a sync endpoint is configured", async () => {
     withDay()
     mockSettings = { ...DEFAULT_SETTINGS, endpoint: "https://example.org/api" }

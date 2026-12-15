@@ -12,6 +12,7 @@ import { fontSizes, fonts } from "../../styles/typography"
 import { size, space, HIT_SLOP_MD, STATE_LAYER_ALPHA } from "../../constants"
 import { radius } from "@colota/shared"
 import { FieldMessage } from "./FieldMessage"
+import { useStepBackFill } from "./RaisedSurface"
 
 /**
  * Distance from the outer edge to the text. The resting field has no border, only a fill; the
@@ -57,6 +58,7 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(function 
   ref
 ) {
   const { colors } = useTheme()
+  const fill = useStepBackFill()
   const [focused, setFocused] = useState(false)
   const [revealed, setRevealed] = useState(false)
 
@@ -78,7 +80,7 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(function 
             borderWidth,
             borderColor,
             paddingHorizontal: FIELD_INSET - borderWidth,
-            backgroundColor: colors.well
+            backgroundColor: fill
           }
         ]}
       >
@@ -147,12 +149,13 @@ type SelectFieldProps = {
 /** TextField's look for a value picked on another screen: the box opens the picker instead of a keyboard. */
 export function SelectField({ label, value, placeholder, onPress, error, style, testID }: SelectFieldProps) {
   const { colors } = useTheme()
+  const fill = useStepBackFill()
   const borderWidth = error ? 2 : 0
 
   return (
     <View style={style}>
       <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>
-      <View style={[styles.selectBox, { borderWidth, borderColor: colors.error, backgroundColor: colors.well }]}>
+      <View style={[styles.selectBox, { borderWidth, borderColor: colors.error, backgroundColor: fill }]}>
         <Pressable
           testID={testID}
           onPress={onPress}
@@ -190,7 +193,7 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
     paddingHorizontal: 0,
     textAlignVertical: "center",
-    fontSize: fontSizes.input,
+    fontSize: fontSizes.label,
     ...fonts.regular
   },
   mono: {

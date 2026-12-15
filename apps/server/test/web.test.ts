@@ -108,7 +108,7 @@ test("the web UI's colours and sizes are the ones in packages/shared", () => {
   assert.equal(readFileSync(TOKENS_FILE, "utf8"), tokensCss(), "run npm run tokens")
 })
 
-test("the web UI shows the app's logo", () => {
+test("the web UI's tab carries the shared favicon", () => {
   const logo = (path: string) => readFileSync(new URL(path, import.meta.url))
-  assert.deepEqual(logo("../web/public/logo.svg"), logo("../../../packages/shared/logo/logo.svg"))
+  assert.deepEqual(logo("../web/public/favicon.svg"), logo("../../../packages/shared/logo/favicon.svg"))
 })

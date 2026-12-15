@@ -11,8 +11,8 @@
   width: var(--size-touch);
   height: var(--size-touch);
   border-radius: var(--radius-pill);
-  background-color: var(--color-primary);
-  color: var(--color-text-on-primary);
+  background-color: var(--color-well);
+  color: var(--color-text);
   font-size: var(--fs-heading);
   font-weight: 600;
 }
@@ -27,13 +27,13 @@
 }
 
 .account-name {
-  font-size: var(--fs-card-title);
+  font-size: var(--fs-heading);
   font-weight: 600;
 }
 
 .account-email,
 .sign-in-hint {
-  font-size: var(--fs-description);
+  font-size: var(--fs-caption);
   color: var(--color-text-secondary);
 }
 
@@ -42,7 +42,7 @@
   border-radius: var(--radius-sm);
   background-color: var(--color-primary-container);
   color: var(--color-on-primary-container);
-  font-size: var(--fs-description);
+  font-size: var(--fs-caption);
   font-weight: 600;
 }
 

@@ -30,10 +30,6 @@
   color: var(--color-text-secondary);
 }
 
-.add-phone-steps a {
-  color: var(--color-link);
-}
-
 @media (max-width: 700px) {
   .add-phone {
     display: flex;

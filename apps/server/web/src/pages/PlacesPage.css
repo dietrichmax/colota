@@ -9,7 +9,7 @@
 .place-note {
   margin: 0;
   color: var(--color-text-secondary);
-  font-size: var(--fs-description);
+  font-size: var(--fs-caption);
 }
 
 .places {
@@ -43,8 +43,4 @@
 .places-hint {
   padding-top: var(--space-sm);
   border-top: 1px solid var(--color-divider);
-}
-
-.places-hint a {
-  color: var(--color-link);
 }

@@ -80,6 +80,13 @@ describe("WelcomeCard", () => {
     expect(StyleSheet.flatten(getByText("Tracking presets").props.style).color).toBe(mockColors.link)
   })
 
+  it("underlines its links, since they are ink like the text around them and colour no longer marks them", () => {
+    const { getByText } = render(<WelcomeCard {...defaultProps} />)
+
+    expect(StyleSheet.flatten(getByText("Request format").props.style).textDecorationLine).toBe("underline")
+    expect(StyleSheet.flatten(getByText("Tracking presets").props.style).textDecorationLine).toBe("underline")
+  })
+
   it("gives every checklist row and text link the 48 touch height, since a bare text line is too short to hit", () => {
     const { getByRole } = render(<WelcomeCard {...defaultProps} />)
 

@@ -20,12 +20,6 @@
 }
 
 .backup-schedule-note {
-  font-size: var(--fs-description);
+  font-size: var(--fs-caption);
   color: var(--color-text-secondary);
-}
-
-.backup-schedule-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
 }

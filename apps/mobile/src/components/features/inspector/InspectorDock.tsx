@@ -15,6 +15,7 @@ import { stayLabel, type TimelineEntry } from "../../../utils/timeline"
 import { Divider } from "../../ui/Divider"
 import { ListItem } from "../../ui/ListItem"
 import { MapDock } from "../../ui/MapDock"
+import { useStepBackFill } from "../../ui/RaisedSurface"
 import { StateLine } from "../../ui/StateLine"
 import { PointCard, type PointCardProps } from "./PointCard"
 import { StayCard, type StayCardProps } from "./StayCard"
@@ -62,6 +63,7 @@ type DockChipProps = {
 
 function DockChip({ testID, label, time, selected, onPress, children }: DockChipProps) {
   const { colors } = useTheme()
+  const rest = useStepBackFill()
   return (
     <Pressable
       testID={testID}
@@ -71,18 +73,10 @@ function DockChip({ testID, label, time, selected, onPress, children }: DockChip
       android_ripple={{ color: colors.text + STATE_LAYER_ALPHA }}
       hitSlop={HIT_SLOP_MD}
       onPress={onPress}
-      style={[styles.chip, { backgroundColor: selected ? colors.primaryContainer : colors.well }]}
+      style={[styles.chip, { backgroundColor: selected ? colors.primaryContainer : rest }]}
     >
-      {children}
-      <Text
-        style={[
-          styles.chipLabel,
-          selected && styles.chipLabelSelected,
-          { color: selected ? colors.onPrimaryContainer : colors.text }
-        ]}
-      >
-        {time}
-      </Text>
+      {selected ? <Check size={size.icon.sm} color={colors.onPrimaryContainer} strokeWidth={2} /> : children}
+      <Text style={[styles.chipLabel, { color: selected ? colors.onPrimaryContainer : colors.text }]}>{time}</Text>
     </Pressable>
   )
 }
@@ -110,7 +104,8 @@ function Legend({
         <TripRow
           trip={focused}
           index={focused.index}
-          selected
+          selected={false}
+          focused
           selecting
           onPress={() => onFocusTrip(null)}
           onLongPress={() => {}}
@@ -147,11 +142,7 @@ function Legend({
                 selected={selected}
                 onPress={() => onFocusTrip(selected ? null : trip.index)}
               >
-                {selected ? (
-                  <Check size={size.icon.sm} color={colors.onPrimaryContainer} strokeWidth={2} />
-                ) : (
-                  <TripSwatch index={trip.index} />
-                )}
+                <TripSwatch index={trip.index} />
               </DockChip>
             )
           }
@@ -166,7 +157,7 @@ function Legend({
               selected={selected}
               onPress={() => onPickStay(selected ? null : stay.key)}
             >
-              <StayRing number={stay.number} />
+              <StayRing number={stay.number} chip />
             </DockChip>
           )
         })}
@@ -264,10 +255,7 @@ const styles = StyleSheet.create({
   },
   chipLabel: {
     fontSize: fontSizes.caption,
-    ...fonts.medium,
+    ...fonts.regular,
     fontVariant: ["tabular-nums"]
-  },
-  chipLabelSelected: {
-    ...fonts.semiBold
   }
 })

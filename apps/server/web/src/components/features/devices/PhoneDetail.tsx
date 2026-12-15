@@ -96,7 +96,7 @@ export function PhoneDetail(props: Props) {
         <CopyButton text={diagnosticsText(device, open, version)} variant="plain" label="Copy diagnostics" showOnFail />
       )}
       {removing ? (
-        <div className="phone-detail-remove">
+        <div className="well">
           <p className="card-text">
             After removal, {device.name} can't send or read. Its history stays.{" "}
             {device.recording &&

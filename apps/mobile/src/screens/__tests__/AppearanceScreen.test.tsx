@@ -263,6 +263,15 @@ describe("AppearanceScreen", () => {
     expect(queryByTestId("map-style-url-dark")).toBeTruthy()
   })
 
+  it("leaves the placeholder colour to TextField, because the placeholder token fails on the field's fill in dark", async () => {
+    const { getByTestId } = await renderLoaded()
+
+    fireEvent.press(getByTestId("map-tile-server-toggle"))
+
+    expect(getByTestId("map-style-url-light").props.placeholderTextColor).toBeUndefined()
+    expect(getByTestId("map-style-url-dark").props.placeholderTextColor).toBeUndefined()
+  })
+
   // A stored typo blanks every map, and only the reset undoes it.
   it("refuses a URL that is not one, and saves nothing", async () => {
     const { getByTestId, findByText } = await renderLoaded()

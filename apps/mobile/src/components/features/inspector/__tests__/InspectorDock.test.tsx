@@ -2,7 +2,7 @@ import React from "react"
 import { render, fireEvent } from "@testing-library/react-native"
 import { ScrollView, StyleSheet } from "react-native"
 import { CirclePause } from "lucide-react-native"
-import { lightColors } from "@colota/shared"
+import { darkColors, lightColors } from "@colota/shared"
 import { space } from "../../../../constants"
 import type { LocationCoords, Trip } from "../../../../types/global"
 import type { Stay, TimelineEntry } from "../../../../utils/timeline"
@@ -17,8 +17,12 @@ jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
   default: () => ({ width: 400, height: 800, scale: 2, fontScale: mockFontScale })
 }))
 
+let mockDark = false
 jest.mock("../../../../hooks/useTheme", () => ({
-  useTheme: () => ({ colors: require("@colota/shared").lightColors })
+  useTheme: () => {
+    const shared = require("@colota/shared")
+    return { colors: mockDark ? shared.darkColors : shared.lightColors, isDark: mockDark }
+  }
 }))
 
 jest.mock("../../../../utils/geo", () => ({
@@ -118,11 +122,57 @@ describe("InspectorDock", () => {
     expect(queryByTestId("dock-legend")).toBeNull()
     expect(getByTestId("dock-focused-trip").props.accessibilityState.selected).toBe(true)
     expect(getByTestId("dock-focused-trip").props.accessibilityHint).toBeUndefined()
+    expect(StyleSheet.flatten(getByTestId("dock-focused-trip").props.style).backgroundColor).toBeUndefined()
 
     fireEvent.press(getByTestId("dock-trip-2"))
     expect(onFocusTrip).toHaveBeenLastCalledWith(null)
     fireEvent.press(getByTestId("dock-focused-trip"))
     expect(onFocusTrip).toHaveBeenLastCalledWith(null)
+  })
+
+  describe("the strip's chips", () => {
+    const flat = (el: { props: { style?: unknown } }) => StyleSheet.flatten(el.props.style as never)
+    const entries: TimelineEntry[] = [
+      { kind: "trip", trip: trips[0] },
+      { kind: "stay", stay: stay(null) },
+      { kind: "trip", trip: trips[1] }
+    ]
+
+    afterEach(() => {
+      mockDark = false
+    })
+
+    it("sit one step back from the dock: the tint in light and the page in dark, where the dock is the tint", () => {
+      expect(flat(renderDock(legend(entries)).getByTestId("dock-trip-1")).backgroundColor).toBe(lightColors.well)
+
+      mockDark = true
+      expect(flat(renderDock(legend(entries)).getByTestId("dock-trip-1")).backgroundColor).toBe(darkColors.background)
+    })
+
+    it("mark the chosen one with the selection fill and a check in place of its mark, labels at 400 either way", () => {
+      const { getByTestId } = renderDock(legend(entries, { focusedTripIndex: 2 }))
+      const chosen = getByTestId("dock-trip-2")
+      const rest = getByTestId("dock-trip-1")
+
+      expect(flat(chosen).backgroundColor).toBe(lightColors.primaryContainer)
+      expect(flat(chosen).borderWidth).toBeUndefined()
+      expect(chosen.findByProps({ testID: "icon-Check" }).props.color).toBe(lightColors.onPrimaryContainer)
+      expect(flat(chosen.findByProps({ children: "12:00" })).color).toBe(lightColors.onPrimaryContainer)
+      expect(flat(chosen.findByProps({ children: "12:00" })).fontFamily).toBe("Inter-Regular")
+      expect(flat(rest.findByProps({ children: "08:00" })).fontFamily).toBe("Inter-Regular")
+      expect(rest.findAllByProps({ testID: "icon-Check" })).toHaveLength(0)
+    })
+
+    it("draw a stay's ring at 2 in secondary ink with its number at 600, quieter than the check beside it", () => {
+      const { getByTestId } = renderDock(legend(entries))
+      const number = getByTestId(`dock-stay-${8 * 3600}`).findByProps({ children: 2 })
+      const ring = flat(number.parent!)
+
+      expect(ring.borderWidth).toBe(2)
+      expect(ring.borderColor).toBe(lightColors.textSecondary)
+      expect(flat(number).fontFamily).toBe("Inter-SemiBold")
+      expect(flat(number).color).toBe(lightColors.text)
+    })
   })
 
   describe("the stays between trips", () => {

@@ -100,7 +100,7 @@ export function DevicesTab({ email, sendsMail, version, recoveryKey, onAddPhone,
             <LoopbackNote />
           ) : (
             <div className="actions">
-              <Button id={ADD_PHONE_ID} variant="secondary" onClick={onAddPhone}>
+              <Button id={ADD_PHONE_ID} variant="plain" onClick={onAddPhone}>
                 <PlusIcon />
                 Add a phone
               </Button>

@@ -177,15 +177,16 @@ describe("contrast", () => {
         expect(stale).toEqual([])
       })
 
-      it("keeps the switch thumb 3:1 on its track and on the row behind it, because the thumb is the state", () => {
+      it("keeps each switch state 3:1 apart from the row and from the other state, so on never passes for off", () => {
         const failures: string[] = []
         for (const ground of ["card", "background"] as const) {
           const offTrack = over(colors.border, SWITCH_TRACK_ALPHA, colors[ground])
           const checks: [name: string, fg: string, bg: string][] = [
             ["off thumb on its track", colors.textSecondary, offTrack],
             ["off thumb on the row", colors.textSecondary, colors[ground]],
-            ["on thumb on its track", colors.primary, colors.primaryContainer],
-            ["on thumb on the row", colors.primary, colors[ground]]
+            ["on thumb on its track", colors.textOnPrimary, colors.primary],
+            ["on track on the row", colors.primary, colors[ground]],
+            ["on track against the off track", colors.primary, offTrack]
           ]
           for (const [name, fg, bg] of checks) {
             const measured = ratio(fg, bg)

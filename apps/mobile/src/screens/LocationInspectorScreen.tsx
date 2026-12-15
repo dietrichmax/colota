@@ -800,7 +800,7 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
           colors={colors}
         />
       </View>
-      <Divider tight />
+      {activeTab !== "map" && <Divider tight />}
 
       <View style={styles.content}>
         {activeTab === "map" && (

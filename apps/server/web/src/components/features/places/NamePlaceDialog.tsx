@@ -101,7 +101,6 @@ export function NamePlaceDialog({ at, place, onSave, onClose, onSignedOut }: Pro
             Counts as this place within
           </span>
           <ChipGroup
-            className="on-card"
             labelledBy="name-place-radius"
             options={radii.map((value) => ({ value, label: `${value} m` }))}
             value={radius}

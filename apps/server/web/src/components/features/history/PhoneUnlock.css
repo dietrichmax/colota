@@ -12,7 +12,7 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-sm);
-  background: var(--color-well);
+  background: var(--color-step-back);
 }
 
 .phone-unlock.compact {
@@ -37,6 +37,6 @@
 }
 
 .phone-unlock-title {
-  font-size: var(--fs-label);
+  font-size: var(--fs-body);
   font-weight: 600;
 }

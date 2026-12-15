@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
     marginEnd: space.md
   },
   checklistLabel: {
-    fontSize: fontSizes.input,
+    fontSize: fontSizes.label,
     ...fonts.medium,
     flex: 1
   },
@@ -174,6 +174,7 @@ const styles = StyleSheet.create({
   },
   link: {
     fontSize: fontSizes.body,
-    ...fonts.semiBold
+    ...fonts.semiBold,
+    textDecorationLine: "underline"
   }
 })

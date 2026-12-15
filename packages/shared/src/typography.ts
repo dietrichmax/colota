@@ -11,7 +11,6 @@ export const fontSizes = {
   cardTitle: 20,
   heading: 18,
   label: 16,
-  input: 15,
   body: 14,
   description: 13,
   caption: 12,

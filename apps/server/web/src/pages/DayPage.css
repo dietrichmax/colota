@@ -57,7 +57,7 @@
     display: block;
     margin-top: calc(-1 * var(--space-sm));
     text-align: center;
-    font-size: var(--fs-description);
+    font-size: var(--fs-caption);
     color: var(--color-text-secondary);
   }
 

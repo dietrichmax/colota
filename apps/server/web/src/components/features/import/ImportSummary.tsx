@@ -11,7 +11,7 @@ import "./ImportSummary.css"
 /** What the test run found, and what of the export comes over. */
 export function ImportSummary({ survey, points }: { survey: Survey; points: number }) {
   return (
-    <aside className="import-aside">
+    <aside className="import-aside well">
       <Rows label="Test run result" titled>
         <Row label="Points">{points.toLocaleString()}</Row>
         <Row label="Days">{survey.days.toLocaleString()}</Row>

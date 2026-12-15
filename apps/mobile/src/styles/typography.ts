@@ -12,7 +12,7 @@ import { fontFamily, fontSizes } from "@colota/shared"
 export { fontSizes }
 
 /**
- * Keys are `fontSizes` names, minus the seven sizes that set no line height and run on the platform
+ * Keys are `fontSizes` names, minus the six sizes that set no line height and run on the platform
  * default. `mono` is the exception: it sits at caption size and takes more leading.
  */
 export const lineHeights = {

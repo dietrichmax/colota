@@ -414,32 +414,32 @@ describe("darkifyStyle", () => {
   it("sets dark background color", () => {
     const style = { version: 8, layers: [{ id: "bg", type: "background", paint: {} }] }
     const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["background-color"]).toBe("#1a1a2e")
+    expect(result.layers[0].paint["background-color"]).toBe("#17181B")
   })
 
   it("darkifies water fill layers", () => {
     const style = { version: 8, layers: [{ id: "water-fill", type: "fill", paint: {} }] }
     const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["fill-color"]).toBe("#0d1b2a")
+    expect(result.layers[0].paint["fill-color"]).toBe("#0E1823")
   })
 
   it("darkifies building fill layers with outline", () => {
     const style = { version: 8, layers: [{ id: "building-3d", type: "fill", paint: {} }] }
     const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["fill-color"]).toBe("#252545")
-    expect(result.layers[0].paint["fill-outline-color"]).toBe("#3a3a60")
+    expect(result.layers[0].paint["fill-color"]).toBe("#222327")
+    expect(result.layers[0].paint["fill-outline-color"]).toBe("#2B2D31")
   })
 
-  it("darkifies park/grass fills with green tint", () => {
+  it("darkifies park/grass fills with a trace of green on the neutral ground", () => {
     const style = { version: 8, layers: [{ id: "landuse-park", type: "fill", paint: {} }] }
     const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["fill-color"]).toBe("#162e20")
+    expect(result.layers[0].paint["fill-color"]).toBe("#1B271F")
   })
 
-  it("darkifies wood/forest fills with deep green", () => {
+  it("darkifies wood/forest fills as parks", () => {
     const style = { version: 8, layers: [{ id: "landcover-wood", type: "fill", paint: {} }] }
     const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["fill-color"]).toBe("#132618")
+    expect(result.layers[0].paint["fill-color"]).toBe("#1B271F")
   })
 
   it("darkifies sand fills with warm tone", () => {
@@ -451,63 +451,63 @@ describe("darkifyStyle", () => {
   it("darkifies residential fills distinctly from raw land", () => {
     const style = { version: 8, layers: [{ id: "landuse-residential", type: "fill", paint: {} }] }
     const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["fill-color"]).toBe("#181c36")
+    expect(result.layers[0].paint["fill-color"]).toBe("#1B1C1F")
   })
 
   it("darkifies generic fill layers as land", () => {
     const style = { version: 8, layers: [{ id: "landuse-cemetery", type: "fill", paint: {} }] }
     const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["fill-color"]).toBe("#16213e")
+    expect(result.layers[0].paint["fill-color"]).toBe("#17181B")
   })
 
   it("darkifies major road lines", () => {
     const style = { version: 8, layers: [{ id: "motorway-line", type: "line", paint: {} }] }
     const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["line-color"]).toBe("#3a3a5c")
+    expect(result.layers[0].paint["line-color"]).toBe("#3A3C42")
   })
 
   it("darkifies secondary/tertiary road lines distinctly", () => {
     const style = { version: 8, layers: [{ id: "highway-secondary-tertiary", type: "line", paint: {} }] }
     const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["line-color"]).toBe("#323252")
+    expect(result.layers[0].paint["line-color"]).toBe("#33353A")
   })
 
   it("darkifies railway lines with distinct color", () => {
     const style = { version: 8, layers: [{ id: "railway", type: "line", paint: {} }] }
     const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["line-color"]).toBe("#3d3050")
+    expect(result.layers[0].paint["line-color"]).toBe("#3C3E44")
   })
 
   it("darkifies boundary lines", () => {
     const style = { version: 8, layers: [{ id: "admin-boundary", type: "line", paint: {} }] }
     const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["line-color"]).toBe("#4a4a6a")
+    expect(result.layers[0].paint["line-color"]).toBe("#52545A")
   })
 
   it("darkifies water lines", () => {
     const style = { version: 8, layers: [{ id: "water-line", type: "line", paint: {} }] }
     const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["line-color"]).toBe("#0d1b2a")
+    expect(result.layers[0].paint["line-color"]).toBe("#0E1823")
   })
 
   it("darkifies generic road lines", () => {
     const style = { version: 8, layers: [{ id: "street-minor", type: "line", paint: {} }] }
     const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["line-color"]).toBe("#2a2a4a")
+    expect(result.layers[0].paint["line-color"]).toBe("#2B2D31")
   })
 
   it("darkifies symbol layers with text color and halo", () => {
     const style = { version: 8, layers: [{ id: "place-label", type: "symbol", paint: {} }] }
     const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["text-color"]).toBe("#c8c8d8")
-    expect(result.layers[0].paint["text-halo-color"]).toBe("#1a1a2e")
+    expect(result.layers[0].paint["text-color"]).toBe("#9A9DA3")
+    expect(result.layers[0].paint["text-halo-color"]).toBe("#17181B")
     expect(result.layers[0].paint["text-halo-width"]).toBe(1)
   })
 
   it("handles layers with no paint property", () => {
     const style = { version: 8, layers: [{ id: "bg", type: "background" }] }
     const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["background-color"]).toBe("#1a1a2e")
+    expect(result.layers[0].paint["background-color"]).toBe("#17181B")
   })
 
   it("handles style with no layers", () => {

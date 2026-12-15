@@ -1,10 +1,8 @@
-/* The app's RadioRow: one card of rows, the choice shown by the dot alone. */
+/* The app's RadioRow: rows on the paper, the choice shown by the dot alone. */
 .history-choices {
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-md);
-  background: var(--color-card);
 }
 
 .history-choice {
@@ -14,25 +12,17 @@
   display: flex;
   align-items: center;
   gap: var(--space-md);
-  padding: var(--space-lg);
+  padding: var(--space-lg) var(--space-sm);
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
-.history-choice:first-of-type {
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
-}
-
-.history-choice:last-of-type {
-  border-radius: 0 0 var(--radius-md) var(--radius-md);
-}
-
-/* The divider starts at the text, past the dot. */
 .history-choice + .history-choice::before {
   content: "";
   position: absolute;
   top: 0;
-  left: calc(var(--space-lg) + 24px + var(--space-md));
-  right: var(--space-lg);
+  left: 0;
+  right: 0;
   border-top: 1px solid var(--color-divider);
 }
 
@@ -113,12 +103,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-xxs);
-  font-size: var(--fs-description);
+  font-size: var(--fs-caption);
   color: var(--color-text-secondary);
 }
 
 .history-choice-title {
-  font-size: var(--fs-input);
-  font-weight: 500;
+  font-size: var(--fs-body);
   color: var(--color-text);
 }

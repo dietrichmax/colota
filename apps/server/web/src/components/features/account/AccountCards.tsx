@@ -14,7 +14,7 @@ export function AccountCards({ title }: { title: string }) {
   const historyId = useId()
   return (
     <>
-      <Rows label={title} titled bare>
+      <Rows label={title} titled>
         <Card>
           <div className="fields">
             <TextField label="Name" name="name" autoComplete="name" required maxLength={100} />

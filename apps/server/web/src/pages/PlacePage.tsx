@@ -83,7 +83,7 @@ export function PlacePage({
           <PageHeading title={place?.name ?? "Place"} subtitle={place ? namedOn(place) : undefined} />
           {place && (
             <div className="place-actions">
-              <Button variant="secondary" aria-haspopup="dialog" onClick={() => setDialog("rename")}>
+              <Button variant="plain" aria-haspopup="dialog" onClick={() => setDialog("rename")}>
                 <RenameIcon />
                 Rename
               </Button>

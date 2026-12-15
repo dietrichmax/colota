@@ -15,5 +15,5 @@
 }
 
 .import-progress-text {
-  font-size: var(--fs-description);
+  font-size: var(--fs-caption);
 }

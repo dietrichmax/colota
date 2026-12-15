@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
     flex: 1
   },
   unit: {
-    fontSize: fontSizes.input,
+    fontSize: fontSizes.label,
     ...fonts.medium,
     minWidth: 64
   }

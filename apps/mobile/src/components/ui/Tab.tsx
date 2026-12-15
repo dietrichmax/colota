@@ -55,7 +55,7 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.body
   },
   labelActive: {
-    ...fonts.bold
+    ...fonts.semiBold
   },
   labelInactive: {
     ...fonts.regular

@@ -8,7 +8,7 @@ import "./Card.css"
 
 type Props = Omit<HTMLAttributes<HTMLElement>, "className"> & {
   tight?: boolean
-  /** On `well` instead of `card`, for a note that stands apart from the form around it. */
+  /** A tint group, for a note that stands apart from the form around it. */
   well?: boolean
 }
 

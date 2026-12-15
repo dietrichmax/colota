@@ -1,12 +1,10 @@
-/* A card of rows that each open something beside it, as the app's list-detail; the open one is the selected row. */
+/* Rows straight on the paper that each open something beside it, as the app's list-detail; the open one is the selected row. */
 .pick-list {
   display: flex;
   flex-direction: column;
   gap: var(--space-xxs);
   margin: 0;
-  padding: var(--space-sm);
-  border-radius: var(--radius-md);
-  background-color: var(--color-card);
+  padding: 0;
   list-style: none;
 }
 
@@ -47,13 +45,12 @@
 
 .pick-row-label {
   overflow-wrap: anywhere;
-  font-size: var(--fs-label);
+  font-size: var(--fs-body);
   line-height: 1.25;
-  font-weight: 500;
 }
 
 .pick-row-sub {
-  font-size: var(--fs-description);
+  font-size: var(--fs-caption);
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -80,20 +77,14 @@
   display: flex;
 }
 
-/* The open one, as the app marks a selected row: the primary container, not a border. */
+/* The open one on the primary container with its name at 600; its glyph and line stay secondary. */
 .pick-row[aria-current] {
   background-color: var(--color-primary-container);
   color: var(--color-on-primary-container);
 }
 
-.pick-row[aria-current] > svg,
-.pick-row[aria-current] .pick-row-sub,
-.pick-row[aria-current] .pick-row-chevron {
-  color: inherit;
-}
-
 .pick-row[aria-current] .pick-row-label {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 @media (hover: hover) {

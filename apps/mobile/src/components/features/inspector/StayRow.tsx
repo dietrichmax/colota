@@ -14,8 +14,8 @@ import { formatDuration, formatTime } from "../../../utils/geo"
 import { stayLabel, stayTitle, type Stay } from "../../../utils/timeline"
 import { useTranslation } from "../../../i18n/useTranslation"
 
-/** The ring a stay's place number sits in, the mark the map draws the stay with. */
-export function StayRing({ number }: { number: number }) {
+/** The ring a stay's place number sits in, the mark the map draws the stay with; quieter inside a chip. */
+export function StayRing({ number, chip = false }: { number: number; chip?: boolean }) {
   const { colors } = useTheme()
   const { fontScale } = useWindowDimensions()
   const diameter = Math.round(size.icon.md * Math.max(fontScale, 1))
@@ -23,10 +23,16 @@ export function StayRing({ number }: { number: number }) {
     <View
       style={[
         styles.ring,
-        { width: diameter, height: diameter, borderColor: colors.primary, backgroundColor: colors.card }
+        chip && styles.chipRing,
+        {
+          width: diameter,
+          height: diameter,
+          borderColor: chip ? colors.textSecondary : colors.primary,
+          backgroundColor: colors.card
+        }
       ]}
     >
-      <Text style={[styles.number, { color: colors.text }]}>{number}</Text>
+      <Text style={[styles.number, chip && fonts.semiBold, { color: colors.text }]}>{number}</Text>
     </View>
   )
 }
@@ -80,6 +86,9 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     alignItems: "center",
     justifyContent: "center"
+  },
+  chipRing: {
+    borderWidth: 2
   },
   number: {
     fontSize: fontSizes.micro,

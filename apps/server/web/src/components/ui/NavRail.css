@@ -1,4 +1,4 @@
-/* The app's navigation: the current item in primary with a heavier glyph and label, no pill. */
+/* The app's navigation: the current item in ink at 600 with a pill behind its glyph. */
 .rail {
   position: sticky;
   top: 0;
@@ -28,18 +28,26 @@
   border-radius: var(--radius-sm);
   background: none;
   color: var(--color-text-secondary);
-  font: 500 var(--fs-small) var(--font);
+  font: 400 var(--fs-caption) var(--font);
   text-decoration: none;
   cursor: pointer;
 }
 
+/* Every glyph takes the pill's padding, so none shifts when it becomes current. */
+.rail-item svg {
+  box-sizing: content-box;
+  padding: var(--space-xs) var(--space-lg);
+  border-radius: var(--radius-pill);
+}
+
 .rail-item[aria-current="page"] {
-  color: var(--color-primary);
+  color: var(--color-text);
   font-weight: 600;
 }
 
 .rail-item[aria-current="page"] svg {
-  stroke-width: 2.25;
+  background-color: var(--color-primary-container);
+  color: var(--color-on-primary-container);
 }
 
 /* Forced colours paint every item alike, so the current one takes the highlight. */

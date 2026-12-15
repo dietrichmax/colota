@@ -4,10 +4,13 @@
 }
 
 .backups-grid,
-.backups-main,
-.backups-side {
+.backups-main {
   display: flex;
   flex-direction: column;
+  gap: var(--space-xl);
+}
+
+.backups-side.well {
   gap: var(--space-xl);
 }
 
@@ -21,7 +24,6 @@
 }
 
 .backups-version {
-  font-size: var(--fs-label);
   font-weight: 600;
 }
 
@@ -33,14 +35,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A note rather than a list, so it sits on the well with its title inside. */
-.backups-move {
-  padding: var(--space-lg);
-  border-radius: var(--radius-md);
-  background: var(--color-well);
-}
-
 .backups-move h2 {
   margin-bottom: var(--space-6);
-  font-size: var(--fs-label);
 }

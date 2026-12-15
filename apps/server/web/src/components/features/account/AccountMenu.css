@@ -6,9 +6,9 @@
   padding: 0;
   border: 0;
   border-radius: var(--radius-pill);
-  background-color: var(--color-primary);
-  color: var(--color-text-on-primary);
-  font: 600 var(--fs-label) var(--font);
+  background-color: var(--color-well);
+  color: var(--color-text);
+  font: 600 var(--fs-body) var(--font);
   cursor: pointer;
 }
 
@@ -65,7 +65,6 @@
   .account-button {
     width: 36px;
     height: 36px;
-    font-size: var(--fs-input);
   }
 
   .account-button::after {

@@ -23,7 +23,7 @@
 
 .checkbox-hint {
   font-weight: 400;
-  font-size: var(--fs-description);
+  font-size: var(--fs-caption);
   line-height: 1.45;
   color: var(--color-text-secondary);
 }

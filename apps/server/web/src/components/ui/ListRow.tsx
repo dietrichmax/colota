@@ -26,7 +26,7 @@ export function ListRow({ icon, title, status, actions, children }: Props) {
         </span>
         {actions && <span className="list-row-actions">{actions}</span>}
       </div>
-      {children}
+      {children && <div className="well">{children}</div>}
     </div>
   )
 }

@@ -1,20 +1,29 @@
+/* A group on the paper: no fill and no padding, so its text lines up with the headings around it. */
 .card {
   box-sizing: border-box;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-lg);
-  padding: var(--space-lg);
-  border-radius: var(--radius-md);
-  background: var(--color-card);
 }
 
 .card.tight {
   gap: var(--space-sm);
 }
 
-.card.well {
-  background-color: var(--color-well);
+/* A real group, a form opened in place or an aside, on a tint one step back from its ground. */
+.well {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-lg);
+  border-radius: var(--radius-md);
+  background-color: var(--color-step-back);
+}
+
+.well h2 {
+  font-size: var(--fs-body);
 }
 
 .card-text {

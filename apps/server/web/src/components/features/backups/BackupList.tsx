@@ -45,7 +45,7 @@ export function BackupList({ email, files, restoring, onStarted }: Props) {
       onRestore={picked === file.name ? undefined : () => setPicked(file.name)}
     >
       {picked === file.name && (
-        <div className="backup-restore">
+        <div className="well">
           <p className="card-text">
             Restoring puts this server back to {whenText(file.createdAt)}: every account, phone, session and password as
             it was then. Whatever came after is gone, and the current state is saved as a backup first. Enter your

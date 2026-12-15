@@ -118,7 +118,7 @@ export function SetupPhoneStep({ email, takeKey, steps, onDone }: Props) {
         </>
       )}
       <div className="actions">
-        <Button variant={ready ? "primary" : "secondary"} onClick={leave}>
+        <Button variant={ready ? "primary" : "plain"} onClick={leave}>
           {ready ? "Continue" : "Skip for now"}
         </Button>
       </div>

@@ -10,7 +10,9 @@ jest.mock("../../../hooks/useTheme", () => ({
   useTheme: () => ({ colors: require("@colota/shared").lightColors })
 }))
 
+import { StyleSheet, View } from "react-native"
 import { lightColors } from "@colota/shared"
+import { fontSizes, fonts } from "../../../styles/typography"
 import { BottomTabBar, TAB_ROUTES } from "../BottomTabBar"
 
 function renderBar(currentRoute: string | undefined) {
@@ -34,23 +36,29 @@ describe("BottomTabBar", () => {
     expect(getByLabelText("Dashboard").props.accessibilityState.selected).toBe(false)
   })
 
-  it("weights the active glyph, because the icon set has no filled variants to switch to", () => {
+  it("puts the current glyph on a pill, so the glyph keeps the set's stroke and the fill carries the state", () => {
     const { getByLabelText } = renderBar("Dashboard")
+    const pillOf = (label: string) => StyleSheet.flatten(getByLabelText(label).findByType(View).props.style)
 
-    const active = getByLabelText("Dashboard").findByProps({ strokeWidth: 2.25 })
-    expect(active).toBeTruthy()
-    expect(getByLabelText("Geofences").findAllByProps({ strokeWidth: 2.25 })).toHaveLength(0)
+    expect(pillOf("Dashboard")).toEqual(
+      expect.objectContaining({ width: 64, height: 32, backgroundColor: lightColors.primaryContainer })
+    )
+    expect(pillOf("Geofences").backgroundColor).toBeUndefined()
+    expect(getByLabelText("Dashboard").findByProps({ color: lightColors.onPrimaryContainer }).props.strokeWidth).toBe(
+      undefined
+    )
   })
 
-  it("colours the active tab with the accent and the rest with secondary ink", () => {
+  it("sets the current label in ink at 600 and the rest in secondary ink at 400", () => {
     const { getByText } = renderBar("Settings")
 
-    expect(getByText("Settings").props.style).toEqual(
-      expect.arrayContaining([expect.objectContaining({ color: lightColors.primary })])
-    )
-    expect(getByText("History").props.style).toEqual(
-      expect.arrayContaining([expect.objectContaining({ color: lightColors.textSecondary })])
-    )
+    const current = StyleSheet.flatten(getByText("Settings").props.style)
+    expect(current.color).toBe(lightColors.text)
+    expect(current.fontFamily).toBe(fonts.semiBold.fontFamily)
+    expect(current.fontSize).toBe(fontSizes.caption)
+    const rest = StyleSheet.flatten(getByText("History").props.style)
+    expect(rest.color).toBe(lightColors.textSecondary)
+    expect(rest.fontFamily).toBe(fonts.regular.fontFamily)
   })
 
   it("lets a label wrap to two lines rather than truncate at a large font scale", () => {

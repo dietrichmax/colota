@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
     gap: space.xs
   },
   title: {
-    fontSize: fontSizes.label,
+    fontSize: fontSizes.heading,
     ...fonts.semiBold
   },
   caption: {

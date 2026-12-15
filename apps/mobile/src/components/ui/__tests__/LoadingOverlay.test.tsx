@@ -1,9 +1,10 @@
 import React from "react"
 import { render } from "@testing-library/react-native"
-import { Modal } from "react-native"
+import { Modal, StyleSheet, View } from "react-native"
+import { darkColors } from "@colota/shared"
 
 jest.mock("../../../hooks/useTheme", () => ({
-  useTheme: () => ({ colors: require("@colota/shared").lightColors })
+  useTheme: () => ({ colors: require("@colota/shared").darkColors, isDark: true })
 }))
 
 import { LoadingOverlay } from "../LoadingOverlay"
@@ -26,5 +27,13 @@ describe("LoadingOverlay", () => {
     expect(UNSAFE_getByType(Modal).props.transparent).toBe(true)
     expect(getByText("Importing")).toBeTruthy()
     expect(getByText("1,204 of 8,000")).toBeTruthy()
+  })
+
+  it("paints its card on the raised surface, since the page's card fill barely parts from the scrim in dark", () => {
+    const { UNSAFE_getAllByType } = render(<LoadingOverlay visible title="Importing" />)
+    const fills = UNSAFE_getAllByType(View).map((v) => StyleSheet.flatten(v.props.style)?.backgroundColor)
+
+    expect(fills).toContain(darkColors.surfaceRaised)
+    expect(fills).not.toContain(darkColors.card)
   })
 })

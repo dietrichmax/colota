@@ -70,7 +70,7 @@ export function BackupSchedule({ email, backups, onSaved }: Props) {
         )}
       </div>
       {editing && (
-        <div className="backup-schedule-form">
+        <div className="well">
           <div className="fields">
             <Choice
               label="How often"

@@ -1,4 +1,4 @@
-/* Card chips, the pressed one on primaryContainer with a leading check. */
+/* Chips one step back from their ground, the pressed one on primaryContainer with a leading check. */
 .chip-group {
   display: flex;
   flex-wrap: wrap;
@@ -14,23 +14,16 @@
   padding: 0 var(--space-md);
   border: 0;
   border-radius: var(--radius-sm);
-  background-color: var(--color-card);
+  background-color: var(--color-step-back);
   color: var(--color-text);
   font: inherit;
   font-size: var(--fs-caption);
-  font-weight: 500;
   cursor: pointer;
-}
-
-/* On a card or a dialog the chips take the well, as the app's do on a sheet. */
-.chip-group.on-card button {
-  background-color: var(--color-well);
 }
 
 .chip-group button[aria-pressed="true"] {
   background-color: var(--color-primary-container);
   color: var(--color-on-primary-container);
-  font-weight: 600;
 }
 
 @media (hover: hover) {

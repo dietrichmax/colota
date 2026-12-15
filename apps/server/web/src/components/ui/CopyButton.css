@@ -3,7 +3,7 @@
   margin: 0;
   padding: var(--space-sm) var(--space-md);
   border-radius: var(--radius-sm);
-  background-color: var(--color-well);
+  background-color: var(--color-step-back);
   font-size: var(--fs-caption);
   white-space: pre-wrap;
   overflow-wrap: anywhere;

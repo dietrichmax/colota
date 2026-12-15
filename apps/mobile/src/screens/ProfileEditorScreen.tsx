@@ -587,7 +587,7 @@ const styles = StyleSheet.create({
   ssidUse: { marginTop: space.sm, alignSelf: "flex-start" },
   field: { paddingBottom: space.lg },
   numInput: { width: size.numericField },
-  figure: { fontSize: fontSizes.input, ...fonts.medium, fontVariant: ["tabular-nums"] },
+  figure: { fontSize: fontSizes.label, ...fonts.medium, fontVariant: ["tabular-nums"] },
   pickerTop: { paddingTop: space.lg },
   save: { marginTop: space.xl }
 })

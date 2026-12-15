@@ -4,7 +4,7 @@
 
 .phone-detail-sub {
   margin-top: var(--space-xs);
-  font-size: var(--fs-description);
+  font-size: var(--fs-caption);
   color: var(--color-text-secondary);
 }
 
@@ -13,7 +13,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-sm);
-  font-size: var(--fs-description);
+  font-size: var(--fs-caption);
 }
 
 /* A state in words on a tint of its colour, as the app's status chip. */
@@ -22,13 +22,13 @@
   border-radius: var(--radius-sm);
   background-color: color-mix(in srgb, var(--color-success) 12%, transparent);
   color: var(--color-success);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 /* Name and value on one line, each under a divider, as the Devices mockup lists them. */
 .phone-facts {
   margin: 0;
-  font-size: var(--fs-description);
+  font-size: var(--fs-body);
 }
 
 .phone-facts > div {
@@ -42,10 +42,4 @@
 .phone-facts dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
-}
-
-.phone-detail-remove {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
 }

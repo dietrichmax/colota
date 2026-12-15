@@ -174,7 +174,7 @@ export function UnlockPage({ email, returning, onUnlocked, onAddPhone }: Props) 
   }
 
   return (
-    <div className="split unlock">
+    <div className="split">
       <div className="unlock-intro">
         <div className="brand">
           <Logo />

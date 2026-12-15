@@ -139,7 +139,7 @@ export function SetupRestore({ token, running, onBack, onSignIn }: Props) {
           label={`Backups in ${backups.dir}`}
           titled
           action={
-            <Button variant="secondary" disabled={starting} onClick={lookAgain}>
+            <Button variant="plain" disabled={starting} onClick={lookAgain}>
               Look again
             </Button>
           }
@@ -160,7 +160,7 @@ export function SetupRestore({ token, running, onBack, onSignIn }: Props) {
       {message && <ErrorMessage>{message}</ErrorMessage>}
       {message && !backups && (
         <div className="actions">
-          <Button variant="secondary" onClick={lookAgain}>
+          <Button variant="plain" onClick={lookAgain}>
             Try again
           </Button>
         </div>

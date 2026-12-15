@@ -11,10 +11,10 @@
 .status-warning-title {
   margin: 0;
   font-size: var(--fs-body);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .status-warning-text {
-  font-size: var(--fs-description);
+  font-size: var(--fs-caption);
   color: var(--color-text-secondary);
 }

@@ -32,7 +32,7 @@ export function ImportSource({ file, onFile }: Props) {
         <li>Choose it here without unpacking it.</li>
       </ol>
       <div className="actions">
-        <Button variant="secondary" onClick={() => input.current!.click()}>
+        <Button variant="plain" onClick={() => input.current!.click()}>
           Choose file
         </Button>
         {file && (

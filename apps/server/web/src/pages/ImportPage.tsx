@@ -59,7 +59,7 @@ export function ImportPage({ email, accountMenu, onAddPhone, onOpenHistory, onSi
         />
         <div className="actions">
           {stage.kind === "running" && (
-            <Button variant="secondary" disabled={stage.pausing} onClick={pause}>
+            <Button variant="plain" disabled={stage.pausing} onClick={pause}>
               {stage.pausing ? "Pausing…" : "Pause"}
             </Button>
           )}
@@ -126,7 +126,7 @@ export function ImportPage({ email, accountMenu, onAddPhone, onOpenHistory, onSi
                 </p>
                 <div className="actions">
                   <Button onClick={onOpenHistory}>Open history</Button>
-                  <Button variant="secondary" onClick={another}>
+                  <Button variant="plain" onClick={another}>
                     Import another file
                   </Button>
                 </div>
