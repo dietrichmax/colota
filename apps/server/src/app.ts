@@ -17,7 +17,7 @@ import { keptKeyRoutes } from "./routes/keptKey.ts"
 import { liveLinkRoutes } from "./routes/liveLinks.ts"
 import { passwordResetRoutes } from "./routes/passwordReset.ts"
 import { phoneRoutes } from "./routes/phone.ts"
-import { placesRoutes } from "./routes/places.ts"
+import { sealedListRoutes } from "./routes/sealedLists.ts"
 import { sessionRoutes } from "./routes/sessions.ts"
 import { storageRoutes } from "./routes/storage.ts"
 import { trashRoutes } from "./routes/trash.ts"
@@ -54,7 +54,7 @@ export function buildApp(pool: Pool, settings: Settings = {}, web?: WebFiles, ma
   historyRoutes(app, pool)
   storageRoutes(app, pool, userLimit)
   trashRoutes(app, pool)
-  placesRoutes(app, pool)
+  sealedListRoutes(app, pool)
   keptKeyRoutes(app, pool)
   unlockRoutes(app, pool)
   liveLinkRoutes(app, pool)

@@ -4,7 +4,7 @@ import type { RangeDay } from "../web/src/history/rangeDays.ts"
 import { monthsOf } from "../web/src/history/yearMonths.ts"
 
 const day = (date: string, distance: number, moving: number, trips: number) =>
-  ({ date, trips, timeline: { entries: [], distance, moving, points: 1 } }) as RangeDay
+  ({ date, trips, timeline: { entries: [], distance, moving, points: 1, track: [], edits: new Map() } }) as RangeDay
 
 test("a year lists all twelve months, each adding up its own days, so an empty month still shows as one", () => {
   const months = monthsOf({ from: "2026-01-01", to: "2026-12-31" }, [

@@ -3,25 +3,31 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react"
+import { lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { FailureCard, StatusCard } from "../components/features/history/DayStatus.tsx"
-import { distance, duration, endOf, startOf, stayTitle } from "../components/features/history/entryText.ts"
+import { clock, distance, duration, endOf, startOf, stayTitle } from "../components/features/history/entryText.ts"
 import { ExportButton } from "../components/features/history/ExportButton.tsx"
 import { SpeedChart } from "../components/features/history/SpeedChart.tsx"
+import { PointCard } from "../components/features/history/PointCard.tsx"
 import { UnreadableNote } from "../components/features/history/UnreadableNote.tsx"
-import { averageSpeed, speed, tripLine, tripTitle } from "../components/features/history/tripText.ts"
+import { averageSpeed, SPLIT_BLOCKED, speed, tripLine, tripTitle } from "../components/features/history/tripText.ts"
 import { BackLink } from "../components/ui/BackLink.tsx"
 import { Button } from "../components/ui/Button.tsx"
+import { Card } from "../components/ui/Card.tsx"
 import { ErrorBoundary } from "../components/ui/ErrorBoundary.tsx"
 import { CalendarIcon } from "../components/ui/icons.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"
 import { Row, Rows } from "../components/ui/Rows.tsx"
+import { Snackbar } from "../components/ui/Snackbar.tsx"
 import { useDay } from "../hooks/useDay.ts"
 import { usePlaces } from "../hooks/usePlaces.ts"
-import { countOf } from "../history/points.ts"
+import { type EditNote, storeWithUndo, useTripEdits } from "../hooks/useTripEdits.ts"
+import { countOf, zoneOf } from "../history/points.ts"
 import { pointAt, speedProfile } from "../history/speedProfile.ts"
-import { type Entry, timelineOf, tripAt } from "../history/timeline.ts"
+import { type Entry, type Stay, timelineOf, tripAt, tripColor } from "../history/timeline.ts"
+import { splitAt } from "../history/tripEditing.ts"
 import type { NamedPlace } from "../../../../../packages/shared/src/places.ts"
+import { splitBlockedReason } from "../../../../../packages/shared/src/trips.ts"
 import { longDate, shortDate, today } from "../utils/dates.ts"
 import "../components/features/map/MapFrame.css"
 import "./detail.css"
@@ -34,7 +40,6 @@ const NO_ENTRIES: Entry[] = []
 const NO_PLACES: NamedPlace[] = []
 // Nothing dims, and the fit leaves no room for a card, since no card names the trip over the map.
 const NO_SELECTION: number[] = []
-const ignore = () => {}
 
 type Props = {
   recoveryKey: Uint8Array
@@ -44,32 +49,77 @@ type Props = {
   /** The trip's first point, in Unix seconds. */
   start: number
   accountMenu: ReactNode
-  onBack: () => void
+  /** Opens the trip's date with the entry that starts at `selected` picked. */
+  onOpenDay: (selected: number) => void
   onSignedOut: () => void
 }
 
 /** One trip of a day, read as the day view reads its day: the route between the stays it joins, its speed and its numbers. */
-export function TripPage({ recoveryKey, version, date, start, accountMenu, onBack, onSignedOut }: Props) {
+export function TripPage({ recoveryKey, version, date, start, accountMenu, onOpenDay, onSignedOut }: Props) {
+  const onBack = () => onOpenDay(start)
   const range = useMemo(() => ({ from: date, to: date }), [date])
   const { state, retry, unreadable } = useDay(recoveryKey, range, onSignedOut)
   const { places } = usePlaces(recoveryKey, onSignedOut)
+  const tripEdits = useTripEdits(recoveryKey, onSignedOut)
   const found = state.kind === "points" ? state.day : null
-  const shown = useMemo(
-    () => (found ? tripAt(timelineOf(found.points, places ?? NO_PLACES).entries, start) : null),
-    [found, places, start]
+  const timeline = useMemo(
+    () => (found ? timelineOf(found.points, places ?? NO_PLACES, tripEdits.edits) : null),
+    [found, places, tripEdits.edits]
   )
+  const shown = useMemo(() => (timeline ? tripAt(timeline.entries, start) : null), [timeline, start])
   const entries = useMemo(
     () => (shown ? [shown.from, shown.entry, shown.to].filter((entry) => entry !== null) : NO_ENTRIES),
     [shown]
   )
   const speeds = useMemo(() => (shown ? speedProfile(shown.entry.trip.locations, SAMPLES) : null), [shown])
   const [sample, setSample] = useState<number | null>(null)
+  const [pinnedAt, setPinnedAt] = useState<number | null>(null)
+  const [note, setNote] = useState<EditNote | null>(null)
+  const closeNote = useCallback(() => setNote(null), [])
+  const points = shown?.entry.trip.locations
+  const pinIndex = points?.findIndex((point) => point.timestamp === pinnedAt) ?? -1
+  const pinned = pinIndex < 0 ? null : pinIndex
   const marked =
-    shown && speeds && sample !== null ? pointAt(shown.entry.trip.locations, sample, speeds.values.length) : null
+    points && speeds && sample !== null
+      ? pointAt(points, sample, speeds.values.length)
+      : pinned !== null
+        ? points![pinned]
+        : null
+  const dots = useMemo(
+    () =>
+      shown && {
+        points: shown.entry.trip.locations.map(({ longitude, latitude }): [number, number] => [longitude, latitude]),
+        color: tripColor(shown.entry.trip)
+      },
+    [shown]
+  )
   const now = today()
   const heading = useRef<HTMLHeadingElement>(null)
+  const chart = useRef<HTMLDivElement>(null)
+  const hasChart = speeds !== null && speeds.values.length > 0 && speeds.max > 0
 
   useEffect(() => heading.current?.focus(), [])
+
+  const blocked =
+    timeline && shown && pinned !== null
+      ? splitBlockedReason(timeline.track, shown.entry.trip.startIndex + pinned, timeline.edits)
+      : null
+  const blockedText = blocked && SPLIT_BLOCKED[blocked]
+
+  async function split() {
+    if (tripEdits.storing) return
+    const change = splitAt(timeline!.track, shown!.entry.trip.startIndex + pinned!, timeline!.edits)
+    if (!(await storeWithUndo(tripEdits.store, change, "Trip split", setNote))) return
+    setPinnedAt(null)
+    heading.current?.focus()
+  }
+
+  function unpin() {
+    setPinnedAt(null)
+    ;(chart.current ?? heading.current)?.focus()
+  }
+
+  const pin = (index: number | null) => setPinnedAt(index === null ? null : points![index].timestamp)
 
   return (
     <>
@@ -104,14 +154,23 @@ export function TripPage({ recoveryKey, version, date, start, accountMenu, onBac
                   entries={entries}
                   selected={NO_SELECTION}
                   label="Map of the trip"
-                  onSelect={ignore}
+                  onSelect={() => setPinnedAt(null)}
                   position={marked && [marked.longitude, marked.latitude]}
                   fitOnce
-                >
-                  {null}
-                </DayMap>
+                  dots={dots}
+                  onDot={pin}
+                />
               </Suspense>
             </ErrorBoundary>
+            {shown && pinned !== null && (
+              <PointCard
+                time={clock(points![pinned].timestamp, zoneOf(points![pinned].point))}
+                speed={speeds?.speeds[pinned] == null ? null : speed(speeds.speeds[pinned])}
+                blocked={blockedText}
+                onSplit={tripEdits.ready ? split : undefined}
+                onClose={unpin}
+              />
+            )}
             {state.kind === "loading" && (
               <p className="day-status-loading floating" aria-hidden="true">
                 Loading {longDate(date)}
@@ -120,7 +179,7 @@ export function TripPage({ recoveryKey, version, date, start, accountMenu, onBac
             {state.kind === "failed" && (
               <FailureCard key={state.at} failure={state} single version={version} onRetry={retry} />
             )}
-            {state.kind !== "loading" && state.kind !== "failed" && !shown && (
+            {state.kind !== "loading" && state.kind !== "failed" && !shown && (tripEdits.ready || tripEdits.failed) && (
               <StatusCard
                 icon={<CalendarIcon size={24} />}
                 title="Trip not found"
@@ -132,18 +191,35 @@ export function TripPage({ recoveryKey, version, date, start, accountMenu, onBac
               </StatusCard>
             )}
           </div>
-          {shown && speeds && speeds.values.length > 0 && speeds.max > 0 && (
-            <SpeedChart entry={shown.entry} speeds={speeds} hovered={sample} onHover={setSample} />
+          {shown && speeds && hasChart && (
+            <SpeedChart
+              ref={chart}
+              entry={shown.entry}
+              speeds={speeds}
+              hovered={sample}
+              onHover={setSample}
+              pinned={pinned}
+              onPin={pin}
+              pinNote={blockedText}
+            />
           )}
         </div>
         <div className="detail-side trip-side">
           {shown && speeds && (
             <Rows titled label="Details">
               <Row label="From">
-                <span>{shown.from ? `${stayTitle(shown.from)} · ${startOf(shown.entry)}` : startOf(shown.entry)}</span>
+                <span>
+                  {shown.from && <StayLink stay={shown.from} onOpen={onOpenDay} />}
+                  {shown.from && " · "}
+                  {startOf(shown.entry)}
+                </span>
               </Row>
               <Row label="To">
-                <span>{shown.to ? `${stayTitle(shown.to)} · ${endOf(shown.entry)}` : endOf(shown.entry)}</span>
+                <span>
+                  {shown.to && <StayLink stay={shown.to} onOpen={onOpenDay} />}
+                  {shown.to && " · "}
+                  {endOf(shown.entry)}
+                </span>
               </Row>
               <Row label="Distance">
                 <span>{distance(shown.entry.trip.distance)}</span>
@@ -164,8 +240,37 @@ export function TripPage({ recoveryKey, version, date, start, accountMenu, onBac
               </Row>
             </Rows>
           )}
+          {shown && (
+            <Card tight well aria-labelledby="trip-edit-title">
+              <h2 id="trip-edit-title">Not right?</h2>
+              <p>
+                {tripEdits.failed
+                  ? "Your trip edits couldn't be read, so this trip can't be split here."
+                  : hasChart
+                    ? "Click a point on the route or the speed chart to split the trip there."
+                    : "Click a point on the route to split the trip there."}
+              </p>
+            </Card>
+          )}
         </div>
       </div>
+      {note && (
+        <Snackbar
+          key={note.key}
+          message={note.message}
+          action={note.undo ? { label: "Undo", onClick: note.undo } : undefined}
+          onClose={closeNote}
+        />
+      )}
     </>
+  )
+}
+
+/** A stay's name that opens the day with the stay picked, where it can be named and the trips around it merged. */
+function StayLink({ stay, onOpen }: { stay: Stay; onOpen: (selected: number) => void }) {
+  return (
+    <button type="button" className="stay-link" onClick={() => onOpen(stay.start)}>
+      {stayTitle(stay)}
+    </button>
   )
 }

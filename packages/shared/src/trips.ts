@@ -72,7 +72,7 @@ export const DEFAULT_GAP_SECONDS = 900 // 15 minutes
 const MIN_TRIP_EXTENT_METERS = 100 // bbox diagonal
 
 /** Identifies a boundary by the timestamps of the two locations either side of it. */
-function boundaryKey(beforeTs: number, afterTs: number): string {
+export function boundaryKey(beforeTs: number, afterTs: number): string {
   return `${beforeTs}:${afterTs}`
 }
 
@@ -95,6 +95,83 @@ export function boundarySplits(
   const override = overrides?.get(boundaryKey(beforeTs, afterTs))
   if (override !== undefined) return override === BOUNDARY_ACTION_SPLIT
   return afterTs - beforeTs >= gapThresholdSeconds
+}
+
+/** Why a split before a point would not leave two usable trips. */
+export type SplitBlocked = "alreadyBoundary" | "tripTooShort" | "tooShort"
+
+/** First and last index of the run of points containing index, bounded by the trip boundaries. */
+function runBounds(
+  locations: TripPoint[],
+  index: number,
+  overrides?: Map<string, BoundaryAction>,
+  gapThresholdSeconds: number = DEFAULT_GAP_SECONDS
+): [number, number] {
+  const ts = (i: number) => locations[i].timestamp ?? 0
+  const splits = (i: number) => boundarySplits(ts(i), ts(i + 1), overrides, gapThresholdSeconds)
+  let start = index
+  while (start > 0 && !splits(start - 1)) start--
+  let end = index
+  while (end < locations.length - 1 && !splits(end)) end++
+  return [start, end]
+}
+
+/**
+ * Why a split before locations[index] would not produce two usable trips, or null if it would.
+ *
+ * Both sides need two points: a one-point trip has no duration and no distance, and because a
+ * forced split exempts the segments either side from the extent filter it would be displayed
+ * rather than dropped. That rules out the first two and last two points of any trip, so a trip
+ * needs at least four points before it can be split anywhere.
+ */
+export function splitBlockedReason(
+  locations: TripPoint[],
+  index: number,
+  overrides?: Map<string, BoundaryAction>,
+  gapThresholdSeconds: number = DEFAULT_GAP_SECONDS
+): SplitBlocked | null {
+  if (index < 0 || index >= locations.length) return "alreadyBoundary"
+  const ts = (i: number) => locations[i].timestamp ?? 0
+  const splits = (i: number) => boundarySplits(ts(i), ts(i + 1), overrides, gapThresholdSeconds)
+
+  // Checked first so a short trip gives the same answer wherever it is tapped, rather than
+  // sending the user round points that all refuse for different-sounding reasons.
+  const [start, end] = runBounds(locations, index, overrides, gapThresholdSeconds)
+  if (end - start + 1 < 4) return "tripTooShort"
+
+  // Forcing a split where one already happens would only exempt the neighbours from the extent
+  // filter, resurrecting the stationary runs the segmenter drops on purpose.
+  if (index === 0 || splits(index - 1)) return "alreadyBoundary"
+  // A boundary on either shoulder would leave a one-point trip behind
+  if (index < 2 || index > locations.length - 2) return "tooShort"
+  if (splits(index - 2) || splits(index)) return "tooShort"
+  return null
+}
+
+/**
+ * The merges needed to fuse two displayed trips. Usually one, but trips dropped by the extent
+ * filter still have their locations in the array, so merging across one spans several boundaries.
+ *
+ * Only boundaries that currently split are returned. The points inside a dropped stationary run
+ * are seconds apart and would never split on their own, and writing a row for each of those would
+ * put hundreds of no-op rows in the table for every merge over a long stop.
+ */
+export function gapsBetweenTrips(
+  locations: TripPoint[],
+  earlier: Pick<Trip, "startIndex" | "locationCount">,
+  later: Pick<Trip, "startIndex">,
+  overrides?: Map<string, BoundaryAction>,
+  gapThresholdSeconds: number = DEFAULT_GAP_SECONDS
+): TripBoundaryOverride[] {
+  const gaps: TripBoundaryOverride[] = []
+  const from = earlier.startIndex + earlier.locationCount - 1
+  for (let i = from; i < later.startIndex && i + 1 < locations.length; i++) {
+    const beforeTs = locations[i].timestamp ?? 0
+    const afterTs = locations[i + 1].timestamp ?? 0
+    if (!boundarySplits(beforeTs, afterTs, overrides, gapThresholdSeconds)) continue
+    gaps.push({ before_timestamp: beforeTs, after_timestamp: afterTs, action: BOUNDARY_ACTION_MERGE })
+  }
+  return gaps
 }
 
 /**

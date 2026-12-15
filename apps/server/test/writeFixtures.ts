@@ -273,6 +273,21 @@ const places = Buffer.concat([
   encrypt(blockKey, placesIv, placesPlaintext, frame([Buffer.from("colota/places/v1")]))
 ])
 
+// The browser took back both of the app's edits of the day: a merge over its split and none over its merge.
+const tripEditsFields = {
+  edits: [
+    { before: sealed(28_800), after: sealed(28_860), action: 0, at: sealed(85_000) },
+    { before: sealed(28_860), after: sealed(84_600), action: 2, at: sealed(85_060) }
+  ]
+}
+const tripEditsPlaintext = Buffer.alloc(1024, " ")
+tripEditsPlaintext.write(JSON.stringify(tripEditsFields))
+const tripEditsIv = fixed("trip-edits/iv", 12)
+const tripEdits = Buffer.concat([
+  tripEditsIv,
+  encrypt(blockKey, tripEditsIv, tripEditsPlaintext, frame([Buffer.from("colota/trip-edits/v1")]))
+])
+
 const fixture = {
   day,
   account,
@@ -299,7 +314,8 @@ const fixture = {
     plaintext: base64(livePlaintext)
   },
   status: { id: statusId, fields: statusFields, plaintext: base64(statusPlaintext), bytes: base64(status) },
-  places: { fields: placesFields, plaintext: base64(placesPlaintext), bytes: base64(places) }
+  places: { fields: placesFields, plaintext: base64(placesPlaintext), bytes: base64(places) },
+  tripEdits: { fields: tripEditsFields, plaintext: base64(tripEditsPlaintext), bytes: base64(tripEdits) }
 }
 
 writeFileSync(OUT, await format(JSON.stringify(fixture), { ...(await resolveConfig(OUT)), parser: "json" }))

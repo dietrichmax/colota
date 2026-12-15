@@ -23,13 +23,23 @@ const perSecond = (from: TrackPoint, to: TrackPoint) =>
 test("a trip stored every 30 s gets one value per point, not 120 with gaps", () => {
   const points = [5, 10, 15, 20, 25, 30].map((speed, i) => at(i * 30, i, speed))
 
-  assert.deepEqual(speedProfile(points, 120), { values: [5, 10, 15, 20, 25, 30], max: 30, derived: false })
+  assert.deepEqual(speedProfile(points, 120), {
+    values: [5, 10, 15, 20, 25, 30],
+    max: 30,
+    derived: false,
+    speeds: [5, 10, 15, 20, 25, 30]
+  })
 })
 
 test("a sample without a speed in its share of the time sits on the line between its neighbours, as in the app", () => {
   const points = [at(0, 0, 10), at(50, 1, 20), at(150, 2, 30), at(350, 3, 40), at(400, 4, 50)]
 
-  assert.deepEqual(speedProfile(points, 4), { values: [15, 30, 37.5, 45], max: 50, derived: false })
+  assert.deepEqual(speedProfile(points, 4), {
+    values: [15, 30, 37.5, 45],
+    max: 50,
+    derived: false,
+    speeds: [10, 20, 30, 40, 50]
+  })
 })
 
 test("the highest speed is the fastest point, not the fastest sample, as the app's max reads", () => {
@@ -52,7 +62,8 @@ test("speeds worked out from time and distance fill the line, and the first poin
   assert.deepEqual(speedProfile(points, 120), {
     values: [early, early, third],
     max: Math.max(first, second, third),
-    derived: true
+    derived: true,
+    speeds: [null, first, second, third]
   })
 })
 

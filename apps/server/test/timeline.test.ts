@@ -89,7 +89,7 @@ test("a day without movement is one stay, and a day without points has no entrie
     timelineOf(quiet).entries.map((entry) => entry.kind),
     ["stay"]
   )
-  assert.deepEqual(timelineOf([]), { entries: [], distance: 0, moving: 0, points: 0 })
+  assert.deepEqual(timelineOf([]), { entries: [], distance: 0, moving: 0, points: 0, track: [], edits: new Map() })
 })
 
 test("a stay ends in the zone of the point that ends it, so the times match the next trip after crossing zones", () => {

@@ -57,6 +57,23 @@ function featuresOf(entries: Entry[], oneColor: boolean): FeatureCollection {
 
 type LngLat = [number, number]
 
+/** A trip's points, so one can be picked on the map. */
+export type Dots = { points: LngLat[]; color: string }
+
+// A click picks the nearest point this many pixels around it, since the dots are small.
+const DOT_REACH = 8
+// Street level: further out a trip's points would cover its line.
+const DOTS_MIN_ZOOM = 14
+
+const dotsOf = (dots: Dots | null): FeatureCollection => ({
+  type: "FeatureCollection",
+  features: (dots?.points ?? []).map((coordinates) => ({
+    type: "Feature",
+    properties: { color: dots!.color },
+    geometry: { type: "Point", coordinates }
+  }))
+})
+
 const positionOf = (position: LngLat | null): FeatureCollection => ({
   type: "FeatureCollection",
   features: position ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: position } }] : []
@@ -88,6 +105,20 @@ function addLayers(map: MapLibre) {
     filter: trips,
     layout: { "line-cap": "round", "line-join": "round" },
     paint: { "line-color": ["get", "color"], "line-width": 5 }
+  })
+  map.addSource("dots", { type: "geojson", data: dotsOf(null) })
+  map.addLayer({
+    id: "dots",
+    type: "circle",
+    source: "dots",
+    minzoom: DOTS_MIN_ZOOM,
+    paint: {
+      "circle-radius": 4,
+      "circle-color": ["get", "color"],
+      "circle-opacity": 0.4,
+      "circle-stroke-color": ["get", "color"],
+      "circle-stroke-width": 1.5
+    }
   })
   // Under the rings, so a ring is placed first and a name that would cover one hides.
   map.addLayer({
@@ -183,7 +214,7 @@ type Props = {
   /** The entries to bring forward and zoom to; the rest dim. */
   selected: number[]
   /** Names the selection over the map's top left corner. */
-  children: ReactNode
+  children?: ReactNode
   /** Draws every trip in one colour, for a range whose entries come from many days. */
   oneColor?: boolean
   label: string
@@ -192,6 +223,9 @@ type Props = {
   position?: LngLat | null
   /** Fits the map only the first time it has something to show, so a viewer's own pan stays while points come in or the position moves. */
   fitOnce?: boolean
+  /** Points drawn as dots; while `onDot` is there, a click on a dot or the line picks the nearest one by its index. */
+  dots?: Dots | null
+  onDot?: (index: number) => void
 }
 
 export function DayMap({
@@ -202,15 +236,17 @@ export function DayMap({
   label,
   onSelect,
   position = null,
-  fitOnce = false
+  fitOnce = false,
+  dots = null,
+  onDot
 }: Props) {
   const frame = useRef<HTMLElement>(null)
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibre | null>(null)
   const [creditsOpen, setCreditsOpen] = useState(false)
   const fitted = useRef(false)
-  const latest = useRef({ entries, selected, oneColor, onSelect, position })
-  latest.current = { entries, selected, oneColor, onSelect, position }
+  const latest = useRef({ entries, selected, oneColor, onSelect, position, dots, onDot })
+  latest.current = { entries, selected, oneColor, onSelect, position, dots, onDot }
 
   useEffect(() => {
     const created = new MapLibre({
@@ -223,13 +259,30 @@ export function DayMap({
     map.current = created
     created.on("style.load", () => {
       addLayers(created)
-      const { entries, selected, oneColor, position } = latest.current
+      const { entries, selected, oneColor, position, dots } = latest.current
       ;(created.getSource("day") as GeoJSONSource).setData(featuresOf(entries, oneColor))
       ;(created.getSource("position") as GeoJSONSource).setData(positionOf(position))
+      ;(created.getSource("dots") as GeoJSONSource).setData(dotsOf(dots))
       highlight(created, selected)
     })
     created.on("idle", () => nameDrawnRings(created))
     created.on("click", (event) => {
+      const { dots, onDot } = latest.current
+      if (onDot && dots?.points.length) {
+        const { x, y } = event.point
+        const near = created.queryRenderedFeatures(
+          [
+            [x - DOT_REACH, y - DOT_REACH],
+            [x + DOT_REACH, y + DOT_REACH]
+          ],
+          { layers: ["dots", "trip-line"] }
+        )
+        if (near.length) {
+          const away = (i: number) => created.project(dots.points[i]).dist(event.point)
+          onDot(dots.points.reduce((best, _, i) => (away(i) < away(best) ? i : best), 0))
+          return
+        }
+      }
       const [hit] = created.queryRenderedFeatures(event.point, { layers: ["stay", "stay-name", "trip-line"] })
       const entry = hit?.properties.entry as number | undefined
       // Right after a day change the map can still show the old day's features.
@@ -263,6 +316,10 @@ export function DayMap({
   useEffect(() => {
     ;(map.current!.getSource("position") as GeoJSONSource | undefined)?.setData(positionOf(position))
   }, [longitude, latitude])
+
+  useEffect(() => {
+    ;(map.current!.getSource("dots") as GeoJSONSource | undefined)?.setData(dotsOf(dots))
+  }, [dots])
 
   const selectedKey = selected.join()
   useEffect(() => {

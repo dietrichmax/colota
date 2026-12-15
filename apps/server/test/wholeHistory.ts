@@ -63,6 +63,13 @@ export async function wholeHistory(t: TestContext) {
     payload: { version: 0, places: base64(randomBytes(1052)) }
   })
   assert.equal(places.statusCode, 200)
+  const tripEdits = await server.app.inject({
+    method: "PUT",
+    url: "/v1/trip-edits",
+    headers: { authorization: `Bearer ${server.token}` },
+    payload: { version: 0, edits: base64(randomBytes(1052)) }
+  })
+  assert.equal(tripEdits.statusCode, 200)
 
   const next = nextPhone(phone)
   const nextToken = await server.pairPhone("New phone")

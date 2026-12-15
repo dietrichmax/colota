@@ -608,25 +608,33 @@ export async function restoreTrash(id: string): Promise<boolean> {
   }
 }
 
-/** The account's sealed places and how many writes they have seen: 0 and null before the first. */
-export type StoredPlaces = { version: number; places: string | null }
+/** A list the browser seals and replaces whole (FORMATS.md), and the field the server carries it in. */
+export type ListAddress = { path: "places" | "trip-edits"; field: "places" | "edits" }
 
-export async function readPlaces(): Promise<StoredPlaces> {
-  const request = "GET /api/places"
-  const res = await get(request, "/api/places")
+/** A sealed list and how many writes it has seen: 0 and null before the first. */
+export type StoredList = { version: number; sealed: string | null }
+
+export async function readList({ path, field }: ListAddress): Promise<StoredList> {
+  const request = `GET /api/${path}`
+  const res = await get(request, `/api/${path}`)
   if (res.status === 401) throw new SignedOut()
   if (!res.ok) throw await refusal(request, res)
-  return bodyOf<StoredPlaces>(
+  const body = await bodyOf<Record<string, unknown>>(
     request,
     res,
-    (body) => Number.isSafeInteger(body?.version) && (body.places === null || typeof body.places === "string")
+    (body) => Number.isSafeInteger(body?.version) && (body[field] === null || typeof body[field] === "string")
   )
+  return { version: body.version as number, sealed: body[field] as string | null }
 }
 
 /** The new version, or "changed" when someone stored another list after `version`. */
-export async function writePlaces(version: number, places: string): Promise<number | "changed"> {
-  const request = "PUT /api/places"
-  const res = await sendJson("/api/places", { version, places }, "PUT")
+export async function writeList(
+  { path, field }: ListAddress,
+  version: number,
+  sealed: string
+): Promise<number | "changed"> {
+  const request = `PUT /api/${path}`
+  const res = await sendJson(`/api/${path}`, { version, [field]: sealed }, "PUT")
   if (!res) throw new RequestError(request, { status: null })
   if (res.status === 401) throw new SignedOut()
   if (res.status === 409) return "changed"

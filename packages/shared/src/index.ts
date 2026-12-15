@@ -54,9 +54,11 @@ export {
   DEFAULT_GAP_SECONDS,
   buildBoundaryOverrideMap,
   boundarySplits,
-  segmentTrips
+  gapsBetweenTrips,
+  segmentTrips,
+  splitBlockedReason
 } from "./trips"
-export type { TripPoint, Trip, BoundaryAction, TripBoundaryOverride } from "./trips"
+export type { TripPoint, Trip, BoundaryAction, TripBoundaryOverride, SplitBlocked } from "./trips"
 export { bucketProfile, buildSpeedProfile, displaySpeeds } from "./speed"
 export { dayEntriesOf, placeAt, placeNumbers } from "./stays"
 export type { StaySpan } from "./stays"

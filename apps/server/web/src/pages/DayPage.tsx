@@ -12,6 +12,7 @@ import { DayStatus } from "../components/features/history/DayStatus.tsx"
 import { DaySummary } from "../components/features/history/DaySummary.tsx"
 import { DayTabs, type DayView } from "../components/features/history/DayTabs.tsx"
 import { ErrorBoundary } from "../components/ui/ErrorBoundary.tsx"
+import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
 import { DayMenu } from "../components/features/history/DayMenu.tsx"
 import { ExportButton } from "../components/features/history/ExportButton.tsx"
 import { Snackbar } from "../components/ui/Snackbar.tsx"
@@ -23,10 +24,12 @@ import { UnreadableNote } from "../components/features/history/UnreadableNote.ts
 import { NamePlaceDialog } from "../components/features/places/NamePlaceDialog.tsx"
 import { useDay } from "../hooks/useDay.ts"
 import { usePlaces } from "../hooks/usePlaces.ts"
+import { type EditNote, storeWithUndo, useTripEdits } from "../hooks/useTripEdits.ts"
+import { mergeTrips } from "../history/tripEditing.ts"
 import { type NamedPlace, newPlaceTakes, withPlace } from "../../../../../packages/shared/src/places.ts"
 import { anchorOf, type DateRange, type Span, spanRange, unitOf } from "../history/range.ts"
 import { rangeDaysOf } from "../history/rangeDays.ts"
-import { type Entry, indexAt, type Stay, startTime, timelineOf } from "../history/timeline.ts"
+import { type Entry, indexAt, type Stay, startTime, timelineOf, type TripEntry } from "../history/timeline.ts"
 import { placeAt } from "../../../../../packages/shared/src/stays.ts"
 import { routeHash } from "../utils/route.ts"
 import "../components/features/map/MapFrame.css"
@@ -78,9 +81,13 @@ export function DayPage({
   const [view, setView] = useState<DayView>("map")
   const focusPicked = useRef(false)
   const savedPlace = useRef(false)
-  const [note, setNote] = useState<{ key: string; message: string; undo?: string } | null>(null)
+  const [note, setNote] = useState<EditNote | null>(null)
+  // A merge that ends after the user moved on leaves the day and the pick they moved to.
+  const shownPlace = useRef(place)
+  shownPlace.current = place
   const closeNote = useCallback(() => setNote(null), [])
   const { places, change } = usePlaces(recoveryKey, onSignedOut)
+  const tripEdits = useTripEdits(recoveryKey, onSignedOut)
   const [naming, setNaming] = useState<{ stay: Stay; place: NamedPlace | null } | null>(null)
 
   useEffect(() => {
@@ -98,12 +105,12 @@ export function DayPage({
 
   const found = state.kind === "points" ? state.day : null
   const timeline = useMemo(
-    () => timelineOf(single ? (found?.points ?? []) : [], places ?? NO_PLACES),
-    [found, single, places]
+    () => timelineOf(single ? (found?.points ?? []) : [], places ?? NO_PLACES, tripEdits.edits),
+    [found, single, places, tripEdits.edits]
   )
   const days = useMemo(
-    () => (single || !found ? null : rangeDaysOf(found.points, places ?? NO_PLACES)),
-    [found, single, places]
+    () => (single || !found ? null : rangeDaysOf(found.points, places ?? NO_PLACES, tripEdits.edits)),
+    [found, single, places, tripEdits.edits]
   )
   const trips = useMemo(
     () =>
@@ -116,6 +123,9 @@ export function DayPage({
   const picked = shown === null ? null : timeline.entries[shown]
   const pickedStay = picked?.kind === "stay" ? picked : null
   const pickedPlace = pickedStay && places ? placeAt(pickedStay, places) : null
+  const before = pickedStay ? timeline.entries[shown! - 1] : undefined
+  const after = pickedStay ? timeline.entries[shown! + 1] : undefined
+  const around = before?.kind === "trip" && after?.kind === "trip" ? ([before, after] as const) : null
   const shownDay = days?.days.findIndex((day) => day.date === place.day) ?? -1
   const listed = found !== null || state.kind === "loading"
 
@@ -141,10 +151,19 @@ export function DayPage({
     focusPicked.current = view === "trips"
     setView("map")
   }
-  async function undo(id: string) {
+  async function undoTrash(id: string) {
     setNote(null)
     if (await restoreTrash(id)) return retry()
     setNote({ key: `${id}-failed`, message: "Undo didn't work. Restore it under Settings › Trash." })
+  }
+  /** Joins the trips on both sides of the picked stop and picks the trip they make. */
+  async function merge([earlier, later]: readonly [TripEntry, TripEntry]) {
+    if (tripEdits.storing) return
+    const change = mergeTrips(timeline.track, earlier.trip, later.trip, timeline.edits)
+    if (!(await storeWithUndo(tripEdits.store, change, "Trips merged", setNote)) || shownPlace.current !== place) return
+    onPlace({ ...place, selected: earlier.trip.startTime })
+    // The button goes with the stop, so the focus moves to the card, which now names the trip.
+    requestAnimationFrame(() => document.getElementById("selected-entry")?.focus())
   }
 
   return (
@@ -169,7 +188,7 @@ export function DayPage({
               setNote({
                 key: entry.id,
                 message: entry.from === entry.to ? "Day moved to trash" : "Days moved to trash",
-                undo: entry.id
+                undo: () => undoTrash(entry.id)
               })
               retry()
             }}
@@ -181,6 +200,9 @@ export function DayPage({
         {state.kind === "loading" ? `Loading ${rangeText(range, now)}` : ""}
       </p>
       <UnreadableNote count={unreadable} single={single} />
+      {tripEdits.failed && (
+        <ErrorMessage>Your trip edits couldn't be read, so the trips show as they were recorded.</ErrorMessage>
+      )}
       {listed && (
         <DayTabs
           view={view}
@@ -214,6 +236,7 @@ export function DayPage({
                           : undefined
                       }
                       onRename={pickedPlace ? (stay) => setNaming({ stay, place: pickedPlace }) : undefined}
+                      onMerge={around && tripEdits.ready ? () => merge(around) : undefined}
                       details={
                         picked.kind === "trip"
                           ? {
@@ -300,7 +323,7 @@ export function DayPage({
         <Snackbar
           key={note.key}
           message={note.message}
-          action={note.undo ? { label: "Undo", onClick: () => undo(note.undo!) } : undefined}
+          action={note.undo ? { label: "Undo", onClick: note.undo } : undefined}
           onClose={closeNote}
         />
       )}

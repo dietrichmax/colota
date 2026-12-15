@@ -9,6 +9,21 @@
   overflow-wrap: anywhere;
 }
 
+.stay-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--color-link);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.stay-link:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 @media (max-width: 700px) {
   .trip-map {
     height: 320px;

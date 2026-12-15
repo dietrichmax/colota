@@ -315,8 +315,8 @@ export function App() {
                 date={date}
                 start={start}
                 accountMenu={account}
-                onBack={() => {
-                  setPlace({ from: date, to: date, selected: start, day: null })
+                onOpenDay={(selected) => {
+                  setPlace({ from: date, to: date, selected, day: null })
                   back({ page: "history", tab: null })
                 }}
                 onSignedOut={signedOut}

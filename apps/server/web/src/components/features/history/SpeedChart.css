@@ -52,6 +52,12 @@
   vector-effect: non-scaling-stroke;
 }
 
+.speed-chart-plot:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.speed-chart-pin,
 .speed-chart-cursor,
 .speed-chart-dot,
 .speed-chart-value {
@@ -63,6 +69,13 @@
   top: 0;
   bottom: 0;
   border-left: 1px dashed var(--color-text-secondary);
+}
+
+.speed-chart-pin {
+  top: 0;
+  bottom: 0;
+  border-left: 2px solid var(--color-text);
+  translate: -50% 0;
 }
 
 .speed-chart-dot {

@@ -3,16 +3,9 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import {
-  BOUNDARY_ACTION_MERGE,
-  DEFAULT_GAP_SECONDS,
-  boundarySplits,
-  bucketProfile,
-  computeTotalDistance,
-  haversine
-} from "@colota/shared"
-import type { BoundaryAction, TripBoundaryOverride } from "@colota/shared"
-import type { Trip, LocationCoords } from "../types/global"
+import { bucketProfile, computeTotalDistance, haversine, splitBlockedReason as splitBlocked } from "@colota/shared"
+import type { BoundaryAction, SplitBlocked } from "@colota/shared"
+import type { LocationCoords } from "../types/global"
 import type { TranslationKey } from "../i18n/options"
 
 export {
@@ -21,6 +14,7 @@ export {
   buildBoundaryOverrideMap,
   buildSpeedProfile,
   displaySpeeds,
+  gapsBetweenTrips,
   segmentTrips
 } from "@colota/shared"
 
@@ -35,81 +29,21 @@ export const SPLIT_BLOCKED_ALREADY_BOUNDARY: TranslationKey = "split.alreadyBoun
 export const SPLIT_BLOCKED_TRIP_TOO_SHORT: TranslationKey = "split.tripTooShort"
 export const SPLIT_BLOCKED_TOO_SHORT: TranslationKey = "split.tooShort"
 
-/** First and last index of the run of points containing index, bounded by the trip boundaries. */
-function runBounds(
-  locations: LocationCoords[],
-  index: number,
-  overrides?: Map<string, BoundaryAction>,
-  gapThresholdSeconds: number = DEFAULT_GAP_SECONDS
-): [number, number] {
-  const ts = (i: number) => locations[i].timestamp ?? 0
-  const splits = (i: number) => boundarySplits(ts(i), ts(i + 1), overrides, gapThresholdSeconds)
-  let start = index
-  while (start > 0 && !splits(start - 1)) start--
-  let end = index
-  while (end < locations.length - 1 && !splits(end)) end++
-  return [start, end]
+const SPLIT_BLOCKED: Record<SplitBlocked, TranslationKey> = {
+  alreadyBoundary: SPLIT_BLOCKED_ALREADY_BOUNDARY,
+  tripTooShort: SPLIT_BLOCKED_TRIP_TOO_SHORT,
+  tooShort: SPLIT_BLOCKED_TOO_SHORT
 }
 
-/**
- * Why a split before locations[index] would not produce two usable trips, or null if it would.
- *
- * Both sides need two points: a one-point trip has no duration and no distance, and because a
- * forced split exempts the segments either side from the extent filter it would be displayed
- * rather than dropped. That rules out the first two and last two points of any trip, so a trip
- * needs at least four points before it can be split anywhere.
- *
- * Returns the reason rather than a boolean so the caller can say why nothing happened; the map
- * cannot show this state on the point itself.
- */
+/** Why a split before locations[index] would not produce two usable trips, or null if it would. */
 export function splitBlockedReason(
   locations: LocationCoords[],
   index: number,
   overrides?: Map<string, BoundaryAction>,
-  gapThresholdSeconds: number = DEFAULT_GAP_SECONDS
+  gapThresholdSeconds?: number
 ): TranslationKey | null {
-  if (index < 0 || index >= locations.length) return SPLIT_BLOCKED_ALREADY_BOUNDARY
-  const ts = (i: number) => locations[i].timestamp ?? 0
-  const splits = (i: number) => boundarySplits(ts(i), ts(i + 1), overrides, gapThresholdSeconds)
-
-  // Checked first so a short trip gives the same answer wherever it is tapped, rather than
-  // sending the user round points that all refuse for different-sounding reasons.
-  const [start, end] = runBounds(locations, index, overrides, gapThresholdSeconds)
-  if (end - start + 1 < 4) return SPLIT_BLOCKED_TRIP_TOO_SHORT
-
-  // Forcing a split where one already happens would only exempt the neighbours from the extent
-  // filter, resurrecting the stationary runs the segmenter drops on purpose.
-  if (index === 0 || splits(index - 1)) return SPLIT_BLOCKED_ALREADY_BOUNDARY
-  // A boundary on either shoulder would leave a one-point trip behind
-  if (index < 2 || index > locations.length - 2) return SPLIT_BLOCKED_TOO_SHORT
-  if (splits(index - 2) || splits(index)) return SPLIT_BLOCKED_TOO_SHORT
-  return null
-}
-
-/**
- * The merges needed to fuse two displayed trips. Usually one, but trips dropped by the extent
- * filter still have their locations in the array, so merging across one spans several boundaries.
- *
- * Only boundaries that currently split are returned. The points inside a dropped stationary run
- * are seconds apart and would never split on their own, and writing a row for each of those would
- * put hundreds of no-op rows in the table for every merge over a long stop.
- */
-export function gapsBetweenTrips(
-  locations: LocationCoords[],
-  earlier: Trip,
-  later: Trip,
-  overrides?: Map<string, BoundaryAction>,
-  gapThresholdSeconds: number = DEFAULT_GAP_SECONDS
-): TripBoundaryOverride[] {
-  const gaps: TripBoundaryOverride[] = []
-  const from = earlier.startIndex + earlier.locationCount - 1
-  for (let i = from; i < later.startIndex && i + 1 < locations.length; i++) {
-    const beforeTs = locations[i].timestamp ?? 0
-    const afterTs = locations[i + 1].timestamp ?? 0
-    if (!boundarySplits(beforeTs, afterTs, overrides, gapThresholdSeconds)) continue
-    gaps.push({ before_timestamp: beforeTs, after_timestamp: afterTs, action: BOUNDARY_ACTION_MERGE })
-  }
-  return gaps
+  const reason = splitBlocked(locations, index, overrides, gapThresholdSeconds)
+  return reason && SPLIT_BLOCKED[reason]
 }
 
 export interface TripStats {

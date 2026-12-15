@@ -3,6 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
+import type { TripEdit } from "../../../../../packages/shared/src/tripEdits.ts"
 import { dateReader, type Point } from "./points.ts"
 import type { NamedPlace } from "../../../../../packages/shared/src/places.ts"
 import { placeNumbers } from "../../../../../packages/shared/src/stays.ts"
@@ -25,7 +26,11 @@ export type RangeDays = {
  * midnight counts in part on each day. Places count across the whole range from its oldest day, so a number means
  * the same spot on every day, on the map and beside the bars. Points must be sorted by time.
  */
-export function rangeDaysOf(points: Point[], named: readonly NamedPlace[] = []): RangeDays {
+export function rangeDaysOf(
+  points: Point[],
+  named: readonly NamedPlace[] = [],
+  listEdits: readonly TripEdit[] = []
+): RangeDays {
   const localDate = dateReader()
   const byDate = new Map<string, Point[]>()
   for (const point of points) {
@@ -37,7 +42,7 @@ export function rangeDaysOf(points: Point[], named: readonly NamedPlace[] = []):
   const days = [...byDate]
     .sort(([a], [b]) => (a < b ? 1 : -1))
     .map(([date, points]) => {
-      const timeline = timelineOf(points, named)
+      const timeline = timelineOf(points, named, listEdits)
       return { date, timeline, trips: timeline.entries.filter((entry) => entry.kind === "trip").length }
     })
   const numberOf = placeNumbers()

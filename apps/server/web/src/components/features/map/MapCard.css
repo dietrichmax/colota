@@ -37,6 +37,7 @@
 
 .map-card-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-sm);
 }
 

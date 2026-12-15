@@ -157,7 +157,19 @@ test("the block key opens the account's places, as JSON padded with spaces to 1 
   )
 })
 
-test("the server takes the account, every block, the status and the places of the test vectors", async (t) => {
+test("the block key opens the account's trip edits under their own label, as JSON padded with spaces to 1 KiB", () => {
+  const { fields, plaintext } = fixture.tripEdits
+  const bytes = base64(fixture.tripEdits.bytes)
+  const openUnder = (label: string) =>
+    open(base64(fixture.seed.block), bytes.subarray(0, 12), bytes.subarray(12), frame([Buffer.from(label)]))
+  assert.equal(bytes.length, 12 + 1024 + 16)
+  const opened = openUnder("colota/trip-edits/v1")
+  assert.equal(opened.toString("base64"), plaintext)
+  assert.deepEqual(JSON.parse(opened.toString()), fields)
+  assert.throws(() => openUnder("colota/places/v1"))
+})
+
+test("the server takes the account, every block, the status, the places and the trip edits of the test vectors", async (t) => {
   const { account, device, seed, day } = fixture
   const server = await start(t, undefined, { account, device, keyCheck: seed.keyCheck })
 
@@ -193,4 +205,11 @@ test("the server takes the account, every block, the status and the places of th
     payload: { version: 0, places: fixture.places.bytes }
   })
   assert.equal(places.statusCode, 200)
+  const tripEdits = await server.app.inject({
+    method: "PUT",
+    url: "/v1/trip-edits",
+    headers: { authorization: `Bearer ${server.token}` },
+    payload: { version: 0, edits: fixture.tripEdits.bytes }
+  })
+  assert.equal(tripEdits.statusCode, 200)
 })

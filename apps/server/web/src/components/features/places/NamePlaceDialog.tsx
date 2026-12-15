@@ -5,8 +5,8 @@
 
 import { type FormEvent, lazy, Suspense, useLayoutEffect, useRef, useState } from "react"
 import { SignedOut } from "../../../api.ts"
-import { UnreadablePlaces } from "../../../places/changePlaces.ts"
-import { newPlaceId, TooManyPlaces } from "../../../places/placeList.ts"
+import { ListTooLong, UnreadableList } from "../../../utils/sealedList.ts"
+import { newPlaceId } from "../../../places/placeList.ts"
 import {
   DEFAULT_RADIUS,
   isName,
@@ -26,8 +26,8 @@ import "../map/PlaceMapFrame.css"
 const PlaceMap = lazy(() => import("../map/PlaceMap.tsx").then(({ PlaceMap }) => ({ default: PlaceMap })))
 
 function failureText(error: unknown) {
-  if (error instanceof UnreadablePlaces) return "Your places couldn't be opened, so nothing was saved."
-  if (error instanceof TooManyPlaces) return "There are too many places to save another one."
+  if (error instanceof UnreadableList) return "Your places couldn't be opened, so nothing was saved."
+  if (error instanceof ListTooLong) return "There are too many places to save another one."
   return "Saving didn't work. Try again."
 }
 
