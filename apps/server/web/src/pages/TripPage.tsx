@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef } from "react"
+import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { FailureCard, StatusCard } from "../components/features/history/DayStatus.tsx"
 import { distance, duration, endOf, startOf, stayTitle } from "../components/features/history/entryText.ts"
 import { ExportButton } from "../components/features/history/ExportButton.tsx"
@@ -19,7 +19,7 @@ import { Row, Rows } from "../components/ui/Rows.tsx"
 import { useDay } from "../hooks/useDay.ts"
 import { usePlaces } from "../hooks/usePlaces.ts"
 import { countOf } from "../history/points.ts"
-import { speedBars } from "../history/speedBars.ts"
+import { pointAt, speedProfile } from "../history/speedProfile.ts"
 import { type Entry, timelineOf, tripAt } from "../history/timeline.ts"
 import type { NamedPlace } from "../../../../../packages/shared/src/places.ts"
 import { longDate, shortDate, today } from "../utils/dates.ts"
@@ -29,7 +29,7 @@ import "./TripPage.css"
 
 const DayMap = lazy(() => import("../components/features/map/DayMap.tsx").then(({ DayMap }) => ({ default: DayMap })))
 
-const BARS = 23
+const SAMPLES = 120
 const NO_ENTRIES: Entry[] = []
 const NO_PLACES: NamedPlace[] = []
 // Nothing dims, and the fit leaves no room for a card, since no card names the trip over the map.
@@ -62,7 +62,10 @@ export function TripPage({ recoveryKey, version, date, start, accountMenu, onBac
     () => (shown ? [shown.from, shown.entry, shown.to].filter((entry) => entry !== null) : NO_ENTRIES),
     [shown]
   )
-  const speeds = useMemo(() => (shown ? speedBars(shown.entry.trip.locations, BARS) : null), [shown])
+  const speeds = useMemo(() => (shown ? speedProfile(shown.entry.trip.locations, SAMPLES) : null), [shown])
+  const [sample, setSample] = useState<number | null>(null)
+  const marked =
+    shown && speeds && sample !== null ? pointAt(shown.entry.trip.locations, sample, speeds.values.length) : null
   const now = today()
   const heading = useRef<HTMLHeadingElement>(null)
 
@@ -97,7 +100,14 @@ export function TripPage({ recoveryKey, version, date, start, accountMenu, onBac
               }
             >
               <Suspense fallback={<div className="day-map" />}>
-                <DayMap entries={entries} selected={NO_SELECTION} label="Map of the trip" onSelect={ignore}>
+                <DayMap
+                  entries={entries}
+                  selected={NO_SELECTION}
+                  label="Map of the trip"
+                  onSelect={ignore}
+                  position={marked && [marked.longitude, marked.latitude]}
+                  fitOnce
+                >
                   {null}
                 </DayMap>
               </Suspense>
@@ -122,8 +132,8 @@ export function TripPage({ recoveryKey, version, date, start, accountMenu, onBac
               </StatusCard>
             )}
           </div>
-          {shown && speeds && speeds.bars.length > 0 && speeds.max > 0 && (
-            <SpeedChart entry={shown.entry} speeds={speeds} />
+          {shown && speeds && speeds.values.length > 0 && speeds.max > 0 && (
+            <SpeedChart entry={shown.entry} speeds={speeds} hovered={sample} onHover={setSample} />
           )}
         </div>
         <div className="detail-side trip-side">

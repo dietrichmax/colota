@@ -188,9 +188,9 @@ type Props = {
   oneColor?: boolean
   label: string
   onSelect: (entry: number | null) => void
-  /** A live link's last point, drawn over the track. */
+  /** A point drawn over the track: a live link's last one, or the one the trip's speed chart points at. */
   position?: LngLat | null
-  /** Fits the map only the first time it has something to show, so a viewer's own pan stays while points come in. */
+  /** Fits the map only the first time it has something to show, so a viewer's own pan stays while points come in or the position moves. */
   fitOnce?: boolean
 }
 
@@ -252,14 +252,17 @@ export function DayMap({
   useEffect(() => {
     const current = map.current!
     ;(current.getSource("day") as GeoJSONSource | undefined)?.setData(featuresOf(entries, oneColor))
-    ;(current.getSource("position") as GeoJSONSource | undefined)?.setData(positionOf(position))
     const bounds = boundsOf(entries, position)
     if (!bounds || (fitOnce && fitted.current)) return
     // A named place changes the entries but not the pick, so the map stays on it.
     if (selected.length) fitTo(current, entries, selected, false)
     else current.fitBounds(bounds, { padding: PADDING, maxZoom: 16, animate: false })
     fitted.current = true
-  }, [entries, oneColor, longitude, latitude])
+  }, [entries, oneColor])
+
+  useEffect(() => {
+    ;(map.current!.getSource("position") as GeoJSONSource | undefined)?.setData(positionOf(position))
+  }, [longitude, latitude])
 
   const selectedKey = selected.join()
   useEffect(() => {
