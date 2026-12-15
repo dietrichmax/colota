@@ -112,3 +112,12 @@ export function indexAt(entries: Entry[], at: number | null): number | null {
   const index = entries.findIndex((entry) => startTime(entry) === at)
   return index < 0 ? null : index
 }
+
+/** The trip that starts at `start` with the stays right before and after it, or null once no trip starts there. */
+export function tripAt(entries: Entry[], start: number) {
+  const at = indexAt(entries, start) ?? -1
+  const entry = entries[at]
+  if (entry?.kind !== "trip") return null
+  const stay = (next?: Entry) => (next?.kind === "stay" ? next : null)
+  return { entry, from: stay(entries[at - 1]), to: stay(entries[at + 1]) }
+}

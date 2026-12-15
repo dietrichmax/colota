@@ -7,8 +7,8 @@ import {
   BOUNDARY_ACTION_MERGE,
   DEFAULT_GAP_SECONDS,
   boundarySplits,
+  bucketProfile,
   computeTotalDistance,
-  displaySpeeds,
   haversine
 } from "@colota/shared"
 import type { BoundaryAction, TripBoundaryOverride } from "@colota/shared"
@@ -19,6 +19,7 @@ export {
   DEFAULT_GAP_SECONDS,
   boundarySplits,
   buildBoundaryOverrideMap,
+  buildSpeedProfile,
   displaySpeeds,
   segmentTrips
 } from "@colota/shared"
@@ -220,59 +221,6 @@ export function computeTripStats(locations: LocationCoords[]): TripStats {
     elevationGain,
     elevationLoss
   }
-}
-
-const MIN_PROFILE_SAMPLES = 3
-
-/** Bucket means along an axis. An empty bucket sits on the line between its filled neighbours. */
-function bucketProfile(
-  positions: number[],
-  values: number[],
-  start: number,
-  span: number,
-  maxBuckets: number
-): number[] {
-  const samples = values.length
-  if (samples < MIN_PROFILE_SAMPLES) return []
-
-  const buckets = Math.min(maxBuckets, samples)
-  const sums = new Array<number>(buckets).fill(0)
-  const counts = new Array<number>(buckets).fill(0)
-  for (let i = 0; i < samples; i++) {
-    const fraction = span > 0 ? (positions[i] - start) / span : i / (samples - 1)
-    const bucket = Math.max(0, Math.min(buckets - 1, Math.round(fraction * (buckets - 1))))
-    sums[bucket] += values[i]
-    counts[bucket]++
-  }
-
-  const filled: number[] = []
-  for (let i = 0; i < buckets; i++) if (counts[i] > 0) filled.push(i)
-  const profile = new Array<number>(buckets)
-  for (const i of filled) profile[i] = sums[i] / counts[i]
-  profile.fill(profile[filled[0]], 0, filled[0])
-  profile.fill(profile[filled[filled.length - 1]], filled[filled.length - 1] + 1)
-  for (let k = 1; k < filled.length; k++) {
-    const from = filled[k - 1]
-    const to = filled[k]
-    for (let i = from + 1; i < to; i++) {
-      profile[i] = profile[from] + ((profile[to] - profile[from]) * (i - from)) / (to - from)
-    }
-  }
-  return profile
-}
-
-export function buildSpeedProfile(locations: LocationCoords[], maxBuckets: number): number[] {
-  if (locations.length === 0) return []
-  const start = locations[0].timestamp ?? 0
-  const span = (locations[locations.length - 1].timestamp ?? 0) - start
-  const positions: number[] = []
-  const values: number[] = []
-  displaySpeeds(locations).speeds.forEach((speed, i) => {
-    if (speed == null) return
-    positions.push(locations[i].timestamp ?? start)
-    values.push(speed)
-  })
-  return bucketProfile(positions, values, start, span, maxBuckets)
 }
 
 export function buildElevationProfile(locations: LocationCoords[], maxBuckets: number): number[] {

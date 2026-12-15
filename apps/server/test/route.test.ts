@@ -10,7 +10,8 @@ test("every page and settings section reads back from its own address, so a relo
     { page: "settings", tab: null },
     ...SETTINGS_TABS.map((tab): Route => ({ page: "settings", tab })),
     { page: "addPhone", tab: null },
-    { page: "import", tab: null }
+    { page: "import", tab: null },
+    { page: "trip", tab: null, date: "2026-12-13", start: 1_797_142_680 }
   ]
   for (const route of routes) assert.deepEqual(routeFrom(routeHash(route)), route)
   assert.equal(new Set(routes.map(routeHash)).size, routes.length, "no two pages share an address")
@@ -26,6 +27,10 @@ test("the addresses stay as they were given out, so bookmarks keep working", () 
   assert.equal(
     routeHash({ page: "places", tab: null, placeId: "AAAAAAAAAAAAAAAAAAAAAg" }),
     "#places/AAAAAAAAAAAAAAAAAAAAAg"
+  )
+  assert.equal(
+    routeHash({ page: "trip", tab: null, date: "2026-12-13", start: 1_797_142_680 }),
+    "#trip/2026-12-13/1797142680"
   )
 })
 
@@ -46,5 +51,23 @@ test("an address with something but a place's ID after places opens the list", (
     "#places/AAAAAAAAAAAAAAAAAAAAAg/x"
   ]) {
     assert.deepEqual(routeFrom(hash), { page: "places", tab: null }, hash)
+  }
+})
+
+test("a trip's address without a real date or a start in whole seconds opens the history, as any unknown address does", () => {
+  for (const hash of [
+    "#trip",
+    "#trip/2026-12-13",
+    "#trip/2026-12-13/",
+    "#trip/2026-02-30/1797142680",
+    "#trip/2026-13-01/1797142680",
+    "#trip/13.12.2026/1797142680",
+    "#trip/2026-12-13/1797142680.5",
+    "#trip/2026-12-13/-1797142680",
+    "#trip/2026-12-13/01797142680",
+    "#trip/2026-12-13/17971426800000",
+    "#trip/2026-12-13/1797142680/x"
+  ]) {
+    assert.deepEqual(routeFrom(hash), { page: "history", tab: null }, hash)
   }
 })

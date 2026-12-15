@@ -16,19 +16,20 @@ import { FormatDialog } from "./FormatDialog.tsx"
 import { UploadIcon } from "../../ui/icons.tsx"
 import "./ExportButton.css"
 
-type Props = { trips: Trip<TrackPoint>[]; range: DateRange; today: string }
+/** `alone` saves the one trip of a trip's page, named after it. */
+type Props = { trips: Trip<TrackPoint>[]; range: DateRange; today: string; alone?: boolean }
 
 /**
  * Export beside the dates: a dialog of the app's formats, each saving the shown trips as a file. A year shows thinned
  * points, so it points to the history export instead.
  */
-export function ExportButton({ trips, range, today }: Props) {
+export function ExportButton({ trips, range, today, alone = false }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const year = unitOf(range) === "year"
   const meters = trips.reduce((sum, trip) => sum + trip.distance, 0)
 
   function save(format: ExportFormat) {
-    const file = exportFile(format, trips, range)
+    const file = exportFile(format, trips, range, alone)
     saveFile(new Blob([file.text], { type: file.type }), file.name)
   }
 
@@ -47,7 +48,7 @@ export function ExportButton({ trips, range, today }: Props) {
       </span>
       <FormatDialog
         ref={dialog}
-        title={`Export ${kindOf(range)}`}
+        title={alone ? "Export trip" : `Export ${kindOf(range)}`}
         subtitle={`${rangeText(range, today)} · ${trips.length === 1 ? "1 trip" : `${trips.length} trips`} · ${distance(meters)}`}
         onPick={save}
       />

@@ -78,3 +78,24 @@ test("a day's file is named as the app names it, with the date once", () => {
   assert.equal(file.name, "colota_trips_2026-11-16.gpx")
   assert.equal(file.text.match(/<trk>/g)?.length, 2)
 })
+
+test("one trip of a day keeps the number and colour the day gives it, as the day's own file has them", () => {
+  const [, second] = drives(0)
+  const file = exportFile("geojson", [second], { from: "2026-11-16", to: "2026-11-16" })
+  const numbers = new Set(
+    JSON.parse(file.text).features.map((feature: { properties: { trip: number } }) => feature.properties.trip)
+  )
+
+  assert.deepEqual([...numbers], [2])
+  assert.match(exportFile("kml", [second], { from: "2026-11-16", to: "2026-11-16" }).text, /ff81b910/i)
+  assert.equal(file.name, "colota_trips_2026-11-16.geojson")
+})
+
+test("a trip's page saves its trip under the trip's number and date, as the app's Trip detail names it", () => {
+  const [, second] = drives(0)
+
+  assert.equal(
+    exportFile("gpx", [second], { from: "2026-11-16", to: "2026-11-16" }, true).name,
+    "colota_trip2_2026-11-16.gpx"
+  )
+})

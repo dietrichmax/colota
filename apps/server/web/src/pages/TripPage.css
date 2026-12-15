@@ -1,0 +1,16 @@
+.trip-map {
+  position: relative;
+  height: 460px;
+}
+
+.trip-side .row > span:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .trip-map {
+    height: 320px;
+  }
+}

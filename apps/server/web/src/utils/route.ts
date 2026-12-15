@@ -4,15 +4,21 @@
  */
 
 import { isPlaceId } from "../../../../../packages/shared/src/places.ts"
+import { dateOf, dayNumber } from "../history/range.ts"
 
 export const SETTINGS_TABS = ["account", "devices", "users", "backups", "storage", "transfer", "trash"] as const
 
 export type SettingsTab = (typeof SETTINGS_TABS)[number]
 
-export type Page = "history" | "places" | "settings" | "addPhone" | "import"
+export type Page = "history" | "places" | "settings" | "addPhone" | "import" | "trip"
 
-/** A signed-in page, in Settings its section (null until one is picked) and in Places the place opened. */
-export type Route = { page: Page; tab: SettingsTab | null; placeId?: string }
+/**
+ * A signed-in page, in Settings its section (null until one is picked), in Places the place opened, and for a trip the
+ * local date the day view shows and the trip's first point in Unix seconds.
+ */
+export type Route = { page: Page; tab: SettingsTab | null; placeId?: string; date?: string; start?: number }
+
+const isDate = (date: string) => dateOf(dayNumber(date) || 0) === date
 
 /** The page a fragment names; anything else opens the history. */
 export function routeFrom(hash: string): Route {
@@ -21,13 +27,16 @@ export function routeFrom(hash: string): Route {
   const places = /^#places(?:\/(.*))?$/.exec(hash)
   if (places)
     return isPlaceId(places[1]) ? { page: "places", tab: null, placeId: places[1] } : { page: "places", tab: null }
+  const trip = /^#trip\/(\d{4}-\d{2}-\d{2})\/([1-9]\d{0,9})$/.exec(hash)
+  if (trip && isDate(trip[1])) return { page: "trip", tab: null, date: trip[1], start: Number(trip[2]) }
   if (hash === "#add-phone") return { page: "addPhone", tab: null }
   if (hash === "#import") return { page: "import", tab: null }
   return { page: "history", tab: null }
 }
 
-export function routeHash({ page, tab, placeId }: Route): string {
+export function routeHash({ page, tab, placeId, date, start }: Route): string {
   if (page === "settings") return tab ? `#settings/${tab}` : "#settings"
   if (page === "places") return placeId ? `#places/${placeId}` : "#places"
+  if (page === "trip") return `#trip/${date}/${start}`
   return { history: "#history", addPhone: "#add-phone", import: "#import" }[page]
 }

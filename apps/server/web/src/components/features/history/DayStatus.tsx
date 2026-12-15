@@ -41,7 +41,7 @@ type CardProps = {
   children: ReactNode
 }
 
-function StatusCard({ error, icon, title, text, children }: CardProps) {
+export function StatusCard({ error, icon, title, text, children }: CardProps) {
   return (
     <div className="day-status floating" role={error ? "alert" : "status"}>
       <div className="day-status-heading">
@@ -58,7 +58,7 @@ type Failed = Extract<DayState, { kind: "failed" }>
 
 type FailureProps = { failure: Failed; single: boolean; version: string; onRetry: () => void }
 
-function FailureCard({ failure, single, version, onRetry }: FailureProps) {
+export function FailureCard({ failure, single, version, onRetry }: FailureProps) {
   const [details, setDetails] = useState(false)
   // Once per failure, which remounts the card.
   const [report] = useState(() => failureReport(failure, version))

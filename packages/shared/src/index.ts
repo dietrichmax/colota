@@ -57,7 +57,7 @@ export {
   segmentTrips
 } from "./trips"
 export type { TripPoint, Trip, BoundaryAction, TripBoundaryOverride } from "./trips"
-export { displaySpeeds } from "./speed"
+export { bucketProfile, buildSpeedProfile, displaySpeeds } from "./speed"
 export { dayEntriesOf, placeAt, placeNumbers } from "./stays"
 export type { StaySpan } from "./stays"
 export {

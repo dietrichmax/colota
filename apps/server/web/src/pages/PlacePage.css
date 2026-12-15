@@ -1,44 +1,6 @@
-.place-head {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-sm);
-}
-
-.place-title {
-  align-self: stretch;
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-}
-
-.place-title > :first-child {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.place-title h1 {
-  overflow-wrap: anywhere;
-}
-
 .place-actions {
   display: flex;
   gap: var(--space-md);
-}
-
-.place {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-lg);
-}
-
-.place-main {
-  flex: 999 1 560px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-lg);
 }
 
 .place-stats {
@@ -148,15 +110,6 @@
   }
 }
 
-.place-side {
-  flex: 1 1 340px;
-  max-width: 420px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-lg);
-}
-
 .place-side > .card:first-child {
   gap: 0;
   padding: 0;
@@ -179,7 +132,6 @@
 @media (max-width: 700px) {
   .place-title {
     flex-wrap: wrap;
-    align-items: flex-start;
   }
 
   /* The account stays beside the name; the actions get a line of their own. */
@@ -198,9 +150,5 @@
 
   .place-visits li > svg {
     display: none;
-  }
-
-  .place-side {
-    max-width: none;
   }
 }

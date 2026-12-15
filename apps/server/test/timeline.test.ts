@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import type { Point } from "../web/src/history/points.ts"
-import { indexAt, type Stay, startTime, timelineOf } from "../web/src/history/timeline.ts"
+import { indexAt, type Stay, startTime, timelineOf, tripAt } from "../web/src/history/timeline.ts"
 import { BOUNDARY_ACTION_MERGE, BOUNDARY_ACTION_SPLIT } from "../../../packages/shared/src/trips.ts"
 
 const HOME = [52.52, 13.405]
@@ -212,4 +212,23 @@ test("a selection kept by start time stays on its entry when earlier points arri
   assert.equal(after[0].kind, "trip")
   assert.equal(indexAt(after, trip + 60), null)
   assert.equal(indexAt(after, null), null)
+})
+
+test("a trip is found by its first point with the stays on either side, so its page names where it went from and to", () => {
+  const { entries } = timelineOf(day())
+  const [home, drive, office] = entries
+
+  assert.deepEqual(tripAt(entries, startTime(drive)), { entry: drive, from: home, to: office })
+  assert.equal(tripAt(entries, startTime(home)), null, "a stay starting there is no trip")
+  assert.equal(tripAt(entries, startTime(drive) + 60), null, "a trip that now starts later is another trip")
+})
+
+test("a trip that starts the day's points has no stay before it, and one that ends them none after it", () => {
+  const { entries } = timelineOf(day().filter((point) => point.at >= START + 60 * 60 && point.at <= START + 90 * 60))
+
+  assert.deepEqual(
+    entries.map((entry) => entry.kind),
+    ["trip"]
+  )
+  assert.deepEqual(tripAt(entries, startTime(entries[0])), { entry: entries[0], from: null, to: null })
 })

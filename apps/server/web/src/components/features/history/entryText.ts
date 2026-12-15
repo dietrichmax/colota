@@ -6,7 +6,8 @@
 import { zoneOf } from "../../../history/points.ts"
 import type { Entry } from "../../../history/timeline.ts"
 
-const clock = (at: number, zone: string) =>
+/** A clock time as the day view shows it, in the zone the phone was in. */
+export const clock = (at: number, zone: string) =>
   new Date(at * 1000).toLocaleTimeString(undefined, { timeStyle: "short", timeZone: zone })
 
 export function duration(seconds: number): string {

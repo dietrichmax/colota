@@ -66,18 +66,28 @@ export const exportRow = (point: Point): ExportRow => ({
 })
 
 /**
- * The trips as a file to download, named as the app names a day's export. The trips must be in time order: they are
- * numbered from 1 through the whole range, since a day's own numbers repeat in a week.
+ * The trips as a file to download, named as the app names a day's export. A day keeps its own numbers, so one trip
+ * saved alone keeps its number and colour. A longer range's trips must be in time order: they are numbered from 1
+ * through it, since a day's own numbers repeat in a week. `alone` names the file after the one trip of a trip's page, as
+ * the app's Trip detail does.
  */
-export function exportFile(format: ExportFormat, trips: Trip<TrackPoint>[], { from, to }: DateRange, now = Date.now()) {
+export function exportFile(
+  format: ExportFormat,
+  trips: Trip<TrackPoint>[],
+  { from, to }: DateRange,
+  alone = false,
+  now = Date.now()
+) {
   const { extension, type } = EXPORT_FORMATS.find((entry) => entry.format === format)!
-  const exported = trips.map((trip, i) => ({
-    index: i + 1,
-    color: colorAt(i + 1),
-    rows: trip.locations.map((location) => exportRow(location.point))
-  }))
+  const exported = trips.map((trip, i) => {
+    const index = from === to ? trip.index : i + 1
+    return { index, color: colorAt(index), rows: trip.locations.map((location) => exportRow(location.point)) }
+  })
+  const name = alone
+    ? `colota_trip${exported[0].index}_${from}`
+    : `colota_trips_${from === to ? from : `${from}_${to}`}`
   return {
-    name: `colota_trips_${from === to ? from : `${from}_${to}`}${extension}`,
+    name: `${name}${extension}`,
     type,
     text: convertTrips(format, exported, now)
   }

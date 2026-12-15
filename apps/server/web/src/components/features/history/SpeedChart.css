@@ -1,0 +1,35 @@
+.speed-chart-max,
+.speed-chart-times {
+  color: var(--color-text-secondary);
+  font-size: var(--fs-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.speed-chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.speed-chart-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-xxs);
+  height: 80px;
+}
+
+.speed-chart-bars span {
+  flex: 1;
+  min-height: 0;
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+  background: var(--color-primary);
+}
+
+.speed-chart-times {
+  display: flex;
+  justify-content: space-between;
+}
+
+.speed-chart-note {
+  font-size: var(--fs-caption);
+}
