@@ -146,6 +146,8 @@ export function DayPage({
     if (date === null) return
     showOnMap()
   }
+  // The card that held the focus goes, so the focus stays on the map it was over.
+  const focusMap = () => document.querySelector<HTMLElement>(".day-map canvas")?.focus()
   function showOnMap() {
     // Under 700px the list hides the map; the move tells a screen reader where the entry went.
     focusPicked.current = view === "trips"
@@ -245,6 +247,10 @@ export function DayPage({
                             }
                           : undefined
                       }
+                      onClose={() => {
+                        select(null)
+                        focusMap()
+                      }}
                     />
                   )}
                 </DayMap>
@@ -263,6 +269,10 @@ export function DayPage({
                         openDay(place.day!)
                         // The card leaves with the range, so the focus moves to the dates, which now name the day.
                         document.getElementById("day-picker-date")?.focus()
+                      }}
+                      onClose={() => {
+                        selectDay(null)
+                        focusMap()
                       }}
                     />
                   )}

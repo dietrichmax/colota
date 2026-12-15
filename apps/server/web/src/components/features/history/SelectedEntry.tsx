@@ -5,9 +5,9 @@
 
 import type { Entry, Stay } from "../../../history/timeline.ts"
 import { Button } from "../../ui/Button.tsx"
+import { MapCard } from "../map/MapCard.tsx"
 import { EntryMark } from "./EntryMark.tsx"
 import { describe } from "./entryText.ts"
-import "../map/MapCard.css"
 
 /**
  * `onName` and `onRename` are missing while the places load, so a stay can't be named twice, and `onMerge` while the
@@ -20,41 +20,34 @@ type Props = {
   onRename?: (stay: Stay) => void
   onMerge?: () => void
   details?: { href: string; onOpen: () => void }
+  onClose: () => void
 }
 
 /** The entry picked in the list or on the map, named over the map so it's clear what the map shows. */
-export function SelectedEntry({ entry, onName, onRename, onMerge, details }: Props) {
+export function SelectedEntry({ entry, onName, onRename, onMerge, details, onClose }: Props) {
   const { time, title, sub } = describe(entry)
-  return (
-    <div className="map-card floating" id="selected-entry" tabIndex={-1}>
-      <EntryMark entry={entry} />
-      <div className="map-card-text">
-        <p className="map-card-title">{title}</p>
-        <p className="map-card-sub">
-          {time} · {sub}
-        </p>
-      </div>
-      {entry.kind === "stay" && (onName || onRename || onMerge) && (
-        <div className="map-card-actions">
-          {onRename && (
-            <Button variant="plain" aria-haspopup="dialog" onClick={() => onRename(entry)}>
-              Rename
-            </Button>
-          )}
-          {onName && (
-            <Button variant="plain" aria-haspopup="dialog" onClick={() => onName(entry)}>
-              {entry.name ? "New place here" : "Name this place"}
-            </Button>
-          )}
-          {onMerge && (
-            <Button variant="plain" onClick={onMerge}>
-              Merge trips
-            </Button>
-          )}
-        </div>
-      )}
-      {entry.kind === "trip" && details && (
-        <div className="map-card-actions">
+  const actions =
+    entry.kind === "stay"
+      ? (onName || onRename || onMerge) && (
+          <>
+            {onRename && (
+              <Button variant="plain" aria-haspopup="dialog" onClick={() => onRename(entry)}>
+                Rename
+              </Button>
+            )}
+            {onName && (
+              <Button variant="plain" aria-haspopup="dialog" onClick={() => onName(entry)}>
+                {entry.name ? "New place here" : "Name this place"}
+              </Button>
+            )}
+            {onMerge && (
+              <Button variant="plain" onClick={onMerge}>
+                Merge trips
+              </Button>
+            )}
+          </>
+        )
+      : details && (
           <a
             className="button plain"
             href={details.href}
@@ -66,8 +59,16 @@ export function SelectedEntry({ entry, onName, onRename, onMerge, details }: Pro
           >
             Trip details
           </a>
-        </div>
-      )}
-    </div>
+        )
+  return (
+    <MapCard id="selected-entry" tabIndex={-1} onClose={onClose} actions={actions}>
+      <EntryMark entry={entry} />
+      <div className="map-card-text">
+        <p className="map-card-title">{title}</p>
+        <p className="map-card-sub">
+          {time} · {sub}
+        </p>
+      </div>
+    </MapCard>
   )
 }

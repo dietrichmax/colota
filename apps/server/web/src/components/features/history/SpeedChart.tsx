@@ -25,20 +25,20 @@ type Props = {
   /** The trip's point picked on the chart or the map, by its index, which a click or the arrow keys move and Escape lets go. */
   pinned: number | null
   onPin: (index: number | null) => void
-  /** Why a split can't go at the picked point, read out with it. */
-  pinNote?: string | null
+  /** The picked point as the slider reads it out. */
+  pinText: string | null
   ref?: Ref<HTMLDivElement>
 }
 
 /** The trip's speed as a line, which also picks one of its points. */
 export function SpeedChart({
   entry,
-  speeds: { values, max, derived, speeds },
+  speeds: { values, max, derived },
   hovered,
   onHover,
   pinned,
   onPin,
-  pinNote,
+  pinText,
   ref
 }: Props) {
   const { trip } = entry
@@ -57,7 +57,6 @@ export function SpeedChart({
   const left = hovered === null ? 0 : (hovered / last) * 100
   const span = trip.endTime - trip.startTime || 1
   const pin = pinned === null ? null : points[pinned]
-  const pinSpeed = pinned === null ? null : speeds[pinned]
   const steps: Record<string, (from: number) => number> = {
     ArrowRight: (from) => from + 1,
     ArrowUp: (from) => from + 1,
@@ -97,13 +96,7 @@ export function SpeedChart({
             aria-valuemin={0}
             aria-valuemax={points.length - 1}
             aria-valuenow={pinned ?? 0}
-            aria-valuetext={
-              pin
-                ? [clock(pin.timestamp, zone), pinSpeed === null ? null : speed(pinSpeed), pinNote]
-                    .filter(Boolean)
-                    .join(", ")
-                : "None picked"
-            }
+            aria-valuetext={pinText ?? "None picked"}
             onKeyDown={onKeyDown}
             onClick={(event) => onPin(nearestIndex(points, shareAt(event)))}
             onPointerDown={(event) => onHover(indexAt(event))}

@@ -5,6 +5,7 @@
   max-width: min(360px, calc(100% - 2 * var(--space-lg) - 40px - var(--space-lg)));
   box-sizing: border-box;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-md);
   padding: var(--space-md) var(--space-lg);
@@ -26,22 +27,21 @@
   white-space: nowrap;
 }
 
-.map-card:has(> .map-card-actions > .button + .button) {
-  flex-wrap: wrap;
-}
-
-.map-card:has(> .map-card-actions > .button + .button) > .map-card-text {
+.map-card-text {
   flex: 1 1 0;
   min-width: 0;
+}
+
+/* The close glyph sits in the corner, so its 40px box doesn't push the title row down. */
+.map-card > .icon-button {
+  align-self: flex-start;
+  margin: calc(-1 * var(--space-sm)) calc(-1 * var(--space-sm)) calc(-1 * var(--space-sm)) 0;
 }
 
 .map-card-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-sm);
-}
-
-.map-card-actions:has(> .button + .button) {
   flex-basis: 100%;
   justify-content: flex-end;
+  gap: var(--space-sm);
 }

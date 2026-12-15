@@ -42,7 +42,8 @@ const NAMES = [
   "triangle-alert",
   "upload",
   "user",
-  "users"
+  "users",
+  "x"
 ]
 
 const iconDir = join(import.meta.dirname, "../../../../node_modules/lucide-react-native/dist/esm/icons")
