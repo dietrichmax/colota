@@ -13,7 +13,7 @@ import {
 import type { FeatureCollection } from "geojson"
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { MAP_FLY_DURATION_MS } from "../../../../../../../packages/shared/src/map.ts"
-import { type Entry, RANGE_COLOR, tripColor } from "../../../history/timeline.ts"
+import { type Entry, RANGE_COLOR, tripColor, type TripEntry } from "../../../history/timeline.ts"
 import { mapName } from "../history/entryText.ts"
 import { FullScreenButton } from "./FullScreenButton.tsx"
 import { CREDITS, DARK, styleUrl, token } from "./mapSetup.ts"
@@ -57,21 +57,20 @@ function featuresOf(entries: Entry[], oneColor: boolean): FeatureCollection {
 
 type LngLat = [number, number]
 
-/** A trip's points, so one can be picked on the map. */
-export type Dots = { points: LngLat[]; color: string }
-
 // A click picks the nearest point this many pixels around it, since the dots are small.
 const DOT_REACH = 8
 // Street level: further out a trip's points would cover its line.
 const DOTS_MIN_ZOOM = 14
 
-const dotsOf = (dots: Dots | null): FeatureCollection => ({
+const dotsOf = (dots: TripEntry | null): FeatureCollection => ({
   type: "FeatureCollection",
-  features: (dots?.points ?? []).map((coordinates) => ({
-    type: "Feature",
-    properties: { color: dots!.color },
-    geometry: { type: "Point", coordinates }
-  }))
+  features: dots
+    ? coordinatesOf(dots).map((coordinates) => ({
+        type: "Feature",
+        properties: { color: tripColor(dots.trip) },
+        geometry: { type: "Point", coordinates }
+      }))
+    : []
 })
 
 const positionOf = (position: LngLat | null): FeatureCollection => ({
@@ -223,8 +222,8 @@ type Props = {
   position?: LngLat | null
   /** Fits the map only the first time it has something to show, so a viewer's own pan stays while points come in or the position moves. */
   fitOnce?: boolean
-  /** Points drawn as dots; while `onDot` is there, a click on a dot or the line picks the nearest one by its index. */
-  dots?: Dots | null
+  /** A trip whose points are drawn as dots; while `onDot` is there, a click on a dot or the line picks the nearest one by its index. */
+  dots?: TripEntry | null
   onDot?: (index: number) => void
 }
 
@@ -268,7 +267,7 @@ export function DayMap({
     created.on("idle", () => nameDrawnRings(created))
     created.on("click", (event) => {
       const { dots, onDot } = latest.current
-      if (onDot && dots?.points.length) {
+      if (onDot && dots) {
         const { x, y } = event.point
         const near = created.queryRenderedFeatures(
           [
@@ -278,8 +277,9 @@ export function DayMap({
           { layers: ["dots", "trip-line"] }
         )
         if (near.length) {
-          const away = (i: number) => created.project(dots.points[i]).dist(event.point)
-          onDot(dots.points.reduce((best, _, i) => (away(i) < away(best) ? i : best), 0))
+          const points = coordinatesOf(dots)
+          const away = (i: number) => created.project(points[i]).dist(event.point)
+          onDot(points.reduce((best, _, i) => (away(i) < away(best) ? i : best), 0))
           return
         }
       }
@@ -339,7 +339,6 @@ export function DayMap({
   return (
     <section ref={frame} className="day-map" aria-label={label}>
       <div ref={container} className="day-map-canvas" />
-      {children}
       <div className="day-map-controls">
         {entries.length > 0 && <FullScreenButton target={frame} onChange={refit} />}
         <div className="day-map-zoom">
@@ -368,6 +367,7 @@ export function DayMap({
           <InfoIcon />
         </IconButton>
       </div>
+      {children}
     </section>
   )
 }

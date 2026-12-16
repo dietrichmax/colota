@@ -24,7 +24,7 @@ import { usePlaces } from "../hooks/usePlaces.ts"
 import { type EditNote, storeWithUndo, useTripEdits } from "../hooks/useTripEdits.ts"
 import { countOf, zoneOf } from "../history/points.ts"
 import { pointAt, speedProfile } from "../history/speedProfile.ts"
-import { type Entry, type Stay, timelineOf, tripAt, tripColor } from "../history/timeline.ts"
+import { type Entry, type Stay, timelineOf, tripAt } from "../history/timeline.ts"
 import { splitAt } from "../history/tripEditing.ts"
 import type { NamedPlace } from "../../../../../packages/shared/src/places.ts"
 import { splitBlockedReason } from "../../../../../packages/shared/src/trips.ts"
@@ -38,7 +38,7 @@ const DayMap = lazy(() => import("../components/features/map/DayMap.tsx").then((
 const SAMPLES = 120
 const NO_ENTRIES: Entry[] = []
 const NO_PLACES: NamedPlace[] = []
-// Nothing dims, and the fit leaves no room for a card, since no card names the trip over the map.
+// Nothing dims, and the fit leaves no room for a card, so the point card can cover the start of the route.
 const NO_SELECTION: number[] = []
 
 type Props = {
@@ -85,14 +85,6 @@ export function TripPage({ recoveryKey, version, date, start, accountMenu, onOpe
       : pinned !== null
         ? points![pinned]
         : null
-  const dots = useMemo(
-    () =>
-      shown && {
-        points: shown.entry.trip.locations.map(({ longitude, latitude }): [number, number] => [longitude, latitude]),
-        color: tripColor(shown.entry.trip)
-      },
-    [shown]
-  )
   const now = today()
   const heading = useRef<HTMLHeadingElement>(null)
   const chart = useRef<HTMLDivElement>(null)
@@ -104,7 +96,10 @@ export function TripPage({ recoveryKey, version, date, start, accountMenu, onOpe
     timeline && shown && pinned !== null
       ? splitBlockedReason(timeline.track, shown.entry.trip.startIndex + pinned, timeline.edits)
       : null
-  const blockedText = blocked && SPLIT_BLOCKED[blocked]
+  const pinTime = pinned === null ? null : clock(points![pinned].timestamp, zoneOf(points![pinned].point))
+  const pinSpeed = pinned === null ? null : speeds?.speeds[pinned]
+  const pinSpeedText = pinSpeed == null ? null : speed(pinSpeed)
+  const pinBlocked = blocked && SPLIT_BLOCKED[blocked]
 
   async function split() {
     if (tripEdits.storing) return
@@ -114,12 +109,22 @@ export function TripPage({ recoveryKey, version, date, start, accountMenu, onOpe
     heading.current?.focus()
   }
 
+  // The card goes, so the focus stays on the map it was over, which may be on the whole screen.
   function unpin() {
     setPinnedAt(null)
-    ;(chart.current ?? heading.current)?.focus()
+    ;(document.querySelector<HTMLElement>(".day-map canvas") ?? chart.current ?? heading.current)?.focus()
   }
 
   const pin = (index: number | null) => setPinnedAt(index === null ? null : points![index].timestamp)
+
+  const pointCard = pinTime && (
+    <PointCard
+      time={pinTime}
+      sub={pinBlocked || pinSpeedText}
+      onSplit={tripEdits.ready && !blocked ? split : undefined}
+      onClose={unpin}
+    />
+  )
 
   return (
     <>
@@ -144,12 +149,13 @@ export function TripPage({ recoveryKey, version, date, start, accountMenu, onOpe
           <div className="trip-map">
             <ErrorBoundary
               fallback={
-                <div className="day-map day-map-failed" role="alert">
-                  The map couldn't load. Reload the page to try again.
+                <div className="day-map day-map-failed">
+                  <p role="alert">The map couldn't load. Reload the page to try again.</p>
+                  {pointCard}
                 </div>
               }
             >
-              <Suspense fallback={<div className="day-map" />}>
+              <Suspense fallback={<div className="day-map">{pointCard}</div>}>
                 <DayMap
                   entries={entries}
                   selected={NO_SELECTION}
@@ -157,20 +163,13 @@ export function TripPage({ recoveryKey, version, date, start, accountMenu, onOpe
                   onSelect={() => setPinnedAt(null)}
                   position={marked && [marked.longitude, marked.latitude]}
                   fitOnce
-                  dots={dots}
+                  dots={shown?.entry ?? null}
                   onDot={pin}
-                />
+                >
+                  {pointCard}
+                </DayMap>
               </Suspense>
             </ErrorBoundary>
-            {shown && pinned !== null && (
-              <PointCard
-                time={clock(points![pinned].timestamp, zoneOf(points![pinned].point))}
-                speed={speeds?.speeds[pinned] == null ? null : speed(speeds.speeds[pinned])}
-                blocked={blockedText}
-                onSplit={tripEdits.ready ? split : undefined}
-                onClose={unpin}
-              />
-            )}
             {state.kind === "loading" && (
               <p className="day-status-loading floating" aria-hidden="true">
                 Loading {longDate(date)}
@@ -200,7 +199,7 @@ export function TripPage({ recoveryKey, version, date, start, accountMenu, onOpe
               onHover={setSample}
               pinned={pinned}
               onPin={pin}
-              pinNote={blockedText}
+              pinText={pinTime && [pinTime, pinSpeedText, pinBlocked].filter(Boolean).join(", ")}
             />
           )}
         </div>
@@ -246,9 +245,7 @@ export function TripPage({ recoveryKey, version, date, start, accountMenu, onOpe
               <p>
                 {tripEdits.failed
                   ? "Your trip edits couldn't be read, so this trip can't be split here."
-                  : hasChart
-                    ? "Click a point on the route or the speed chart to split the trip there."
-                    : "Click a point on the route to split the trip there."}
+                  : `Pick a point on the route${hasChart ? " or the speed chart" : ""} to split the trip there. If it belongs with the trip before or after, open the stay between them under From or To and merge there.`}
               </p>
             </Card>
           )}

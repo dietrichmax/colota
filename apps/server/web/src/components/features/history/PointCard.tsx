@@ -5,46 +5,42 @@
 
 import { useId } from "react"
 import { Button } from "../../ui/Button.tsx"
-import "../map/MapCard.css"
+import { MapCard } from "../map/MapCard.tsx"
 
 type Props = {
   time: string
-  speed: string | null
-  /** Why a split can't go at the point. */
-  blocked: string | null
-  /** Missing while the trip edits load or when they can't be read. */
+  /** The point's speed, or why a split can't go there. */
+  sub: string | null
+  /** Missing where a split can't go, while the trip edits load or when they can't be read. */
   onSplit?: () => void
   onClose: () => void
 }
 
-/** The trip's point picked on the map or the chart, named over the map with Split here or why a split can't go there. */
-export function PointCard({ time, speed, blocked, onSplit, onClose }: Props) {
+/** The trip's point picked on the map or the chart, named over the map with the way to start a new trip there. */
+export function PointCard({ time, sub, onSplit, onClose }: Props) {
   const id = useId()
   return (
-    <div
-      className="map-card floating"
+    <MapCard
       role="group"
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-sub`}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") onClose()
-      }}
+      onClose={onClose}
+      actions={
+        onSplit && (
+          <Button variant="plain" onClick={onSplit}>
+            Start a new trip here
+          </Button>
+        )
+      }
     >
       <div className="map-card-text">
         <p className="map-card-title" id={`${id}-title`}>
-          Point at {time}
+          Point at {time.replace(/\s/g, "\u00a0")}
         </p>
         <p className="map-card-sub" id={`${id}-sub`}>
-          {blocked ?? speed}
+          {sub}
         </p>
       </div>
-      {onSplit && !blocked && (
-        <div className="map-card-actions">
-          <Button variant="plain" onClick={onSplit}>
-            Split here
-          </Button>
-        </div>
-      )}
-    </div>
+    </MapCard>
   )
 }

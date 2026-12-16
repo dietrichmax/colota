@@ -6,20 +6,26 @@
 import type { RangeDay } from "../../../history/rangeDays.ts"
 import { Button } from "../../ui/Button.tsx"
 import { longDate } from "../../../utils/dates.ts"
+import { MapCard } from "../map/MapCard.tsx"
 import { daySub } from "./entryText.ts"
-import "../map/MapCard.css"
 
 /** The day picked in a range, named over the map with the way into it. */
-export function SelectedDay({ day, onOpen }: { day: RangeDay; onOpen: () => void }) {
+export function SelectedDay({ day, onOpen, onClose }: { day: RangeDay; onOpen: () => void; onClose: () => void }) {
   return (
-    <div className="map-card floating" id="selected-entry" tabIndex={-1}>
-      <div>
+    <MapCard
+      id="selected-entry"
+      tabIndex={-1}
+      onClose={onClose}
+      actions={
+        <Button variant="plain" onClick={onOpen}>
+          Open day
+        </Button>
+      }
+    >
+      <div className="map-card-text">
         <p className="map-card-title">{longDate(day.date)}</p>
         <p className="map-card-sub">{daySub(day.timeline.distance, day.trips, day.timeline.moving)}</p>
       </div>
-      <Button variant="plain" onClick={onOpen}>
-        Open day
-      </Button>
-    </div>
+    </MapCard>
   )
 }
