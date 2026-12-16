@@ -44,18 +44,18 @@ export interface ThemeColors {
 }
 
 export const lightColors: ThemeColors = {
-  primary: "#0B7D73",
-  primaryDark: "#115E59",
-  primaryContainer: "#B9E4DC",
-  onPrimaryContainer: "#115E59",
-  well: "#E9EDF0",
+  primary: "#242528",
+  primaryDark: "#303136",
+  primaryContainer: "#DFE0E4",
+  onPrimaryContainer: "#303136",
+  well: "#EDEEF0",
 
   success: "#2E7D32",
   warning: "#C2410C",
   error: "#D32F2F",
   info: "#1870C8",
 
-  background: "#F1F4F6",
+  background: "#F6F6F7",
   backgroundElevated: "#FFFFFF",
   card: "#FFFFFF",
   surfaceRaised: "#FFFFFF",
@@ -66,47 +66,47 @@ export const lightColors: ThemeColors = {
   textLight: "#697077",
   textDisabled: "#9AA0A6",
 
-  border: "#7e889c",
-  borderLight: "#f3f4f6",
-  divider: "#e5e7eb",
+  border: "#82858B",
+  borderLight: "#D4D6DA",
+  divider: "#D4D6DA",
 
-  placeholder: "#9AA0A6",
-  link: "#115E59",
+  placeholder: "#5F6368",
+  link: "#303136",
   overlay: "rgba(0, 0, 0, 0.5)",
 
   textOnPrimary: "#FFFFFF"
 }
 
 export const darkColors: ThemeColors = {
-  primary: "#2DD4BF",
-  primaryDark: "#0FA698",
-  primaryContainer: "#0F3B36",
-  onPrimaryContainer: "#99F6E4",
-  well: "#232323",
+  primary: "#E8EAED",
+  primaryDark: "#D4D6DA",
+  primaryContainer: "#393B40",
+  onPrimaryContainer: "#F4F5F6",
+  well: "#26282B",
 
   success: "#4CAF50",
   warning: "#FB923C",
   error: "#F16765",
   info: "#5793F5",
 
-  background: "#121212",
-  backgroundElevated: "#1E1E1E",
-  card: "#2D2D2D",
-  surfaceRaised: "#353535",
-  surface: "#1E1E1E",
+  background: "#121314",
+  backgroundElevated: "#191A1D",
+  card: "#191A1D",
+  surfaceRaised: "#26282B",
+  surface: "#191A1D",
 
   text: "#E8EAED",
-  textSecondary: "#AAAAAA",
+  textSecondary: "#B7BAC0",
   textLight: "#949494",
   textDisabled: "#666666",
 
-  border: "#767676",
-  borderLight: "#333333",
-  divider: "#505050",
+  border: "#80848A",
+  borderLight: "#393B40",
+  divider: "#393B40",
 
-  placeholder: "#AAAAAA",
-  link: "#2DD4BF",
+  placeholder: "#B7BAC0",
+  link: "#E8EAED",
   overlay: "rgba(0, 0, 0, 0.7)",
 
-  textOnPrimary: "#121212"
+  textOnPrimary: "#121314"
 }

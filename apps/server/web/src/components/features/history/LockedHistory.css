@@ -17,6 +17,7 @@
   position: absolute;
   inset: 0;
   display: flex;
+  flex-direction: row-reverse;
   gap: var(--space-lg);
   opacity: 0.4;
 }

@@ -4,9 +4,7 @@
   flex-direction: column;
   gap: var(--space-xxs);
   margin: 0;
-  padding: var(--space-sm);
-  border-radius: var(--radius-md);
-  background-color: var(--color-card);
+  padding: 0;
   list-style: none;
 }
 
@@ -47,13 +45,13 @@
 
 .pick-row-label {
   overflow-wrap: anywhere;
-  font-size: var(--fs-label);
+  font-size: var(--fs-body);
   line-height: 1.25;
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .pick-row-sub {
-  font-size: var(--fs-description);
+  font-size: var(--fs-caption);
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -83,17 +81,11 @@
 /* The open one, as the app marks a selected row: the primary container, not a border. */
 .pick-row[aria-current] {
   background-color: var(--color-primary-container);
-  color: var(--color-on-primary-container);
-}
-
-.pick-row[aria-current] > svg,
-.pick-row[aria-current] .pick-row-sub,
-.pick-row[aria-current] .pick-row-chevron {
-  color: inherit;
+  color: var(--color-text);
 }
 
 .pick-row[aria-current] .pick-row-label {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 @media (hover: hover) {

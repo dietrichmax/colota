@@ -38,12 +38,18 @@
   font-weight: 600;
 }
 
-.place-main > .card {
+.place-visit-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.place-visit-list > .card {
   gap: var(--space-md);
   padding-top: var(--space-sm);
 }
 
-.place-main > .card > .button {
+.place-visit-list > .card > .button {
   align-self: flex-start;
 }
 
@@ -127,6 +133,26 @@
 
 .place-radius {
   padding: var(--space-md) var(--space-lg);
+}
+
+@media (max-width: 964px) {
+  .place-detail {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .place-detail .place-main {
+    display: contents;
+  }
+
+  .place-detail .place-side {
+    flex: none;
+    max-width: none;
+  }
+
+  .place-visit-list {
+    order: 1;
+  }
 }
 
 @media (max-width: 700px) {

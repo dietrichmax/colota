@@ -77,3 +77,10 @@ test("the rule catches a colour or a pixel size and lets the hairline, sizes and
     "padding: calc(20px + var(--space-lg)) is a pixel size"
   ])
 })
+
+test("link actions remain identifiable without hover or an accent colour", () => {
+  for (const file of ["components/ui/BackLink.css", "components/ui/Snackbar.css", "pages/SetupPage.css"]) {
+    const css = readFileSync(join(webSrc, file), "utf8")
+    assert.match(css.split("@media")[0], /text-decoration:\s*underline/, file)
+  }
+})

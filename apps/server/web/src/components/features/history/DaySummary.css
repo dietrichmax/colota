@@ -1,6 +1,5 @@
 .day-summary {
-  flex: 1 1 420px;
-  max-width: 420px;
+  flex: 0 0 clamp(320px, 34vw, 420px);
   min-width: 0;
 }
 
@@ -28,9 +27,7 @@
 .day-stats div {
   display: flex;
   flex-direction: column-reverse;
-  padding: var(--space-md) var(--space-sm);
-  border-radius: var(--radius-md);
-  background: var(--color-well);
+  padding: var(--space-sm) 0;
 }
 
 .day-stats dt {
@@ -40,7 +37,6 @@
 
 .day-stats dd {
   margin: 0;
-  white-space: nowrap;
   font-size: var(--fs-stat-value);
   line-height: 1.2;
   font-weight: 600;
@@ -51,13 +47,19 @@
   font-weight: 500;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 1000px) {
   .day-stats dd {
     font-size: var(--fs-card-title);
   }
 
   .day-stats small {
     font-size: var(--fs-body);
+  }
+}
+
+@media (max-width: 700px) {
+  .day-summary {
+    flex: 1;
   }
 }
 

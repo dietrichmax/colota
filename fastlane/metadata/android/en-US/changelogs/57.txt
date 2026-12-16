@@ -8,3 +8,5 @@
 - Trip detail works out a missing speed from time and distance
 - History's Trips tab is now Timeline: the stays between trips show as numbered places, on the map too
 - Name a place from a stay, and every stay there takes its name
+- Light and dark themes use neutral controls. Switches are solid when on and outlined when off.
+- Underlined actions are easier to spot on the welcome card and in Request format

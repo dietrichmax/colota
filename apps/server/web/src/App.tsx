@@ -18,7 +18,7 @@ import { AddPhonePage } from "./pages/AddPhonePage.tsx"
 import { DayPage, type DayPlace } from "./pages/DayPage.tsx"
 import { ImportPage } from "./pages/ImportPage.tsx"
 import { PlacePage } from "./pages/PlacePage.tsx"
-import { PlacesPage } from "./pages/PlacesPage.tsx"
+import { PlacesPage, type PlacesReturn } from "./pages/PlacesPage.tsx"
 import { forget, keepUnlocked } from "./history/keepUnlocked.ts"
 import { LoginPage } from "./pages/LoginPage.tsx"
 import { ResetPasswordPage } from "./pages/ResetPasswordPage.tsx"
@@ -68,6 +68,7 @@ export function App() {
   const [kept, setKept] = useState(false)
   // Outside the unlocked state, so unlocking again returns to the same day and entry.
   const [place, setPlace] = useState<DayPlace | null>(null)
+  const [placesReturn, setPlacesReturn] = useState<PlacesReturn | null>(null)
   const [signOutFailed, setSignOutFailed] = useState(false)
   const signingOut = useRef(false)
   // The settings section that sent the user to unlock, to return to once unlocked.
@@ -75,6 +76,7 @@ export function App() {
 
   // Each page is a history entry of its own, so the back gesture and a reload stay in Colota.
   const show = useCallback((next: Route) => {
+    if (next.page !== "places") setPlacesReturn(null)
     // The unlock a section asked for no longer applies once the user goes elsewhere.
     if (next.page !== "history") unlockFor.current = null
     setSignOutFailed(false)
@@ -96,6 +98,7 @@ export function App() {
     show(to)
   }
   const lock = useCallback(() => {
+    setPlacesReturn(null)
     setKept(false)
     setRecoveryKey((key) => {
       key?.fill(0)
@@ -272,7 +275,11 @@ export function App() {
                 stays={historyStays.stays}
                 accountMenu={account}
                 onRetry={historyStays.retry}
-                onOpen={(placeId) => go({ page: "places", tab: null, placeId })}
+                returning={placesReturn}
+                onOpen={(snapshot) => {
+                  setPlacesReturn(snapshot)
+                  go({ page: "places", tab: null, placeId: snapshot.id })
+                }}
                 onOpenHistory={() => open("history")}
                 onSignedOut={signedOut}
               />

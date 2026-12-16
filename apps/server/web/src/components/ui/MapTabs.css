@@ -1,15 +1,9 @@
-.day-tabs {
-  display: none;
+.map-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--color-divider);
 }
 
-@media (max-width: 700px) {
-  .day-tabs {
-    display: flex;
-    border-bottom: 1px solid var(--color-divider);
-  }
-}
-
-.day-tabs button {
+.map-tabs button {
   flex: 1 1 0;
   height: var(--size-touch);
   padding: 0;
@@ -22,23 +16,23 @@
   cursor: pointer;
 }
 
-.day-tabs button[aria-pressed="true"] {
+.map-tabs button[aria-pressed="true"] {
   border-bottom-color: var(--color-primary);
   color: var(--color-text);
   font-weight: 700;
 }
 
 @media (hover: hover) {
-  .day-tabs button:hover {
+  .map-tabs button:hover {
     background-image: var(--hover-layer);
   }
 }
 
-.day-tabs button:active {
+.map-tabs button:active {
   background-image: var(--press-layer);
 }
 
-.day-tabs button:focus-visible {
+.map-tabs button:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
 }
