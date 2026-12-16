@@ -1,55 +1,36 @@
-.day-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-md) var(--space-xl);
-}
-
-.day-range {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-md) var(--space-xl);
-}
-
-/* At the end of the row; on a phone beside the title, above the dates. */
-.day-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  margin-left: auto;
-}
-
 /* Bare, as the app's chevrons and app bar actions are. */
-.day-header .button.icon-button {
+.workspace-header .button.icon-button {
   background-color: transparent;
 }
 
 .day {
-  --day-height: 720px;
+  --day-height: max(460px, calc(100dvh - 220px));
   display: flex;
-  flex-wrap: wrap;
   gap: var(--space-lg);
 }
 
 .day-stage {
   position: relative;
-  flex: 999 1 560px;
+  flex: 1;
   min-width: 0;
   height: var(--day-height);
 }
 
-/* Too narrow for one row: the dates go under the title, so the account stays where the locked page has it. */
 @media (max-width: 1140px) {
-  .day-range {
-    order: 1;
-    flex: 1 1 100%;
+  .day {
+    --day-height: max(460px, calc(100dvh - 280px));
   }
 }
 
 /* The summary card says it beside the map; on a phone the map stands alone, so the date carries it. */
 .day-glance {
   display: none;
+}
+
+@media (min-width: 701px) {
+  .content > .map-tabs {
+    display: none;
+  }
 }
 
 @media (max-width: 700px) {
@@ -76,12 +57,12 @@
   }
 
   /* Hidden but laid out, so the map keeps its size and can still fit a day or an entry picked in the list. */
-  .day[data-view="trips"] {
+  .day[data-view="list"] {
     position: relative;
     overflow: hidden;
   }
 
-  .day[data-view="trips"] .day-stage {
+  .day[data-view="list"] .day-stage {
     position: absolute;
     inset: 0 0 auto;
     visibility: hidden;

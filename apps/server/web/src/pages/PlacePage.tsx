@@ -114,7 +114,7 @@ export function PlacePage({
         <p className="place-note">{places ? "This place doesn't exist anymore." : "Loading the place…"}</p>
       )}
       {place && (
-        <div className="detail">
+        <div className="detail place-detail">
           <div className="detail-main place-main">
             {(stays.kind === "idle" || stays.kind === "reading") && (
               <p className="place-note" aria-live="polite">
@@ -132,7 +132,7 @@ export function PlacePage({
               </ul>
             )}
             {visits && (
-              <>
+              <div className="place-visit-list">
                 <h2 className="place-visits-title">Visits</h2>
                 {visits.length ? (
                   <Card aria-label="Visits, newest first">
@@ -161,7 +161,7 @@ export function PlacePage({
                 ) : (
                   <p className="place-note">No stay in your history is within {place.radius} m of this place.</p>
                 )}
-              </>
+              </div>
             )}
           </div>
           <div className="detail-side place-side">

@@ -112,13 +112,13 @@ describe("WelcomeCard", () => {
     it("shows the request format link", () => {
       const { getByText } = render(<WelcomeCard {...defaultProps} />)
 
-      expect(getByText("Request format")).toBeTruthy()
+      expect(getByText("Request format")).toHaveStyle({ textDecorationLine: "underline" })
     })
 
     it("shows Tracking presets link", () => {
       const { getByText } = render(<WelcomeCard {...defaultProps} />)
 
-      expect(getByText("Tracking presets")).toBeTruthy()
+      expect(getByText("Tracking presets")).toHaveStyle({ textDecorationLine: "underline" })
     })
   })
 

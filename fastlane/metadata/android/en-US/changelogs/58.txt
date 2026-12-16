@@ -1,0 +1,2 @@
+- Light and dark themes use neutral controls. Switches are solid when on and outlined when off
+- Underlined actions are easier to spot on the welcome card and in Request format

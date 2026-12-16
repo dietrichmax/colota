@@ -6,6 +6,14 @@ draft: true
 
 Every setting is an environment variable of the server's container. [Colota Server](colota-server.md) covers the setup.
 
+## Browser Navigation
+
+History, Places and Settings are at the top on a wide screen and at the bottom on a phone. In History, select a stay or trip in the list on the left to see it on the map. On a phone, open **Trips** for a day, **Months** for a year or **Days** for other ranges.
+
+The date controls in **History** and the count in **Places** sit beside the title on wide screens and below it on smaller screens. In **Places**, search by name to filter both the table and the map. Sorting the table keeps the map where you left it.
+
+In **Settings**, look under **Personal** for your account, devices and history. Admins manage users and backups under **Server administration**. Other users can check **Server version**.
+
 ## Environment Variables
 
 | Variable | Default | Description |

@@ -5,11 +5,14 @@
 
 import type { PlaceRow, Sort, SortKey } from "../../../places/placeRows.ts"
 import { routeHash } from "../../../utils/route.ts"
-import { AscendingIcon, ChevronRightIcon, DescendingIcon, SortIcon } from "../../ui/icons.tsx"
+import { IconButton } from "../../ui/IconButton.tsx"
+import { AscendingIcon, ChevronRightIcon, DescendingIcon, PlacesIcon, SortIcon } from "../../ui/icons.tsx"
 import { addedText } from "./placeText.ts"
 import "./PlaceTable.css"
 
 type Props = {
+  selected?: string | null
+  onSelect: (id: string) => void
   rows: PlaceRow[]
   sort: Sort
   today: string
@@ -25,7 +28,7 @@ const COLUMNS: { key: SortKey; label: string }[] = [
 ]
 
 /** The places sorted by the column clicked; a row opens its place. */
-export function PlaceTable({ rows, sort, today, onSort, onOpen }: Props) {
+export function PlaceTable({ rows, sort, today, onSort, onOpen, selected, onSelect }: Props) {
   return (
     <div className="place-table" role="table" aria-label="Places, sortable by column">
       <div className="place-table-head" role="row">
@@ -51,10 +54,20 @@ export function PlaceTable({ rows, sort, today, onSort, onOpen }: Props) {
         <span className="place-table-go" aria-hidden="true" />
       </div>
       {rows.map(({ place, visits }) => (
-        <div key={place.id} className="place-table-row" role="row">
+        <div key={place.id} className="place-table-row" role="row" data-selected={selected === place.id}>
           <span className="place-table-name" role="cell">
-            <span className="place-table-mark" aria-hidden="true" />
+              <span className="place-table-map">
+                <IconButton
+                  label={`Show ${place.name} on map`}
+                  title="Show on map"
+                  aria-pressed={selected === place.id}
+                  onClick={() => onSelect(place.id)}
+                >
+                  <PlacesIcon size={20} />
+                </IconButton>
+              </span>
             <a
+              id={`place-link-${place.id}`}
               href={routeHash({ page: "places", tab: null, placeId: place.id })}
               onClick={(event) => {
                 if (event.ctrlKey || event.metaKey || event.shiftKey) return
@@ -67,6 +80,7 @@ export function PlaceTable({ rows, sort, today, onSort, onOpen }: Props) {
           </span>
           <span className="place-table-visits" role="cell">
             {visits === null ? "…" : visits.toLocaleString()}
+            <span className="place-table-unit">{visits === 1 ? " visit" : " visits"} ·</span>
           </span>
           <span className="place-table-radius" role="cell">
             {place.radius} m

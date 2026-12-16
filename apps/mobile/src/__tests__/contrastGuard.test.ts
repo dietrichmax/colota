@@ -1,6 +1,5 @@
 import { lightColors, darkColors, type ThemeColors } from "@colota/shared"
 import { buildDynamicColors, PALETTE_STEPS, type SystemPalette } from "../styles/dynamicColors"
-import { SWITCH_TRACK_ALPHA } from "../constants"
 
 /**
  * Contrast is the one colour rule a machine can settle, so it is settled here rather than in a
@@ -93,14 +92,6 @@ function ratio(fg: string, bg: string): number {
   return Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100
 }
 
-function over(fg: string, alpha: string, bg: string): string {
-  const a = parseInt(alpha, 16) / 255
-  const channels = [1, 3, 5].map((i) =>
-    Math.round(parseInt(fg.slice(i, i + 2), 16) * a + parseInt(bg.slice(i, i + 2), 16) * (1 - a))
-  )
-  return `#${channels.map((c) => c.toString(16).padStart(2, "0")).join("")}`
-}
-
 /** The grey at CIE L* `tone`; Android's step N sits at L* 100 - N/10. */
 function greyAtTone(tone: number): string {
   const y = tone > 8 ? Math.pow((tone + 16) / 116, 3) : tone / 903.3
@@ -177,23 +168,13 @@ describe("contrast", () => {
         expect(stale).toEqual([])
       })
 
-      it("keeps the switch thumb 3:1 on its track and on the row behind it, because the thumb is the state", () => {
-        const failures: string[] = []
-        for (const ground of ["card", "background"] as const) {
-          const offTrack = over(colors.border, SWITCH_TRACK_ALPHA, colors[ground])
-          const checks: [name: string, fg: string, bg: string][] = [
-            ["off thumb on its track", colors.textSecondary, offTrack],
-            ["off thumb on the row", colors.textSecondary, colors[ground]],
-            ["on thumb on its track", colors.primary, colors.primaryContainer],
-            ["on thumb on the row", colors.primary, colors[ground]]
-          ]
-          for (const [name, fg, bg] of checks) {
-            const measured = ratio(fg, bg)
-            if (measured < UI) failures.push(`${name} on ${ground} is ${measured}`)
-          }
+      it("keeps both enclosed thumbs and the track edges distinct from adjacent surfaces", () => {
+        expect(ratio(colors.textOnPrimary, colors.primary)).toBeGreaterThanOrEqual(UI)
+        expect(ratio(colors.textSecondary, colors.card)).toBeGreaterThanOrEqual(UI)
+        for (const surface of [colors.card, colors.background, colors.surfaceRaised]) {
+          expect(ratio(colors.border, surface)).toBeGreaterThanOrEqual(UI)
+          expect(ratio(colors.primary, surface)).toBeGreaterThanOrEqual(UI)
         }
-
-        expect(failures).toEqual([])
       })
 
       it("defers nothing that is not in the pair list, so a pin cannot hide an unchecked pairing", () => {

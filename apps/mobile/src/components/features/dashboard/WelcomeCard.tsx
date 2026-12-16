@@ -173,6 +173,7 @@ const styles = StyleSheet.create({
     justifyContent: "center"
   },
   link: {
+    textDecorationLine: "underline",
     fontSize: fontSizes.body,
     ...fonts.semiBold
   }

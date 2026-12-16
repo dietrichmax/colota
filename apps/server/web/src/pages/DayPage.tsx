@@ -10,7 +10,7 @@ import { DayPicker } from "../components/features/history/DayPicker.tsx"
 import { daySub } from "../components/features/history/entryText.ts"
 import { DayStatus } from "../components/features/history/DayStatus.tsx"
 import { DaySummary } from "../components/features/history/DaySummary.tsx"
-import { DayTabs, type DayView } from "../components/features/history/DayTabs.tsx"
+import { MapTabs, type MapView } from "../components/ui/MapTabs.tsx"
 import { ErrorBoundary } from "../components/ui/ErrorBoundary.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
 import { DayMenu } from "../components/features/history/DayMenu.tsx"
@@ -80,7 +80,7 @@ export function DayPage({
   const single = from === to
   const now = today()
   const { state, retry, unreadable } = useDay(recoveryKey, range, onSignedOut)
-  const [view, setView] = useState<DayView>("map")
+  const [view, setView] = useState<MapView>("map")
   const focusPicked = useRef(false)
   const savedPlace = useRef(false)
   const [note, setNote] = useState<EditNote | null>(null)
@@ -152,7 +152,7 @@ export function DayPage({
   const focusMap = () => document.querySelector<HTMLElement>(".day-map canvas")?.focus()
   function showOnMap() {
     // Under 700px the list hides the map; the move tells a screen reader where the entry went.
-    focusPicked.current = view === "trips"
+    focusPicked.current = view === "list"
     setView("map")
   }
   async function undoTrash(id: string) {
@@ -172,9 +172,9 @@ export function DayPage({
 
   return (
     <>
-      <div className="day-header">
+      <div className="workspace-header">
         <h1>History</h1>
-        <div className="day-range">
+        <div className="workspace-context day-range">
           <DayPicker range={named} today={now} onChange={pick} />
           {single && (
             // Held empty while a day loads or has no points, so stepping days doesn't move the page.
@@ -182,7 +182,7 @@ export function DayPage({
           )}
           <SpanSwitch range={range} onPick={switchSpan} />
         </div>
-        <div className="day-actions">
+        <div className="workspace-actions">
           <ExportButton trips={trips} range={range} today={now} />
           <DayMenu
             range={range}
@@ -208,14 +208,34 @@ export function DayPage({
         <ErrorMessage>Your trip edits couldn't be read, so the trips show as they were recorded.</ErrorMessage>
       )}
       {listed && (
-        <DayTabs
+        <MapTabs
           view={view}
           listLabel={single ? "Trips" : unitOf(range) === "year" ? "Months" : "Days"}
           onChange={setView}
         />
       )}
       <div className="day" data-view={listed ? view : "map"}>
-        <div className="day-stage" id="day-view-map">
+        {listed &&
+          (single ? (
+            <DaySummary
+              id="view-list"
+              title={longDate(from)}
+              timeline={found && timeline}
+              selected={shown}
+              onSelect={selectInList}
+            />
+          ) : (
+            <RangeSummary
+              id="view-list"
+              range={named}
+              today={now}
+              found={days}
+              selected={shownDay >= 0 ? place.day : null}
+              onSelect={selectDayInList}
+              onOpenMonth={(month) => pick(spanRange("month", month))}
+            />
+          ))}
+        <div className="day-stage" id="view-map">
           <ErrorBoundary
             fallback={
               <div className="day-map day-map-failed" role="alert">
@@ -297,26 +317,6 @@ export function DayPage({
             />
           )}
         </div>
-        {listed &&
-          (single ? (
-            <DaySummary
-              id="day-view-trips"
-              title={longDate(from)}
-              timeline={found && timeline}
-              selected={shown}
-              onSelect={selectInList}
-            />
-          ) : (
-            <RangeSummary
-              id="day-view-trips"
-              range={named}
-              today={now}
-              found={days}
-              selected={shownDay >= 0 ? place.day : null}
-              onSelect={selectDayInList}
-              onOpenMonth={(month) => pick(spanRange("month", month))}
-            />
-          ))}
       </div>
       {naming && (
         <NamePlaceDialog

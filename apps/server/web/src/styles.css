@@ -1,4 +1,6 @@
 :root {
+  scrollbar-gutter: stable;
+  --wide-page-width: calc(1440px + 2 * var(--space-xl));
   --space-6: calc(var(--space-xs) + var(--space-xxs));
   --space-20: calc(var(--space-lg) + var(--space-xs));
   --shadow-floating: 0 1px 3px color-mix(in srgb, var(--color-overlay) 40%, transparent);
@@ -44,7 +46,7 @@ code {
 }
 
 .page.wide {
-  max-width: calc(1440px + 2 * var(--space-xl));
+  max-width: var(--wide-page-width);
 }
 
 /* The unlock page keeps the width of a plain page inside the wide one, so the account menu stays at the edge. */
@@ -84,6 +86,37 @@ code {
   display: flex;
   flex-direction: column;
   gap: var(--space-xl);
+}
+
+.workspace-header,
+.workspace-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md) var(--space-xl);
+  min-height: 40px;
+}
+
+.workspace-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-left: auto;
+  min-height: 40px;
+}
+
+@media (pointer: coarse) {
+  .workspace-context,
+  .workspace-actions {
+    min-height: var(--size-touch);
+  }
+}
+
+@media (max-width: 1140px) {
+  .workspace-context {
+    order: 1;
+    flex: 1 1 100%;
+  }
 }
 
 .actions {
@@ -165,10 +198,11 @@ code {
 
 .shell {
   display: flex;
+  flex-direction: column;
   min-height: 100vh;
 }
 
-/* Off screen until a keyboard reaches it, then over the rail's top corner. */
+/* Off screen until a keyboard reaches it, then over the navigation. */
 .skip-link {
   position: absolute;
   left: -9999px;
@@ -187,7 +221,7 @@ code {
 
 .shell > .page {
   flex: 1 1 auto;
-  min-width: 0;
+  width: 100%;
 }
 
 @media (max-width: 700px) {
