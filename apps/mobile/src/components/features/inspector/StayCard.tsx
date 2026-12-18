@@ -5,7 +5,7 @@
 
 import React from "react"
 import { StyleSheet, Text, View } from "react-native"
-import { MapPin, MapPinPlus, Pencil, X } from "lucide-react-native"
+import { EllipsisVertical, MapPin, X } from "lucide-react-native"
 import { useTheme } from "../../../hooks/useTheme"
 import { fontSizes, fonts, lineHeights } from "../../../styles/typography"
 import { size, space } from "../../../constants"
@@ -15,6 +15,7 @@ import { Button } from "../../ui/Button"
 import { Divider } from "../../ui/Divider"
 import { IconButton } from "../../ui/IconButton"
 import { useTranslation } from "../../../i18n/useTranslation"
+import { showChoice } from "../../../services/modalService"
 import { StayRing } from "./StayRow"
 
 export type StayCardProps = {
@@ -22,17 +23,31 @@ export type StayCardProps = {
   onClose: () => void
   /** Each is absent while the places can't be read, so nothing names a place on a list that may lack some. */
   onName?: () => void
-  onRename?: () => void
+  onEdit?: () => void
   /** Absent where a new place would sit on the named one's centre and lose the tie. */
   onNewPlace?: () => void
 }
 
-export function StayCard({ stay, onClose, onName, onRename, onNewPlace }: StayCardProps) {
+export function StayCard({ stay, onClose, onName, onEdit, onNewPlace }: StayCardProps) {
   const { colors } = useTheme()
   const { t } = useTranslation()
   const from = stay.from.timestamp ?? 0
   const to = stay.to.timestamp ?? 0
-  const hasActions = Boolean(onName || onRename || onNewPlace)
+  const name = stayTitle(stay)
+  const options = [
+    onEdit && { text: t("history.stay.edit", { name }), run: onEdit },
+    onNewPlace && { text: t("history.stay.elsewhere", { name }), run: onNewPlace }
+  ].filter((option) => !!option)
+
+  const openMenu = async () => {
+    const choice = await showChoice({
+      title: name,
+      message: t(onNewPlace ? "history.stay.menu.messageElsewhere" : "history.stay.menu.message", { name }),
+      variant: "info",
+      buttons: [...options.map(({ text }) => ({ text })), { text: t("common.cancel"), style: "secondary" }]
+    })
+    options[choice]?.run()
+  }
 
   return (
     <View testID="stay-card">
@@ -42,48 +57,33 @@ export function StayCard({ stay, onClose, onName, onRename, onNewPlace }: StayCa
         </View>
         <View style={styles.column}>
           <Text style={[styles.title, { color: colors.text }]} testID="stay-title">
-            {stayTitle(stay)}
+            {name}
           </Text>
           <Text style={[styles.caption, { color: colors.textSecondary }]}>
             {formatTime(from)} - {formatTime(to)} · {formatDuration(to - from)}
           </Text>
         </View>
+        {options.length > 0 && (
+          <IconButton
+            icon={EllipsisVertical}
+            accessibilityLabel={t("history.action.more")}
+            onPress={openMenu}
+            testID="stay-more"
+          />
+        )}
         <IconButton icon={X} accessibilityLabel={t("common.close")} onPress={onClose} testID="stay-close" />
       </View>
-      {hasActions && (
+      {onName && (
         <>
           <Divider tight />
           <View style={styles.actions}>
-            {onName && (
-              <Button
-                title={t("screen.placeEditor")}
-                icon={MapPin}
-                variant="secondary"
-                onPress={onName}
-                style={styles.action}
-                testID="stay-name"
-              />
-            )}
-            {onRename && (
-              <Button
-                title={t("history.stay.rename")}
-                icon={Pencil}
-                variant="secondary"
-                onPress={onRename}
-                style={styles.action}
-                testID="stay-rename"
-              />
-            )}
-            {onNewPlace && (
-              <Button
-                title={t("history.stay.newPlace")}
-                icon={MapPinPlus}
-                variant="secondary"
-                onPress={onNewPlace}
-                style={styles.action}
-                testID="stay-new-place"
-              />
-            )}
+            <Button
+              title={t("screen.placeEditor")}
+              icon={MapPin}
+              variant="secondary"
+              onPress={onName}
+              testID="stay-name"
+            />
           </View>
         </>
       )}
@@ -118,12 +118,7 @@ const styles = StyleSheet.create({
     marginTop: space.xxs
   },
   actions: {
-    flexDirection: "row",
-    gap: space.sm,
     paddingTop: space.xs,
     paddingBottom: space.sm
-  },
-  action: {
-    flex: 1
   }
 })
