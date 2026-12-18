@@ -38,6 +38,7 @@ type Props = {
   stays: HistoryStays
   accountMenu: ReactNode
   onRetry: () => void
+  backLabel: string
   onBack: () => void
   onOpenVisit: (visit: HistoryStay) => void
   onSignedOut: () => void
@@ -50,6 +51,7 @@ export function PlacePage({
   stays,
   accountMenu,
   onRetry,
+  backLabel,
   onBack,
   onOpenVisit,
   onSignedOut
@@ -89,7 +91,7 @@ export function PlacePage({
   return (
     <>
       <div className="detail-head">
-        <BackLink label="Places" onClick={onBack} />
+        <BackLink label={backLabel} onClick={onBack} />
         <div className="detail-title place-title">
           <PageHeading title={place?.name ?? "Place"} subtitle={place ? namedOn(place) : undefined} />
           {place && (

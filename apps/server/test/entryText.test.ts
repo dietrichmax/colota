@@ -5,6 +5,7 @@ import {
   distance,
   duration,
   endOf,
+  line,
   mapName,
   startOf
 } from "../web/src/components/features/history/entryText.ts"
@@ -74,4 +75,11 @@ test("a name under a ring is cut at 24 characters with an ellipsis, counting a f
   assert.equal(mapName("a".repeat(24)), "a".repeat(24))
   assert.equal(mapName("a".repeat(25)), `${"a".repeat(23)}…`)
   assert.equal(mapName(`${"🇩🇪".repeat(24)}x`), `${"🇩🇪".repeat(23)}…`)
+})
+
+test("a card's line wraps only after a dot, so a time, a distance or a duration never splits over two lines", () => {
+  assert.equal(
+    line("7:20 PM", "until 11:44 PM", "4 h 23 min"),
+    "7:20\u00a0PM\u00a0· until\u00a011:44\u00a0PM\u00a0· 4\u00a0h\u00a023\u00a0min"
+  )
 })

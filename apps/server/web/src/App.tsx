@@ -26,7 +26,7 @@ import { SettingsPage } from "./pages/SettingsPage.tsx"
 import { SetupPage } from "./pages/SetupPage.tsx"
 import { TripPage } from "./pages/TripPage.tsx"
 import { UnlockPage } from "./pages/UnlockPage.tsx"
-import { type Page, type Route, routeFrom, routeHash, type SettingsTab } from "./utils/route.ts"
+import { type Page, placeBackOf, type Route, routeFrom, routeHash, type SettingsTab } from "./utils/route.ts"
 import { takeToken, type TokenLink } from "./utils/tokenLink.ts"
 import { useHistoryStays } from "./hooks/useHistoryStays.ts"
 import { useIdleLock } from "./hooks/useIdleLock.ts"
@@ -95,6 +95,7 @@ export function App() {
     history.back()
     show(to)
   }
+  const placeBack = placeBackOf(history.state?.back)
   const lock = useCallback(() => {
     setKept(false)
     setRecoveryKey((key) => {
@@ -285,7 +286,8 @@ export function App() {
                 stays={historyStays.stays}
                 accountMenu={account}
                 onRetry={historyStays.retry}
-                onBack={() => back({ page: "places", tab: null })}
+                backLabel={placeBack.page === "history" ? "History" : "Places"}
+                onBack={() => back(placeBack)}
                 onOpenVisit={(visit) => {
                   setPlace({ from: visit.date, to: visit.date, selected: visit.start, day: null })
                   open("history")
@@ -304,6 +306,7 @@ export function App() {
                 onImport={() => open("import")}
                 onOpenTrash={() => open("settings", "trash")}
                 onOpenTrip={(date, start) => go({ page: "trip", tab: null, date, start })}
+                onOpenPlace={(placeId) => go({ page: "places", tab: null, placeId })}
                 onSignedOut={signedOut}
               />
             )}

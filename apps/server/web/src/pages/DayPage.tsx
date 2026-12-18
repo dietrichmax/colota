@@ -56,6 +56,7 @@ type Props = {
   onImport: () => void
   onOpenTrash: () => void
   onOpenTrip: (date: string, start: number) => void
+  onOpenPlace: (placeId: string) => void
   onSignedOut: () => void
 }
 
@@ -69,6 +70,7 @@ export function DayPage({
   onImport,
   onOpenTrash,
   onOpenTrip,
+  onOpenPlace,
   onSignedOut
 }: Props) {
   const { from, to, preset, selected } = place
@@ -88,7 +90,7 @@ export function DayPage({
   const closeNote = useCallback(() => setNote(null), [])
   const { places, change } = usePlaces(recoveryKey, onSignedOut)
   const tripEdits = useTripEdits(recoveryKey, onSignedOut)
-  const [naming, setNaming] = useState<{ stay: Stay; place: NamedPlace | null } | null>(null)
+  const [naming, setNaming] = useState<Stay | null>(null)
 
   useEffect(() => {
     if (naming || !savedPlace.current) return
@@ -232,12 +234,7 @@ export function DayPage({
                   {picked && (
                     <SelectedEntry
                       entry={picked}
-                      onName={
-                        places && pickedStay && newPlaceTakes(pickedStay, pickedPlace)
-                          ? (stay) => setNaming({ stay, place: null })
-                          : undefined
-                      }
-                      onRename={pickedPlace ? (stay) => setNaming({ stay, place: pickedPlace }) : undefined}
+                      onName={places && pickedStay && newPlaceTakes(pickedStay, pickedPlace) ? setNaming : undefined}
                       onMerge={around && tripEdits.ready ? () => merge(around) : undefined}
                       details={
                         picked.kind === "trip"
@@ -245,7 +242,12 @@ export function DayPage({
                               href: routeHash({ page: "trip", tab: null, date: from, start: picked.trip.startTime }),
                               onOpen: () => onOpenTrip(from, picked.trip.startTime)
                             }
-                          : undefined
+                          : pickedPlace
+                            ? {
+                                href: routeHash({ page: "places", tab: null, placeId: pickedPlace.id }),
+                                onOpen: () => onOpenPlace(pickedPlace.id)
+                              }
+                            : undefined
                       }
                       onClose={() => {
                         select(null)
@@ -318,9 +320,9 @@ export function DayPage({
       </div>
       {naming && (
         <NamePlaceDialog
-          key={naming.stay.start}
-          at={naming.stay}
-          place={naming.place}
+          key={naming.start}
+          at={naming}
+          place={null}
           onSave={async (place) => {
             await change((list) => withPlace(list, place))
             savedPlace.current = true

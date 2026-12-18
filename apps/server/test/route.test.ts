@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { type Route, routeFrom, routeHash, SETTINGS_TABS } from "../web/src/utils/route.ts"
+import { placeBackOf, type Route, routeFrom, routeHash, SETTINGS_TABS } from "../web/src/utils/route.ts"
 
 test("every page and settings section reads back from its own address, so a reload or the back gesture lands there", () => {
   const routes: Route[] = [
@@ -70,4 +70,13 @@ test("a trip's address without a real date or a start in whole seconds opens the
   ]) {
     assert.deepEqual(routeFrom(hash), { page: "history", tab: null }, hash)
   }
+})
+
+test("a place's page goes back to History when a stay's Place details opened it, and to the list from anywhere else", () => {
+  const history: Route = { page: "history", tab: null }
+  const places: Route = { page: "places", tab: null }
+  assert.deepEqual(placeBackOf("#history"), history)
+  assert.deepEqual(placeBackOf(""), history, "the bare address is History")
+  assert.deepEqual(placeBackOf("#places"), places)
+  assert.deepEqual(placeBackOf(undefined), places, "a page opened from a bookmark or a new tab has no back")
 })

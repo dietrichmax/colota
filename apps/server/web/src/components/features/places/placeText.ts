@@ -21,6 +21,9 @@ export const namedOn = (place: NamedPlace) =>
 
 export const addedText = (place: NamedPlace, today: string) => dayText(localDate(place.added), today)
 
+export const elsewhereText = (name: string) =>
+  `Every stay within the distance below gets this name, on every day. ${name} keeps the stays nearer to it.`
+
 export const countingText = (progress: StepProgress | null) =>
   `Counting visits in your history${progress?.total ? `, ${Math.floor((progress.done / progress.total) * 100)}%` : ""}`
 

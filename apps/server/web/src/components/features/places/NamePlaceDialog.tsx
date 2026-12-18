@@ -21,6 +21,7 @@ import { ErrorBoundary } from "../../ui/ErrorBoundary.tsx"
 import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
 import { Note } from "../../ui/Note.tsx"
 import { TextField } from "../../ui/TextField.tsx"
+import { elsewhereText } from "./placeText.ts"
 import "../map/PlaceMapFrame.css"
 
 const PlaceMap = lazy(() => import("../map/PlaceMap.tsx").then(({ PlaceMap }) => ({ default: PlaceMap })))
@@ -32,8 +33,8 @@ function failureText(error: unknown) {
 }
 
 type Props = {
-  /** Where a new place goes: the stay it is named from. */
-  at: { latitude: number; longitude: number }
+  /** Where a new place goes: the stay it is named from, with the name a place already gives it. */
+  at: { latitude: number; longitude: number; name?: string | null }
   /** The named place to rename; null names a new place `at`. */
   place: NamedPlace | null
   /** Stores the place; throws when that fails. */
@@ -84,7 +85,11 @@ export function NamePlaceDialog({ at, place, onSave, onClose, onSignedOut }: Pro
     <Dialog
       ref={ref}
       title={place ? "Rename place" : "Name this place"}
-      subtitle="Every stay within the distance below gets this name, on every day."
+      subtitle={
+        !place && at.name
+          ? elsewhereText(at.name)
+          : "Every stay within the distance below gets this name, on every day."
+      }
       onClose={onClose}
     >
       <form className="dialog-form" onSubmit={save}>
