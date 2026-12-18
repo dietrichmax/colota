@@ -30,6 +30,7 @@ import com.Colota.sync.PayloadBuilder
 import com.Colota.sync.SyncManager
 import com.Colota.colotaserver.ColotaApi
 import com.Colota.colotaserver.places.AccountPlaces
+import com.Colota.colotaserver.tripedits.AccountTripEdits
 import com.Colota.colotaserver.keys.ColotaKeys
 import com.Colota.colotaserver.sync.ColotaSync
 import com.Colota.colotaserver.sync.ColotaUploads
@@ -288,6 +289,7 @@ class LocationForegroundService : Service() {
             { url, token -> ColotaApi(url, token) { ClientCertSslContextProvider.getInstance(this).get() } },
             StatusSender.of(this),
             AccountPlaces.of(this),
+            AccountTripEdits.of(this),
             onPass = { LocationServiceModule.sendColotaSyncEvent() }
         )
         colotaUploads = colota

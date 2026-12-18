@@ -103,8 +103,8 @@ data class TrashEntry(val id: String, val from: LocalDate, val to: LocalDate, va
 /** A live link the server created: [id] in base64url, [endsAt] in Unix seconds. */
 class CreatedLiveLink(val id: String, val endsAt: Long)
 
-/** The account's sealed places list, null before the first write; [version] counts the writes. */
-class StoredPlaces(val version: Long, val sealed: ByteArray?)
+/** The account's sealed places or trip edits, null before the first write; [version] counts the writes. */
+class StoredList(val version: Long, val sealed: ByteArray?)
 
 /**
  * The phone's routes of Colota Server. [baseUrl] is the server's address, [token] the device token from [pair] (null
@@ -272,14 +272,32 @@ class ColotaApi(
         return call("/v1/live-links/$id", null, 204, method = "DELETE", route = "DELETE /v1/live-links/:id") { }
     }
 
-    suspend fun places(): Answer<StoredPlaces> = call("/v1/places", null, 200) { json ->
-        StoredPlaces(json.getLong("version"), if (json.isNull("places")) null else bytes(json.getString("places")))
-    }
+    suspend fun places(): Answer<StoredList> = list("/v1/places", "places")
 
     /** Replaces the list read at [version] and answers the new version; 409 when another writer stored one since. */
-    suspend fun storePlaces(version: Long, sealed: ByteArray): Answer<Long> {
-        val body = JSONObject().put("version", version).put("places", base64(sealed))
-        return call("/v1/places", body, 200, method = "PUT") { json -> json.getLong("version") }
+    suspend fun storePlaces(version: Long, sealed: ByteArray): Answer<Long> =
+        storeList("/v1/places", "places", version, sealed)
+
+    /** The trip edits, or null while they are still the sealed bytes whose [ColotaObjects.hash] is [known]. */
+    suspend fun tripEdits(known: String? = null): Answer<StoredList?> {
+        val headers = known?.let { mapOf("If-None-Match" to "\"$it\"") } ?: emptyMap()
+        return call("/v1/trip-edits", null, 200, headers = headers, unchanged = { null }) { json ->
+            storedList(json, "edits")
+        }
+    }
+
+    suspend fun storeTripEdits(version: Long, sealed: ByteArray): Answer<Long> =
+        storeList("/v1/trip-edits", "edits", version, sealed)
+
+    private suspend fun list(path: String, field: String): Answer<StoredList> =
+        call(path, null, 200) { json -> storedList(json, field) }
+
+    private fun storedList(json: JSONObject, field: String) =
+        StoredList(json.getLong("version"), if (json.isNull(field)) null else bytes(json.getString(field)))
+
+    private suspend fun storeList(path: String, field: String, version: Long, sealed: ByteArray): Answer<Long> {
+        val body = JSONObject().put("version", version).put(field, base64(sealed))
+        return call(path, body, 200, method = "PUT") { json -> json.getLong("version") }
     }
 
     private suspend fun <T> call(
@@ -288,6 +306,8 @@ class ColotaApi(
         vararg success: Int,
         method: String = if (body == null) "GET" else "POST",
         route: String = "$method ${path.substringBefore('?')}",
+        headers: Map<String, String> = emptyMap(),
+        unchanged: (() -> T)? = null,
         read: (JSONObject) -> T
     ): Answer<T> =
         withContext(Dispatchers.IO) {
@@ -296,17 +316,21 @@ class ColotaApi(
                 AppLogger.w(TAG, "$route: not sent, a server outside a private network needs HTTPS")
                 return@withContext Answer.Retry(0)
             }
-            val headers = token?.let { mapOf("Authorization" to "Bearer $it") } ?: emptyMap()
+            val auth = token?.let { mapOf("Authorization" to "Bearer $it") } ?: emptyMap()
             var connection: HttpURLConnection? = null
             try {
-                connection = RequestBuilder.open(URL(url), body == null, headers, clientCert)
+                connection = RequestBuilder.open(URL(url), body == null, headers + auth, clientCert)
                 connection.requestMethod = method
                 connection.instanceFollowRedirects = false
                 if (body != null) RequestBuilder.writeBody(connection, body)
                 val status = connection.responseCode
                 AppLogger.d(TAG, "$route: $status")
                 try {
-                    answer(connection, status, success, read)
+                    if (status == 304 && unchanged != null) {
+                        Answer.Ok(unchanged())
+                    } else {
+                        answer(connection, status, success, read)
+                    }
                 } finally {
                     ResponseReader.discardBody(connection)
                 }

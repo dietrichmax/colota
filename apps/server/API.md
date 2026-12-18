@@ -230,8 +230,11 @@ A newly paired phone takes over:
 
 The account's named places are one list, sealed as `FORMATS.md` describes (Places), which the browser and every device of the user read and the browser and the recording phone replace whole, since among the phones only the recording one holds the seed. `GET /v1/places` answers `{"version": n, "places": "…"}`, where `version` counts the writes; before the first it is 0 and `places` is null. `PUT /v1/places {"version": n, "places": "…"}` stores a list based on the one read at `n` and answers the new version. When another writer stored a list since, it answers 409 and keeps that one, so the writer reads it, makes its change again and sends it with the new version. A writer that can't open the stored list doesn't write over it.
 
+A stored list comes with an `ETag` of its sealed bytes' SHA-256 in base64, in quotes. A device that sends it back as `If-None-Match` gets 304 without a body while the list is still those bytes. The tag names the bytes, not the version, since a server restore can bring a version number back with another list.
+
 | Status | Meaning |
 | --- | --- |
+| 304 | The list is still the one `If-None-Match` names |
 | 400 | `places` is not a sealed list of a size `FORMATS.md` allows, in canonical base64, or the body has another field |
 | 403 | The device is not the recording phone |
 | 404 | The account has no keys yet |

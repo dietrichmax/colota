@@ -3,6 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
+import { createHash } from "node:crypto"
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
 import { bytes } from "../http/schemas.ts"
@@ -49,8 +50,19 @@ function listRoutes(app: FastifyInstance, pool: Pool, list: SealedList) {
     return { version: await storeList(pool, browser, list, body.version, sealedOf(body)) }
   })
 
-  app.get(`/v1/${path}`, { config: { device: "read" } }, async ({ device }) =>
-    answer(await readList(pool, device, list))
+  // The tag hashes the bytes, not the version, since a restore can bring a version back with another list.
+  app.get<{ Headers: { "if-none-match"?: string } }>(
+    `/v1/${path}`,
+    { config: { device: "read" } },
+    async ({ device, headers }, reply) => {
+      const stored = await readList(pool, device, list)
+      if (stored.sealed) {
+        const tag = `"${createHash("sha256").update(stored.sealed, "base64").digest("base64")}"`
+        reply.header("etag", tag)
+        if (headers["if-none-match"] === tag) return reply.code(304).send()
+      }
+      return answer(stored)
+    }
   )
 
   app.put<{ Body: Body }>(
