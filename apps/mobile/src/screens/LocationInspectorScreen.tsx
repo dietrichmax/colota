@@ -665,7 +665,7 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
     const { place } = stay
     if (!place) return { onName: nameHere }
     return {
-      onRename: () => navigation.navigate("Place Editor", { placeId: place.id }),
+      onEdit: () => navigation.navigate("Place Editor", { placeId: place.id }),
       onNewPlace: newPlaceTakes(stay, place) ? nameHere : undefined
     }
   }

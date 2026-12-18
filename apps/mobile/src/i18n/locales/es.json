@@ -538,8 +538,6 @@
   "history.shareSubject": "Colota {{label}} - {{date}}",
   "history.stay.a11y": "{{name}}, de {{start}} a {{end}}, {{duration}}",
   "history.stay.hint": "Muestra la estancia en el mapa",
-  "history.stay.newPlace": "Nuevo lugar aquí",
-  "history.stay.rename": "Renombrar",
   "history.tab.data": "Datos",
   "history.tab.map": "Mapa",
   "history.tab.timeline": "Cronología",

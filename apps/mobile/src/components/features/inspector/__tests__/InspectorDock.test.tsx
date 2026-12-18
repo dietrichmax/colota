@@ -1,5 +1,5 @@
 import React from "react"
-import { render, fireEvent } from "@testing-library/react-native"
+import { act, render, fireEvent } from "@testing-library/react-native"
 import { ScrollView, StyleSheet } from "react-native"
 import { CirclePause } from "lucide-react-native"
 import { lightColors } from "@colota/shared"
@@ -15,6 +15,11 @@ let mockFontScale = 1
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
   __esModule: true,
   default: () => ({ width: 400, height: 800, scale: 2, fontScale: mockFontScale })
+}))
+
+const mockShowChoice = jest.fn()
+jest.mock("../../../../services/modalService", () => ({
+  showChoice: (options: unknown) => mockShowChoice(options)
 }))
 
 jest.mock("../../../../hooks/useTheme", () => ({
@@ -283,26 +288,65 @@ describe("InspectorDock", () => {
       expect(getByText("08:00 - 09:30 · 90min")).toBeTruthy()
       fireEvent.press(getByTestId("stay-name"))
       expect(onName).toHaveBeenCalled()
-      expect(queryByTestId("stay-rename")).toBeNull()
+      expect(queryByTestId("stay-more")).toBeNull()
     })
 
-    it("offers Rename and New place here at a named place, under its name", () => {
-      const onRename = jest.fn()
+    it("keeps a named place's card to its name and times, with Edit and This wasn't behind More", async () => {
+      const onEdit = jest.fn()
       const onNewPlace = jest.fn()
-      const { getByTestId } = renderDock({ kind: "stay", stay: stay(HOME), onClose: jest.fn(), onRename, onNewPlace })
+      const { getByTestId, queryByTestId, UNSAFE_queryAllByType } = renderDock({
+        kind: "stay",
+        stay: stay(HOME),
+        onClose: jest.fn(),
+        onEdit,
+        onNewPlace
+      })
 
       expect(getByTestId("stay-title").props.children).toBe("Home")
-      fireEvent.press(getByTestId("stay-rename"))
-      fireEvent.press(getByTestId("stay-new-place"))
-      expect(onRename).toHaveBeenCalled()
+      expect(queryByTestId("stay-name")).toBeNull()
+      expect(UNSAFE_queryAllByType(Divider)).toHaveLength(0)
+
+      mockShowChoice.mockResolvedValueOnce(1)
+      await act(async () => fireEvent.press(getByTestId("stay-more")))
+      const menu = mockShowChoice.mock.calls[0][0]
+      expect(menu.title).toBe("Home")
+      expect(menu.message).toContain("somewhere else")
+      expect(menu.buttons.map((button: { text: string }) => button.text)).toEqual([
+        "Edit Home",
+        "This wasn't Home",
+        "Cancel"
+      ])
       expect(onNewPlace).toHaveBeenCalled()
+      expect(onEdit).not.toHaveBeenCalled()
+
+      mockShowChoice.mockResolvedValueOnce(2)
+      await act(async () => fireEvent.press(getByTestId("stay-more")))
+      expect(onEdit).not.toHaveBeenCalled()
+      expect(onNewPlace).toHaveBeenCalledTimes(1)
     })
 
-    it("shows no action row while nothing may be named, and closes on X", () => {
+    it("lists only Edit where a new place would lose the tie, and says nothing of one", async () => {
+      const onEdit = jest.fn()
+      const { getByTestId } = renderDock({ kind: "stay", stay: stay(HOME), onClose: jest.fn(), onEdit })
+
+      mockShowChoice.mockResolvedValueOnce(0)
+      await act(async () => fireEvent.press(getByTestId("stay-more")))
+      const menu = mockShowChoice.mock.calls.at(-1)[0]
+      expect(menu.buttons.map((button: { text: string }) => button.text)).toEqual(["Edit Home", "Cancel"])
+      expect(menu.message).not.toContain("somewhere else")
+      expect(onEdit).toHaveBeenCalled()
+    })
+
+    it("shows no action row and no More while nothing may be named, and closes on X", () => {
       const onClose = jest.fn()
-      const { getByTestId, UNSAFE_queryAllByType } = renderDock({ kind: "stay", stay: stay(null), onClose })
+      const { getByTestId, queryByTestId, UNSAFE_queryAllByType } = renderDock({
+        kind: "stay",
+        stay: stay(null),
+        onClose
+      })
 
       expect(UNSAFE_queryAllByType(Divider)).toHaveLength(0)
+      expect(queryByTestId("stay-more")).toBeNull()
       fireEvent.press(getByTestId("stay-close"))
       expect(onClose).toHaveBeenCalled()
     })

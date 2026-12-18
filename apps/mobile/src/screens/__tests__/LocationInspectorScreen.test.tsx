@@ -141,7 +141,7 @@ jest.mock("../../components", () => {
         R.createElement(Text, { key: "sk", testID: "stay-key" }, String(card.stay.key)),
         R.createElement(Pressable, { key: "sx", testID: "stay-close", onPress: card.onClose }),
         card.onName && R.createElement(Pressable, { key: "sn", testID: "stay-name", onPress: card.onName }),
-        card.onRename && R.createElement(Pressable, { key: "sr", testID: "stay-rename", onPress: card.onRename }),
+        card.onEdit && R.createElement(Pressable, { key: "se", testID: "stay-edit", onPress: card.onEdit }),
         card.onNewPlace && R.createElement(Pressable, { key: "sp", testID: "stay-new-place", onPress: card.onNewPlace })
       ]
       if (content.kind === "legend") {
@@ -583,7 +583,7 @@ describe("stays", () => {
     expect(fit()).toBe(before + 2)
   })
 
-  it("a stay at a named place offers Rename and New place here, which sits at the stay", async () => {
+  it("a stay at a named place offers Edit place and a different place, which sits at the stay", async () => {
     withDay()
     mockPlaces = [office(52.5305)]
     const props = createProps()
@@ -592,7 +592,7 @@ describe("stays", () => {
 
     fireEvent.press(getByTestId("map-pick-stay"))
     expect(queryByTestId("stay-name")).toBeNull()
-    fireEvent.press(getByTestId("stay-rename"))
+    fireEvent.press(getByTestId("stay-edit"))
     fireEvent.press(getByTestId("stay-new-place"))
 
     expect(props.navigation.navigate.mock.calls).toEqual([
@@ -601,7 +601,7 @@ describe("stays", () => {
     ])
   })
 
-  it("leaves New place here out on the stay a place sits on, since the older place keeps a tie", async () => {
+  it("leaves the different place out on the stay a place sits on, since the older place keeps a tie", async () => {
     withDay()
     mockPlaces = [office(52.53)]
     const { getByTestId, queryByTestId } = render(<LocationHistoryScreen {...createProps()} />)
@@ -609,7 +609,7 @@ describe("stays", () => {
 
     fireEvent.press(getByTestId("map-pick-stay"))
 
-    expect(getByTestId("stay-rename")).toBeTruthy()
+    expect(getByTestId("stay-edit")).toBeTruthy()
     expect(queryByTestId("stay-new-place")).toBeNull()
   })
 
@@ -623,7 +623,7 @@ describe("stays", () => {
 
     expect(getByTestId("stay-key").props.children).toBe("1100")
     expect(queryByTestId("stay-name")).toBeNull()
-    expect(queryByTestId("stay-rename")).toBeNull()
+    expect(queryByTestId("stay-edit")).toBeNull()
   })
 
   it("keeps the picked stay through a refetch, so it stays picked after naming its place, until an edit takes it away", async () => {
