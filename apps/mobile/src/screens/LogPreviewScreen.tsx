@@ -228,6 +228,7 @@ export function LogPreviewScreen({ navigation }: ScreenProps) {
             testID="log-list"
             data={shown}
             inverted
+            removeClippedSubviews={false}
             keyExtractor={(entry) => entry.id}
             renderItem={({ item }) => <LogLine entry={item} />}
             contentContainerStyle={styles.list}
