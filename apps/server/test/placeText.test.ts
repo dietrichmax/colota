@@ -4,6 +4,7 @@ import {
   addedText,
   countingText,
   deleteText,
+  elsewhereText,
   mergeText,
   placeStats,
   sameText,
@@ -109,4 +110,11 @@ test("merging says how the kept circle grows and what it does to the visits once
     "Office keeps its name and its 75 m, and Cafe Markt goes."
   )
   assert.equal(mergeText(office, markt, 75, null), "Office keeps its name and its 75 m, and Cafe Markt goes.")
+})
+
+test("a new place at a named stay says it takes every nearer stay, on every day, so This wasn't doesn't read as fixing one visit", () => {
+  assert.equal(
+    elsewhereText("Office"),
+    "Every stay within the distance below gets this name, on every day. Office keeps the stays nearer to it."
+  )
 })

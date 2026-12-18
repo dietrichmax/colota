@@ -45,19 +45,22 @@ export function mapName(name: string): string {
   return chars.length > MAP_NAME_CHARS ? chars.slice(0, MAP_NAME_CHARS - 1).join("") + "…" : name
 }
 
+/** A line of parts that wraps only after a dot, so no time or duration is split. */
+export const line = (...parts: string[]) => parts.map((part) => part.replaceAll(" ", "\u00a0")).join("\u00a0· ")
+
 export function describe(entry: Entry) {
   if (entry.kind === "stay") {
     return {
       time: startOf(entry),
       title: stayTitle(entry),
-      sub: `until ${endOf(entry)} · ${duration(entry.end - entry.start)}`
+      sub: [`until ${endOf(entry)}`, duration(entry.end - entry.start)]
     }
   }
   const { trip } = entry
   return {
     time: startOf(entry),
     title: `Trip ${trip.index}`,
-    sub: `${distance(trip.distance)} · ${duration(trip.endTime - trip.startTime)}`
+    sub: [distance(trip.distance), duration(trip.endTime - trip.startTime)]
   }
 }
 
