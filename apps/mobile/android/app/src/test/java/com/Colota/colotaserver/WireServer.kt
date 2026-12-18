@@ -9,8 +9,8 @@ import java.util.Base64
 
 /**
  * The routes of Colota Server that pairing, sync, the trash, a browser unlock, a live link, the device status, the
- * places list, a takeover and unpairing use, for one account. It keeps what it is sent without checking passwords or
- * the upload rules (that is [RuleServer]) and records every request as it came.
+ * places list, the trip edits, a takeover and unpairing use, for one account. It keeps what it is sent without checking
+ * passwords or the upload rules (that is [RuleServer]) and records every request as it came.
  */
 internal class WireServer : AutoCloseable {
 
@@ -27,6 +27,10 @@ internal class WireServer : AutoCloseable {
     private val blocks = mutableMapOf<String, Pair<BlockHeader, ByteArray>>()
     private var places: String? = null
     private var placesVersion = 0
+
+    /** The trip edits as base64, as the browser stores them; `PUT /v1/trip-edits` replaces them. */
+    @Volatile var tripEdits: String? = null
+    private var tripEditsVersion = 0
 
     /** What `GET /v1/trash` lists; `DELETE /v1/trash/:id` removes an entry. */
     @Volatile var trash = listOf<TrashEntry>()
@@ -80,6 +84,12 @@ internal class WireServer : AutoCloseable {
             "PUT /v1/places" -> {
                 places = body.getString("places")
                 ok(JSONObject().put("version", ++placesVersion))
+            }
+            "GET /v1/trip-edits" ->
+                ok(JSONObject().put("version", tripEditsVersion).put("edits", tripEdits ?: JSONObject.NULL))
+            "PUT /v1/trip-edits" -> {
+                tripEdits = body.getString("edits")
+                ok(JSONObject().put("version", ++tripEditsVersion))
             }
             else -> error("No route ${request.method} $path")
         }

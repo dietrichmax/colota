@@ -9,6 +9,7 @@ import com.Colota.colotaserver.format.BlockHeader
 import com.Colota.colotaserver.format.BlockPoints
 import com.Colota.colotaserver.format.ColotaObjects
 import com.Colota.colotaserver.format.Signed
+import com.Colota.colotaserver.format.TripEditList
 import com.Colota.colotaserver.keys.ColotaKeys
 import com.Colota.colotaserver.keys.SeedKeys
 import com.Colota.colotaserver.live.LiveLinks
@@ -19,6 +20,7 @@ import com.Colota.colotaserver.pairing.ColotaUnpairing
 import com.Colota.colotaserver.status.StatusSender
 import com.Colota.colotaserver.sync.ColotaSync
 import com.Colota.colotaserver.takeover.ColotaRestore
+import com.Colota.colotaserver.tripedits.AccountTripEdits
 import com.Colota.data.DatabaseHelper
 import com.Colota.data.replacePlaces
 import com.Colota.util.SecureStorageHelper
@@ -87,6 +89,7 @@ class ColotaLeakTest {
         val live: LiveSharing
         val status: StatusSender
         val places: AccountPlaces
+        val tripEdits: AccountTripEdits
         var nowMs = 0L
 
         init {
@@ -103,6 +106,7 @@ class ColotaLeakTest {
             live = LiveSharing(LiveLinks(storage), db, storage, api) { nowMs }
             status = StatusSender(db, keys, { StatusSender.PhoneFacts("Pixel 7", "16", "1.23.0", true, false) })
             places = AccountPlaces(db, keys)
+            tripEdits = AccountTripEdits(db, keys)
         }
 
         /** Names a place where the points are and sends it, as a pass does, then reads it back as JS would. */
@@ -118,6 +122,17 @@ class ColotaLeakTest {
             val client = storage.pairedClient(api)!!
             places.push(client)
             assertEquals(list, (places.pull(client) as Answer.Ok).value.list)
+        }
+
+        /** Splits the day's trip where the browser merged it before, so the pass writes the split into the list. */
+        suspend fun splitOverBrowser() {
+            val blockKey = SeedKeys.block(keys.seed()!!)
+            val merged = """{"edits":[{"before":${at(-43_200)},"after":${at(3_600)},"action":0,"at":1700000000}]}"""
+            server.tripEdits = Base64.getEncoder().encodeToString(ColotaObjects.sealTripEdits(merged, blockKey))
+            db.addBoundaryOverrides(listOf(Triple(at(-43_200), at(3_600), DatabaseHelper.BOUNDARY_ACTION_SPLIT)))
+            tripEdits.sync(storage.pairedClient(api)!!)
+            val stored = ColotaObjects.openTripEdits(Base64.getDecoder().decode(server.tripEdits), blockKey)
+            assertEquals(DatabaseHelper.BOUNDARY_ACTION_SPLIT, TripEditList.of(stored)!!.edits.single().action)
         }
 
         suspend fun sendStatus() {
@@ -160,6 +175,7 @@ class ColotaLeakTest {
         old.record(3_600, note)
         old.sendStatus()
         old.namePlace(placeName)
+        old.splitOverBrowser()
         // The next day the day's points go up again as one day block.
         old.send(at(86_400 + 3_600))
         val trashed = LocalDate.ofEpochDay(day - 1L)
@@ -200,7 +216,8 @@ class ColotaLeakTest {
                 "DELETE /v1/trash/$TRASH_ID", "GET /v1/unlock-requests/$UNLOCK_ID",
                 "POST /v1/unlock-requests/$UNLOCK_ID", "POST /v1/live-links",
                 "POST /v1/live-links/${WireServer.LINK}/blocks", "DELETE /v1/live-links/${WireServer.LINK}",
-                "PUT /v1/device/status", "GET /v1/places", "PUT /v1/places"
+                "PUT /v1/device/status", "GET /v1/places", "PUT /v1/places", "GET /v1/trip-edits",
+                "PUT /v1/trip-edits"
             ),
             requests.map { "${it.method} ${it.target.substringBefore('?')}" }.toSet()
         )
@@ -246,6 +263,8 @@ class ColotaLeakTest {
             "the status's plaintext" to openStatus(it, "device-1", blockKey)
         } + sent(otherRequests, "places").map {
             "the places list" to ColotaObjects.openPlaces(it, blockKey)!!.toByteArray()
+        } + sent(otherRequests, "edits").map {
+            "the trip edits" to ColotaObjects.openTripEdits(it, blockKey)!!.toByteArray()
         } + (plaintexts + livePlaintexts).flatMap {
             listOf("a block's plaintext" to it, "a block's points" to BlockPoints.unpack(it))
         }

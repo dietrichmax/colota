@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.Colota.colotaserver.Answer
 import com.Colota.colotaserver.ColotaApi
-import com.Colota.colotaserver.StoredPlaces
+import com.Colota.colotaserver.StoredList
 import com.Colota.colotaserver.format.ColotaObjects
 import com.Colota.colotaserver.keys.ColotaKeys
 import com.Colota.colotaserver.keys.SeedKeys
@@ -91,13 +91,13 @@ class AccountPlacesTest {
 
     @Test
     fun `the server's list opens beside the synced one, none before its first write`() = runBlocking {
-        coEvery { api.places() } returns Answer.Ok(StoredPlaces(0, null))
+        coEvery { api.places() } returns Answer.Ok(StoredList(0, null))
         val none = (places.pull(api) as Answer.Ok).value
         assertEquals(0L to null, none.version to none.list)
         assertEquals(0L to null, none.synced.version to none.synced.list)
 
         places.keep(4, home)
-        coEvery { api.places() } returns Answer.Ok(StoredPlaces(5, ColotaObjects.sealPlaces(work, blockKey)))
+        coEvery { api.places() } returns Answer.Ok(StoredList(5, ColotaObjects.sealPlaces(work, blockKey)))
         val pulled = (places.pull(api) as Answer.Ok).value
         assertEquals(5L to work, pulled.version to pulled.list)
         assertEquals(4L to home, pulled.synced.version to pulled.synced.list)
@@ -111,7 +111,7 @@ class AccountPlacesTest {
         places.keep(3, home)
         coEvery { api.places() } answers {
             places.keep(5, work)
-            Answer.Ok(StoredPlaces(4, ColotaObjects.sealPlaces(home, blockKey)))
+            Answer.Ok(StoredList(4, ColotaObjects.sealPlaces(home, blockKey)))
         }
         val pulled = (places.pull(api) as Answer.Ok).value
         assertEquals(4L to 3L, pulled.version to pulled.synced.version)
@@ -120,7 +120,7 @@ class AccountPlacesTest {
     @Test
     fun `a list the account's key doesn't open is never handed on, so nothing writes over it`() {
         val foreign = ColotaObjects.sealPlaces(home, Random(9).nextBytes(32))
-        coEvery { api.places() } returns Answer.Ok(StoredPlaces(2, foreign))
+        coEvery { api.places() } returns Answer.Ok(StoredList(2, foreign))
         assertThrows(UnreadablePlaces::class.java) { runBlocking { places.pull(api) } }
     }
 

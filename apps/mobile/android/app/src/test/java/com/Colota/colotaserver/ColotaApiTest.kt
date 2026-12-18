@@ -248,6 +248,23 @@ class ColotaApiTest {
         }
 
     @Test
+    fun `the trip edits are read and stored on a version, as the places list`() = runBlocking {
+        reply = Reply(200, """{"version":0,"edits":null}""")
+        assertNull((api.tripEdits() as Answer.Ok).value.sealed)
+        assertEquals("GET /v1/trip-edits", requests.last().let { "${it.method} ${it.path}" })
+
+        reply = Reply(200, """{"version":3,"edits":"AQID"}""")
+        assertArrayEquals(byteArrayOf(1, 2, 3), (api.tripEdits() as Answer.Ok).value.sealed)
+
+        reply = Reply(200, """{"version":4}""")
+        assertEquals(Answer.Ok(4L), api.storeTripEdits(3, byteArrayOf(4, 5)))
+        val sent = requests.last()
+        assertEquals("PUT /v1/trip-edits", "${sent.method} ${sent.path}")
+        assertEquals(3L, sent.body!!.getLong("version"))
+        assertEquals("BAU=", sent.body.getString("edits"))
+    }
+
+    @Test
     fun `the trash is read with its dates, and dates that aren't real or in order are not taken`() = runBlocking {
         val id = "6f1c2b8e-0d4a-4c43-9a51-2f7e8d3b1a90"
         reply = Reply(
