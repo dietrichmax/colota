@@ -23,7 +23,13 @@ function recorded({ entries }: Timeline): string | null {
 
 export function DaySummary({ id, title, timeline, selected, onSelect }: Props) {
   return (
-    <SummaryCard id={id} label="Day summary" title={title} subtitle={timeline && recorded(timeline)}>
+    <SummaryCard
+      id={id}
+      className="one-day"
+      label="Day summary"
+      title={title}
+      subtitle={timeline && recorded(timeline)}
+    >
       {timeline && <DayEntries timeline={timeline} selected={selected} onSelect={onSelect} />}
     </SummaryCard>
   )

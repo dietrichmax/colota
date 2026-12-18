@@ -22,14 +22,13 @@ function Item({ icon, label, current, to }: ItemProps) {
   )
 }
 
-/** The signed-in navigation: across the top on desktop and at the bottom on a phone. */
+/** The signed-in navigation: a rail on the left, a bar at the bottom on a phone. */
 export function NavRail({ page }: Props) {
   const history = page === "history" || page === "trip"
   return (
     <nav className="rail" aria-label="Main">
-      <span className="rail-logo">
+      <span className="rail-logo" title="Colota Server">
         <Logo />
-        Colota Server
       </span>
       <Item icon={<TrackMark />} label="History" current={history} to="history" />
       <Item icon={<PlacesIcon />} label="Places" current={page === "places"} to="places" />

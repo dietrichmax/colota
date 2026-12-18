@@ -30,7 +30,7 @@
 }
 
 .places-map .place-map-canvas {
-  height: clamp(320px, calc(100dvh - 240px), 800px);
+  height: clamp(320px, calc(100dvh - 212px), 800px);
   border-radius: var(--radius-md);
 }
 
@@ -60,7 +60,7 @@
   }
 
   .places-map .place-map-canvas {
-    height: max(320px, calc(100dvh - 440px));
+    height: max(320px, calc(100dvh - 375px));
   }
 }
 

@@ -46,7 +46,7 @@ export interface ThemeColors {
 export const lightColors: ThemeColors = {
   primary: "#242528",
   primaryDark: "#303136",
-  primaryContainer: "#DFE0E4",
+  primaryContainer: "#D4D6DA",
   onPrimaryContainer: "#303136",
   well: "#EDEEF0",
 
@@ -80,9 +80,9 @@ export const lightColors: ThemeColors = {
 export const darkColors: ThemeColors = {
   primary: "#E8EAED",
   primaryDark: "#D4D6DA",
-  primaryContainer: "#393B40",
+  primaryContainer: "#3D3F44",
   onPrimaryContainer: "#F4F5F6",
-  well: "#26282B",
+  well: "#2B2D30",
 
   success: "#4CAF50",
   warning: "#FB923C",
@@ -90,10 +90,10 @@ export const darkColors: ThemeColors = {
   info: "#5793F5",
 
   background: "#121314",
-  backgroundElevated: "#191A1D",
-  card: "#191A1D",
+  backgroundElevated: "#1E1F22",
+  card: "#1E1F22",
   surfaceRaised: "#26282B",
-  surface: "#191A1D",
+  surface: "#1E1F22",
 
   text: "#E8EAED",
   textSecondary: "#B7BAC0",

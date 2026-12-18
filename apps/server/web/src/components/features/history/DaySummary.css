@@ -1,5 +1,5 @@
 .day-summary {
-  flex: 0 0 clamp(320px, 34vw, 420px);
+  flex: 1 1 clamp(320px, 34vw, 420px);
   min-width: 0;
 }
 
@@ -61,6 +61,20 @@
   .day-summary {
     flex: 1;
   }
+
+  /* The date and the line under it already say the day, its distance and its time on trips. */
+  .one-day .day-stats {
+    display: none;
+  }
+
+  .one-day h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 .day-subtitle {
@@ -90,8 +104,11 @@
   cursor: pointer;
 }
 
+/* Every line of a selected row takes onPrimaryContainer, as in the app; the secondary grey falls under 4.5:1 there. */
 .day-entries button[aria-pressed="true"] {
+  --color-text-secondary: var(--color-on-primary-container);
   background-color: var(--color-primary-container);
+  color: var(--color-on-primary-container);
 }
 
 @media (hover: hover) {

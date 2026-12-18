@@ -9,6 +9,7 @@ import "./DaySummary.css"
 
 type Props = {
   id: string
+  className?: string
   label: string
   title: string
   subtitle: string | null
@@ -17,9 +18,9 @@ type Props = {
 }
 
 /** The list beside the map: a title, then the stats and entries, or placeholder lines while they load. */
-export function SummaryCard({ id, label, title, subtitle, children }: Props) {
+export function SummaryCard({ id, className, label, title, subtitle, children }: Props) {
   return (
-    <aside className="day-summary" id={id} aria-label={label}>
+    <aside className={className ? `day-summary ${className}` : "day-summary"} id={id} aria-label={label}>
       <Card>
         <div>
           <h2>{title}</h2>
