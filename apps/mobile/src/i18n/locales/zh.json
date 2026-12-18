@@ -538,8 +538,6 @@
   "history.shareSubject": "Colota {{label}} - {{date}}",
   "history.stay.a11y": "{{name}}，{{start}} 至 {{end}}，{{duration}}",
   "history.stay.hint": "在地图上显示这段停留",
-  "history.stay.newPlace": "在此新建地点",
-  "history.stay.rename": "重命名",
   "history.tab.data": "数据",
   "history.tab.map": "地图",
   "history.tab.timeline": "时间轴",

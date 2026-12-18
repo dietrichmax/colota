@@ -599,8 +599,6 @@
   "history.shareSubject": "Colota {{label}} - {{date}}",
   "history.stay.a11y": "{{name}}、{{start}}から{{end}}、{{duration}}",
   "history.stay.hint": "滞在を地図に表示します",
-  "history.stay.newPlace": "ここに新しい場所",
-  "history.stay.rename": "名前を変更",
   "history.tab.data": "データ",
   "history.tab.map": "地図",
   "history.tab.timeline": "タイムライン",
