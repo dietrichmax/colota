@@ -14,6 +14,7 @@ import com.Colota.colotaserver.format.TripEditList
 import com.Colota.colotaserver.keys.ColotaKeys
 import com.Colota.colotaserver.keys.SeedKeys
 import com.Colota.colotaserver.sync.ColotaSync
+import com.Colota.colotaserver.takeover.HistoryRows
 import com.Colota.data.DatabaseHelper
 import com.Colota.data.DatabaseHelper.Companion.BOUNDARY_ACTION_MERGE
 import com.Colota.data.DatabaseHelper.Companion.BOUNDARY_ACTION_SPLIT
@@ -46,11 +47,18 @@ class AccountTripEditsTest {
     private var stored = StoredList(0, null)
     private val sent = mutableListOf<Pair<Long, List<ListEdit>>>()
     private var storeAnswer: Answer<Long> = Answer.Ok(8)
+    private val named = mutableListOf<String?>()
+
+    // Answers as the server does: no list while it is still the bytes the phone names by their hash.
     private val api = mockk<ColotaApi> {
-        coEvery { tripEdits() } answers { Answer.Ok(stored) }
+        coEvery { tripEdits(any()) } answers {
+            named += firstArg<String?>()
+            val known = firstArg<String?>()
+            Answer.Ok(stored.takeUnless { known != null && it.sealed?.let(ColotaObjects::hash) == known })
+        }
         coEvery { storeTripEdits(any(), any()) } answers {
             sent += firstArg<Long>() to TripEditList.of(ColotaObjects.openTripEdits(secondArg(), blockKey))!!.edits
-            storeAnswer
+            storeAnswer.also { if (it is Answer.Ok) stored = StoredList(it.value, secondArg()) }
         }
     }
     private lateinit var db: DatabaseHelper
@@ -82,7 +90,7 @@ class AccountTripEditsTest {
         every { keys.blockKey(any()) } returns null
         tripEdits.sync(api)
 
-        coVerify(exactly = 0) { api.tripEdits() }
+        coVerify(exactly = 0) { api.tripEdits(any()) }
     }
 
     @Test
@@ -97,6 +105,8 @@ class AccountTripEditsTest {
             tripEdits.sync(api)
 
             assertEquals(listOf(Triple(time(100), time(1_300), BOUNDARY_ACTION_SPLIT)), db.getBoundaryOverrides())
+            // Sealed again, the day's block carries the split, so its summary keeps both points for a year and a
+            // server restore gets the edit back from the phone; a list unchanged since counts once.
             assertEquals(1, count("SELECT edits FROM colota_days WHERE day = $day AND dirty = 1"))
 
             // Stamped with the browser's time, so the browser's later undo still counts over it.
@@ -106,6 +116,45 @@ class AccountTripEditsTest {
             assertEquals(emptyList<Triple<Long, Long, Int>>(), db.getBoundaryOverrides())
             assertEquals(2, count("SELECT edits FROM colota_days"))
             assertEquals(emptyList<Pair<Long, List<ListEdit>>>(), sent)
+        }
+
+    @Test
+    fun `a list nobody changed isn't sent again, and an edit made here meanwhile still goes into it`() = runBlocking {
+        val split = ListEdit(time(100), time(200), BOUNDARY_ACTION_SPLIT, 1_700_000_000)
+        serve(split)
+        tripEdits.sync(api)
+        val read = ColotaObjects.hash(stored.sealed!!)
+        db.addBoundaryOverrides(listOf(Triple(time(100), time(200), BOUNDARY_ACTION_MERGE)))
+
+        tripEdits.sync(api)
+        tripEdits.sync(api)
+
+        // The second pass got no list and stored the merge on the one it kept; the third names the list it stored.
+        assertEquals(listOf(null, read, ColotaObjects.hash(stored.sealed!!)), named)
+        assertEquals(listOf(7L to listOf(split.copy(action = BOUNDARY_ACTION_MERGE, at = created(time(100))))), sent)
+    }
+
+    @Test
+    fun `an edit made here on a point from the account's history goes into the list, since no block here carries it`() =
+        runBlocking {
+            val account = TestAccount()
+            val fromBlock = account.point(1_300).copy(edit = TripEdit(gap = 1_200, action = BOUNDARY_ACTION_SPLIT))
+            HistoryRows.take(db.writableDatabase, day, listOf(account.point(100), fromBlock, account.point(2_500)), now)
+            save(3_700)
+            db.addBoundaryOverrides(
+                listOf(
+                    Triple(time(1_300), time(2_500), BOUNDARY_ACTION_SPLIT),
+                    Triple(time(2_500), time(3_700), BOUNDARY_ACTION_SPLIT)
+                )
+            )
+
+            tripEdits.sync(api)
+            tripEdits.sync(api)
+
+            // The split from the old phone's block stays with it, and the one before 3,700 rides on this phone's block.
+            // Once in the list it isn't written again, nor is the block's, which a reader would skip.
+            val split = ListEdit(time(1_300), time(2_500), BOUNDARY_ACTION_SPLIT, created(time(1_300)))
+            assertEquals(listOf(0L to listOf(split)), sent)
         }
 
     @Test

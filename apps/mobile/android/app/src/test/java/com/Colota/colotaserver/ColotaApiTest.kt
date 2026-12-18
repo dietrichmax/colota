@@ -1,6 +1,7 @@
 package com.Colota.colotaserver
 
 import com.Colota.colotaserver.WireServer.Companion.LINK
+import com.Colota.colotaserver.format.ColotaObjects
 import com.Colota.sync.http.RequestBuilder
 import io.mockk.every
 import io.mockk.mockkObject
@@ -31,7 +32,13 @@ import kotlin.concurrent.thread
 /** A local server plays Colota Server, so each route is checked against `apps/server/API.md` as sent and as read. */
 class ColotaApiTest {
 
-    private class Request(val method: String, val path: String, val authorization: String?, val body: JSONObject?)
+    private class Request(
+        val method: String,
+        val path: String,
+        val authorization: String?,
+        val body: JSONObject?,
+        val ifNoneMatch: String? = null
+    )
     private class Reply(val status: Int, val body: String = "", val headers: Map<String, String> = emptyMap())
 
     private val requests: MutableList<Request> = Collections.synchronizedList(mutableListOf())
@@ -61,7 +68,8 @@ class ColotaApiTest {
         val headers = generateSequence { line().takeIf { it.isNotEmpty() } }
             .associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
         val body = ByteArray(headers["content-length"]?.toInt() ?: 0).also { input.readFully(it) }.decodeToString()
-        requests += Request(method, path, headers["authorization"], body.takeIf { it.isNotEmpty() }?.let(::JSONObject))
+        val json = body.takeIf { it.isNotEmpty() }?.let(::JSONObject)
+        requests += Request(method, path, headers["authorization"], json, headers["if-none-match"])
         val bytes = reply.body.toByteArray()
         val head = buildString {
             append("HTTP/1.1 ${reply.status} Status\r\nConnection: close\r\n")
@@ -250,11 +258,17 @@ class ColotaApiTest {
     @Test
     fun `the trip edits are read and stored on a version, as the places list`() = runBlocking {
         reply = Reply(200, """{"version":0,"edits":null}""")
-        assertNull((api.tripEdits() as Answer.Ok).value.sealed)
+        assertNull((api.tripEdits() as Answer.Ok).value!!.sealed)
         assertEquals("GET /v1/trip-edits", requests.last().let { "${it.method} ${it.path}" })
+        assertNull(requests.last().ifNoneMatch)
 
         reply = Reply(200, """{"version":3,"edits":"AQID"}""")
-        assertArrayEquals(byteArrayOf(1, 2, 3), (api.tripEdits() as Answer.Ok).value.sealed)
+        assertArrayEquals(byteArrayOf(1, 2, 3), (api.tripEdits() as Answer.Ok).value!!.sealed)
+
+        // Named by the hash of the bytes read, a list nobody changed comes back as no list.
+        reply = Reply(304)
+        assertEquals(Answer.Ok(null), api.tripEdits(ColotaObjects.hash(byteArrayOf(1, 2, 3))))
+        assertEquals("\"${ColotaObjects.hash(byteArrayOf(1, 2, 3))}\"", requests.last().ifNoneMatch)
 
         reply = Reply(200, """{"version":4}""")
         assertEquals(Answer.Ok(4L), api.storeTripEdits(3, byteArrayOf(4, 5)))

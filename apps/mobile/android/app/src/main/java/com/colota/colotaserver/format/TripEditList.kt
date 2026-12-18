@@ -45,7 +45,7 @@ class TripEditList private constructor(private val fields: JSONObject, private v
         /** No edit at the boundary: the trip rule decides, as before the first edit. */
         const val RULE = 2
 
-        private const val YEAR_2000 = 946_684_800L
+        const val YEAR_2000 = 946_684_800L
         private const val MAX_SAFE = (1L shl 53) - 1
 
         /** The list in [text], empty for none, or null when it isn't one, which nothing may then write over. */

@@ -278,14 +278,22 @@ class ColotaApi(
     suspend fun storePlaces(version: Long, sealed: ByteArray): Answer<Long> =
         storeList("/v1/places", "places", version, sealed)
 
-    suspend fun tripEdits(): Answer<StoredList> = list("/v1/trip-edits", "edits")
+    /** The trip edits, or null while they are still the sealed bytes whose [ColotaObjects.hash] is [known]. */
+    suspend fun tripEdits(known: String? = null): Answer<StoredList?> {
+        val headers = known?.let { mapOf("If-None-Match" to "\"$it\"") } ?: emptyMap()
+        return call("/v1/trip-edits", null, 200, headers = headers, unchanged = { null }) { json ->
+            storedList(json, "edits")
+        }
+    }
 
     suspend fun storeTripEdits(version: Long, sealed: ByteArray): Answer<Long> =
         storeList("/v1/trip-edits", "edits", version, sealed)
 
-    private suspend fun list(path: String, field: String): Answer<StoredList> = call(path, null, 200) { json ->
+    private suspend fun list(path: String, field: String): Answer<StoredList> =
+        call(path, null, 200) { json -> storedList(json, field) }
+
+    private fun storedList(json: JSONObject, field: String) =
         StoredList(json.getLong("version"), if (json.isNull(field)) null else bytes(json.getString(field)))
-    }
 
     private suspend fun storeList(path: String, field: String, version: Long, sealed: ByteArray): Answer<Long> {
         val body = JSONObject().put("version", version).put(field, base64(sealed))
@@ -298,6 +306,8 @@ class ColotaApi(
         vararg success: Int,
         method: String = if (body == null) "GET" else "POST",
         route: String = "$method ${path.substringBefore('?')}",
+        headers: Map<String, String> = emptyMap(),
+        unchanged: (() -> T)? = null,
         read: (JSONObject) -> T
     ): Answer<T> =
         withContext(Dispatchers.IO) {
@@ -306,17 +316,21 @@ class ColotaApi(
                 AppLogger.w(TAG, "$route: not sent, a server outside a private network needs HTTPS")
                 return@withContext Answer.Retry(0)
             }
-            val headers = token?.let { mapOf("Authorization" to "Bearer $it") } ?: emptyMap()
+            val auth = token?.let { mapOf("Authorization" to "Bearer $it") } ?: emptyMap()
             var connection: HttpURLConnection? = null
             try {
-                connection = RequestBuilder.open(URL(url), body == null, headers, clientCert)
+                connection = RequestBuilder.open(URL(url), body == null, headers + auth, clientCert)
                 connection.requestMethod = method
                 connection.instanceFollowRedirects = false
                 if (body != null) RequestBuilder.writeBody(connection, body)
                 val status = connection.responseCode
                 AppLogger.d(TAG, "$route: $status")
                 try {
-                    answer(connection, status, success, read)
+                    if (status == 304 && unchanged != null) {
+                        Answer.Ok(unchanged())
+                    } else {
+                        answer(connection, status, success, read)
+                    }
                 } finally {
                     ResponseReader.discardBody(connection)
                 }
