@@ -11,6 +11,7 @@ import com.Colota.colotaserver.pairedClient
 import com.Colota.colotaserver.places.AccountPlaces
 import com.Colota.colotaserver.status.StatusSender
 import com.Colota.colotaserver.takeover.HistoryMismatch
+import com.Colota.colotaserver.tripedits.AccountTripEdits
 import com.Colota.sync.SyncSchedule
 import com.Colota.util.AppLogger
 import com.Colota.util.SecureStorageHelper
@@ -21,8 +22,8 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Runs [ColotaSync] on a paired phone, beside any endpoint, keeps how each pass ended and holds the next periodic pass
- * after a failed one, then applies the account's trash, sends a change of the [places] list and the phone's [status].
- * [onPass] runs after each pass.
+ * after a failed one, then applies the account's trash, sends a change of the [places] list, syncs the [tripEdits] and
+ * sends the phone's [status]. [onPass] runs after each pass.
  */
 class ColotaUploads(
     private val sync: ColotaSync,
@@ -30,6 +31,7 @@ class ColotaUploads(
     private val api: (baseUrl: String, token: String?) -> ColotaApi,
     private val status: StatusSender,
     private val places: AccountPlaces,
+    private val tripEdits: AccountTripEdits,
     private val onPass: () -> Unit = {},
     private val clock: () -> Long = System::currentTimeMillis
 ) {
@@ -75,6 +77,7 @@ class ColotaUploads(
                 applyTrash(client)
                 if (it !is Answer.RateLimited) {
                     places.push(client)
+                    tripEdits.sync(client)
                     status.send(client, upTo)
                 }
             }

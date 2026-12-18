@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { randomBytes } from "node:crypto"
+import { createHash, randomBytes } from "node:crypto"
 import { test } from "node:test"
 import { countRead, countSessionRead, countUpload } from "../src/http/limits.ts"
 import { loginKey } from "./loginKey.ts"
@@ -95,6 +95,32 @@ for (const list of LISTS) {
     assert.equal((await phone(server, list, second).write(1)).statusCode, 403)
     assert.deepEqual((await phone(server, list).write(1, fromPhone)).json(), { version: 2 })
     assert.deepEqual((await browser(server, list).read()).json(), { version: 2, [list.field]: fromPhone })
+  })
+
+  test(`a phone that names the ${list.path} list it read by its SHA-256 gets 304 until the list changes`, async (t) => {
+    const server = await start(t)
+    const read = (tag?: string) =>
+      server.app.inject({
+        url: `/v1/${list.path}`,
+        headers: { authorization: `Bearer ${server.token}`, ...(tag && { "if-none-match": tag }) }
+      })
+    const tagOf = (sealedList: string) =>
+      `"${createHash("sha256").update(Buffer.from(sealedList, "base64")).digest("base64")}"`
+
+    assert.equal((await read()).headers.etag, undefined)
+    const first = sealed()
+    await browser(server, list).write(0, first)
+    assert.equal((await read()).headers.etag, tagOf(first))
+    const unchanged = await read(tagOf(first))
+    assert.equal(unchanged.statusCode, 304)
+    assert.equal(unchanged.body, "")
+
+    // The tag names the bytes, so a list stored since goes out whole.
+    const second = sealed()
+    await browser(server, list).write(1, second)
+    const changed = await read(tagOf(first))
+    assert.deepEqual(changed.json(), { version: 2, [list.field]: second })
+    assert.equal(changed.headers.etag, tagOf(second))
   })
 
   test(`a write based on a ${list.path} list someone replaced meanwhile gets 409 and keeps the newer one`, async (t) => {

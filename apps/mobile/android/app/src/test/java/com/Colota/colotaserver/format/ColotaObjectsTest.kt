@@ -209,6 +209,23 @@ class ColotaObjectsTest {
     }
 
     @Test
+    fun `the trip edits seal to the fixtures' bytes and read as the browser reads them, apart from the places`() {
+        val tripEdits = fixture.getJSONObject("tripEdits")
+        val json = String(bytes(tripEdits, "plaintext"), Charsets.UTF_8).trimEnd(' ')
+        val sealed = bytes(tripEdits, "bytes")
+
+        assertArrayEquals(sealed, ColotaObjects.sealTripEdits(json, blockKey, sealed.copyOf(12)))
+        assertEquals(json, ColotaObjects.openTripEdits(sealed, blockKey))
+        assertNull(ColotaObjects.openPlaces(sealed, blockKey))
+        val entries = tripEdits.getJSONObject("fields").getJSONArray("edits")
+        val expected = (0 until entries.length()).map { i ->
+            val entry = entries.getJSONObject(i)
+            ListEdit(entry.getLong("before"), entry.getLong("after"), entry.getInt("action"), entry.getLong("at"))
+        }
+        assertEquals(expected, TripEditList.of(json)!!.edits)
+    }
+
+    @Test
     fun `a block opens to its points only with the account's block key and unchanged`() {
         for (block in blocks) {
             val (header, plaintext) = ColotaObjects.openBlock(bytes(block, "bytes"), blockKey)!!

@@ -789,7 +789,8 @@ class DatabaseHelper private constructor(context: Context) :
     /**
      * Persists manual trip boundary edits. Existing pairs are overwritten, so splitting a boundary
      * the user previously merged (or the reverse) resolves to whichever action came last. Each
-     * counts as an edit of the point after its boundary, so Colota Server gets it.
+     * counts as an edit of the point after its boundary, so Colota Server gets it, and is stamped at
+     * least a second after the edit it replaces, which may come from a browser whose clock runs ahead.
      */
     fun addBoundaryOverrides(overrides: List<Triple<Long, Long, Int>>): Int {
         requireNotRestoring()
@@ -801,7 +802,9 @@ class DatabaseHelper private constructor(context: Context) :
         try {
             db.compileStatement(
                 "INSERT OR REPLACE INTO $TABLE_BOUNDARY_OVERRIDES " +
-                    "(before_timestamp, after_timestamp, action, created_at) VALUES (?, ?, ?, ?)"
+                    "(before_timestamp, after_timestamp, action, created_at) VALUES (?1, ?2, ?3, MAX(?4, " +
+                    "COALESCE((SELECT created_at + 1 FROM $TABLE_BOUNDARY_OVERRIDES " +
+                    "WHERE before_timestamp = ?1 AND after_timestamp = ?2), 0)))"
             ).use { stmt ->
                 for ((before, after, action) in overrides) {
                     stmt.clearBindings()

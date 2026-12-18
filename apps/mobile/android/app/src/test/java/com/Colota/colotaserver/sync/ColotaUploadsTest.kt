@@ -4,6 +4,7 @@ import com.Colota.colotaserver.Answer
 import com.Colota.colotaserver.ColotaApi
 import com.Colota.colotaserver.TrashEntry
 import com.Colota.colotaserver.places.AccountPlaces
+import com.Colota.colotaserver.tripedits.AccountTripEdits
 import com.Colota.colotaserver.status.StatusSender
 import com.Colota.colotaserver.takeover.HistoryMismatch
 import com.Colota.util.AppLogger
@@ -39,13 +40,13 @@ class ColotaUploadsTest {
     }
     private val sync = mockk<ColotaSync>(relaxed = true)
     private val places = mockk<AccountPlaces>(relaxed = true)
+    private val tripEdits = mockk<AccountTripEdits>(relaxed = true)
     private val api = mockk<ColotaApi>()
     private val clients = mutableListOf<Pair<String, String?>>()
     private var now = 0L
-    private val uploads =
-        ColotaUploads(sync, storage, { url, token -> clients += url to token; api }, statusSender(newest = 0), places) {
-            now
-        }
+    private val uploads = ColotaUploads(
+        sync, storage, { url, token -> clients += url to token; api }, statusSender(newest = 0), places, tripEdits
+    ) { now }
 
     @Before
     fun setUp() {
@@ -107,10 +108,10 @@ class ColotaUploadsTest {
     }
 
     @Test
-    fun `a pass sends a places change and the status after its uploads and the trash, unsent counted from before it`() =
+    fun `a pass sends a places change, the trip edits and the status after its uploads and the trash`() =
         runBlocking {
             val status = statusSender(newest = 41)
-            val uploads = ColotaUploads(sync, storage, { _, _ -> api }, status, places) { now }
+            val uploads = ColotaUploads(sync, storage, { _, _ -> api }, status, places, tripEdits) { now }
             pair()
 
             uploads.run(userAsked = false)
@@ -120,6 +121,7 @@ class ColotaUploadsTest {
                 sync.sync(api, any())
                 api.trash()
                 places.push(api)
+                tripEdits.sync(api)
                 status.send(api, 41)
             }
         }
@@ -129,7 +131,7 @@ class ColotaUploadsTest {
         runBlocking {
             val status = statusSender(newest = 41)
             coEvery { status.send(any(), any()) } returns Answer.Retry(503)
-            val uploads = ColotaUploads(sync, storage, { _, _ -> api }, status, places) { now }
+            val uploads = ColotaUploads(sync, storage, { _, _ -> api }, status, places, tripEdits) { now }
             pair()
 
             uploads.run(userAsked = false)
@@ -146,13 +148,14 @@ class ColotaUploadsTest {
             coVerify(exactly = 4) { sync.sync(any(), any()) }
             coVerify(exactly = 3) { status.send(any(), any()) }
             coVerify(exactly = 3) { places.push(any()) }
+            coVerify(exactly = 3) { tripEdits.sync(any()) }
         }
 
     @Test
     fun `starting sends the status without waiting for a pass, and an unpaired phone sends none`() =
         runBlocking {
             val status = statusSender(newest = 7)
-            val uploads = ColotaUploads(sync, storage, { _, _ -> api }, status, places) { now }
+            val uploads = ColotaUploads(sync, storage, { _, _ -> api }, status, places, tripEdits) { now }
 
             uploads.started()
             coVerify(exactly = 0) { status.send(any(), any()) }
@@ -280,7 +283,7 @@ class ColotaUploadsTest {
         pair()
         var passes = 0
         val told = ColotaUploads(
-            sync, storage, { _, _ -> api }, statusSender(newest = 0), places, onPass = { passes++ }
+            sync, storage, { _, _ -> api }, statusSender(newest = 0), places, tripEdits, onPass = { passes++ }
         ) { now }
         coEvery { sync.sync(any(), any()) } returns Answer.Refused(401)
 
@@ -297,7 +300,7 @@ class ColotaUploadsTest {
         pair()
         var passes = 0
         val told = ColotaUploads(
-            sync, storage, { _, _ -> api }, statusSender(newest = 0), places, onPass = { passes++ }
+            sync, storage, { _, _ -> api }, statusSender(newest = 0), places, tripEdits, onPass = { passes++ }
         ) { now }
         every { sync.recordOutcome(any()) } throws IllegalStateException("The database is being restored")
 

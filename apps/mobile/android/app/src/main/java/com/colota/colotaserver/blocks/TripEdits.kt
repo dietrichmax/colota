@@ -34,8 +34,11 @@ internal object TripEdits {
         }
     }
 
-    /** Keeps the edits of [points], read from the server, as the app's own; an edit the phone holds stays as it is. */
-    fun take(db: SQLiteDatabase, day: Int, points: List<BlockPoint>, nowSeconds: Long) {
+    /**
+     * Keeps the edits of [points], read from the server, as the app's own; an edit the phone holds stays. Stamped 0,
+     * since a block doesn't say when its edit was made and the account's list counts over it.
+     */
+    fun take(db: SQLiteDatabase, day: Int, points: List<BlockPoint>) {
         db.compileStatement(
             "INSERT OR IGNORE INTO $TABLE_BOUNDARY_OVERRIDES (before_timestamp, after_timestamp, action, created_at) " +
                 "VALUES (?, ?, ?, ?)"
@@ -47,7 +50,7 @@ internal object TripEdits {
                 insert.bindLong(1, after - edit.gap)
                 insert.bindLong(2, after)
                 insert.bindLong(3, edit.action.toLong())
-                insert.bindLong(4, nowSeconds)
+                insert.bindLong(4, 0)
                 insert.executeInsert()
             }
         }

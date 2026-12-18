@@ -6,7 +6,7 @@
 import { useCallback, useState } from "react"
 import { SignedOut } from "../api.ts"
 import { editProblem } from "../components/features/history/tripText.ts"
-import { type BoundaryEdit, TRIP_EDIT_LIST, type TripChange } from "../history/tripEditing.ts"
+import { type BoundaryEdit, stampEdits, TRIP_EDIT_LIST, type TripChange } from "../history/tripEditing.ts"
 import { type TripEdit, withEdits } from "../../../../../packages/shared/src/tripEdits.ts"
 import { useSealedList } from "./useSealedList.ts"
 
@@ -14,9 +14,9 @@ const NO_EDITS: TripEdit[] = []
 
 /**
  * The account's trip edits, none while they load or when they don't open (`failed`), and `store`, which writes edits at
- * the current second, so they count over any stored before, and throws when that fails. `ready` is false until the list
- * opened, since nothing should write over a list it couldn't read; `storing` is true while a store runs, so a second
- * click can wait for it.
+ * the current second or after the edit each replaces (`stampEdits`), so they count over it, and throws when that fails.
+ * `ready` is false until the list opened, since nothing should write over a list it couldn't read; `storing` is true
+ * while a store runs, so a second click can wait for it.
  */
 export function useTripEdits(recoveryKey: Uint8Array, onSignedOut: () => void) {
   const { list, failed, change } = useSealedList(TRIP_EDIT_LIST, recoveryKey, onSignedOut)
@@ -26,12 +26,7 @@ export function useTripEdits(recoveryKey: Uint8Array, onSignedOut: () => void) {
       const at = Math.floor(Date.now() / 1000)
       setStoring(true)
       try {
-        await change((list) =>
-          withEdits(
-            list,
-            edits.map((edit) => ({ ...edit, at }))
-          )
-        )
+        await change((list) => withEdits(list, stampEdits(list, edits, at)))
       } catch (error) {
         if (error instanceof SignedOut) onSignedOut()
         throw error
