@@ -56,16 +56,16 @@ export function PlaceTable({ rows, sort, today, onSort, onOpen, selected, onSele
       {rows.map(({ place, visits }) => (
         <div key={place.id} className="place-table-row" role="row" data-selected={selected === place.id}>
           <span className="place-table-name" role="cell">
-              <span className="place-table-map">
-                <IconButton
-                  label={`Show ${place.name} on map`}
-                  title="Show on map"
-                  aria-pressed={selected === place.id}
-                  onClick={() => onSelect(place.id)}
-                >
-                  <PlacesIcon size={20} />
-                </IconButton>
-              </span>
+            <span className="place-table-map">
+              <IconButton
+                label={`Show ${place.name} on map`}
+                title="Show on map"
+                aria-pressed={selected === place.id}
+                onClick={() => onSelect(place.id)}
+              >
+                <PlacesIcon size={20} />
+              </IconButton>
+            </span>
             <a
               id={`place-link-${place.id}`}
               href={routeHash({ page: "places", tab: null, placeId: place.id })}

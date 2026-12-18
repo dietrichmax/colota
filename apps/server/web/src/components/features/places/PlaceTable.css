@@ -13,6 +13,7 @@
 
 .place-table-head {
   padding-bottom: var(--space-xs);
+  padding-left: var(--size-row);
 }
 
 .place-table-name {
@@ -113,17 +114,22 @@
 .place-table-name a::after {
   content: "";
   position: absolute;
-  inset: 0 0 0 var(--size-touch);
+  inset: 0 0 0 var(--size-row);
 }
 
 .place-table-row[data-selected="true"] {
+  --color-text: var(--color-on-primary-container);
+  --color-text-secondary: var(--color-on-primary-container);
   background-color: var(--color-primary-container);
 }
 
+/* The map button sits in the row's left padding, beside the link that covers the rest of the row. */
 .place-table-map {
+  position: absolute;
+  inset: 0 auto 0 0;
   display: grid;
   place-items: center;
-  width: var(--size-touch);
+  width: var(--size-row);
 }
 
 .place-table-name a:focus-visible {
@@ -157,6 +163,7 @@
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 0;
+    padding-left: 0;
   }
 
   .place-table-head button {

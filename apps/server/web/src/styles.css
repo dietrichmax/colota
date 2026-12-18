@@ -1,6 +1,6 @@
 :root {
   scrollbar-gutter: stable;
-  --wide-page-width: calc(1440px + 2 * var(--space-xl));
+  --nav-height: 72px;
   --space-6: calc(var(--space-xs) + var(--space-xxs));
   --space-20: calc(var(--space-lg) + var(--space-xs));
   --shadow-floating: 0 1px 3px color-mix(in srgb, var(--color-overlay) 40%, transparent);
@@ -46,7 +46,7 @@ code {
 }
 
 .page.wide {
-  max-width: var(--wide-page-width);
+  max-width: calc(1440px + 2 * var(--space-xl));
 }
 
 /* The unlock page keeps the width of a plain page inside the wide one, so the account menu stays at the edge. */
@@ -198,11 +198,10 @@ code {
 
 .shell {
   display: flex;
-  flex-direction: column;
-  min-height: 100vh;
+  min-height: 100dvh;
 }
 
-/* Off screen until a keyboard reaches it, then over the navigation. */
+/* Off screen until a keyboard reaches it, then over the rail's top corner. */
 .skip-link {
   position: absolute;
   left: -9999px;
@@ -221,7 +220,7 @@ code {
 
 .shell > .page {
   flex: 1 1 auto;
-  width: 100%;
+  min-width: 0;
 }
 
 @media (max-width: 700px) {

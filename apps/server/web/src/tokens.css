@@ -2,7 +2,7 @@
 :root {
   --color-primary: #242528;
   --color-primary-dark: #303136;
-  --color-primary-container: #DFE0E4;
+  --color-primary-container: #D4D6DA;
   --color-on-primary-container: #303136;
   --color-well: #EDEEF0;
   --color-success: #2E7D32;
@@ -63,18 +63,18 @@
   :root {
     --color-primary: #E8EAED;
     --color-primary-dark: #D4D6DA;
-    --color-primary-container: #393B40;
+    --color-primary-container: #3D3F44;
     --color-on-primary-container: #F4F5F6;
-    --color-well: #26282B;
+    --color-well: #2B2D30;
     --color-success: #4CAF50;
     --color-warning: #FB923C;
     --color-error: #F16765;
     --color-info: #5793F5;
     --color-background: #121314;
-    --color-background-elevated: #191A1D;
-    --color-card: #191A1D;
+    --color-background-elevated: #1E1F22;
+    --color-card: #1E1F22;
     --color-surface-raised: #26282B;
-    --color-surface: #191A1D;
+    --color-surface: #1E1F22;
     --color-text: #E8EAED;
     --color-text-secondary: #B7BAC0;
     --color-text-light: #949494;

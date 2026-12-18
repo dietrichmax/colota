@@ -80,8 +80,9 @@
 
 /* The open one, as the app marks a selected row: the primary container, not a border. */
 .pick-row[aria-current] {
+  --color-text-secondary: var(--color-on-primary-container);
   background-color: var(--color-primary-container);
-  color: var(--color-text);
+  color: var(--color-on-primary-container);
 }
 
 .pick-row[aria-current] .pick-row-label {

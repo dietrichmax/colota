@@ -4,21 +4,22 @@
 }
 
 .day {
-  --day-height: max(460px, calc(100dvh - 220px));
+  --day-height: max(460px, calc(100dvh - 152px));
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-lg);
 }
 
 .day-stage {
   position: relative;
-  flex: 1;
+  flex: 999 1 400px;
   min-width: 0;
   height: var(--day-height);
 }
 
 @media (max-width: 1140px) {
   .day {
-    --day-height: max(460px, calc(100dvh - 280px));
+    --day-height: max(460px, calc(100dvh - 212px));
   }
 }
 
@@ -49,14 +50,45 @@
   }
 
   .day {
-    --day-height: max(420px, calc(100dvh - 320px));
+    --day-height: max(420px, calc(100dvh - 330px));
   }
 
   .day[data-view="map"] .day-summary {
     display: none;
   }
 
-  /* Hidden but laid out, so the map keeps its size and can still fit a day or an entry picked in the list. */
+  /* The tabs and the map run from edge to edge, and the map down to the navigation, as in the app. */
+  .content > .map-tabs {
+    margin-inline: calc(-1 * var(--space-xl));
+  }
+
+  .page:has(.day[data-view="map"]) {
+    padding-bottom: var(--nav-height);
+  }
+
+  .content:has(> .day[data-view="map"]) {
+    flex: 1 0 auto;
+  }
+
+  .day[data-view="map"] {
+    flex: 1 0 auto;
+    min-height: 420px;
+    margin-inline: calc(-1 * var(--space-xl));
+  }
+
+  .map-tabs + .day[data-view="map"] {
+    margin-top: calc(-1 * var(--space-xl));
+  }
+
+  .day[data-view="map"] .day-stage {
+    height: auto;
+  }
+
+  .day[data-view="map"] .day-map {
+    border-radius: 0;
+  }
+
+  /* Hidden but laid out, so the map can still fit a day or an entry picked in the list. */
   .day[data-view="list"] {
     position: relative;
     overflow: hidden;
@@ -64,7 +96,7 @@
 
   .day[data-view="list"] .day-stage {
     position: absolute;
-    inset: 0 0 auto;
+    inset: 0 calc(-1 * var(--space-xl)) auto;
     visibility: hidden;
   }
 }
