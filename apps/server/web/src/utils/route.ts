@@ -34,6 +34,12 @@ export function routeFrom(hash: string): Route {
   return { page: "history", tab: null }
 }
 
+/** Where a place's page goes back to: History when it was opened from there, else the list of places. */
+export const placeBackOf = (back: unknown): Route =>
+  typeof back === "string" && routeFrom(back).page === "history"
+    ? { page: "history", tab: null }
+    : { page: "places", tab: null }
+
 export function routeHash({ page, tab, placeId, date, start }: Route): string {
   if (page === "settings") return tab ? `#settings/${tab}` : "#settings"
   if (page === "places") return placeId ? `#places/${placeId}` : "#places"

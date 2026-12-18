@@ -5,7 +5,7 @@
 
 import type { Timeline } from "../../../history/timeline.ts"
 import { EntryMark } from "./EntryMark.tsx"
-import { describe, distance, duration, endOf, startOf } from "./entryText.ts"
+import { describe, distance, duration, endOf, line, startOf } from "./entryText.ts"
 import { Stats, SummaryCard } from "./SummaryCard.tsx"
 
 type Props = {
@@ -53,7 +53,7 @@ function DayEntries({
                 <EntryMark entry={entry} />
                 <span className="day-entry-text">
                   <span>{title}</span>
-                  <span>{sub}</span>
+                  <span>{line(...sub)}</span>
                 </span>
               </button>
             </li>
