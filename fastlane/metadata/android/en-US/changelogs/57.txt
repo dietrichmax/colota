@@ -4,4 +4,4 @@
 - Import reads more KML and CSV files
 - Importing years of Google Timeline no longer crashes the app
 - Trip detail works out a missing speed and points without speed or altitude no longer show 0
-- New languages: Japanese and Hungarian
+- New languages: Japanese, Hungarian and Korean
