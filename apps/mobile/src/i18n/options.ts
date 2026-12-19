@@ -7,9 +7,10 @@ import en from "./locales/en.json"
 import es from "./locales/es.json"
 import hu from "./locales/hu.json"
 import ja from "./locales/ja.json"
+import ko from "./locales/ko.json"
 import zh from "./locales/zh.json"
 
-export const SUPPORTED_LANGUAGES = ["en", "es", "hu", "ja", "zh"] as const
+export const SUPPORTED_LANGUAGES = ["en", "es", "hu", "ja", "ko", "zh"] as const
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number]
 
 type CatalogKey = keyof typeof en
@@ -26,6 +27,7 @@ export const LANGUAGE_NAMES: Record<SupportedLanguage, string> = {
   es: "Español",
   hu: "Magyar",
   ja: "日本語",
+  ko: "한국어",
   zh: "简体中文"
 }
 
@@ -43,6 +45,7 @@ export const I18N_OPTIONS = {
     es: { translation: es },
     hu: { translation: hu },
     ja: { translation: ja },
+    ko: { translation: ko },
     zh: { translation: zh }
   },
   interpolation: { escapeValue: false },
