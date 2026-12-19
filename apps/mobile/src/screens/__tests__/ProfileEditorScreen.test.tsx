@@ -511,12 +511,14 @@ describe("ProfileEditorScreen", () => {
       jest.useRealTimers()
     })
 
-    it("leaves the accuracy filter empty to follow Tracking & sync, and names what empty means", () => {
+    it("leaves the accuracy filter empty to follow Tracking & sync, and says a value does not decide when profiles switch", () => {
       mockSettings = { ...mockSettings, filterInaccurateLocations: true, accuracyThreshold: 50 }
       const { getByTestId, getByText, unmount } = renderNew()
 
       expect(getByTestId("accuracy-input").props.value).toBe("")
-      expect(getByText(/^At least 1 m\. Empty uses the 50 m from Tracking & sync/)).toBeTruthy()
+      expect(
+        getByText(/^At least 1 m\. Empty uses the 50 m from Tracking & sync\. .* not when profiles switch\.$/)
+      ).toBeTruthy()
       unmount()
 
       mockSettings = { ...mockSettings, filterInaccurateLocations: false }
