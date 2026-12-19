@@ -874,7 +874,7 @@
   "profile.when.faster": "When faster than {{speed}}",
   "profile.when.slower": "When slower than {{speed}}",
   "profileEditor.accuracy": "Accuracy filter",
-  "profileEditor.accuracy.hint": "At least 1 {{unit}}. Empty uses the {{threshold}} from Tracking & sync; a value replaces it while this profile is active.",
+  "profileEditor.accuracy.hint": "At least 1 {{unit}}. Empty uses the {{threshold}} from Tracking & sync. A value only changes what this profile records, not when profiles switch.",
   "profileEditor.accuracy.hintOff": "At least 1 {{unit}}. Empty keeps every fix, as Tracking & sync does; a value drops less accurate fixes while this profile is active.",
   "profileEditor.activation": "Activation delay",
   "profileEditor.activation.hint": "How long the condition must hold first. 0 switches at once, longer ignores a brief plug or unplug.",
