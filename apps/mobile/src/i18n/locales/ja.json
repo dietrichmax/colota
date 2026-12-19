@@ -832,7 +832,7 @@
   "profile.when.faster": "{{speed}}より速いとき",
   "profile.when.slower": "{{speed}}より遅いとき",
   "profileEditor.accuracy": "精度フィルター",
-  "profileEditor.accuracy.hint": "1 {{unit}}以上。空欄の場合は、トラッキングと同期の{{threshold}}を使います。値を入れても変わるのはこのプロファイルで記録する測位だけで、プロファイルが切り替わるタイミングは変わりません。",
+  "profileEditor.accuracy.hint": "1 {{unit}}以上。空欄の場合は、トラッキングと同期の{{threshold}}を使います。値を入れると、このプロファイルで記録する測位が変わります。トラッキングと同期より緩い値は、速度の条件の判定にも使われます。",
   "profileEditor.accuracy.hintOff": "1 {{unit}}以上。空欄の場合は、トラッキングと同期と同じく、すべての測位を保持します。値を入れると、このプロファイルが有効な間は精度の低い測位を除外します。",
   "profileEditor.activation": "有効化の遅延",
   "profileEditor.activation.hint": "条件がどれだけ続いたら切り替えるか。0 なら即座に切り替わり、長くすると、充電器を一瞬つないだり外したりしても無視されます。",

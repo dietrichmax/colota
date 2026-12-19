@@ -1,0 +1,1 @@
+- A speed profile's looser accuracy filter now also counts for switching

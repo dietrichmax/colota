@@ -1027,14 +1027,16 @@ class LocationForegroundService : Service() {
      * accuracy radii. Rejections leave [prev] as the anchor; [IMPOSSIBLE_JUMP_REANCHOR_MIN_REJECTIONS] of them over
      * [IMPOSSIBLE_JUMP_REANCHOR_MS] mean the anchor is the bad fix, so the newest one passes.
      */
-    private fun isImpossibleTravel(prev: Location, location: Location): Boolean {
+    /** [counts] false judges without touching the re-anchor run, for a fix that is never recorded. */
+    private fun isImpossibleTravel(prev: Location, location: Location, counts: Boolean = true): Boolean {
         val gapSec = maxOf(fixGapMs(prev, location), 0L) / 1000f
         val allowance = MAX_PLAUSIBLE_GROUND_SPEED_MPS * gapSec + prev.accuracy + location.accuracy
         val distance = prev.distanceTo(location)
         if (distance <= allowance) {
-            clearImpossibleJumpRun()
+            if (counts) clearImpossibleJumpRun()
             return false
         }
+        if (!counts) return true
         val runStart = impossibleJumpRunStart ?: location.also { impossibleJumpRunStart = it }
         val runMs = fixGapMs(runStart, location)
         if (runMs >= IMPOSSIBLE_JUMP_REANCHOR_MS && impossibleJumpRejections >= IMPOSSIBLE_JUMP_REANCHOR_MIN_REJECTIONS) {
@@ -1061,12 +1063,14 @@ class LocationForegroundService : Service() {
         // Stamped before the filters: the header time is the last fix received, saved or not.
         lastFixEpochMs = location.time
         updateNotification()
-        // Profiles switch on what the global filter passes; an active profile's threshold decides only what is recorded.
+        // Profiles switch on what the global filter passes, a looser speed profile also on what its own passes; an
+        // active profile's threshold decides what is recorded.
         val globalThreshold = config.accuracyThreshold.takeIf { config.filterInaccurateLocations }
         val recordThreshold = profileAccuracyThreshold ?: globalThreshold
         val passesGlobal = globalThreshold == null || location.accuracy <= globalThreshold
         val recordable = recordThreshold == null || location.accuracy <= recordThreshold
-        if (!passesGlobal && !recordable) {
+        val forLooserSpeed = !passesGlobal && profileManager.looserSpeedProfileTakes(location.accuracy)
+        if (!passesGlobal && !recordable && !forLooserSpeed) {
             AppLogger.d(TAG, "Location filtered: accuracy ${location.accuracy}m > threshold ${recordThreshold}m")
             return
         }
@@ -1083,7 +1087,7 @@ class LocationForegroundService : Service() {
         // Impossible-travel filter: no gap is long enough to excuse outrunning an airliner. Covers what the
         // position-jump filter below can't judge - a fix after a long gap or without chip speed, such as
         // a GNSS spoofer moving the phone to another continent while it lies at home.
-        if (prev != null && isImpossibleTravel(prev, location)) return
+        if (prev != null && isImpossibleTravel(prev, location, counts = passesGlobal || recordable)) return
 
         // An infinite or NaN speed counts as not reported, so the fallback below can derive one.
         if (location.hasSpeed() && !location.speed.isFinite()) location.removeSpeed()
@@ -1104,10 +1108,12 @@ class LocationForegroundService : Service() {
             }
         }
 
+        val chipSpeed = location.speed.takeIf { location.hasSpeed() }
         applySpeedFallback(location)
 
         // Before distance filter so stationary locations still update the speed buffer
         if (passesGlobal) profileManager.onLocationUpdate(location)
+        else if (forLooserSpeed) profileManager.onLooserFix(location, chipSpeed)
         if (!recordable) {
             AppLogger.d(TAG, "Location filtered: accuracy ${location.accuracy}m > profile threshold ${recordThreshold}m")
             return
@@ -1869,6 +1875,7 @@ class LocationForegroundService : Service() {
         profileManager.defaultDistance = loaded.minUpdateDistance
         profileManager.defaultSyncInterval = loaded.syncIntervalSeconds
         profileManager.defaultAccuracyMode = loaded.accuracyMode
+        profileManager.defaultAccuracyThreshold = loaded.accuracyThreshold.takeIf { loaded.filterInaccurateLocations }
 
         // A START on a running service reloads the global values; an active profile keeps its own.
         config = profileManager.activeConfig()

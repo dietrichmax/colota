@@ -445,6 +445,58 @@ class LocationForegroundServiceTest {
     }
 
     @Test
+    fun `a fix only a looser speed profile accepts reaches it with its chip speed and is not recorded`() = testScope.runTest {
+        every { profileManager.looserSpeedProfileTakes(75f) } returns true
+        val location = mockLocation(accuracy = 75f, speed = 33f)
+
+        invokeHandleLocationUpdate(location)
+
+        verify { profileManager.onLooserFix(location, 33f) }
+        verify(exactly = 0) { profileManager.onLocationUpdate(any()) }
+        verify(exactly = 0) { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `an active looser speed profile keeps judging on the fixes it records`() = testScope.runTest {
+        setField("profileAccuracyThreshold", 1500f)
+        every { profileManager.looserSpeedProfileTakes(75f) } returns true
+        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
+        val location = mockLocation(accuracy = 75f, speed = 33f)
+
+        invokeHandleLocationUpdate(location)
+
+        verify { profileManager.onLooserFix(location, 33f) }
+        verify { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a looser speed profile gets the chip speed, not the one the fallback derives`() = testScope.runTest {
+        every { profileManager.looserSpeedProfileTakes(75f) } returns true
+        val now = System.currentTimeMillis()
+        setField("lastKnownLocation", mockLocation(time = now - 5_000, distanceTo = 50f))
+        var derived = false
+        val location = mockLocation(accuracy = 75f, hasSpeed = false, time = now)
+        every { location.hasSpeed() } answers { derived }
+        every { location.setSpeed(any()) } answers { derived = true }
+
+        invokeHandleLocationUpdate(location)
+
+        verify { location.setSpeed(any()) }
+        verify { profileManager.onLooserFix(location, null) }
+    }
+
+    @Test
+    fun `a fix only a looser speed profile accepts leaves the impossible travel run alone`() = testScope.runTest {
+        every { profileManager.looserSpeedProfileTakes(75f) } returns true
+        setField("lastKnownLocation", mockLocation(time = System.currentTimeMillis() - 5_000))
+        setField("impossibleJumpRejections", 2)
+
+        invokeHandleLocationUpdate(mockLocation(accuracy = 75f))
+
+        assertEquals(2, getField<Int>("impossibleJumpRejections"))
+    }
+
+    @Test
     fun `an active profile's stricter accuracy threshold keeps fixes out of the record but still shows them to the profile rules`() = testScope.runTest {
         setField("profileAccuracyThreshold", 20f)
         val location = mockLocation(accuracy = 30f)
@@ -4182,6 +4234,24 @@ class LocationForegroundServiceTest {
             invokeLoadConfigFromIntent(null)
 
             verify { profileManager.defaultAccuracyMode = LocationAccuracy.BALANCED }
+        } finally {
+            unmockkObject(ServiceConfig.Companion)
+        }
+    }
+
+    @Test
+    fun `loadConfigFromIntent hands the global accuracy filter to the ProfileManager only while it is on`() {
+        mockkObject(ServiceConfig.Companion)
+        try {
+            every { ServiceConfig.fromDatabase(any()) } returns
+                ServiceConfig(filterInaccurateLocations = true, accuracyThreshold = 20f)
+            invokeLoadConfigFromIntent(null)
+            verify { profileManager.defaultAccuracyThreshold = 20f }
+
+            every { ServiceConfig.fromDatabase(any()) } returns
+                ServiceConfig(filterInaccurateLocations = false, accuracyThreshold = 20f)
+            invokeLoadConfigFromIntent(null)
+            verify { profileManager.defaultAccuracyThreshold = null }
         } finally {
             unmockkObject(ServiceConfig.Companion)
         }

@@ -810,7 +810,7 @@
   "profile.when.faster": "{{speed}} sebesség felett",
   "profile.when.slower": "{{speed}} sebesség alatt",
   "profileEditor.accuracy": "Pontossági szűrő",
-  "profileEditor.accuracy.hint": "Legalább 1 {{unit}}. Üresen a Követés és szinkronizálás {{threshold}} értéke érvényes. A megadott érték csak azt befolyásolja, amit ez a profil rögzít, a profilváltás idejét nem.",
+  "profileEditor.accuracy.hint": "Legalább 1 {{unit}}. Üresen a Követés és szinkronizálás {{threshold}} értéke érvényes. A megadott érték azt befolyásolja, amit ez a profil rögzít; egy lazább érték a sebességfeltételnél is számít.",
   "profileEditor.accuracy.hintOff": "Legalább 1 {{unit}}. Üresen minden pont megmarad, ahogy a Követés és szinkronizálás beállításban is; megadott érték esetén a pontatlanabb pontokat elveti, amíg ez a profil aktív.",
   "profileEditor.activation": "Bekapcsolási késleltetés",
   "profileEditor.activation.hint": "Mennyi ideig kell előbb teljesülnie a feltételnek. 0 esetén azonnal vált, hosszabb idő esetén figyelmen kívül hagyja a rövid be- vagy kidugást.",
