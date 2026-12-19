@@ -1,4 +1,5 @@
 .place-map {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-xs);
@@ -14,4 +15,9 @@
 
 .place-map figcaption a {
   color: var(--color-text-secondary);
+}
+
+.place-map .button.icon-button {
+  background-color: var(--color-surface-raised);
+  box-shadow: var(--shadow-floating);
 }

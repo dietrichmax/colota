@@ -1,4 +1,6 @@
 :root {
+  scrollbar-gutter: stable;
+  --nav-height: 72px;
   --space-6: calc(var(--space-xs) + var(--space-xxs));
   --space-20: calc(var(--space-lg) + var(--space-xs));
   --shadow-floating: 0 1px 3px color-mix(in srgb, var(--color-overlay) 40%, transparent);
@@ -86,6 +88,37 @@ code {
   gap: var(--space-xl);
 }
 
+.workspace-header,
+.workspace-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md) var(--space-xl);
+  min-height: 40px;
+}
+
+.workspace-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-left: auto;
+  min-height: 40px;
+}
+
+@media (pointer: coarse) {
+  .workspace-context,
+  .workspace-actions {
+    min-height: var(--size-touch);
+  }
+}
+
+@media (max-width: 1140px) {
+  .workspace-context {
+    order: 1;
+    flex: 1 1 100%;
+  }
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -165,7 +198,7 @@ code {
 
 .shell {
   display: flex;
-  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 /* Off screen until a keyboard reaches it, then over the rail's top corner. */

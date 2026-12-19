@@ -6,6 +6,7 @@
   border: 0;
   background: none;
   color: var(--color-link);
+  text-decoration: underline;
   font: inherit;
   cursor: pointer;
 }
@@ -13,12 +14,6 @@
 .setup-restore-link:disabled {
   color: var(--color-text-disabled);
   cursor: default;
-}
-
-@media (hover: hover) {
-  .setup-restore-link:enabled:hover {
-    text-decoration: underline;
-  }
 }
 
 .setup-restore-link:focus-visible {

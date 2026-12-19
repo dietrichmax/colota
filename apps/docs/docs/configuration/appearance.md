@@ -20,6 +20,8 @@ Appearance settings are included in a [backup](/docs/guides/backup-restore), exc
 
 ## Theme
 
+Buttons, switches and selections use neutral colors by default. A switch has a solid track when on and an outlined track when off. Text actions on the welcome card and in Request format are underlined. The routes on the map keep their trip colors.
+
 **System** follows the phone's dark theme setting and changes with it. **Light** and **Dark** keep the app in one theme whatever the phone uses. The map loads the dark style in dark theme and the light style otherwise.
 
 ## Wallpaper Colors

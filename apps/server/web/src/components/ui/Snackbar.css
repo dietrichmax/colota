@@ -21,6 +21,7 @@
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-link);
+  text-decoration: underline;
   font: inherit;
   font-weight: 600;
   cursor: pointer;

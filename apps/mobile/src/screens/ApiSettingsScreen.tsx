@@ -837,6 +837,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.sm
   },
   resetAllText: {
+    textDecorationLine: "underline",
     fontSize: fontSizes.label,
     ...fonts.semiBold
   },
@@ -922,6 +923,7 @@ const styles = StyleSheet.create({
     marginTop: space.sm
   },
   copyButtonText: {
+    textDecorationLine: "underline",
     fontSize: fontSizes.label,
     ...fonts.semiBold
   },

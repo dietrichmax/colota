@@ -298,12 +298,13 @@ describe("ApiSettingsScreen", () => {
     it("offers Reset all as a button once a field is modified", () => {
       // The heading's action was a bare Pressable, so a screen reader announced the words with
       // no role and nothing said it was pressable.
-      const { getByRole, getByDisplayValue } = renderScreen()
+      const { getByRole, getByDisplayValue, getByText } = renderScreen()
 
       const latInput = getByDisplayValue("lat")
       fireEvent.changeText(latInput, "latitude")
 
       expect(getByRole("button", { name: "Reset all" })).toBeTruthy()
+      expect(getByText("Reset all")).toHaveStyle({ textDecorationLine: "underline" })
     })
   })
 
@@ -329,9 +330,10 @@ describe("ApiSettingsScreen", () => {
     it("offers the payload copy as a button, in sentence case", () => {
       // A bare Pressable with no role: TalkBack announced the word and nothing else. COPY was
       // also the last caps label left after the sentence-case sweep.
-      const { getByRole } = renderScreen()
+      const { getByRole, getByText } = renderScreen()
 
       expect(getByRole("button", { name: "Copy" })).toBeTruthy()
+      expect(getByText("Copy")).toHaveStyle({ textDecorationLine: "underline" })
     })
   })
 

@@ -11,8 +11,8 @@
   width: var(--size-touch);
   height: var(--size-touch);
   border-radius: var(--radius-pill);
-  background-color: var(--color-primary);
-  color: var(--color-text-on-primary);
+  background-color: var(--color-well);
+  color: var(--color-text);
   font-size: var(--fs-heading);
   font-weight: 600;
 }

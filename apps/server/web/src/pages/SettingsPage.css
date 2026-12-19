@@ -33,6 +33,18 @@
 
 .settings-nav {
   grid-area: nav;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+}
+
+.settings-nav .rows-head {
+  margin: 0;
+  padding-inline: var(--space-lg);
+}
+
+.settings-nav .rows-head h2 {
+  font-size: var(--fs-body);
 }
 
 .settings-panel {

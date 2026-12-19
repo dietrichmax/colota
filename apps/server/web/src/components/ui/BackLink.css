@@ -7,6 +7,7 @@
   border: 0;
   background: none;
   color: var(--color-link);
+  text-decoration: underline;
   font: inherit;
   font-size: var(--fs-description);
   font-weight: 500;
@@ -16,12 +17,6 @@
 .back-link svg {
   width: 16px;
   height: 16px;
-}
-
-@media (hover: hover) {
-  .back-link:hover {
-    text-decoration: underline;
-  }
 }
 
 .back-link:focus-visible {
