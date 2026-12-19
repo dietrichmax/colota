@@ -425,7 +425,6 @@ Supporting utilities in `mapUtils.ts`:
 | `buildTrackPointsGeoJSON` | Creates `Point` features with speed, timestamp, accuracy, and altitude properties |
 | `buildGeofencesGeoJSON` | Creates fill polygons and label points for geofence visualization |
 | `computeTrackBounds` | Computes the bounding box for a set of track locations |
-| `darkifyStyle` | Transforms OpenFreeMap vector style JSON into a dark theme variant by overriding paint properties |
 
 ### Utils
 

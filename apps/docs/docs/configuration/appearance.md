@@ -22,6 +22,8 @@ Appearance settings are included in a [backup](/docs/guides/backup-restore), exc
 
 **System** follows the phone's dark theme setting and changes with it. **Light** and **Dark** keep the app in one theme whatever the phone uses. The map loads the dark style in dark theme and the light style otherwise.
 
+Both themes use neutral colors for buttons and switches. Trip colors on the map stay as they are.
+
 ## Wallpaper Colors
 
 Android 12 and later only. On older versions the row is not shown.

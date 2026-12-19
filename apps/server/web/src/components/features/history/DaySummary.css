@@ -89,7 +89,9 @@
 }
 
 .day-entries button[aria-pressed="true"] {
+  --color-text-secondary: var(--color-on-primary-container);
   background-color: var(--color-primary-container);
+  color: var(--color-on-primary-container);
 }
 
 @media (hover: hover) {

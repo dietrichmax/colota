@@ -1,0 +1,1 @@
+- Neutral colors replace teal in light and dark theme, and switches are outlined when off

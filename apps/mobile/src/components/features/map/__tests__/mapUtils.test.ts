@@ -6,7 +6,6 @@ import {
   buildTrackPointsGeoJSON,
   buildGeofencesGeoJSON,
   computeTrackBounds,
-  darkifyStyle,
   TRACK_LINE_STYLE,
   TRACK_CASING_STYLE
 } from "../mapUtils"
@@ -396,123 +395,6 @@ describe("computeTrackBounds", () => {
       sw: [13.3, 52.5],
       ne: [13.45, 52.55]
     })
-  })
-})
-
-// ============================================================================
-// darkifyStyle
-// ============================================================================
-
-describe("darkifyStyle", () => {
-  it("does not mutate the original style object", () => {
-    const original = { version: 8, layers: [{ id: "bg", type: "background", paint: { "background-color": "#fff" } }] }
-    const copy = JSON.parse(JSON.stringify(original))
-    darkifyStyle(original)
-    expect(original).toEqual(copy)
-  })
-
-  it("sets dark background color", () => {
-    const style = { version: 8, layers: [{ id: "bg", type: "background", paint: {} }] }
-    const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["background-color"]).toBe("#1a1a2e")
-  })
-
-  it("darkifies water fill layers", () => {
-    const style = { version: 8, layers: [{ id: "water-fill", type: "fill", paint: {} }] }
-    const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["fill-color"]).toBe("#0d1b2a")
-  })
-
-  it("darkifies building fill layers with outline", () => {
-    const style = { version: 8, layers: [{ id: "building-3d", type: "fill", paint: {} }] }
-    const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["fill-color"]).toBe("#252545")
-    expect(result.layers[0].paint["fill-outline-color"]).toBe("#3a3a60")
-  })
-
-  it("darkifies park/grass fills with green tint", () => {
-    const style = { version: 8, layers: [{ id: "landuse-park", type: "fill", paint: {} }] }
-    const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["fill-color"]).toBe("#162e20")
-  })
-
-  it("darkifies wood/forest fills with deep green", () => {
-    const style = { version: 8, layers: [{ id: "landcover-wood", type: "fill", paint: {} }] }
-    const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["fill-color"]).toBe("#132618")
-  })
-
-  it("darkifies sand fills with warm tone", () => {
-    const style = { version: 8, layers: [{ id: "landcover-sand", type: "fill", paint: {} }] }
-    const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["fill-color"]).toBe("#2a2820")
-  })
-
-  it("darkifies residential fills distinctly from raw land", () => {
-    const style = { version: 8, layers: [{ id: "landuse-residential", type: "fill", paint: {} }] }
-    const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["fill-color"]).toBe("#181c36")
-  })
-
-  it("darkifies generic fill layers as land", () => {
-    const style = { version: 8, layers: [{ id: "landuse-cemetery", type: "fill", paint: {} }] }
-    const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["fill-color"]).toBe("#16213e")
-  })
-
-  it("darkifies major road lines", () => {
-    const style = { version: 8, layers: [{ id: "motorway-line", type: "line", paint: {} }] }
-    const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["line-color"]).toBe("#3a3a5c")
-  })
-
-  it("darkifies secondary/tertiary road lines distinctly", () => {
-    const style = { version: 8, layers: [{ id: "highway-secondary-tertiary", type: "line", paint: {} }] }
-    const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["line-color"]).toBe("#323252")
-  })
-
-  it("darkifies railway lines with distinct color", () => {
-    const style = { version: 8, layers: [{ id: "railway", type: "line", paint: {} }] }
-    const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["line-color"]).toBe("#3d3050")
-  })
-
-  it("darkifies boundary lines", () => {
-    const style = { version: 8, layers: [{ id: "admin-boundary", type: "line", paint: {} }] }
-    const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["line-color"]).toBe("#4a4a6a")
-  })
-
-  it("darkifies water lines", () => {
-    const style = { version: 8, layers: [{ id: "water-line", type: "line", paint: {} }] }
-    const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["line-color"]).toBe("#0d1b2a")
-  })
-
-  it("darkifies generic road lines", () => {
-    const style = { version: 8, layers: [{ id: "street-minor", type: "line", paint: {} }] }
-    const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["line-color"]).toBe("#2a2a4a")
-  })
-
-  it("darkifies symbol layers with text color and halo", () => {
-    const style = { version: 8, layers: [{ id: "place-label", type: "symbol", paint: {} }] }
-    const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["text-color"]).toBe("#c8c8d8")
-    expect(result.layers[0].paint["text-halo-color"]).toBe("#1a1a2e")
-    expect(result.layers[0].paint["text-halo-width"]).toBe(1)
-  })
-
-  it("handles layers with no paint property", () => {
-    const style = { version: 8, layers: [{ id: "bg", type: "background" }] }
-    const result = darkifyStyle(style) as any
-    expect(result.layers[0].paint["background-color"]).toBe("#1a1a2e")
-  })
-
-  it("handles style with no layers", () => {
-    const result = darkifyStyle({ version: 8 }) as any
-    expect(result.version).toBe(8)
   })
 })
 

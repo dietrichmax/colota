@@ -1,6 +1,6 @@
 import React from "react"
 import { render, fireEvent } from "@testing-library/react-native"
-import { StyleSheet, Switch } from "react-native"
+import { StyleSheet } from "react-native"
 import { lightColors } from "@colota/shared"
 import { size, space } from "../../../constants"
 
@@ -9,6 +9,7 @@ jest.mock("../../../hooks/useTheme", () => ({
 }))
 
 import { ListItem } from "../ListItem"
+import { Toggle } from "../Toggle"
 
 describe("ListItem", () => {
   it("says whether the panel it opens is showing", () => {
@@ -79,13 +80,13 @@ describe("ListItem", () => {
         sub="When charging"
         onPress={onPress}
         testID="row"
-        trailing={<Switch testID="use" value onValueChange={onValueChange} />}
+        trailing={<Toggle accessibilityLabel="Driving" value onValueChange={onValueChange} />}
       />
     )
 
     fireEvent.press(getByTestId("row"))
     expect(onPress).toHaveBeenCalledTimes(1)
-    fireEvent(getByRole("switch"), "valueChange", false)
+    fireEvent.press(getByRole("switch", { name: "Driving", checked: true }))
     expect(onValueChange).toHaveBeenCalledWith(false)
     expect(onPress).toHaveBeenCalledTimes(1)
 
