@@ -1,10 +1,7 @@
-- New languages: Japanese and Hungarian
-- Import reads more KML and CSV files from other apps and QGIS
-- A KML file exported from Colota imports with its accuracy, speed, bearing and battery
-- CSV files are no longer greyed out in the import file picker
-- Importing years of Google Timeline no longer crashes the app
+- History's Trips tab is now Timeline: stays between trips show as numbered places, on the map too
+- Name a place from a stay and every stay there takes its name
 - Import a Dawarich or GeoPulse export, with steps for each app
-- Points without speed or altitude no longer show 0
-- Trip detail works out a missing speed from time and distance
-- History's Trips tab is now Timeline: the stays between trips show as numbered places, on the map too
-- Name a place from a stay, and every stay there takes its name
+- Import reads more KML and CSV files
+- Importing years of Google Timeline no longer crashes the app
+- Trip detail works out a missing speed and points without speed or altitude no longer show 0
+- New languages: Japanese, Hungarian and Korean

@@ -48,12 +48,12 @@ integrations:
   - [Traccar, traccar]
   - [Custom Backend, custom-backend]
 heroShots:
-  - "Dashboard|Dashboard"
   - "LocationHistory|Location history"
-screenshots:
-  - "Geofences|Geofences"
   - "Trips|Timeline"
+screenshots:
   - "TripDetails|Trip detail"
+  - "Import|Import"
   - "ProfileEditor|Profile editor"
+  - "Geofences|Geofences"
   - "Settings|Settings"
 ---

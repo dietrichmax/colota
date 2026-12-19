@@ -1,27 +1,21 @@
 [
   {
-    "source": "Dashboard.png",
-    "shot": "Dashboard, tracking on, map on your position, synced to a server",
-    "headline": "Your location.\nYour server.",
-    "subline": "Open source. No telemetry."
-  },
-  {
-    "source": "BackendTemplates.png",
-    "shot": "Backend template list with Traccar, OwnTracks and Reitti visible",
-    "headline": "Works with\nyour server",
-    "subline": "Dawarich, GeoPulse, Reitti and more"
-  },
-  {
     "source": "LocationHistory.png",
-    "shot": "History map tab on a day with three or four colored trips",
-    "headline": "Every day\non a map",
-    "subline": "Trips split out automatically"
+    "shot": "History map on a day with coloured trips and numbered stay rings, one stay named",
+    "headline": "Your timeline,\non your phone",
+    "subline": "No account or server needed"
+  },
+  {
+    "source": "Trips.png",
+    "shot": "Timeline tab on the same day, trips and the stays between them, one stay named",
+    "headline": "Where you went\nand where you stayed",
+    "subline": "Name a place once and every visit keeps it"
   },
   {
     "source": "Import.png",
     "shot": "Importing a Google Timeline file, ideally the preview step",
     "headline": "Bring your\nold history",
-    "subline": "Import Google Timeline, GPX, KML or CSV"
+    "subline": "From Google Timeline, GPX, KML or CSV"
   },
   {
     "source": "TrackingProfiles.png",
@@ -36,15 +30,21 @@
     "subline": "Pause zones stop recording at home"
   },
   {
-    "source": "OfflineMaps.png",
-    "shot": "Offline maps with an area named and ready to download",
-    "headline": "Keeps going\nwithout signal",
-    "subline": "Points sync later. Maps work offline."
+    "source": "TripDetails.png",
+    "shot": "Trip detail with the route on the map and its numbers",
+    "headline": "Every trip\nin detail",
+    "subline": "Distance, speed and elevation"
+  },
+  {
+    "source": "BackendTemplates.png",
+    "shot": "Backend template list with Traccar, OwnTracks and Reitti visible",
+    "headline": "Sync if\nyou want to",
+    "subline": "Dawarich, GeoPulse, Reitti and more"
   },
   {
     "source": "Backup.png",
     "shot": "Backup & restore in dark theme with a password entered",
     "headline": "Encrypted\nbackups",
-    "subline": "Locations, settings and geofences"
+    "subline": "Locations, places and settings"
   }
 ]

@@ -259,6 +259,32 @@ ${DRIVE}
     visible:
       id: "dock-legend"
     timeout: 30000
+- tapOn: "Timeline"
+- extendedWaitUntil:
+    visible:
+      id: "stay-row-.*"
+    timeout: 10000
+- tapOn:
+    id: "stay-row-.*"
+    index: 1
+- tapOn:
+    id: "stay-name"
+- tapOn:
+    id: "place-name-input"
+- inputText: "Lunch break"
+- hideKeyboard
+- tapOn:
+    id: "place-save-btn"
+- tapOn:
+    id: "stay-close"
+- extendedWaitUntil:
+    visible:
+      id: "dock-legend"
+    timeout: 10000
+- swipe:
+    start: 40%, 50%
+    end: 50%, 50%
+    duration: 2000
 - waitForAnimationToEnd:
     timeout: 10000
 - takeScreenshot: LocationHistory
@@ -579,6 +605,10 @@ ${DRIVE}
     visible:
       id: "dock-legend"
     timeout: 30000
+- swipe:
+    start: 40%, 50%
+    end: 50%, 50%
+    duration: 2000
 - waitForAnimationToEnd:
     timeout: 10000
 - takeScreenshot: LocationHistoryDark
