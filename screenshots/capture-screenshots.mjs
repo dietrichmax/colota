@@ -19,7 +19,7 @@ const APP_ID = "com.Colota"
 const STAND_IN_PORT = 8080
 const DEMO_FILE = "colota-demo-timeline.json"
 const AREA_NAME = "Dolomites"
-const HOME = { lat: 46.686707, lon: 11.64823 }
+const HOME = { lat: 46.49803, lon: 11.35484 }
 const PERMISSIONS = [
   "ACCESS_FINE_LOCATION",
   "ACCESS_COARSE_LOCATION",
