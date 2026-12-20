@@ -393,7 +393,7 @@ class ColotaServerModule internal constructor(
     }
 
     /**
-     * Stops sending to live link [id] at once and ends it on the server, or later when the server can't be reached.
+     * Stops sending to live link [id] at once and queues its end on the server, so it resolves before the server knows.
      * Rejects with `E_LIVE`.
      */
     @ReactMethod
@@ -458,10 +458,10 @@ class ColotaServerModule internal constructor(
         putDouble("endsAt", endsAt.toDouble())
     }
 
-    private fun ending(promise: Promise, end: suspend () -> Unit) {
+    private fun ending(promise: Promise, end: () -> Unit) {
         scope.launch {
             try {
-                withContext(NonCancellable) { end() }
+                end()
                 promise.resolve(null)
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Ending a live link failed", e)

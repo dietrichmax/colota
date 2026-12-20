@@ -222,7 +222,7 @@ Orchestrates batch location uploads with:
 - Manual flush support
 - One pass at a time: a periodic tick and a manual flush wait for the running pass. An instant send leaves its row queued while a pass runs, and a pass skips rows an instant send is still posting
 - On a phone paired with Colota Server, a second loop runs a Colota Server pass (`ColotaUploads`) on the same interval and sync condition, at least a minute apart, so an endpoint backoff and a long upload never hold each other. Colota Server reads `locations`, not the queue, and backs off on its own. Sync now runs a pass when it flushes an endpoint
-- On a paired phone, a third loop sends every running live link (`LiveSharing`) the points recorded since its last block, once a minute over any connection whatever the sync condition says. Offline mode holds the points but not an end, which carries no location
+- On a paired phone, a third loop sends every running live link (`LiveSharing`) the points recorded since its last block, once a minute over any connection whatever the sync condition says. Offline mode holds the points. Ending a link is `LiveEndWorker`'s job: a one-time WorkManager task that runs on any network with internet access, also in offline mode and after tracking stopped, and tries again until the server answers or the link's time is up
 
 ### Colota Server sync
 
@@ -315,7 +315,7 @@ For backups, two `internal` methods support the export/import flow without expos
 | `GeofenceHeartbeatScheduler` / `GeofenceHeartbeatReceiver` | Wakes the service for the zone heartbeat while paused in a geofence. Replaced a coroutine delay, which stopped counting while the phone slept |
 | `TrackingWatchdogReceiver` | Fired by `TrackingWatchdogScheduler` - restarts the service when the user still wants tracking but none is running, or the one that exists was never started. Where Android refuses a background start it posts a resume notification instead, and records when notifications are denied too |
 | `TrackingWatchdogScheduler` | Arms a 15min `setAndAllowWhileIdle` alarm for as long as tracking is wanted, re-armed by each tick and cancelled on stop; a start refused because location services are off re-arms it at 5min instead. Distinct from the in-service pause watchdog, which dies with the service it would have to watch. Doze defers these alarms, so the interval is a minimum |
-| `LiveLinkEndReceiver` | Not exported. The tracking notification's Stop sharing action: ends every live link in a job of its own and finishes the broadcast after at most 8 s; an end the server didn't confirm goes out with the next live pass |
+| `LiveLinkEndReceiver` | Not exported. The tracking notification's Stop sharing action: marks every live link as ended and queues `LiveEndWorker`, which tells the server |
 | `MotionStateDetector` / `RawSensorMotionDetector` | Single detector behind a `MotionState { STATIONARY, MOVING }` interface. Backed by 30s-batched accelerometer variance (hysteresis: > 0.30 m/s² for 3s -> MOVING; < 0.15 m/s² for the configured per-zone dwell -> STATIONARY) and parallel `TYPE_SIGNIFICANT_MOTION` as a fast-path for sharp events. Fans out to both motionless-pause and stationary-profile exit consumers via one callback site in `LocationForegroundService.onMotionStateChange`. |
 | `DeviceInfoHelper` | Device metadata and battery status with caching |
 | `FileOperations` | File I/O, sharing via FileProvider, and clipboard access |

@@ -839,7 +839,7 @@ class SyncManagerTest {
     }
 
     @Test
-    fun `a live link runs every minute whatever the sync condition, says when offline mode is on and stops with tracking`() =
+    fun `a live link runs every minute whatever the sync condition, sends nothing in offline mode and stops with tracking`() =
         scope.runTest {
             val colota = mockk<ColotaUploads>(relaxed = true) { every { paired() } returns true }
             val live = mockk<LiveSharing>(relaxed = true)
@@ -850,16 +850,16 @@ class SyncManagerTest {
             every { networkMonitor.isUnmeteredConnection() } returns false
             manager.startPeriodicSync()
             advanceTimeBy(59_000)
-            coVerify(exactly = 0) { live.run(any(), any()) }
+            coVerify(exactly = 0) { live.run(any()) }
             advanceTimeBy(2_000)
-            coVerify(exactly = 1) { live.run(online = true, offlineMode = false) }
+            coVerify(exactly = 1) { live.run(online = true) }
 
             manager.updateConfig("", 3600, 30, isOfflineMode = true, syncCondition = "wifi_any", syncSsid = "", authHeaders = emptyMap())
             advanceTimeBy(60_000)
-            coVerify(exactly = 1) { live.run(online = true, offlineMode = true) }
+            coVerify(exactly = 1) { live.run(online = false) }
             manager.stopPeriodicSync()
             advanceTimeBy(600_000)
-            coVerify(exactly = 2) { live.run(any(), any()) }
+            coVerify(exactly = 2) { live.run(any()) }
         }
 
     @Test
@@ -873,7 +873,7 @@ class SyncManagerTest {
         advanceTimeBy(600_000)
         verify(exactly = 1) { colota.paired() }
         coVerify(exactly = 0) { colota.run(any()) }
-        coVerify(exactly = 0) { live.run(any(), any()) }
+        coVerify(exactly = 0) { live.run(any()) }
         manager.stopPeriodicSync()
     }
 

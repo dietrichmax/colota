@@ -92,8 +92,9 @@ export function DashboardScreen({ navigation }: ScreenProps) {
         destructive: true
       })
       if (!confirmed) return
-      // Not awaited: the end is stored at once and the server is told when it answers.
-      ColotaServerService.endLiveLinks().catch((err) => logger.error("[Dashboard] Failed to end the live links:", err))
+      await ColotaServerService.endLiveLinks().catch((err) =>
+        logger.error("[Dashboard] Failed to end the live links:", err)
+      )
     }
     await stopTracking()
   }

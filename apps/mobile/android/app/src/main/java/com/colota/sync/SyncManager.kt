@@ -190,7 +190,7 @@ class SyncManager(
             scope.launch {
                 while (isActive) {
                     delay(LIVE_INTERVAL_SECONDS * 1000L)
-                    sharing.run(online = networkMonitor.isNetworkAvailable(), offlineMode = isOfflineMode)
+                    sharing.run(online = !isOfflineMode && networkMonitor.isNetworkAvailable())
                 }
             }
         }
