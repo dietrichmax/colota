@@ -13,7 +13,9 @@ export type DeviceStatus = {
   android: string | null
   app: string | null
   tracking: boolean | null
+  locationOn: boolean | null
   locationAlways: boolean | null
+  locationPrecise: boolean | null
   batteryOptimized: boolean | null
   unsent: number | null
   unsentSince: number | null
@@ -61,7 +63,9 @@ export async function openStatus(
     android: string(field.android),
     app: string(field.app),
     tracking: boolean(field.tracking),
+    locationOn: boolean(field.locationOn),
     locationAlways: boolean(field.locationAlways),
+    locationPrecise: boolean(field.locationPrecise),
     batteryOptimized: boolean(field.batteryOptimized),
     unsent: count(field.unsent),
     unsentSince: time(field.unsentSince, now)

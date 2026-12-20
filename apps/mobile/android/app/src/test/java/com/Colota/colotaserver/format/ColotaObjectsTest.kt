@@ -166,7 +166,8 @@ class ColotaObjectsTest {
         val fields = status.getJSONObject("fields")
         val plaintext = DeviceStatus(
             fields.getString("model"), fields.getString("android"), fields.getString("app"),
-            fields.getBoolean("tracking"), fields.getBoolean("locationAlways"), fields.getBoolean("batteryOptimized"),
+            fields.getBoolean("tracking"), fields.getBoolean("locationOn"), fields.getBoolean("locationAlways"),
+            fields.getBoolean("locationPrecise"), fields.getBoolean("batteryOptimized"),
             fields.getInt("unsent"), fields.getLong("unsentSince")
         ).plaintext(fields.getLong("sealed"))
         assertArrayEquals(bytes(status, "plaintext"), plaintext)

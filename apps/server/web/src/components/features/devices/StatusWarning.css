@@ -1,11 +1,20 @@
 /* A problem on a tint of the warning colour, as the Devices mockup shows it. */
 .status-warning {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-md) var(--space-sm);
   padding: var(--space-md) var(--space-lg);
   border-radius: var(--radius-md);
   background-color: color-mix(in srgb, var(--color-warning) 10%, transparent);
+}
+
+.status-warning > svg {
+  margin-top: var(--space-xs);
+  color: var(--color-warning);
+}
+
+.status-warning > .actions {
+  grid-column: 2;
 }
 
 .status-warning-title {

@@ -155,7 +155,9 @@ The plaintext is UTF-8 JSON of at most 512 bytes, padded with spaces to 512, so 
   "android": "16",
   "app": "1.23.0",
   "tracking": true,
+  "locationOn": true,
   "locationAlways": true,
+  "locationPrecise": true,
   "batteryOptimized": false,
   "unsent": 312,
   "unsentSince": 1796020000
@@ -169,7 +171,9 @@ The plaintext is UTF-8 JSON of at most 512 bytes, padded with spaces to 512, so 
 | `android`          | The Android version as Android names it                                                         |
 | `app`              | Colota's version                                                                                |
 | `tracking`         | Whether tracking is on                                                                          |
+| `locationOn`       | Whether location is turned on in Android                                                        |
 | `locationAlways`   | Whether Colota may use the location all the time, not only while it is open                     |
+| `locationPrecise`  | Whether Colota may use the precise location, not only the approximate one                       |
 | `batteryOptimized` | Whether Android still optimizes Colota's battery use, which can stop tracking in the background |
 | `unsent`           | How many recorded points the server doesn't have yet                                            |
 | `unsentSince`      | Unix seconds of the oldest of them, null when `unsent` is 0                                     |

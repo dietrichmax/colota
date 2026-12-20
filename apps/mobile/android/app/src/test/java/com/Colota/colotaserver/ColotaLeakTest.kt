@@ -104,7 +104,7 @@ class ColotaLeakTest {
             browserReading = BrowserReading(storage, keys, sync, api)
             phoneUnlock = PhoneUnlock(storage, keys, sync, api)
             live = LiveSharing(LiveLinks(storage), db, storage, api) { nowMs }
-            status = StatusSender(db, keys, { StatusSender.PhoneFacts("Pixel 7", "16", "1.23.0", true, false) })
+            status = StatusSender(db, keys, { StatusSender.PhoneFacts("Pixel 7", "16", "1.23.0", true, true, true, false) })
             places = AccountPlaces(db, keys)
             tripEdits = AccountTripEdits(db, keys)
         }

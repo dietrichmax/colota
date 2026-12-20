@@ -13,7 +13,7 @@ import { contactText } from "./accessText.ts"
 import { PhoneFacts } from "./PhoneFacts.tsx"
 import { SilenceMail } from "./SilenceMail.tsx"
 import { StatusFacts } from "./StatusFacts.tsx"
-import { diagnosticsText, phoneLine, problemsOf } from "./statusText.ts"
+import { diagnosticsText, isSilent, phoneLine, problemsOf } from "./statusText.ts"
 import { StatusWarning } from "./StatusWarning.tsx"
 import { Button } from "../../ui/Button.tsx"
 import { Card } from "../../ui/Card.tsx"
@@ -82,15 +82,14 @@ export function PhoneDetail(props: Props) {
           </div>
         </>
       )}
-      {open &&
-        problemsOf(open).map((problem, index) => (
-          <StatusWarning key={problem.title} problem={problem} primary={index === 0} />
-        ))}
+      {problemsOf(device, open).map((problem, index) => (
+        <StatusWarning key={problem.title} problem={problem} primary={index === 0} />
+      ))}
       {status === "unreadable" && <ErrorMessage>This phone's status couldn't be opened.</ErrorMessage>}
       {recoveryKey && device.recording && device.identity && device.lastDay !== null && (
-        <PhoneFacts recoveryKey={recoveryKey} identity={device.identity} lastDay={device.lastDay} />
+        <PhoneFacts recoveryKey={recoveryKey} device={device} />
       )}
-      {open && <StatusFacts status={open} />}
+      {open && <StatusFacts status={open} silent={isSilent(device, open)} />}
       <SilenceMail device={device} sendsMail={sendsMail} onSaved={onChanged} />
       {open && (
         <CopyButton text={diagnosticsText(device, open, version)} variant="plain" label="Copy diagnostics" showOnFail />
