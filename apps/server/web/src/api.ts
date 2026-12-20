@@ -229,12 +229,15 @@ export async function readAccount(): Promise<Account | null> {
 
 type Usage = { id: string; name: string; email: string; used: number; days: number }
 
-/** Bytes as the upload limit counts them; `household` only for admins. */
+export type DiskSpace = { used: number; total: number }
+
+/** Bytes as the upload limit counts them; `household` and `disks` only for admins, `backups` null when it is the server's disk or can't be read. */
 type Storage = {
   used: number
   days: number
   limit: number | null
   household: { users: Usage[]; database: number } | null
+  disks: { server: DiskSpace | null; backups: DiskSpace | null } | null
 }
 
 export async function readStorage(): Promise<Storage> {

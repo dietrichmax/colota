@@ -54,7 +54,7 @@ export function buildApp(pool: Pool, settings: Settings = {}, web?: WebFiles, ma
   phoneRoutes(app, pool, userLimit)
   importRoutes(app, pool, userLimit)
   historyRoutes(app, pool)
-  storageRoutes(app, pool, userLimit)
+  storageRoutes(app, pool, userLimit, backupDir)
   trashRoutes(app, pool)
   sealedListRoutes(app, pool)
   keptKeyRoutes(app, pool)

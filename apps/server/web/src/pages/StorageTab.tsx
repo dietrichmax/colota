@@ -3,19 +3,36 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { readStorage } from "../api.ts"
+import { type DiskSpace, readStorage } from "../api.ts"
 import { pointCountingText, unreadablePointsText } from "../components/features/history/pointText.ts"
 import { Bar } from "../components/ui/Bar.tsx"
 import { Button } from "../components/ui/Button.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
 import { Row, Rows } from "../components/ui/Rows.tsx"
+import { diskNote, isNearlyFull } from "../utils/diskSpace.ts"
 import { sizeText } from "../utils/sizeText.ts"
 import type { HistoryStays } from "../hooks/useHistoryStays.ts"
 import { useLoad } from "../hooks/useLoad.ts"
 import "./StorageTab.css"
 
-/** From here the bar warns that uploads stop soon. */
-const NEARLY_FULL = 0.9
+function UsageBar({ space }: { space: DiskSpace }) {
+  return (
+    <div className="usage-bar">
+      <Bar share={space.used / space.total} full={isNearlyFull(space)} />
+    </div>
+  )
+}
+
+function DiskRow({ label, space }: { label: string; space: DiskSpace }) {
+  return (
+    <>
+      <Row label={label}>
+        {sizeText(space.used)} used of {sizeText(space.total)}
+      </Row>
+      <UsageBar space={space} />
+    </>
+  )
+}
 
 type Props = {
   locked: boolean
@@ -39,9 +56,9 @@ export function StorageTab({ locked, history, onRetry, onUnlock }: Props) {
     )
   }
   if (!data) return null
-  const { used, days, limit, household } = data
-  const share = limit ? Math.min(used / limit, 1) : null
-  const nearlyFull = share !== null && share >= NEARLY_FULL
+  const { used, days, limit, household, disks } = data
+  const server = disks?.server ?? null
+  const backups = disks?.backups ?? null
 
   return (
     <>
@@ -49,15 +66,13 @@ export function StorageTab({ locked, history, onRetry, onUnlock }: Props) {
         label="Your history"
         titled
         footer={
-          nearlyFull && "When it's full, your phone keeps new points and tries again once a day until there is room."
+          limit !== null &&
+          isNearlyFull({ used, total: limit }) &&
+          "When it's full, your phone keeps new points and tries again once a day until there is room."
         }
       >
         <Row label="Used">{limit ? `${sizeText(used)} of ${sizeText(limit)}` : sizeText(used)}</Row>
-        {share !== null && (
-          <div className="usage-bar">
-            <Bar share={share} full={nearlyFull} />
-          </div>
-        )}
+        {limit !== null && <UsageBar space={{ used, total: limit }} />}
         {!limit && <Row label="Limit">None</Row>}
         <Row label="Days with history">{days.toLocaleString()}</Row>
         {days === 0 ? (
@@ -99,6 +114,12 @@ export function StorageTab({ locked, history, onRetry, onUnlock }: Props) {
             </Row>
           ))}
           <Row label="Database">{sizeText(household.database)}</Row>
+        </Rows>
+      )}
+      {(server || backups) && (
+        <Rows label="Disk space" titled footer={diskNote(server, backups)}>
+          {server && <DiskRow label="Server disk" space={server} />}
+          {backups && <DiskRow label="Backup disk" space={backups} />}
         </Rows>
       )}
     </>
