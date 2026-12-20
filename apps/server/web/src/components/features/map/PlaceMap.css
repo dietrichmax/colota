@@ -9,9 +9,10 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-sm);
+  color: var(--color-text-secondary);
   font-size: var(--fs-micro);
 }
 
 .place-map figcaption a {
-  color: var(--color-text-secondary);
+  color: inherit;
 }

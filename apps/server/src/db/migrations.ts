@@ -374,5 +374,12 @@ export const migrations = [
     using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
   drop policy if exists backup on trip_edits;
   create policy backup on trip_edits for select using (current_setting('app.backup', true) = 'on');
+  `,
+  `
+  -- The street map an admin set for everyone on the server, none for maps.mxd.codes.
+  alter table setup
+    add column if not exists map_style text,
+    add column if not exists map_style_dark text,
+    add column if not exists map_attribution text;
   `
 ]

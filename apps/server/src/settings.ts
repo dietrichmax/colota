@@ -19,11 +19,14 @@ function checkProxies(trustProxy: string) {
 
 const isLoopback = (host: string) => host === "localhost" || host === "[::1]" || /^127(\.\d+){3}$/.test(host)
 
+/** Whether a browser may load from the address: HTTPS, or HTTP to its own machine. */
+export const browserLoads = (url: URL) =>
+  url.protocol === "https:" || (url.protocol === "http:" && isLoopback(url.hostname))
+
 /** The origin, or undefined when it isn't one: only HTTPS, or HTTP to this machine, and nothing after the host. */
 function originOf(value: string): string | undefined {
   const url = URL.parse(value)
-  if (!url || url.href !== `${url.origin}/`) return undefined
-  return url.protocol === "https:" || (url.protocol === "http:" && isLoopback(url.hostname)) ? url.origin : undefined
+  return url && url.href === `${url.origin}/` && browserLoads(url) ? url.origin : undefined
 }
 
 export type Settings = {

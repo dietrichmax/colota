@@ -9,6 +9,7 @@ import { AccountSection } from "../components/features/account/AccountSection.ts
 import { BackLink } from "../components/ui/BackLink.tsx"
 import {
   BackupIcon,
+  MapIcon,
   PhoneIcon,
   StorageIcon,
   TransferIcon,
@@ -22,6 +23,7 @@ import type { HistoryStays } from "../hooks/useHistoryStays.ts"
 import { useMediaQuery } from "../hooks/useMediaQuery.ts"
 import { BackupsTab } from "./BackupsTab.tsx"
 import { DevicesTab } from "./DevicesTab.tsx"
+import { MapTab } from "./MapTab.tsx"
 import { StorageTab } from "./StorageTab.tsx"
 import { TransferTab } from "./TransferTab.tsx"
 import { TrashTab } from "./TrashTab.tsx"
@@ -36,6 +38,7 @@ const SECTIONS: Record<SettingsTab, Section> = {
   users: { label: "Users", sub: () => "People on this server", icon: <UsersIcon /> },
   backups: { label: "Backups and updates", sub: (me) => `Version ${me.version}`, icon: <BackupIcon /> },
   storage: { label: "Storage", sub: () => "Space your history uses", icon: <StorageIcon /> },
+  map: { label: "Map", sub: () => "Street map everyone sees", icon: <MapIcon /> },
   transfer: { label: "Export & import", sub: () => "GeoJSON, GPX, KML, CSV", icon: <TransferIcon /> },
   trash: { label: "Trash", sub: () => "Days you moved there", icon: <TrashIcon /> }
 }
@@ -152,6 +155,7 @@ export function SettingsPage({
         {shown === "storage" && (
           <StorageTab locked={!recoveryKey} history={history.stays} onRetry={history.retry} onUnlock={onUnlock} />
         )}
+        {shown === "map" && <MapTab admin={admin} onSignedOut={onSignedOut} />}
         {shown === "trash" && <TrashTab email={me.email} />}
         {shown === "transfer" && <TransferTab recoveryKey={recoveryKey} onUnlock={onUnlock} onImport={onImport} />}
       </div>

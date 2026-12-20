@@ -25,6 +25,7 @@ const NAMES = [
   "info",
   "lock",
   "log-out",
+  "map",
   "map-pin",
   "maximize",
   "merge",
