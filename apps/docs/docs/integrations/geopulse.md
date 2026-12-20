@@ -14,7 +14,7 @@ description: "Setup, payload and geofence compatibility"
    - Go to **Settings › Connection › Request format**
    - Select the **GeoPulse** template
    - Set your endpoint:
-     ```
+     ```text {title="Endpoint"}
      https://geopulse.yourdomain.com/api/colota
      ```
    - Go to **Settings › Authentication**

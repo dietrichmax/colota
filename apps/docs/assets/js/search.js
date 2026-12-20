@@ -12,11 +12,18 @@ const MAX_RESULTS = 8
 let pagefind = null
 let latest = 0
 
-async function load() {
-  if (pagefind) return pagefind
+// One promise for every caller: a query that overtakes the first one's setup would be cancelled by it.
+function load() {
   const url = "/pagefind/pagefind.js"
-  pagefind = await import(url)
-  await pagefind.options({ excerptLength: 18 })
+  pagefind ??= import(url)
+    .then(async (index) => {
+      await index.options({ excerptLength: 18 })
+      return index
+    })
+    .catch((error) => {
+      pagefind = null
+      throw error
+    })
   return pagefind
 }
 
@@ -46,6 +53,10 @@ function row(result) {
   excerpt.innerHTML = sub?.excerpt ?? result.excerpt
   text.append(meta, label, excerpt)
   a.append(text)
+  a.insertAdjacentHTML(
+    "beforeend",
+    '<svg class="i row-trail" aria-hidden="true"><use href="#i-chevron-right"></use></svg>'
+  )
   return a
 }
 
@@ -70,17 +81,12 @@ async function run(query) {
   }
   const results = await Promise.all(found.results.slice(0, MAX_RESULTS).map((r) => r.data()))
   if (id !== latest) return
-  const card = document.createElement("div")
-  card.className = "card rows"
-  results.forEach((result, i) => {
-    if (i) {
-      const divider = document.createElement("div")
-      divider.className = "divider"
-      card.append(divider)
-    }
-    card.append(row(result))
-  })
-  list.replaceChildren(card)
+  const count = document.createElement("p")
+  count.className = "search-count"
+  const total = found.results.length
+  count.textContent =
+    total > results.length ? `${results.length} of ${total} results` : total === 1 ? "1 result" : `${total} results`
+  list.replaceChildren(count, ...results.map(row))
 }
 
 function open() {

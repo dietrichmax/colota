@@ -133,7 +133,7 @@ rm -rf openfreemap-styles
 
 Your directory structure should now look like this:
 
-```
+```text {title="Directory"}
 /opt/tileserver/
   config.json
   data/

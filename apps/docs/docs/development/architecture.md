@@ -5,7 +5,7 @@ description: "App stack, native modules, React Native layer and shared package"
 
 Colota is a monorepo with three workspace packages:
 
-```
+```text {title="Workspace"}
 colota/
 ├── apps/
 │   ├── mobile/       # React Native + Kotlin Android app
@@ -18,7 +18,7 @@ colota/
 
 The mobile app has a **React Native** UI layer and **native Kotlin** modules for background GPS tracking.
 
-```
+```text {title="App layers"}
 ┌─────────────────────────────────────────┐
 │              React Native UI            │
 │  ┌──────────┐ ┌──────────┐ ┌─────────┐ │
@@ -462,7 +462,7 @@ The app uses React Context for global state:
 
 ### Data flow
 
-```
+```text {title="Data flow"}
 User taps "Start" → TrackingProvider.startTracking()
   → NativeLocationService.start(config)
     → LocationServiceModule.startService(config)

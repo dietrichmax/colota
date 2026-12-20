@@ -88,7 +88,7 @@ A location counts as delivered only when your server responds with a `2xx` statu
 
 When sync attempts fail, Colota uses exponential backoff:
 
-```
+```text {title="Retry schedule"}
 Attempt 1: Immediate
 Attempt 2: +30s delay
 Attempt 3: +60s delay (1 minute)

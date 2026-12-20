@@ -1,11 +1,10 @@
 ---
 title: "Tracking profiles"
 description: "Conditions, priority and the values a profile replaces"
+lede: "Change how often Colota records and syncs when a condition is met."
 ---
 
 A tracking profile is a rule: while a condition holds, such as charging, Android Auto or a speed, Colota records and syncs with that profile's interval, movement threshold, accuracy filter and sync interval instead of the Tracking & sync values.
-
-{{< screenshots "TrackingProfiles|Tracking profiles" >}}
 
 ## Use cases
 
@@ -17,12 +16,18 @@ A tracking profile is a rule: while a condition holds, such as charging, Android
 
 ## Setup
 
-1. Go to **Settings** › **Tracking profiles**
-2. Tap **Create profile** in the app bar
-3. Pick the condition; each row says what watching it costs, and a speed condition asks for the speed
-4. Optionally name it (blank saves as the condition's name) and set a priority
-5. Set the tracking interval, movement threshold, accuracy filter and sync interval; each field says which Tracking & sync value it replaces
-6. Tap **Create profile**
+{{< beside "TrackingProfiles|Tracking profiles" >}}
+1. Open **Settings › Tracking profiles**.
+2. Tap **+** to create a profile.
+3. Choose a condition, such as **Charging**.
+4. Set the priority and add a name if you like. If several profiles match, the highest number wins.
+5. Set the tracking interval, movement threshold, accuracy filter and sync interval.
+6. Tap **Create profile** to save.
+{{< /beside >}}
+
+> [!TIP] What if priorities are equal?
+>
+> The older profile wins. [Learn about priority](#priority)
 
 The editor's first line reads the rule back as you build it, for example "When charging, track every 5 s, any movement and sync each fix." Tap a profile in the list to edit it; Delete is at the bottom of the editor.
 
@@ -34,18 +39,20 @@ The list opens with a line that says which profile is in force and its values, "
 
 ## Condition types
 
-| Condition            | Trigger                                                   |
-| -------------------- | --------------------------------------------------------- |
-| **Charging**         | Phone is plugged in to a power source                     |
-| **Android Auto**     | Android Auto is connected                                 |
-| **Bluetooth device** | Connected to the paired device you pick, such as your car |
-| **Wi-Fi**            | Connected to a Wi-Fi network                              |
-| **Wi-Fi network**    | Connected to the network you name (SSID)                  |
-| **Speed above**      | Average speed exceeds the speed you set (km/h or mph)     |
-| **Speed below**      | Average speed drops below the speed you set (km/h or mph) |
-| **Stationary**       | Still for the activation delay (60 s by default)          |
+| Condition            | Trigger                                                             |
+| -------------------- | ------------------------------------------------------------------- |
+| **Charging**         | Phone is plugged in to a power source                               |
+| **Android Auto**     | Android Auto is connected                                           |
+| **Bluetooth device** | Connected to the paired device you pick, such as your car           |
+| **Wi-Fi**            | Connected to a Wi-Fi network                                        |
+| **Wi-Fi network**    | Connected to the network you name (SSID)                            |
+| **Speed above**      | Average speed exceeds the speed you set (km/h or mph)               |
+| **Speed below**      | Average speed drops below the speed you set (km/h or mph)           |
+| **Stationary**       | Still for the activation delay (60 s by default). **GPS stays on.** |
 
-A stationary profile records less often, but GPS stays on. To stop GPS while you stay somewhere, use a [geofence](geofencing) with WiFi pause or motionless pause.
+> [!NOTE] Need to pause GPS?
+>
+> To pause GPS while you stay in one place, use a [geofence](geofencing) with Wi-Fi or motionless pause.
 
 Wi-Fi conditions react to network changes as they happen. A lost connection deactivates after the profile's deactivation delay — set it to 0 if you want the profile to drop the instant the network disappears. New Wi-Fi / Wi-Fi network profiles get the usual 0 s activation and 60 s deactivation defaults.
 

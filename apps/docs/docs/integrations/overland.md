@@ -9,7 +9,7 @@ Colota is a drop-in Android client for the [Overland](https://github.com/aaronpk
 
 1. **Pick the Overland template** in **Settings › Connection › Request format**
 2. **Set your endpoint** to your Overland-compatible server's batch URL, e.g.:
-   ```
+   ```text {title="Endpoint"}
    https://overland.yourdomain.com/
    ```
    Some implementations use a path like `/api/v1/overland/batches`. Check your server's docs.

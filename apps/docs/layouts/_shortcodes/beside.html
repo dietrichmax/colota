@@ -1,0 +1,5 @@
+{{- /* {{< beside "Name|Label" >}}steps{{< /beside >}}: the steps in Markdown beside one screenshot, cropped to its top, which opens whole in the lightbox; stacked on phones. */ -}}
+<div class="beside">
+  <div class="beside-text">{{ .Inner | .Page.RenderString (dict "display" "block") }}</div>
+  {{ partial "gallery.html" (dict "page" .Page "items" (slice (.Get 0)) "where" .Position "class" "gallery cropped" "zoom" "View full screenshot") }}
+</div>

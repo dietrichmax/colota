@@ -22,7 +22,7 @@ description: "OsmAnd GET or Traccar JSON, device identifier and field mapping"
    - **GET** - OsmAnd protocol, compatible with all Traccar versions
    - **POST** - Traccar JSON format, requires Traccar 6.7.0+
 4. Set your endpoint:
-   ```
+   ```text {title="Endpoint"}
    http://traccar.yourdomain.com:5055
    ```
 
@@ -43,7 +43,7 @@ In Traccar, open **Settings › Devices**, create a new device, and set the **Id
 
 ### GET (OsmAnd)
 
-```
+```text {title="Request"}
 GET http://traccar.yourdomain.com:5055/?id=my-phone&lat=52.12345&lon=-2.12345&accuracy=15&altitude=380&speed=5&batt=85&charge=2&timestamp=1739362800&bearing=180.0
 ```
 

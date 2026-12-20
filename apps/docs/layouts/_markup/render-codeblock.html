@@ -1,0 +1,5 @@
+{{- /* A fenced block under a header: its title attribute ({title="…"}), else its language, and the copy button site.js adds. */ -}}
+<div class="code">
+  <div class="code-head" data-pagefind-ignore><span class="code-title">{{ or .Attributes.title .Type }}</span></div>
+  {{ transform.Highlight .Inner .Type .Options }}
+</div>

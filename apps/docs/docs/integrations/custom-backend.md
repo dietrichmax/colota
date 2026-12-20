@@ -91,7 +91,7 @@ location /api/location {
 
 **Caddy:**
 
-```
+```text {title="Caddyfile"}
 your-domain.com {
     reverse_proxy /api/location localhost:3000
 }

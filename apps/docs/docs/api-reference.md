@@ -15,7 +15,7 @@ Configure the HTTP method in **Settings › Connection › Request format › HT
 
 **Headers:**
 
-```
+```text {title="Request headers"}
 Content-Type: application/json; charset=UTF-8
 Accept: application/json
 Connection: close
@@ -45,7 +45,7 @@ This is the body for the default field-mapped format. The Traccar POST and Overl
 
 Fields are sent as URL query parameters instead of a JSON body. No `Content-Type` header is set. Authentication headers are still included if configured.
 
-```
+```text {title="Request"}
 GET https://your-server.com:5055/?id=colota&lat=48.135124&lon=11.581981&accuracy=12&altitude=519&speed=0&batt=85&charge=2&timestamp=1704067200&bearing=180.5
 ```
 
@@ -199,7 +199,7 @@ curl -X POST https://your-server.com/api/location \
 
 **Success:**
 
-```
+```text {title="Response"}
 Status: 200–299
 Body: Any (ignored by Colota)
 ```
@@ -223,7 +223,7 @@ Clearing the queue in **Settings › Data management** deletes those locations o
 
 When consecutive sync attempts fail, Colota uses exponential backoff:
 
-```
+```text {title="Retry schedule"}
 Attempt 1: Immediate
 Attempt 2: +30s delay
 Attempt 3: +60s delay (1 minute)
