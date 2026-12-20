@@ -7,7 +7,7 @@ aliases:
 
 Trigger Colota from outside the app - useful for hands-free workflows like starting tracking when your phone connects to car Bluetooth.
 
-## App Shortcuts
+## App shortcuts
 
 Long-press the Colota icon on your home screen to access shortcuts for starting and stopping tracking without opening the app.
 
@@ -37,15 +37,15 @@ Shortcuts can be triggered by automation apps, making hands-free tracking possib
 1. Open the **Routines** app
 2. Create a new routine
 3. Add a trigger (e.g. connected to car Bluetooth)
-4. Add action → **App shortcuts** → select Colota → **Start Tracking**
+4. Add action › **App shortcuts** › select Colota › **Start Tracking**
 
 **Tasker** (shortcut route):
 
 1. Create a new Task
-2. Add action → **App** → **Shortcut**
+2. Add action › **App** › **Shortcut**
 3. Select the Colota start or stop shortcut
 
-## Broadcast Intents
+## Broadcast intents
 
 A more direct path for power users: Colota exposes start and stop as Android broadcast intents that any automation app, script or hardware-button app can fire.
 
@@ -63,7 +63,7 @@ A short toast confirms each action.
 ### Tasker (Send Intent route)
 
 1. Create a new Task
-2. Add action → **System** → **Send Intent**
+2. Add action › **System** › **Send Intent**
 3. Set **Action** to `com.Colota.action.START_TRACKING` (or `STOP_TRACKING`)
 4. Set **Target** to **Broadcast Receiver**
 5. Set **Package** to `com.Colota`

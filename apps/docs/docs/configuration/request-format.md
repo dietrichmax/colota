@@ -6,13 +6,13 @@ aliases:
   - /docs/integrations/api-templates/
 ---
 
-Found under **Settings → Connection → Request format**. It shapes every request: the backend template, the HTTP method, the field names and any custom fields.
+Found under **Settings › Connection › Request format**. It shapes every request: the backend template, the HTTP method, the field names and any custom fields.
 
 {{< screenshots "ApiFieldMapping|Request format" "BackendTemplates|Backend template" >}}
 
-## Backend Templates
+## Backend templates
 
-Colota includes built-in templates for popular backends. Select a template in **Settings → Connection → Request format** to auto-configure field mappings and custom fields.
+Colota includes built-in templates for popular backends. Select a template in **Settings › Connection › Request format** to auto-configure field mappings and custom fields.
 
 | Template | HTTP method | Bearing Field | Custom fields | Notes |
 | --- | --- | --- | --- | --- |
@@ -29,11 +29,11 @@ All templates share the same base fields (`lat`, `lon`, `acc`, `alt`, `vel`, `ba
 
 When you select a template, field mapping, custom fields, and HTTP method are automatically configured. You can still customize individual fields or switch the HTTP method after applying a template.
 
-## HTTP Method
+## HTTP method
 
 **POST** sends the location as a JSON body and **GET** sends it as query parameters. The default is POST. The Overland template is POST only and hides the option.
 
-## Default Fields
+## Default fields
 
 Customize field names sent to your server. Field names apply to both POST (JSON body) and GET (query parameters) requests.
 
@@ -49,7 +49,7 @@ Customize field names sent to your server. Field names apply to both POST (JSON 
 | `tst`  | Timestamp in Unix seconds (Long, not milliseconds)         | Yes                         |
 | `bear` | Bearing in degrees 0–360 (Double)                          | Only if device has bearing  |
 
-## Custom Mapping
+## Custom mapping
 
 You can rename any field to match your backend. For example:
 
@@ -70,28 +70,28 @@ You can rename any field to match your backend. For example:
 }
 ```
 
-Configure field names in **Settings → Connection → Request format → Field mappings**.
+Configure field names in **Settings › Connection › Request format › Field mappings**.
 
-## Custom Static Fields
+## Custom static fields
 
 Add arbitrary key-value pairs that are included in every API payload. For example, adding `_type: "location"` for OwnTracks-compatible backends.
 
-Configure in **Settings → Connection → Request format → Custom fields**.
+Configure in **Settings › Connection › Request format › Custom fields**.
 
-## Current Geofences
+## Current geofences
 
 Turn on **Send current geofences** to add `inregions` to every point: the names of the enabled geofences the point is in. The field keeps its name whatever the mapping says. It needs the POST method or an Overland batch, so the switch is unavailable for GET and the Traccar JSON format.
 
-Configure in **Settings → Connection → Request format → Geofences**.
+Configure in **Settings › Connection › Request format › Geofences**.
 
-See [API Reference](/docs/api-reference#geofences) for the format.
+See [API reference](/docs/api-reference#geofences) for the format.
 
-## Enter and Leave Events
+## Enter and leave events
 
 Turn on **Send enter and leave events** to send an event each time you enter or leave a geofence: an OwnTracks transition of its own, or for an Overland batch a request with the events in `transitions`. It has the same limits as current geofences.
 
-Configure in **Settings → Connection → Request format → Geofences**.
+Configure in **Settings › Connection › Request format › Geofences**.
 
-See [API Reference](/docs/api-reference#enter-and-leave-events) for the format.
+See [API reference](/docs/api-reference#enter-and-leave-events) for the format.
 
 **Note:** Custom field values are always sent as strings. Custom fields are added to the payload before location fields - if a custom field key matches a location field key, the location field takes precedence.

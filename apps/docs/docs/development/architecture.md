@@ -5,7 +5,7 @@ description: "App stack, native modules, React Native layer and shared package"
 
 Colota is a monorepo with three workspace packages:
 
-```
+```text {title="Workspace"}
 colota/
 ├── apps/
 │   ├── mobile/       # React Native + Kotlin Android app
@@ -14,11 +14,11 @@ colota/
     └── shared/       # Shared colors, typography, types
 ```
 
-## Mobile App Stack
+## Mobile app stack
 
 The mobile app has a **React Native** UI layer and **native Kotlin** modules for background GPS tracking.
 
-```
+```text {title="App layers"}
 ┌─────────────────────────────────────────┐
 │              React Native UI            │
 │  ┌──────────┐ ┌──────────┐ ┌─────────┐ │
@@ -43,7 +43,7 @@ The mobile app has a **React Native** UI layer and **native Kotlin** modules for
 └─────────────────────────────────────────┘
 ```
 
-## Native Kotlin Modules
+## Native Kotlin modules
 
 All native code lives in `apps/mobile/android/app/src/`, organized by build flavor:
 
@@ -51,7 +51,7 @@ All native code lives in `apps/mobile/android/app/src/`, organized by build flav
 - `src/gms/java/com/colota/location/` - Google Play Services location provider
 - `src/foss/java/com/colota/location/` - Native Android location provider
 
-### Bridge Modules
+### Bridge modules
 
 Three React Native bridge modules are registered by `LocationServicePackage`: `LocationServiceModule` (the primary tracking-side bridge), `BackupServiceModule` (the encrypted-backup bridge) and `ImportServiceModule` (the external-file-import bridge). The two file-touching modules (Backup and Import) share `SafPickerCoordinator` (`util/SafPickerCoordinator.kt`) for the SAF `ACTION_CREATE_DOCUMENT` / `ACTION_OPEN_DOCUMENT` plumbing - each module holds its own instance with its own request codes so multiple coordinators coexist without interfering.
 
@@ -90,7 +90,7 @@ Both `createBackup` and `restoreBackup` await `BackupOrphanCleanup.awaitComplete
 
 Errors are surfaced to JS as `E_BACKUP_<ERROR_NAME>` codes that map onto the `BackupError` enum (`WRONG_PASSWORD`, `BAD_MAGIC`, `UNSUPPORTED_VERSION`, `UNSUPPORTED_KDF`, `UNSUPPORTED_SCHEMA`, `MISSING_ENTRY`, `INTEGRITY_FAIL`, `MIGRATION_FAILED`, `NO_SPACE`, `TRUNCATED`, `TAMPERED`, `SECRETS_PARTIAL`), plus `E_BACKUP_RESTORED_INCOMPLETE`, which is not an enum member but the code a post-swap failure is reported under.
 
-### Backup Pipeline
+### Backup pipeline
 
 Native-only modules in `backup/` package. The on-disk format is documented in `BackupFormat.kt`.
 
@@ -117,7 +117,7 @@ The staging file is guarded by a 15-minute TTL job, so a preview-then-walk-away 
 
 Errors surface to JS as `E_IMPORT_*` codes: `E_IMPORT_UNSUPPORTED`, `E_IMPORT_CANCELLED`, `E_IMPORT_NO_PENDING`, `E_IMPORT_SYNC_UNAVAILABLE`, `E_IMPORT_FAILED` for a preview, running out of memory included, `E_IMPORT_COMMIT_FAILED` for a commit, plus the shared `E_BUSY` when another operation holds the mutex.
 
-### Import Pipeline
+### Import pipeline
 
 Native-only modules in the `importer/` package. Each format-specific parser hands every row to a sink as it reads it (`read(input, cancelled, nowSec, out)`) and returns how many were invalid; the dispatch logic in `LocationImporter` picks one based on a 4 KB content sniff.
 
@@ -135,9 +135,9 @@ Native-only modules in the `importer/` package. Each format-specific parser hand
 | `JsonReadHelpers` | Shared `JsonReader` extensions (`readNullableInt`, `readNullableDouble`; numbers written as text go through `toFiniteDoubleOrNull` in `NumberText.kt`, which every parser uses for its optional values, so NaN or infinity reads as unknown) plus `parseIso8601Seconds` backed by pre-built immutable `DateTimeFormatter` instances (thread-safe and ~10× faster than `SimpleDateFormat`, which matters for Timeline files with 100k+ timestamps). |
 | `ImportFormat` / `ImportRow` / `UnsupportedFormatException` | Shared data types. `ImportRow` is the normalised location shape produced by every parser before dedup; format-specific quirks (E7 coords, ISO timestamps, degree-suffix strings) are resolved before construction so the orchestrator never sees them. |
 
-The on-disk format is **never** authoritative for sync decisions: imported rows go in with `sent = 1` by default (no re-upload), and only the **Also queue for upload** switch on the import preview flips that to `sent = 0` + queue rows. See [Data Import](../guides/data-import.md) for the user-facing semantics.
+The on-disk format is **never** authoritative for sync decisions: imported rows go in with `sent = 1` by default (no re-upload), and only the **Also queue for upload** switch on the import preview flips that to `sent = 0` + queue rows. See [Data import](../guides/data-import.md) for the user-facing semantics.
 
-### LocationProvider Abstraction
+### LocationProvider abstraction
 
 Location services are abstracted behind a `LocationProvider` interface (`location/LocationProvider.kt`), with flavor-specific implementations:
 
@@ -305,7 +305,7 @@ For backups, two `internal` methods support the export/import flow without expos
 - `exportPlaintextForBackup()` - returns the BACKED_UP_KEYS as a `Map<String, String>` for inclusion in the encrypted backup container.
 - `importPlaintextFromBackup(secrets)` - clears all BACKED_UP_KEYS then writes the new map in a single sync `commit()`. Throws on commit failure so the restore path can report `SECRETS_PARTIAL`.
 
-### Other Modules
+### Other modules
 
 | Module | Purpose |
 | --- | --- |
@@ -334,7 +334,7 @@ For backups, two `internal` methods support the export/import flow without expos
 | `TrackingControlReceiver` | Exported broadcast receiver for automation apps - `com.Colota.action.START_TRACKING` / `STOP_TRACKING` start or stop tracking from saved settings. Delegates to `TrackingControl` |
 | `TrackingControl` | Shared start/stop tracking actions used by both triggers above: reads config from DB via `ServiceConfig.fromDatabase()`, starts the foreground service and fires the started event; stop is routed through the service so `stopForegroundServiceWithReason` runs |
 
-## React Native Layer
+## React Native layer
 
 ### Screens
 
@@ -384,7 +384,7 @@ For backups, two `internal` methods support the export/import flow without expos
 | `ImportService` | Thin TypeScript wrapper over the native `ImportServiceModule` exposing `pickImportSource`, `importLocationsFromFile`, `commitImport(asQueued)`, `cancelImport`. Returns a typed `ImportPreview` with format, counts, date range, and `canQueueForSync` so the UI can gate the queue-for-sync button |
 | `modalService` | Centralized alert and confirm dialogs via `showAlert()` and `showConfirm()` |
 
-### Map Components
+### Map components
 
 The app uses [MapLibre GL Native](https://github.com/maplibre/maplibre-react-native) (`@maplibre/maplibre-react-native`) for GPU-accelerated map rendering. The default tile server is a self-hosted instance at `maps.mxd.codes` serving OpenMapTiles-compatible vector tiles. A custom tile server URL can be configured in Settings - see the [tile server guide](../guides/tile-server.md). No API tokens required. Fully FOSS-compatible.
 
@@ -452,16 +452,16 @@ Supporting utilities in `mapUtils.ts`:
 | `useAutoSave` | Debounced auto-save pattern for settings screens |
 | `useTimeout` | Managed timeout with automatic cleanup on unmount |
 
-### State Management
+### State management
 
 The app uses React Context for global state:
 
 - **ThemeProvider** - Light/dark theme with system preference sync
 - **TrackingProvider** - Single source of truth for tracking state, coordinates, settings and the active profile's name and id. Hydrates from SQLite on mount, restores the active profile's name and id from the running service on reconnect, and persists changes back through `SettingsService`.
 
-### Data Flow
+### Data flow
 
-```
+```text {title="Data flow"}
 User taps "Start" → TrackingProvider.startTracking()
   → NativeLocationService.start(config)
     → LocationServiceModule.startService(config)
@@ -474,7 +474,7 @@ User taps "Start" → TrackingProvider.startTracking()
             → NativeEventEmitter → useLocationTracking → UI updates
 ```
 
-## Shared Package
+## Shared package
 
 `packages/shared` is the single source of truth for:
 

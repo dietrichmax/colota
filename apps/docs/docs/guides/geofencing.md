@@ -5,7 +5,7 @@ description: "Pause zones, GPS pause options, sharing and zone reports"
 
 Create zones where location recording stops automatically. These "pause zones" stop saving locations at places you visit often. Each zone can also be configured to stop GPS entirely when on WiFi or when the device is motionless.
 
-## Use Cases
+## Use cases
 
 - **Home** - Don't track when at home
 - **Work** - Stop recording during work hours
@@ -22,7 +22,7 @@ Tap any zone in the list, or its circle on the map, to reopen the editor. Every 
 
 {{< screenshots "Geofences|Geofences" "GeofenceEditor|Geofence editor" >}}
 
-## GPS Pause Options
+## GPS pause options
 
 Each geofence has independent pause settings, configured in the editor:
 
@@ -56,7 +56,7 @@ When both **WiFi** and **motionless** pause are enabled, GPS only resumes when *
 >
 > Changes made in the editor take effect immediately, even when you are already inside the zone.
 
-## Sharing Zones
+## Sharing zones
 
 You can share all your geofences with another device or another user via a setup link instead of recreating zones by hand.
 
@@ -69,20 +69,20 @@ When the recipient opens the link, Colota shows the import confirmation screen l
 
 The share button is all-or-nothing - every zone in the list is included. The `id`, `createdAt` and `enabled` fields are stripped, so imported zones always start enabled and get fresh database entries on the recipient's device.
 
-To share zones together with your tracking, sync and API settings in a single link, use **Settings -> Share setup** instead (see [Deep Link Setup](deep-link-setup.md#sharing-from-the-app)).
+To share zones together with your tracking, sync and API settings in a single link, use **Settings › Share setup** instead (see [Deep link setup](deep-link-setup.md#sharing-from-the-app)).
 
-See the [Deep Link Setup](deep-link-setup.md#geofences) guide for the full payload format.
+See the [Deep link setup](deep-link-setup.md#geofences) guide for the full payload format.
 
-## Reporting Zones to Your Server
+## Reporting zones to your server
 
 Colota can tell your server which zones each point is in, pause zones and plain zones alike.
 
-1. Go to **Settings → Connection → Request format**
+1. Go to **Settings › Connection › Request format**
 2. Turn on **Send current geofences**, **Send enter and leave events** or both under **Geofences**
 
-Current geofences put `inregions` with the zone names on every point. Enter and leave events go to the same endpoint as messages of their own. See [API Reference](/docs/api-reference#geofences) for the formats.
+Current geofences put `inregions` with the zone names on every point. Enter and leave events go to the same endpoint as messages of their own. See [API reference](/docs/api-reference#geofences) for the formats.
 
-## How It Works
+## How it works
 
 - Zone detection uses the Haversine formula (1-2ms per check)
 - When entering a pause zone, Colota keeps recording for 3.5× your tracking interval before pausing - this logs several real arrival points near the zone boundary, which backends like GeoPulse need to confirm a trip has ended. The delay uses your configured interval.
@@ -96,6 +96,6 @@ Current geofences put `inregions` with the zone names on every point. Enter and 
 - Zone checks happen every location update with minimal overhead
 - You can create unlimited geofence zones
 
-## Anchor Points
+## Anchor points
 
 When you exit a pause zone, Colota saves a synthetic location at the geofence center. This gives your new trip a clean start point rather than somewhere mid-road where GPS first locks in. Anchor points report accuracy 0 so they pass any downstream quality filter and are recognizable as synthetic in backend data, and are timestamped 1 second before the first real GPS fix after leaving the zone, ensuring correct chronological order.

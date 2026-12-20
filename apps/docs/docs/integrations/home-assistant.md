@@ -26,13 +26,13 @@ Colota is in the HACS default store, so no custom repository is needed.
 
 ### 2. Add the integration
 
-1. Go to **Settings > Devices & Services > Add Integration**
+1. Go to **Settings › Devices & Services › Add Integration**
 2. Search for **Colota** and add it
 3. Copy the webhook URL shown after setup
 
 ### 3. Configure the Colota app
 
-1. Go to **Settings > Connection**
+1. Go to **Settings › Connection**
 2. Paste the webhook URL as the **Server endpoint**
 3. No authentication is needed - the webhook URL acts as the secret
 
@@ -69,7 +69,7 @@ The integration reads the following payload. `tid` is only sent once you add it 
 
 The `tid` field is used as the device identifier in Home Assistant. You can customize it in the custom fields settings to distinguish multiple devices.
 
-## Geofence Events
+## Geofence events
 
 With **Send enter and leave events** turned on, Colota posts an event each time the phone enters or leaves one of its geofences. The integration fires it on the event bus as `colota_geofence` and leaves the device tracker on the location points. Zones keep working as before.
 

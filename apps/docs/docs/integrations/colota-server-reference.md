@@ -1,12 +1,12 @@
 ---
-title: "Colota Server Reference"
+title: "Colota Server reference"
 description: "Environment variables, reverse proxies, limits, the map, backups, updates and what Colota Server can read"
 draft: true
 ---
 
 Every setting is an environment variable of the server's container. [Colota Server](colota-server.md) covers the setup.
 
-## Environment Variables
+## Environment variables
 
 | Variable | Default | Description |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ Every setting is an environment variable of the server's container. [Colota Serv
 
 The server refuses to start when `TRUST_PROXY`, `COLOTA_SETUP_TOKEN`, `COLOTA_USER_STORAGE_MB` or `COLOTA_URL` is malformed, or when a `COLOTA_SMTP_` setting is malformed or set without a host. A mail that fails is logged with its error code and not sent again.
 
-## Behind a Reverse Proxy
+## Behind a reverse proxy
 
 Without `TRUST_PROXY` the server sees the proxy's address on every request, so all users share one network limit. The server logs a warning when `X-Forwarded-For` arrives from an address it doesn't trust.
 
@@ -65,11 +65,11 @@ A network is one IPv4 address or one IPv6 /64. A refused request gets `429` with
 
 When a request fails on the server, its log line starts with an error ID such as `Error 0a1b2c3d:`. Show details on the History page shows the same ID, so an ID from a bug report leads to the matching log line.
 
-## Changing the Email or Password
+## Changing the email or password
 
 **Settings**, **Account** changes the name, the email and the password. A new email or password asks for the current password. The email is part of the key the password makes, so the browser opens the history's recovery key with the old password and seals it again for the new one before the server stores the change. The history stays readable and the phone needs nothing. Every other browser of the account signs out, an open pairing code ends and paired phones stay. With `COLOTA_SMTP_HOST` set, a changed email mails the old address.
 
-## Resetting a Password
+## Resetting a password
 
 A password is reset with a link that works once and for 1 hour. A newer link for the same account replaces the older one.
 
@@ -142,7 +142,7 @@ The version before doesn't start on a database the update changed. To go back to
 
 Whatever came after the update is gone then, as after any restore.
 
-## What the Server Can Read
+## What the server can read
 
 The phone encrypts the history before it uploads it, and so does the browser for an import, so the server never sees a position or an exact time. The status each phone shows in Devices & access, such as its model and whether it tracks, is encrypted the same way. The server does see:
 
@@ -169,4 +169,4 @@ Settings lists every browser signed in to your account. Sign out there ends that
 
 The browser loads the map tiles, fonts and icons straight from `maps.mxd.codes`, so Colota Server never learns which areas are viewed. The tile server sees the viewer's IP address, the address of your Colota Server and the areas around the shown day and your named places.
 
-See [Using Your Own PostgreSQL](colota-server-postgres.md) for the database.
+See [Using your own PostgreSQL](colota-server-postgres.md) for the database.

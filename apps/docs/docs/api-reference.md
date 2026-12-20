@@ -1,5 +1,5 @@
 ---
-title: "API Reference"
+title: "API reference"
 description: "Requests, batches, responses, errors and retries"
 ---
 
@@ -9,13 +9,13 @@ Reference for the HTTP requests Colota sends to your server.
 
 **Method:** `POST` (default) or `GET`
 
-Configure the HTTP method in **Settings → Connection → Request format → HTTP method**.
+Configure the HTTP method in **Settings › Connection › Request format › HTTP method**.
 
 ### POST (default)
 
 **Headers:**
 
-```
+```text {title="Request headers"}
 Content-Type: application/json; charset=UTF-8
 Accept: application/json
 Connection: close
@@ -45,7 +45,7 @@ This is the body for the default field-mapped format. The Traccar POST and Overl
 
 Fields are sent as URL query parameters instead of a JSON body. No `Content-Type` header is set. Authentication headers are still included if configured.
 
-```
+```text {title="Request"}
 GET https://your-server.com:5055/?id=colota&lat=48.135124&lon=11.581981&accuracy=12&altitude=519&speed=0&batt=85&charge=2&timestamp=1704067200&bearing=180.5
 ```
 
@@ -53,7 +53,7 @@ Values are URL-encoded. If the endpoint URL already contains query parameters, a
 
 All field names are [customizable](/docs/configuration/request-format).
 
-### Field Types
+### Field types
 
 | Field  | Type    | Unit                                       | Always present                        |
 | ------ | ------- | ------------------------------------------ | ------------------------------------- |
@@ -69,7 +69,7 @@ All field names are [customizable](/docs/configuration/request-format).
 
 **Important:** `alt`, `vel`, and `bear` are conditionally included. Your server should not reject payloads missing these fields.
 
-### Anchor Points
+### Anchor points
 
 When exiting a [pause zone](/docs/guides/geofencing#anchor-points), Colota sends a synthetic location at the geofence center. These payloads look like regular locations but have specific characteristics:
 
@@ -102,7 +102,7 @@ With **Send current geofences** on, every point carries `inregions`, the key Own
 - Anchor and heartbeat points name the geofences whose radius holds the zone centre
 - Turning the switch on, or creating a zone where you stand, names the zone from the next point on
 
-### Enter and Leave Events
+### Enter and leave events
 
 With **Send enter and leave events** on, Colota sends an event each time the device enters or leaves an enabled geofence. Events go out at once whatever the sync interval, after the points queued before them.
 
@@ -161,7 +161,7 @@ Custom static fields (configured in Request format) are added to the payload fir
 
 Custom field values are always sent as strings.
 
-## Batch Sync Behavior
+## Batch sync behavior
 
 In the default field-mapped format Colota sends **one location per HTTP request**. During batch sync up to 10 requests are sent concurrently, processing up to 500 queued locations per sync cycle.
 
@@ -199,14 +199,14 @@ curl -X POST https://your-server.com/api/location \
 
 **Success:**
 
-```
+```text {title="Response"}
 Status: 200–299
 Body: Any (ignored by Colota)
 ```
 
 Your server only needs to return a 2xx status code. The response body is not read.
 
-## Error Handling
+## Error handling
 
 | Outcome | Behavior |
 | --- | --- |
@@ -217,13 +217,13 @@ Your server only needs to return a 2xx status code. The response body is not rea
 
 Failed points are retried indefinitely and stay in the queue until they succeed. With a batch API (Overland, Dawarich batch) a rejected batch is split to find the point the server refuses, while a 429, a 5xx or a network error stops the pass instead.
 
-Clearing the queue in **Settings > Data management** deletes those locations outright, not just their place in the queue, so anything not yet sent is lost.
+Clearing the queue in **Settings › Data management** deletes those locations outright, not just their place in the queue, so anything not yet sent is lost.
 
-## Retry Strategy
+## Retry strategy
 
 When consecutive sync attempts fail, Colota uses exponential backoff:
 
-```
+```text {title="Retry schedule"}
 Attempt 1: Immediate
 Attempt 2: +30s delay
 Attempt 3: +60s delay (1 minute)
@@ -231,15 +231,15 @@ Attempt 4: +300s delay (5 minutes)
 Attempt 5+: +900s delay (15 minutes)
 ```
 
-Failed items stay in the queue indefinitely until they succeed. The queue can be cleared manually in Settings > Data management if needed.
+Failed items stay in the queue indefinitely until they succeed. The queue can be cleared manually in Settings › Data management if needed.
 
-## Network Requirements
+## Network requirements
 
 - **HTTPS required** for all public endpoints
 - **HTTP allowed** for private/local addresses - enforced via DNS resolution at both sync time and Test connection
 - Non-standard ports are supported (e.g., `https://my-server.com:8443/api`)
 - Self-signed certificates are supported - see [Connection](/docs/configuration/connection#endpoint-url) for setup instructions
 
-## Connectivity Check
+## Connectivity check
 
 Colota checks Android's network connectivity manager before attempting sync. This check is cached for 5 seconds. When offline, locations are queued locally and synced automatically when the network returns.
