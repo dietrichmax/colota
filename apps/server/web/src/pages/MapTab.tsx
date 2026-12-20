@@ -25,14 +25,13 @@ const layerStatus = ({ type, url, minZoom, maxZoom }: MapLayer) =>
   `${new URL(url).host} · ${type === "style" ? "Map style" : `Raster tiles · Zoom ${minZoom}–${maxZoom}`}`
 
 type Props = {
-  admin: boolean
   /** Titles the page while an editor is open, null once the list is back. */
   onTitle: (title: string | null) => void
   onSignedOut: () => void
 }
 
-/** The maps everyone on the server can show, which only admins change. */
-export function MapTab({ admin, onTitle, onSignedOut }: Props) {
+/** The maps everyone on the server can show. Only admins open this section. */
+export function MapTab({ onTitle, onSignedOut }: Props) {
   const { data, failed, reload } = useLoad(readMap)
   // "basemap", "new" or the id of a layer.
   const [editing, setEditing] = useState<string | null>(null)
@@ -69,26 +68,23 @@ export function MapTab({ admin, onTitle, onSignedOut }: Props) {
     return <MapLayerForm layer={layer} onDeleted={() => close(true, ADD_ID)} {...form} />
   }
 
-  const edit = (id: string, name: string) =>
-    admin && (
-      <Button variant="plain" id={editId(id)} aria-label={`Edit ${name}`} onClick={() => setEditing(id)}>
-        Edit
-      </Button>
-    )
+  const edit = (id: string, name: string) => (
+    <Button variant="plain" id={editId(id)} aria-label={`Edit ${name}`} onClick={() => setEditing(id)}>
+      Edit
+    </Button>
+  )
   return (
     <>
       <Rows
         label="Everyone on this server"
         titled
         action={
-          admin && (
-            <Button id={ADD_ID} onClick={() => setEditing("new")}>
-              <PlusIcon />
-              Add layer
-            </Button>
-          )
+          <Button id={ADD_ID} onClick={() => setEditing("new")}>
+            <PlusIcon />
+            Add layer
+          </Button>
         }
-        footer={admin && "Saving leaves the maps already open as they are. They change once the page loads again."}
+        footer="Saving leaves the maps already open as they are. They change once the page loads again."
       >
         <ListRow
           icon={<MapIcon />}

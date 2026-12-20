@@ -33,6 +33,19 @@
 
 .settings-nav {
   grid-area: nav;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+}
+
+/* In line with the rows' glyphs. */
+.settings-nav .rows-head {
+  padding-inline: var(--space-lg);
+}
+
+/* Centred on the title row beside it, which is as tall as the account button. */
+.settings-nav .rows-section:first-child .rows-head {
+  min-height: 40px;
 }
 
 .settings-panel {
@@ -60,6 +73,14 @@
   .settings:not(.settings-open) .settings-panel,
   .settings-open .settings-nav {
     display: none;
+  }
+
+  .settings-nav .rows-head {
+    padding-inline: 0;
+  }
+
+  .settings-nav .rows-section:first-child .rows-head {
+    min-height: 0;
   }
 
   .settings-list .pick-row-chevron {
