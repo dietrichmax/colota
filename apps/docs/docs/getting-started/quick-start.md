@@ -1,5 +1,5 @@
 ---
-title: "Quick Start"
+title: "Quick start"
 description: "Permissions, battery settings and the first recording"
 ---
 
@@ -16,7 +16,7 @@ Minimal setup to start tracking:
 
 The app works completely offline. Server setup is optional.
 
-## Next Steps
+## Next steps
 
 - [Adjust Tracking & sync](/docs/configuration/tracking-sync) to change how often Colota records and syncs
 - [Set up a server](/docs/configuration/connection) to sync location data

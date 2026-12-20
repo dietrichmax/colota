@@ -5,7 +5,7 @@ description: "Background tracking, sync, accuracy, logs and adb"
 
 ## App doesn't track in background
 
-- Go to **Settings > Apps > Colota > Battery** and select **Unrestricted**
+- Go to **Settings › Apps › Colota › Battery** and select **Unrestricted**
 - Verify location permissions are set to **Allow all the time**
 - Grant notification permission if you want to see tracking status
 - If the notification disappeared while the app still shows tracking on, Android killed the service. Opening the app restarts it. With battery set to **Unrestricted** it also restarts on its own, usually within 15 to 30 minutes
@@ -13,7 +13,7 @@ description: "Background tracking, sync, accuracy, logs and adb"
 - The time in the notification header is the last position fix Colota received. It keeps counting while a pause keeps GPS off. While you move, it only grows if location updates have stopped
 - If the notification stays but its time keeps counting while you move, Android may have brought the service back without starting it. Opening the app starts it. With battery set to **Unrestricted** it also starts on its own, usually within 15 to 30 minutes
 
-## Tracking Is Off
+## Tracking is off
 
 Colota Server shows this warning in **Devices & access** when the phone reports that tracking is off. Colota records nothing until you open it on the phone and start tracking again.
 
@@ -23,9 +23,9 @@ Below 5% battery Colota stops by itself and resumes once a charger is connected.
 
 - Make sure tracking was active before the reboot
 - Do not force-stop Colota. A force-stopped app receives no boot broadcast until you open it again
-- **Samsung**: turn off "Pause app activity if unused" for Colota (**Settings > Apps > Colota > Battery**)
+- **Samsung**: turn off "Pause app activity if unused" for Colota (**Settings › Apps › Colota › Battery**)
 - **Xiaomi, Huawei, Oppo, Vivo, OnePlus**: allow Autostart for Colota in the phone's own security or battery app
-- Disable battery optimization for Colota (**Settings > Apps > Colota > Battery > Unrestricted**)
+- Disable battery optimization for Colota (**Settings › Apps › Colota › Battery › Unrestricted**)
 - Open the app once if you have not used it for months. Android resets permissions for unused apps
 - **Location services were off during the reboot**: Android 14 and newer block the automatic start until location services are on. Colota posts a "Tracking stopped" notification instead. Tap it to resume right away, or turn location services on and tracking resumes by itself within about 10 minutes
 
@@ -35,7 +35,7 @@ Colota stops tracking below 5% (when unplugged) and resumes automatically once y
 
 - **Only battery stops auto-resume, not manual stops** - if you stopped tracking yourself, start it again from the app
 - **Don't force-stop the app** - that cancels the scheduled resume; it recovers on the next launch or reboot
-- **Set the battery to Unrestricted** (**Settings > Apps > Colota > Battery**) so the OS doesn't delay the charge-triggered resume.
+- **Set the battery to Unrestricted** (**Settings › Apps › Colota › Battery**) so the OS doesn't delay the charge-triggered resume.
 - **A non-charging cable** (data-only, or an already-full battery) may not trigger it; a reboot while plugged in will
 
 ## GPS accuracy is poor
@@ -47,12 +47,12 @@ Colota stops tracking below 5% (when unplugged) and resumes automatically once y
 
 ## Trips are split or merged in the wrong place
 
-Colota starts a new trip after a 15-minute gap in fixes, so a long stop can break one journey into several and two back-to-back activities can end up as one trip. Correct either case by hand from the Timeline tab - see [Editing Trips](editing-trips.md).
+Colota starts a new trip after a 15-minute gap in fixes, so a long stop can break one journey into several and two back-to-back activities can end up as one trip. Correct either case by hand from the Timeline tab - see [Editing trips](editing-trips.md).
 
 ## Server sync not working
 
 1. Check endpoint URL format - must be `https://` for public endpoints, or `http://` for private/local addresses
-2. Use **Test connection** under Settings > Connection; the Server card above it says what sync is doing now and, when it fails, the server's own sentence
+2. Use **Test connection** under Settings › Connection; the Server card above it says what sync is doing now and, when it fails, the server's own sentence
 3. Check server logs for incoming requests
 4. Verify network connectivity
 5. Check the queue count in **Data management**
@@ -65,24 +65,24 @@ If **Test connection** reads **Not reachable**, the sentence under it points at 
 
 | Message | What it means | Fix |
 | --- | --- | --- |
-| `Server certificate is not trusted (self-signed or unknown CA)` | TLS layer: Colota can't validate the server's certificate chain | Import your CA under Connection -> Client certificate -> Trusted server CA, or use a publicly trusted cert. User-installed CAs from Android Settings are not honored. |
-| `Server requires a client certificate (mutual TLS) but none is configured` | TLS layer: the server demanded a client certificate, Colota didn't present one | Add one under Connection -> Client certificate |
+| `Server certificate is not trusted (self-signed or unknown CA)` | TLS layer: Colota can't validate the server's certificate chain | Import your CA under Connection › Client certificate › Trusted server CA, or use a publicly trusted cert. User-installed CAs from Android Settings are not honored. |
+| `Server requires a client certificate (mutual TLS) but none is configured` | TLS layer: the server demanded a client certificate, Colota didn't present one | Add one under Connection › Client certificate |
 | `Server rejected the client certificate` | TLS layer: cert was sent but rejected (wrong CA, expired, revoked) | Verify the cert matches what your reverse proxy expects |
 | `Incorrect password for client certificate` | Import-time: the password doesn't unlock the `.p12` | Re-import with the correct password |
 | `Hostname not verified` | TLS layer: server cert doesn't list the hostname/IP you connected to | Reissue the server cert with a SAN that includes your hostname/IP |
 | `Server returned <code>: ...` | HTTP layer: TLS succeeded, but the server returned a 4xx/5xx | Check your auth headers, field mapping, and server logs |
 | `Connection timed out` | Network layer: the server didn't respond in time | Check connectivity, firewall, server availability |
-| `Local network access denied` | Permission: Android 16+ blocked the connection to a private IP | Grant Local Network Access (Settings -> Apps -> Colota -> Permissions) |
+| `Local network access denied` | Permission: Android 16+ blocked the connection to a private IP | Grant Local Network Access (Settings › Apps › Colota › Permissions) |
 
 ## Viewing and exporting logs
 
-**Settings > Logging** records a log file and hands it over as one file.
+**Settings › Logging** records a log file and hands it over as one file.
 
 {{< screenshots "Logging|Logging" >}}
 
 ### Recording a log
 
-1. Open **Settings > Logging** and turn on **Record a log file**
+1. Open **Settings › Logging** and turn on **Record a log file**
 2. Use the app until the problem happens again. Recording keeps going across restarts, so this can take days
 3. Come back and tap **Save log file** - pick a folder
 4. Open a bug report at [github.com/dietrichmax/colota/issues](https://github.com/dietrichmax/colota/issues/new) and attach the saved `colota-log-*.txt`
@@ -93,7 +93,7 @@ The saved file is one timeline: your app version, flavor and device at the top, 
 
 ### After a crash
 
-When the app crashes, Colota keeps the details of the last crash on your device, even while **Record a log file** is off. Reopen Colota, go to **Settings > Logging** and tap **Save log file**. The crash details come first in the file.
+When the app crashes, Colota keeps the details of the last crash on your device, even while **Record a log file** is off. Reopen Colota, go to **Settings › Logging** and tap **Save log file**. The crash details come first in the file.
 
 They hold the time, the app and Android version, the thread, the error and where in the code it happened. Colota hides full web addresses, email addresses, login details and coordinates it recognises. Server names, IP addresses and some coordinates can remain, so read the file before you attach it.
 
@@ -138,7 +138,7 @@ On some Android 16 devices, this may already be enforced via security patches us
 
 If sync to a local server stopped working after an Android update:
 
-1. Go to **Android Settings > Apps > Colota > Permissions**
+1. Go to **Android Settings › Apps › Colota › Permissions**
 2. On Android 17+: Grant the **Local network access** permission
 3. On Android 16: Grant the **Nearby devices** permission
 4. Use **Test connection** to verify
@@ -149,11 +149,11 @@ If you denied the permission and the system no longer shows the dialog, reset it
 
 If **Sync only on** is set to Wi-Fi or Ethernet, a specific Wi-Fi network or VPN, uploads are skipped when the condition is not met. Locations continue to be recorded and queued locally - they sync automatically when the condition is satisfied.
 
-To change: **Settings > Tracking & sync > Sync only on**.
+To change: **Settings › Tracking & sync › Sync only on**.
 
 ## Auto-export not working
 
-- Verify a directory is selected in **Settings > Export & import > Automatic export**
+- Verify a directory is selected in **Settings › Export & import › Automatic export**
 - Check that the toggle is enabled
 - The first export fires at the configured time, not on enable. Tap **Export now** to confirm the pipeline works without waiting
 - Doze mode can delay an alarm by up to ~15 minutes - if exports are running but a few minutes late, that's expected

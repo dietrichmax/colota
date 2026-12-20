@@ -7,7 +7,7 @@ A tracking profile is a rule: while a condition holds, such as charging, Android
 
 {{< screenshots "TrackingProfiles|Tracking profiles" >}}
 
-## Use Cases
+## Use cases
 
 - **Charging** - Increase tracking frequency while plugged in (battery isn't a concern)
 - **Driving** - Switch to frequent updates when Android Auto or your car's Bluetooth connects, or speed exceeds a threshold
@@ -17,7 +17,7 @@ A tracking profile is a rule: while a condition holds, such as charging, Android
 
 ## Setup
 
-1. Go to **Settings** → **Tracking profiles**
+1. Go to **Settings** › **Tracking profiles**
 2. Tap **Create profile** in the app bar
 3. Pick the condition; each row says what watching it costs, and a speed condition asks for the speed
 4. Optionally name it (blank saves as the condition's name) and set a priority
@@ -32,7 +32,7 @@ The editor's first line reads the rule back as you build it, for example "When c
 
 The list opens with a line that says which profile is in force and its values, "No profile active · Tracking & sync applies: …" while tracking runs without one, or "Profiles apply while tracking runs" while tracking is off. Below it every profile is one row in evaluation order, reading as a sentence: condition, then what it records, then how it syncs, for example "When charging · Every 5 s, any movement · syncs each fix". The row in force opens with "Active". The switch beside a row enables or disables it without opening it; a disabled profile is never in force.
 
-## Condition Types
+## Condition types
 
 | Condition            | Trigger                                                   |
 | -------------------- | --------------------------------------------------------- |
@@ -75,7 +75,7 @@ Speed conditions use a rolling average of the last 5 GPS readings to avoid trigg
 >
 > Your distance filter does not have that effect: whenever a speed or stationary profile is enabled the app asks Android for every fix, and the filter only decides what gets saved.
 
-## Profile Settings
+## Profile settings
 
 Each profile overrides the default tracking configuration with:
 
@@ -101,7 +101,7 @@ When multiple conditions match at the same time, the profile with the highest pr
 >
 > If you use both a Speed Below and a Stationary profile, give Stationary the higher priority. Otherwise the speed profile keeps GPS running at its interval and the stationary heartbeat never kicks in.
 
-## Example Configurations
+## Example configurations
 
 | Profile | Condition | Interval | Distance | Priority | Activation | Deactivation | Use case |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -114,7 +114,7 @@ When multiple conditions match at the same time, the profile with the highest pr
 
 Note that Stationary has the highest priority so it takes over from Walking when you stop. Charging has the lowest priority so a more specific profile (e.g. Driving) wins when both match.
 
-## How It Works
+## How it works
 
 - When tracking starts, all enabled profiles are evaluated against current conditions
 - The highest-priority matching profile's settings override the defaults
@@ -125,7 +125,7 @@ Note that Stationary has the highest priority so it takes over from Walking when
 - Profile changes made in the editor take effect immediately on the running service
 - **Tracking & sync** shows the active profile above the Recording and Sync interval groups with the values in force, and above the Accuracy filter card when the profile has its own filter. The rows below are the defaults the profile is overriding
 
-## Active Profile Indicators
+## Active profile indicators
 
 When a profile is active, Colota shows it in three places:
 

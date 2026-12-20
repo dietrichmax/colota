@@ -1,5 +1,5 @@
 ---
-title: "Data Export"
+title: "Data export"
 description: "Formats, manual export and scheduled auto-export"
 ---
 
@@ -9,7 +9,7 @@ Export your location history in multiple formats.
 >
 > Data Export produces shareable, human-readable formats (CSV, GeoJSON, GPX, KML) of your location history. If you instead want a single password-encrypted archive of **everything** - locations, settings, geofences and credentials - for device migration or offsite storage, use [Backup & restore](backup-restore.md).
 
-## Supported Formats
+## Supported formats
 
 | Format | Extension | Use Case |
 | --- | --- | --- |
@@ -22,11 +22,11 @@ Export your location history in multiple formats.
 >
 > Each recording is written as its own feature so mapping tools can read one row and one timestamp per point. That repeats the attribute names on every point, which makes a GeoJSON export roughly twice the size of the other formats. A database of a few million points produces a file of several hundred megabytes. Compressing it recovers most of the difference.
 
-## How to Export
+## How to export
 
-### Bulk Export
+### Bulk export
 
-1. Go to **Settings → Export & import**
+1. Go to **Settings › Export & import**
 2. Tap **Export all locations** and pick a format
 3. Share the file via Android's share menu
 
@@ -34,9 +34,9 @@ Bulk export always covers your full history. To export a subset, use the trip ex
 
 For exports on a schedule instead of on demand, see [Scheduled Export](#scheduled-export-auto-export).
 
-### Trip Export
+### Trip export
 
-Go to the **History** tab → **Timeline**. There are two ways to export:
+Go to the **History** tab › **Timeline**. There are two ways to export:
 
 - **All trips for the day** - tap the export icon in the header, pick a format, share.
 - **A custom selection** - long-press a trip to enter selection mode. Tap other trips to add or remove them; **Select all** is in the selection header's overflow menu. Tap the export icon in the selection header, pick a format, share. Works for a single trip too.
@@ -49,13 +49,13 @@ To remove trips or single points instead of exporting them, see [Data management
 
 {{< screenshots "ExportData|Export Data" "AutoExport|Auto-export" >}}
 
-## Scheduled Export (Auto-export)
+## Scheduled export (auto-export)
 
 Automatically export your location data on a schedule without opening the app.
 
 ### Setup
 
-1. Go to **Settings → Export & import → Automatic export**
+1. Go to **Settings › Export & import › Automatic export**
 2. Select an export directory (files are saved there via Android's Storage Access Framework)
 3. Choose a format (CSV, GeoJSON, GPX, or KML)
 4. Set the frequency: **Daily**, **Weekly**, or **Monthly**
@@ -64,12 +64,12 @@ Automatically export your location data on a schedule without opening the app.
 
 You can also tap **Export now** to trigger an immediate export using your current auto-export settings, without waiting for the next scheduled run. It works whether or not the toggle is on: the toggle governs the schedule, not the button. A line under the button says the export is running, and it keeps running if you leave the screen.
 
-### Export Range
+### Export range
 
 - **All data** - exports every stored location each time
 - **Since last export** - only exports locations recorded since the previous auto-export
 
-### File Retention
+### File retention
 
 By default, auto-export keeps the last **10** export files and deletes older ones automatically. You can change this in the **File Retention** setting - enter any number or **0** for unlimited (no automatic cleanup).
 

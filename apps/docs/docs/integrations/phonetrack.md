@@ -14,7 +14,7 @@ description: "Nextcloud PhoneTrack through its OwnTracks URL"
    https://nextcloud.yourdomain.com/apps/phonetrack/log/owntracks/SESSION_TOKEN/DEVICE_NAME
    ```
 4. **Configure Colota**:
-   - Go to **Settings > Connection > Request format**
+   - Go to **Settings › Connection › Request format**
    - Select the **OwnTracks** template
    - Paste the URL as your endpoint
 
@@ -22,7 +22,7 @@ description: "Nextcloud PhoneTrack through its OwnTracks URL"
 >
 > Which PhoneTrack URL to use? PhoneTrack offers several logging URLs (OwnTracks, GPS Logger, OpenGTS, etc.). Use the **OwnTracks** URL since Colota sends location data as a JSON POST body, which matches the OwnTracks protocol. The other URLs (like GPS Logger) expect query parameters and may not work correctly.
 
-## Payload Format
+## Payload format
 
 The OwnTracks template auto-configures the following payload:
 

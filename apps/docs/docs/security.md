@@ -5,7 +5,7 @@ description: "Data in transit and at rest, backups and what Colota never does"
 
 An overview of how Colota handles your data at rest, in transit and on-device.
 
-## Data in Transit
+## Data in transit
 
 HTTPS is enforced for all public server endpoints. HTTP is only allowed for private/local network addresses (`192.168.x.x`, `10.x.x.x`, `172.16-31.x.x`, `100.64.x.x`, `localhost`) to support self-hosted setups.
 
@@ -14,27 +14,27 @@ HTTPS is enforced for all public server endpoints. HTTP is only allowed for priv
 Colota's HTTPS chain validation accepts two trust sources, either of which is sufficient:
 
 1. **System CAs** that ship with Android - the normal public web (Let's Encrypt, DigiCert, etc.)
-2. **In-app imported CA** added via Settings → Connection → Client certificate → Trusted server CA. One slot, trusted only by Colota.
+2. **In-app imported CA** added via Settings › Connection › Client certificate › Trusted server CA. One slot, trusted only by Colota.
 
-User-installed device CAs (from Android Settings -> Encryption & credentials) are not honored, so malware or a coerced profile that plants a CA in the device store can't intercept Colota's sync. Self-hosted users running a private CA should import it via the in-app path.
+User-installed device CAs (from Android Settings › Encryption & credentials) are not honored, so malware or a coerced profile that plants a CA in the device store can't intercept Colota's sync. Self-hosted users running a private CA should import it via the in-app path.
 
 ### Mutual TLS (mTLS)
 
 For servers that require a client certificate at the TLS handshake (e.g. nginx `ssl_verify_client`, Traefik, Cloudflare Access), Colota supports importing a PKCS12 (`.p12` / `.pfx`) bundle. The private key is stored in the OS keystore and the password you enter during import is not saved. See the [mTLS guide](./configuration/mtls) for setup details.
 
-## Credentials at Rest
+## Credentials at rest
 
 Authentication credentials (Basic auth, Bearer tokens, custom headers) are stored using Android's [`EncryptedSharedPreferences`](https://developer.android.com/reference/androidx/security/crypto/EncryptedSharedPreferences) with **AES-256-GCM** encryption. Credentials never leave the device except as HTTP headers sent to your configured endpoint.
 
 Sensitive values (Authorization, Bearer, Token, API-Key) and token-like parts of the endpoint URL are automatically masked in log exports.
 
-## Location Data at Rest
+## Location data at rest
 
 Location history is stored in a local SQLite database on the device. The database is **not encrypted**. This means someone with physical access to a rooted device could read the data.
 
 The database is not accessible to other apps (standard Android sandboxing).
 
-## Encrypted Backups
+## Encrypted backups
 
 Colota can produce a single password-encrypted archive of your full dataset (locations, settings, geofences, credentials) for off-device storage or device migration. See the [Backup & restore guide](/docs/guides/backup-restore) for the user-facing flow. The relevant security properties:
 
@@ -48,11 +48,11 @@ Colota can produce a single password-encrypted archive of your full dataset (loc
 
 The format is fully documented in [`BackupFormat.kt`](https://github.com/dietrichmax/colota/blob/main/apps/mobile/android/app/src/main/java/com/colota/backup/BackupFormat.kt).
 
-## The Tracking Notification
+## The tracking notification
 
 The persistent notification shows whether tracking is recording, paused or searching, how many locations wait to be sent and when the last sync succeeded. It never shows your coordinates, a zone name or a profile name, so apps with notification access, screenshots and screen shares reveal no location. For the same reason it is shown in full on the lock screen. Android's lock-screen settings can still hide it.
 
-## What Colota Does Not Do
+## What Colota does not do
 
 - No analytics, telemetry or automatic crash reporting. Details of the last crash stay on your device unless you save and share them
 - No advertising SDKs or tracking pixels

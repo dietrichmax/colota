@@ -7,23 +7,23 @@ aliases:
   - /docs/configuration/sync-presets/
 ---
 
-Found under **Settings → Tracking & sync**. The screen holds five groups in this order: **Recording**, **Sync interval**, **Sync only on**, **Positioning accuracy** and **Accuracy filter**. The server address and offline mode live on [Connection](./connection).
+Found under **Settings › Tracking & sync**. The screen holds five groups in this order: **Recording**, **Sync interval**, **Sync only on**, **Positioning accuracy** and **Accuracy filter**. The server address and offline mode live on [Connection](./connection).
 
 {{< screenshots "SyncPresets|Sync presets" "TrackingSettings|Tracking & sync" >}}
 
-## Available Settings
+## Available settings
 
 | Setting | Description | Default | Accepted values |
 | --- | --- | --- | --- |
 | Interval | Time between GPS fixes | 5 seconds | ≥ 1 s |
 | Movement threshold | Minimum movement to keep a fix | 0 | ≥ 0 |
 | Sync interval | Time between uploads | Instant (0) | Instant, 1 min, 5 min, 15 min or Custom |
-| Sync only on | Networks Colota uploads over | Any network | See [Sync Condition](#sync-condition) |
+| Sync only on | Networks Colota uploads over | Any network | See [Sync condition](#sync-condition) |
 | Positioning accuracy | High-precision or battery-saving fixes | High accuracy | High accuracy / Lower accuracy |
 | Filter inaccurate locations | Enable/disable accuracy filtering | Off | On/Off |
 | Accuracy threshold | Drop fixes rated worse than this | 50 | ≥ 1 |
 
-The interval and movement threshold sit under **Custom** in the Recording group; picking a preset sets both. The two distance settings use whichever unit you picked in **Settings → Appearance**, so they read as meters or feet. Every number field takes whole numbers only and states its minimum under its label; a value below it is set to the minimum when you leave the field. There is no upper limit on any of the three numbers.
+The interval and movement threshold sit under **Custom** in the Recording group; picking a preset sets both. The two distance settings use whichever unit you picked in **Settings › Appearance**, so they read as meters or feet. Every number field takes whole numbers only and states its minimum under its label; a value below it is set to the minimum when you leave the field. There is no upper limit on any of the three numbers.
 
 > [!INFO] Tracking profiles override two of these
 >
@@ -40,7 +40,7 @@ Colota includes built-in presets that configure interval, movement threshold, sy
 | **Power saver** | 60 s     | 2 m      | 15 min        | 15 min         | Least battery, coarser track     |
 | **Custom**      | 1 s-∞    | 0 m-∞    | 0 s-∞         | last preset's  | Printed from the numbers you set |
 
-Select a preset in **Settings → Tracking & sync → Recording** or choose **Custom** to set the interval and movement threshold under it. A preset owns those four values and nothing else: choosing a row in **Sync interval** or typing an interval there moves the preset to Custom, while the sync condition, the network name, the batch size and the accuracy filter leave it alone. The retry interval is how long a failed sync waits before the next attempt; Custom keeps whichever preset held it last.
+Select a preset in **Settings › Tracking & sync › Recording** or choose **Custom** to set the interval and movement threshold under it. A preset owns those four values and nothing else: choosing a row in **Sync interval** or typing an interval there moves the preset to Custom, while the sync condition, the network name, the batch size and the accuracy filter leave it alone. The retry interval is how long a failed sync waits before the next attempt; Custom keeps whichever preset held it last.
 
 ### Interval
 
@@ -50,25 +50,25 @@ How often the app requests a GPS fix. Shorter intervals keep the GPS awake more 
 - **15-30 seconds**: Good balance for walking or commuting
 - **60+ seconds**: Low battery usage, suitable for long trips
 
-### Movement Threshold
+### Movement threshold
 
 Only records a new location if you've moved at least this far since the last recorded point. Both the interval and this distance must pass before a fix is kept, so a higher threshold saves storage and sync data rather than battery. It is not applied inside a pause zone or by a stationary profile.
 
 - **0**: Record every GPS fix (default)
 - **10-50 m**: Skip stationary updates, good for daily use
 
-## Sync Interval
+## Sync interval
 
 How often queued locations are uploaded. Locations are always recorded and queued locally first.
 
 - **Instant (0s)**: Each location is sent immediately after recording
 - **Batch (1 min, 5 min, 15 min, or Custom)**: Locations are queued and sent in batches at the configured interval
 
-With the Overland template, or the Dawarich template in batch mode, a **Batch size** field appears in this group. See [Batch Sync Behavior](/docs/api-reference#batch-sync-behavior).
+With the Overland template, or the Dawarich template in batch mode, a **Batch size** field appears in this group. See [Batch sync behavior](/docs/api-reference#batch-sync-behavior).
 
 If a [tracking profile](/docs/guides/tracking-profiles) is active it supplies its own sync interval, and the **Sync interval** group opens with a line naming the profile and the cadence in force.
 
-## Sync Condition
+## Sync condition
 
 Controls when Colota uploads locations. Locations are always recorded and queued locally regardless of this setting.
 
@@ -85,11 +85,11 @@ This is useful for:
 - **Private backends** - Only sync when on your home network or VPN
 - **Roaming** - Prevent expensive data charges while traveling abroad
 
-Configure this in **Settings → Tracking & sync → Sync only on**. For a specific network, type the name as shown in Wi-Fi settings, or take the one the phone is on from the button under the field.
+Configure this in **Settings › Tracking & sync › Sync only on**. For a specific network, type the name as shown in Wi-Fi settings, or take the one the phone is on from the button under the field.
 
 In [offline mode](/docs/configuration/connection#offline-mode), the Sync interval and Sync only on groups are hidden since no syncing occurs, and the retry interval in the preset table is not used. Preset rows show only their recording values. For displaying the maps network requests are still made to maps.mxd.codes. See [Offline maps](/docs/guides/offline-maps) for predownloading maps.
 
-## Positioning Accuracy
+## Positioning accuracy
 
 How precise the continuous location stream is. The exact effect depends on the phone and its ROM.
 
@@ -102,15 +102,15 @@ Without Google Play services the effect depends on the ROM. GrapheneOS and Andro
 
 With the **Accuracy filter** on, a strict threshold can drop Lower accuracy fixes. They often carry no speed, so a [stationary profile](/docs/guides/tracking-profiles#condition-types) can resolve late - or not at all with intervals over a minute or network-only fixes - and the [position-jump filter](#position-jump-filter) can't compare speed on them.
 
-## Accuracy Filter
+## Accuracy filter
 
 When on, fixes the chip rates worse than the threshold are dropped. A stricter threshold leaves gaps indoors and in dense streets, where every fix is rated poorly. The switch's own caption carries the threshold in both states, so turning the filter off hides the field without losing the number.
 
-The accuracy value comes from the GPS chip's own estimate of its confidence, not from ground truth. Chips sometimes report a tight accuracy on a position that is badly wrong, and no threshold can reject those, because the fix does not admit to being imprecise. If a stationary device is filling your history with drift, the [Movement Threshold](#movement-threshold) is the setting that keeps those points out of the log.
+The accuracy value comes from the GPS chip's own estimate of its confidence, not from ground truth. Chips sometimes report a tight accuracy on a position that is badly wrong, and no threshold can reject those, because the fix does not admit to being imprecise. If a stationary device is filling your history with drift, the [Movement threshold](#movement-threshold) is the setting that keeps those points out of the log.
 
 The Google Play variant uses Android's `HIGH_ACCURACY` positioning mode via FusedLocationProvider, which combines GPS, Wi-Fi, and cellular data. The FOSS variant requests the same high-accuracy mode from the platform's fused location provider on Android 12+ and falls back to `GPS_PROVIDER` on older versions or ROMs without a fused provider.
 
-## Position-Jump Filter
+## Position-jump filter
 
 Some GPS chips occasionally emit a single fix that's far off (10s of km) with a wrong altitude but tight reported accuracy. The accuracy filter can't catch these because the chip lies about its own confidence on those fixes.
 
