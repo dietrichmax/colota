@@ -3,17 +3,16 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { CREDITS } from "./mapSetup.ts"
+import type { Credit } from "./credits.ts"
 
-/** The map's credits: maps.mxd.codes's links, or the attribution an admin gave the street map. */
-export function MapCredits() {
-  return CREDITS.map(({ url, label }) =>
+export function MapCredits({ credits }: { credits: Credit[] }) {
+  return credits.map(({ url, label }, index) =>
     url ? (
-      <a key={label} href={url} target="_blank" rel="noreferrer">
+      <a key={index} href={url} target="_blank" rel="noreferrer">
         {label}
       </a>
     ) : (
-      <span key={label}>{label}</span>
+      <span key={index}>{label}</span>
     )
   )
 }

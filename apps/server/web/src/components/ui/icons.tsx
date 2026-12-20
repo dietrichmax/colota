@@ -67,6 +67,8 @@ export const BackupIcon = glyph("archive", 20)
 export const StorageIcon = glyph("hard-drive", 20)
 export const TransferIcon = glyph("file-up", 20)
 export const MapIcon = glyph("map", 20)
+export const ImageIcon = glyph("image", 20)
+export const LayersIcon = glyph("layers", 20)
 
 /** The app's History mark on Lucide's grid: a track from a solid disc to a ring, the two ends the map draws on a trip. */
 export function TrackMark({ size = 24, strokeWidth = 1.5 }: Props) {

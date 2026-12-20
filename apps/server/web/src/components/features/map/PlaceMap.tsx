@@ -10,7 +10,8 @@ import { MAP_ANIMATION_DURATION_MS } from "../../../../../../../packages/shared/
 import { circleOf } from "../../../places/circle.ts"
 import { mapName } from "../history/entryText.ts"
 import { MapCredits } from "./MapCredits.tsx"
-import { DARK, styleUrl, token } from "./mapSetup.ts"
+import { useMapCredits } from "../../../hooks/useMapCredits.ts"
+import { DARK, styleOf, token, transformRequest } from "./mapSetup.ts"
 import "./PlaceMap.css"
 import "./PlaceMapFrame.css"
 
@@ -93,22 +94,25 @@ function fit(map: MapLibre, places: MapPlace[], animate: boolean) {
 export function PlaceMap({ places, label, interactive = false }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibre | null>(null)
+  const { credits, watch } = useMapCredits(null)
   const latest = useRef(places)
   latest.current = places
 
   useEffect(() => {
     const created = new MapLibre({
       container: container.current!,
-      style: styleUrl(),
+      style: styleOf(null),
+      transformRequest,
       attributionControl: false,
       interactive,
       center: [latest.current[0].longitude, latest.current[0].latitude],
       zoom: 16
     })
     map.current = created
+    watch(created)
     fit(created, latest.current, false)
     created.on("style.load", () => addLayers(created, latest.current))
-    const theme = () => created.setStyle(styleUrl())
+    const theme = () => created.setStyle(styleOf(null))
     DARK.addEventListener("change", theme)
     return () => {
       DARK.removeEventListener("change", theme)
@@ -127,9 +131,11 @@ export function PlaceMap({ places, label, interactive = false }: Props) {
   return (
     <figure className="place-map">
       <div ref={container} className="place-map-canvas" role={interactive ? "region" : "img"} aria-label={label} />
-      <figcaption>
-        <MapCredits />
-      </figcaption>
+      {credits.length > 0 && (
+        <figcaption>
+          <MapCredits credits={credits} />
+        </figcaption>
+      )}
     </figure>
   )
 }

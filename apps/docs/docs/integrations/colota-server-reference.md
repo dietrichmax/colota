@@ -112,7 +112,7 @@ To restore a backup on this server, pick it under **Backups and updates** and en
 
 The server then holds exactly what the backup holds. The server first saves the current state as a backup of its own, and a restore that fails changes nothing else. Requests to the server can fail while the restore runs, and it needs free disk space of about three times the database's size. A backup from an older version is brought up to date as it is restored. One from a newer version needs that version or a later one, and the list names it.
 
-Access, the backup schedule and the street map come back as they were at the backup. A phone or browser removed since then can get in again and a changed password is the old one again, so remove them and change it again after the restore. A phone paired since then has to be paired again. The recording phone notices the restore at its next sync and sends the points the backup lacks again.
+Access, the backup schedule and the maps come back as they were at the backup. A phone or browser removed since then can get in again and a changed password is the old one again, so remove them and change it again after the restore. A phone paired since then has to be paired again. The recording phone notices the restore at its next sync and sends the points the backup lacks again.
 
 > [!WARNING]
 >
@@ -144,14 +144,34 @@ Whatever came after the update is gone then, as after any restore.
 
 ## Map
 
-The maps load from `maps.mxd.codes` until an admin sets another street map.
+The maps load from `maps.mxd.codes` until an admin sets another basemap.
 
-1. Open **Settings**, **Map** and select **Edit** beside **Street map**.
+1. Open **Settings**, **Map** and select **Edit** beside **Basemap**.
 2. Enter the address of a MapLibre style JSON as **Style URL**, over HTTPS or over HTTP to `localhost`. **Style for dark mode** is optional.
-3. Enter the credits the map's licence asks for as **Attribution**. They show under every map in place of the style's own.
+3. Leave **Attribution** empty to show the credits the style names, or enter your own to replace them.
 4. Select **Save**. A map already open stays as it is until its page loads again.
 
 The style's tiles, fonts and icons must come from its own host. Place names and numbers use Noto Sans Bold and may look different or be missing without it. Every page names the address to its visitors, so restrict an API key in it to your server's address. To go back to `maps.mxd.codes`, empty both addresses.
+
+### Map layers
+
+An admin can add up to 20 more maps, such as OpenFreeMap or aerial images. Everyone on the server can then switch to them.
+
+1. Open **Settings**, **Map** and select **Add layer**.
+2. Enter a **Name** and pick the **Layer type**.
+3. Enter the address, over HTTPS or over HTTP to `localhost`.
+4. Enter the credits the provider asks for as **Attribution**. A map style can go without, then its own credits show.
+5. For raster tiles set **Min zoom** and **Max zoom** to the levels the provider has tiles for. Further out the map stays empty.
+6. Select **Save** and reload the page.
+
+| Layer type | Address | Example |
+| --- | --- | --- |
+| Map style | A MapLibre style JSON, whose tiles, fonts and icons come from its own host | `https://tiles.openfreemap.org/styles/liberty` |
+| Raster tiles | Tiles of 256 px, with `{z}`, `{x}` and `{y}` in the URL | `https://tiles.example.org/{z}/{x}/{y}.png` |
+
+The layers button on the history's map then switches between the basemap and the layers. Each browser remembers its own choice. A live link's map has the button too, and the maps under **Places** always show the basemap.
+
+The map's server has to allow requests from other sites (CORS). It sees the address of your Colota Server as the `Referer`, which providers such as OpenStreetMap require. A layer's address is visible to every visitor, like the basemap's.
 
 ## What the server can read
 
@@ -180,6 +200,6 @@ Settings lists every browser signed in to your account. Sign out there ends that
 >
 > The encryption protects the history from anyone with a copy of the server's data, such as a backup or a stolen disk. It doesn't fully protect it from whoever runs the server or breaks into it: they control the web page you sign in on and can change it to capture your password and read your history. In a browser kept unlocked they don't even need the password. If you run the server, that's you, so keep it updated. If someone invited you, you trust them with your history.
 
-The browser loads the map tiles, fonts and icons straight from `maps.mxd.codes`, or from the street map an admin set, so Colota Server never learns which areas are viewed. The tile server sees the viewer's IP address, the address of your Colota Server and the areas around the shown day and your named places.
+The browser loads the map tiles, fonts and icons straight from `maps.mxd.codes`, or from the basemap or layer an admin set, so Colota Server never learns which areas are viewed. The tile server sees the viewer's IP address, the address of your Colota Server and the areas around the shown day and your named places.
 
 See [Using your own PostgreSQL](colota-server-postgres.md) for the database.

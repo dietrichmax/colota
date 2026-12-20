@@ -2,6 +2,7 @@
 .menu {
   position: fixed;
   inset: var(--anchor-top, 72px) var(--anchor-right, 24px) auto auto;
+  max-height: calc(100dvh - 2 * var(--space-sm));
   margin: 0;
   padding: 0;
   border: 0;
@@ -19,6 +20,8 @@
   flex-direction: column;
   gap: var(--space-sm);
   min-width: 240px;
+  max-width: 320px;
+  box-sizing: border-box;
   padding: var(--space-sm);
 }
 
@@ -36,8 +39,8 @@
   align-items: center;
   gap: var(--space-md);
   width: 100%;
-  height: 40px;
-  padding: 0 var(--space-md);
+  min-height: 40px;
+  padding: var(--space-xs) var(--space-md);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -50,12 +53,36 @@
 }
 
 .menu li svg {
+  flex: none;
   color: var(--color-text-secondary);
+}
+
+.menu-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.menu-sub {
+  font-size: var(--fs-description);
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+
+.menu li button[aria-pressed="true"] {
+  background-color: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+}
+
+.menu li button[aria-pressed="true"] :is(svg, .menu-sub) {
+  color: inherit;
 }
 
 @media (pointer: coarse) {
   .menu li button {
-    height: 48px;
+    min-height: 48px;
   }
 }
 

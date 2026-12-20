@@ -10,10 +10,13 @@ import { webHeaders } from "../web/headers.ts"
 import type { MapSource, MapSources } from "../web/mapSource.ts"
 
 /** The hosts the map loads its style, tiles, fonts and icons from. */
-const originsOf = (source: MapSource | null) =>
-  source
-    ? [...new Set([source.style, source.dark ?? source.style].map((url) => new URL(url).origin))]
-    : ["https://maps.mxd.codes"]
+const originsOf = ({ map, layers }: MapSource) => [
+  ...new Set(
+    [map?.style ?? "https://maps.mxd.codes", map?.dark, ...layers.map(({ url }) => url)]
+      .filter((url) => url != null)
+      .map((url) => new URL(url).origin)
+  )
+]
 
 const FILE_HEADERS = webHeaders([])
 // A worker runs under its own file's CSP. The map's one may load after an admin changed the map and must still reach
@@ -21,17 +24,16 @@ const FILE_HEADERS = webHeaders([])
 const MAP_WORKER_HEADERS = webHeaders(["https:", "http:"])
 
 export function webRoutes(app: FastifyInstance, files: WebFiles, sources: MapSources) {
-  const page = files.get("/")!
-  const html = page.raw.toString()
+  const html = files.get("/")!.raw.toString()
   if (html.split("</head>").length !== 2) throw new Error("The web UI's index.html needs one </head>")
   type Answer = { file: WebFile; headers: ReturnType<typeof webHeaders> }
-  let built: (Answer & { source: MapSource | null }) | undefined
+  let built: (Answer & { source: MapSource }) | undefined
 
-  /** The page and its headers for the stored map, built again only when it changed. */
+  /** The page and its headers for the stored maps, built again only when they changed. */
   async function pageForMap(): Promise<Answer> {
     const source = await sources.current()
     if (built?.source !== source) {
-      built = { source, file: source ? withMapSource(html, source) : page, headers: webHeaders(originsOf(source)) }
+      built = { source, file: withMapSource(html, source), headers: webHeaders(originsOf(source)) }
     }
     return built
   }

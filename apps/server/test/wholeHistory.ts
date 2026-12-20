@@ -81,6 +81,20 @@ export async function wholeHistory(t: TestContext) {
     }
   })
   assert.equal(map.statusCode, 204)
+  const layer = await server.app.inject({
+    method: "POST",
+    url: "/api/map/layers",
+    cookies: { "__Host-session": server.session },
+    payload: {
+      type: "raster",
+      name: "Aerial",
+      url: "https://aerial.example.org/{z}/{x}/{y}.png",
+      attribution: "© Example Aerial",
+      minZoom: 8,
+      maxZoom: 20
+    }
+  })
+  assert.equal(layer.statusCode, 204)
 
   const next = nextPhone(phone)
   const nextToken = await server.pairPhone("New phone")

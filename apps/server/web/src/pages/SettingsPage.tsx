@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { ReactNode } from "react"
+import { type ReactNode, useState } from "react"
 import type { Me } from "../api.ts"
 import { AccountSection } from "../components/features/account/AccountSection.tsx"
 import { BackLink } from "../components/ui/BackLink.tsx"
@@ -38,7 +38,7 @@ const SECTIONS: Record<SettingsTab, Section> = {
   users: { label: "Users", sub: () => "People on this server", icon: <UsersIcon /> },
   backups: { label: "Backups and updates", sub: (me) => `Version ${me.version}`, icon: <BackupIcon /> },
   storage: { label: "Storage", sub: () => "Space your history uses", icon: <StorageIcon /> },
-  map: { label: "Map", sub: () => "Street map everyone sees", icon: <MapIcon /> },
+  map: { label: "Map", sub: () => "Basemap and layers", icon: <MapIcon /> },
   transfer: { label: "Export & import", sub: () => "GeoJSON, GPX, KML, CSV", icon: <TransferIcon /> },
   trash: { label: "Trash", sub: () => "Days you moved there", icon: <TrashIcon /> }
 }
@@ -88,6 +88,7 @@ export function SettingsPage({
   onLoginChanged
 }: Props) {
   const admin = me.role === "admin"
+  const [mapTitle, setMapTitle] = useState<string | null>(null)
   const ids = SETTINGS_TABS.filter((id) => id !== "users" || admin)
   const shown = ids.find((id) => id === tab) ?? ids[0]
   const narrow = useMediaQuery("(max-width: 1000px)")
@@ -108,7 +109,7 @@ export function SettingsPage({
         <div className="settings-title-row">
           <h1 className="settings-title">Settings</h1>
           <h1 className="settings-section-title" id="settings-section-title" tabIndex={-1}>
-            {SECTIONS[shown].label}
+            {mapTitle ?? SECTIONS[shown].label}
           </h1>
           {accountMenu}
         </div>
@@ -155,7 +156,7 @@ export function SettingsPage({
         {shown === "storage" && (
           <StorageTab locked={!recoveryKey} history={history.stays} onRetry={history.retry} onUnlock={onUnlock} />
         )}
-        {shown === "map" && <MapTab admin={admin} onSignedOut={onSignedOut} />}
+        {shown === "map" && <MapTab admin={admin} onTitle={setMapTitle} onSignedOut={onSignedOut} />}
         {shown === "trash" && <TrashTab email={me.email} />}
         {shown === "transfer" && <TransferTab recoveryKey={recoveryKey} onUnlock={onUnlock} onImport={onImport} />}
       </div>

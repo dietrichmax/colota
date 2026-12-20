@@ -138,7 +138,7 @@ Only Caddy is reachable from outside. Don't add `ports` to `colota` or `db`: Doc
 | `COLOTA_SMTP_USERNAME`, `COLOTA_SMTP_PASSWORD` | none | Login at the mail server, both or neither |
 | `COLOTA_SMTP_FROM` | none | Required with a host, such as `Colota <colota@example.com>` |
 
-Admins pick the street map in the browser, under **Settings**, **Map**. Its tiles, fonts and icons must come from the style's own host.
+Admins pick the basemap and add layers, map styles or raster tiles, in the browser under **Settings**, **Map**. A style's tiles, fonts and icons must come from its own host, and every map's server must allow CORS.
 
 ## Forgotten Password
 
@@ -216,14 +216,14 @@ docker compose run --rm colota admin.cjs restore colota-2026-12-13-030000-000.ba
 
 The server then holds exactly what the backup holds, and whatever came after it is gone. Before it replaces anything, the server saves the current state as a backup of its own, and a restore that fails changes nothing else. Requests to the server can fail while the restore runs, and it needs free disk space of about three times the database's size. A backup from an older version is brought up to date as it is restored. One from a newer version needs that version or a later one, and the list names it.
 
-Access, the backup schedule and the street map come back as they were then too: a phone or browser removed since can get in again, and a changed password is the old one again, so remove them and change it again after the restore. A phone paired since the backup has to be paired again. The recording phone notices the restore at its next sync and sends the points the backup lacks again.
+Access, the backup schedule and the maps come back as they were then too: a phone or browser removed since can get in again, and a changed password is the old one again, so remove them and change it again after the restore. A phone paired since the backup has to be paired again. The recording phone notices the restore at its next sync and sends the points the backup lacks again.
 
 ## What the Server Sees
 
 - Which days have points and how much data each day holds, but no positions
 - When a live link runs and how often its phone sends, but not where it is, and the address of everyone who opens the link
 - The web UI is served by the server. Whoever takes over the server can change it and catch the password at the next sign-in or unlock in the browser. The app is not affected
-- The map in the browser loads tiles from `maps.mxd.codes` or the street map an admin set, which sees the viewer's address and the areas shown
+- The map in the browser loads tiles from `maps.mxd.codes` or the basemap or layer an admin set, which sees the viewer's address and the areas shown
 
 ## Development
 

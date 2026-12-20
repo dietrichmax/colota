@@ -376,10 +376,34 @@ export const migrations = [
   create policy backup on trip_edits for select using (current_setting('app.backup', true) = 'on');
   `,
   `
-  -- The street map an admin set for everyone on the server, none for maps.mxd.codes.
+  -- The basemap an admin set for everyone on the server, none for maps.mxd.codes.
   alter table setup
     add column if not exists map_style text,
     add column if not exists map_style_dark text,
     add column if not exists map_attribution text;
+  `,
+  `
+  -- The raster maps admins added beside the basemap, for everyone on the server.
+  create table if not exists map_layers (
+    id uuid primary key,
+    name text not null,
+    tiles text not null,
+    attribution text not null,
+    min_zoom smallint not null,
+    max_zoom smallint not null,
+    created_at timestamptz not null default now()
+  );
+  `,
+  `
+  -- A layer is raster tiles or a MapLibre style, whose zooms say nothing.
+  alter table map_layers
+    add column if not exists type text not null default 'raster' check (type in ('raster', 'style'));
+  alter table map_layers alter column type drop default;
+  do $$
+  begin
+    if exists (select from information_schema.columns where table_name = 'map_layers' and column_name = 'tiles') then
+      alter table map_layers rename column tiles to url;
+    end if;
+  end $$;
   `
 ]
