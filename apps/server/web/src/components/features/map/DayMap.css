@@ -19,11 +19,12 @@
   padding: var(--space-xxs) var(--space-xs);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--color-card) 85%, transparent);
+  color: var(--color-text-secondary);
   font-size: var(--fs-caption);
 }
 
 .day-map-credits a {
-  color: var(--color-text-secondary);
+  color: inherit;
 }
 
 .day-map-credits .button.icon-button {

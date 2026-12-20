@@ -16,7 +16,8 @@ import { MAP_FLY_DURATION_MS } from "../../../../../../../packages/shared/src/ma
 import { type Entry, RANGE_COLOR, tripColor, type TripEntry } from "../../../history/timeline.ts"
 import { mapName } from "../history/entryText.ts"
 import { FullScreenButton } from "./FullScreenButton.tsx"
-import { CREDITS, DARK, styleUrl, token } from "./mapSetup.ts"
+import { MapCredits } from "./MapCredits.tsx"
+import { DARK, styleUrl, token } from "./mapSetup.ts"
 import { IconButton } from "../../ui/IconButton.tsx"
 import { InfoIcon, MinusIcon, PlusIcon } from "../../ui/icons.tsx"
 import "./DayMap.css"
@@ -142,7 +143,6 @@ function addLayers(map: MapLibre) {
     type: "symbol",
     source: "day",
     filter: ["==", ["geometry-type"], "Point"],
-    // The styles on maps.mxd.codes serve only the Noto Sans glyphs.
     layout: {
       "icon-image": "stay-ring",
       "text-field": ["to-string", ["get", "place"]],
@@ -352,11 +352,7 @@ export function DayMap({
       </div>
       <div className={creditsOpen ? "day-map-credits open" : "day-map-credits"}>
         <p id="day-map-credits">
-          {CREDITS.map(({ url, label }) => (
-            <a key={url} href={url} target="_blank" rel="noreferrer">
-              {label}
-            </a>
-          ))}
+          <MapCredits />
         </p>
         <IconButton
           label="Map credits"

@@ -3,13 +3,18 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test, type TestContext } from "node:test"
+import { setTimeout as sleep } from "node:timers/promises"
 import { brotliDecompressSync, gunzipSync } from "node:zlib"
-import pg from "pg"
+import type { FastifyInstance } from "fastify"
 import { buildApp } from "../src/app.ts"
+import { BackupJobs } from "../src/backups/backupJobs.ts"
+import { migrate } from "../src/db/database.ts"
 import { loadWeb } from "../src/web/files.ts"
 import { tokensCss, TOKENS_FILE } from "../web/scripts/tokens.ts"
+import { createDatabase } from "./database.ts"
+import { anna } from "./phone.ts"
 
-const html = "<!doctype html><div id=root></div>".repeat(20)
+const html = `<!doctype html><html><head><title>Colota</title></head><body>${"<div id=root></div>".repeat(20)}</body></html>`
 const script = "console.log('colota')".repeat(20)
 const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])
 
@@ -23,18 +28,34 @@ function webDir(t: TestContext, files: Record<string, string | Buffer>) {
   return dir
 }
 
-function start(t: TestContext, files: Record<string, string | Buffer>) {
-  // Never connected: serving the web UI must not need the database.
-  const pool = new pg.Pool({ connectionString: "postgres://nobody@127.0.0.1:1/none" })
-  const app = buildApp(pool, {}, loadWeb(webDir(t, files)))
+async function start(t: TestContext, files: Record<string, string | Buffer>) {
+  const db = await createDatabase()
+  t.after(db.drop)
+  await migrate(db.pool)
+  const app = buildApp(db.pool, {}, loadWeb(webDir(t, files)))
   t.after(() => app.close())
   return app
+}
+
+/** Anna sets up the server, as the admin who stores the street map for everyone on it. */
+async function mapAdmin(app: FastifyInstance) {
+  const setup = await app.inject({ method: "POST", url: "/api/setup", payload: anna })
+  const session = setup.cookies.find((cookie) => cookie.name === "__Host-session")!.value
+  return async (map: { style: string; dark: string; attribution: string }) => {
+    const res = await app.inject({
+      method: "PUT",
+      url: "/api/map",
+      payload: map,
+      cookies: { "__Host-session": session }
+    })
+    assert.equal(res.statusCode, 204, res.body)
+  }
 }
 
 const built = { "index.html": html, "assets/index-abc.js": script, "logo.png": png }
 
 test("a browser gets the web UI without a login, under a CSP that allows only the server's own scripts", async (t) => {
-  const app = start(t, built)
+  const app = await start(t, built)
 
   const res = await app.inject("/")
 
@@ -51,8 +72,109 @@ test("a browser gets the web UI without a login, under a CSP that allows only th
   assert.equal(res.headers["cache-control"], "no-store")
 })
 
+const ownTiles = {
+  style: "https://tiles.example.org/styles/light.json?key=a&b",
+  dark: "https://dark.example.org/style.json",
+  attribution: '© "Tiles" <Example>'
+}
+
+test("an admin's street map reaches the page and the CSP, so no browser loads maps.mxd.codes", async (t) => {
+  const app = await start(t, built)
+  const storeMap = await mapAdmin(app)
+  await storeMap(ownTiles)
+
+  const res = await app.inject({ url: "/", headers: { "accept-encoding": "br" } })
+
+  const body = brotliDecompressSync(res.rawPayload).toString()
+  assert.ok(
+    body.includes(
+      '<meta name="colota-map-style" content="https://tiles.example.org/styles/light.json?key=a&amp;b">' +
+        '<meta name="colota-map-style-dark" content="https://dark.example.org/style.json">' +
+        '<meta name="colota-map-attribution" content="© &quot;Tiles&quot; &lt;Example&gt;"></head>'
+    )
+  )
+  const csp = String(res.headers["content-security-policy"])
+  assert.match(csp, /connect-src 'self' https:\/\/tiles\.example\.org https:\/\/dark\.example\.org;/)
+  assert.doesNotMatch(csp, /maps\.mxd\.codes/)
+})
+
+test("one style serves both themes, so a dark map never falls back to maps.mxd.codes", async (t) => {
+  const app = await start(t, built)
+  const storeMap = await mapAdmin(app)
+  await storeMap({ ...ownTiles, dark: "" })
+
+  const res = await app.inject("/")
+
+  assert.ok(
+    res.body.includes(
+      '<meta name="colota-map-style" content="https://tiles.example.org/styles/light.json?key=a&amp;b">'
+    )
+  )
+  assert.ok(!res.body.includes("colota-map-style-dark"))
+  assert.match(String(res.headers["content-security-policy"]), /connect-src 'self' https:\/\/tiles\.example\.org;/)
+})
+
+test("an empty style brings maps.mxd.codes back", async (t) => {
+  const app = await start(t, built)
+  const storeMap = await mapAdmin(app)
+  await storeMap(ownTiles)
+  assert.ok((await app.inject("/")).body.includes("colota-map-style"))
+  await storeMap({ style: "", dark: "", attribution: "" })
+
+  const res = await app.inject("/")
+
+  assert.equal(res.body, html)
+  assert.match(String(res.headers["content-security-policy"]), /connect-src 'self' https:\/\/maps\.mxd\.codes;/)
+})
+
+test("a $ in a style URL is written as it is, so it can't pull the rest of the page into the tag", async (t) => {
+  const app = await start(t, built)
+  const storeMap = await mapAdmin(app)
+  await storeMap({ ...ownTiles, style: "https://tiles.example.org/s.json?k=a$`b$&", dark: "" })
+
+  const res = await app.inject("/")
+
+  assert.ok(res.body.includes('content="https://tiles.example.org/s.json?k=a$`b$&amp;"><meta'))
+  assert.equal(res.body.split("<title>").length, 2)
+})
+
+test("the map's worker may reach any map, and the password's worker only this server", async (t) => {
+  const app = await start(t, { ...built, "assets/maplibre-gl-worker-abc.js": script, "assets/worker-abc.js": script })
+  const storeMap = await mapAdmin(app)
+  await storeMap(ownTiles)
+  const connectOf = async (url: string) =>
+    /connect-src [^;]*/.exec(String((await app.inject(url)).headers["content-security-policy"]))?.[0]
+
+  // It may load after the next change, while its page still names this map.
+  assert.equal(await connectOf("/assets/maplibre-gl-worker-abc.js"), "connect-src 'self' https: http:")
+  assert.equal(await connectOf("/assets/worker-abc.js"), "connect-src 'self'")
+})
+
+test("while a restore holds the setup, the page keeps the map read before it instead of waiting", async (t) => {
+  const db = await createDatabase()
+  t.after(db.drop)
+  await migrate(db.pool)
+  const jobs = new BackupJobs(db.pool, tmpdir())
+  const app = buildApp(db.pool, {}, loadWeb(webDir(t, built)), undefined, jobs)
+  t.after(() => app.close())
+  await app.ready()
+  const restoring = await db.superuser.connect()
+  await restoring.query("begin; lock table setup in access exclusive mode")
+  jobs.restore = { name: "a.backup", startedAt: new Date().toISOString(), fromSetup: false, state: "running" }
+
+  const res = await Promise.race([app.inject("/"), sleep(2000).then(() => null)])
+  await restoring.query("rollback")
+  restoring.release()
+
+  assert.equal(res?.statusCode, 200)
+})
+
+test("a page without one head can't carry the map, so the start stops instead of serving a map the CSP blocks", async (t) => {
+  await assert.rejects(start(t, { ...built, "index.html": "<!doctype html><div id=root></div>" }), /needs one <\/head>/)
+})
+
 test("a browser gets the file compressed the way it accepts, and a q=0 refusal counts", async (t) => {
-  const app = start(t, built)
+  const app = await start(t, built)
   const get = (encoding?: string) =>
     app.inject({ url: "/assets/index-abc.js", headers: encoding ? { "accept-encoding": encoding } : {} })
 
@@ -71,7 +193,7 @@ test("a browser gets the file compressed the way it accepts, and a q=0 refusal c
 })
 
 test("an image, already compressed, goes out as it is", async (t) => {
-  const app = start(t, built)
+  const app = await start(t, built)
 
   const res = await app.inject({ url: "/logo.png", headers: { "accept-encoding": "br" } })
 
@@ -81,7 +203,7 @@ test("an image, already compressed, goes out as it is", async (t) => {
 })
 
 test("only the files of the build are served, so no path reaches anything else on the disk", async (t) => {
-  const app = start(t, built)
+  const app = await start(t, built)
 
   for (const url of ["/index.html", "/assets/../index.html", "/assets/missing.js", "/settings", "/assets/"]) {
     const res = await app.inject(url)
@@ -98,7 +220,7 @@ test("a build file of an unknown type stops the start instead of going out with 
 
 test("without a built web UI the server still answers the API", async (t) => {
   assert.equal(loadWeb(webDir(t, { "assets/index-abc.js": script })), undefined)
-  const app = start(t, {})
+  const app = await start(t, {})
 
   assert.equal((await app.inject("/")).headers["content-type"], "application/problem+json; charset=utf-8")
   assert.equal((await app.inject("/health")).statusCode, 200)

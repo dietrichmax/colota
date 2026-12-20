@@ -112,7 +112,7 @@ To restore a backup on this server, pick it under **Backups and updates** and en
 
 The server then holds exactly what the backup holds. The server first saves the current state as a backup of its own, and a restore that fails changes nothing else. Requests to the server can fail while the restore runs, and it needs free disk space of about three times the database's size. A backup from an older version is brought up to date as it is restored. One from a newer version needs that version or a later one, and the list names it.
 
-Access and the backup schedule come back as they were at the backup. A phone or browser removed since then can get in again and a changed password is the old one again, so remove them and change it again after the restore. A phone paired since then has to be paired again. The recording phone notices the restore at its next sync and sends the points the backup lacks again.
+Access, the backup schedule and the street map come back as they were at the backup. A phone or browser removed since then can get in again and a changed password is the old one again, so remove them and change it again after the restore. A phone paired since then has to be paired again. The recording phone notices the restore at its next sync and sends the points the backup lacks again.
 
 > [!WARNING]
 >
@@ -142,6 +142,17 @@ The version before doesn't start on a database the update changed. To go back to
 
 Whatever came after the update is gone then, as after any restore.
 
+## Map
+
+The maps load from `maps.mxd.codes` until an admin sets another street map.
+
+1. Open **Settings**, **Map** and select **Edit** beside **Street map**.
+2. Enter the address of a MapLibre style JSON as **Style URL**, over HTTPS or over HTTP to `localhost`. **Style for dark mode** is optional.
+3. Enter the credits the map's licence asks for as **Attribution**. They show under every map in place of the style's own.
+4. Select **Save**. A map already open stays as it is until its page loads again.
+
+The style's tiles, fonts and icons must come from its own host. Place names and numbers use Noto Sans Bold and may look different or be missing without it. Every page names the address to its visitors, so restrict an API key in it to your server's address. To go back to `maps.mxd.codes`, empty both addresses.
+
 ## What the server can read
 
 The phone encrypts the history before it uploads it, and so does the browser for an import, so the server never sees a position or an exact time. The status each phone shows in Devices & access, such as its model and whether it tracks, is encrypted the same way. The server does see:
@@ -169,6 +180,6 @@ Settings lists every browser signed in to your account. Sign out there ends that
 >
 > The encryption protects the history from anyone with a copy of the server's data, such as a backup or a stolen disk. It doesn't fully protect it from whoever runs the server or breaks into it: they control the web page you sign in on and can change it to capture your password and read your history. In a browser kept unlocked they don't even need the password. If you run the server, that's you, so keep it updated. If someone invited you, you trust them with your history.
 
-The browser loads the map tiles, fonts and icons straight from `maps.mxd.codes`, so Colota Server never learns which areas are viewed. The tile server sees the viewer's IP address, the address of your Colota Server and the areas around the shown day and your named places.
+The browser loads the map tiles, fonts and icons straight from `maps.mxd.codes`, or from the street map an admin set, so Colota Server never learns which areas are viewed. The tile server sees the viewer's IP address, the address of your Colota Server and the areas around the shown day and your named places.
 
 See [Using your own PostgreSQL](colota-server-postgres.md) for the database.

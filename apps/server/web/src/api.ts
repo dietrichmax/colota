@@ -543,6 +543,36 @@ export async function removeDevice(id: string, loginKey: string): Promise<{ kind
   return res?.ok || res?.status === 404 ? { kind: "ok" } : refusalOf(res)
 }
 
+/** The street map an admin set for everyone on the server; null for maps.mxd.codes. */
+export type MapSource = { style: string; dark: string | null; attribution: string }
+
+export async function readMap(): Promise<MapSource | null> {
+  const request = "GET /api/map"
+  const res = await get(request, "/api/map")
+  if (res.status === 401) throw new SignedOut()
+  if (!res.ok) throw await refusal(request, res)
+  const body = await bodyOf<{ map: MapSource | null }>(request, res, (body) => typeof body?.map === "object")
+  return body.map
+}
+
+export type MapStoreResult =
+  | { kind: "ok" }
+  | { kind: "refused"; message: string }
+  | { kind: "limited"; retryAfterSeconds: number }
+  | { kind: "failed" }
+
+/** Admins only; an empty style brings maps.mxd.codes back. `refused` carries the server's reason. */
+export async function storeMap(map: { style: string; dark: string; attribution: string }): Promise<MapStoreResult> {
+  const res = await sendJson("/api/map", map, "PUT")
+  if (res?.status === 401) throw new SignedOut()
+  if (res?.ok) return { kind: "ok" }
+  if (res?.status === 400) {
+    const { problem } = await refusal("PUT /api/map", res)
+    if (problem.detail) return { kind: "refused", message: problem.detail }
+  }
+  return res?.status === 429 ? limited(res) : { kind: "failed" }
+}
+
 /** False when it didn't reach the server or was refused, 404 for a phone removed meanwhile included. */
 export async function setMailWhenSilent(id: string, on: boolean): Promise<boolean> {
   const res = await sendJson(`/api/devices/${encodeURIComponent(id)}`, { mailWhenSilent: on }, "PATCH")

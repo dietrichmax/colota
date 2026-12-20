@@ -9,7 +9,8 @@ import { useEffect, useRef } from "react"
 import { MAP_ANIMATION_DURATION_MS } from "../../../../../../../packages/shared/src/map.ts"
 import { circleOf } from "../../../places/circle.ts"
 import { mapName } from "../history/entryText.ts"
-import { CREDITS, DARK, styleUrl, token } from "./mapSetup.ts"
+import { MapCredits } from "./MapCredits.tsx"
+import { DARK, styleUrl, token } from "./mapSetup.ts"
 import "./PlaceMap.css"
 import "./PlaceMapFrame.css"
 
@@ -72,7 +73,7 @@ function addLayers(map: MapLibre, places: MapPlace[]) {
     filter: ["==", ["geometry-type"], "Point"],
     layout: {
       "text-field": ["get", "name"],
-      // The tile host serves only Noto Sans glyphs.
+      // maps.mxd.codes serves only Noto Sans glyphs.
       "text-font": ["Noto Sans Bold"],
       "text-size": 13,
       "text-anchor": "top",
@@ -127,11 +128,7 @@ export function PlaceMap({ places, label, interactive = false }: Props) {
     <figure className="place-map">
       <div ref={container} className="place-map-canvas" role={interactive ? "region" : "img"} aria-label={label} />
       <figcaption>
-        {CREDITS.map(({ url, label }) => (
-          <a key={url} href={url} target="_blank" rel="noreferrer">
-            {label}
-          </a>
-        ))}
+        <MapCredits />
       </figcaption>
     </figure>
   )
