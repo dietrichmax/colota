@@ -3,14 +3,14 @@ title: "Contributing"
 description: "Reporting issues and pull requests"
 ---
 
-## Reporting Issues
+## Reporting issues
 
 1. Search [GitHub Issues](https://github.com/dietrichmax/colota/issues) first
-2. Name the device, the Android version and the Colota version as Settings > About prints it
+2. Name the device, the Android version and the Colota version as Settings › About prints it
 3. Attach a log file recorded while the problem happens, see [viewing and exporting logs](/docs/guides/troubleshooting#viewing-and-exporting-logs)
 4. Describe the steps to reproduce
 
-## Pull Requests
+## Pull requests
 
 1. Fork the repository and branch off `main`
 2. Build and run the app, see [Local Setup](/docs/development/local-setup)

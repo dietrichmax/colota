@@ -3,7 +3,7 @@ title: "Appearance"
 description: "Theme, wallpaper colors, units, time format, language and map tiles"
 ---
 
-Found under **Settings → Appearance**. A choice applies as soon as you tap it. The map style URLs are saved when you leave the field.
+Found under **Settings › Appearance**. A choice applies as soon as you tap it. The map style URLs are saved when you leave the field.
 
 {{< screenshots "AppearanceSettings|Appearance" >}}
 
@@ -22,7 +22,7 @@ Appearance settings are included in a [backup](/docs/guides/backup-restore), exc
 
 **System** follows the phone's dark theme setting and changes with it. **Light** and **Dark** keep the app in one theme whatever the phone uses. The map loads the dark style in dark theme and the light style otherwise.
 
-## Wallpaper Colors
+## Wallpaper colors
 
 Android 12 and later only. On older versions the row is not shown.
 
@@ -38,7 +38,7 @@ Until you pick one, Colota uses imperial when the device language is English and
 
 The distance fields in tracking settings follow this choice. See [Tracking & sync](./tracking-sync).
 
-## Time Format
+## Time format
 
 The row's hint shows the current time in the chosen format. Until you pick one, Colota follows the clock format of the device language.
 
@@ -46,14 +46,14 @@ The row's hint shows the current time in the chosen format. Until you pick one, 
 
 Tap **Language** to pick the app's language. **System default** follows the phone's language and falls back to English when Colota has no translation for it. Each language is listed in its own words. Screens switch at once; the tracking notification follows on its next update.
 
-On Android 13 and later the same choice is under **Android Settings → Apps → Colota → Language**.
+On Android 13 and later the same choice is under **Android Settings › Apps › Colota › Language**.
 
 Messages from the tracking service, such as a failed Test connection, stay in English.
 
 To add a language, see [Translations](/docs/development/translations).
 
-## Map Tile Server
+## Map tile server
 
 Tap **Map tile server** to enter a style URL for light theme and one for dark theme. Leave a field empty to use the default server. A URL that does not start with `http://` or `https://` and name a host is refused. **Reset to default** clears both fields.
 
-Offline areas always download from the light style. See [Map Tile Server](/docs/guides/tile-server) for hosted alternatives and self-hosting.
+Offline areas always download from the light style. See [Map tile server](/docs/guides/tile-server) for hosted alternatives and self-hosting.

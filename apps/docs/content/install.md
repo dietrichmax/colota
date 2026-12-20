@@ -25,9 +25,9 @@ builds:
         }
       - { label: "GitHub Releases", link: GITHUB_RELEASES_URL, icon: code-xml, sub: "app-foss-release.apk" }
 after:
-  - { label: "Quick Start", page: /docs/getting-started/quick-start, icon: arrow-right }
+  - { label: "Quick start", page: /docs/getting-started/quick-start, icon: arrow-right }
   - { labelKey: settings.whatsNew, page: /releases, icon: sparkles, sub: "Changes in every release" }
-  - { label: "Build from Source", page: /docs/getting-started/build-from-source, icon: hammer }
+  - { label: "Build from source", page: /docs/getting-started/build-from-source, icon: hammer }
 ---
 
 > [!NOTE] GrapheneOS

@@ -7,7 +7,7 @@ The **History** tab shows one day of recordings at a time: the track on a map, t
 
 {{< screenshots "LocationHistory|Location history" "Trips|Timeline" "TripDetails|Trip detail" >}}
 
-## Picking a Day
+## Picking a day
 
 - **Chevrons** - Step one day back or forward
 - **Calendar** - Tap the date to open it. A day with data carries a dot under its number. Tap the calendar's header to pick a year, then a month

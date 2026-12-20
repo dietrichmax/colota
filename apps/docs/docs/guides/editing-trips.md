@@ -1,5 +1,5 @@
 ---
-title: "Editing Trips"
+title: "Editing trips"
 description: "Merging and splitting trips"
 ---
 
@@ -10,11 +10,11 @@ Two cases the gap threshold gets wrong:
 - **One journey split up** - a long stop, bad signal indoors, a slow queue
 - **Two journeys run together** - driving to a trailhead and then hiking is one unbroken stream of fixes
 
-## Merging Trips
+## Merging trips
 
 {{< screenshots "MergeTrips|Two trips selected" >}}
 
-1. Go to **Location History → Timeline**
+1. Go to **Location History › Timeline**
 2. Long-press a trip to enter selection mode
 3. Tap the other trips you want to join
 4. Tap the merge icon in the selection header and confirm
@@ -23,7 +23,7 @@ Merge is only available for trips next to each other in the list. Merging trips 
 
 No points are moved or deleted. Trips are renumbered afterwards, so a day with four trips shows three.
 
-## Splitting a Trip
+## Splitting a trip
 
 Split from the map on **Trip Detail**; the Location History map shows a point's details but does not split.
 
@@ -47,7 +47,7 @@ The Map tab also draws points that belong to no trip, from runs that never trave
 
 Colota says which case applies instead of doing nothing.
 
-## What Edits Survive
+## What edits survive
 
 Edits are stored separately from location data, keyed by the timestamps either side of the boundary rather than by a specific point.
 
@@ -60,7 +60,7 @@ Deleting a point next to an edited boundary keeps the edit valid. If the deletio
 
 Editing the same boundary twice keeps the last action: splitting a boundary you previously merged overrides it, and the reverse also works. Trips are recomputed each time you open a day, so any edit can be undone with the opposite action.
 
-## Effect on Statistics
+## Effect on statistics
 
 The calendar and summary screens use the same boundaries as the trip list, so edits show up there too.
 

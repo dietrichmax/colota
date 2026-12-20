@@ -5,9 +5,9 @@ description: "Encrypted backups, restoring and what a backup holds"
 
 Bundle your locations, settings and credentials into a single password-encrypted file you can store anywhere - cloud drive, USB stick, another device.
 
-Use this when you want a full archive of your data, when you're moving to a new device, or as insurance before clearing data. For day-to-day analysis or sharing tracks, use [Data Export](data-export.md) instead. If you only need to **merge** locations from another file into your existing history without overwriting, use [Data Import](data-import.md) - that path is additive with duplicate-skipping, while Restore here is replace-everything.
+Use this when you want a full archive of your data, when you're moving to a new device, or as insurance before clearing data. For day-to-day analysis or sharing tracks, use [Data export](data-export.md) instead. If you only need to **merge** locations from another file into your existing history without overwriting, use [Data import](data-import.md) - that path is additive with duplicate-skipping, while Restore here is replace-everything.
 
-## What's Included
+## What's included
 
 | Included | Excluded |
 | --- | --- |
@@ -15,7 +15,7 @@ Use this when you want a full archive of your data, when you're moving to a new 
 | Settings (sync, GPS, server, appearance) | Offline map tiles (re-download after restore) |
 | Geofences and tracking profiles | Cached map tiles |
 | Named places (see [Location history](location-history.md#places)) |  |
-| Manual trip merges and splits (see [Editing Trips](editing-trips.md)) |  |
+| Manual trip merges and splits (see [Editing trips](editing-trips.md)) |  |
 | Auth credentials (Basic, Bearer, custom headers) |  |
 | mTLS Trusted Server CA (public cert bytes) |  |
 
@@ -23,11 +23,11 @@ The client certificate belongs to the device, not to the archive. A backup canno
 
 The auth credentials Colota uses to reach your tracking endpoint (Basic Auth, Bearer token, custom headers) are stored as plaintext inside the encrypted container - they are protected by the backup password, not by the device's hardware-backed key. The leaked credentials let an attacker do whatever your server lets those credentials do. If you configured Colota with a credential limited to writing location data, that's all an attacker gets. If you used a credential tied to a user with broader privileges, or any token with more scope than posting locations requires, the attacker inherits that scope. Configure Colota with the minimum permission its endpoint actually needs. On restore the credentials are rewrapped under the destination device's key.
 
-## Creating a Backup
+## Creating a backup
 
 {{< screenshots "Backup|Backup & restore" >}}
 
-1. Go to **Settings → Backup & restore**
+1. Go to **Settings › Backup & restore**
 2. Enter a password (12 characters minimum) and confirm it
 3. Wait for the line under the field to read at least **OK**
 4. Tap **Create backup**
@@ -36,7 +36,7 @@ The auth credentials Colota uses to reach your tracking endpoint (Basic Auth, Be
 
 The app encrypts the file as it writes. You can leave the screen and the backup keeps running in the foreground until it finishes; a notification shows progress.
 
-### Password Requirements
+### Password requirements
 
 Both are hard limits. The line under the password field is the same verdict the app checks against, so a password it calls **OK** or better is one **Create backup** will accept.
 
@@ -50,13 +50,13 @@ A random 16-character password from a password manager, or a 4-5 word passphrase
 >
 > If you lose the password, the backup cannot be opened. Ever. There is no recovery code, no email reset, no developer override. Store the password somewhere you trust before you create the backup.
 
-## Restoring from a Backup
+## Restoring from a backup
 
 > [!DANGER] Data will be overwritten
 >
 > Restoring overwrites every location, setting, geofence and credential currently on the device. There is no merge mode and no undo. Take a backup of the current device first if you might want to roll back.
 
-1. Go to **Settings → Backup & restore**
+1. Go to **Settings › Backup & restore**
 2. Tap **Choose a backup file** and pick the `.colota` file
 3. Type the backup password and tap **Open this file**
 4. Check the date and app version the screen now reports
@@ -66,7 +66,7 @@ A random 16-character password from a password manager, or a 4-5 word passphrase
 
 Opening the file is a read, not a commitment. It checks the password and reads what the archive holds without extracting anything, pausing recording or touching your data, so a wrong password costs you a retry. **Replace all data** does not appear until the file has been opened, so you never aim a destructive button at an archive nobody has verified.
 
-### What Gets Paused
+### What gets paused
 
 To swap the database safely, the restore stops the location tracking service and any in-flight auto-export. If a writer can't be stopped within ~5 seconds the restore aborts before touching your data. The auto-export schedule is armed again when the restore finishes, whether or not it succeeded, and a restore that aborts before replacing your data starts tracking again.
 
@@ -82,7 +82,7 @@ After restore, tracking is left **off** so the new device doesn't silently start
 
 Backups are forward-compatible (open in the same or newer app version) but not backward-compatible. If you upgraded recently and need to restore an older backup, just install the latest version.
 
-## File Format
+## File format
 
 | Property  | Value                      |
 | --------- | -------------------------- |
@@ -91,7 +91,7 @@ Backups are forward-compatible (open in the same or newer app version) but not b
 
 Each file is authenticated end-to-end with a key derived from your password. Wrong password, a flipped byte, or truncation all fail to open. The format and implementation live in [`BackupFormat.kt`](https://github.com/dietrichmax/colota/blob/main/apps/mobile/android/app/src/main/java/com/colota/backup/BackupFormat.kt) and [`BackupCrypto.kt`](https://github.com/dietrichmax/colota/blob/main/apps/mobile/android/app/src/main/java/com/colota/backup/BackupCrypto.kt) if you want to verify.
 
-## Failure Modes
+## Failure modes
 
 Every failure that happens before the swap ends with the same sentence, **Nothing on this device was changed**, because on every one of them it is true.
 
@@ -112,6 +112,6 @@ The last two are the only entries where your data **was** replaced. Both leave r
 
 If a backup fails mid-encrypt, the app deletes the partial `.colota` file at the destination. If that cleanup fails (some cloud providers reject delete on freshly-created files), the error message tells you to delete it manually.
 
-## Storage Reference
+## Storage reference
 
 A backup is roughly the size of your SQLite database after deflate compression (typically 30-60% of the raw DB size). Use the [Data management](data-management.md) screen to see the current database size before backing up.

@@ -1,11 +1,11 @@
 ---
-title: "Android Permissions"
+title: "Android permissions"
 description: "Every Android permission and why Colota asks for it"
 ---
 
 These are the permissions Colota uses and why. None are related to analytics, advertising, or data collection.
 
-## Permission Overview
+## Permission overview
 
 | Permission                     | Required    | Why                                                                   |
 | ------------------------------ | ----------- | --------------------------------------------------------------------- |
@@ -25,7 +25,7 @@ These are the permissions Colota uses and why. None are related to analytics, ad
 | Battery Optimization Exemption | Optional    | Prevent Android from killing the tracking service                     |
 | Wake Lock                      | Yes         | Briefly wake the CPU for the stationary heartbeat and background jobs |
 
-## Permission Request Flow
+## Permission request flow
 
 When you start tracking for the first time, Colota requests permissions in sequence:
 
@@ -40,9 +40,9 @@ The **Local Network Permission** (Android 17+) is not part of this sequence. It 
 
 The **Nearby Devices** permission (Android 12+) is not part of the sequence either. The device list of the **Bluetooth device** condition asks for it.
 
-## Detailed Explanations
+## Detailed explanations
 
-### Location Permissions
+### Location permissions
 
 ```
 android.permission.ACCESS_FINE_LOCATION
@@ -52,7 +52,7 @@ android.permission.ACCESS_BACKGROUND_LOCATION
 
 **Fine Location** provides GPS-level accuracy (typically 3-10 meters). **Coarse Location** is declared as a fallback but fine location is always preferred. **Background Location** allows the foreground service to continue receiving GPS updates when the app is not in the foreground.
 
-### Foreground Service
+### Foreground service
 
 ```
 android.permission.FOREGROUND_SERVICE
@@ -72,7 +72,7 @@ android.permission.ACCESS_WIFI_STATE
 
 **Internet** is needed to POST location data to your configured server endpoint. **Network State** lets the app check for connectivity before attempting to sync, avoiding unnecessary failures. **Wi-Fi State** is used to read the current Wi-Fi SSID when the sync condition is set to a specific network.
 
-### Boot Completed
+### Boot completed
 
 ```
 android.permission.RECEIVE_BOOT_COMPLETED
@@ -88,7 +88,7 @@ android.permission.POST_NOTIFICATIONS
 
 On Android 13 and later, apps need this permission before they can show notifications. Colota asks for it but does not require it - tracking runs either way. Denying it hides the tracking notification, so you lose the live status and the tap-to-resume alert when Android kills tracking.
 
-### Local Network Access
+### Local network access
 
 ```
 android.permission.ACCESS_LOCAL_NETWORK
@@ -98,9 +98,9 @@ Starting with Android 17, apps need this permission to connect to devices on the
 
 > [!NOTE] Android 16
 >
-> On some Android 16 devices, local network access may be enforced early via security patches. In this case, Android uses the **Nearby Wi-Fi Devices** (`NEARBY_WIFI_DEVICES`) permission instead. If your local server is unreachable on Android 16, go to **Android Settings > Apps > Colota > Permissions** and enable **Nearby devices** manually.
+> On some Android 16 devices, local network access may be enforced early via security patches. In this case, Android uses the **Nearby Wi-Fi Devices** (`NEARBY_WIFI_DEVICES`) permission instead. If your local server is unreachable on Android 16, go to **Android Settings › Apps › Colota › Permissions** and enable **Nearby devices** manually.
 
-### Nearby Devices
+### Nearby devices
 
 ```
 android.permission.BLUETOOTH_CONNECT
@@ -109,7 +109,7 @@ android.permission.BLUETOOTH
 
 Only the **Bluetooth device** condition in tracking profiles uses it. On Android 12 and later, **Nearby devices** (`BLUETOOTH_CONNECT`) lets Colota list your paired devices and see when one connects or disconnects. Colota does not scan for devices or connect to any. On Android 11 and lower the older `BLUETOOTH` permission does the same and is granted at install. Without it the condition never matches.
 
-### Battery Optimization
+### Battery optimization
 
 ```
 android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
@@ -117,7 +117,7 @@ android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
 
 This allows Colota to show the system dialog asking to exempt the app from battery optimization (Doze mode). When exempted, Android is less likely to kill the tracking service during idle periods. This is optional - tracking works without it, but may be less reliable on some devices.
 
-### Wake Lock
+### Wake lock
 
 ```
 android.permission.WAKE_LOCK
@@ -125,6 +125,6 @@ android.permission.WAKE_LOCK
 
 Lets Colota briefly hold the CPU awake when a heartbeat alarm fires during Doze. The stationary-profile heartbeat holds it while it acquires a location fix, and the geofence heartbeat while it writes and sends the zone-center point. It is also used internally by WorkManager for auto-export and battery-recovery jobs. Android grants this permission automatically and it gives no access to personal data.
 
-## Revoking Permissions
+## Revoking permissions
 
-You can revoke any permission at any time through Android Settings → Apps → Colota → Permissions. Revoking a location permission stops the tracking service, and Colota turns the tracking toggle off the next time you open the app. Other permissions can be toggled without affecting the core tracking functionality.
+You can revoke any permission at any time through Android Settings › Apps › Colota › Permissions. Revoking a location permission stops the tracking service, and Colota turns the tracking toggle off the next time you open the app. Other permissions can be toggled without affecting the core tracking functionality.

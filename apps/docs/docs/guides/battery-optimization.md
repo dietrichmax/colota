@@ -1,11 +1,11 @@
 ---
-title: "Battery Optimization"
+title: "Battery optimization"
 description: "Built-in savings, tips and Android battery settings"
 ---
 
 Settings and tips to reduce battery usage without losing GPS fixes.
 
-## Built-in Optimizations
+## Built-in optimizations
 
 - **Stationary detection**: When the device is still, [tracking profiles](/docs/guides/tracking-profiles) drop to a low-frequency heartbeat and [geofence motionless detection](/docs/guides/geofencing) stops GPS entirely; both resume on motion via the hardware sensor
 - **Notification updates**: redrawn when the status text changes, otherwise at most once a minute while fixes arrive
@@ -23,10 +23,10 @@ Settings and tips to reduce battery usage without losing GPS fixes.
 6. **Enable movement threshold** - 10-50m, skip stationary updates
 7. **Disable battery optimization** for Colota in Android settings to prevent the OS from killing the service
 
-## Android Battery Settings
+## Android battery settings
 
 For reliable background tracking, configure Android to not restrict Colota:
 
-1. Go to **Android Settings > Apps > Colota > Battery**
+1. Go to **Android Settings › Apps › Colota › Battery**
 2. Select **Unrestricted**
 3. This prevents Android from killing the foreground service
