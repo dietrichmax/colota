@@ -6,8 +6,8 @@
   padding: 0;
   border: 0;
   border-radius: var(--radius-pill);
-  background-color: var(--color-primary);
-  color: var(--color-text-on-primary);
+  background-color: var(--color-well);
+  color: var(--color-text);
   font: 600 var(--fs-label) var(--font);
   cursor: pointer;
 }

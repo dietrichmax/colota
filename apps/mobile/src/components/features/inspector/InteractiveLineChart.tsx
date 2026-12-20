@@ -160,7 +160,7 @@ export function InteractiveLineChart({
             <SvgText
               x={tooltipX + TOOLTIP_WIDTH / 2}
               y={17}
-              fill="#fff"
+              fill={backgroundColor}
               fontSize={11}
               fontWeight="600"
               textAnchor="middle"

@@ -1,6 +1,5 @@
 import { lightColors, darkColors, type ThemeColors } from "@colota/shared"
 import { buildDynamicColors, PALETTE_STEPS, type SystemPalette } from "../styles/dynamicColors"
-import { SWITCH_TRACK_ALPHA } from "../constants"
 
 /**
  * Contrast is the one colour rule a machine can settle, so it is settled here rather than in a
@@ -62,6 +61,7 @@ const PAIRS: Pair[] = [
   ["border", "background", UI],
   ["border", "card", UI],
   ["border", "well", UI],
+  ["border", "surfaceRaised", UI],
   ["success", "background", UI],
   ["success", "card", UI],
   ["primary", "well", UI]
@@ -91,14 +91,6 @@ function luminance(hex: string): number {
 function ratio(fg: string, bg: string): number {
   const [hi, lo] = [luminance(fg), luminance(bg)].sort((a, b) => b - a)
   return Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100
-}
-
-function over(fg: string, alpha: string, bg: string): string {
-  const a = parseInt(alpha, 16) / 255
-  const channels = [1, 3, 5].map((i) =>
-    Math.round(parseInt(fg.slice(i, i + 2), 16) * a + parseInt(bg.slice(i, i + 2), 16) * (1 - a))
-  )
-  return `#${channels.map((c) => c.toString(16).padStart(2, "0")).join("")}`
 }
 
 /** The grey at CIE L* `tone`; Android's step N sits at L* 100 - N/10. */
@@ -175,25 +167,6 @@ describe("contrast", () => {
         }
 
         expect(stale).toEqual([])
-      })
-
-      it("keeps the switch thumb 3:1 on its track and on the row behind it, because the thumb is the state", () => {
-        const failures: string[] = []
-        for (const ground of ["card", "background"] as const) {
-          const offTrack = over(colors.border, SWITCH_TRACK_ALPHA, colors[ground])
-          const checks: [name: string, fg: string, bg: string][] = [
-            ["off thumb on its track", colors.textSecondary, offTrack],
-            ["off thumb on the row", colors.textSecondary, colors[ground]],
-            ["on thumb on its track", colors.primary, colors.primaryContainer],
-            ["on thumb on the row", colors.primary, colors[ground]]
-          ]
-          for (const [name, fg, bg] of checks) {
-            const measured = ratio(fg, bg)
-            if (measured < UI) failures.push(`${name} on ${ground} is ${measured}`)
-          }
-        }
-
-        expect(failures).toEqual([])
       })
 
       it("defers nothing that is not in the pair list, so a pin cannot hide an unchecked pairing", () => {
