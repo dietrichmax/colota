@@ -13,7 +13,7 @@ docs:
       - guides/geofencing
       - guides/automation
       - guides/battery-optimization
-  - label: Connection
+  - label: Sending to a server
     icon: server
     pages: [configuration/connection, configuration/request-format, configuration/authentication, configuration/mtls]
   - label: History and data
@@ -56,7 +56,7 @@ integrations:
       - integrations/phonetrack
       - integrations/reitti
       - integrations/traccar
-  - label: Your own
+  - label: Other
     pages: [integrations/custom-backend]
   - label: Several backends
     pages: [integrations/forwarder, integrations/forwarder-reference]
