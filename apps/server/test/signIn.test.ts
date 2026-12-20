@@ -1,34 +1,72 @@
 import assert from "node:assert/strict"
-import { test } from "node:test"
+import { hkdfSync, randomBytes } from "node:crypto"
+import { test, type TestContext } from "node:test"
+import { fromBase64, toBase64 } from "../web/src/history/bytes.ts"
+import { wrapSeed } from "../web/src/history/keys.ts"
 import { signIn } from "../web/src/utils/signIn.ts"
 
+const email = "anna@example.com"
 const password = "correct horse battery"
+const seed = randomBytes(32)
+const account = randomBytes(16)
+const keyCheck = Buffer.from(hkdfSync("sha256", seed, Buffer.alloc(0), "colota/key-check/v2", 32))
+const keys = { loginKey: toBase64(randomBytes(32)), unlockKey: toBase64(randomBytes(32)) }
 
-test("signing in sends the derived key and never the typed password", async (t) => {
-  const bodies: string[] = []
-  t.mock.method(globalThis, "fetch", async (_url: string, init?: RequestInit) => {
-    bodies.push(String(init?.body))
-    return new Response(null, { status: 204 })
+/** Answers as the server does for Anna, whose phone wrapped `wrapped` with her password, or nothing yet. */
+async function answering(t: TestContext, wrapped: Uint8Array | null, login = 204) {
+  const wrappedKey = wrapped && toBase64(await wrapSeed(fromBase64(keys.unlockKey), wrapped, account))
+  const requests: { url: string; body: string }[] = []
+  t.mock.method(globalThis, "fetch", async (url: string, init?: RequestInit) => {
+    requests.push({ url, body: String(init?.body) })
+    if (url === "/api/login") return new Response(null, { status: login })
+    if (url === "/api/account") return Response.json({ account: toBase64(account), keyCheck: toBase64(keyCheck) })
+    if (!wrappedKey) return new Response(null, { status: 404 })
+    return Response.json({ account: toBase64(account), wrappedKey })
   })
+  return requests
+}
 
-  const result = await signIn(
-    "anna@example.com",
-    password,
-    async (email, typed) => `key of ${email} and ${typed.length}`
-  )
+test("one password, derived once, signs in and opens the history", async (t) => {
+  const requests = await answering(t, seed)
+  const derive = t.mock.fn(async () => keys)
 
-  assert.deepEqual(result, { kind: "ok" })
-  assert.deepEqual(JSON.parse(bodies[0]), { email: "anna@example.com", password: "key of anna@example.com and 21" })
-  assert.ok(!bodies[0].includes(password))
+  const result = await signIn(email, password, derive)
+
+  assert.equal(result.kind, "ok")
+  assert.deepEqual(result.kind === "ok" && result.recoveryKey && Buffer.from(result.recoveryKey), seed)
+  assert.equal(derive.mock.callCount(), 1)
+  assert.deepEqual(JSON.parse(requests[0].body), { email, password: keys.loginKey })
+  assert.ok(requests.every(({ body }) => !body.includes(password) && !body.includes(keys.unlockKey)))
 })
 
-test("a key that can't be derived sends nothing and says signing in didn't work", async (t) => {
-  const fetch = t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 204 }))
+test("a history that doesn't open leaves the user signed in without a key", async (t) => {
+  await t.test("the phone wrapped nothing yet", async (t) => {
+    await answering(t, null)
+    assert.deepEqual(await signIn(email, password, async () => keys), { kind: "ok", recoveryKey: null })
+  })
+  await t.test("the wrapped seed isn't the account's", async (t) => {
+    await answering(t, randomBytes(32))
+    assert.deepEqual(await signIn(email, password, async () => keys), { kind: "ok", recoveryKey: null })
+  })
+})
 
-  const result = await signIn("anna@example.com", password, async () => {
+test("a refused login never asks for the wrapped seed, which would count a second attempt", async (t) => {
+  const requests = await answering(t, seed, 401)
+
+  assert.deepEqual(await signIn(email, password, async () => keys), { kind: "wrong" })
+  assert.deepEqual(
+    requests.map(({ url }) => url),
+    ["/api/login"]
+  )
+})
+
+test("keys that can't be derived send nothing and say signing in didn't work", async (t) => {
+  const requests = await answering(t, seed)
+
+  const result = await signIn(email, password, async () => {
     throw new Error("worker failed")
   })
 
   assert.deepEqual(result, { kind: "failed" })
-  assert.equal(fetch.mock.callCount(), 0)
+  assert.equal(requests.length, 0)
 })

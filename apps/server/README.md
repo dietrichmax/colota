@@ -220,7 +220,7 @@ Access and the backup schedule come back as they were then too: a phone or brows
 
 - Which days have points and how much data each day holds, but no positions
 - When a live link runs and how often its phone sends, but not where it is, and the address of everyone who opens the link
-- The web UI is served by the server. Whoever takes over the server can change it and catch the password at the next unlock in the browser. The app is not affected
+- The web UI is served by the server. Whoever takes over the server can change it and catch the password at the next sign-in or unlock in the browser. The app is not affected
 - The map in the browser loads tiles from `maps.mxd.codes`, which sees the viewer's address and the areas shown
 
 ## Development

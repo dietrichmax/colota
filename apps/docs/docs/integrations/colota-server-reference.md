@@ -157,6 +157,8 @@ The phone encrypts the history before it uploads it, and so does the browser for
 
 For reading in the browser the server also keeps each user's recovery key, encrypted with a key derived from their password. Anyone with a copy of the database can try passwords against it offline. A long password makes that slow, and the browser asks for at least 12 characters for every new password.
 
+Signing in also unlocks the history in that browser. It locks again after 30 minutes without use.
+
 A browser can keep the history unlocked for 7 days. The server then also keeps the recovery key for that browser's session, encrypted with a key that never leaves the browser. Lock and signing out delete it. After 7 days the server no longer hands it out and deletes it at the next login. Anyone who uses that browser in the meantime sees the whole history.
 
 The phone can also unlock a browser without the password. Scan the QR code on the unlock page with the phone's camera: Colota opens, names the browser and asks for the screen lock, then sends the recovery key encrypted for that browser alone, so the server passes it on without reading it. A code works once, for 2 minutes and only for a browser signed in to the same account. Scan only a code on your own screen, since someone who stole your session in another browser could show you theirs.
