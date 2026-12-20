@@ -7,7 +7,8 @@ import {
   buildSetupLinkFromConfig,
   decodeConfig
 } from "@colota/shared"
-import { buildSetupConfig, buildSetupLink, type SetupShareParts, type SetupShareSelection } from "../setupLink"
+import { buildGeofencesLink, buildSetupConfig, buildSetupLink } from "../setupLink"
+import type { SetupShareParts, SetupShareSelection } from "../setupLink"
 import { validateConfig, setupEndpointHost } from "../setupConfig"
 import { PROFILE_CONDITIONS } from "../../constants"
 import { API_TEMPLATES, type Settings, type AuthConfig, type Geofence, type TrackingProfile } from "../../types/global"
@@ -218,6 +219,11 @@ describe("setupLink", () => {
     const link = buildSetupLink(parts, ALL)
     expect(link).toMatch(/^colota:\/\/setup\?config=/)
     expect(validateConfig(decodeConfig(link.split("config=")[1])).valid).toBe(true)
+  })
+
+  it("carries a zone name outside Latin-1, which base64 alone can't encode", () => {
+    const link = buildGeofencesLink([{ ...parts.geofences[0], name: "Łódź 🏠" }])
+    expect(decodeConfig(link.split("config=")[1])).toMatchObject({ geofences: [{ name: "Łódź 🏠" }] })
   })
 
   it("decodeConfig restores a '+' that the deep-link query parser turned into a space", () => {

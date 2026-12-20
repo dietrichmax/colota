@@ -7,14 +7,19 @@ Colota is a drop-in Android client for the [Overland](https://github.com/aaronpk
 
 ## Setup
 
+Enter your Overland-compatible server's batch URL. Some implementations use a path like `/api/v1/overland/batches`. Check your server's docs. The card also sets the sync interval to 5 minutes, because Overland is a batch-only protocol and instant sync is not supported.
+
+{{< setup-card "overland" "access key, if the URL has one" >}}
+
+### Set it up by hand
+
 1. **Pick the Overland template** in **Settings › Connection › Request format**
-2. **Set your endpoint** to your Overland-compatible server's batch URL, e.g.:
+2. **Set your endpoint** in **Settings › Connection** to the batch URL, e.g.:
    ```text {title="Endpoint"}
    https://overland.yourdomain.com/
    ```
-   Some implementations use a path like `/api/v1/overland/batches`. Check your server's docs.
-3. **Choose a batched sync preset** (Balanced or Power saver). Instant sync is not supported because Overland is a batch-only protocol.
-4. **Set a `device_id`** in custom fields if you want to override the default `"colota"`.
+3. **Choose a batched sync preset** (Balanced or Power saver)
+4. **Set a `device_id`** in custom fields if you want to override the default `"colota"`
 
 ## Payload format
 

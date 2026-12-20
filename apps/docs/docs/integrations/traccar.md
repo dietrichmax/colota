@@ -16,14 +16,20 @@ description: "OsmAnd GET or Traccar JSON, device identifier and field mapping"
 
 ## Setup in Colota
 
-1. Go to **Settings › Connection › Request format**
-2. Select the **Traccar** template
-3. Choose your HTTP method:
+Enter the address with the port of the OsmAnd listener, 5055 by default, and the identifier of the device you created.
+
+{{< setup-card "traccar" >}}
+
+### Set it up by hand
+
+1. Go to **Settings › Connection › Request format** and select the **Traccar** template
+2. Choose your HTTP method:
    - **GET** - OsmAnd protocol, compatible with all Traccar versions
    - **POST** - Traccar JSON format, requires Traccar 6.7.0+
-4. Set your endpoint:
+3. Set the custom field `id` to your [device identifier](#device-identifier)
+4. Set the endpoint in **Settings › Connection**. Plain `http://` works only for a private address:
    ```text {title="Endpoint"}
-   http://traccar.yourdomain.com:5055
+   http://192.168.1.10:5055
    ```
 
 ## Device identifier
