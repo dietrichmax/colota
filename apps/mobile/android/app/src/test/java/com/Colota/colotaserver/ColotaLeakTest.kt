@@ -192,8 +192,9 @@ class ColotaLeakTest {
         val link = (old.live.create(1) as Answer.Ok).value
         val liveKey = Base64.getUrlDecoder().decode(link.url.substringAfterLast('.'))
         old.record(86_400 + 3_800)
-        old.live.run(online = true, offlineMode = false)
+        old.live.run(online = true)
         old.live.end(link.id)
+        assertTrue(old.live.finishEnding())
         val seed = old.keys.seed()!!
         val oldPhone = old.sync.account()!!.device
 

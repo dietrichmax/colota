@@ -20,6 +20,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -51,6 +52,8 @@ class LiveSharingTest {
 
     private var now = START * 1000
     private var changes = 0
+    /** The links marked as ending whenever an end was queued. */
+    private val queued = mutableListOf<List<String>>()
     private lateinit var db: DatabaseHelper
     private lateinit var sharing: LiveSharing
 
@@ -61,9 +64,9 @@ class LiveSharingTest {
         db = DatabaseHelper.getInstance(ApplicationProvider.getApplicationContext())
         stored[KEY_COLOTA_SERVER_URL] = server.url + "/"
         stored[KEY_COLOTA_DEVICE_TOKEN] = "token"
-        sharing = LiveSharing(LiveLinks(storage), db, storage, { url, token -> ColotaApi(url, token) }, { changes++ }) {
-            now
-        }
+        sharing = LiveSharing(LiveLinks(storage), db, storage, { url, token -> ColotaApi(url, token) }, { changes++ }, {
+            queued += LiveLinks(storage).all().filter { it.ending }.map { it.id }
+        }) { now }
     }
 
     @After
@@ -130,7 +133,7 @@ class LiveSharingTest {
         db.updateLocationNote(after, "Dentist")
         // An import adds rows above the link's cursor whose time lies before it.
         save(START - 3600)
-        sharing.run(online = true, offlineMode = false)
+        sharing.run(online = true)
 
         val (header, points) = open(blocksSent().single().single(), key)
         assertEquals(Base64.getEncoder().encodeToString(Base64.getUrlDecoder().decode(LINK)), header.getString("link"))
@@ -141,7 +144,7 @@ class LiveSharingTest {
         assertNull("A live link shares no notes", point.note)
         assertEquals(BlockPoint.UNKNOWN, point.upload)
 
-        sharing.run(online = true, offlineMode = false)
+        sharing.run(online = true)
         assertEquals("Points already sent go out once", 1, blocksSent().size)
     }
 
@@ -151,7 +154,7 @@ class LiveSharingTest {
         val nextDay = (START / 86_400 + 1) * 86_400
         save(START + 30)
         save(nextDay + 10)
-        sharing.run(online = true, offlineMode = false)
+        sharing.run(online = true)
 
         val days = blocksSent().single().map { open(it, key).first.getInt("day") }
         assertEquals(listOf((START / 86_400).toInt(), (nextDay / 86_400).toInt()), days)
@@ -162,15 +165,15 @@ class LiveSharingTest {
         create()
         save(START + 30)
         down = true
-        sharing.run(online = true, offlineMode = false)
+        sharing.run(online = true)
         down = false
         save(START + 40)
-        sharing.run(online = true, offlineMode = false)
+        sharing.run(online = true)
 
         val (lost, again) = blocksSent()
         assertEquals(lost.size, again.size)
         lost.zip(again).forEach { (a, b) -> assertArrayEquals(a, b) }
-        sharing.run(online = true, offlineMode = false)
+        sharing.run(online = true)
         assertEquals("The point recorded meanwhile goes out next", 3, blocksSent().size)
     }
 
@@ -179,9 +182,9 @@ class LiveSharingTest {
         create()
         save(START + 30)
         blocksReply = LocalServer.reply(413, """{"status":413}""", LocalServer.PROBLEM)
-        sharing.run(online = true, offlineMode = false)
+        sharing.run(online = true)
         blocksReply = null
-        sharing.run(online = true, offlineMode = false)
+        sharing.run(online = true)
 
         assertEquals(1, blocksSent().size)
         assertEquals(LINK, sharing.running().single().id)
@@ -193,13 +196,13 @@ class LiveSharingTest {
         assertEquals(END, sharing.runningUntil())
         serverLinks.clear()
         save(START + 30)
-        sharing.run(online = true, offlineMode = false)
+        sharing.run(online = true)
         assertTrue(sharing.running().isEmpty())
         assertEquals(2, changes)
 
         create()
         now = END * 1000
-        sharing.run(online = false, offlineMode = false)
+        sharing.run(online = false)
         assertNull(sharing.runningUntil())
         assertEquals(4, changes)
     }
@@ -209,7 +212,7 @@ class LiveSharingTest {
         create()
         save(START + 30)
         blocksReply = LocalServer.reply(401, """{"status":401}""", LocalServer.PROBLEM)
-        sharing.run(online = true, offlineMode = false)
+        sharing.run(online = true)
 
         assertTrue(LiveLinks(storage).all().isEmpty())
         assertNull(sharing.runningUntil())
@@ -219,41 +222,55 @@ class LiveSharingTest {
     @Test
     fun `an end stops sending at once and reaches the server once it answers`() = runBlocking {
         create()
-        down = true
         sharing.end(LINK)
         assertTrue(sharing.running().isEmpty())
-        assertEquals(LINK, LiveLinks(storage).all().single().id)
+        assertEquals("The queued end finds the link marked", listOf(listOf(LINK)), queued)
 
         save(START + 30)
-        down = false
-        sharing.run(online = true, offlineMode = false)
+        sharing.run(online = true)
         assertTrue("Nothing goes out for an ending link", blocksSent().isEmpty())
+
+        down = true
+        assertFalse("The link still runs on the server", sharing.finishEnding())
+        down = false
+        assertTrue(sharing.finishEnding())
         assertTrue(LiveLinks(storage).all().isEmpty())
         assertTrue(LINK !in serverLinks)
     }
 
     @Test
-    fun `offline mode sends no points but still ends a link, which carries no location`() = runBlocking {
+    fun `ending all stops every link and queues their end`() {
         create()
-        save(START + 30)
-        sharing.run(online = true, offlineMode = true)
-        assertTrue(blocksSent().isEmpty())
-        assertEquals(END, sharing.runningUntil())
-
-        down = true
+        LiveLinks(storage).add(LiveLink("other", ByteArray(32), START, END, after = 0))
         sharing.endAll()
-        down = false
-        sharing.run(online = true, offlineMode = true)
-        assertTrue(blocksSent().isEmpty())
+        assertTrue(sharing.running().isEmpty())
+        assertEquals(listOf(listOf(LINK, "other")), queued)
+    }
+
+    @Test
+    fun `an end is given up once the link's time is up, since the server deletes it itself`() = runBlocking {
+        create()
+        sharing.end(LINK)
+        down = true
+        now = END * 1000
+        assertTrue(sharing.finishEnding())
         assertTrue(LiveLinks(storage).all().isEmpty())
-        assertTrue(LINK !in serverLinks)
+    }
+
+    @Test
+    fun `an unpaired phone has no link left to end`() = runBlocking {
+        create()
+        sharing.end(LINK)
+        stored.remove(KEY_COLOTA_DEVICE_TOKEN)
+        assertTrue(sharing.finishEnding())
+        assertTrue(requests.none { it.method == "DELETE" })
     }
 
     @Test
     fun `without a network nothing goes out and the link keeps running`() = runBlocking {
         create()
         save(START + 30)
-        sharing.run(online = false, offlineMode = false)
+        sharing.run(online = false)
         assertTrue(requests.none { it.target.startsWith("/v1/live-links/") })
         assertEquals(END, sharing.runningUntil())
     }

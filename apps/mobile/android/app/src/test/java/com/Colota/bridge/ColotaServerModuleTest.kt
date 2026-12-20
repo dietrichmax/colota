@@ -248,11 +248,11 @@ class ColotaServerModuleTest {
 
         val ended = mockk<Promise>(relaxed = true)
         module.endLiveLink("a", ended)
-        coVerify { live.end("a") }
+        verify { live.end("a") }
         verify { ended.resolve(null) }
         val all = mockk<Promise>(relaxed = true)
         module.endLiveLinks(all)
-        coVerify { live.endAll() }
+        verify { live.endAll() }
         verify { all.resolve(null) }
     }
 

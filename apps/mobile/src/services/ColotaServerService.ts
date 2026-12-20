@@ -167,7 +167,7 @@ class ColotaServerService {
     return ColotaServerModule.getLiveLinks()
   }
 
-  /** Stops sending to live link `id` and ends it on the server, or later when the server can't be reached. */
+  /** Stops sending to live link `id` at once and queues its end on the server. Rejects with `E_LIVE`. */
   static async endLiveLink(id: string): Promise<void> {
     this.ensureModule()
     return ColotaServerModule.endLiveLink(id)
