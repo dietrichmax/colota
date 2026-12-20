@@ -37,7 +37,9 @@ const EARLIEST_YEAR = 2000
 const YEAR_COLUMNS = 3
 // A row is size.row so the cell inside still clears the 48dp touch target after its padding.
 const YEAR_ROW_HEIGHT = size.row
-const YEAR_PANE_ROWS = 5
+// Every month and pane takes the height of a six-week month, so the dialog never resizes.
+const WEEKS_HEIGHT = size.touch * 6
+const PANE_HEIGHT = lineHeights.small + WEEKS_HEIGHT
 
 type Pane = "days" | "months" | "years"
 
@@ -192,7 +194,7 @@ export function CalendarPicker({
     if (pane !== "years") return
     const index = years.indexOf(pickerYear)
     const row = index < 0 ? 0 : Math.floor(index / YEAR_COLUMNS)
-    const y = Math.max(0, row - Math.floor(YEAR_PANE_ROWS / 2)) * YEAR_ROW_HEIGHT
+    const y = Math.max(0, row - Math.floor(PANE_HEIGHT / YEAR_ROW_HEIGHT / 2)) * YEAR_ROW_HEIGHT
     yearScrollRef.current?.scrollTo({ y, animated: false })
   }, [pane, pickerYear, years])
 
@@ -246,7 +248,7 @@ export function CalendarPicker({
       </View>
 
       {pane === "years" && (
-        <ScrollView ref={yearScrollRef} style={styles.pane} testID="year-pane">
+        <ScrollView ref={yearScrollRef} style={styles.pane} nestedScrollEnabled testID="year-pane">
           <View style={styles.paneGrid}>
             {years.map((year) => {
               const isViewed = year === pickerYear
@@ -313,7 +315,11 @@ export function CalendarPicker({
           </View>
 
           {weeks.map((week, w) => (
-            <View key={`week-${w}`} style={styles.weekRow}>
+            <View
+              key={`week-${w}`}
+              testID={`week-${w}`}
+              style={[styles.weekRow, { height: WEEKS_HEIGHT / weeks.length }]}
+            >
               {week.map((day, i) => {
                 if (day === null) {
                   return <View key={`empty-${i}`} style={styles.dayCell} />
@@ -404,7 +410,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.sm
   },
   pane: {
-    height: YEAR_ROW_HEIGHT * YEAR_PANE_ROWS
+    height: PANE_HEIGHT
   },
   paneGrid: {
     flexDirection: "row",
@@ -440,7 +446,6 @@ const styles = StyleSheet.create({
   },
   dayCell: {
     flex: 1,
-    minHeight: size.touch,
     alignItems: "center",
     justifyContent: "center"
   },

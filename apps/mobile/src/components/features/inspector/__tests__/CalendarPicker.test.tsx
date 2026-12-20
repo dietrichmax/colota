@@ -67,6 +67,18 @@ describe("CalendarPicker day grid", () => {
     expect(view.queryByTestId("year-pane")).toBeNull()
   })
 
+  it.each([
+    [4, new Date(2021, 1, 3)],
+    [5, new Date(2026, 8, 3)],
+    [6, new Date(2026, 7, 3)]
+  ])("spreads a month of %i weeks over the same height, so the dialog never resizes", (count, date) => {
+    const weeks = renderPicker({ date }).getAllByTestId(/^week-/)
+
+    expect(weeks).toHaveLength(count)
+    const heights = weeks.map((week) => StyleSheet.flatten(week.props.style).height)
+    expect(heights.reduce((sum, height) => sum + height, 0)).toBeCloseTo(6 * size.touch)
+  })
+
   it("hands back the tapped day so the screen can jump to it", () => {
     const view = renderPicker()
 
