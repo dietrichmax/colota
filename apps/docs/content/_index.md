@@ -1,9 +1,12 @@
 ---
 title: "Self-hosted GPS tracking for Android"
 description: "Colota is a self-hosted GPS tracking app for Android. Send your location to your own server, work offline, and keep your data private."
-headline: "Self-hosted GPS tracking for Android"
-sub: "Colota records where you go and sends it to a server you run. Without a server, every point stays on the phone."
-facts: ["Free and open source (AGPL-3.0)", "No analytics or telemetry", "A build without Google services"]
+headline: "Your location history,\nkept on your phone"
+sub: "No account, no cloud. Sync to a server you run if you want one."
+facts:
+  - { icon: code-xml, text: "Free and open source" }
+  - { icon: shield-check, text: "No analytics or telemetry" }
+  - { icon: wifi-off, text: "Works offline" }
 features:
   - label: "Self-hosted and private"
     icon: "shield-check"
@@ -37,16 +40,6 @@ features:
     icon: "upload"
     sub: "CSV, GeoJSON, GPX or KML, by hand or on a schedule."
     page: "/docs/guides/data-export"
-integrations:
-  - [Dawarich, dawarich]
-  - [GeoPulse, geopulse]
-  - [Home Assistant, home-assistant]
-  - [Overland, overland]
-  - [OwnTracks, owntracks]
-  - [PhoneTrack, phonetrack]
-  - [Reitti, reitti]
-  - [Traccar, traccar]
-  - [Custom backend, custom-backend]
 heroShots:
   - "LocationHistory|Location history"
   - "Trips|Timeline"

@@ -1,6 +1,6 @@
-{{- /* (dict "page" .Page "items" (slice "Name|Label" "NameDark|Label|Dark label") "where" "position for errors"): static/img/screenshots/Name.png, and in dark mode the other theme's capture (dark-shot.html), under the dark label when one is given; the build fails on a missing file. */ -}}
+{{- /* (dict "page" .Page "items" (slice "Name|Label" "NameDark|Label|Dark label") "where" "position for errors", optional "class" (default "gallery"), "zoom" (a caption inside the button behind a zoom glyph: a text, or true for the label) and "eager" (no lazy loading)): static/img/screenshots/Name.png, and in dark mode the other theme's capture (dark-shot.html), under the dark label when one is given; the build fails on a missing file. */ -}}
 {{- .page.Store.Set "gallery" true }}
-<div class="gallery" data-gallery>
+<div class="{{ .class | default "gallery" }}" data-gallery>
   {{- range .items }}
     {{- $parts := split . "|" }}
     {{- $name := index $parts 0 }}
@@ -11,14 +11,21 @@
     {{- if not (fileExists (printf "static/img/screenshots/%s.png" $name)) }}{{ errorf "%s: no screenshot %s" $.where $name }}{{ end }}
     {{- $dark := partial "dark-shot.html" (dict "name" $name "where" $.where) }}
     {{- $img := imageConfig (printf "static/img/screenshots/%s.png" $name) }}
+    {{- $zoom := cond (eq $.zoom true) $label ($.zoom | default "") }}
+    {{- $name_ := "" }}
+    {{- if $zoom }}{{ if ne $zoom $label }}{{ $name_ = printf ` aria-label="%s: %s"` $zoom $label }}{{ end }}
+    {{- else if ne $darkLabel $label }}{{ $name_ = printf ` aria-labelledby="%s"` $id }}
+    {{- else }}{{ $name_ = printf ` aria-label="Open %s"` $label }}{{ end }}
     <figure>
-      <button class="gallery-item" type="button" data-src="/img/screenshots/{{ $name }}.png"{{ with $dark }} data-src-dark="/img/screenshots/{{ . }}.png"{{ end }} data-label="{{ $label }}"{{ if ne $darkLabel $label }} data-label-dark="{{ $darkLabel }}" aria-labelledby="{{ $id }}"{{ else }} aria-label="Open {{ $label }}"{{ end }}>
+      <button class="gallery-item" type="button" data-src="/img/screenshots/{{ $name }}.png" data-src-dark="/img/screenshots/{{ $dark }}.png" data-label="{{ $label }}"{{ if ne $darkLabel $label }} data-label-dark="{{ $darkLabel }}"{{ end }}{{ $name_ | safeHTMLAttr }}>
         <picture>
-          {{- with $dark }}<source srcset="/img/screenshots/{{ . }}.png" media="(prefers-color-scheme: dark)" data-dark-source />{{ end }}
-          <img src="/img/screenshots/{{ $name }}.png" alt="{{ $label }}" width="{{ $img.Width }}" height="{{ $img.Height }}" loading="lazy" />
+          <source srcset="/img/screenshots/{{ $dark }}.png" media="(prefers-color-scheme: dark)" data-dark-source />
+          <img src="/img/screenshots/{{ $name }}.png" alt="{{ if not $zoom }}{{ $label }}{{ end }}" width="{{ $img.Width }}" height="{{ $img.Height }}"{{ if not $.eager }} loading="lazy"{{ end }} />
         </picture>
+        {{- with $zoom }}<span class="zoom-caption">{{ partial "icon.html" (dict "name" "zoom-in" "class" "sm") }}<span>{{ . }}</span></span>{{ end }}
       </button>
-      {{- if ne $darkLabel $label }}
+      {{- if $zoom }}
+      {{- else if ne $darkLabel $label }}
       <figcaption id="{{ $id }}"><span class="light-only">{{ $label }}</span> <span class="dark-only">{{ $darkLabel }}</span></figcaption>
       {{- else }}
       <figcaption>{{ $label }}</figcaption>

@@ -119,7 +119,7 @@ Auto-export files are named from a template you set in **File Name**. The defaul
 
 Anything else in the template is used literally, so a prefix or suffix just gets typed in:
 
-```
+```text {title="File name template"}
 {device}_colota_export-{date}_{time}
 ```
 

@@ -33,7 +33,7 @@ Geofences and tracking profiles can also be shared on their own from the [Geofen
 
 ## URL format
 
-```
+```text {title="Setup link"}
 colota://setup?config=BASE64_ENCODED_JSON
 ```
 

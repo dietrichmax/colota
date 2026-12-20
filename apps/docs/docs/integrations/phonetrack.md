@@ -10,7 +10,7 @@ description: "Nextcloud PhoneTrack through its OwnTracks URL"
 1. **Install PhoneTrack** from the Nextcloud app store
 2. **Create a session** in PhoneTrack
 3. **Get the logging URL**: Click the sharing icon next to your session to reveal the logging URLs. Copy the **OwnTracks** URL:
-   ```
+   ```text {title="OwnTracks URL"}
    https://nextcloud.yourdomain.com/apps/phonetrack/log/owntracks/SESSION_TOKEN/DEVICE_NAME
    ```
 4. **Configure Colota**:

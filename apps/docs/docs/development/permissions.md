@@ -44,7 +44,7 @@ The **Nearby Devices** permission (Android 12+) is not part of the sequence eith
 
 ### Location permissions
 
-```
+```text {title="Permissions"}
 android.permission.ACCESS_FINE_LOCATION
 android.permission.ACCESS_COARSE_LOCATION
 android.permission.ACCESS_BACKGROUND_LOCATION
@@ -54,7 +54,7 @@ android.permission.ACCESS_BACKGROUND_LOCATION
 
 ### Foreground service
 
-```
+```text {title="Permissions"}
 android.permission.FOREGROUND_SERVICE
 android.permission.FOREGROUND_SERVICE_LOCATION
 android.permission.FOREGROUND_SERVICE_DATA_SYNC
@@ -64,7 +64,7 @@ Android requires apps to declare a foreground service with a persistent notifica
 
 ### Network
 
-```
+```text {title="Permissions"}
 android.permission.INTERNET
 android.permission.ACCESS_NETWORK_STATE
 android.permission.ACCESS_WIFI_STATE
@@ -74,7 +74,7 @@ android.permission.ACCESS_WIFI_STATE
 
 ### Boot completed
 
-```
+```text {title="Permission"}
 android.permission.RECEIVE_BOOT_COMPLETED
 ```
 
@@ -82,7 +82,7 @@ If tracking was active when the device was powered off, Colota automatically res
 
 ### Notifications
 
-```
+```text {title="Permission"}
 android.permission.POST_NOTIFICATIONS
 ```
 
@@ -90,7 +90,7 @@ On Android 13 and later, apps need this permission before they can show notifica
 
 ### Local network access
 
-```
+```text {title="Permission"}
 android.permission.ACCESS_LOCAL_NETWORK
 ```
 
@@ -102,7 +102,7 @@ Starting with Android 17, apps need this permission to connect to devices on the
 
 ### Nearby devices
 
-```
+```text {title="Permissions"}
 android.permission.BLUETOOTH_CONNECT
 android.permission.BLUETOOTH
 ```
@@ -111,7 +111,7 @@ Only the **Bluetooth device** condition in tracking profiles uses it. On Android
 
 ### Battery optimization
 
-```
+```text {title="Permission"}
 android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
 ```
 
@@ -119,7 +119,7 @@ This allows Colota to show the system dialog asking to exempt the app from batte
 
 ### Wake lock
 
-```
+```text {title="Permission"}
 android.permission.WAKE_LOCK
 ```
 

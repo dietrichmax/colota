@@ -101,7 +101,7 @@ npm run build
 
 ## Project structure
 
-```
+```text {title="Repository"}
 colota/
 ├── apps/
 │   ├── mobile/
