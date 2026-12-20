@@ -58,6 +58,10 @@
   overflow-wrap: anywhere;
 }
 
+.pick-row-sub:has(> .warning) {
+  color: var(--color-warning);
+}
+
 .pick-row-dot {
   display: inline-block;
   vertical-align: middle;

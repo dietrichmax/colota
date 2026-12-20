@@ -14,7 +14,9 @@ data class DeviceStatus(
     val android: String,
     val app: String,
     val tracking: Boolean,
+    val locationOn: Boolean,
     val locationAlways: Boolean,
+    val locationPrecise: Boolean,
     val batteryOptimized: Boolean,
     val unsent: Int,
     val unsentSince: Long?
@@ -41,7 +43,9 @@ data class DeviceStatus(
         "android" to quote(android),
         "app" to quote(app),
         "tracking" to tracking.toString(),
+        "locationOn" to locationOn.toString(),
         "locationAlways" to locationAlways.toString(),
+        "locationPrecise" to locationPrecise.toString(),
         "batteryOptimized" to batteryOptimized.toString(),
         "unsent" to unsent.toString(),
         "unsentSince" to (unsentSince?.toString() ?: "null")

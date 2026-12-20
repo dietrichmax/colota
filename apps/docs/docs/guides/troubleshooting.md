@@ -6,7 +6,7 @@ description: "Background tracking, sync, accuracy, logs and adb"
 ## App doesn't track in background
 
 - Go to **Settings › Apps › Colota › Battery** and select **Unrestricted**
-- Verify location permissions are set to **Allow all the time**
+- Verify location permissions are set to **Allow all the time** with **Use precise location** on
 - Grant notification permission if you want to see tracking status
 - If the notification disappeared while the app still shows tracking on, Android killed the service. Opening the app restarts it. With battery set to **Unrestricted** it also restarts on its own, usually within 15 to 30 minutes
 - When Colota cannot restart itself it posts a **Tracking stopped** notification instead, and tapping that resumes tracking. It has its own notification channel, so if you never see it, check that **Tracking stopped** is enabled in Android's notification settings for Colota
@@ -18,6 +18,14 @@ description: "Background tracking, sync, accuracy, logs and adb"
 Colota Server shows this warning in **Devices & access** when the phone reports that tracking is off. Colota records nothing until you open it on the phone and start tracking again.
 
 Below 5% battery Colota stops by itself and resumes once a charger is connected. If it doesn't, see [Tracking stopped on low battery and didn't resume](#tracking-stopped-on-low-battery-and-didnt-resume).
+
+## Location is off
+
+Colota Server shows **Location is off on the phone** when location is turned off in Android. Colota records nothing until you turn it on under **Settings › Location** on the phone.
+
+## Only the approximate location is allowed
+
+Android then gives Colota a rough position or none. Go to **Settings › Apps › Colota › Permissions › Location** on the phone and turn on **Use precise location**.
 
 ## Tracking doesn't start after reboot
 

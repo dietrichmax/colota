@@ -3,6 +3,7 @@ package com.Colota.colotaserver.status
 import android.Manifest
 import android.app.Application
 import android.content.Context
+import android.location.LocationManager
 import android.os.PowerManager
 import androidx.test.core.app.ApplicationProvider
 import com.Colota.colotaserver.Answer
@@ -57,7 +58,10 @@ class StatusSenderTest {
         }
     }
     private var facts =
-        StatusSender.PhoneFacts("Pixel 7", "16", "1.23.0", locationAlways = true, batteryOptimized = false)
+        StatusSender.PhoneFacts(
+            "Pixel 7", "16", "1.23.0",
+            locationOn = true, locationAlways = true, locationPrecise = true, batteryOptimized = false
+        )
     private var nowMs = noon * 1000
     private lateinit var db: DatabaseHelper
     private lateinit var sender: StatusSender
@@ -87,8 +91,9 @@ class StatusSenderTest {
         assertEquals(noon, status.getLong("sealed"))
         assertEquals(listOf("Pixel 7", "16", "1.23.0"), listOf("model", "android", "app").map(status::getString))
         assertEquals(
-            listOf(true, true, false),
-            listOf("tracking", "locationAlways", "batteryOptimized").map(status::getBoolean)
+            listOf(true, true, true, true, false),
+            listOf("tracking", "locationOn", "locationAlways", "locationPrecise", "batteryOptimized")
+                .map(status::getBoolean)
         )
         assertEquals("Only the points up to the pass's start", 1, status.getInt("unsent"))
         assertEquals(day * 86_400L + 100, status.getLong("unsentSince"))
@@ -100,9 +105,10 @@ class StatusSenderTest {
         assertNull(sender.send(api, newest()))
         assertEquals(1, stored.size)
 
-        facts = facts.copy(batteryOptimized = true)
+        facts = facts.copy(locationOn = false)
         sender.send(api, newest())
         assertEquals(2, stored.size)
+        assertNull(sender.send(api, newest()))
 
         nowMs += StatusSender.REFRESH_MS
         sender.send(api, newest())
@@ -160,6 +166,35 @@ class StatusSenderTest {
         shadowOf(app).grantPermissions(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
         power.setIgnoringBatteryOptimizations(app.packageName, true)
         assertEquals(true to false, StatusSender.facts(app).let { it.locationAlways to it.batteryOptimized })
+    }
+
+    @Test
+    fun `each location field says its own thing, so the browser names the right setting`() = runBlocking {
+        val names = listOf("locationOn", "locationAlways", "locationPrecise")
+        val fine = facts
+        val off = listOf(
+            fine.copy(locationOn = false), fine.copy(locationAlways = false), fine.copy(locationPrecise = false)
+        )
+        for ((index, broken) in off.withIndex()) {
+            facts = broken
+            sender.send(api, newest())
+            val status = lastSent()
+            assertEquals(listOf(names[index]), names.filterNot(status::getBoolean))
+        }
+    }
+
+    @Test
+    fun `location switched off or only allowed roughly shows as a problem, though the phone keeps its contact`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val location = shadowOf(app.getSystemService(LocationManager::class.java))
+        location.setLocationEnabled(false)
+        shadowOf(app).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        assertEquals(false to false, StatusSender.facts(app).let { it.locationOn to it.locationPrecise })
+
+        location.setLocationEnabled(true)
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        assertEquals(true to true, StatusSender.facts(app).let { it.locationOn to it.locationPrecise })
     }
 
     private fun newest() = PointRows.newestId(db.readableDatabase)
