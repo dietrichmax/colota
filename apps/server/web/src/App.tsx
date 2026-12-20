@@ -131,8 +131,17 @@ export function App() {
   useSessionCheck(recoveryKey !== null, kept, lock, signedOut)
 
   const refresh = useCallback(() => {
-    readState().then(setState, () => setState({ kind: "unreachable" }))
-  }, [])
+    readState().then(
+      (next) => (next.kind === "signedOut" ? signedOut() : setState(next)),
+      () => setState({ kind: "unreachable" })
+    )
+  }, [signedOut])
+
+  // The key comes before the account, so the unlock page never shows in between.
+  function signedIn(key: Uint8Array | null, kept: boolean) {
+    if (key) unlocked(key, kept)
+    refresh()
+  }
 
   useEffect(refresh, [refresh])
 
@@ -363,7 +372,7 @@ export function App() {
             onCancel={() => setLink(null)}
           />
         )}
-        {!showLink && state.kind === "signedOut" && <LoginPage onSignedIn={refresh} />}
+        {!showLink && state.kind === "signedOut" && <LoginPage onSignedIn={signedIn} />}
         {state.kind === "unreachable" && (
           <Card role="alert">
             <p>Colota Server can't be reached.</p>
