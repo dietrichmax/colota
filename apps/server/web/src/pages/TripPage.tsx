@@ -51,11 +51,22 @@ type Props = {
   accountMenu: ReactNode
   /** Opens the trip's date with the entry that starts at `selected` picked. */
   onOpenDay: (selected: number) => void
+  /** Opens the map layers in Settings, for an admin. */
+  onManageLayers?: () => void
   onSignedOut: () => void
 }
 
 /** One trip of a day, read as the day view reads its day: the route between the stays it joins, its speed and its numbers. */
-export function TripPage({ recoveryKey, version, date, start, accountMenu, onOpenDay, onSignedOut }: Props) {
+export function TripPage({
+  recoveryKey,
+  version,
+  date,
+  start,
+  accountMenu,
+  onOpenDay,
+  onManageLayers,
+  onSignedOut
+}: Props) {
   const onBack = () => onOpenDay(start)
   const range = useMemo(() => ({ from: date, to: date }), [date])
   const { state, retry, unreadable } = useDay(recoveryKey, range, onSignedOut)
@@ -165,6 +176,7 @@ export function TripPage({ recoveryKey, version, date, start, accountMenu, onOpe
                   fitOnce
                   dots={shown?.entry ?? null}
                   onDot={pin}
+                  onManageLayers={onManageLayers}
                 >
                   {pointCard}
                 </DayMap>

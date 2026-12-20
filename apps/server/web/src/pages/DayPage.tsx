@@ -55,6 +55,8 @@ type Props = {
   onAddPhone: () => void
   onImport: () => void
   onOpenTrash: () => void
+  /** Opens the map layers in Settings, for an admin. */
+  onManageLayers?: () => void
   onOpenTrip: (date: string, start: number) => void
   onOpenPlace: (placeId: string) => void
   onSignedOut: () => void
@@ -69,6 +71,7 @@ export function DayPage({
   onAddPhone,
   onImport,
   onOpenTrash,
+  onManageLayers,
   onOpenTrip,
   onOpenPlace,
   onSignedOut
@@ -230,6 +233,7 @@ export function DayPage({
                   selected={shown === null ? [] : [shown]}
                   label="Map of the day"
                   onSelect={select}
+                  onManageLayers={onManageLayers}
                 >
                   {picked && (
                     <SelectedEntry
@@ -263,6 +267,7 @@ export function DayPage({
                   oneColor
                   label="Map of these days"
                   onSelect={selectOnMap}
+                  onManageLayers={onManageLayers}
                 >
                   {shownDay >= 0 && (
                     <SelectedDay

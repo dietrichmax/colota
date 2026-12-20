@@ -37,19 +37,25 @@ async function start(t: TestContext, files: Record<string, string | Buffer>) {
   return app
 }
 
-/** Anna sets up the server, as the admin who stores the street map for everyone on it. */
+/** Anna sets up the server, as the admin who stores the maps for everyone on it. */
 async function mapAdmin(app: FastifyInstance) {
   const setup = await app.inject({ method: "POST", url: "/api/setup", payload: anna })
-  const session = setup.cookies.find((cookie) => cookie.name === "__Host-session")!.value
-  return async (map: { style: string; dark: string; attribution: string }) => {
-    const res = await app.inject({
-      method: "PUT",
-      url: "/api/map",
-      payload: map,
-      cookies: { "__Host-session": session }
-    })
+  const cookies = { "__Host-session": setup.cookies.find((cookie) => cookie.name === "__Host-session")!.value }
+  const send = async (method: "PUT" | "POST", url: string, payload: object) => {
+    const res = await app.inject({ method, url, payload, cookies })
     assert.equal(res.statusCode, 204, res.body)
   }
+  return {
+    storeMap: (map: { style: string; dark: string; attribution: string }) => send("PUT", "/api/map", map),
+    addLayer: (layer: object) => send("POST", "/api/map/layers", layer)
+  }
+}
+
+/** What the page's tag names, read the way a browser unescapes an attribute. */
+function mapIn(body: string) {
+  const [, content] = /<meta name="colota-map" content="([^"]*)"><\/head>/.exec(body)!
+  const unescaped = content.replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">")
+  return JSON.parse(unescaped.replaceAll("&amp;", "&"))
 }
 
 const built = { "index.html": html, "assets/index-abc.js": script, "logo.png": png }
@@ -60,7 +66,7 @@ test("a browser gets the web UI without a login, under a CSP that allows only th
   const res = await app.inject("/")
 
   assert.equal(res.statusCode, 200)
-  assert.equal(res.body, html)
+  assert.deepEqual(mapIn(res.body), { map: null, layers: [] })
   assert.equal(res.headers["content-type"], "text/html; charset=utf-8")
   assert.equal(
     res.headers["content-security-policy"],
@@ -78,69 +84,77 @@ const ownTiles = {
   attribution: '© "Tiles" <Example>'
 }
 
-test("an admin's street map reaches the page and the CSP, so no browser loads maps.mxd.codes", async (t) => {
+test("an admin's basemap reaches the page and the CSP, so no browser loads maps.mxd.codes", async (t) => {
   const app = await start(t, built)
-  const storeMap = await mapAdmin(app)
+  const { storeMap } = await mapAdmin(app)
   await storeMap(ownTiles)
 
   const res = await app.inject({ url: "/", headers: { "accept-encoding": "br" } })
 
   const body = brotliDecompressSync(res.rawPayload).toString()
-  assert.ok(
-    body.includes(
-      '<meta name="colota-map-style" content="https://tiles.example.org/styles/light.json?key=a&amp;b">' +
-        '<meta name="colota-map-style-dark" content="https://dark.example.org/style.json">' +
-        '<meta name="colota-map-attribution" content="© &quot;Tiles&quot; &lt;Example&gt;"></head>'
-    )
-  )
+  assert.deepEqual(mapIn(body).map, ownTiles)
+  assert.ok(!body.includes("<Example>"))
   const csp = String(res.headers["content-security-policy"])
   assert.match(csp, /connect-src 'self' https:\/\/tiles\.example\.org https:\/\/dark\.example\.org;/)
   assert.doesNotMatch(csp, /maps\.mxd\.codes/)
 })
 
-test("one style serves both themes, so a dark map never falls back to maps.mxd.codes", async (t) => {
+test("an added layer reaches the page and the CSP beside the basemap, its host named once", async (t) => {
   const app = await start(t, built)
-  const storeMap = await mapAdmin(app)
-  await storeMap({ ...ownTiles, dark: "" })
+  const { addLayer } = await mapAdmin(app)
+  const aerial = {
+    type: "raster",
+    name: "Aerial",
+    url: "https://aerial.example.org/{z}/{x}/{y}.png?key=a",
+    attribution: "© Aerial",
+    minZoom: 8,
+    maxZoom: 20
+  }
+  await addLayer(aerial)
+  await addLayer({ ...aerial, name: "Aerial 2" })
 
   const res = await app.inject("/")
 
-  assert.ok(
-    res.body.includes(
-      '<meta name="colota-map-style" content="https://tiles.example.org/styles/light.json?key=a&amp;b">'
-    )
+  const { layers } = mapIn(res.body)
+  assert.deepEqual(
+    layers.map(({ id, ...layer }: { id: string }) => layer),
+    [aerial, { ...aerial, name: "Aerial 2" }]
   )
-  assert.ok(!res.body.includes("colota-map-style-dark"))
-  assert.match(String(res.headers["content-security-policy"]), /connect-src 'self' https:\/\/tiles\.example\.org;/)
+  assert.match(
+    String(res.headers["content-security-policy"]),
+    /connect-src 'self' https:\/\/maps\.mxd\.codes https:\/\/aerial\.example\.org;/
+  )
 })
 
 test("an empty style brings maps.mxd.codes back", async (t) => {
   const app = await start(t, built)
-  const storeMap = await mapAdmin(app)
+  const { storeMap } = await mapAdmin(app)
   await storeMap(ownTiles)
-  assert.ok((await app.inject("/")).body.includes("colota-map-style"))
+  assert.ok(mapIn((await app.inject("/")).body).map)
   await storeMap({ style: "", dark: "", attribution: "" })
 
   const res = await app.inject("/")
 
-  assert.equal(res.body, html)
+  assert.equal(mapIn(res.body).map, null)
   assert.match(String(res.headers["content-security-policy"]), /connect-src 'self' https:\/\/maps\.mxd\.codes;/)
 })
 
 test("a $ in a style URL is written as it is, so it can't pull the rest of the page into the tag", async (t) => {
   const app = await start(t, built)
-  const storeMap = await mapAdmin(app)
+  const { storeMap } = await mapAdmin(app)
   await storeMap({ ...ownTiles, style: "https://tiles.example.org/s.json?k=a$`b$&", dark: "" })
 
   const res = await app.inject("/")
 
-  assert.ok(res.body.includes('content="https://tiles.example.org/s.json?k=a$`b$&amp;"><meta'))
+  assert.equal(mapIn(res.body).map.style, "https://tiles.example.org/s.json?k=a$`b$&")
   assert.equal(res.body.split("<title>").length, 2)
+  // Without a style for dark mode the one above serves both.
+  assert.match(String(res.headers["content-security-policy"]), /connect-src 'self' https:\/\/tiles\.example\.org;/)
 })
 
 test("the map's worker may reach any map, and the password's worker only this server", async (t) => {
   const app = await start(t, { ...built, "assets/maplibre-gl-worker-abc.js": script, "assets/worker-abc.js": script })
-  const storeMap = await mapAdmin(app)
+  const { storeMap } = await mapAdmin(app)
   await storeMap(ownTiles)
   const connectOf = async (url: string) =>
     /connect-src [^;]*/.exec(String((await app.inject(url)).headers["content-security-policy"]))?.[0]

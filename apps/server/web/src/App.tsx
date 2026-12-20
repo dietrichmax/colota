@@ -211,6 +211,7 @@ export function App() {
     const { me } = state
     const { page, tab, date, start } = route
     const lockedHere = (page === "history" && !place) || page === "places" || page === "trip"
+    const manageLayers = me.role === "admin" ? () => open("settings", "map") : undefined
     const account = (
       <AccountMenu
         me={me}
@@ -314,6 +315,7 @@ export function App() {
                 onAddPhone={addPhone}
                 onImport={() => open("import")}
                 onOpenTrash={() => open("settings", "trash")}
+                onManageLayers={manageLayers}
                 onOpenTrip={(date, start) => go({ page: "trip", tab: null, date, start })}
                 onOpenPlace={(placeId) => go({ page: "places", tab: null, placeId })}
                 onSignedOut={signedOut}
@@ -331,6 +333,7 @@ export function App() {
                   setPlace({ from: date, to: date, selected, day: null })
                   back({ page: "history", tab: null })
                 }}
+                onManageLayers={manageLayers}
                 onSignedOut={signedOut}
               />
             )}

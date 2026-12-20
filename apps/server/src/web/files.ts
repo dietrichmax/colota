@@ -47,11 +47,8 @@ const webFile = (kind: { type: string; compress: boolean }, raw: Buffer): WebFil
 const attribute = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
 
-/** The page with the admin's street map in its head, where the browser reads it before a map loads. */
-export function withMapSource(html: string, { style, dark, attribution }: MapSource): WebFile {
-  const tags =
-    `<meta name="colota-map-style" content="${attribute(style)}">` +
-    (dark ? `<meta name="colota-map-style-dark" content="${attribute(dark)}">` : "") +
-    `<meta name="colota-map-attribution" content="${attribute(attribution)}">`
-  return webFile(TYPES[".html"], Buffer.from(html.replace("</head>", () => `${tags}</head>`)))
+/** The page with the admins' maps in its head, where the browser reads them before a map loads. */
+export function withMapSource(html: string, source: MapSource): WebFile {
+  const tag = `<meta name="colota-map" content="${attribute(JSON.stringify(source))}">`
+  return webFile(TYPES[".html"], Buffer.from(html.replace("</head>", () => `${tag}</head>`)))
 }
