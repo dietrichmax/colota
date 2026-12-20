@@ -10,15 +10,18 @@ description: "Setup, payload and geofence compatibility"
 1. **Install GeoPulse** - follow the [GeoPulse documentation](https://tess1o.github.io/geopulse/docs/getting-started/introduction)
 2. **Add a Colota location source** in GeoPulse under **Location Sources**
 3. **Set a username and password** for the Colota source
-4. **Configure Colota**:
-   - Go to **Settings › Connection › Request format**
-   - Select the **GeoPulse** template
-   - Set your endpoint:
-     ```text {title="Endpoint"}
-     https://geopulse.yourdomain.com/api/colota
-     ```
-   - Go to **Settings › Authentication**
-   - Choose **Basic auth** and enter the username and password from step 3
+4. **Fill in the card** with them:
+
+{{< setup-card "geopulse" "password" >}}
+
+### Set it up by hand
+
+1. Go to **Settings › Connection › Request format** and select the **GeoPulse** template
+2. Set the endpoint in **Settings › Connection**:
+   ```text {title="Endpoint"}
+   https://geopulse.yourdomain.com/api/colota
+   ```
+3. Go to **Settings › Connection › Authentication**, choose **Basic auth** and enter the username and password of the Colota source
 
 ## Payload format
 

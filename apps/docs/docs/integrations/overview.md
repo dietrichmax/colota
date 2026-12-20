@@ -3,7 +3,7 @@ title: "Choosing a backend"
 description: "Which template to pick for each server"
 ---
 
-Colota sends location data to a server you control. Pick your backend below, then select its template in **Settings › Connection › Request format**. [Request format](/docs/configuration/request-format#backend-templates) lists what each template sets.
+Colota sends location data to a server you control. Pick your backend below and fill in the card on its page to get a setup link. To set it up by hand, select its template in **Settings › Connection › Request format**. [Request format](/docs/configuration/request-format#backend-templates) lists what each template sets.
 
 ## Available backends
 

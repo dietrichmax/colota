@@ -8,10 +8,18 @@ description: "Setup and payload format"
 ## Setup
 
 1. **Install Reitti** - follow the [Reitti documentation](https://www.dedicatedcode.com/projects/reitti/)
-2. **Configure Colota**:
-   - Go to **Settings › Connection › Request format**
-   - Select the **Reitti** template
-   - Set your endpoint URL, e.g. `https://reitti.yourdomain.com/api/location`
+2. **Get your API token** from Reitti under **Settings › Integrations**
+3. **Fill in the card**:
+
+{{< setup-card "reitti" "API token" >}}
+
+### Set it up by hand
+
+1. Go to **Settings › Connection › Request format** and select the **Reitti** template
+2. Set the endpoint in **Settings › Connection**:
+   ```text {title="Endpoint"}
+   https://reitti.yourdomain.com/api/v1/ingest/owntracks?token=YOUR_API_TOKEN
+   ```
 
 ## Payload format
 

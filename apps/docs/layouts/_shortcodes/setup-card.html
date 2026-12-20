@@ -1,0 +1,13 @@
+{{- /* {{< setup-card "dawarich" "API key" >}}: the card of that name in assets/js/setup-cards.js, then what its link does; the second part names the secret the link carries, if any. */ -}}
+{{- .Page.Store.Set "script" "setup-card" }}
+<div class="generator setup-card" data-setup-card="{{ .Get 0 }}" data-pagefind-ignore hidden></div>
+<noscript><p>The setup card needs JavaScript. The steps by hand are below.</p></noscript>
+{{ $text := `1. Scan the code with your phone, or tap **Open in Colota** on the phone itself
+2. Check the settings Colota shows
+3. Tap **Apply configuration**
+
+The link turns offline mode off and replaces a stored login. Custom headers, the sync condition and tracking profiles stay as they are, so check them when you switch servers.
+
+What you enter stays in your browser. The link needs Colota 1.22.1 or newer.` }}
+{{- with .Get 1 }}{{ $text = printf "%s\n\n> [!WARNING] The link contains your %s\n>\n> Anyone who has the link or the code can use it. Send it only to yourself or over a channel you trust." $text . }}{{ end }}
+{{- $text | .Page.RenderString (dict "display" "block") }}

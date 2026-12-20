@@ -32,11 +32,17 @@ Colota is in the HACS default store, so no custom repository is needed.
 
 ### 3. Configure the Colota app
 
-1. Go to **Settings › Connection**
-2. Paste the webhook URL as the **Server endpoint**
-3. No authentication is needed - the webhook URL acts as the secret
+Paste the webhook URL into the card. All updates go to one device named `colota` unless you enter a name. Give every phone its own (e.g. `phone`, `tablet`).
 
-The integration works with the default API format out of the box. Without a `tid` field all updates go to one device named `colota`. To distinguish multiple devices, add a custom field `tid` with a unique value per device (e.g. `phone`, `tablet`).
+{{< setup-card "home-assistant" "webhook URL" >}}
+
+#### Set it up by hand
+
+1. Go to **Settings › Connection** and paste the webhook URL as the **Server endpoint**
+2. Leave authentication off - the webhook URL acts as the secret
+3. To tell several phones apart, add a custom field `tid` with a unique value per phone
+
+The integration works with the default API format out of the box.
 
 ## Entities
 
@@ -50,7 +56,7 @@ Each device creates three entities:
 
 ## Payload
 
-The integration reads the following payload. `tid` is only sent once you add it as a custom field:
+The integration reads the following payload. `tid` comes from the card or a custom field you add:
 
 ```json
 {

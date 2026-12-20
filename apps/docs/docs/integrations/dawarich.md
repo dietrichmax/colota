@@ -9,15 +9,19 @@ lede: "Send single points or batches of location data to your Dawarich server."
 ## Setup
 
 1. **Install Dawarich** - follow the [Dawarich documentation](https://dawarich.app/docs/intro)
-2. **Get your API Key** from Dawarich settings
-3. **Configure Colota**:
-   - Go to **Settings › Connection › Request format**
-   - Select the **Dawarich** template
-   - Set your endpoint:
-     ```text {title="Endpoint"}
-     https://dawarich.yourdomain.com/api/v1/owntracks/points?api_key=YOUR_API_KEY
-     ```
-   - Choose a sync mode (e.g., Batch 5 minutes)
+2. **Get your API key** from Dawarich settings
+3. **Fill in the card**. **Batch (Overland)** also sets the sync interval to 5 minutes:
+
+{{< setup-card "dawarich" "API key" >}}
+
+### Set it up by hand
+
+1. Go to **Settings › Connection › Request format** and select the **Dawarich** template
+2. Set the endpoint in **Settings › Connection**:
+   ```text {title="Endpoint"}
+   https://dawarich.yourdomain.com/api/v1/owntracks/points?api_key=YOUR_API_KEY
+   ```
+3. Choose a sync interval in **Settings › Tracking & sync**
 
 ## Payload format
 
