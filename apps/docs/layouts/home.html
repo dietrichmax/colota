@@ -11,9 +11,15 @@
         </div>
       </div>
       {{ partial "gallery.html" (dict "page" . "items" .Params.heroShots "where" "content/_index.md" "class" "hero-shots" "zoom" true "eager" true) }}
-      <ul class="hero-facts">
-        {{- range .Params.facts }}<li>{{ partial "icon.html" (dict "name" .icon) }}{{ .text }}</li>{{ end }}
-      </ul>
+      <div class="hero-more">
+        <ul class="hero-facts">
+          {{- range .Params.facts }}<li>{{ partial "icon.html" (dict "name" .icon) }}{{ .text }}</li>{{ end }}
+        </ul>
+        {{- $order := partialCached "docs-order.html" . }}
+        {{- $servers := where $order.integrations "id" "servers" }}
+        {{- if not $servers }}{{ errorf "data/sidebar.yaml has no Servers group; the landing page lists its pages" }}{{ end }}
+        <p class="hero-servers">Sends to {{ range $servers }}{{ range .pages }}<a href="{{ .RelPermalink }}">{{ .Title }}</a> · {{ end }}{{ end }}<a href="/docs/integrations/custom-backend/">custom backend</a></p>
+      </div>
     </section>
     <section class="features" aria-labelledby="features-title">
       <h2 class="section-title" id="features-title">What Colota does</h2>
