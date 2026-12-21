@@ -6,8 +6,8 @@
 set -euo pipefail
 
 # Renovate bumps both lines together (customManagers in renovate.json); SHA256 is the linux-amd64 archive's.
-VERSION="v0.171.2"
-SHA256="00e1b0726d687284446337c5308d53a83e64758825a43248086a121124cf13a1"
+VERSION="v0.172.2"
+SHA256="8f27e562529248dad36756f6f21a9b9564bf0bfa0e6e1c7157c35c8469e32980"
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 bin="$here/../.bin"
