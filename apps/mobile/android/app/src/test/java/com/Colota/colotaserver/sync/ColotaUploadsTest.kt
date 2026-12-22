@@ -198,7 +198,6 @@ class ColotaUploadsTest {
         verify { AppLogger.w(any(), match { it.contains("Retry") }) }
     }
 
-    /** The failure may have been the old connection's; a rate limit is the server's and stays. */
     @Test
     fun `a new connection lifts the hold of a failed pass but not of a 429`() = runBlocking {
         pair()

@@ -1046,7 +1046,6 @@ class SyncManagerTest {
         connection.value = null
     }
 
-    /** A phone that is online for a few minutes at a time would otherwise miss tick after tick. */
     @Test
     fun `a tick missed offline runs once the network is back, then a full interval follows`() = scope.runTest {
         val manager = startPeriodicSyncOnVirtualClock(900)
@@ -1143,7 +1142,6 @@ class SyncManagerTest {
         manager.stopPeriodicSync()
     }
 
-    /** Uploads must not come more often than the interval the user set. */
     @Test
     fun `a connection that comes and goes between two ticks changes nothing`() = scope.runTest {
         val manager = startPeriodicSyncOnVirtualClock(900)
@@ -1182,7 +1180,6 @@ class SyncManagerTest {
 
     // --- An upload fails and the connection changes ---
 
-    /** A short online window must not be lost because the one before it ended mid-upload. */
     @Test
     fun `after a failed upload the next connection gets a try`() = scope.runTest {
         val manager = startPeriodicSyncOnVirtualClock(900, queuedCount = 5)
@@ -1231,7 +1228,6 @@ class SyncManagerTest {
         manager.stopPeriodicSync()
     }
 
-    /** The failures on the old connection say nothing about the new one. */
     @Test
     fun `a new connection starts the backoff again`() = scope.runTest {
         val manager = startPeriodicSyncOnVirtualClock(3600, queuedCount = 5)
@@ -1249,7 +1245,6 @@ class SyncManagerTest {
         manager.stopPeriodicSync()
     }
 
-    /** The window closed mid-upload: some rows went out, the rest must not wait out the interval. */
     @Test
     fun `an upload cut off after some rows goes on with the next connection`() = scope.runTest {
         val manager = startPeriodicSyncOnVirtualClock(900)

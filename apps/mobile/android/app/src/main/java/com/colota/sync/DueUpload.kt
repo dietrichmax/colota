@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 
-/** Whether an upload loop still owes an upload, and when a changed connection can send it. */
+/** Tracks a missed or failed upload and when a new connection can send it. */
 class DueUpload(
     private val network: NetworkMonitor,
     private val clock: () -> Long,

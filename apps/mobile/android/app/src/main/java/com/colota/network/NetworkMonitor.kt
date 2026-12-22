@@ -45,7 +45,7 @@ class NetworkMonitor(context: Context) {
     }
 
     private val _connection = MutableStateFlow<Connection?>(null)
-    /** Null while offline. Bandwidth churn emits nothing, since equal values are dropped. */
+    /** Null while offline. Bandwidth changes emit nothing. */
     val connection: StateFlow<Connection?> = _connection.asStateFlow()
 
     @Volatile var currentSsid: String = ""

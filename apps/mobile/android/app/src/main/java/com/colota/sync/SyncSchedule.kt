@@ -19,7 +19,6 @@ class SyncSchedule(private val clock: () -> Long) {
     @Volatile private var lastSyncTime: Long = 0
     @Volatile private var syncInitialized = false
 
-    /** A tick that ran early starts the next full interval. */
     fun restart() {
         lastSyncTime = clock()
     }
