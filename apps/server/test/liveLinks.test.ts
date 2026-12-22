@@ -1,6 +1,11 @@
 import assert from "node:assert/strict"
 import { randomBytes } from "node:crypto"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { test } from "node:test"
+import { restoreBackup } from "../src/backups/restoreBackup.ts"
+import { writeBackup } from "../src/backups/writeBackup.ts"
 import { countLiveRead, countSessionRead, countUpload } from "../src/http/limits.ts"
 import { deleteEndedLiveLinks } from "../src/liveLinks/liveLinks.ts"
 import { loginKey } from "./loginKey.ts"
@@ -201,6 +206,26 @@ test("ending a link in the browser deletes its points at once", async (t) => {
   assert.equal((await view(server, id)).statusCode, 404)
   assert.equal((await server.superuser.query("select 1 from live_blocks")).rowCount, 0)
   assert.equal((await browser(server).end(id)).statusCode, 404)
+})
+
+test("a restore ends every live link, so one its user ended since the backup doesn't show their location again", async (t) => {
+  const server = await start(t)
+  const dir = await mkdtemp(join(tmpdir(), "colota-live-"))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const [ended, running] = [await newLink(server), await newLink(server)]
+  for (const id of [ended, running]) {
+    assert.deepEqual(results(await phone(server).send(id, [liveBlock(id)])), ["stored"])
+  }
+  const file = await writeBackup(server.pool, dir, "by-hand")
+  assert.equal((await phone(server).end(ended)).statusCode, 204)
+
+  await restoreBackup(server.pool, file)
+
+  assert.equal((await view(server, ended)).statusCode, 404)
+  // Kept, it would lack the points sent since the backup. The phone stops sharing once its link answers 404.
+  assert.equal((await phone(server).send(running, [liveBlock(running)])).statusCode, 404)
+  assert.deepEqual((await browser(server).list()).json(), [])
+  assert.equal((await server.superuser.query("select 1 from live_blocks")).rowCount, 0)
 })
 
 test("removing the phone ends its links, since nothing would feed them", async (t) => {
