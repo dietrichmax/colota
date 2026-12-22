@@ -1061,7 +1061,6 @@ class LocationForegroundService : Service() {
         // Stamped before the filters: the header time is the last fix received, saved or not.
         lastFixEpochMs = location.time
         updateNotification()
-        // Profiles switch on what the global filter passes; an active profile's threshold decides only what is recorded.
         val globalThreshold = config.accuracyThreshold.takeIf { config.filterInaccurateLocations }
         val recordThreshold = profileAccuracyThreshold ?: globalThreshold
         val passesGlobal = globalThreshold == null || location.accuracy <= globalThreshold

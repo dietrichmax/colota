@@ -471,7 +471,7 @@ class LocationForegroundServiceTest {
         val now = System.currentTimeMillis()
         setField("lastKnownLocation", mockLocation(time = now - 5_000, distanceTo = 50f))
         val location = mockLocation(accuracy = 75f, hasSpeed = false, time = now)
-        every { location.setSpeed(any()) } just Runs
+        every { location.setSpeed(any()) } answers { every { location.hasSpeed() } returns true }
 
         invokeHandleLocationUpdate(location)
 

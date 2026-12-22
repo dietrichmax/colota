@@ -642,6 +642,8 @@ class ProfileManagerTest {
         every { profileHelper.getEnabledProfiles() } returns listOf(fast.copy(accuracyThreshold = 1500f))
         manager.evaluate()
         advanceTimeBy(1)
+        assertEquals("High speed", manager.getActiveProfileName())
+
         manager.onLooserFix(150f, 0f)
         advanceTimeBy(1)
         assertEquals("High speed", manager.getActiveProfileName())
@@ -654,6 +656,7 @@ class ProfileManagerTest {
     @Test
     fun `a looser speed profile still judges on the speeds of the fixes the global filter passes, fallback ones included`() = testScope.runTest {
         val manager = trainSetup()
+        repeat(5) { manager.onLooserFix(150f, 0f) }
 
         repeat(5) { manager.onLocationUpdate(mockLocation(33f, accuracy = 5f)) }
 
