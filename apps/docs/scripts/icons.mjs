@@ -28,7 +28,6 @@ const NAMES = [
   "git-pull-request",
   "hammer",
   "heart",
-  "house",
   "info",
   "languages",
   "life-buoy",

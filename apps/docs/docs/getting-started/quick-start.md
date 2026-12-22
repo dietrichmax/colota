@@ -9,7 +9,7 @@ Minimal setup to start tracking:
 2. Grant location permissions - select **Precise location** and **Allow all the time**
 3. Grant notification permission - optional. On Android 13 and later, refusing it hides the tracking status notification
 4. Disable battery optimization for Colota in Android settings (otherwise background tracking won't work reliably)
-5. Press **Start Tracking**
+5. Press **Start tracking**
 6. Watch the Dashboard map follow your position and draw today's track
 
 {{< screenshots "Dashboard|Dashboard" >}}

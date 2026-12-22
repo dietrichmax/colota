@@ -34,8 +34,14 @@ function message(text) {
   list.replaceChildren(p)
 }
 
+// Pagefind lists the sections in page order; a result opens the one that matches best.
+function bestSection(sections) {
+  const score = (section) => section.weighted_locations.reduce((sum, { balanced_score }) => sum + balanced_score, 0)
+  return sections.toSorted((a, b) => score(b) - score(a))[0]
+}
+
 function row(result) {
-  const sub = result.sub_results?.[0]
+  const sub = bestSection(result.sub_results)
   const a = document.createElement("a")
   a.className = "row search-row"
   a.href = sub?.url ?? result.url

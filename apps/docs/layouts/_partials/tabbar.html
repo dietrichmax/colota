@@ -1,7 +1,6 @@
 {{- $here := partial "section-id.html" . }}
-{{- if eq $here "integrations" }}{{ $here = "docs" }}{{ end }}
 <nav class="tabbar" aria-label="Main">
-  {{- range slice (dict "id" "home" "href" "/" "label" "Home" "icon" "house") (dict "id" "docs" "href" "/docs/" "label" "Docs" "icon" "book-open") (dict "id" "install" "href" "/install/" "label" "Install" "icon" "download") (dict "id" "support" "href" "/support/" "label" "Support" "icon" "life-buoy") }}
+  {{- range slice (dict "id" "docs" "href" "/docs/" "label" "Docs" "icon" "book-open") (dict "id" "integrations" "href" "/docs/integrations/overview/" "label" "Integrations" "icon" "server") (dict "id" "install" "href" "/install/" "label" "Install" "icon" "download") (dict "id" "support" "href" "/support/" "label" "Support" "icon" "life-buoy") }}
     <a class="tab{{ if eq .id $here }} on{{ end }}" href="{{ .href }}"{{ if eq .id $here }} aria-current="page"{{ end }}>
       {{- partial "icon.html" (dict "name" .icon "class" "lg") }}<span>{{ .label }}</span>
     </a>
