@@ -94,7 +94,7 @@ Each profile overrides the default tracking configuration with:
 - **Activation Delay** - How long the condition must keep matching before the profile is applied (seconds, default 0 = immediate). Prevents activating on brief spikes, e.g. a momentary speed reading. For the Stationary condition it instead sets how long the device must be still before the profile activates (default 60s).
 - **Deactivation Delay** - How long the profile stays active after its condition stops matching, also when a lower-priority profile matches (seconds). Prevents rapid toggling when conditions fluctuate.
 
-A profile's accuracy filter only decides which fixes are recorded while the profile is active. Profiles switch on and off on the fixes the Tracking & sync filter lets through, so a speed profile with a looser filter still needs fixes that pass that filter to activate.
+Profiles switch on and off on the fixes the Tracking & sync filter lets through. A speed profile with a looser filter of its own also counts the less accurate fixes within that filter, but only when the GPS chip reports a speed with them, which most cell fixes don't, and not in a pause zone. Other profiles and the stationary condition see only the fixes that pass the Tracking & sync filter.
 
 When creating a new profile, the tracking interval, movement threshold and sync interval are pre-filled with your current Tracking & sync values, and each field says which value it replaces. The values a profile hands back to are the ones the service loaded when tracking started; a Tracking & sync change applies at the next restart. A profile's sync interval applies at the switch, counted from the last scheduled sync; a shorter one syncs at once when that much time has already passed.
 

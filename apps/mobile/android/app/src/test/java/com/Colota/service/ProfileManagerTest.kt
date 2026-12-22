@@ -186,8 +186,9 @@ class ProfileManagerTest {
         activationDelaySeconds = activationDelay
     )
 
-    private fun mockLocation(speed: Float, hasSpeed: Boolean = true, timeMs: Long = t0): Location {
+    private fun mockLocation(speed: Float, hasSpeed: Boolean = true, timeMs: Long = t0, accuracy: Float = 5f): Location {
         return mockk {
+            every { this@mockk.accuracy } returns accuracy
             every { this@mockk.speed } returns speed
             every { this@mockk.hasSpeed() } returns hasSpeed
             every { time } returns timeMs
@@ -561,6 +562,133 @@ class ProfileManagerTest {
         manager.onLocationUpdate(mockLocation(20f))
 
         assertEquals("Fast", switchedProfileName)
+    }
+
+    // --- Speed profiles with a looser accuracy filter ---
+
+    /** The global filter at 20 m; Normal keeps it, High speed takes fixes up to 1500 m. */
+    private fun trainSetup(): ProfileManager {
+        val normal = speedAboveProfile(id = 3, threshold = 0.55f, priority = 5).copy(name = "Normal")
+        val highSpeed = speedAboveProfile(id = 6, threshold = 19.4f, priority = 15).copy(name = "High speed", accuracyThreshold = 1500f)
+        every { profileHelper.getEnabledProfiles() } returns listOf(highSpeed, normal)
+        return createManager().apply { defaultAccuracyThreshold = 20f }
+    }
+
+    @Test
+    fun `a speed profile with a looser filter switches on the chip speeds of fixes only its own filter accepts`() = testScope.runTest {
+        val manager = trainSetup()
+        repeat(5) { manager.onLocationUpdate(mockLocation(1.5f, accuracy = 5f)) }
+        assertEquals("Normal", switchedProfileName)
+
+        repeat(5) { manager.onLooserFix(150f, 33f) }
+
+        assertEquals("High speed", switchedProfileName)
+    }
+
+    @Test
+    fun `fixes only a looser speed profile accepts leave the speeds every other profile judges on alone`() = testScope.runTest {
+        val fast = speedAboveProfile(threshold = 10f)
+        every { profileHelper.getEnabledProfiles() } returns listOf(fast)
+        val manager = createManager().apply { defaultAccuracyThreshold = 20f }
+
+        repeat(5) { manager.onLooserFix(150f, 33f) }
+
+        assertNull(switchedProfileName)
+    }
+
+    @Test
+    fun `a looser speed profile takes fixes up to its own filter, not up to another one's`() = testScope.runTest {
+        val wide = speedAboveProfile(id = 6, threshold = 19.4f, priority = 5).copy(name = "Wide", accuracyThreshold = 1500f)
+        val narrow = speedAboveProfile(id = 7, threshold = 19.4f, priority = 15).copy(name = "Narrow", accuracyThreshold = 100f)
+        every { profileHelper.getEnabledProfiles() } returns listOf(narrow, wide)
+        val manager = createManager().apply { defaultAccuracyThreshold = 20f }
+
+        manager.onLooserFix(1501f, 33f)
+        assertNull(switchedProfileName)
+
+        manager.onLooserFix(500f, 33f)
+        assertEquals("Wide", switchedProfileName)
+
+        manager.onLooserFix(100f, 33f)
+        assertEquals("Narrow", switchedProfileName)
+    }
+
+    @Test
+    fun `a slower-than profile with a looser filter also switches on the fixes only it accepts`() = testScope.runTest {
+        every { profileHelper.getEnabledProfiles() } returns listOf(speedBelowProfile(threshold = 10f).copy(name = "Slow", accuracyThreshold = 1500f))
+        val manager = createManager().apply { defaultAccuracyThreshold = 20f }
+
+        manager.onLooserFix(150f, 3f)
+
+        assertEquals("Slow", switchedProfileName)
+    }
+
+    @Test
+    fun `with the global filter off no fix is dropped, so no profile counts as looser`() = testScope.runTest {
+        val manager = trainSetup().apply { defaultAccuracyThreshold = null }
+
+        repeat(5) { manager.onLooserFix(150f, 33f) }
+
+        assertNull(switchedProfileName)
+    }
+
+    @Test
+    fun `an active speed profile edited to a looser filter stays active until a fix says otherwise`() = testScope.runTest {
+        val fast = speedAboveProfile(id = 6, threshold = 19.4f).copy(name = "High speed", accuracyThreshold = 10f, deactivationDelaySeconds = 0)
+        every { profileHelper.getEnabledProfiles() } returns listOf(fast)
+        val manager = createManager().apply { defaultAccuracyThreshold = 20f }
+        repeat(5) { manager.onLocationUpdate(mockLocation(33f, accuracy = 5f)) }
+
+        every { profileHelper.getEnabledProfiles() } returns listOf(fast.copy(accuracyThreshold = 1500f))
+        manager.evaluate()
+        advanceTimeBy(1)
+        assertEquals("High speed", manager.getActiveProfileName())
+
+        manager.onLooserFix(150f, 0f)
+        advanceTimeBy(1)
+        assertEquals("High speed", manager.getActiveProfileName())
+
+        repeat(4) { manager.onLooserFix(150f, 0f) }
+        advanceTimeBy(1)
+        assertNull(manager.getActiveProfileName())
+    }
+
+    @Test
+    fun `a looser speed profile still judges on the speeds of the fixes the global filter passes, fallback ones included`() = testScope.runTest {
+        val manager = trainSetup()
+        repeat(5) { manager.onLooserFix(150f, 0f) }
+
+        repeat(5) { manager.onLocationUpdate(mockLocation(33f, accuracy = 5f)) }
+
+        assertEquals("High speed", switchedProfileName)
+    }
+
+    @Test
+    fun `a speed profile that stops being looser drops its own speeds, so an edit back starts from the global ones`() = testScope.runTest {
+        val manager = trainSetup()
+        repeat(5) { manager.onLooserFix(150f, 33f) }
+        assertEquals("High speed", switchedProfileName)
+        val highSpeed = profileHelper.getEnabledProfiles().first()
+
+        every { profileHelper.getEnabledProfiles() } returns listOf(highSpeed.copy(accuracyThreshold = 10f))
+        manager.onLocationUpdate(mockLocation(1.5f, accuracy = 5f))
+        every { profileHelper.getEnabledProfiles() } returns listOf(highSpeed)
+        manager.onLooserFix(150f, 1.5f)
+        advanceTimeBy(30_001)
+
+        assertNull(switchedProfileName)
+    }
+
+    @Test
+    fun `entering a pause zone also clears the looser speed profiles' speeds`() = testScope.runTest {
+        val manager = trainSetup()
+        repeat(5) { manager.onLooserFix(150f, 33f) }
+        assertEquals("High speed", switchedProfileName)
+
+        manager.clearSpeedBuffer()
+        advanceTimeBy(30_001)
+
+        assertNull(switchedProfileName)
     }
 
     // --- Priority ---

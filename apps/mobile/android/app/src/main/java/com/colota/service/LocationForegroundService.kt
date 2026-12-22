@@ -1061,15 +1061,10 @@ class LocationForegroundService : Service() {
         // Stamped before the filters: the header time is the last fix received, saved or not.
         lastFixEpochMs = location.time
         updateNotification()
-        // Profiles switch on what the global filter passes; an active profile's threshold decides only what is recorded.
         val globalThreshold = config.accuracyThreshold.takeIf { config.filterInaccurateLocations }
         val recordThreshold = profileAccuracyThreshold ?: globalThreshold
         val passesGlobal = globalThreshold == null || location.accuracy <= globalThreshold
         val recordable = recordThreshold == null || location.accuracy <= recordThreshold
-        if (!passesGlobal && !recordable) {
-            AppLogger.d(TAG, "Location filtered: accuracy ${location.accuracy}m > threshold ${recordThreshold}m")
-            return
-        }
 
         // Deduplicate: FLP can redeliver the same fix to a newly registered listener
         val prev = lastKnownLocation
@@ -1080,13 +1075,23 @@ class LocationForegroundService : Service() {
             return
         }
 
+        // An infinite or NaN speed counts as not reported, so the fallback below can derive one.
+        if (location.hasSpeed() && !location.speed.isFinite()) location.removeSpeed()
+
+        // Before the filters that judge the position, since only the speed counts here. Not in a pause zone, where a
+        // profile switched by a coarse fix would let the next coarse one end the pause.
+        if (!passesGlobal && !insidePauseZone && location.hasSpeed()) {
+            profileManager.onLooserFix(location.accuracy, location.speed)
+        }
+        if (!passesGlobal && !recordable) {
+            AppLogger.d(TAG, "Location filtered: accuracy ${location.accuracy}m > threshold ${recordThreshold}m")
+            return
+        }
+
         // Impossible-travel filter: no gap is long enough to excuse outrunning an airliner. Covers what the
         // position-jump filter below can't judge - a fix after a long gap or without chip speed, such as
         // a GNSS spoofer moving the phone to another continent while it lies at home.
         if (prev != null && isImpossibleTravel(prev, location)) return
-
-        // An infinite or NaN speed counts as not reported, so the fallback below can derive one.
-        if (location.hasSpeed() && !location.speed.isFinite()) location.removeSpeed()
 
         // Position-jump filter: chip-reported and implied speed are independent signals; large disagreement means the chip hallucinated position.
         // Kept active while paused too: a real departure passes it anyway (implied speed agrees with
@@ -1869,6 +1874,7 @@ class LocationForegroundService : Service() {
         profileManager.defaultDistance = loaded.minUpdateDistance
         profileManager.defaultSyncInterval = loaded.syncIntervalSeconds
         profileManager.defaultAccuracyMode = loaded.accuracyMode
+        profileManager.defaultAccuracyThreshold = loaded.accuracyThreshold.takeIf { loaded.filterInaccurateLocations }
 
         // A START on a running service reloads the global values; an active profile keeps its own.
         config = profileManager.activeConfig()

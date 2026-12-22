@@ -445,6 +445,60 @@ class LocationForegroundServiceTest {
     }
 
     @Test
+    fun `a fix the global filter drops hands its chip speed to the looser speed profiles and is not recorded`() = testScope.runTest {
+        invokeHandleLocationUpdate(mockLocation(accuracy = 75f, speed = 33f))
+
+        verify { profileManager.onLooserFix(75f, 33f) }
+        verify(exactly = 0) { profileManager.onLocationUpdate(any()) }
+        verify(exactly = 0) { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `an active looser speed profile keeps judging on the fixes it records`() = testScope.runTest {
+        setField("profileAccuracyThreshold", 1500f)
+        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
+
+        invokeHandleLocationUpdate(mockLocation(accuracy = 75f, speed = 33f))
+
+        verify { profileManager.onLooserFix(75f, 33f) }
+        verify { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a fix without a chip speed tells the looser speed profiles nothing, whatever the fallback derives`() = testScope.runTest {
+        setField("profileAccuracyThreshold", 1500f)
+        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
+        val now = System.currentTimeMillis()
+        setField("lastKnownLocation", mockLocation(time = now - 5_000, distanceTo = 50f))
+        val location = mockLocation(accuracy = 75f, hasSpeed = false, time = now)
+        every { location.setSpeed(any()) } answers { every { location.hasSpeed() } returns true }
+
+        invokeHandleLocationUpdate(location)
+
+        verify { location.setSpeed(any()) }
+        verify(exactly = 0) { profileManager.onLooserFix(any(), any()) }
+    }
+
+    @Test
+    fun `a coarse position far from the last fix still hands over its chip speed, since the jump filter judges positions`() = testScope.runTest {
+        val now = System.currentTimeMillis()
+        setField("lastKnownLocation", mockLocation(time = now - 10_000, distanceTo = 1_500f))
+
+        invokeHandleLocationUpdate(mockLocation(accuracy = 75f, speed = 33f, time = now))
+
+        verify { profileManager.onLooserFix(75f, 33f) }
+    }
+
+    @Test
+    fun `a coarse fix in a pause zone switches no profile, so it cannot open the way for one that ends the pause`() = testScope.runTest {
+        setField("insidePauseZone", true)
+
+        invokeHandleLocationUpdate(mockLocation(accuracy = 75f, speed = 5f))
+
+        verify(exactly = 0) { profileManager.onLooserFix(any(), any()) }
+    }
+
+    @Test
     fun `an active profile's stricter accuracy threshold keeps fixes out of the record but still shows them to the profile rules`() = testScope.runTest {
         setField("profileAccuracyThreshold", 20f)
         val location = mockLocation(accuracy = 30f)
@@ -4182,6 +4236,24 @@ class LocationForegroundServiceTest {
             invokeLoadConfigFromIntent(null)
 
             verify { profileManager.defaultAccuracyMode = LocationAccuracy.BALANCED }
+        } finally {
+            unmockkObject(ServiceConfig.Companion)
+        }
+    }
+
+    @Test
+    fun `loadConfigFromIntent hands the global accuracy filter to the ProfileManager only while it is on`() {
+        mockkObject(ServiceConfig.Companion)
+        try {
+            every { ServiceConfig.fromDatabase(any()) } returns
+                ServiceConfig(filterInaccurateLocations = true, accuracyThreshold = 20f)
+            invokeLoadConfigFromIntent(null)
+            verify { profileManager.defaultAccuracyThreshold = 20f }
+
+            every { ServiceConfig.fromDatabase(any()) } returns
+                ServiceConfig(filterInaccurateLocations = false, accuracyThreshold = 20f)
+            invokeLoadConfigFromIntent(null)
+            verify { profileManager.defaultAccuracyThreshold = null }
         } finally {
             unmockkObject(ServiceConfig.Companion)
         }
