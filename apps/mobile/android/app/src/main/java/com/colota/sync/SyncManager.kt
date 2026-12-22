@@ -41,7 +41,8 @@ class SyncManager(
 ) {
     companion object {
         private const val TAG = "SyncManager"
-        private const val MAX_BATCHES_PER_SYNC = 10
+        /** For points recorded during a pass; without a limit a slow server would keep it running for the whole drive. */
+        private const val EXTRA_BATCHES_PER_SYNC = 10
         // Instant sync ticks every 30 s; the server takes 180 uploads per device in 15 minutes.
         internal const val COLOTA_MIN_INTERVAL_SECONDS = 60L
         internal const val LIVE_INTERVAL_SECONDS = 60L
@@ -174,6 +175,10 @@ class SyncManager(
                             } else {
                                 "Sync failed"
                             }
+                        } catch (e: CancellationException) {
+                            // A settings save restarts the loop, and the rest of this pass must not wait an interval
+                            due.refused()
+                            throw e
                         } catch (e: Exception) {
                             AppLogger.e(TAG, "Sync error", e)
                             e.message ?: "Sync error"
@@ -241,7 +246,8 @@ class SyncManager(
         AppLogger.d(TAG, "Periodic sync stopped")
     }
 
-    suspend fun manualFlush() {
+    /** [userAsked] sends whatever the sync condition says; an automatic flush stops once it is no longer met. */
+    suspend fun manualFlush(userAsked: Boolean = true) {
         if (endpoint.isBlank()) return
         if (syncMutex.isLocked) AppLogger.d(TAG, "Manual flush waiting for the running sync")
         waitingFlushTotal = dbHelper.getQueuedCount()
@@ -256,7 +262,8 @@ class SyncManager(
                     AppLogger.d(TAG, "Manual flush skipped: rate limited for ${rateLimitWait}s")
                 } else {
                     AppLogger.d(TAG, "Manual flush started: $total items in queue")
-                    pass = syncQueue { sent, failed -> LocationServiceModule.sendSyncProgressEvent(sent, failed, total) }
+                    pass = syncQueue(userAsked) { sent, failed -> LocationServiceModule.sendSyncProgressEvent(sent, failed, total) }
+                    if (pass.stopped) due.refused()
                 }
             }
         } finally {
@@ -322,7 +329,7 @@ class SyncManager(
     suspend fun queueTransitions(payloads: List<JSONObject>) {
         if (payloads.isEmpty() || isOfflineMode) return
         payloads.forEach { dbHelper.addTransition(it.toString()) }
-        if (endpoint.isNotBlank() && isSyncAllowed()) manualFlush()
+        if (endpoint.isNotBlank() && isSyncAllowed()) manualFlush(userAsked = false)
     }
 
     fun isSyncAllowed(): Boolean {
@@ -342,7 +349,7 @@ class SyncManager(
 
     private suspend fun performSyncAndCheckSuccess(): Boolean {
         val countBefore = pendingCount()
-        val pass = syncQueue(onProgress = null)
+        val pass = syncQueue(userAsked = false)
         val countAfter = pendingCount()
         // Cut off after some rows it counts as a success, but the rest is still due
         if (pass.stopped) due.failed()
@@ -374,23 +381,27 @@ class SyncManager(
         return withTimeoutOrNull(backoffSeconds * 1000L) { due.awaitConnectionChange() } == null
     }
 
-    /** What one pass moved. It caps at [MAX_BATCHES_PER_SYNC], so it need not empty the queue. */
+    /** What one pass moved. Rows that failed or were recorded during it may still be queued. */
     data class SyncPass(val sent: Int, val failed: Int, val skippedInFlight: Int = 0, val stopped: Boolean = false)
 
-    private suspend fun syncQueue(onProgress: ((sent: Int, failed: Int) -> Unit)? = null): SyncPass = coroutineScope {
+    private suspend fun syncQueue(
+        userAsked: Boolean,
+        onProgress: ((sent: Int, failed: Int) -> Unit)? = null
+    ): SyncPass = coroutineScope {
         // Snapshot volatile config so it stays consistent for the entire sync pass
         val currentEndpoint = endpoint
         val currentAuthHeaders = authHeaders
         val currentHttpMethod = httpMethod
         val currentApiFormat = apiFormat
-        val currentBatchSize = overlandBatchSize
+        val fetchSize = if (currentApiFormat == ApiFormat.OVERLAND_BATCH) overlandBatchSize else 50
+        val maxBatches = dbHelper.getQueuedCount() / fetchSize + EXTRA_BATCHES_PER_SYNC
         var totalProcessed = 0
         var totalSucceeded = 0
         var totalFailed = 0
         var skippedInFlight = 0
         var batchNumber = 1
-        // Rows that failed without a bump stay at the head of the queue, so a later fetch would post them again
-        val keptInPlace = mutableSetOf<Long>()
+        // A failed row stays queued, so a later fetch would post it again
+        val attempted = mutableSetOf<Long>()
         var passStopped = false
 
         // Every chunk reports, sent or not: silence reads as a dead service and frees Sync Now mid-pass
@@ -399,20 +410,29 @@ class SyncManager(
             else waitingFlushTotal?.let { LocationServiceModule.sendSyncProgressEvent(totalSucceeded, totalFailed, it) }
         }
 
-        while (isActive && batchNumber <= MAX_BATCHES_PER_SYNC) {
-            val fetchSize = if (currentApiFormat == ApiFormat.OVERLAND_BATCH) currentBatchSize else 50
-            val fetched = dbHelper.getQueuedLocations(fetchSize)
-            val queued = fetched.filterNot { it.queueId in instantInFlight || it.queueId in keptInPlace }
+        // A long pass can outlive its Wi-Fi or its server. "Sync first" turns offline mode on while its flush still runs.
+        fun maySend() = endpoint == currentEndpoint && (userAsked || isSyncAllowed())
+
+        while (isActive && batchNumber <= maxBatches) {
+            if (!maySend()) {
+                AppLogger.d(TAG, "Sync pass stopped: the connection or the settings changed")
+                passStopped = true
+                break
+            }
+            // The failed rows may come first, so without the extra they would fill the fetch and end the pass
+            val fetched = dbHelper.getQueuedLocations(fetchSize + totalFailed)
+            val queued = fetched.filterNot { it.queueId in instantInFlight || it.queueId in attempted }.take(fetchSize)
+            attempted += queued.map { it.queueId }
             skippedInFlight += fetched.count { it.queueId in instantInFlight }
             if (queued.isEmpty()) {
                 if (totalProcessed > 0) {
-                    val kept = if (keptInPlace.isEmpty()) "" else ", ${keptInPlace.size} kept for the next sync"
+                    val kept = if (totalFailed == 0) "" else ", $totalFailed kept for the next sync"
                     AppLogger.d(TAG, "Sync complete: $totalProcessed items in ${batchNumber - 1} batches$kept")
                 }
                 break
             }
 
-            AppLogger.d(TAG, "Processing batch $batchNumber/$MAX_BATCHES_PER_SYNC: ${queued.size} items")
+            AppLogger.d(TAG, "Processing batch $batchNumber/$maxBatches: ${queued.size} items")
 
             val processedBefore = totalProcessed
 
@@ -432,7 +452,7 @@ class SyncManager(
                 var stopped: String? = null
                 for (chunk in queued.chunked(10)) {
                     val result = pointSender.sendChunk(
-                        chunk, currentEndpoint, currentAuthHeaders, currentHttpMethod, currentApiFormat, keptInPlace
+                        chunk, currentEndpoint, currentAuthHeaders, currentHttpMethod, currentApiFormat
                     )
                     totalProcessed += result.sent
                     totalSucceeded += result.sent
@@ -458,7 +478,7 @@ class SyncManager(
             batchNumber++
         }
 
-        if (batchNumber > MAX_BATCHES_PER_SYNC) {
+        if (batchNumber > maxBatches) {
             AppLogger.w(TAG, "Sync paused: reached batch limit. Remaining items will sync next cycle.")
         }
 
@@ -467,7 +487,7 @@ class SyncManager(
             // Unsendable events would count as pending forever and fail every pass
             val dropped = dbHelper.clearTransitions()
             if (dropped > 0) AppLogger.d(TAG, "Dropped $dropped geofence events that are no longer sent")
-        } else if (!passStopped && batchNumber <= MAX_BATCHES_PER_SYNC && isActive) {
+        } else if (!passStopped && batchNumber <= maxBatches && isActive) {
             // A capped pass leaves points queued, and an event must not overtake its point
             eventsSent = if (currentApiFormat == ApiFormat.OVERLAND_BATCH) {
                 transitionSender.sendAlone(currentEndpoint, currentAuthHeaders)

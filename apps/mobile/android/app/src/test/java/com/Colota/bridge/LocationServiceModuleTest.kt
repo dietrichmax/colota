@@ -249,7 +249,7 @@ class LocationServiceModuleTest {
     }
 
     /**
-     * `remaining` is the whole completion contract. A pass caps at MAX_BATCHES_PER_SYNC, so the
+     * `remaining` is the whole completion contract. Points recorded during a pass can stay queued, so the
      * running count need not reach the queue it started with, and a tick carrying the key would end
      * the caller's flush on the first batch.
      */

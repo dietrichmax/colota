@@ -3,3 +3,4 @@
 - An upload that was due while you were offline or Sync only on blocked it now starts shortly after you reconnect
 - With a long sync interval, a failed upload is retried after 30 seconds, then 1, 5 and 15 minutes
 - A speed profile's looser accuracy filter now also counts for switching
+- One upload now sends the whole queue

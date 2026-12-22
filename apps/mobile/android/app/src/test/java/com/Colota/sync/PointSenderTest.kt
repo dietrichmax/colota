@@ -19,14 +19,12 @@ class PointSenderTest {
     private lateinit var networkManager: NetworkManager
     private val rateLimits = mutableListOf<Long?>()
     private lateinit var sender: PointSender
-    private val keptInPlace = mutableSetOf<Long>()
 
     @Before
     fun setUp() {
         dbHelper = mockk(relaxed = true)
         networkManager = mockk(relaxed = true)
         rateLimits.clear()
-        keptInPlace.clear()
         sender = PointSender(dbHelper, networkManager) { rateLimits.add(it) }
 
         mockkObject(AppLogger)
@@ -50,7 +48,7 @@ class PointSenderTest {
     }
 
     private suspend fun send(items: List<QueuedLocation>) =
-        sender.sendChunk(items, "https://example.com", emptyMap(), "POST", ApiFormat.FIELD_MAPPED, keptInPlace)
+        sender.sendChunk(items, "https://example.com", emptyMap(), "POST", ApiFormat.FIELD_MAPPED)
 
     @Test
     fun `sent rows leave the queue and a rejected one is bumped`() = runTest {
@@ -64,7 +62,7 @@ class PointSenderTest {
         assertEquals(PointSender.ChunkResult(sent = 2, failed = 1, stopReason = null), result)
     }
 
-    /** A gateway error says nothing about the row, so it keeps its place and the pass must not post it again. */
+    /** A gateway error says nothing about the row, so it keeps its place in the queue. */
     @Test
     fun `a gateway outage keeps the row in place without a bump`() = runTest {
         answer(1L to BatchResult.ServerError(502), 2L to BatchResult.Success)
@@ -72,7 +70,6 @@ class PointSenderTest {
         send(rows(2))
 
         verify(exactly = 0) { dbHelper.incrementRetryCount(any(), any()) }
-        assertEquals(setOf(1L), keptInPlace)
     }
 
     @Test

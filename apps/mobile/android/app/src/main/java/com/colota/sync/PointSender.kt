@@ -29,14 +29,12 @@ class PointSender(
     /** [stopReason] is set when the pass should end after this chunk. */
     data class ChunkResult(val sent: Int, val failed: Int, val stopReason: String?)
 
-    /** A row that fails without a bump joins [keptInPlace], so the rest of the pass does not post it again. */
     suspend fun sendChunk(
         chunk: List<QueuedLocation>,
         endpoint: String,
         authHeaders: Map<String, String>,
         httpMethod: String,
         apiFormat: ApiFormat,
-        keptInPlace: MutableSet<Long>,
     ): ChunkResult = coroutineScope {
         val successfulIds = mutableListOf<Long>()
         var failed = 0
@@ -67,11 +65,7 @@ class PointSender(
                 successfulIds.add(queueId)
             } else {
                 val reason = if (result == null) "Corrupt payload" else retryReason(result)
-                if (reason != null) {
-                    dbHelper.incrementRetryCount(queueId, reason)
-                } else {
-                    keptInPlace.add(queueId)
-                }
+                if (reason != null) dbHelper.incrementRetryCount(queueId, reason)
                 failed++
             }
         }
