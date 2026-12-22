@@ -23,12 +23,12 @@ const LOCK_TRIES = 5
 
 /**
  * Every table, the unlogged and `migrations` included, quoted for a statement that takes several; `setup` first, which
- * a snapshot read locks before it begins.
+ * a snapshot read locks before it begins, then `sessions`, which every signed-in request reads before `users`.
  */
 async function allTables(client: PoolClient, but = "") {
   const { rows } = await client.query<{ name: string }>(
     `select relname as name from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'p')
-       and relname <> $1 order by relname <> 'setup'`,
+       and relname <> $1 order by relname <> 'setup', relname <> 'sessions'`,
     [but]
   )
   return rows.map(({ name }) => `"${name}"`).join(", ")
@@ -73,7 +73,8 @@ async function rebuild(client: PoolClient, header: BackupHeader) {
 
 /**
  * Replaces every household's rows with the backup's in one transaction, so a backup that doesn't fit or doesn't read
- * to its end changes nothing. Sessions, devices and keys come back as they were, so a restore is also a rollback.
+ * to its end changes nothing. Sessions, devices and keys come back as they were, so a restore is also a rollback;
+ * live links don't.
  * A backup from before an update comes back in its own layout and is then brought up to date by the steps after it.
  * With `saveIn`, a set-up server's rows are saved there first, under the same locks. `fromSetup` refuses a set-up server
  * under them instead, so a setup that committed just before the restore stays.
@@ -120,6 +121,8 @@ export async function restoreBackup(
       await insert()
     }
     if (!(await lines.next()).done) throw cutOff()
+    // The backup may hold a link its user ended since, which would show their location again.
+    await client.query("delete from live_links")
     for (const { name } of forced) await client.query(`alter table "${name}" force row level security`)
     if (older) await runSteps(client, header.migrations, migrations.length)
     await markVersion(client)

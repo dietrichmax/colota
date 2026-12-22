@@ -184,7 +184,7 @@ A live link shows the phone's new points to anyone who holds it, without an acco
 | `out_of_range` | A day before the one before the link was created or after tomorrow, or sealed more than a day from the server's clock |
 | `invalid` | Wrong form, or a header that names another link |
 
-`DELETE /v1/live-links/:id` ends the link at once and deletes its blocks. The user can also end any of their links in the browser, so the phone keeps its links and stops sending to one that answers 404. An ended link's blocks go within a minute.
+`DELETE /v1/live-links/:id` ends the link at once and deletes its blocks. The user can also end any of their links in the browser, and a server restore ends them all, so the phone keeps its links and stops sending to one that answers 404. An ended link's blocks go within a minute.
 
 | Status | Meaning                                                          |
 | ------ | ---------------------------------------------------------------- |

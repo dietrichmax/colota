@@ -48,8 +48,8 @@ export function BackupList({ email, files, restoring, onStarted }: Props) {
         <div className="backup-restore">
           <p className="card-text">
             Restoring puts this server back to {whenText(file.createdAt)}: every account, phone, session and password as
-            it was then. Whatever came after is gone, and the current state is saved as a backup first. Enter your
-            password to restore.
+            it was then. Whatever came after is gone, every live link ends and the current state is saved as a backup
+            first. Enter your password to restore.
           </p>
           <PasswordForm
             email={email}
