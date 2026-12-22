@@ -229,12 +229,15 @@ export async function readAccount(): Promise<Account | null> {
 
 type Usage = { id: string; name: string; email: string; used: number; days: number }
 
-/** Bytes as the upload limit counts them; `household` only for admins. */
+export type DiskSpace = { used: number; total: number }
+
+/** Bytes as the upload limit counts them; `household` and `disks` only for admins, `backups` null when it is the server's disk or can't be read. */
 type Storage = {
   used: number
   days: number
   limit: number | null
   household: { users: Usage[]; database: number } | null
+  disks: { server: DiskSpace | null; backups: DiskSpace | null } | null
 }
 
 export async function readStorage(): Promise<Storage> {
@@ -541,6 +544,62 @@ export async function removeDevice(id: string, loginKey: string): Promise<{ kind
   const res = await sendJson(`/api/devices/${encodeURIComponent(id)}`, { password: loginKey }, "DELETE")
   // 404: removed meanwhile, from another tab or by a phone switch.
   return res?.ok || res?.status === 404 ? { kind: "ok" } : refusalOf(res)
+}
+
+export type Basemap = { style: string; dark: string | null; attribution: string }
+
+/** A map a browser can show in place of the basemap: raster tiles, or a MapLibre style, which ignores the zooms. */
+export type MapLayer = {
+  id: string
+  type: "raster" | "style"
+  name: string
+  url: string
+  attribution: string
+  minZoom: number
+  maxZoom: number
+}
+
+/** What admins set for everyone on the server; without a `map` of theirs maps.mxd.codes is the basemap. */
+export type MapSource = { map: Basemap | null; layers: MapLayer[] }
+
+export async function readMap(): Promise<MapSource> {
+  const request = "GET /api/map"
+  const res = await get(request, "/api/map")
+  if (res.status === 401) throw new SignedOut()
+  if (!res.ok) throw await refusal(request, res)
+  return bodyOf<MapSource>(request, res, (body) => typeof body?.map === "object" && Array.isArray(body.layers))
+}
+
+export type MapStoreResult =
+  | { kind: "ok" }
+  | { kind: "refused"; message: string }
+  | { kind: "limited"; retryAfterSeconds: number }
+  | { kind: "failed" }
+
+/** Admins only; an empty style brings maps.mxd.codes back. */
+export const storeBasemap = (map: { style: string; dark: string; attribution: string }) =>
+  storeMap("PUT", "/api/map", map)
+
+/** Admins only; without an `id` the layer is a new one. */
+export const storeMapLayer = (id: string | null, layer: Omit<MapLayer, "id">) =>
+  id === null ? storeMap("POST", "/api/map/layers", layer) : storeMap("PUT", `/api/map/layers/${id}`, layer)
+
+/** `refused` carries the server's reason. */
+async function storeMap(method: "PUT" | "POST", url: string, body: object): Promise<MapStoreResult> {
+  const res = await sendJson(url, body, method)
+  if (res?.status === 401) throw new SignedOut()
+  if (res?.ok) return { kind: "ok" }
+  if (res?.status === 400 || res?.status === 404) {
+    const { problem } = await refusal(`${method} /api/map`, res)
+    if (problem.detail) return { kind: "refused", message: problem.detail }
+  }
+  return res?.status === 429 ? limited(res) : { kind: "failed" }
+}
+
+export async function deleteMapLayer(id: string): Promise<void> {
+  const res = await fetch(`/api/map/layers/${id}`, { method: "DELETE" })
+  if (res.status === 401) throw new SignedOut()
+  if (!res.ok) throw new Error(`/api/map/layers answered ${res.status}`)
 }
 
 /** False when it didn't reach the server or was refused, 404 for a phone removed meanwhile included. */

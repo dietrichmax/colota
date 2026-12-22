@@ -3,12 +3,14 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { ReactNode } from "react"
+import { type ReactNode, useState } from "react"
 import type { Me } from "../api.ts"
 import { AccountSection } from "../components/features/account/AccountSection.tsx"
 import { BackLink } from "../components/ui/BackLink.tsx"
 import {
   BackupIcon,
+  InfoIcon,
+  MapIcon,
   PhoneIcon,
   StorageIcon,
   TransferIcon,
@@ -17,11 +19,14 @@ import {
   UsersIcon
 } from "../components/ui/icons.tsx"
 import { PickRow } from "../components/ui/PickList.tsx"
-import { routeHash, SETTINGS_TABS, type SettingsTab } from "../utils/route.ts"
+import { Rows } from "../components/ui/Rows.tsx"
+import { routeHash, type SettingsTab } from "../utils/route.ts"
+import { settingsGroups } from "../utils/settingsGroups.ts"
 import type { HistoryStays } from "../hooks/useHistoryStays.ts"
 import { useMediaQuery } from "../hooks/useMediaQuery.ts"
 import { BackupsTab } from "./BackupsTab.tsx"
 import { DevicesTab } from "./DevicesTab.tsx"
+import { MapTab } from "./MapTab.tsx"
 import { StorageTab } from "./StorageTab.tsx"
 import { TransferTab } from "./TransferTab.tsx"
 import { TrashTab } from "./TrashTab.tsx"
@@ -36,9 +41,12 @@ const SECTIONS: Record<SettingsTab, Section> = {
   users: { label: "Users", sub: () => "People on this server", icon: <UsersIcon /> },
   backups: { label: "Backups and updates", sub: (me) => `Version ${me.version}`, icon: <BackupIcon /> },
   storage: { label: "Storage", sub: () => "Space your history uses", icon: <StorageIcon /> },
+  map: { label: "Map", sub: () => "Basemap and layers", icon: <MapIcon /> },
   transfer: { label: "Export & import", sub: () => "GeoJSON, GPX, KML, CSV", icon: <TransferIcon /> },
   trash: { label: "Trash", sub: () => "Days you moved there", icon: <TrashIcon /> }
 }
+
+const SERVER_VERSION: Section = { ...SECTIONS.backups, label: "Server version", icon: <InfoIcon /> }
 
 const itemId = (id: SettingsTab) => `settings-item-${id}`
 
@@ -85,11 +93,14 @@ export function SettingsPage({
   onLoginChanged
 }: Props) {
   const admin = me.role === "admin"
-  const ids = SETTINGS_TABS.filter((id) => id !== "users" || admin)
+  const [mapTitle, setMapTitle] = useState<string | null>(null)
+  const groups = settingsGroups(admin)
+  const ids = groups.flatMap(({ tabs }) => tabs)
   const shown = ids.find((id) => id === tab) ?? ids[0]
   const narrow = useMediaQuery("(max-width: 1000px)")
   // A phone shows the list alone until a section is picked, so no row is the open one there.
   const current = tab || !narrow ? shown : null
+  const sectionOf = (id: SettingsTab) => (id === "backups" && !admin ? SERVER_VERSION : SECTIONS[id])
 
   function backToList() {
     onBack()
@@ -105,32 +116,39 @@ export function SettingsPage({
         <div className="settings-title-row">
           <h1 className="settings-title">Settings</h1>
           <h1 className="settings-section-title" id="settings-section-title" tabIndex={-1}>
-            {SECTIONS[shown].label}
+            {mapTitle ?? sectionOf(shown).label}
           </h1>
           {accountMenu}
         </div>
       </div>
       <nav className="settings-nav" aria-label="Settings">
-        <ul className="pick-list settings-list">
-          {ids.map((id) => (
-            <li key={id}>
-              <a
-                className="pick-row"
-                href={routeHash({ page: "settings", tab: id })}
-                id={itemId(id)}
-                aria-current={id === current ? "page" : undefined}
-                onClick={(event) => {
-                  if (event.ctrlKey || event.metaKey || event.shiftKey) return
-                  event.preventDefault()
-                  onTab(id)
-                  if (narrow) focusLater("settings-section-title")
-                }}
-              >
-                <PickRow icon={SECTIONS[id].icon} label={SECTIONS[id].label} sub={SECTIONS[id].sub(me)} />
-              </a>
-            </li>
-          ))}
-        </ul>
+        {groups.map(({ label: group, titled, tabs }) => (
+          <Rows key={group} label={group} titled={titled} bare>
+            <ul className="pick-list settings-list">
+              {tabs.map((id) => {
+                const { label, sub, icon } = sectionOf(id)
+                return (
+                  <li key={id}>
+                    <a
+                      className="pick-row"
+                      href={routeHash({ page: "settings", tab: id })}
+                      id={itemId(id)}
+                      aria-current={id === current ? "page" : undefined}
+                      onClick={(event) => {
+                        if (event.ctrlKey || event.metaKey || event.shiftKey) return
+                        event.preventDefault()
+                        onTab(id)
+                        if (narrow) focusLater("settings-section-title")
+                      }}
+                    >
+                      <PickRow icon={icon} label={label} sub={sub(me)} />
+                    </a>
+                  </li>
+                )
+              })}
+            </ul>
+          </Rows>
+        ))}
       </nav>
       <div className="content settings-panel">
         {shown === "account" && (
@@ -152,6 +170,7 @@ export function SettingsPage({
         {shown === "storage" && (
           <StorageTab locked={!recoveryKey} history={history.stays} onRetry={history.retry} onUnlock={onUnlock} />
         )}
+        {shown === "map" && <MapTab onTitle={setMapTitle} onSignedOut={onSignedOut} />}
         {shown === "trash" && <TrashTab email={me.email} />}
         {shown === "transfer" && <TransferTab recoveryKey={recoveryKey} onUnlock={onUnlock} onImport={onImport} />}
       </div>

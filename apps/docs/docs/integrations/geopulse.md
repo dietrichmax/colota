@@ -10,17 +10,20 @@ description: "Setup, payload and geofence compatibility"
 1. **Install GeoPulse** - follow the [GeoPulse documentation](https://tess1o.github.io/geopulse/docs/getting-started/introduction)
 2. **Add a Colota location source** in GeoPulse under **Location Sources**
 3. **Set a username and password** for the Colota source
-4. **Configure Colota**:
-   - Go to **Settings > Connection > Request format**
-   - Select the **GeoPulse** template
-   - Set your endpoint:
-     ```
-     https://geopulse.yourdomain.com/api/colota
-     ```
-   - Go to **Settings > Authentication**
-   - Choose **Basic auth** and enter the username and password from step 3
+4. **Fill in the card** with them:
 
-## Payload Format
+{{< setup-card "geopulse" "password" >}}
+
+### Set it up by hand
+
+1. Go to **Settings › Connection › Request format** and select the **GeoPulse** template
+2. Set the endpoint in **Settings › Connection**:
+   ```text {title="Endpoint"}
+   https://geopulse.yourdomain.com/api/colota
+   ```
+3. Go to **Settings › Connection › Authentication**, choose **Basic auth** and enter the username and password of the Colota source
+
+## Payload format
 
 The GeoPulse template uses Colota's default field names with no custom fields:
 
@@ -38,7 +41,7 @@ The GeoPulse template uses Colota's default field names with no custom fields:
 }
 ```
 
-## Field Mapping
+## Field mapping
 
 | Colota Field | GeoPulse Field | Description           |
 | ------------ | -------------- | --------------------- |
@@ -52,12 +55,12 @@ The GeoPulse template uses Colota's default field names with no custom fields:
 | `tst`        | `tst`          | Unix timestamp        |
 | `bear`       | `bear`         | Bearing (degrees)     |
 
-## Geofence Compatibility
+## Geofence compatibility
 
 GeoPulse needs multiple points clustered at your arrival location to confirm a trip has ended there - a single point is indistinguishable from a brief stop at a traffic light. Colota handles this automatically: when you enter a pause zone, it keeps logging real GPS points for 3.5× your tracking interval before pausing, producing several arrival points for GeoPulse to finalize trip arrival.
 
 Note: GeoPulse also supports OwnTracks as a location source. If you prefer, you can use the OwnTracks template with the endpoint `https://geopulse.yourdomain.com/api/owntracks` instead.
 
-## Import Your History
+## Import your history
 
 To bring your history from GeoPulse onto the phone, export it in GeoPulse's own format and import the ZIP. See [Getting a GeoPulse export](../guides/data-import.md#getting-a-geopulse-export).

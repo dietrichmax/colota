@@ -8,8 +8,11 @@ import com.Colota.data.QueuedLocation
 import com.Colota.data.QueuedTransition
 import com.Colota.sync.ApiFormat
 import com.Colota.util.AppLogger
+import android.net.NetworkCapabilities.TRANSPORT_CELLULAR as CELLULAR
+import android.net.NetworkCapabilities.TRANSPORT_VPN as VPN
 import io.mockk.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.*
 import org.json.JSONObject
 import org.junit.After
@@ -26,6 +29,7 @@ class SyncManagerTest {
     private lateinit var dbHelper: DatabaseHelper
     private lateinit var networkManager: NetworkManager
     private lateinit var networkMonitor: NetworkMonitor
+    private val connection = MutableStateFlow<NetworkMonitor.Connection?>(null)
     private lateinit var scope: TestScope
     private lateinit var syncManager: SyncManager
 
@@ -34,6 +38,7 @@ class SyncManagerTest {
         dbHelper = mockk(relaxed = true)
         networkManager = mockk(relaxed = true)
         networkMonitor = mockk(relaxed = true)
+        every { networkMonitor.connection } returns connection
         scope = TestScope(UnconfinedTestDispatcher())
         SyncState.reset()
         syncManager = SyncManager(dbHelper, networkManager, networkMonitor, scope)
@@ -616,8 +621,8 @@ class SyncManagerTest {
 
         syncManager.startPeriodicSync()
 
-        // Two 1 s ticks, each followed by its backoff of 30 s and 60 s
-        advanceTimeBy(92_500)
+        // Ticks at 1 s and 31 s; the 60 s backoff ends at 91 s
+        advanceTimeBy(90_500)
 
         assertEquals(2, getField("consecutiveFailures"))
         syncManager.stopPeriodicSync()
@@ -654,7 +659,7 @@ class SyncManagerTest {
 
         syncManager.startPeriodicSync()
 
-        // The third tick lands at 31 + 61 + 1 s and its failure sends the error event
+        // The third tick lands at 1 + 30 + 60 s and its failure sends the error event
         advanceTimeBy(93_500)
 
         verify(atLeast = 1) {
@@ -685,8 +690,8 @@ class SyncManagerTest {
 
         syncManager.startPeriodicSync()
 
-        // Two ticks; the error event needs a third
-        advanceTimeBy(92_500)
+        // Two ticks; the error event needs a third at 91 s
+        advanceTimeBy(90_500)
 
         verify(exactly = 0) { LocationServiceModule.sendSyncErrorEvent(any(), any()) }
         syncManager.stopPeriodicSync()
@@ -769,18 +774,19 @@ class SyncManagerTest {
             every { networkMonitor.isNetworkAvailable() } returns true
             every { networkMonitor.isUnmeteredConnection() } returns false
             manager.startPeriodicSync()
-            advanceTimeBy(61_000)
-            coVerify(exactly = 0) { colota.run(any()) }
+            advanceTimeBy(67_000)
+            coVerify(exactly = 0) { colota.run(any(), any()) }
             coVerify(exactly = 0) { colota.started() }
 
+            // No connection change is reported, so the next tick has to find it
             every { networkMonitor.isUnmeteredConnection() } returns true
-            advanceTimeBy(58_000)
-            coVerify(exactly = 0) { colota.run(any()) }
+            advanceTimeBy(52_000)
+            coVerify(exactly = 0) { colota.run(any(), any()) }
             advanceTimeBy(2_000)
             coVerify(exactly = 1) { colota.run(userAsked = false) }
             manager.stopPeriodicSync()
             advanceTimeBy(600_000)
-            coVerify(exactly = 1) { colota.run(any()) }
+            coVerify(exactly = 1) { colota.run(any(), any()) }
         }
 
     @Test
@@ -795,7 +801,7 @@ class SyncManagerTest {
             manager.startPeriodicSync()
             advanceTimeBy(1_000)
             coVerify(exactly = 1) { colota.started() }
-            coVerify(exactly = 0) { colota.run(any()) }
+            coVerify(exactly = 0) { colota.run(any(), any()) }
             manager.stopPeriodicSync()
         }
 
@@ -804,7 +810,7 @@ class SyncManagerTest {
         scope.runTest {
             val colota = mockk<ColotaUploads> { every { paired() } returns true }
             coEvery { colota.started() } just Runs
-            coEvery { colota.run(any()) } coAnswers { awaitCancellation() }
+            coEvery { colota.run(any(), any()) } coAnswers { awaitCancellation() }
             val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
             manager.updateConfig(
                 "https://example.com", 0, 30, isOfflineMode = false, syncCondition = "any", syncSsid = "",
@@ -839,7 +845,7 @@ class SyncManagerTest {
     }
 
     @Test
-    fun `a live link runs every minute whatever the sync condition, says when offline mode is on and stops with tracking`() =
+    fun `a live link runs every minute whatever the sync condition, sends nothing in offline mode and stops with tracking`() =
         scope.runTest {
             val colota = mockk<ColotaUploads>(relaxed = true) { every { paired() } returns true }
             val live = mockk<LiveSharing>(relaxed = true)
@@ -850,16 +856,16 @@ class SyncManagerTest {
             every { networkMonitor.isUnmeteredConnection() } returns false
             manager.startPeriodicSync()
             advanceTimeBy(59_000)
-            coVerify(exactly = 0) { live.run(any(), any()) }
+            coVerify(exactly = 0) { live.run(any()) }
             advanceTimeBy(2_000)
-            coVerify(exactly = 1) { live.run(online = true, offlineMode = false) }
+            coVerify(exactly = 1) { live.run(online = true) }
 
             manager.updateConfig("", 3600, 30, isOfflineMode = true, syncCondition = "wifi_any", syncSsid = "", authHeaders = emptyMap())
             advanceTimeBy(60_000)
-            coVerify(exactly = 1) { live.run(online = true, offlineMode = true) }
+            coVerify(exactly = 1) { live.run(online = false) }
             manager.stopPeriodicSync()
             advanceTimeBy(600_000)
-            coVerify(exactly = 2) { live.run(any(), any()) }
+            coVerify(exactly = 2) { live.run(any()) }
         }
 
     @Test
@@ -872,8 +878,8 @@ class SyncManagerTest {
         manager.startPeriodicSync()
         advanceTimeBy(600_000)
         verify(exactly = 1) { colota.paired() }
-        coVerify(exactly = 0) { colota.run(any()) }
-        coVerify(exactly = 0) { live.run(any(), any()) }
+        coVerify(exactly = 0) { colota.run(any(), any()) }
+        coVerify(exactly = 0) { live.run(any()) }
         manager.stopPeriodicSync()
     }
 
@@ -883,7 +889,7 @@ class SyncManagerTest {
         val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
         manager.updateConfig("", 0, 30, isOfflineMode = true, syncCondition = "any", syncSsid = "", authHeaders = emptyMap())
         manager.syncColotaNow()
-        coVerify(exactly = 0) { colota.run(any()) }
+        coVerify(exactly = 0) { colota.run(any(), any()) }
 
         manager.updateConfig("", 0, 30, isOfflineMode = false, syncCondition = "any", syncSsid = "", authHeaders = emptyMap())
         manager.syncColotaNow()
@@ -1023,6 +1029,348 @@ class SyncManagerTest {
         verify(exactly = 0) { dbHelper.getQueuedLocations(any()) }
     }
 
+    // --- The connection comes back after a missed tick ---
+
+    private fun goOnline(vpn: Boolean = false) {
+        every { networkMonitor.isNetworkAvailable() } returns true
+        every { networkMonitor.isVpnConnected() } returns vpn
+        connection.value = NetworkMonitor.Connection(
+            validated = true, unmetered = false, ssid = "",
+            transports = if (vpn) setOf(CELLULAR, VPN) else setOf(CELLULAR)
+        )
+    }
+
+    private fun goOffline() {
+        every { networkMonitor.isNetworkAvailable() } returns false
+        every { networkMonitor.isVpnConnected() } returns false
+        connection.value = null
+    }
+
+    @Test
+    fun `a tick missed offline runs once the network is back, then a full interval follows`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        goOffline()
+        advanceTimeBy(1_000_000)
+        assertEquals("the tick at 900 s found no network", 1, ticks)
+
+        goOnline()
+        advanceTimeBy(5_000)
+        assertEquals("the connection has not settled yet", 1, ticks)
+        advanceTimeBy(2_000)
+        assertEquals(2, ticks)
+        advanceTimeBy(890_000)
+        assertEquals("the interval counts from the tick that ran", 2, ticks)
+        advanceTimeBy(10_000)
+        assertEquals(3, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a network without the VPN the condition asks for doesn't run the missed tick`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        manager.updateConfig(
+            "https://example.com", 900, 30, isOfflineMode = false, syncCondition = "vpn", syncSsid = "",
+            authHeaders = emptyMap()
+        )
+        advanceTimeBy(901_000)
+        assertEquals(1, ticks)
+
+        goOnline(vpn = false)
+        advanceTimeBy(60_000)
+        assertEquals(1, ticks)
+        goOnline(vpn = true)
+        advanceTimeBy(7_000)
+        assertEquals(2, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a connection that drops before it settled doesn't run the missed tick`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        goOffline()
+        advanceTimeBy(1_000_000)
+
+        goOnline()
+        advanceTimeBy(3_000)
+        goOffline()
+        advanceTimeBy(60_000)
+        assertEquals(1, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    /** A drop while settling may leave "offline" in the network cache, so the wait starts over. */
+    @Test
+    fun `the settling counts from the last connection change`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        goOffline()
+        advanceTimeBy(1_000_000)
+
+        goOnline()
+        advanceTimeBy(3_000)
+        goOffline()
+        advanceTimeBy(2_000)
+        goOnline()
+        advanceTimeBy(5_000)
+        assertEquals(1, ticks)
+        advanceTimeBy(2_000)
+        assertEquals(2, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    /** Saving a setting restarts the loop, and the user who loosens the condition expects the queue to go out. */
+    @Test
+    fun `a restart keeps the missed tick`() = scope.runTest {
+        val colota = mockk<ColotaUploads>(relaxed = true) { every { paired() } returns true }
+        val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota, { scope.testScheduler.currentTime })
+        fun configure(condition: String) = manager.updateConfig(
+            "https://example.com", 900, 30, isOfflineMode = false, syncCondition = condition, syncSsid = "",
+            authHeaders = emptyMap()
+        )
+        every { AppLogger.d("SyncManager", match { it.startsWith("Sync tick:") }) } answers { ticks += 1 }
+        configure("vpn")
+        goOnline(vpn = false)
+        manager.startPeriodicSync()
+        advanceTimeBy(901_000)
+        assertEquals(1, ticks)
+
+        manager.stopPeriodicSync()
+        configure("any")
+        manager.startPeriodicSync()
+        advanceTimeBy(7_000)
+        assertEquals(2, ticks)
+        coVerify(exactly = 1) { colota.run(userAsked = false) }
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a connection that comes and goes between two ticks changes nothing`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        advanceTimeBy(100_000)
+        repeat(5) {
+            goOffline()
+            advanceTimeBy(10_000)
+            goOnline()
+            advanceTimeBy(10_000)
+        }
+        assertEquals(0, ticks)
+        advanceTimeBy(701_000)
+        assertEquals(1, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `Colota Server's missed pass runs once the network is back`() = scope.runTest {
+        val colota = mockk<ColotaUploads>(relaxed = true) { every { paired() } returns true }
+        val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
+        manager.updateConfig(
+            "", 900, 30, isOfflineMode = false, syncCondition = "any", syncSsid = "", authHeaders = emptyMap()
+        )
+        goOffline()
+        manager.startPeriodicSync()
+        advanceTimeBy(1_000_000)
+        coVerify(exactly = 0) { colota.run(any(), any()) }
+
+        goOnline()
+        advanceTimeBy(7_000)
+        coVerify(exactly = 1) { colota.run(userAsked = false) }
+        advanceTimeBy(890_000)
+        coVerify(exactly = 1) { colota.run(any(), any()) }
+        manager.stopPeriodicSync()
+    }
+
+    // --- An upload fails and the connection changes ---
+
+    @Test
+    fun `after a failed upload the next connection gets a try`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900, queuedCount = 5)
+        goOnline()
+        advanceTimeBy(905_000)
+        assertEquals(1, ticks)
+
+        goOffline()
+        advanceTimeBy(20_000)
+        goOnline()
+        advanceTimeBy(5_000)
+        assertEquals(1, ticks)
+        advanceTimeBy(2_000)
+        assertEquals(2, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    /** With data off and the tunnel up every upload fails, so the backoff is at 15 minutes when data returns. */
+    @Test
+    fun `a network returning under the VPN ends a long backoff`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(60, queuedCount = 5)
+        val tunnelOnly = NetworkMonitor.Connection(true, false, "", setOf(VPN))
+        connection.value = tunnelOnly
+        advanceTimeBy(1_000_000)
+        assertEquals("the fourth failure started the long backoff", 4, ticks)
+
+        connection.value = tunnelOnly.copy(transports = setOf(VPN, CELLULAR))
+        advanceTimeBy(7_000)
+        assertEquals(5, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    /** A tunnel that is slow to come up must not cost the whole interval, nor a dead server get more than the backoff. */
+    @Test
+    fun `a failed upload on an unchanged connection is retried after each backoff`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(3600, queuedCount = 5)
+        goOnline()
+        advanceTimeBy(3_601_000)
+        assertEquals(1, ticks)
+        listOf(30, 60, 300, 900, 900).forEachIndexed { i, backoff ->
+            advanceTimeBy(backoff * 1000L - 2_000)
+            assertEquals("before the ${backoff}s backoff ends", i + 1, ticks)
+            advanceTimeBy(2_000)
+            assertEquals(i + 2, ticks)
+        }
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a new connection starts the backoff again`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(3600, queuedCount = 5)
+        goOnline()
+        advanceTimeBy(4_100_000)
+        assertEquals("in the fourth backoff", 4, ticks)
+
+        goOffline()
+        advanceTimeBy(5_000)
+        goOnline()
+        advanceTimeBy(7_000)
+        assertEquals(5, ticks)
+        advanceTimeBy(30_000)
+        assertEquals(6, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `an upload cut off after some rows goes on with the next connection`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        val rows = (1L..20L).map { QueuedLocation(it, 100 + it, """{"lat":52.0}""", 0) }
+        every { dbHelper.getQueuedLocations(50) } returns rows
+        every { dbHelper.getQueuedCount() } returnsMany listOf(20, 20, 10)
+        var sent = 0
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } answers {
+            if (++sent <= 10) BatchResult.Success else BatchResult.NetworkError
+        }
+        goOnline()
+        advanceTimeBy(901_000)
+        assertEquals(20, sent)
+        verify(exactly = 0) { AppLogger.w("SyncManager", match { it.startsWith("Backoff") }) }
+
+        goOffline()
+        advanceTimeBy(20_000)
+        goOnline()
+        advanceTimeBy(7_000)
+        assertEquals(2, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a reconnect during a rate limit sends nothing and keeps the upload due`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900, queuedCount = 5)
+        goOffline()
+        advanceTimeBy(1_000_000)
+        SyncState.holdFor(60, scope.testScheduler.currentTime)
+        goOnline()
+        advanceTimeBy(7_000)
+        assertEquals(2, ticks)
+        verify(exactly = 0) { dbHelper.getQueuedLocations(any()) }
+
+        advanceTimeBy(60_000)
+        goOffline()
+        advanceTimeBy(5_000)
+        goOnline()
+        advanceTimeBy(7_000)
+        verify(exactly = 1) { dbHelper.getQueuedLocations(any()) }
+        manager.stopPeriodicSync()
+    }
+
+    /** The wait counts awake time only, so a phone that slept through its interval has missed no tick yet. */
+    @Test
+    fun `an upload that came due while the phone slept goes out on reconnect`() = scope.runTest {
+        var slept = 0L
+        val colota = mockk<ColotaUploads>(relaxed = true) { every { paired() } returns true }
+        val manager = SyncManager(
+            dbHelper, networkManager, networkMonitor, scope, colota, { scope.testScheduler.currentTime + slept }
+        )
+        manager.switchInterval(900)
+        every { AppLogger.d("SyncManager", match { it.startsWith("Sync tick:") }) } answers { ticks += 1 }
+        goOffline()
+        manager.startPeriodicSync()
+        advanceTimeBy(60_000)
+
+        slept = 3_600_000
+        goOnline()
+        advanceTimeBy(7_000)
+        assertEquals(1, ticks)
+        coVerify(exactly = 1) { colota.run(userAsked = false, reconnected = any()) }
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `an interval change applies while a missed tick waits`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        goOffline()
+        advanceTimeBy(1_000_000)
+        assertEquals(1, ticks)
+
+        manager.switchInterval(60)
+        advanceTimeBy(1_000)
+        assertEquals(2, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a failed Colota Server pass runs again on the next connection, past its backoff`() = scope.runTest {
+        val colota = mockk<ColotaUploads>(relaxed = true) {
+            every { paired() } returns true
+            every { backingOff } returns true
+            every { holdMs() } returns 900_000
+        }
+        val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
+        manager.updateConfig(
+            "", 900, 30, isOfflineMode = false, syncCondition = "any", syncSsid = "", authHeaders = emptyMap()
+        )
+        goOnline()
+        manager.startPeriodicSync()
+        advanceTimeBy(1_000_000)
+        coVerify(exactly = 1) { colota.run(userAsked = false, reconnected = false) }
+        coVerify(exactly = 0) { colota.run(userAsked = false, reconnected = true) }
+
+        goOffline()
+        // Past the retry at 1800 s, which is refused
+        advanceTimeBy(900_000)
+        goOnline()
+        advanceTimeBy(7_000)
+        coVerify(exactly = 1) { colota.run(userAsked = false, reconnected = true) }
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a failed Colota Server pass runs again when its backoff ends`() = scope.runTest {
+        val colota = mockk<ColotaUploads>(relaxed = true) {
+            every { paired() } returns true
+            every { backingOff } returnsMany listOf(true, false)
+            every { holdMs() } returns 30_000
+        }
+        val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
+        manager.updateConfig(
+            "", 900, 30, isOfflineMode = false, syncCondition = "any", syncSsid = "", authHeaders = emptyMap()
+        )
+        goOnline()
+        manager.startPeriodicSync()
+        advanceTimeBy(929_000)
+        coVerify(exactly = 1) { colota.run(any(), any()) }
+        advanceTimeBy(2_000)
+        coVerify(exactly = 2) { colota.run(any(), any()) }
+        advanceTimeBy(890_000)
+        coVerify(exactly = 2) { colota.run(any(), any()) }
+        manager.stopPeriodicSync()
+    }
+
     // --- A profile switch changes the interval mid-wait ---
 
     private var ticks = 0
@@ -1102,7 +1450,7 @@ class SyncManagerTest {
         verify(exactly = 1) { dbHelper.getQueuedLocations(50) }
         manager.switchInterval(5)
 
-        advanceTimeBy(24_000)
+        advanceTimeBy(19_000)
         verify(exactly = 1) { dbHelper.getQueuedLocations(50) }
         advanceTimeBy(2_000)
         verify(exactly = 2) { dbHelper.getQueuedLocations(50) }

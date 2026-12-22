@@ -104,7 +104,7 @@ class ColotaLeakTest {
             browserReading = BrowserReading(storage, keys, sync, api)
             phoneUnlock = PhoneUnlock(storage, keys, sync, api)
             live = LiveSharing(LiveLinks(storage), db, storage, api) { nowMs }
-            status = StatusSender(db, keys, { StatusSender.PhoneFacts("Pixel 7", "16", "1.23.0", true, false) })
+            status = StatusSender(db, keys, { StatusSender.PhoneFacts("Pixel 7", "16", "1.23.0", true, true, true, false) })
             places = AccountPlaces(db, keys)
             tripEdits = AccountTripEdits(db, keys)
         }
@@ -192,8 +192,9 @@ class ColotaLeakTest {
         val link = (old.live.create(1) as Answer.Ok).value
         val liveKey = Base64.getUrlDecoder().decode(link.url.substringAfterLast('.'))
         old.record(86_400 + 3_800)
-        old.live.run(online = true, offlineMode = false)
+        old.live.run(online = true)
         old.live.end(link.id)
+        assertTrue(old.live.finishEnding())
         val seed = old.keys.seed()!!
         val oldPhone = old.sync.account()!!.device
 

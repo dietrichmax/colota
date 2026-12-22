@@ -7,18 +7,18 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { listDevices, readAccount } from "../api.ts"
 import { Button } from "../components/ui/Button.tsx"
 import { Card } from "../components/ui/Card.tsx"
-import { Checkbox } from "../components/ui/Checkbox.tsx"
 import { Facts } from "../components/ui/Facts.tsx"
 import { LockIcon } from "../components/ui/icons.tsx"
 import { Logo } from "../components/ui/Logo.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"
 import { PasswordForm } from "../components/ui/PasswordForm.tsx"
+import { KeepUnlocked } from "../components/features/history/KeepUnlocked.tsx"
 import { PhoneUnlock } from "../components/features/history/PhoneUnlock.tsx"
 import { keepUnlocked, reopen } from "../history/keepUnlocked.ts"
 import { NOT_SET_UP, unlock, unlockMessage } from "../history/unlock.ts"
 import { passwordKeys } from "../password/index.ts"
-import { IDLE_MINUTES } from "../hooks/useIdleLock.ts"
 import { useLoad } from "../hooks/useLoad.ts"
+import { useMounted } from "../hooks/useMounted.ts"
 
 const SERVER_CAN_READ = "https://colota.app/docs/integrations/colota-server-reference/#what-the-server-can-read"
 
@@ -38,18 +38,12 @@ type Props = {
 export function UnlockPage({ email, returning, onUnlocked, onAddPhone }: Props) {
   // A failed load shows the form, which tells the reason when it is used.
   const { data: account, failed, reload } = useLoad(readAccount)
-  const mounted = useRef(true)
+  const mounted = useMounted()
   const { data: devices } = useLoad(listDevices)
   const [keep, setKeep] = useState(false)
   // Read when an answer arrives, so ticking the box doesn't make the phone code again.
   const keepRef = useRef(false)
   const [reopening, setReopening] = useState(true)
-  useEffect(() => {
-    mounted.current = true
-    return () => {
-      mounted.current = false
-    }
-  }, [])
 
   useEffect(() => {
     reopen(email).then((key) => {
@@ -82,13 +76,11 @@ export function UnlockPage({ email, returning, onUnlocked, onAddPhone }: Props) 
   if (reopening || (account === undefined && !failed)) return null
 
   const checkbox = (
-    <Checkbox
-      label="Keep unlocked in this browser"
-      hint={`For 7 days. Anyone who uses this browser in that time can see your history. Otherwise it locks after ${IDLE_MINUTES} minutes without use.`}
+    <KeepUnlocked
       checked={keep}
-      onChange={(event) => {
-        keepRef.current = event.target.checked
-        setKeep(event.target.checked)
+      onChange={(checked) => {
+        keepRef.current = checked
+        setKeep(checked)
       }}
     />
   )

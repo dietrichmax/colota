@@ -46,7 +46,9 @@ class StatusSender(
         val model: String,
         val android: String,
         val app: String,
+        val locationOn: Boolean,
         val locationAlways: Boolean,
+        val locationPrecise: Boolean,
         val batteryOptimized: Boolean
     )
 
@@ -67,9 +69,13 @@ class StatusSender(
             } else {
                 granted(Manifest.permission.ACCESS_FINE_LOCATION) || granted(Manifest.permission.ACCESS_COARSE_LOCATION)
             }
+            val device = DeviceInfoHelper(context)
             return PhoneFacts(
-                Build.MODEL, Build.VERSION.RELEASE, BuildConfig.VERSION_NAME, always,
-                !DeviceInfoHelper(context).isIgnoringBatteryOptimizations()
+                Build.MODEL, Build.VERSION.RELEASE, BuildConfig.VERSION_NAME,
+                locationOn = device.isLocationEnabled(),
+                locationAlways = always,
+                locationPrecise = granted(Manifest.permission.ACCESS_FINE_LOCATION),
+                batteryOptimized = !device.isIgnoringBatteryOptimizations()
             )
         }
     }
@@ -114,7 +120,8 @@ class StatusSender(
         val facts = phone()
         val tracking = db.getSetting(SettingsKeys.TRACKING_ENABLED, "false") == "true"
         val status = DeviceStatus(
-            facts.model, facts.android, facts.app, tracking, facts.locationAlways, facts.batteryOptimized, unsent, since
+            facts.model, facts.android, facts.app, tracking, facts.locationOn, facts.locationAlways,
+            facts.locationPrecise, facts.batteryOptimized, unsent, since
         )
         return Triple(account.device, status, blockKey)
     }

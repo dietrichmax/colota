@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { lazy, type MouseEvent, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react"
+import { lazy, type MouseEvent, type ReactNode, Suspense, useEffect, useMemo, useState } from "react"
 import { DeletePlaceDialog } from "../components/features/places/DeletePlaceDialog.tsx"
 import { NamePlaceDialog } from "../components/features/places/NamePlaceDialog.tsx"
 import { SamePlaceCard } from "../components/features/places/SamePlaceCard.tsx"
@@ -16,6 +16,7 @@ import { ErrorBoundary } from "../components/ui/ErrorBoundary.tsx"
 import { ChevronRightIcon, RenameIcon, TrashIcon } from "../components/ui/icons.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"
 import type { HistoryStays } from "../hooks/useHistoryStays.ts"
+import { useMounted } from "../hooks/useMounted.ts"
 import { usePlaces } from "../hooks/usePlaces.ts"
 import { withoutPlace, withPlace } from "../../../../../packages/shared/src/places.ts"
 import { samePlaceAs } from "../places/mergePlaces.ts"
@@ -61,13 +62,7 @@ export function PlacePage({
   const [shown, setShown] = useState(PAGE)
   const [answered, setAnswered] = useState(0)
   // A delete that ends after the page was left doesn't pull the user back to the list.
-  const here = useRef(true)
-  useEffect(() => {
-    here.current = true
-    return () => {
-      here.current = false
-    }
-  }, [])
+  const here = useMounted()
 
   // The button that was pressed goes with the card once two places are merged or kept apart.
   useEffect(() => {

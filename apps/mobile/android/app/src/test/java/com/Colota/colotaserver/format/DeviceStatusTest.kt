@@ -8,7 +8,7 @@ import org.junit.Test
 /** The status the browser reads: always 512 bytes of JSON, whatever Android names the phone. */
 class DeviceStatusTest {
 
-    private val status = DeviceStatus("Pixel 7", "16", "1.23.0", true, true, false, 0, null)
+    private val status = DeviceStatus("Pixel 7", "16", "1.23.0", true, true, true, true, false, 0, null)
 
     private fun read(plaintext: ByteArray) = JSONObject(String(plaintext, Charsets.UTF_8).trimEnd(' '))
 

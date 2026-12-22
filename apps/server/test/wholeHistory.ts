@@ -70,6 +70,31 @@ export async function wholeHistory(t: TestContext) {
     payload: { version: 0, edits: base64(randomBytes(1052)) }
   })
   assert.equal(tripEdits.statusCode, 200)
+  const map = await server.app.inject({
+    method: "PUT",
+    url: "/api/map",
+    cookies: { "__Host-session": server.session },
+    payload: {
+      style: "https://tiles.example.org/light.json",
+      dark: "https://tiles.example.org/dark.json",
+      attribution: "© Example Tiles"
+    }
+  })
+  assert.equal(map.statusCode, 204)
+  const layer = await server.app.inject({
+    method: "POST",
+    url: "/api/map/layers",
+    cookies: { "__Host-session": server.session },
+    payload: {
+      type: "raster",
+      name: "Aerial",
+      url: "https://aerial.example.org/{z}/{x}/{y}.png",
+      attribution: "© Example Aerial",
+      minZoom: 8,
+      maxZoom: 20
+    }
+  })
+  assert.equal(layer.statusCode, 204)
 
   const next = nextPhone(phone)
   const nextToken = await server.pairPhone("New phone")

@@ -16,12 +16,11 @@
   font-size: var(--fs-description);
 }
 
-/* A state in words on a tint of its colour, as the app's status chip. */
+/* The phone that records the history, whether or not it is well, so it takes no status colour. */
 .phone-detail-chip {
   padding: var(--space-xs) var(--space-md);
   border-radius: var(--radius-sm);
-  background-color: color-mix(in srgb, var(--color-success) 12%, transparent);
-  color: var(--color-success);
+  background-color: var(--color-well);
   font-weight: 500;
 }
 
@@ -29,6 +28,11 @@
 .phone-facts {
   margin: 0;
   font-size: var(--fs-description);
+}
+
+/* What the last point says and what the phone said read as one list. */
+.phone-facts + .phone-facts {
+  margin-top: calc(-1 * var(--space-lg));
 }
 
 .phone-facts > div {

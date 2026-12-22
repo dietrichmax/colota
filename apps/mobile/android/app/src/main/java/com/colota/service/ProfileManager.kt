@@ -117,34 +117,36 @@ class ProfileManager(
     }
 
     fun onLocationUpdate(location: android.location.Location) {
-        val looser = looserProfilesTaking(location.accuracy)
-        synchronized(speedLock) {
-            if (location.hasSpeed()) {
-                push(speedBuffer, location.speed)
+        if (location.hasSpeed()) {
+            val looser = looserProfilesTaking(location.accuracy)
+            synchronized(speedLock) {
                 pushLooser(looser, location.speed)
+                push(speedBuffer, location.speed)
             }
         }
         evaluateStationaryState(location)
         evaluate()
     }
 
-    /** A fix the global filter drops but [looserSpeedProfileTakes] accepts, with the speed it came with before any fallback. */
-    fun onLooserFix(location: android.location.Location, chipSpeed: Float?) {
-        val looser = looserProfilesTaking(location.accuracy)
-        if (chipSpeed != null) synchronized(speedLock) { pushLooser(looser, chipSpeed) }
+    /** The chip speed of a fix the global filter drops, for the looser speed profiles whose own filter accepts it. */
+    fun onLooserFix(accuracy: Float, chipSpeed: Float) {
+        val looser = looserProfilesTaking(accuracy)
+        if (looser.isEmpty()) return
+        synchronized(speedLock) { pushLooser(looser, chipSpeed) }
         evaluate()
     }
-
-    fun looserSpeedProfileTakes(accuracy: Float): Boolean = looserProfilesTaking(accuracy).isNotEmpty()
 
     private fun looserProfilesTaking(accuracy: Float): List<ProfileHelper.CachedProfile> =
         profileHelper.getEnabledProfiles().filter { profile -> looserThreshold(profile)?.let { accuracy <= it } == true }
 
-    /** Holds speedLock. Drops the speeds of profiles no longer looser, so they never come back after an edit. */
+    /**
+     * Holds speedLock. A new buffer starts with the global speeds. Drops the speeds of profiles no longer looser, so
+     * they never come back after an edit.
+     */
     private fun pushLooser(looser: List<ProfileHelper.CachedProfile>, speed: Float) {
         val looserIds = profileHelper.getEnabledProfiles().filter { looserThreshold(it) != null }.mapTo(HashSet()) { it.id }
         looserSpeeds.keys.retainAll(looserIds)
-        looser.forEach { push(looserSpeeds.getOrPut(it.id) { ArrayDeque() }, speed) }
+        looser.forEach { push(looserSpeeds.getOrPut(it.id) { ArrayDeque(speedBuffer) }, speed) }
     }
 
     /** A speed profile's own filter where it is looser than the global one, else null. */
@@ -321,8 +323,9 @@ class ProfileManager(
     private fun averageSpeedFor(profile: ProfileHelper.CachedProfile): Float? {
         val looser = looserThreshold(profile) != null
         synchronized(speedLock) {
-            val speeds = if (looser) looserSpeeds[profile.id] else speedBuffer
-            if (speeds.isNullOrEmpty()) return null
+            // An active profile that just became looser has no speeds of its own yet and must not drop out for it.
+            val speeds = looserSpeeds[profile.id].takeIf { looser } ?: speedBuffer
+            if (speeds.isEmpty()) return null
             return speeds.average().toFloat()
         }
     }

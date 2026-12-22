@@ -1,12 +1,12 @@
 ---
-title: "Using Your Own PostgreSQL"
+title: "Using your own PostgreSQL"
 description: "Database, role and connection URL for Colota Server on an existing PostgreSQL"
 draft: true
 ---
 
 Colota Server can use a PostgreSQL you already run instead of the bundled one. It needs PostgreSQL 16 or newer.
 
-## Create the Database
+## Create the database
 
 1. Connect to your PostgreSQL as an administrator:
 
@@ -33,10 +33,10 @@ Colota Server can use a PostgreSQL you already run instead of the bundled one. I
 
 Percent-encode special characters in the password, such as `@` as `%40`. Keep `sslmode=verify-full` when the database is on another machine, so the password and the data travel encrypted.
 
-## Role Requirements
+## Role requirements
 
 The role must own the database. The server refuses to start as a superuser or with `BYPASSRLS`, because both skip the row-level security that keeps households apart.
 
 A cluster upgraded from PostgreSQL 14 or older may leave the `public` schema with `postgres`. If the server can't create its tables, run `ALTER SCHEMA public OWNER TO colota;` in the `colota` database.
 
-See [Colota Server Reference](colota-server-reference.md) for every environment variable.
+See [Colota Server reference](colota-server-reference.md) for every environment variable.

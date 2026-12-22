@@ -1,11 +1,11 @@
 ---
-title: "Map Tile Server"
+title: "Map tile server"
 description: "The default tile server, custom servers and self-hosting"
 ---
 
 By default, Colota loads maps from [maps.mxd.codes](https://maps.mxd.codes) - a self-hosted tile server I run for this app. You can swap it out for your own if needed.
 
-## Default Server
+## Default server
 
 maps.mxd.codes runs [tileserver-gl](https://github.com/maptiler/tileserver-gl) on a netcup VPS. Two styles are served - bright for light mode, dark for dark mode. Styles are vector-only to keep offline map packs lean.
 
@@ -25,7 +25,7 @@ If the default server is unavailable or you run into issues, you can either conf
 >
 > If you find Colota useful and want to help keep the default server running, contributions are welcome - the hosting runs at 17,94€/month. [mxd.codes/support](https://mxd.codes/support)
 
-## Using a Custom Server
+## Using a custom server
 
 > [!NOTE] Offline maps
 >
@@ -133,7 +133,7 @@ rm -rf openfreemap-styles
 
 Your directory structure should now look like this:
 
-```
+```text {title="Directory"}
 /opt/tileserver/
   config.json
   data/

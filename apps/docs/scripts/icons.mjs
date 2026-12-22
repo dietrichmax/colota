@@ -28,7 +28,6 @@ const NAMES = [
   "git-pull-request",
   "hammer",
   "heart",
-  "house",
   "info",
   "languages",
   "life-buoy",
@@ -54,7 +53,8 @@ const NAMES = [
   "waypoints",
   "wifi-off",
   "wrench",
-  "x"
+  "x",
+  "zoom-in"
 ]
 
 const docsRoot = join(dirname(fileURLToPath(import.meta.url)), "..")
@@ -65,7 +65,10 @@ const esc = (value) => String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot
 const symbols = NAMES.map((name) => {
   const file = join(iconDir, `${name}.mjs`)
   if (!existsSync(file)) throw new Error(`No Lucide icon named ${name} in lucide-react-native ${pkg.version}`)
-  const match = readFileSync(file, "utf8").match(/const __iconData = (\{[\s\S]*?\n\});/)
+  let source = readFileSync(file, "utf8")
+  const renamed = source.match(/export \{ default \} from '\.\/(.+)\.mjs'/)
+  if (renamed) source = readFileSync(join(iconDir, `${renamed[1]}.mjs`), "utf8")
+  const match = source.match(/const __iconData = (\{[\s\S]*?\n\});/)
   if (!match) throw new Error(`Cannot read the icon data in ${file}`)
   const data = Function(`return (${match[1]})`)()
   const children = data.node

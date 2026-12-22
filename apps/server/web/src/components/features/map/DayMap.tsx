@@ -12,11 +12,16 @@ import {
 } from "maplibre-gl"
 import type { FeatureCollection } from "geojson"
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
+import type { MapLayer } from "../../../api.ts"
 import { MAP_FLY_DURATION_MS } from "../../../../../../../packages/shared/src/map.ts"
 import { type Entry, RANGE_COLOR, tripColor, type TripEntry } from "../../../history/timeline.ts"
 import { mapName } from "../history/entryText.ts"
 import { FullScreenButton } from "./FullScreenButton.tsx"
-import { CREDITS, DARK, styleUrl, token } from "./mapSetup.ts"
+import { MapCredits } from "./MapCredits.tsx"
+import { MapLayersMenu } from "./MapLayersMenu.tsx"
+import { DARK, LAYERS, styleOf, token, transformRequest } from "./mapSetup.ts"
+import { keepPicked, pickedLayer } from "./pickedLayer.ts"
+import { useMapCredits } from "../../../hooks/useMapCredits.ts"
 import { IconButton } from "../../ui/IconButton.tsx"
 import { InfoIcon, MinusIcon, PlusIcon } from "../../ui/icons.tsx"
 import "./DayMap.css"
@@ -142,7 +147,6 @@ function addLayers(map: MapLibre) {
     type: "symbol",
     source: "day",
     filter: ["==", ["geometry-type"], "Point"],
-    // The styles on maps.mxd.codes serve only the Noto Sans glyphs.
     layout: {
       "icon-image": "stay-ring",
       "text-field": ["to-string", ["get", "place"]],
@@ -225,6 +229,8 @@ type Props = {
   /** A trip whose points are drawn as dots; while `onDot` is there, a click on a dot or the line picks the nearest one by its index. */
   dots?: TripEntry | null
   onDot?: (index: number) => void
+  /** Opens the layers in Settings, for an admin. */
+  onManageLayers?: () => void
 }
 
 export function DayMap({
@@ -237,25 +243,30 @@ export function DayMap({
   position = null,
   fitOnce = false,
   dots = null,
-  onDot
+  onDot,
+  onManageLayers
 }: Props) {
   const frame = useRef<HTMLElement>(null)
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibre | null>(null)
   const [creditsOpen, setCreditsOpen] = useState(false)
+  const [layer, setLayer] = useState(() => pickedLayer(LAYERS))
+  const { credits, watch } = useMapCredits(layer)
   const fitted = useRef(false)
-  const latest = useRef({ entries, selected, oneColor, onSelect, position, dots, onDot })
-  latest.current = { entries, selected, oneColor, onSelect, position, dots, onDot }
+  const latest = useRef({ entries, selected, oneColor, onSelect, position, dots, onDot, layer })
+  latest.current = { entries, selected, oneColor, onSelect, position, dots, onDot, layer }
 
   useEffect(() => {
     const created = new MapLibre({
       container: container.current!,
-      style: styleUrl(),
+      style: styleOf(latest.current.layer),
+      transformRequest,
       attributionControl: false,
       center: [0, 20],
       zoom: 1
     })
     map.current = created
+    watch(created)
     created.on("style.load", () => {
       addLayers(created)
       const { entries, selected, oneColor, position, dots } = latest.current
@@ -292,7 +303,7 @@ export function DayMap({
     const pickable = ["stay", "stay-name", "trip-line"]
     created.on("mouseenter", pickable, () => (created.getCanvas().style.cursor = "pointer"))
     created.on("mouseleave", pickable, () => (created.getCanvas().style.cursor = ""))
-    const theme = () => created.setStyle(styleUrl(), { diff: false })
+    const theme = () => created.setStyle(styleOf(latest.current.layer), { diff: false })
     DARK.addEventListener("change", theme)
     return () => {
       DARK.removeEventListener("change", theme)
@@ -336,10 +347,18 @@ export function DayMap({
     fitTo(current, entries, selected, false)
   }, [])
 
+  function pickLayer(picked: MapLayer | null) {
+    if (picked?.id === layer?.id) return
+    setLayer(picked)
+    keepPicked(picked)
+    map.current!.setStyle(styleOf(picked), { diff: false })
+  }
+
   return (
     <section ref={frame} className="day-map" aria-label={label}>
       <div ref={container} className="day-map-canvas" />
       <div className="day-map-controls">
+        <MapLayersMenu layer={layer} onPick={pickLayer} onManage={onManageLayers} />
         {entries.length > 0 && <FullScreenButton target={frame} onChange={refit} />}
         <div className="day-map-zoom">
           <IconButton label="Zoom in" onClick={() => map.current!.zoomIn()}>
@@ -350,23 +369,21 @@ export function DayMap({
           </IconButton>
         </div>
       </div>
-      <div className={creditsOpen ? "day-map-credits open" : "day-map-credits"}>
-        <p id="day-map-credits">
-          {CREDITS.map(({ url, label }) => (
-            <a key={url} href={url} target="_blank" rel="noreferrer">
-              {label}
-            </a>
-          ))}
-        </p>
-        <IconButton
-          label="Map credits"
-          aria-expanded={creditsOpen}
-          aria-controls="day-map-credits"
-          onClick={() => setCreditsOpen(!creditsOpen)}
-        >
-          <InfoIcon />
-        </IconButton>
-      </div>
+      {credits.length > 0 && (
+        <div className={creditsOpen ? "day-map-credits open" : "day-map-credits"}>
+          <p id="day-map-credits">
+            <MapCredits credits={credits} />
+          </p>
+          <IconButton
+            label="Map credits"
+            aria-expanded={creditsOpen}
+            aria-controls="day-map-credits"
+            onClick={() => setCreditsOpen(!creditsOpen)}
+          >
+            <InfoIcon />
+          </IconButton>
+        </div>
+      )}
       {children}
     </section>
   )

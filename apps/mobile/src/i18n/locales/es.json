@@ -771,7 +771,7 @@
   "profile.when.faster": "Al ir a más de {{speed}}",
   "profile.when.slower": "Al ir a menos de {{speed}}",
   "profileEditor.accuracy": "Filtro de precisión",
-  "profileEditor.accuracy.hint": "Al menos 1 {{unit}}. Vacío usa los {{threshold}} de Seguimiento y sincronización. Un valor cambia lo que registra este perfil; uno menos estricto también cuenta para una condición de velocidad.",
+  "profileEditor.accuracy.hint": "Al menos 1 {{unit}}. Vacío usa los {{threshold}} de Seguimiento y sincronización. Un valor cambia lo que registra este perfil. Con uno menos estricto, las posiciones menos precisas también pueden activar o desactivar un perfil de velocidad.",
   "profileEditor.accuracy.hintOff": "Al menos 1 {{unit}}. Vacío conserva cada posición, como Seguimiento y sincronización; un valor descarta las posiciones menos precisas mientras este perfil esté activo.",
   "profileEditor.activation": "Retraso de activación",
   "profileEditor.activation.hint": "Cuánto tiempo debe cumplirse la condición primero. 0 cambia de inmediato; un valor más alto ignora una conexión o desconexión breve.",

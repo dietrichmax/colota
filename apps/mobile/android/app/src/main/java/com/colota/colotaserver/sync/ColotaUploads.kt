@@ -43,6 +43,11 @@ class ColotaUploads(
 
     @Volatile private var holdUntilMs = 0L
     @Volatile private var failures = 0
+    /** True while the hold comes from a pass that failed, not from a rate limit or a refusal. */
+    @Volatile var backingOff = false
+        private set
+
+    fun holdMs(): Long = (holdUntilMs - clock()).coerceIn(0, MAX_RATE_LIMIT_SECONDS * 1000)
 
     fun paired(): Boolean = runCatching { storage.getString(KEY_COLOTA_DEVICE_TOKEN) != null }.getOrDefault(false)
 
@@ -58,9 +63,14 @@ class ColotaUploads(
         }
     }
 
-    /** One pass. [userAsked] ignores the hold and lets the days the server refused send again. Never throws. */
-    suspend fun run(userAsked: Boolean) {
-        if (!userAsked && clock() < holdUntilMs) return
+    /**
+     * One pass. [userAsked] ignores the hold and lets the days the server refused send again; [reconnected] ignores
+     * only the hold after a failed pass and starts the backoff again. Never throws.
+     */
+    suspend fun run(userAsked: Boolean, reconnected: Boolean = false) {
+        if (!userAsked && clock() < holdUntilMs && !(reconnected && backingOff)) return
+        backingOff = false
+        if (reconnected) failures = 0
         var historyMismatch = false
         val answer = try {
             val client = storage.pairedClient(api) ?: return
@@ -94,6 +104,7 @@ class ColotaUploads(
             AppLogger.e(TAG, "Recording how the sync stopped failed", e)
         }
         onPass()
+        backingOff = answer is Answer.Retry
         val now = clock()
         holdUntilMs = when (answer) {
             is Answer.Ok -> 0L

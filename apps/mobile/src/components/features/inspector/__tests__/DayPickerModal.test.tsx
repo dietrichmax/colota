@@ -1,5 +1,5 @@
 import React from "react"
-import { render, fireEvent } from "@testing-library/react-native"
+import { render, fireEvent, within } from "@testing-library/react-native"
 import { Modal, StyleSheet } from "react-native"
 import { space } from "../../../../constants"
 
@@ -51,6 +51,15 @@ describe("DayPickerModal", () => {
     const card = StyleSheet.flatten(view.getByTestId("dialog-card").props.style)
     expect(scrim.paddingHorizontal).toBe(space.lg)
     expect(card.padding).toBe(space.md)
+  })
+
+  it("shrinks to a short window and scrolls the calendar, so the chevrons and Close stay in reach", () => {
+    const view = renderModal()
+
+    expect(StyleSheet.flatten(view.getByTestId("dialog-card").props.style).flexShrink).toBe(1)
+    const scroll = view.getByTestId("day-picker-scroll")
+    expect(within(scroll).getByTestId("prev-month-btn")).toBeTruthy()
+    expect(within(scroll).queryByTestId("day-picker-close-btn")).toBeNull()
   })
 
   it("hands the picker the month's data and its month changes, so the dots and the prefetch survive the dialog", () => {

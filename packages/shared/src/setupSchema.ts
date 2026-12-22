@@ -47,7 +47,12 @@ export const OVERLAND_BATCH_MIN = 1
 export const OVERLAND_BATCH_MAX = 500
 
 export function buildSetupLinkFromConfig(config: Record<string, unknown>): string {
-  return `colota://setup?config=${btoa(JSON.stringify(config))}`
+  // btoa takes Latin-1 only; JSON escapes decode the same in every app version.
+  const json = JSON.stringify(config).replace(
+    /[^\x00-\xff]/g,
+    (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`
+  )
+  return `colota://setup?config=${btoa(json)}`
 }
 
 // React Navigation's query parser decodes `+` as a space, and base64 has no spaces, so every space was a `+`.

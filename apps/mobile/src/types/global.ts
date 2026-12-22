@@ -228,7 +228,7 @@ export const API_TEMPLATES: Record<Exclude<ApiTemplateName, "custom">, ApiTempla
   },
   reitti: {
     name: "reitti",
-    endpointExample: "https://reitti.example/api/location",
+    endpointExample: "https://reitti.example/api/v1/ingest/owntracks?token=YOUR_TOKEN",
     label: "Reitti",
     descriptionKey: "template.reitti.description",
     fieldMap: {

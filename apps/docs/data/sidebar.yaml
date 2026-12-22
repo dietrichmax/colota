@@ -1,18 +1,23 @@
 # The two sidebars, in order. Each page is its path under docs/ without .md. A page in neither, or a listed page
-# that does not exist, fails the build. Docs groups follow the app's areas, not the folders.
+# that does not exist, fails the build. Docs groups follow the app's areas, not the folders. A docs group's icon
+# heads it on the /docs/ hub.
 docs:
   - label: Getting started
+    icon: book-open
     pages: [introduction, getting-started/quick-start]
   - label: Tracking
+    icon: waypoints
     pages:
       - configuration/tracking-sync
       - guides/tracking-profiles
       - guides/geofencing
       - guides/automation
       - guides/battery-optimization
-  - label: Connection
+  - label: Sending to a server
+    icon: server
     pages: [configuration/connection, configuration/request-format, configuration/authentication, configuration/mtls]
   - label: History and data
+    icon: route
     pages:
       - guides/location-history
       - guides/editing-trips
@@ -22,12 +27,16 @@ docs:
       - guides/backup-restore
       - guides/deep-link-setup
   - label: Display
+    icon: sun
     pages: [configuration/appearance, guides/offline-maps, guides/tile-server]
   - label: Help
+    icon: life-buoy
     pages: [guides/troubleshooting, faq]
   - label: Reference
+    icon: scroll-text
     pages: [api-reference, development/permissions, security, alternatives]
   - label: Development
+    icon: code-xml
     pages:
       - development/architecture
       - development/local-setup
@@ -47,7 +56,7 @@ integrations:
       - integrations/phonetrack
       - integrations/reitti
       - integrations/traccar
-  - label: Your own
+  - label: Other
     pages: [integrations/custom-backend]
   - label: Several backends
     pages: [integrations/forwarder, integrations/forwarder-reference]

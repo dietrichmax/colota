@@ -4,9 +4,17 @@
  */
 
 import { type ReactNode, useRef } from "react"
+import { CheckIcon } from "./icons.tsx"
 import "./Menu.css"
 
-type MenuItem = { label: string; icon: ReactNode; onSelect: () => void }
+type MenuItem = {
+  label: string
+  sub?: string
+  icon: ReactNode
+  /** Set on the items of a choice, true on the one that holds. */
+  current?: boolean
+  onSelect: () => void
+}
 
 type Props = {
   label: string
@@ -16,16 +24,18 @@ type Props = {
   items: MenuItem[]
 }
 
-/** A popover of actions under its button: modal for the focus and Esc, but without a scrim. */
+/** A popover of actions or choices under its button: modal for the focus and Esc, but without a scrim. */
 export function Menu({ label, trigger, head, items }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const close = () => dialog.current!.close()
 
   function open(button: HTMLElement) {
     const box = button.getBoundingClientRect()
-    dialog.current!.style.setProperty("--anchor-top", `${box.bottom + 8}px`)
     dialog.current!.style.setProperty("--anchor-right", `${document.documentElement.clientWidth - box.right}px`)
     dialog.current!.showModal()
+    // Up from the button's edge where it would run off the screen.
+    const top = Math.max(8, Math.min(box.bottom + 8, window.innerHeight - dialog.current!.offsetHeight - 8))
+    dialog.current!.style.setProperty("--anchor-top", `${top}px`)
   }
 
   return (
@@ -40,17 +50,22 @@ export function Menu({ label, trigger, head, items }: Props) {
         <div className="menu-body">
           {head}
           <ul>
-            {items.map(({ label, icon, onSelect }) => (
-              <li key={label}>
+            {items.map(({ label, sub, icon, current, onSelect }, index) => (
+              <li key={index}>
                 <button
                   type="button"
+                  aria-pressed={current}
                   onClick={() => {
                     close()
                     onSelect()
                   }}
                 >
                   {icon}
-                  {label}
+                  <span className="menu-text">
+                    <span>{label}</span>
+                    {sub && <span className="menu-sub">{sub}</span>}
+                  </span>
+                  {current && <CheckIcon size={20} />}
                 </button>
               </li>
             ))}

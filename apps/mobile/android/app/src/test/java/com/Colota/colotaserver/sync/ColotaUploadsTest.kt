@@ -199,6 +199,38 @@ class ColotaUploadsTest {
     }
 
     @Test
+    fun `a new connection lifts the hold of a failed pass but not of a 429`() = runBlocking {
+        pair()
+        coEvery { sync.sync(any(), any()) } returnsMany listOf(Answer.Retry(0), Answer.RateLimited(120))
+
+        uploads.run(userAsked = false)
+        assertTrue(uploads.backingOff)
+        uploads.run(userAsked = false)
+        coVerify(exactly = 1) { sync.sync(any(), any()) }
+        uploads.run(userAsked = false, reconnected = true)
+        coVerify(exactly = 2) { sync.sync(any(), any()) }
+
+        assertFalse(uploads.backingOff)
+        uploads.run(userAsked = false, reconnected = true)
+        coVerify(exactly = 2) { sync.sync(any(), any()) }
+    }
+
+    @Test
+    fun `a new connection starts the backoff again`() = runBlocking {
+        pair()
+        coEvery { sync.sync(any(), any()) } returns Answer.Retry(0)
+        repeat(4) {
+            uploads.run(userAsked = false)
+            now += uploads.holdMs()
+        }
+        uploads.run(userAsked = false)
+        assertEquals(900_000, uploads.holdMs())
+
+        uploads.run(userAsked = false, reconnected = true)
+        assertEquals(30_000, uploads.holdMs())
+    }
+
+    @Test
     fun `a 429 holds for its Retry-After, at most 15 minutes, and 15 minutes without one`() = runBlocking {
         pair()
         coEvery { sync.sync(any(), any()) } returnsMany listOf(

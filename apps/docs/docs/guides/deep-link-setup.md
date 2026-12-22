@@ -1,19 +1,19 @@
 ---
-title: "Deep Link Setup"
+title: "Deep link setup"
 description: "Setup links and QR codes, the link generator and its parameters"
 ---
 
 Configure Colota instantly using a `colota://setup` URL. Generate a link or QR code with your server settings and share it with users - no manual typing required.
 
-## Link Generator
+## Link generator
 
 Fill in the settings you want to configure. Only the fields you set will be included - everything else keeps its current value on the device, except that a new API template also brings its field names, custom fields and HTTP method. All processing happens in your browser - no data is sent to any server.
 
 {{< deep-link-generator >}}
 
-## Sharing From the App
+## Sharing from the app
 
-You can also generate a setup link straight from an existing installation, without the browser generator. Open **Settings → Share setup**, tick which categories to include - Tracking, Sync, API, Geofences, Tracking profiles and Credentials - and tap **Share** to send the `colota://setup` link through any app.
+You can also generate a setup link straight from an existing installation, without the browser generator. Open **Settings › Share setup**, tick which categories to include - Tracking, Sync, API, Geofences, Tracking profiles and Credentials - and tap **Share** to send the `colota://setup` link through any app.
 
 {{< screenshots "ShareSetup|Share setup" >}}
 
@@ -21,7 +21,7 @@ Credentials are off by default. Enabling them puts your username, password, bear
 
 Geofences and tracking profiles can also be shared on their own from the [Geofences](geofencing.md#sharing-zones) and Tracking profiles screens.
 
-## How It Works
+## How it works
 
 {{< screenshots "SetupImport|Import configuration" >}}
 
@@ -31,15 +31,15 @@ Geofences and tracking profiles can also be shared on their own from the [Geofen
 4. User taps **Apply Configuration** to save or **Cancel** to discard
 5. Settings are persisted, a running tracking session restarts with them, and the app navigates to the Dashboard
 
-## URL Format
+## URL format
 
-```
+```text {title="Setup link"}
 colota://setup?config=BASE64_ENCODED_JSON
 ```
 
 The `config` parameter is a base64-encoded JSON object. Only include the settings you want to change - everything else keeps its current value. A new `apiTemplate` also sets that template's field names, custom fields and HTTP method.
 
-## Parameter Reference
+## Parameter reference
 
 | Parameter | Type | Description |
 | --- | --- | --- |
@@ -114,7 +114,7 @@ Imported profiles are appended by default. When both profiles and geofences are 
 
 You can build links with profiles using the in-browser generator above, the Node.js or Python snippets below, or by sharing profiles directly from the Tracking profiles screen in the app. The generator has no Bluetooth device condition, because the profile needs the device's address; share those profiles from the app.
 
-## Generating Links Programmatically
+## Generating links programmatically
 
 ### Using Node.js
 
@@ -145,7 +145,7 @@ print(f'colota://setup?config={encoded}')
 "
 ```
 
-## Security Notes
+## Security notes
 
 - The configuration URL is not encrypted. Avoid putting sensitive tokens in QR codes displayed in public.
 - All settings are shown to the user for confirmation before being applied.

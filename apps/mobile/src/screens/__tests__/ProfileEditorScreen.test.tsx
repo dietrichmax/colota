@@ -517,7 +517,9 @@ describe("ProfileEditorScreen", () => {
 
       expect(getByTestId("accuracy-input").props.value).toBe("")
       expect(
-        getByText(/^At least 1 m\. Empty uses the 50 m from Tracking & sync\. .* also counts for a speed condition\.$/)
+        getByText(
+          /^At least 1 m\. Empty uses the 50 m from Tracking & sync\. .* can also switch a speed profile on or off\.$/
+        )
       ).toBeTruthy()
       unmount()
 

@@ -90,7 +90,7 @@ The App **only transmits data to a server endpoint that you configure**. No data
 - Data is sent via HTTPS (HTTP is only allowed for local/private network addresses). Self-signed or private-CA TLS certificates are supported by importing the CA in the in-app mTLS Settings (Trusted Server CA). Trust is scoped to Colota only
 - If you pair the App with a Colota Server, it uploads your history there, encrypted on your device
 - If you share a live link, the App uploads the points it records while the link runs, encrypted with a key that only the link carries. Anyone you give the link to can see them until it ends
-- The **Test Connection** button sends a request to your configured endpoint to verify it works. These requests go only to your own server
+- The **Test connection** button sends a request to your configured endpoint to verify it works. These requests go only to your own server
 - No analytics, tracking pixels, or advertising networks are used
 - No data is shared with the developer, advertisers or analytics providers
 
@@ -108,7 +108,7 @@ The GMS variant of the App is distributed via Google Play, which may collect dat
 
 The App displays maps using a self-hosted tile server at [maps.mxd.codes](https://maps.mxd.codes), operated by the developer on a VPS provided by [netcup](https://www.netcup.de). No CDN, proxy or other external service (e.g. Cloudflare) sits in front of the server. When the map is visible or offline map packs are downloaded, your device makes requests to this server to fetch vector tiles. Downloaded tiles are cached in the app's local database for offline use. Requests identify the App by name and version (for example `Colota/1.14.0`) so that app traffic can be told apart from unknown bulk callers when logging is switched on. No device, install or user identifier is sent, and the value is the same for every install of a given version. Access logging is disabled for all requests by default. Logging may be enabled temporarily to investigate abuse or operational issues. No cookies or tracking are used. A custom tile server URL can be configured in Settings and receives the same requests. See the [tile server guide](/docs/guides/tile-server) for more details.
 
-The web interface of Colota Server shows maps from the same tile server. Your browser loads the tiles, fonts and map icons from it directly, so these requests carry your IP address, the address of your Colota Server and the map areas you view. The same logging rules apply.
+The web interface of Colota Server shows maps from the same tile server unless an admin of that server set another one or added map layers. The tile server of the map you view then receives these requests instead. Your browser loads the tiles, fonts and map icons from it directly, so these requests carry your IP address, the address of your Colota Server and the map areas you view. The same logging rules apply.
 
 ### No Other Third Parties
 

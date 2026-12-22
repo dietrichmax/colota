@@ -874,7 +874,7 @@
   "profile.when.faster": "{{speed}}보다 빠를 때",
   "profile.when.slower": "{{speed}}보다 느릴 때",
   "profileEditor.accuracy": "정확도 필터",
-  "profileEditor.accuracy.hint": "최소 1 {{unit}}. 비워 두면 위치 기록 및 동기화의 {{threshold}}을(를) 써요. 값을 넣으면 이 프로필이 기록하는 측정값이 달라지고, 더 느슨한 값은 속도 조건에도 쓰여요.",
+  "profileEditor.accuracy.hint": "최소 1 {{unit}}. 비워 두면 위치 기록 및 동기화의 {{threshold}}을(를) 써요. 값을 넣으면 이 프로필이 기록하는 측정값이 달라져요. 더 느슨한 값이면 덜 정확한 측정값으로도 속도 프로필이 켜지거나 꺼질 수 있어요.",
   "profileEditor.accuracy.hintOff": "최소 1 {{unit}}. 비워 두면 위치 기록 및 동기화처럼 모든 측정값을 남기고, 값을 넣으면 이 프로필이 사용 중일 때 그보다 덜 정확한 측정값을 버려요.",
   "profileEditor.activation": "활성화 지연",
   "profileEditor.activation.hint": "조건이 얼마나 유지되어야 전환할지 정해요. 0이면 바로 전환하고, 길게 하면 잠깐 꽂거나 뽑는 것은 무시해요.",

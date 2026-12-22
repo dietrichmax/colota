@@ -5,7 +5,7 @@ aliases:
   - /docs/configuration/server-settings/
 ---
 
-Found under **Settings → Connection**. The Server card opens with a line that says what sync is doing now (Synced, Not synced yet, Sync failing with the server's own sentence, No network, No server, Offline mode), then the settings that produced it. The Server details card below it opens [Request format](./request-format), [Authentication](./authentication) and [Client certificate](./mtls), each row showing its stored value. How often Colota syncs, and over which networks, is set in [Tracking & sync](./tracking-sync).
+Found under **Settings › Connection**. The Server card opens with a line that says what sync is doing now (Synced, Not synced yet, Sync failing with the server's own sentence, No network, No server, Offline mode), then the settings that produced it. The Server details card below it opens [Request format](./request-format), [Authentication](./authentication) and [Client certificate](./mtls), each row showing its stored value. How often Colota syncs, and over which networks, is set in [Tracking & sync](./tracking-sync).
 
 {{< screenshots "ConnectionSettings|Connection" >}}
 
@@ -18,17 +18,17 @@ Found under **Settings → Connection**. The Server card opens with a line that 
 
 Your server endpoint must accept HTTP or HTTPS requests (POST or GET depending on your HTTP method setting). The field's placeholder shows the shape the chosen backend template expects. The address is saved when you leave the field, not on every keystroke, and only when it passes: an address without `http://` or `https://` and a host is refused, and plain `http://` to a public host is refused with "http is refused for a public host. Use https." Plain `http://` to a private host (`192.168.x`, `10.x`, `172.16-31.x`, `100.64.x`, `localhost`) is saved with a warning that it is not encrypted, and an address carrying a key in its query string is saved with a warning that the key is stored with settings, not encrypted, and included in setup links.
 
-Self-signed and private-CA certificates are supported via three trust paths (system CAs, user-installed device CAs, or an in-app imported CA). Servers that require client-certificate authentication (mTLS) are also supported. See the [mTLS guide](./mtls) for setup.
+Certificates from a public CA work without setup. For a private CA or a self-signed certificate, import the certificate in the app under **Settings › Connection › Client certificate › Trusted server CA**. A CA installed in Android's own settings is not trusted. Servers that require client-certificate authentication (mTLS) are supported. See the [mTLS guide](./mtls) for setup.
 
 On **Android 17+**, connecting to another device on the local network (everything above except `localhost`) requires the **ACCESS_LOCAL_NETWORK** permission. Colota requests this when you use **Test connection**. See [Permissions](/docs/development/permissions#local-network-access) for details.
 
 **Test connection** sits under the field. It sends your latest recorded location to the address with your credentials, so it needs one recorded fix, and it is disabled with the reason until it has one or while the address does not pass. The result stays under the button until the next test or an edit: **Reachable** with the HTTP status and the time, or **Not reachable** with the status or "No response" and the server's own sentence. Test saves nothing itself; the field does, when you leave it.
 
-### Multiple Backends
+### Multiple backends
 
 Colota sends to a single endpoint. To forward locations to multiple services simultaneously (e.g. Dawarich + Home Assistant), use [colota-forwarder](../integrations/forwarder.md) - point Colota at the forwarder and configure each target in the forwarder's environment variables.
 
-### URL Variables
+### URL variables
 
 You can use template variables in your endpoint URL for hive-style partitioning or date-based routing. Variables are resolved per location using the location's timestamp, not the current wall clock time, so queued or delayed sends use the correct date.
 
@@ -44,11 +44,11 @@ You can use template variables in your endpoint URL for hive-style partitioning 
 
 This is useful for backends that organize data by date (e.g. S3 with hive partitioning).
 
-## Offline Mode
+## Offline mode
 
-Enable **Offline mode** under **Settings → Connection** to use Colota as a standalone tracker without any server. Locations are recorded and stored locally on-device.
+Enable **Offline mode** under **Settings › Connection** to use Colota as a standalone tracker without any server. Locations are recorded and stored locally on-device.
 
-### Enabling Offline Mode
+### Enabling offline mode
 
 When you toggle offline mode on with unsent locations still in the queue, a dialog offers several options:
 
@@ -58,7 +58,7 @@ When you toggle offline mode on with unsent locations still in the queue, a dial
 
 If no locations are queued, offline mode enables immediately.
 
-### What Changes in Offline Mode
+### What changes in offline mode
 
 The UI simplifies to remove sync-related elements that don't apply:
 
@@ -78,17 +78,17 @@ The UI simplifies to remove sync-related elements that don't apply:
 - Database statistics (Total locations, Storage)
 - Data cleanup (Delete older locations, Delete all locations, Compact database)
 
-### Disabling Offline Mode
+### Disabling offline mode
 
 Toggle offline mode off in Settings to return to online mode. If you had an endpoint configured before, syncing resumes with your previous settings. Any locations that were kept in the queue will be sent on the next sync cycle.
 
-## Retry Behavior
+## Retry behavior
 
 A location counts as delivered only when your server responds with a `2xx` status - any other status or a network error is treated as a failure and retried. For custom endpoints, make sure your script or webhook returns `2xx` on success.
 
 When sync attempts fail, Colota uses exponential backoff:
 
-```
+```text {title="Retry schedule"}
 Attempt 1: Immediate
 Attempt 2: +30s delay
 Attempt 3: +60s delay (1 minute)
@@ -96,6 +96,6 @@ Attempt 4: +300s delay (5 minutes)
 Attempt 5+: +900s delay (15 minutes)
 ```
 
-Failed uploads stay in the queue and are retried indefinitely until they succeed. No data is ever dropped due to failed sync attempts. You can clear the queue manually in Settings > Data management if needed.
+Failed uploads stay in the queue and are retried indefinitely until they succeed. No data is ever dropped due to failed sync attempts. You can clear the queue manually in Settings › Data management if needed.
 
-The app also auto-syncs when network connectivity is restored.
+A new connection ends the wait and starts the schedule again. An upload that was due while the phone was offline starts shortly after it reconnects, see [Sync interval](/docs/configuration/tracking-sync#sync-interval).

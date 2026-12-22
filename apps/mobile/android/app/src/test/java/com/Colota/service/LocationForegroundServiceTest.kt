@@ -445,13 +445,10 @@ class LocationForegroundServiceTest {
     }
 
     @Test
-    fun `a fix only a looser speed profile accepts reaches it with its chip speed and is not recorded`() = testScope.runTest {
-        every { profileManager.looserSpeedProfileTakes(75f) } returns true
-        val location = mockLocation(accuracy = 75f, speed = 33f)
+    fun `a fix the global filter drops hands its chip speed to the looser speed profiles and is not recorded`() = testScope.runTest {
+        invokeHandleLocationUpdate(mockLocation(accuracy = 75f, speed = 33f))
 
-        invokeHandleLocationUpdate(location)
-
-        verify { profileManager.onLooserFix(location, 33f) }
+        verify { profileManager.onLooserFix(75f, 33f) }
         verify(exactly = 0) { profileManager.onLocationUpdate(any()) }
         verify(exactly = 0) { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
@@ -459,41 +456,46 @@ class LocationForegroundServiceTest {
     @Test
     fun `an active looser speed profile keeps judging on the fixes it records`() = testScope.runTest {
         setField("profileAccuracyThreshold", 1500f)
-        every { profileManager.looserSpeedProfileTakes(75f) } returns true
         every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
-        val location = mockLocation(accuracy = 75f, speed = 33f)
 
-        invokeHandleLocationUpdate(location)
+        invokeHandleLocationUpdate(mockLocation(accuracy = 75f, speed = 33f))
 
-        verify { profileManager.onLooserFix(location, 33f) }
+        verify { profileManager.onLooserFix(75f, 33f) }
         verify { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
-    fun `a looser speed profile gets the chip speed, not the one the fallback derives`() = testScope.runTest {
-        every { profileManager.looserSpeedProfileTakes(75f) } returns true
+    fun `a fix without a chip speed tells the looser speed profiles nothing, whatever the fallback derives`() = testScope.runTest {
+        setField("profileAccuracyThreshold", 1500f)
+        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
         val now = System.currentTimeMillis()
         setField("lastKnownLocation", mockLocation(time = now - 5_000, distanceTo = 50f))
-        var derived = false
         val location = mockLocation(accuracy = 75f, hasSpeed = false, time = now)
-        every { location.hasSpeed() } answers { derived }
-        every { location.setSpeed(any()) } answers { derived = true }
+        every { location.setSpeed(any()) } just Runs
 
         invokeHandleLocationUpdate(location)
 
         verify { location.setSpeed(any()) }
-        verify { profileManager.onLooserFix(location, null) }
+        verify(exactly = 0) { profileManager.onLooserFix(any(), any()) }
     }
 
     @Test
-    fun `a fix only a looser speed profile accepts leaves the impossible travel run alone`() = testScope.runTest {
-        every { profileManager.looserSpeedProfileTakes(75f) } returns true
-        setField("lastKnownLocation", mockLocation(time = System.currentTimeMillis() - 5_000))
-        setField("impossibleJumpRejections", 2)
+    fun `a coarse position far from the last fix still hands over its chip speed, since the jump filter judges positions`() = testScope.runTest {
+        val now = System.currentTimeMillis()
+        setField("lastKnownLocation", mockLocation(time = now - 10_000, distanceTo = 1_500f))
 
-        invokeHandleLocationUpdate(mockLocation(accuracy = 75f))
+        invokeHandleLocationUpdate(mockLocation(accuracy = 75f, speed = 33f, time = now))
 
-        assertEquals(2, getField<Int>("impossibleJumpRejections"))
+        verify { profileManager.onLooserFix(75f, 33f) }
+    }
+
+    @Test
+    fun `a coarse fix in a pause zone switches no profile, so it cannot open the way for one that ends the pause`() = testScope.runTest {
+        setField("insidePauseZone", true)
+
+        invokeHandleLocationUpdate(mockLocation(accuracy = 75f, speed = 5f))
+
+        verify(exactly = 0) { profileManager.onLooserFix(any(), any()) }
     }
 
     @Test

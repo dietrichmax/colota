@@ -1,5 +1,5 @@
 ---
-title: "Build from Source"
+title: "Build from source"
 description: "Both builds with Gradle"
 ---
 

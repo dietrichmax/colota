@@ -91,43 +91,84 @@ function initOutline() {
   headings.forEach((h) => observer.observe(h))
 }
 
+// The menu covers the text it jumps to, so it closes with the jump, a tap beside it and Escape.
+function initPagebarMenu() {
+  const menu = document.querySelector(".pagebar-toc")
+  if (!menu) return
+  document.addEventListener("click", (event) => {
+    if (!menu.contains(event.target) || event.target.closest("a")) menu.open = false
+  })
+  menu.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !menu.open) return
+    menu.open = false
+    menu.querySelector("summary").focus()
+  })
+}
+
+// Brings the current page into view where the list is taller than the window; near the top it stays where it is.
+function initSidebar() {
+  const side = document.querySelector(".side")
+  const current = side?.querySelector(".side-item.on")
+  if (!current) return
+  const below = current.getBoundingClientRect().bottom - side.getBoundingClientRect().bottom
+  if (below > 0) side.scrollTop = below + side.clientHeight / 2
+}
+
 function initCopy() {
-  for (const pre of document.querySelectorAll(".prose pre")) {
-    let wrap = pre.parentElement
-    if (!wrap.classList.contains("highlight")) {
-      wrap = document.createElement("div")
-      wrap.className = "highlight"
-      pre.before(wrap)
-      wrap.append(pre)
-    }
-    const tools = document.createElement("div")
-    tools.className = "code-tools"
-    const lang = pre.querySelector("code[data-lang]")?.dataset.lang
-    if (lang) {
-      const label = document.createElement("span")
-      label.className = "code-lang"
-      label.textContent = lang
-      tools.append(label)
-    }
+  for (const head of document.querySelectorAll(".code-head")) {
+    const pre = head.parentElement.querySelector("pre")
     const button = document.createElement("button")
     button.type = "button"
     button.className = "copy"
-    button.textContent = "Copy"
+    button.innerHTML = '<svg class="i sm" aria-hidden="true"><use href="#i-copy"></use></svg><span>Copy</span>'
+    const label = button.lastChild
     button.addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(pre.innerText.replace(/\n$/, ""))
-        button.textContent = "Copied"
+        label.textContent = "Copied"
       } catch {
-        button.textContent = "Select and copy"
+        label.textContent = "Select and copy"
       }
-      setTimeout(() => (button.textContent = "Copy"), 1500)
+      setTimeout(() => (label.textContent = "Copy"), 1500)
     })
-    tools.append(button)
-    wrap.append(tools)
+    head.append(button)
   }
+}
+
+function initTabs() {
+  document.querySelectorAll("[data-tabs]").forEach((box, b) => {
+    const list = box.querySelector("[role=tablist]")
+    const tabs = [...list.children]
+    const panels = [...box.querySelectorAll(":scope > [role=tabpanel]")]
+    const select = (i) =>
+      tabs.forEach((tab, n) => {
+        tab.setAttribute("aria-selected", String(n === i))
+        tab.tabIndex = n === i ? 0 : -1
+        panels[n].hidden = n !== i
+      })
+    tabs.forEach((tab, i) => {
+      tab.id = `tab-${b}-${i}`
+      panels[i].id = `tab-${b}-${i}-panel`
+      tab.setAttribute("aria-controls", panels[i].id)
+      panels[i].setAttribute("aria-labelledby", tab.id)
+      tab.addEventListener("click", () => select(i))
+      tab.addEventListener("keydown", (event) => {
+        const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
+        if (!step) return
+        const next = (i + step + tabs.length) % tabs.length
+        select(next)
+        tabs[next].focus()
+      })
+    })
+    list.hidden = false
+    select(0)
+  })
 }
 
 initTheme()
 initLightbox()
 initOutline()
+initPagebarMenu()
+initSidebar()
 initCopy()
+initTabs()

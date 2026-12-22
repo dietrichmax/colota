@@ -1,4 +1,4 @@
 ---
-title: "Docs"
-description: "Every page, in the sidebar's order."
+title: "Documentation"
+description: "Set up Colota, record your trips and manage your location history."
 ---

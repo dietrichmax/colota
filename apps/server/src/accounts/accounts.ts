@@ -11,6 +11,8 @@ import { hashPassword, verifyPassword } from "./passwords.ts"
 import { VERSION } from "../version.ts"
 
 export const SESSION_DAYS = 30
+/** Use extends a session up to this many days after its login, so a stolen cookie doesn't work forever. */
+const MAX_SESSION_DAYS = 90
 export const BROWSER_DAYS = 180
 const BROWSERS_PER_USER = 20
 
@@ -207,9 +209,10 @@ export function findSession(pool: Pool, token: string): Promise<{ user: User; re
     if (!rows.length) return undefined
     // At most once a day.
     const { rowCount } = await client.query(
-      `update sessions set expires_at = now() + make_interval(days => $2)
-       where token_hash = decode($1, 'hex') and expires_at < now() + make_interval(days => $2 - 1)`,
-      [hash, SESSION_DAYS]
+      `update sessions set last_used_at = now(),
+         expires_at = least(now() + make_interval(days => $2), created_at + make_interval(days => $3))
+       where token_hash = decode($1, 'hex') and last_used_at < now() - interval '1 day'`,
+      [hash, SESSION_DAYS, MAX_SESSION_DAYS]
     )
     return { user: rows[0], renewed: rowCount === 1 }
   })

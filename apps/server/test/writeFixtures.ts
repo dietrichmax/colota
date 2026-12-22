@@ -229,7 +229,9 @@ const statusFields = {
   android: "16",
   app: "1.23.0",
   tracking: true,
+  locationOn: true,
   locationAlways: true,
+  locationPrecise: true,
   batteryOptimized: true,
   unsent: 312,
   unsentSince: sealed(28_860)

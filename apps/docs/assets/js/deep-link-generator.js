@@ -4,7 +4,6 @@
  */
 
 // The colota://setup link generator. The form is the state: every change reads it back and rebuilds the link.
-import { encode } from "./vendor/uqr.mjs"
 import {
   API_TEMPLATE_NAMES,
   AUTH_TYPES,
@@ -23,20 +22,9 @@ import {
   newGeofence,
   newProfile
 } from "./setup-config.js"
+import { copyLink, field, flash, h, qrSvg } from "./setup-form.js"
 
 let uid = 0
-
-function h(tag, attrs = {}, ...children) {
-  const el = document.createElement(tag)
-  for (const [name, value] of Object.entries(attrs)) {
-    if (value === false || value == null) continue
-    if (name.startsWith("on")) el.addEventListener(name.slice(2), value)
-    else if (name === "checked" || name === "value") el[name] = value
-    else el.setAttribute(name, value === true ? "" : value)
-  }
-  el.append(...children.flat(Infinity).filter((c) => c != null && c !== false))
-  return el
-}
 
 const NOT_SET = ["", "-- not set --"]
 const BOOL = [NOT_SET, ["true", "Enabled"], ["false", "Disabled"]]
@@ -52,10 +40,6 @@ function control(kind, key, attrs = {}) {
     )
   }
   return h("input", { class: "field-input", id, "data-key": key, ...attrs })
-}
-
-function field(label, el, show) {
-  return h("div", { class: "gen-field", "data-show": show }, h("label", { for: el.id }, label), el)
 }
 
 const text = (label, key, attrs, show) => field(label, control("input", key, attrs), show)
@@ -333,31 +317,6 @@ function visibility(state) {
   }
 }
 
-function qrSvg(link) {
-  const { size, data } = encode(link, { ecc: "L", border: 2 })
-  let d = ""
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (data[y][x]) d += `M${x},${y}h1v1h-1z`
-  const ns = "http://www.w3.org/2000/svg"
-  const svg = document.createElementNS(ns, "svg")
-  svg.setAttribute("viewBox", `0 0 ${size} ${size}`)
-  svg.setAttribute("role", "img")
-  svg.setAttribute("aria-label", "QR code of the setup link")
-  const bg = document.createElementNS(ns, "rect")
-  bg.setAttribute("fill", "white")
-  bg.setAttribute("width", size)
-  bg.setAttribute("height", size)
-  const path = document.createElementNS(ns, "path")
-  path.setAttribute("fill", "black")
-  path.setAttribute("d", d)
-  svg.append(bg, path)
-  return svg
-}
-
-function flash(button, done, idle) {
-  button.textContent = done
-  setTimeout(() => (button.textContent = idle), 2000)
-}
-
 function update() {
   const state = read()
   visibility(state)
@@ -368,14 +327,7 @@ function update() {
   }
   const link = buildSetupLinkFromConfig(config)
   const copy = h("button", { type: "button", class: "button primary" }, "Copy link")
-  copy.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(link)
-      flash(copy, "Copied!", "Copy link")
-    } catch {
-      flash(copy, "Select the link and copy it", "Copy link")
-    }
-  })
+  copy.addEventListener("click", () => copyLink(copy, link))
   const download = h("button", { type: "button", class: "button secondary" }, "Download JSON")
   download.addEventListener("click", () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify(config, null, 2)], { type: "application/json" }))

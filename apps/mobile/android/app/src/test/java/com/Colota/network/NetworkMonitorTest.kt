@@ -115,6 +115,53 @@ class NetworkMonitorTest {
         assertTrue(monitor.isVpnConnected())
     }
 
+    /** The sync loop waits on this for its missed tick, so mobile data coming back has to show up too. */
+    @Test
+    fun `the connection follows validation and loss, and repeats of it are equal`() {
+        val cm = mockk<ConnectivityManager>(relaxed = true)
+        val slot = slot<ConnectivityManager.NetworkCallback>()
+        every { cm.registerDefaultNetworkCallback(capture(slot)) } just Runs
+        val monitor = newMonitorWith(cm)
+        assertNull(monitor.connection.value)
+
+        val caps = mockk<NetworkCapabilities>(relaxed = true)
+        every { caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) } returns true
+        slot.captured.onCapabilitiesChanged(mockk(relaxed = true), caps)
+        assertEquals(NetworkMonitor.Connection(false, false, "", emptySet()), monitor.connection.value)
+
+        every { caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) } returns true
+        slot.captured.onCapabilitiesChanged(mockk(relaxed = true), caps)
+        val online = monitor.connection.value
+        assertEquals(NetworkMonitor.Connection(true, false, "", emptySet()), online)
+
+        every { caps.linkDownstreamBandwidthKbps } returns 5_000
+        slot.captured.onCapabilitiesChanged(mockk(relaxed = true), caps)
+        assertSame(online, monitor.connection.value)
+
+        slot.captured.onLost(mockk(relaxed = true))
+        assertNull(monitor.connection.value)
+    }
+
+    /** Android keeps a tunnel validated with no network under it, so nothing else shows that data is back. */
+    @Test
+    fun `mobile data returning under a VPN changes the connection`() {
+        val cm = mockk<ConnectivityManager>(relaxed = true)
+        val slot = slot<ConnectivityManager.NetworkCallback>()
+        every { cm.registerDefaultNetworkCallback(capture(slot)) } just Runs
+        val monitor = newMonitorWith(cm)
+        val caps = mockk<NetworkCapabilities>(relaxed = true)
+        every { caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) } returns true
+        every { caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) } returns true
+        every { caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) } returns true
+        slot.captured.onCapabilitiesChanged(mockk(relaxed = true), caps)
+        val tunnelOnly = monitor.connection.value
+
+        every { caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) } returns true
+        slot.captured.onCapabilitiesChanged(mockk(relaxed = true), caps)
+        assertNotEquals(tunnelOnly, monitor.connection.value)
+        assertTrue(monitor.isVpnConnected())
+    }
+
     @Test
     fun `the wifi transport callback notifies the listener on availability and loss`() {
         val cm = mockk<ConnectivityManager>(relaxed = true)

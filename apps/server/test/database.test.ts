@@ -122,7 +122,7 @@ test("every table with household data has forced row-level security and a househ
   // Attempts are counted before anyone is known, by hashed keys; the others hold no household data.
   assert.deepEqual(
     rows.map((row) => row.name),
-    ["attempts", "migrations", "setup"]
+    ["attempts", "map_layers", "migrations", "setup"]
   )
 })
 

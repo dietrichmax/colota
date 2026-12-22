@@ -38,7 +38,9 @@ test("a newer phone's fields are skipped and one of another type is unknown, so 
     android: null,
     app: null,
     tracking: null,
+    locationOn: null,
     locationAlways: null,
+    locationPrecise: null,
     batteryOptimized: null,
     unsent: 3,
     unsentSince: null

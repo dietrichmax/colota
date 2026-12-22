@@ -8,9 +8,9 @@ import { isoTime } from "../../../history/exportText.ts"
 import { ago } from "../../../utils/dates.ts"
 import { unsentText } from "./statusText.ts"
 
-/** What the phone said about its queue and app, and when it said it. */
-export function StatusFacts({ status }: { status: DeviceStatus }) {
-  const unsent = unsentText(status)
+/** What the phone said about its queue and app, and when it said it. A `silent` phone's count is long out of date. */
+export function StatusFacts({ status, silent }: { status: DeviceStatus; silent: boolean }) {
+  const unsent = silent ? "Unknown" : unsentText(status)
   return (
     <dl className="phone-facts">
       {unsent && (
