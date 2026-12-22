@@ -11,6 +11,10 @@ import com.Colota.data.DatabaseHelper
 import com.Colota.util.TimedCache
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
@@ -59,6 +63,10 @@ class SyncManager(
     @Volatile private var apiFormat: ApiFormat = ApiFormat.FIELD_MAPPED
     @Volatile private var overlandBatchSize: Int = 50
     @Volatile private var sendsTransitions: Boolean = false
+
+    // Kept across a restart: every settings save restarts the loops
+    private val due = DueUpload(networkMonitor, clock, ::isSyncAllowed)
+    private val colotaDue = DueUpload(networkMonitor, clock, ::isSyncAllowed)
 
     private var syncJob: Job? = null
     private var colotaJob: Job? = null
@@ -119,10 +127,17 @@ class SyncManager(
         AppLogger.d(TAG, "Starting periodic sync: interval=${syncIntervalSeconds}s, endpoint=${if (endpoint.isBlank()) "NONE" else AppLogger.maskSensitiveUrlValues(endpoint)}")
         syncJob = scope.launch {
             var resumingWait = false
+            var backoffStep = 0
+            var backoffServed = false
             while (isActive) {
-                val baseDelay = calculateNextSyncDelay(resumingWait)
-                resumingWait = withTimeoutOrNull(baseDelay * 1000L) { intervalChanged.receive() } != null
+                val waitMs = calculateNextSyncDelay(resumingWait) * 1000L
+                val early = if (backoffServed) true else withTimeoutOrNull(waitMs) {
+                    merge(intervalChanged.receiveAsFlow().map { false }, due.reconnects(waitMs).map { true }).first()
+                }
+                backoffServed = false
+                resumingWait = early == false
                 if (resumingWait) continue
+                if (early == true) schedule.restart()
 
                 val queued = getCachedQueuedCount()
                 val allowed = isSyncAllowed()
@@ -131,11 +146,15 @@ class SyncManager(
                     AppLogger.d(TAG, "Sync tick: queue=$queued allowed=$allowed" + if (endpoint.isBlank()) " endpoint=NONE" else "")
                 }
                 if (!allowed) {
+                    due.refused()
                     continue
                 }
+                if (due.reconnectedSinceFailure()) backoffStep = 0
+                due.started()
                 val rateLimitWait = rateLimitWaitSeconds()
                 if (rateLimitWait > 0) {
                     AppLogger.d(TAG, "Sync skipped: rate limited for ${rateLimitWait}s")
+                    due.failed()
                     continue
                 }
 
@@ -150,6 +169,7 @@ class SyncManager(
                                     AppLogger.i(TAG, "Sync restored")
                                 }
                                 consecutiveFailures = 0
+                                backoffStep = 0
                                 null
                             } else {
                                 "Sync failed"
@@ -169,7 +189,9 @@ class SyncManager(
                                 getCachedQueuedCount()
                             )
                         }
-                        applyBackoffDelay()
+                        due.failed()
+                        // Instant mode adds its retry interval to the backoff
+                        backoffServed = waitOutBackoff(++backoffStep) && syncIntervalSeconds > 0
                     }
                 }
             }
@@ -179,9 +201,22 @@ class SyncManager(
         colotaJob = colota?.takeIf { paired }?.let { uploads ->
             scope.launch {
                 if (isSyncAllowed()) uploads.started()
+                var retryInMs: Long? = null
                 while (isActive) {
-                    delay(maxOf(syncIntervalSeconds.toLong(), COLOTA_MIN_INTERVAL_SECONDS) * 1000L)
-                    if (isSyncAllowed()) uploads.run(userAsked = false)
+                    val waitMs = retryInMs ?: (maxOf(syncIntervalSeconds.toLong(), COLOTA_MIN_INTERVAL_SECONDS) * 1000L)
+                    retryInMs = null
+                    withTimeoutOrNull(waitMs) { colotaDue.reconnects(waitMs).first() }
+                    if (!isSyncAllowed()) {
+                        colotaDue.refused()
+                        continue
+                    }
+                    val reconnected = colotaDue.reconnectedSinceFailure()
+                    colotaDue.started()
+                    uploads.run(userAsked = false, reconnected = reconnected)
+                    if (uploads.backingOff) {
+                        colotaDue.failed()
+                        retryInMs = uploads.holdMs()
+                    }
                 }
             }
         }
@@ -309,6 +344,8 @@ class SyncManager(
         val countBefore = pendingCount()
         val pass = syncQueue(onProgress = null)
         val countAfter = pendingCount()
+        // Cut off after some rows it counts as a success, but the rest is still due
+        if (pass.stopped) due.failed()
 
         invalidateQueueCache()
 
@@ -328,16 +365,17 @@ class SyncManager(
         AppLogger.w(TAG, "Rate limited: holding uploads for ${wait}s")
     }
 
-    private suspend fun applyBackoffDelay() {
-        val backoffSeconds = SyncSchedule.backoffSeconds(consecutiveFailures)
+    /** False when a changed connection ended it early. */
+    private suspend fun waitOutBackoff(step: Int): Boolean {
+        val backoffSeconds = SyncSchedule.backoffSeconds(step)
 
         AppLogger.w(TAG, "Backoff: ${backoffSeconds}s")
 
-        delay(backoffSeconds * 1000L)
+        return withTimeoutOrNull(backoffSeconds * 1000L) { due.awaitConnectionChange() } == null
     }
 
     /** What one pass moved. It caps at [MAX_BATCHES_PER_SYNC], so it need not empty the queue. */
-    data class SyncPass(val sent: Int, val failed: Int, val skippedInFlight: Int = 0)
+    data class SyncPass(val sent: Int, val failed: Int, val skippedInFlight: Int = 0, val stopped: Boolean = false)
 
     private suspend fun syncQueue(onProgress: ((sent: Int, failed: Int) -> Unit)? = null): SyncPass = coroutineScope {
         // Snapshot volatile config so it stays consistent for the entire sync pass
@@ -444,7 +482,7 @@ class SyncManager(
             markSuccess()
         }
 
-        SyncPass(totalSucceeded, totalFailed, skippedInFlight)
+        SyncPass(totalSucceeded, totalFailed, skippedInFlight, passStopped)
     }
 
     private fun calculateNextSyncDelay(resumingWait: Boolean): Long {

@@ -231,6 +231,8 @@ Attempt 4: +300s delay (5 minutes)
 Attempt 5+: +900s delay (15 minutes)
 ```
 
+A new connection ends the wait and starts the schedule again.
+
 Failed items stay in the queue indefinitely until they succeed. The queue can be cleared manually in Settings › Data management if needed.
 
 ## Network requirements
