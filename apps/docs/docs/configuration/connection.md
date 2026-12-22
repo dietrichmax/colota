@@ -98,4 +98,4 @@ Attempt 5+: +900s delay (15 minutes)
 
 Failed uploads stay in the queue and are retried indefinitely until they succeed. No data is ever dropped due to failed sync attempts. You can clear the queue manually in Settings › Data management if needed.
 
-The app also auto-syncs when network connectivity is restored.
+A new connection ends the wait and starts the schedule again. An upload that was due while the phone was offline starts shortly after it reconnects, see [Sync interval](/docs/configuration/tracking-sync#sync-interval).

@@ -155,7 +155,7 @@ If you denied the permission and the system no longer shows the dialog, reset it
 
 ## Locations not syncing on certain networks
 
-If **Sync only on** is set to Wi-Fi or Ethernet, a specific Wi-Fi network or VPN, uploads are skipped when the condition is not met. Locations continue to be recorded and queued locally - they sync automatically when the condition is satisfied.
+If **Sync only on** is set to Wi-Fi or Ethernet, a specific Wi-Fi network or VPN, uploads are skipped when the condition is not met. Locations continue to be recorded and queued locally - an upload that was due in the meantime starts shortly after the condition is met again.
 
 To change: **Settings › Tracking & sync › Sync only on**.
 
