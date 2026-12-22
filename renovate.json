@@ -50,6 +50,11 @@
       "enabled": false
     },
     {
+      "description": "React Native's Gradle plugin is built for one Gradle and Android Gradle plugin version, and a newer one can break the build. Update both by hand together with react-native, taking the versions from the RN upgrade helper template. This also turns off their security PRs, so check the Gradle advisories then.",
+      "matchPackageNames": ["gradle", "com.android.tools.build:gradle"],
+      "enabled": false
+    },
+    {
       "description": "The forwarder's own image, pinned in apps/forwarder/compose.yml, is bumped by hand after a forwarder-v tag.",
       "matchPackageNames": ["mxdcodes/colota-forwarder"],
       "enabled": false
