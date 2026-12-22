@@ -405,5 +405,14 @@ export const migrations = [
       alter table map_layers rename column tiles to url;
     end if;
   end $$;
+  `,
+  `
+  -- When the session's login was, which caps how long use extends it, and its last use, to the day.
+  alter table sessions
+    add column if not exists created_at timestamptz not null default now(),
+    add column if not exists last_used_at timestamptz not null default now();
+  alter table sessions no force row level security;
+  update sessions set last_used_at = expires_at - interval '30 days';
+  alter table sessions force row level security;
   `
 ]
