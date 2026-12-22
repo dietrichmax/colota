@@ -51,7 +51,7 @@ Colota stops tracking below 5% (when unplugged) and resumes automatically once y
 - Wait for GPS lock (can take 30-60 seconds)
 - Move to an open area away from buildings
 - Check if **High Accuracy** is enabled in device location settings
-- Enable **Filter Inaccurate Locations** in app settings
+- Enable **Filter inaccurate locations** in app settings
 
 ## Trips are split or merged in the wrong place
 
@@ -65,7 +65,7 @@ Colota starts a new trip after a 15-minute gap in fixes, so a long stop can brea
 4. Verify network connectivity
 5. Check the queue count in **Data management**
 
-**Common causes**: Wrong URL, HTTPS required for public endpoints, expired SSL certificate, incorrect authentication, mismatched field mapping, self-signed / private-CA server cert (see the [mTLS guide](/docs/configuration/mtls) for trust setup), **Sync Condition** restricting uploads to a specific network (Wi-Fi, SSID or VPN), missing local network permission on Android 16+.
+**Common causes**: Wrong URL, HTTPS required for public endpoints, expired SSL certificate, incorrect authentication, mismatched field mapping, self-signed / private-CA server cert (see the [mTLS guide](/docs/configuration/mtls) for trust setup), **Sync only on** restricting uploads to a specific network (Wi-Fi, SSID or VPN), missing local network permission on Android 16+.
 
 ### Test connection error messages
 

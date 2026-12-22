@@ -24,7 +24,8 @@
   --hero-shot-phone-width: 280px;
   --crop-ratio: 305 / 415;
   --crop-shift: -4.5%;
-  --hdr-inset: max(36px, calc((100vw - 1400px) / 2));
+  /* Header and footer start where the sidebar's text does. */
+  --frame-inset: max(28px, calc((100% - var(--page-width)) / 2 + 28px));
   --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace;
   --gutter: max(var(--space-xl), env(safe-area-inset-left, 0px));
   --shadow-floating: 0 1px 2px rgb(0 0 0 / 0.12), 0 8px 24px rgb(0 0 0 / 0.16);
@@ -42,6 +43,8 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { scroll-padding-top: calc(var(--header-height) + var(--space-lg)); -webkit-text-size-adjust: 100%; }
+/* Browsers fade it to their own gray, too faint on the dark fields. */
+::placeholder { color: var(--color-placeholder); opacity: 1; }
 body {
   margin: 0;
   background: var(--color-page);
@@ -80,11 +83,11 @@ button { font: inherit; color: inherit; }
   position: sticky; top: 0; z-index: 20;
   height: var(--header-height);
   display: flex; align-items: center; gap: var(--space-xxl);
-  padding: 0 var(--hdr-inset);
+  padding: 0 var(--frame-inset);
   background: var(--color-page);
   border-bottom: 1px solid var(--color-divider);
 }
-.brand { display: flex; align-items: center; gap: var(--space-md); font-weight: 600; font-size: var(--fs-heading); letter-spacing: -0.01em; font-feature-settings: "ss02" 1; }
+.brand { flex: none; display: flex; align-items: center; gap: var(--space-md); font-weight: 600; font-size: var(--fs-heading); letter-spacing: -0.01em; font-feature-settings: "ss02" 1; }
 .brand img { width: 28px; height: 28px; border-radius: var(--radius-sm); }
 .hdr-nav { margin-left: auto; display: flex; align-self: stretch; }
 .hdr-nav a {
@@ -99,7 +102,7 @@ button { font: inherit; color: inherit; }
   height: 2px; border-radius: var(--radius-xs) var(--radius-xs) 0 0; background: transparent;
 }
 .hdr-nav a.on::after { background: var(--color-primary); }
-.hdr-tools { display: flex; align-items: center; gap: var(--space-xs); padding-left: var(--space-md); border-left: 1px solid var(--color-divider); }
+.hdr-tools { display: flex; align-items: center; gap: var(--space-xs); margin-left: calc(var(--space-md) - var(--space-xxl)); padding-left: var(--space-md); border-left: 1px solid var(--color-divider); }
 .hdr-github { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-sm) var(--space-md); font-size: var(--fs-body); font-weight: 400; color: var(--color-text-secondary); }
 .hdr-github:hover { color: var(--color-text); }
 
@@ -107,19 +110,25 @@ button { font: inherit; color: inherit; }
 .foot {
   margin-top: auto;
   display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-sm) var(--space-xl);
-  padding: var(--space-xl) var(--gutter);
+  padding: var(--space-xl) var(--frame-inset);
   border-top: 1px solid var(--color-divider);
   font-size: var(--fs-description); line-height: 1.5; color: var(--color-text-secondary);
 }
 .foot p { margin: 0; }
 .foot nav { display: flex; flex-wrap: wrap; gap: var(--space-lg); }
-.foot a { text-decoration: underline; text-decoration-color: var(--color-divider); text-underline-offset: 3px; }
+.foot p a { text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 .foot a:hover { color: var(--color-text); }
 
 /* Phone tab bar: the app's BottomTabBar */
 .tabbar { display: none; }
 @media (max-width: 959px) {
+  html { scroll-padding-bottom: calc(var(--tabbar-height) + var(--space-lg) + env(safe-area-inset-bottom, 0px)); }
   body { padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom, 0px)); }
+  /* The page bar sticks below the header here, so a jump target clears both. */
+  .doc :is(h2, h3, h4) { scroll-margin-top: var(--size-touch); }
+  .foot { row-gap: 0; padding: var(--space-lg) var(--gutter) var(--space-sm); }
+  .foot nav { gap: 0 var(--space-md); }
+  .foot nav a { display: flex; align-items: center; min-height: var(--size-touch); }
   .hdr { gap: var(--space-sm); padding: 0 var(--space-xs) 0 var(--gutter); }
   .hdr-nav, .hdr-github { display: none; }
   .hdr-tools { margin-left: auto; border-left: 0; padding-left: 0; }

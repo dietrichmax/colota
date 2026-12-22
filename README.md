@@ -58,7 +58,7 @@ More screens in the [documentation](https://colota.app/docs/introduction#screens
 2. Grant location permissions (precise, all the time)
 3. Grant notification permission (optional; on Android 13+ refusing it hides the status notification)
 4. Disable battery optimization for Colota
-5. Press **Start Tracking**
+5. Press **Start tracking**
 
 For full setup, server configuration, and integration guides, see the [documentation](https://colota.app).
 

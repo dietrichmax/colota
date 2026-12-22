@@ -91,6 +91,29 @@ function initOutline() {
   headings.forEach((h) => observer.observe(h))
 }
 
+// The menu covers the text it jumps to, so it closes with the jump, a tap beside it and Escape.
+function initPagebarMenu() {
+  const menu = document.querySelector(".pagebar-toc")
+  if (!menu) return
+  document.addEventListener("click", (event) => {
+    if (!menu.contains(event.target) || event.target.closest("a")) menu.open = false
+  })
+  menu.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !menu.open) return
+    menu.open = false
+    menu.querySelector("summary").focus()
+  })
+}
+
+// Brings the current page into view where the list is taller than the window; near the top it stays where it is.
+function initSidebar() {
+  const side = document.querySelector(".side")
+  const current = side?.querySelector(".side-item.on")
+  if (!current) return
+  const below = current.getBoundingClientRect().bottom - side.getBoundingClientRect().bottom
+  if (below > 0) side.scrollTop = below + side.clientHeight / 2
+}
+
 function initCopy() {
   for (const head of document.querySelectorAll(".code-head")) {
     const pre = head.parentElement.querySelector("pre")
@@ -145,5 +168,7 @@ function initTabs() {
 initTheme()
 initLightbox()
 initOutline()
+initPagebarMenu()
+initSidebar()
 initCopy()
 initTabs()

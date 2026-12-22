@@ -34,7 +34,7 @@ When you start tracking for the first time, Colota requests permissions in seque
 3. **Notification Permission** (Android 13+) - Shows the tracking notification
 4. **Battery Optimization Exemption** - Optional dialog to prevent the system from restricting the app
 
-Only the two location permissions are required. The app does not request anything until you tap "Start Tracking".
+Only the two location permissions are required. The app requests nothing until you tap **Start tracking**, or **Grant** on the Dashboard.
 
 The **Local Network Permission** (Android 17+) is not part of this sequence. It is requested separately when you use **Test connection** with a local/private server endpoint.
 
