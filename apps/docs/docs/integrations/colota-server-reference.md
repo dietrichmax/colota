@@ -196,7 +196,7 @@ A browser can keep the history unlocked for 7 days. The server then also keeps t
 
 The phone can also unlock a browser without the password. Scan the QR code on the unlock page with the phone's camera: Colota opens, names the browser and asks for the screen lock, then sends the recovery key encrypted for that browser alone, so the server passes it on without reading it. A code works once, for 2 minutes and only for a browser signed in to the same account. Scan only a code on your own screen, since someone who stole your session in another browser could show you theirs.
 
-Settings lists every browser signed in to your account. Sign out there ends that browser's session at once, and a tab of it with the history open locks within a minute. Like signing out in that browser itself, it doesn't forget the browser: its next login still counts against the limit of a browser that logged in before.
+A browser is signed out after 30 days without use and 90 days after signing in at the latest. Settings lists every browser signed in to your account. Sign out there ends that browser's session at once, and a tab of it with the history open locks within a minute. Like signing out in that browser itself, it doesn't forget the browser: its next login still counts against the limit of a browser that logged in before.
 
 > [!WARNING]
 >

@@ -57,6 +57,16 @@ test("a user sees each of their browsers, this one first, and which keep the his
   assert.ok(days > 6.9 && days <= 7, "a kept browser says when it locks by itself")
 })
 
+test("a browser kept unlocked shows no later end than its session's, which locks it too", async (t) => {
+  const { list, logIn, keep, superuser } = await browsers(t)
+  await keep(await logIn())
+  await superuser.query("update sessions set expires_at = now() + interval '3 days' where label is not null")
+
+  const [, { keptUntil }] = (await list()).json()
+
+  assert.ok(Math.abs((Date.parse(keptUntil) - Date.now()) / 86_400_000 - 3) < 0.01)
+})
+
 test("the list names no session by its token or its hash, so nothing in it signs anyone in", async (t) => {
   const { list, logIn, session, superuser, me } = await browsers(t)
   const laptop = await logIn()
@@ -154,13 +164,26 @@ test("only a short label of the browser is stored, never the User-Agent it came 
   assert.ok(!stored.includes("unique-marker") && !stored.includes("Gecko"))
 })
 
-test("a browser's last use is the day its session was last renewed, which use moves at most once a day", async (t) => {
-  const { list, logIn, superuser } = await browsers(t)
-  await logIn()
-  await superuser.query("update sessions set expires_at = now() + interval '28 days' where label is not null")
+test("a browser's last use moves at most once a day, also in the last weeks before its session must end", async (t) => {
+  const { list, logIn, me, superuser } = await browsers(t)
+  const laptop = await logIn()
+  const daysSinceUse = async () => {
+    const [, { lastUsedAt }] = (await list()).json()
+    return (Date.now() - Date.parse(lastUsedAt)) / 86_400_000
+  }
+  const lastUsed = (hours: number) =>
+    superuser.query(
+      `update sessions set created_at = now() - interval '80 days', expires_at = now() + interval '10 days',
+         last_used_at = now() - make_interval(hours => $1) where label is not null`,
+      [hours]
+    )
 
-  const [, laptop] = (await list()).json()
+  await lastUsed(48)
+  assert.ok(Math.abs((await daysSinceUse()) - 2) < 0.01)
+  await me(laptop)
+  assert.ok((await daysSinceUse()) < 0.01)
 
-  const days = (Date.now() - Date.parse(laptop.lastUsedAt)) / 86_400_000
-  assert.ok(Math.abs(days - 2) < 0.01)
+  await lastUsed(12)
+  await me(laptop)
+  assert.ok(Math.abs((await daysSinceUse()) - 0.5) < 0.01)
 })
