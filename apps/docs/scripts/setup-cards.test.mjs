@@ -95,11 +95,27 @@ test("a pasted endpoint, a trailing slash and a subfolder lead to the same serve
 })
 
 test("an address the app would reject or the phone can't reach gives a hint and no link", () => {
-  for (const address of ["d.example", "ftp://d.example", "https://me:pw@d.example", "http://localhost:3000"]) {
+  const phoneItself = [
+    "localhost:3000",
+    "localhost.",
+    "dawarich.localhost",
+    "127.0.0.1",
+    "0.0.0.0:3000",
+    "[::1]",
+    "[::]"
+  ]
+  const refused = ["d.example", "ftp://d.example", "https://me:pw@d.example"]
+  for (const address of [...refused, ...phoneItself.map((host) => `http://${host}`)]) {
     assert.ok(cardAddress(SETUP_CARDS.dawarich, address).hint, address)
     assert.equal(filled("dawarich", { address }), null, address)
   }
   assert.equal(filled("phonetrack", { address: "https://n.example/apps/phonetrack/log/gpslogger/tok/phone" }), null)
+})
+
+test("a server whose name only looks like the phone's own address gets a link", () => {
+  assert.ok(filled("dawarich", { address: "https://localhost.example" }))
+  assert.ok(filled("dawarich", { address: "https://mylocalhost" }))
+  assert.ok(filled("dawarich", { address: "https://127.example" }))
 })
 
 test("a card without credentials clears the last server's, or the new one would receive them", () => {

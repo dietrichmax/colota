@@ -16,13 +16,14 @@ import {
 } from "../shared/setupSchema.ts"
 import {
   ACCURACY_MODE_LABELS,
+  ENDPOINT_PATTERN,
   PROFILE_CONDITION_LABELS,
   QR_MAX_SCANNABLE_LENGTH,
   buildConfig,
   newGeofence,
   newProfile
 } from "./setup-config.js"
-import { copyLink, field, flash, h, qrSvg } from "./setup-form.js"
+import { copyLink, field, flash, h, isShown, qrSvg, usableValue } from "./setup-form.js"
 
 let uid = 0
 
@@ -102,12 +103,12 @@ function geofenceCard() {
     "div",
     { class: "gen-card", "data-item": "" },
     row(
-      itemField("Name", "name", { placeholder: "Home", value: g.name }),
-      itemField("Radius (m)", "radius", { type: "number", min: "1", placeholder: "100" })
+      itemField("Name", "name", { required: true, placeholder: "Home", value: g.name }),
+      itemField("Radius (m)", "radius", { required: true, type: "number", min: "1", step: "any", placeholder: "100" })
     ),
     row(
-      itemField("Latitude", "lat", { type: "number", step: "any", placeholder: "52.52" }),
-      itemField("Longitude", "lon", { type: "number", step: "any", placeholder: "13.405" })
+      itemField("Latitude", "lat", { required: true, type: "number", step: "any", placeholder: "52.52" }),
+      itemField("Longitude", "lon", { required: true, type: "number", step: "any", placeholder: "13.405" })
     ),
     h(
       "div",
@@ -159,20 +160,43 @@ function profileCard() {
     "div",
     { class: "gen-card", "data-item": "" },
     row(
-      itemField("Name", "name", { placeholder: "Driving" }),
+      itemField("Name", "name", { required: true, placeholder: "Driving" }),
       itemField("Priority", "priority", { type: "number", min: "0", placeholder: "10", value: p.priority })
     ),
     row(
       field("Condition", condition),
-      itemField("Speed threshold (km/h)", "speedKmh", { type: "number", min: "1", placeholder: "30" }, "speed"),
-      itemField("Wi-Fi SSID", "ssid", { placeholder: "MyNetwork" }, "ssid")
+      itemField(
+        "Speed threshold (km/h)",
+        "speedKmh",
+        { required: true, type: "number", min: "1", step: "any", placeholder: "30" },
+        "speed"
+      ),
+      itemField(
+        "Wi-Fi SSID",
+        "ssid",
+        { required: true, pattern: ".*\\S.*", title: "Enter the network's name.", placeholder: "MyNetwork" },
+        "ssid"
+      )
     ),
     row(
-      itemField("Interval (sec)", "interval", { type: "number", min: "1", placeholder: "5", value: p.interval }),
-      itemField("Distance (m)", "distance", { type: "number", min: "0", placeholder: "0", value: p.distance })
+      itemField("Interval (sec)", "interval", {
+        required: true,
+        type: "number",
+        min: "1",
+        placeholder: "5",
+        value: p.interval
+      }),
+      itemField("Distance (m)", "distance", {
+        required: true,
+        type: "number",
+        min: "0",
+        placeholder: "0",
+        value: p.distance
+      })
     ),
     row(
       itemField("Sync interval (sec)", "syncInterval", {
+        required: true,
         type: "number",
         min: "0",
         placeholder: "0",
@@ -196,7 +220,6 @@ function profileCard() {
         placeholder: "Tracking & sync"
       })
     ),
-    h("div", { class: "gen-flags" }, itemCheck("Enabled on import", "enabled", p.enabled)),
     h("div", { class: "gen-card-end" }, removeButton("Remove profile"))
   )
 }
@@ -214,12 +237,19 @@ function cardList(list, make, addLabel) {
 }
 
 const root = document.querySelector("[data-deep-link-generator]")
+const problems = h("div", { "aria-live": "polite" })
 const output = h("div", { class: "gen-output", "aria-live": "polite" })
+let shownLink = null
 
 root.append(
   section(
     "Connection",
-    text("Endpoint URL", "endpoint", { type: "url", placeholder: "https://my-server.com/api/locations" }),
+    text("Endpoint URL", "endpoint", {
+      type: "url",
+      pattern: ENDPOINT_PATTERN,
+      title: "Start with https:// or http:// and leave the username and password out.",
+      placeholder: "https://my-server.com/api/locations"
+    }),
     row(
       choice("API Template", "apiTemplate", [NOT_SET, ...plain(API_TEMPLATE_NAMES)]),
       choice("HTTP Method", "httpMethod", [NOT_SET, ...plain(HTTP_METHODS)])
@@ -242,7 +272,7 @@ root.append(
       text("Distance (meters)", "distance", { type: "number", min: "0", placeholder: "e.g. 5" })
     ),
     row(
-      text("Accuracy threshold (meters)", "accuracyThreshold", { type: "number", min: "0", placeholder: "e.g. 50" }),
+      text("Accuracy threshold (meters)", "accuracyThreshold", { type: "number", min: "1", placeholder: "e.g. 50" }),
       choice("Filter inaccurate locations", "filterInaccurateLocations", BOOL)
     ),
     row(choice("Positioning accuracy", "accuracyMode", [NOT_SET, ...Object.entries(ACCURACY_MODE_LABELS)]))
@@ -251,8 +281,9 @@ root.append(
     "Sync",
     row(
       text("Sync interval (seconds)", "syncInterval", { type: "number", min: "0", placeholder: "0 = instant" }),
-      choice("Offline mode", "isOfflineMode", BOOL)
+      text("Retry interval (seconds)", "retryInterval", { type: "number", min: "1", placeholder: "e.g. 30" })
     ),
+    row(choice("Offline mode", "isOfflineMode", BOOL)),
     row(
       choice("Sync condition", "syncCondition", [NOT_SET, ...plain(SYNC_CONDITIONS)]),
       text("Wi-Fi SSID", "syncSsid", { placeholder: "MyNetwork" }, "syncSsid")
@@ -270,6 +301,7 @@ root.append(
   section("Geofences", cardList("geofences", geofenceCard, "+ Add geofence")),
   section("Tracking Profiles", cardList("profiles", profileCard, "+ Add profile")),
   h("hr", { class: "gen-divider" }),
+  problems,
   output
 )
 
@@ -279,26 +311,28 @@ function items(list) {
   return [...root.querySelectorAll(`[data-list="${list}"] > [data-item]`)].map((item) => {
     const entry = {}
     for (const el of item.querySelectorAll("[data-field]"))
-      entry[el.dataset.field] = el.type === "checkbox" ? el.checked : el.value
+      entry[el.dataset.field] = el.type === "checkbox" ? el.checked : usableValue(el)
     return entry
   })
 }
 
 function read() {
-  const keys = [...root.querySelectorAll("[data-key]")].map((el) => el.dataset.key)
-  const state = Object.fromEntries(keys.map((key) => [key, value(key)]))
+  const state = Object.fromEntries(
+    [...root.querySelectorAll("[data-key]")].map((el) => [el.dataset.key, usableValue(el)])
+  )
   for (const list of ["fieldMapEntries", "customFields", "customHeaders", "geofences", "profiles"])
     state[list] = items(list)
   return state
 }
 
-function visibility(state) {
+function visibility() {
+  const template = value("apiTemplate")
   const shown = {
-    dawarich: state.apiTemplate === "dawarich",
-    batch: state.apiTemplate === "overland" || (state.apiTemplate === "dawarich" && state.dawarichMode === "batch"),
-    syncSsid: state.syncCondition === "wifi_ssid",
-    basic: state.authType === "basic",
-    bearer: state.authType === "bearer"
+    dawarich: template === "dawarich",
+    batch: template === "overland" || (template === "dawarich" && value("dawarichMode") === "batch"),
+    syncSsid: value("syncCondition") === "wifi_ssid",
+    basic: value("authType") === "basic",
+    bearer: value("authType") === "bearer"
   }
   for (const el of root.querySelectorAll(".gen-section > [data-show], .gen-section > .gen-row > [data-show]"))
     el.hidden = !shown[el.dataset.show]
@@ -317,15 +351,35 @@ function visibility(state) {
   }
 }
 
+function showProblems() {
+  const lines = [...root.querySelectorAll(".field-input[data-left]:invalid")].filter(isShown).map((el) => {
+    const label = el.labels[0]?.textContent ?? el.getAttribute("aria-label")
+    const card = el.closest("[data-item]")?.querySelector('[data-field="name"]').value
+    return h(
+      "li",
+      {},
+      card && `${card}, `,
+      `${label}: ${el.validity.patternMismatch ? el.title : el.validationMessage}`
+    )
+  })
+  const title = h("strong", {}, "The link is incomplete until you fix:")
+  const box = lines.length > 0 ? h("div", { class: "gen-warning" }, title, h("ul", {}, lines)) : ""
+  // An unchanged live region stays, or a screen reader repeats it on every key.
+  if (problems.textContent !== (box && box.textContent)) problems.replaceChildren(box)
+}
+
 function update() {
-  const state = read()
-  visibility(state)
-  const config = buildConfig(state)
-  if (Object.keys(config).length === 0) {
+  visibility()
+  showProblems()
+  const config = buildConfig(read())
+  const link = Object.keys(config).length > 0 ? buildSetupLinkFromConfig(config) : ""
+  // Leaving a field by clicking Copy link must not replace the button under the pointer.
+  if (link === shownLink) return
+  shownLink = link
+  if (!link) {
     output.replaceChildren(h("p", { class: "gen-empty" }, "Fill in at least one field above to generate a setup link."))
     return
   }
-  const link = buildSetupLinkFromConfig(config)
   const copy = h("button", { type: "button", class: "button primary" }, "Copy link")
   copy.addEventListener("click", () => copyLink(copy, link))
   const download = h("button", { type: "button", class: "button secondary" }, "Download JSON")
@@ -335,7 +389,7 @@ function update() {
     URL.revokeObjectURL(url)
     flash(download, "Downloaded!", "Download JSON")
   })
-  output.replaceChildren(
+  const parts = [
     h("h3", {}, "Generated Link"),
     h("div", { class: "gen-link" }, link),
     h("div", { class: "gen-actions" }, copy, download),
@@ -348,9 +402,13 @@ function update() {
         h("strong", {}, "This QR code may not be readable on all phones."),
         " The configuration is large, so the QR has dense modules. If scanning fails, use the Copy link or Download JSON button above instead."
       )
-  )
+  ]
+  output.replaceChildren(...parts.filter(Boolean))
 }
 
 root.addEventListener("input", update)
-root.addEventListener("change", update)
+root.addEventListener("focusout", (event) => {
+  event.target.dataset.left = ""
+  update()
+})
 update()

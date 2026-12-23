@@ -40,7 +40,7 @@ Colota includes built-in presets that configure interval, movement threshold, sy
 | **Power saver** | 60 s     | 2 m      | 15 min        | 15 min         | Least battery, coarser track     |
 | **Custom**      | 1 s-∞    | 0 m-∞    | 0 s-∞         | last preset's  | Printed from the numbers you set |
 
-Select a preset in **Settings › Tracking & sync › Recording** or choose **Custom** to set the interval and movement threshold under it. A preset owns those four values and nothing else: choosing a row in **Sync interval** or typing an interval there moves the preset to Custom, while the sync condition, the network name, the batch size and the accuracy filter leave it alone. The retry interval is how long a failed sync waits before the next attempt; Custom keeps whichever preset held it last.
+Select a preset in **Settings › Tracking & sync › Recording** or choose **Custom** to set the interval and movement threshold under it. A preset owns those four values and nothing else: choosing a row in **Sync interval** or typing an interval there moves the preset to Custom, while the sync condition, the network name, the batch size and the accuracy filter leave it alone. On Instant the retry interval is added to the wait before the next attempt while points are queued; Custom keeps whichever preset held it last.
 
 ### Interval
 

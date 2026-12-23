@@ -484,6 +484,8 @@ a.row:hover { background: color-mix(in srgb, var(--color-text) 4%, var(--color-w
 .gen-qr { width: min(280px, 100%); border-radius: var(--radius-sm); overflow: hidden; }
 .gen-qr svg { display: block; width: 100%; height: auto; }
 .gen-warning { margin-top: var(--space-md); padding: var(--space-md) var(--space-lg); border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-warning) 10%, var(--color-page)); font-size: var(--fs-body); line-height: 1.5; }
+.gen-warning ul { margin: 0; padding-left: var(--space-lg); }
+.generator .field-input[data-left]:invalid { border-color: var(--color-error); }
 .gen-hint:empty { display: none; }
 .generator .gen-hint { margin: 0; font-size: var(--fs-description); line-height: 1.4; color: var(--color-text-secondary); }
 .gen-choice { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin: 0; padding: 0; border: 0; }

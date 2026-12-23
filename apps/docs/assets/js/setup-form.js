@@ -22,6 +22,11 @@ export function field(label, el, show) {
   return h("div", { class: "gen-field", "data-show": show }, h("label", { for: el.id }, label), el)
 }
 
+export const isShown = (el) => !el.closest("[hidden]")
+
+/** A hidden or invalid field reads as empty, so it stays out of the link. */
+export const usableValue = (el) => (isShown(el) && el.validity.valid ? el.value : "")
+
 export function qrSvg(link) {
   const { size, data } = encode(link, { ecc: "L", border: 2 })
   let d = ""
