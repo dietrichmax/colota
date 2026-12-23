@@ -7,17 +7,17 @@ Colota sends location data to a server you control. Pick your backend below and 
 
 ## Available backends
 
-| Backend                                                  | Template to select                         |
-| -------------------------------------------------------- | ------------------------------------------ |
-| [Dawarich](dawarich.md)                                  | Dawarich                                   |
-| [GeoPulse](geopulse.md)                                  | GeoPulse                                   |
-| [Home Assistant](home-assistant.md)                      | Custom (the default)                       |
-| [Overland](overland.md) - any Overland-compatible server | Overland                                   |
-| [OwnTracks](owntracks.md)                                | OwnTracks                                  |
-| [PhoneTrack](phonetrack.md)                              | OwnTracks, with PhoneTrack's OwnTracks URL |
-| [Reitti](reitti.md)                                      | Reitti                                     |
-| [Traccar](traccar.md)                                    | Traccar                                    |
-| [Custom backend](custom-backend.md)                      | Custom                                     |
+| Backend                                                  | Template to select   |
+| -------------------------------------------------------- | -------------------- |
+| [Dawarich](dawarich.md)                                  | Dawarich             |
+| [GeoPulse](geopulse.md)                                  | GeoPulse             |
+| [Home Assistant](home-assistant.md)                      | Custom (the default) |
+| [Overland](overland.md) - any Overland-compatible server | Overland             |
+| [OwnTracks](owntracks.md)                                | OwnTracks            |
+| [PhoneTrack](phonetrack.md)                              | PhoneTrack           |
+| [Reitti](reitti.md)                                      | Reitti               |
+| [Traccar](traccar.md)                                    | Traccar              |
+| [Custom backend](custom-backend.md)                      | Custom               |
 
 ## Several backends at once
 

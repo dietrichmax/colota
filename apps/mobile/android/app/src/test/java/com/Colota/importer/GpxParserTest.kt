@@ -7,10 +7,12 @@ package com.Colota.importer
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.xmlpull.v1.XmlPullParserException
 import java.util.concurrent.atomic.AtomicBoolean
 
 @RunWith(RobolectricTestRunner::class)
@@ -175,5 +177,19 @@ class GpxParserTest {
             return
         }
         throw AssertionError("expected InterruptedException")
+    }
+
+    @Test
+    fun `a file cut off inside a point fails instead of reading forever`() {
+        val start = "<gpx><trk><trkseg>"
+        val point = "<trkpt lat=\"1\" lon=\"1\"><ele>3</ele><time>2024-01-01T00:00:00Z</time><extensions><speed>2</speed>" +
+            "<TrackPointExtension><hr>3</hr></TrackPointExtension></extensions></trkpt>"
+
+        for (cut in cutsAfterTags(point)) {
+            assertThrows("cut after $cut", XmlPullParserException::class.java) {
+                withinSeconds { GpxParser.parse((start + cut).byteInputStream(), cancelled, nowSec) }
+            }
+        }
+        assertEquals(1, GpxParser.parse((start + point).byteInputStream(), cancelled, nowSec).rows.size)
     }
 }

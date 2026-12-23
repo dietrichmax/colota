@@ -7,10 +7,12 @@ package com.Colota.importer
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.xmlpull.v1.XmlPullParserException
 import java.util.concurrent.atomic.AtomicBoolean
 
 @RunWith(RobolectricTestRunner::class)
@@ -318,5 +320,26 @@ class KmlParserTest {
         val result = KmlParser.parse(kml.byteInputStream(), cancelled, nowSec)
         assertEquals(0, result.invalid)
         assertEquals(listOf(1_700_000_000L, 1_700_000_060L), result.rows.map { it.timestamp })
+    }
+
+    @Test
+    fun `a file cut off inside a placemark fails instead of reading forever`() {
+        val start = "<kml><Document>"
+        val placemarks = listOf(
+            "<Placemark><TimeStamp><when>2024-01-01T00:00:00Z</when></TimeStamp><ExtendedData><Data name=\"speed\">" +
+                "<value>1</value></Data></ExtendedData><Point><coordinates>1,2</coordinates></Point></Placemark>",
+            "<Placemark><TimeSpan><begin>2024-01-01T00:00:00Z</begin></TimeSpan>" +
+                "<Point><coordinates>1,2</coordinates></Point></Placemark>",
+            "<Placemark><Track><when>2024-01-01T00:00:00Z</when><coord>1 2 3</coord></Track></Placemark>",
+        )
+
+        for (placemark in placemarks) {
+            for (cut in cutsAfterTags(placemark)) {
+                assertThrows("cut after $cut", XmlPullParserException::class.java) {
+                    withinSeconds { KmlParser.parse((start + cut).byteInputStream(), cancelled, nowSec) }
+                }
+            }
+            assertEquals(1, KmlParser.parse((start + placemark).byteInputStream(), cancelled, nowSec).rows.size)
+        }
     }
 }

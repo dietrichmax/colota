@@ -9,6 +9,7 @@ import android.content.ContentValues
 import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
+import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.*
@@ -16,6 +17,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.util.ReflectionHelpers
 import com.Colota.colotaserver.trash.TrashedPoints
 import com.Colota.util.AppLogger
 import io.mockk.*
@@ -1835,5 +1837,26 @@ class DatabaseHelperSQLiteTest {
             "latitude REAL NOT NULL, longitude REAL NOT NULL, accuracy INTEGER, altitude INTEGER, speed INTEGER, " +
             "bearing REAL, battery INTEGER, battery_status INTEGER, timestamp INTEGER NOT NULL, endpoint TEXT, " +
             "sent INTEGER NOT NULL DEFAULT 0, note TEXT, created_at INTEGER NOT NULL)"
+    }
+
+    @Test
+    fun `a backup on Android 8 to 10 holds the points that are still only in the WAL`() {
+        val id = db.saveLocation(latitude = 52.0, longitude = 13.0, accuracy = 5.0, timestamp = 1_700_000_000)
+        val live = File(db.readableDatabase.path)
+        assertTrue("the live database must use a WAL", File("${live.path}-wal").length() > 0)
+        val dest = File(live.parentFile, "snapshot.sqlite")
+        val sdk = Build.VERSION.SDK_INT
+
+        ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", Build.VERSION_CODES.Q)
+        try {
+            db.snapshotTo(dest)
+        } finally {
+            ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", sdk)
+        }
+
+        assertFalse("the archive takes only the main file", File("${dest.path}-wal").exists())
+        SQLiteDatabase.openDatabase(dest.path, null, SQLiteDatabase.OPEN_READONLY).use { copy ->
+            assertEquals(1, DatabaseUtils.longForQuery(copy, "SELECT COUNT(*) FROM locations WHERE id = $id", null))
+        }
     }
 }
