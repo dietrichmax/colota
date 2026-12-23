@@ -16,17 +16,13 @@ internal object KmlTrack {
     fun read(parser: XmlPullParser, cancelled: AtomicBoolean, nowSec: Long): Pair<List<ImportRow>, Int> {
         val times = ArrayList<Long?>()
         val coords = ArrayList<Triple<Double, Double, Int?>?>()
-        var event = parser.next()
-        while (!(event == XmlPullParser.END_TAG && parser.name == "Track")) {
-            if (event == XmlPullParser.START_TAG) {
-                if (cancelled.get()) throw InterruptedException("Import cancelled")
-                when (parser.name) {
-                    "when" -> times.add(parser.readTextOrNull()?.let(::parseIso8601Seconds))
-                    "coord" -> coords.add(parser.readTextOrNull()?.let(::parseCoord))
-                    else -> parser.skipElement()
-                }
+        parser.forEachStartTag("Track") {
+            if (cancelled.get()) throw InterruptedException("Import cancelled")
+            when (parser.name) {
+                "when" -> times.add(parser.readTextOrNull()?.let(::parseIso8601Seconds))
+                "coord" -> coords.add(parser.readTextOrNull()?.let(::parseCoord))
+                else -> parser.skipElement()
             }
-            event = parser.next()
         }
 
         val rows = ArrayList<ImportRow>()

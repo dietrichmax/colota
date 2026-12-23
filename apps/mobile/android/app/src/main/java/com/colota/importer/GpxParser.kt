@@ -53,26 +53,22 @@ object GpxParser {
         var bearing: Double? = null
         var battery: Int? = null
 
-        var event = parser.next()
-        while (!(event == XmlPullParser.END_TAG && parser.name == pointName)) {
-            if (event == XmlPullParser.START_TAG) {
-                when (parser.name) {
-                    "ele" -> altitude = parser.readTextOrNull()?.toFiniteDoubleOrNull()?.toInt()
-                    "time" -> ts = parser.readTextOrNull()?.let { parseIso8601Seconds(it) }
-                    "speed" -> speed = parser.readTextOrNull()?.toFiniteDoubleOrNull()?.toInt()
-                    "course" -> bearing = parser.readTextOrNull()?.toFiniteDoubleOrNull()
-                    "extensions" -> readExtensions(parser) { extName, value ->
-                        when (extName.lowercase()) {
-                            "accuracy" -> accuracy = value.toFiniteDoubleOrNull()?.toInt()
-                            "speed" -> speed = value.toFiniteDoubleOrNull()?.toInt()
-                            "bearing", "heading", "course" -> bearing = value.toFiniteDoubleOrNull()
-                            "battery" -> battery = value.toFiniteDoubleOrNull()?.toInt()
-                        }
+        parser.forEachStartTag(pointName) {
+            when (parser.name) {
+                "ele" -> altitude = parser.readTextOrNull()?.toFiniteDoubleOrNull()?.toInt()
+                "time" -> ts = parser.readTextOrNull()?.let { parseIso8601Seconds(it) }
+                "speed" -> speed = parser.readTextOrNull()?.toFiniteDoubleOrNull()?.toInt()
+                "course" -> bearing = parser.readTextOrNull()?.toFiniteDoubleOrNull()
+                "extensions" -> readExtensions(parser) { extName, value ->
+                    when (extName.lowercase()) {
+                        "accuracy" -> accuracy = value.toFiniteDoubleOrNull()?.toInt()
+                        "speed" -> speed = value.toFiniteDoubleOrNull()?.toInt()
+                        "bearing", "heading", "course" -> bearing = value.toFiniteDoubleOrNull()
+                        "battery" -> battery = value.toFiniteDoubleOrNull()?.toInt()
                     }
-                    else -> parser.skipElement()
                 }
+                else -> parser.skipElement()
             }
-            event = parser.next()
         }
 
         if (lat == null || lon == null || ts == null) return null
@@ -92,18 +88,14 @@ object GpxParser {
     // Recurses one level into namespaced wrappers like <gpxtpx:TrackPointExtension>
     // so leaf children (speed, course, ...) are picked up.
     private fun readExtensions(parser: XmlPullParser, onValue: (String, String) -> Unit) {
-        var event = parser.next()
-        while (!(event == XmlPullParser.END_TAG && parser.name == "extensions")) {
-            if (event == XmlPullParser.START_TAG) {
-                val name = parser.name
-                val text = parser.readTextOrNull()
-                if (text != null) {
-                    onValue(name, text)
-                } else {
-                    readNestedExtensionContainer(parser, name, onValue)
-                }
+        parser.forEachStartTag("extensions") {
+            val name = parser.name
+            val text = parser.readTextOrNull()
+            if (text != null) {
+                onValue(name, text)
+            } else {
+                readNestedExtensionContainer(parser, name, onValue)
             }
-            event = parser.next()
         }
     }
 
@@ -112,14 +104,14 @@ object GpxParser {
         containerName: String,
         onValue: (String, String) -> Unit,
     ) {
-        var event = parser.eventType
-        while (!(event == XmlPullParser.END_TAG && parser.name == containerName)) {
-            if (event == XmlPullParser.START_TAG) {
-                val leafName = parser.name
-                val text = parser.readTextOrNull()
-                if (text != null) onValue(leafName, text) else parser.skipElement()
-            }
-            event = parser.next()
-        }
+        if (parser.eventType == XmlPullParser.END_TAG) return
+        readLeaf(parser, onValue)
+        parser.forEachStartTag(containerName) { readLeaf(parser, onValue) }
+    }
+
+    private fun readLeaf(parser: XmlPullParser, onValue: (String, String) -> Unit) {
+        val leafName = parser.name
+        val text = parser.readTextOrNull()
+        if (text != null) onValue(leafName, text) else parser.skipElement()
     }
 }
