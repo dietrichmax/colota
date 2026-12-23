@@ -44,10 +44,10 @@ The `config` parameter is a base64-encoded JSON object. Only include the setting
 | Parameter | Type | Description |
 | --- | --- | --- |
 | `endpoint` | string | Server URL to send location data to. A host written as `user@host` or containing a backslash rejects the whole link. `http://` works only for a server on your own network. If the host is public or its name does not resolve when you apply the link, nothing is applied. |
-| `interval` | number | GPS polling interval in seconds (must be > 0) |
+| `interval` | number | GPS polling interval in whole seconds (at least 1) |
 | `distance` | number | Minimum movement in meters before recording a new location |
-| `syncInterval` | number | Batch sync interval in seconds (0 = instant) |
-| `retryInterval` | number | Seconds added to the wait before the next upload attempt while points are queued (at least 1). Only used while `syncInterval` is 0. |
+| `syncInterval` | number | Batch sync interval in whole seconds (0 = instant) |
+| `retryInterval` | number | Whole seconds added to the wait before the next upload attempt while points are queued (at least 1). Only used while `syncInterval` is 0. |
 | `accuracyThreshold` | number | Discard locations less accurate than this (meters) |
 | `filterInaccurateLocations` | boolean | Enable accuracy filtering |
 | `accuracyMode` | string | Positioning accuracy: `high` (High accuracy, default) or `balanced` (Lower accuracy) |
@@ -74,18 +74,18 @@ The `config` parameter is a base64-encoded JSON object. Only include the setting
 
 Each entry in the `geofences` array describes one pause zone. `name`, `lat`, `lon` and `radius` are required. Other fields fall back to safe defaults.
 
-| Field                      | Type    | Default    | Description                                                  |
-| -------------------------- | ------- | ---------- | ------------------------------------------------------------ |
-| `name`                     | string  | (required) | Display name                                                 |
-| `lat`                      | number  | (required) | Latitude in decimal degrees                                  |
-| `lon`                      | number  | (required) | Longitude in decimal degrees                                 |
-| `radius`                   | number  | (required) | Radius in meters, must be > 0                                |
-| `pauseTracking`            | boolean | `false`    | Stop saving locations inside the zone                        |
-| `pauseOnWifi`              | boolean | `false`    | Also stop GPS while connected to Wi-Fi or Ethernet           |
-| `pauseOnMotionless`        | boolean | `false`    | Also stop GPS after no motion for `motionlessTimeoutMinutes` |
-| `motionlessTimeoutMinutes` | number  | `10`       | Minutes of stillness before motionless pause kicks in        |
-| `heartbeatEnabled`         | boolean | `false`    | Record a point at the zone center while paused               |
-| `heartbeatIntervalMinutes` | number  | `15`       | Heartbeat interval in minutes                                |
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `name` | string | (required) | Display name |
+| `lat` | number | (required) | Latitude in decimal degrees |
+| `lon` | number | (required) | Longitude in decimal degrees |
+| `radius` | number | (required) | Radius in meters, must be > 0 |
+| `pauseTracking` | boolean | `false` | Stop saving locations inside the zone |
+| `pauseOnWifi` | boolean | `false` | Also stop GPS while connected to Wi-Fi or Ethernet |
+| `pauseOnMotionless` | boolean | `false` | Also stop GPS after no motion for `motionlessTimeoutMinutes` |
+| `motionlessTimeoutMinutes` | number | `10` | Whole minutes of stillness before motionless pause kicks in (at least 1) |
+| `heartbeatEnabled` | boolean | `false` | Record a point at the zone center while paused |
+| `heartbeatIntervalMinutes` | number | `15` | Heartbeat interval in whole minutes (at least 1) |
 
 Imported geofences are appended by default. The import confirmation screen has a "Replace zones with the same name" toggle: an incoming zone then overwrites the existing zone of its name, and any further zones of that name are deleted.
 

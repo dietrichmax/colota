@@ -93,6 +93,9 @@ export function setupEndpointHost(endpoint: string): string | null {
   return authority
 }
 
+/** A whole number of at least 1, as the app's own fields take it. */
+const wholeFromOne = (value: number) => Math.max(1, Math.floor(value))
+
 export function validateConfig(raw: unknown, currentTemplate?: ApiTemplateName): ValidationResult {
   if (!raw || typeof raw !== "object") {
     return {
@@ -131,12 +134,13 @@ export function validateConfig(raw: unknown, currentTemplate?: ApiTemplateName):
 
   // --- Tracking settings ---
 
+  // Whole seconds: the service uses its default for a stored decimal.
   if ("interval" in obj && typeof obj.interval === "number" && obj.interval > 0) {
-    settings.interval = obj.interval
+    settings.interval = wholeFromOne(obj.interval)
     entries.push({
       field: "interval",
       label: t("setup.field.interval"),
-      value: formatDuration(obj.interval),
+      value: formatDuration(settings.interval),
       category: "tracking"
     })
   }
@@ -152,21 +156,21 @@ export function validateConfig(raw: unknown, currentTemplate?: ApiTemplateName):
   }
 
   if ("syncInterval" in obj && typeof obj.syncInterval === "number" && obj.syncInterval >= 0) {
-    settings.syncInterval = obj.syncInterval
+    settings.syncInterval = Math.floor(obj.syncInterval)
     entries.push({
       field: "syncInterval",
       label: t("setup.field.syncInterval"),
-      value: syncIntervalLabel(obj.syncInterval),
+      value: syncIntervalLabel(settings.syncInterval),
       category: "tracking"
     })
   }
 
   if ("retryInterval" in obj && typeof obj.retryInterval === "number" && obj.retryInterval >= 1) {
-    settings.retryInterval = obj.retryInterval
+    settings.retryInterval = Math.floor(obj.retryInterval)
     entries.push({
       field: "retryInterval",
       label: t("setup.field.retryInterval"),
-      value: formatDuration(obj.retryInterval),
+      value: formatDuration(settings.retryInterval),
       category: "tracking"
     })
   }
@@ -444,9 +448,11 @@ export function validateConfig(raw: unknown, currentTemplate?: ApiTemplateName):
         pauseTracking: typeof g.pauseTracking === "boolean" ? g.pauseTracking : false,
         pauseOnWifi: typeof g.pauseOnWifi === "boolean" ? g.pauseOnWifi : false,
         pauseOnMotionless: typeof g.pauseOnMotionless === "boolean" ? g.pauseOnMotionless : false,
-        motionlessTimeoutMinutes: typeof g.motionlessTimeoutMinutes === "number" ? g.motionlessTimeoutMinutes : 10,
+        motionlessTimeoutMinutes:
+          typeof g.motionlessTimeoutMinutes === "number" ? wholeFromOne(g.motionlessTimeoutMinutes) : 10,
         heartbeatEnabled: typeof g.heartbeatEnabled === "boolean" ? g.heartbeatEnabled : false,
-        heartbeatIntervalMinutes: typeof g.heartbeatIntervalMinutes === "number" ? g.heartbeatIntervalMinutes : 15
+        heartbeatIntervalMinutes:
+          typeof g.heartbeatIntervalMinutes === "number" ? wholeFromOne(g.heartbeatIntervalMinutes) : 15
       })
       entries.push({ field: "geofence", label: g.name, value: formatShortDistance(g.radius), category: "geofence" })
     }
