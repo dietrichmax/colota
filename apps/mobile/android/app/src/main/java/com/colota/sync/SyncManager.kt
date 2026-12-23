@@ -125,6 +125,8 @@ class SyncManager(
 
     fun startPeriodicSync() {
         consecutiveFailures = 0
+        due.restarted()
+        colotaDue.restarted()
         AppLogger.d(TAG, "Starting periodic sync: interval=${syncIntervalSeconds}s, endpoint=${if (endpoint.isBlank()) "NONE" else AppLogger.maskSensitiveUrlValues(endpoint)}")
         syncJob = scope.launch {
             var resumingWait = false
@@ -156,6 +158,7 @@ class SyncManager(
                 if (rateLimitWait > 0) {
                     AppLogger.d(TAG, "Sync skipped: rate limited for ${rateLimitWait}s")
                     due.failed()
+                    backoffServed = waitForRetry(rateLimitWait)
                     continue
                 }
 
@@ -170,14 +173,13 @@ class SyncManager(
                                     AppLogger.i(TAG, "Sync restored")
                                 }
                                 consecutiveFailures = 0
-                                backoffStep = 0
+                                // A rate limit names its own wait, so only other cut-offs climb
+                                if (!due.hasFailed || rateLimitWaitSeconds() > 0) backoffStep = 0
                                 null
                             } else {
                                 "Sync failed"
                             }
                         } catch (e: CancellationException) {
-                            // A settings save restarts the loop, and the rest of this pass must not wait an interval
-                            due.refused()
                             throw e
                         } catch (e: Exception) {
                             AppLogger.e(TAG, "Sync error", e)
@@ -195,9 +197,18 @@ class SyncManager(
                             )
                         }
                         due.failed()
-                        // Instant mode adds its retry interval to the backoff
-                        backoffServed = waitOutBackoff(++backoffStep) && syncIntervalSeconds > 0
                     }
+                    // A pass cut off after some rows is retried like a failed one, but never later than the interval.
+                    // Instant mode retries it on its own interval.
+                    if (errorMessage != null || (due.hasFailed && syncIntervalSeconds > 0)) {
+                        val step = SyncSchedule.backoffSeconds(++backoffStep)
+                        val backoffSeconds = if (errorMessage != null) step else minOf(step, syncIntervalSeconds.toLong())
+                        AppLogger.w(TAG, "Backoff: ${backoffSeconds}s")
+                        // Instant mode adds its retry interval to the backoff
+                        backoffServed = waitForRetry(backoffSeconds) && syncIntervalSeconds > 0
+                    }
+                } else {
+                    due.done()
                 }
             }
         }
@@ -221,6 +232,8 @@ class SyncManager(
                     if (uploads.backingOff) {
                         colotaDue.failed()
                         retryInMs = uploads.holdMs()
+                    } else {
+                        colotaDue.done()
                     }
                 }
             }
@@ -352,7 +365,7 @@ class SyncManager(
         val pass = syncQueue(userAsked = false)
         val countAfter = pendingCount()
         // Cut off after some rows it counts as a success, but the rest is still due
-        if (pass.stopped) due.failed()
+        if (pass.stopped) due.failed() else due.done()
 
         invalidateQueueCache()
 
@@ -373,13 +386,8 @@ class SyncManager(
     }
 
     /** False when a changed connection ended it early. */
-    private suspend fun waitOutBackoff(step: Int): Boolean {
-        val backoffSeconds = SyncSchedule.backoffSeconds(step)
-
-        AppLogger.w(TAG, "Backoff: ${backoffSeconds}s")
-
-        return withTimeoutOrNull(backoffSeconds * 1000L) { due.awaitConnectionChange() } == null
-    }
+    private suspend fun waitForRetry(seconds: Long): Boolean =
+        withTimeoutOrNull(seconds * 1000L) { due.awaitConnectionChange() } == null
 
     /** What one pass moved. Rows that failed or were recorded during it may still be queued. */
     data class SyncPass(val sent: Int, val failed: Int, val skippedInFlight: Int = 0, val stopped: Boolean = false)
@@ -472,6 +480,8 @@ class SyncManager(
 
             if (totalProcessed == processedBefore) {
                 AppLogger.d(TAG, "No progress in batch $batchNumber, stopping sync pass")
+                // The least tried rows come first, so behind a full batch of new ones more may follow
+                if (queued.size == fetchSize && queued.last().retryCount == 0) passStopped = true
                 break
             }
 

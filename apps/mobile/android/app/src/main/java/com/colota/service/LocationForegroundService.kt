@@ -102,6 +102,7 @@ class LocationForegroundService : Service() {
     /** Re-entry guard for stopForegroundServiceWithReason: the battery monitor can fire again
      *  before onDestroy unregisters it. */
     @Volatile private var isStopping = false
+    private var lastStartId = 0
 
     /** Debounces the burst of PROVIDERS_CHANGED broadcasts when system Location toggles (one per provider). */
     @Volatile private var lastBroadcastLocationEnabled: Boolean = true
@@ -332,6 +333,7 @@ class LocationForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
         if (!::dbHelper.isInitialized) {
             dbHelper = DatabaseHelper.getInstance(this)
         }
@@ -503,8 +505,10 @@ class LocationForegroundService : Service() {
         serviceScope?.launch {
             syncManager.manualFlush()
             syncManager.syncColotaNow()
-            // Read after the flush: tracking may have started during it
-            if (dbHelper.getSetting(SettingsKeys.TRACKING_ENABLED, "false") != "true") stopSelf()
+            // Tracking may have started during the flush. With the last start's ID, Android ignores the stop if another start is on its way.
+            withContext(Dispatchers.Main) {
+                if (dbHelper.getSetting(SettingsKeys.TRACKING_ENABLED, "false") != "true") stopSelf(lastStartId)
+            }
         }
     }
 
