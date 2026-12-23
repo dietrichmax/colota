@@ -64,7 +64,7 @@ How often queued locations are uploaded. Locations are always recorded and queue
 - **Instant (0s)**: Each location is sent immediately after recording
 - **Batch (1 min, 5 min, 15 min, or Custom)**: Locations are queued and sent in batches at the configured interval
 
-If an upload was due while the phone was offline or [Sync only on](#sync-condition) wasn't met, Colota starts it shortly after the connection allows it. A failed upload is [retried](/docs/configuration/connection#retry-behavior) without waiting for the interval. The next interval counts from there. One upload sends at most 10 batches (500 locations by default), so a long queue takes several intervals.
+If an upload was due while the phone was offline or [Sync only on](#sync-condition) wasn't met, Colota starts it shortly after the connection allows it. A failed upload is [retried](/docs/configuration/connection#retry-behavior) without waiting for the interval. The next interval counts from there. One upload sends the whole queue in batches. It stops early when the server can't be reached or refuses the points, or when Sync only on is no longer met. After a lost connection the rest follows once uploading is possible again.
 
 With the Overland template, or the Dawarich template in batch mode, a **Batch size** field appears in this group. See [Batch sync behavior](/docs/api-reference#batch-sync-behavior).
 

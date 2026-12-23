@@ -556,7 +556,7 @@ class SyncManagerTest {
     // --- Batch limit and chunks ---
 
     @Test
-    fun `syncQueue stops processing after 10 batches`() = scope.runTest {
+    fun `points recorded during a pass cannot keep it running forever`() = scope.runTest {
         syncManager.updateConfig(
             endpoint = "https://example.com",
             syncIntervalSeconds = 0,
@@ -567,14 +567,167 @@ class SyncManagerTest {
             authHeaders = emptyMap()
         )
 
-        // The queue never empties, so only the batch cap ends the pass
-        val item = QueuedLocation(1L, 100L, """{"lat":52.0}""", 0)
-        every { dbHelper.getQueuedLocations(50) } returns listOf(item)
+        // Empty when the pass starts, then every fetch finds a new point
+        var nextId = 0L
+        every { dbHelper.getQueuedLocations(50) } answers { listOf(QueuedLocation(++nextId, nextId + 100, """{"lat":52.0}""", 0)) }
         coEvery { networkManager.sendToEndpoint(any(), any(), any(), any()) } returns BatchResult.Success
 
         syncManager.manualFlush()
 
         verify(exactly = 10) { dbHelper.getQueuedLocations(50) }
+    }
+
+    /** [onPost] runs before each post succeeds and gets its number. */
+    private fun postsSucceed(onPost: (Int) -> Unit) {
+        var posts = 0
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } answers {
+            onPost(++posts)
+            BatchResult.Success
+        }
+    }
+
+    private fun configureOnWifi(endpoint: String = "https://example.com", isOfflineMode: Boolean = false) {
+        syncManager.updateConfig(
+            endpoint = endpoint,
+            syncIntervalSeconds = 900,
+            retryIntervalSeconds = 30,
+            isOfflineMode = isOfflineMode,
+            syncCondition = "wifi_any",
+            syncSsid = "",
+            authHeaders = emptyMap()
+        )
+    }
+
+    private fun leaveWifiAfter(posts: Int) {
+        every { networkMonitor.isNetworkAvailable() } returns true
+        every { networkMonitor.isUnmeteredConnection() } returns true
+        postsSucceed { if (it == posts) every { networkMonitor.isUnmeteredConnection() } returns false }
+    }
+
+    @Test
+    fun `one pass sends the whole queue, so a short time online is enough after days offline`() = scope.runTest {
+        configureOnWifi()
+        fakeQueue(1_200)
+        postsSucceed { }
+
+        syncManager.manualFlush()
+
+        assertEquals(0, dbHelper.getQueuedCount())
+    }
+
+    @Test
+    fun `an automatic pass stops when the phone leaves the Wi-Fi it may sync on`() = scope.runTest {
+        configureOnWifi()
+        fakeQueue(120)
+        leaveWifiAfter(posts = 50)
+
+        syncManager.manualFlush(userAsked = false)
+
+        assertEquals(70, dbHelper.getQueuedCount())
+    }
+
+    @Test
+    fun `Sync now sends on after the phone leaves the Wi-Fi, since the user asked for it`() = scope.runTest {
+        configureOnWifi()
+        fakeQueue(120)
+        leaveWifiAfter(posts = 50)
+
+        syncManager.manualFlush()
+
+        assertEquals(0, dbHelper.getQueuedCount())
+    }
+
+    @Test
+    fun `Sync now stops when the user enters another server`() = scope.runTest {
+        configureOnWifi()
+        fakeQueue(120)
+        postsSucceed { if (it == 50) configureOnWifi(endpoint = "https://other.example") }
+
+        syncManager.manualFlush()
+
+        assertEquals(70, dbHelper.getQueuedCount())
+    }
+
+    @Test
+    fun `Sync first empties the queue although offline mode is on right after it starts`() = scope.runTest {
+        configureOnWifi()
+        fakeQueue(120)
+        postsSucceed { if (it == 50) configureOnWifi(isOfflineMode = true) }
+
+        syncManager.manualFlush()
+
+        assertEquals(0, dbHelper.getQueuedCount())
+    }
+
+    @Test
+    fun `on a flaky connection every point is tried once, however many failed before it`() = scope.runTest {
+        configureOnWifi()
+        fakeQueue(1_200)
+        var posts = 0
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } answers {
+            if (++posts % 10 == 0) BatchResult.NetworkError else BatchResult.Success
+        }
+
+        syncManager.manualFlush()
+
+        assertEquals(1_200, posts)
+        assertEquals(120, dbHelper.getQueuedCount())
+    }
+
+    private fun returnToWifi() {
+        every { networkMonitor.isUnmeteredConnection() } returns true
+        connection.value = NetworkMonitor.Connection(validated = true, unmetered = true, ssid = "", transports = emptySet())
+    }
+
+    @Test
+    fun `a periodic upload cut off by leaving the Wi-Fi goes on when the phone is back`() = scope.runTest {
+        configureOnWifi()
+        fakeQueue(120)
+        leaveWifiAfter(posts = 50)
+        syncManager.startPeriodicSync()
+        advanceTimeBy(901_000)
+        assertEquals(70, dbHelper.getQueuedCount())
+
+        returnToWifi()
+        advanceTimeBy(7_000)
+
+        assertEquals(0, dbHelper.getQueuedCount())
+        syncManager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `an automatic flush cut off by leaving the Wi-Fi goes on when the phone is back`() = scope.runTest {
+        configureOnWifi()
+        fakeQueue(120)
+        leaveWifiAfter(posts = 50)
+        syncManager.startPeriodicSync()
+        syncManager.manualFlush(userAsked = false)
+        assertEquals(70, dbHelper.getQueuedCount())
+
+        returnToWifi()
+        advanceTimeBy(7_000)
+
+        assertEquals(0, dbHelper.getQueuedCount())
+        syncManager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a settings save during an upload sends the rest soon, not after a whole interval`() = scope.runTest {
+        configureOnWifi()
+        fakeQueue(120)
+        every { networkMonitor.isNetworkAvailable() } returns true
+        returnToWifi()
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } coAnswers { delay(1_000); BatchResult.Success }
+        syncManager.startPeriodicSync()
+        advanceTimeBy(903_500)
+        assertTrue(dbHelper.getQueuedCount() in 1..119)
+
+        syncManager.stopPeriodicSync()
+        syncManager.startPeriodicSync()
+        advanceTimeBy(30_000)
+
+        assertEquals(0, dbHelper.getQueuedCount())
+        syncManager.stopPeriodicSync()
     }
 
     @Test
@@ -2165,7 +2318,7 @@ class SyncManagerTest {
     private fun fakeQueue(size: Int) {
         val queue = (1L..size.toLong()).map { QueuedLocation(it, it + 100, """{"lat":52.0}""", 0) }.toMutableList()
         var nextId = size.toLong()
-        every { dbHelper.getQueuedLocations(50) } answers { queue.toList() }
+        every { dbHelper.getQueuedLocations(any()) } answers { queue.take(firstArg()) }
         every { dbHelper.getQueuedCount() } answers { queue.size }
         every { dbHelper.addToQueue(any(), any()) } answers {
             nextId++

@@ -465,7 +465,7 @@ class LocationForegroundService : Service() {
             ACTION_REFRESH_NOTIFICATION -> handleRefreshNotification()
             ACTION_RECHECK_ZONE -> handleZoneRecheckAction()
             ACTION_RECHECK_PROFILES -> handleRecheckProfiles()
-            ACTION_MANUAL_FLUSH -> handleManualFlush(stopAfter = !shouldBeTracking)
+            ACTION_MANUAL_FLUSH -> handleManualFlush()
             ACTION_STATIONARY_HEARTBEAT -> handleStationaryHeartbeatFired()
             ACTION_GEOFENCE_HEARTBEAT -> handleGeofenceHeartbeatFired(shouldBeTracking)
             ACTION_STOP_REQUEST -> stopForegroundServiceWithReason(
@@ -499,12 +499,12 @@ class LocationForegroundService : Service() {
         }
     }
 
-    /** [stopAfter] when the flush is the only reason this service exists, so it doesn't linger. */
-    private fun handleManualFlush(stopAfter: Boolean) {
+    private fun handleManualFlush() {
         serviceScope?.launch {
             syncManager.manualFlush()
             syncManager.syncColotaNow()
-            if (stopAfter) stopSelf()
+            // Read after the flush: tracking may have started during it
+            if (dbHelper.getSetting(SettingsKeys.TRACKING_ENABLED, "false") != "true") stopSelf()
         }
     }
 
@@ -525,7 +525,7 @@ class LocationForegroundService : Service() {
 
             if (!config.isOfflineMode && config.syncIntervalSeconds == 0 && config.endpoint.isNotBlank() &&
                 syncManager.isSyncAllowed()) {
-                syncManager.manualFlush()
+                syncManager.manualFlush(userAsked = false)
             }
         }
     }
@@ -1258,7 +1258,7 @@ class LocationForegroundService : Service() {
 
         // Flush any queued points so the backend shows the arrival position
         if (syncManager.isSyncAllowed()) {
-            serviceScope?.launch { syncManager.manualFlush() }
+            serviceScope?.launch { syncManager.manualFlush(userAsked = false) }
         }
 
         AppLogger.d(TAG, "Entered pause zone: ${geofence.name} (heartbeat=${geofence.heartbeatEnabled}, wifi=${geofence.pauseOnWifi}, motionless=${geofence.pauseOnMotionless})")

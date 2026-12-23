@@ -3758,7 +3758,7 @@ class LocationForegroundServiceTest {
 
         invokeEnterPauseZone(homeGeofence)
 
-        coVerify { syncManager.manualFlush() }
+        coVerify { syncManager.manualFlush(userAsked = false) }
     }
 
     @Test
@@ -3769,7 +3769,7 @@ class LocationForegroundServiceTest {
 
         invokeEnterPauseZone(homeGeofence)
 
-        coVerify(exactly = 0) { syncManager.manualFlush() }
+        coVerify(exactly = 0) { syncManager.manualFlush(any()) }
     }
 
     // =========================================================================
@@ -4479,7 +4479,7 @@ class LocationForegroundServiceTest {
         advanceUntilIdle()
 
         coVerifyOrder {
-            syncManager.manualFlush()
+            syncManager.manualFlush(userAsked = true)
             syncManager.syncColotaNow()
             service.stopSelf()
         }
@@ -4520,14 +4520,30 @@ class LocationForegroundServiceTest {
     }
 
     @Test
+    fun `tracking started during a manual flush keeps the service`() = runServiceTest {
+        makeCold()
+        trackingOff()
+        every { dbHelper.getSetting(SettingsKeys.TRACKING_ENABLED, any()) } returns "false"
+        coEvery { syncManager.manualFlush(any()) } answers {
+            every { dbHelper.getSetting(SettingsKeys.TRACKING_ENABLED, any()) } returns "true"
+        }
+
+        service.onStartCommand(intentFor(LocationForegroundService.ACTION_MANUAL_FLUSH), 0, 1)
+        advanceUntilIdle()
+
+        verify(exactly = 0) { service.stopSelf() }
+    }
+
+    @Test
     fun `a manual flush while tracking leaves the service running`() = runServiceTest {
         makeCold()
+        every { dbHelper.getSetting(SettingsKeys.TRACKING_ENABLED, any()) } returns "true"
         injectDependencies()
 
         service.onStartCommand(intentFor(LocationForegroundService.ACTION_MANUAL_FLUSH), 0, 1)
         advanceUntilIdle()
 
-        coVerify { syncManager.manualFlush() }
+        coVerify { syncManager.manualFlush(userAsked = true) }
         verify(exactly = 0) { service.stopSelf() }
     }
 

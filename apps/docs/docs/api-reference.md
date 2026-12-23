@@ -163,9 +163,9 @@ Custom field values are always sent as strings.
 
 ## Batch sync behavior
 
-In the default field-mapped format Colota sends **one location per HTTP request**. During batch sync up to 10 requests are sent concurrently, processing up to 500 queued locations per sync cycle.
+In the default field-mapped format Colota sends **one location per HTTP request**. During batch sync up to 10 requests are sent concurrently.
 
-The Overland format, and Dawarich in batch mode, instead send **an array of locations in a single request**. Batch size is configurable (1 to 500, default 50) and up to 10 batches are sent per cycle, so one cycle can move considerably more than 500 points.
+The Overland format, and Dawarich in batch mode, instead send **an array of locations in a single request**. Batch size is configurable (1 to 500, default 50) and one cycle sends as many batches as the queue needs, one after the other.
 
 Your server should handle multiple simultaneous POST requests. If it rate limits, a 429 stops the sync pass and Colota waits as long as the `Retry-After` header asks (60 seconds without one, at most 15 minutes) before it sends again.
 
