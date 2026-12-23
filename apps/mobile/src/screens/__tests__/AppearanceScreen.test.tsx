@@ -339,9 +339,61 @@ describe("AppearanceScreen", () => {
     expect(getByText("maps.mxd.codes")).toBeTruthy()
   })
 
+  it("stores an emptied field while the address before it is still being saved", async () => {
+    let saved: () => void = () => {}
+    const { getByTestId } = await renderLoaded()
+    fireEvent.press(getByTestId("map-tile-server-toggle"))
+    const field = () => getByTestId("map-style-url-light")
+    mockSaveSetting.mockReturnValueOnce(new Promise<void>((resolve) => (saved = resolve)))
+    fireEvent.changeText(field(), "https://tiles.example.org/light.json")
+    await act(async () => {
+      fireEvent(field(), "blur")
+    })
+    fireEvent.changeText(field(), "")
+    await act(async () => {
+      fireEvent(field(), "blur")
+    })
+    await act(async () => saved())
+
+    expect(mockSaveSetting).toHaveBeenLastCalledWith("mapStyleUrlLight", "")
+  })
+
+  it("saves the same address again after its write failed", async () => {
+    const { getByTestId, getByText } = await renderLoaded()
+    fireEvent.press(getByTestId("map-tile-server-toggle"))
+    mockSaveSetting.mockRejectedValueOnce(new Error("disk full"))
+    fireEvent.changeText(getByTestId("map-style-url-light"), "https://tiles.example.org/light.json")
+    const leaveField = () =>
+      act(async () => {
+        fireEvent(getByTestId("map-style-url-light"), "blur")
+      })
+    await leaveField()
+    expect(getByText("maps.mxd.codes")).toBeTruthy()
+    await leaveField()
+
+    expect(mockSaveSetting).toHaveBeenCalledTimes(2)
+  })
+
+  it("clears the error once the stored address is back in the field", async () => {
+    mockGetSetting.mockResolvedValue("https://tiles.example.org/light.json")
+    const { getByTestId, queryByText } = await renderLoaded()
+    fireEvent.press(getByTestId("map-tile-server-toggle"))
+    const enter = async (text: string) => {
+      fireEvent.changeText(getByTestId("map-style-url-light"), text)
+      await act(async () => {
+        fireEvent(getByTestId("map-style-url-light"), "blur")
+      })
+    }
+    const error = "Starts with http:// or https:// and names a host."
+    await enter("htps://tiles.example.org")
+    expect(queryByText(error)).toBeTruthy()
+    await enter("https://tiles.example.org/light.json")
+
+    expect(queryByText(error)).toBeNull()
+  })
+
   it("does not check a stored address again when its field is left unchanged", async () => {
     mockGetSetting.mockResolvedValue("http://nas.example.lan/light.json")
-    mockIsValidEndpointProtocol.mockClear()
     const { getByTestId } = await renderLoaded()
     fireEvent.press(getByTestId("map-tile-server-toggle"))
     await act(async () => {

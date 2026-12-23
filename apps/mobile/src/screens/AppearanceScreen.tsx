@@ -118,13 +118,12 @@ export function AppearanceScreen({ navigation }: ScreenProps) {
     async (key: StyleKey, text: string) => {
       const setError = key === "mapStyleUrlLight" ? setLightError : setDarkError
       const setSaved = key === "mapStyleUrlLight" ? setSavedLight : setSavedDark
+      const saved = key === "mapStyleUrlLight" ? savedLight : savedDark
       const trimmed = text.trim()
       latest.current[key] = trimmed
+      setError(undefined)
       // Away from home a stored LAN host doesn't resolve, and leaving its field unchanged must not refuse it.
-      if (trimmed === (key === "mapStyleUrlLight" ? savedLight : savedDark)) {
-        setError(undefined)
-        return
-      }
+      if (trimmed === saved) return
       if (!isStyleUrlValid(trimmed)) {
         setError(t("appearance.mapStyle.error"))
         return
@@ -138,12 +137,12 @@ export function AppearanceScreen({ navigation }: ScreenProps) {
           return
         }
       }
-      setError(undefined)
+      // Before the write, so a change made while it runs is compared with this address.
+      setSaved(trimmed)
       try {
         await NativeLocationService.saveSetting(key, trimmed)
-        // A reset during the save clears `latest`.
-        if (latest.current[key] !== undefined) setSaved(trimmed)
       } catch (err) {
+        setSaved(saved)
         logger.error("[AppearanceScreen] Failed to save map style URL:", err)
       }
     },

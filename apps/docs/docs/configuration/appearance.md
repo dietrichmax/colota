@@ -54,6 +54,6 @@ To add a language, see [Translations](/docs/development/translations).
 
 ## Map tile server
 
-Tap **Map tile server** to enter a style URL for light theme and one for dark theme. Leave a field empty to use the default server. A URL has to start with `http://` or `https://` and name a host. Plain HTTP works only for a host on a private network, a public one needs HTTPS. **Reset to default** clears both fields.
+Tap **Map tile server** to enter a style URL for light theme and one for dark theme. Leave a field empty to use the default server. A URL has to start with `http://` or `https://` and name a host. Plain HTTP is accepted only for a host on a private network, a public one needs HTTPS. **Reset to default** clears both fields.
 
 Offline areas always download from the light style. See [Map tile server](/docs/guides/tile-server) for hosted alternatives and self-hosting.
