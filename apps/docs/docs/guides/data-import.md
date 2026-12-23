@@ -18,8 +18,8 @@ The format is detected automatically from the file content; you don't pick it.
 | Format | Extension | Source |
 | --- | --- | --- |
 | **GeoJSON** | `.geojson` | Colota's own export, and the GeoJSON export of other location apps and servers: any FeatureCollection of Point or MultiPoint features with a time in `time`, `timestamp` or `tst`. |
-| **Google Timeline (legacy)** | `Records.json` | Older bulk Location History export from [Google Takeout](https://takeout.google.com). Google removed Location History from Takeout in late 2024 - use this format for files exported before then. |
-| **Google Timeline (new)** | `.json` | On-device export from **Android Settings › Location › Location services › Timeline › Export Timeline data**. |
+| **Google Timeline (legacy)** | `Records.json` | Older export from Google Takeout. See [Moving from Google Timeline](./google-timeline). |
+| **Google Timeline (new)** | `.json` | Export from the Android settings. See [Moving from Google Timeline](./google-timeline). |
 | **GPX** | `.gpx` | GPS Exchange Format. Sport watches (Garmin TrackPointExtension supported), Strava, generic trackers. |
 | **KML** | `.kml` | Keyhole Markup Language. Google Earth, GPS logger apps and QGIS. Placemarks with a TimeStamp or a time in their ExtendedData, and time-stamped tracks (`gx:Track`). |
 | **CSV** | `.csv` | Any CSV with `latitude`, `longitude` and a time column such as `time`, `timestamp` or `tst`. Column order doesn't matter. A QGIS export with its geometry as `X` and `Y` works when the layer is in WGS 84. |
@@ -30,13 +30,7 @@ For exotic formats (Strava `.fit`, OwnTracks `.rec`, custom tracker dumps) - con
 
 ### Getting a Google Timeline file
 
-Google moved Location History off the cloud onto the phone in late 2024, so the export path depends on when you saved your data:
-
-- **Google Takeout** (legacy `Records.json`): visit [takeout.google.com](https://takeout.google.com), choose **Location History** › **Export**. Google removed Location History from Takeout in late 2024, so this only succeeds for accounts that exported before then.
-- **Google Maps app** (current): open Google Maps › tap your profile picture › **Your Timeline** › **Settings** › **Export Timeline data**. Exact menu names shift between Maps versions, so look for an "Export Timeline data" entry.
-- **Android device settings** (current): **Settings › Location › Location services › Timeline › Export Timeline data**.
-
-The exported file is saved to your phone's `Downloads` folder.
+[Moving from Google Timeline](./google-timeline) has the export steps and what carries over.
 
 ### Getting a Dawarich export
 

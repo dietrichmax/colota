@@ -23,6 +23,7 @@ docs:
       - guides/editing-trips
       - guides/data-export
       - guides/data-import
+      - guides/google-timeline
       - guides/data-management
       - guides/backup-restore
       - guides/deep-link-setup

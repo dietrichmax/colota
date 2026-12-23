@@ -13,7 +13,7 @@ Only GPS data to your configured server: coordinates, accuracy, altitude, speed,
 
 ## Is this compatible with Google Timeline?
 
-You can import your Google Timeline history into Colota, both the legacy Takeout `Records.json` and the new on-device export from Android Settings (see [Data import](/docs/guides/data-import)), and browse it in the app under **History** on the Map and Timeline tabs, but Colota has no web interface and never sends anything back to Google, so pair it with one of the [supported backends](/docs/integrations/overview) if you want a browser view.
+You can import your Google Timeline history into Colota, both the legacy Takeout `Records.json` and the new on-device export from Android Settings, and browse it in the app under **History** on the Map and Timeline tabs. See [Moving from Google Timeline](/docs/guides/google-timeline). Colota has no web interface and never sends anything back to Google, so pair it with one of the [supported backends](/docs/integrations/overview) if you want a browser view.
 
 ## Does this work without Google Play Services?
 
