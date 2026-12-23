@@ -660,7 +660,7 @@
   "importApp.geopulse.step1": "In GeoPulse, open the menu, then Import/Export Data and the Export tab.",
   "importApp.geopulse.step2": "Pick the GeoPulse format and All Time, tap Start Export and download the ZIP to this phone.",
   "importApp.google_timeline.file": "Timeline export from your phone",
-  "importApp.google_timeline.note": "On some phones it is in Google Maps instead: your profile picture, Your Timeline, Settings, Export Timeline data. A Records.json from Google Takeout works too.",
+  "importApp.google_timeline.note": "A Records.json from Google Takeout works too.",
   "importApp.google_timeline.step1": "On your phone, open Settings, then Location, Location services and Timeline.",
   "importApp.google_timeline.step2": "Tap Export Timeline data and save the file.",
   "importApp.reitti.file": "GPX file",

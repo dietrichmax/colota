@@ -660,7 +660,7 @@
   "importApp.geopulse.step1": "A GeoPulse-ban nyisd meg a menüt, majd az „Import/Export Data” pontot és az „Export” fület.",
   "importApp.geopulse.step2": "Válaszd a „GeoPulse” formátumot és az „All Time” időszakot, koppints a „Start Export” gombra, és töltsd le a ZIP-fájlt erre a telefonra.",
   "importApp.google_timeline.file": "Idővonal-export a telefonodról",
-  "importApp.google_timeline.note": "Egyes telefonokon ez inkább a Google Térképben van: a profilképed, Idővonalad, Beállítások, Idővonal-adatok exportálása. A Google Takeoutból letöltött Records.json is jó.",
+  "importApp.google_timeline.note": "A Google Takeoutból letöltött Records.json is jó.",
   "importApp.google_timeline.step1": "A telefonodon nyisd meg a Beállításokat, majd a Helymeghatározás, Helyszolgáltatások és Idővonal pontot.",
   "importApp.google_timeline.step2": "Koppints az „Idővonal-adatok exportálása” lehetőségre, és mentsd el a fájlt.",
   "importApp.reitti.file": "GPX-fájl",

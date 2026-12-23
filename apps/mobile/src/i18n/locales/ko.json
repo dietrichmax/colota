@@ -660,7 +660,7 @@
   "importApp.geopulse.step1": "GeoPulse에서 메뉴를 열고 Import/Export Data, Export 탭 순서로 들어가세요.",
   "importApp.geopulse.step2": "GeoPulse 형식과 All Time을 고르고 Start Export를 누른 뒤 ZIP 파일을 이 휴대폰에 내려받으세요.",
   "importApp.google_timeline.file": "휴대폰에서 내보낸 타임라인 파일",
-  "importApp.google_timeline.note": "일부 휴대폰에서는 Google 지도에 있어요: 프로필 사진, 내 타임라인, 설정, 타임라인 데이터 내보내기 순서로 들어가세요. Google 테이크아웃의 Records.json 파일도 쓸 수 있어요.",
+  "importApp.google_timeline.note": "Google 테이크아웃의 Records.json 파일도 쓸 수 있어요.",
   "importApp.google_timeline.step1": "휴대폰에서 설정을 열고 위치, 위치 서비스, 타임라인 순서로 들어가세요.",
   "importApp.google_timeline.step2": "타임라인 데이터 내보내기를 누르고 파일을 저장하세요.",
   "importApp.reitti.file": "GPX 파일",

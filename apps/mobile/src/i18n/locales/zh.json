@@ -557,7 +557,7 @@
   "importApp.geopulse.step1": "在 GeoPulse 中打开菜单，进入“Import/Export Data”的“Export”标签页。",
   "importApp.geopulse.step2": "选择“GeoPulse”格式和“All Time”，点按“Start Export”，然后将 ZIP 下载到这部手机。",
   "importApp.google_timeline.file": "从手机导出的时间轴",
-  "importApp.google_timeline.note": "有些手机上它在 Google 地图中：个人资料照片 -> 你的时间轴 -> 设置 -> 导出时间轴数据。Google Takeout 的 Records.json 也可以导入。",
+  "importApp.google_timeline.note": "Google Takeout 的 Records.json 也可以导入。",
   "importApp.google_timeline.step1": "在手机上打开设置，然后进入 位置 -> 定位服务 -> 时间轴。",
   "importApp.google_timeline.step2": "点按“导出时间轴数据”并保存文件。",
   "importApp.reitti.file": "GPX 文件",
