@@ -727,24 +727,22 @@ class DatabaseHelper private constructor(context: Context) :
             return
         }
 
-        // API 26-29 fallback: hold an IMMEDIATE write lock around the checkpoint + copy.
-        // beginTransactionNonExclusive maps to BEGIN IMMEDIATE in Android's SQLite,
-        // so other writers must queue at the file lock, preventing -wal appends from
-        // tearing the main-file copy. Readers continue via WAL snapshots.
+        // API 26-29 fallback. SQLite refuses a checkpoint inside a transaction, so the main file and its -wal
+        // are copied together under the write lock (BEGIN IMMEDIATE) and merged in the copy.
+        val destWal = java.io.File("${destFile.path}-wal")
         db.beginTransactionNonExclusive()
         try {
-            db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }
-            java.io.File(srcPath).inputStream().use { input ->
-                destFile.outputStream().use { output ->
-                    input.copyTo(output)
-                }
-            }
+            java.io.File(srcPath).copyTo(destFile, overwrite = true)
+            java.io.File("$srcPath-wal").takeIf { it.exists() }?.copyTo(destWal, overwrite = true)
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
         }
+        SQLiteDatabase.openDatabase(destFile.path, null, SQLiteDatabase.OPEN_READWRITE).use { copy ->
+            copy.rawQuery("PRAGMA journal_mode = DELETE", null).use { it.moveToFirst() }
+        }
+        check(!destWal.exists()) { "Could not merge the WAL into the snapshot" }
     }
-
 
     fun clearSentHistory(): Int {
         requireNotRestoring()
