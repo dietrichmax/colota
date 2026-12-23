@@ -98,6 +98,6 @@ Attempt 5+: +900s delay (15 minutes)
 
 Failed uploads stay in the queue and are retried indefinitely until they succeed. No data is ever dropped due to failed sync attempts. You can clear the queue manually in Settings › Data management if needed.
 
-With a sync interval set, an automatic upload that fails partway goes on after the same waits, but never later than the sync interval. After a [rate limit](/docs/api-reference#batch-sync-behavior) it goes on when that wait ends.
+With a sync interval set, an upload that fails partway goes on after the same waits, but never later than the sync interval. This also applies to **Sync now** while tracking is on and the sync condition is met. After a [rate limit](/docs/api-reference#batch-sync-behavior) it goes on when that wait ends.
 
 A new connection or a changed setting ends the wait, except after a rate limit, and starts the schedule again. An upload that was due while the phone was offline starts shortly after it reconnects, see [Sync interval](/docs/configuration/tracking-sync#sync-interval).

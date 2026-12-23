@@ -23,8 +23,11 @@ class TransitionSender(
         private const val MAX_PER_PASS = 50
     }
 
+    /** [stopped] is set when the server could not take the events, unlike one it refused. */
+    data class Result(val sent: Int, val stopped: Boolean)
+
     /** One POST per event; a refused one waits for the next pass, any other failure ends the step. */
-    suspend fun sendEach(endpoint: String, authHeaders: Map<String, String>, httpMethod: String): Int {
+    suspend fun sendEach(endpoint: String, authHeaders: Map<String, String>, httpMethod: String): Result {
         var sent = 0
         for ((id, payload) in pending()) {
             val result = networkManager.sendToEndpoint(payload, endpoint, authHeaders, httpMethod, ApiFormat.FIELD_MAPPED)
@@ -34,15 +37,15 @@ class TransitionSender(
                 continue
             }
             if (result is BatchResult.RateLimited) onRateLimited(result.retryAfterSeconds)
-            if (result !is BatchResult.ClientError) break
+            if (result !is BatchResult.ClientError) return Result(sent, stopped = true)
         }
-        return sent
+        return Result(sent, stopped = false)
     }
 
     /** Overland: all waiting events in one request with an empty `locations`. */
-    suspend fun sendAlone(endpoint: String, authHeaders: Map<String, String>): Int {
+    suspend fun sendAlone(endpoint: String, authHeaders: Map<String, String>): Result {
         val events = pending()
-        if (events.isEmpty()) return 0
+        if (events.isEmpty()) return Result(0, stopped = false)
         val payloads = events.map { it.second }
         val result = networkManager.sendBatchToEndpoint(
             items = emptyList(),
@@ -53,10 +56,10 @@ class TransitionSender(
         )
         if (result == BatchResult.Success) {
             dbHelper.removeTransitions(events.map { it.first })
-            return events.size
+            return Result(events.size, stopped = false)
         }
         if (result is BatchResult.RateLimited) onRateLimited(result.retryAfterSeconds)
-        return 0
+        return Result(0, stopped = result !is BatchResult.ClientError)
     }
 
     private fun pending(): List<Pair<Long, JSONObject>> = dbHelper.getQueuedTransitions(MAX_PER_PASS).mapNotNull { row ->

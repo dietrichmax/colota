@@ -93,7 +93,8 @@ class SyncManager(
     /** Queue rows an instant send is posting; a pass skips them instead of posting them a second time. */
     private val instantInFlight: MutableSet<Long> = ConcurrentHashMap.newKeySet()
 
-    private val intervalChanged = Channel<Unit>(Channel.CONFLATED)
+    /** A new interval or a flush that was cut off. */
+    private val waitChanged = Channel<Unit>(Channel.CONFLATED)
 
     fun updateConfig(
         endpoint: String,
@@ -111,7 +112,7 @@ class SyncManager(
         this.endpoint = endpoint
         val intervalDiffers = syncIntervalSeconds != this.syncIntervalSeconds
         this.syncIntervalSeconds = syncIntervalSeconds
-        if (intervalDiffers) intervalChanged.trySend(Unit)
+        if (intervalDiffers) waitChanged.trySend(Unit)
         this.retryIntervalSeconds = retryIntervalSeconds
         this.isOfflineMode = isOfflineMode
         this.syncCondition = syncCondition
@@ -135,10 +136,14 @@ class SyncManager(
             while (isActive) {
                 val waitMs = calculateNextSyncDelay(resumingWait) * 1000L
                 val early = if (backoffServed) true else withTimeoutOrNull(waitMs) {
-                    merge(intervalChanged.receiveAsFlow().map { false }, due.reconnects(waitMs).map { true }).first()
+                    merge(waitChanged.receiveAsFlow().map { false }, due.reconnects(waitMs).map { true }).first()
                 }
                 backoffServed = false
                 resumingWait = early == false
+                if (resumingWait && due.hasFailed && syncIntervalSeconds > 0) {
+                    val untilTick = calculateNextSyncDelay(resumingWait = true)
+                    backoffServed = waitForRetry(minOf(SyncSchedule.backoffSeconds(++backoffStep), untilTick))
+                }
                 if (resumingWait) continue
                 if (early == true) schedule.restart()
 
@@ -208,6 +213,7 @@ class SyncManager(
                         backoffServed = waitForRetry(backoffSeconds) && syncIntervalSeconds > 0
                     }
                 } else {
+                    backoffStep = 0
                     due.done()
                 }
             }
@@ -270,13 +276,22 @@ class SyncManager(
             syncMutex.withLock {
                 waitingFlushTotal = null
                 total = dbHelper.getQueuedCount()
+                due.flushStarted()
+                val sentTo = endpoint
                 val rateLimitWait = rateLimitWaitSeconds()
                 if (rateLimitWait > 0) {
                     AppLogger.d(TAG, "Manual flush skipped: rate limited for ${rateLimitWait}s")
                 } else {
                     AppLogger.d(TAG, "Manual flush started: $total items in queue")
                     pass = syncQueue(userAsked) { sent, failed -> LocationServiceModule.sendSyncProgressEvent(sent, failed, total) }
-                    if (pass.stopped) due.refused()
+                }
+                if (!pass.stopped && rateLimitWait <= 0) {
+                    due.done()
+                } else {
+                    // A new server hasn't failed yet
+                    if (endpoint != sentTo) due.refused() else due.failed()
+                    // In instant mode it would start the retry interval over
+                    if (syncIntervalSeconds > 0) waitChanged.trySend(Unit)
                 }
             }
         } finally {
@@ -499,11 +514,13 @@ class SyncManager(
             if (dropped > 0) AppLogger.d(TAG, "Dropped $dropped geofence events that are no longer sent")
         } else if (!passStopped && batchNumber <= maxBatches && isActive) {
             // A capped pass leaves points queued, and an event must not overtake its point
-            eventsSent = if (currentApiFormat == ApiFormat.OVERLAND_BATCH) {
+            val events = if (currentApiFormat == ApiFormat.OVERLAND_BATCH) {
                 transitionSender.sendAlone(currentEndpoint, currentAuthHeaders)
             } else {
                 transitionSender.sendEach(currentEndpoint, currentAuthHeaders, currentHttpMethod)
             }
+            eventsSent = events.sent
+            passStopped = events.stopped
         }
 
         invalidateQueueCache()
