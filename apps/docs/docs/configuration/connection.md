@@ -52,7 +52,7 @@ Enable **Offline mode** under **Settings › Connection** to use Colota as a sta
 
 When you toggle offline mode on with unsent locations still in the queue, a dialog offers several options:
 
-- **Sync first** - attempt to upload queued locations before switching (only available if an endpoint is configured)
+- **Sync first** - turn offline mode on and still upload the queued locations (only available if an endpoint is configured)
 - **Keep in queue** - preserve queued locations for later sync when you disable offline mode
 - **Cancel** - abort and stay in online mode
 
@@ -98,4 +98,6 @@ Attempt 5+: +900s delay (15 minutes)
 
 Failed uploads stay in the queue and are retried indefinitely until they succeed. No data is ever dropped due to failed sync attempts. You can clear the queue manually in Settings › Data management if needed.
 
-A new connection ends the wait and starts the schedule again. An upload that was due while the phone was offline starts shortly after it reconnects, see [Sync interval](/docs/configuration/tracking-sync#sync-interval).
+With a sync interval set, an automatic upload that fails partway goes on after the same waits, but never later than the sync interval. After a [rate limit](/docs/api-reference#batch-sync-behavior) it goes on when that wait ends.
+
+A new connection or a changed setting ends the wait, except after a rate limit, and starts the schedule again. An upload that was due while the phone was offline starts shortly after it reconnects, see [Sync interval](/docs/configuration/tracking-sync#sync-interval).

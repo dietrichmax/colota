@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 
-/** Tracks a missed or failed upload and when a new connection can send it. */
+/** Tracks a missed, unfinished or failed upload and when a new connection can send it. */
 class DueUpload(
     private val network: NetworkMonitor,
     private val clock: () -> Long,
@@ -26,14 +26,25 @@ class DueUpload(
     }
 
     @Volatile private var missed = false
-    @Volatile private var failed = false
+    @Volatile var hasFailed = false
+        private set
     // Compared by identity: a connection that dropped and came back is a new, equal instance
     @Volatile private var triedOn: NetworkMonitor.Connection? = null
 
+    /** Due until [done], so an upload that a settings save cancels is not lost, however long its last request blocks. */
     fun started() {
-        missed = false
-        failed = false
+        missed = true
+        hasFailed = false
         triedOn = network.connection.value
+    }
+
+    fun done() {
+        missed = false
+    }
+
+    /** A settings save restarts the loop and may have fixed the failure, so the same connection counts again. */
+    fun restarted() {
+        hasFailed = false
     }
 
     fun refused() {
@@ -42,11 +53,11 @@ class DueUpload(
 
     fun failed() {
         missed = true
-        failed = true
+        hasFailed = true
     }
 
     /** True when the last upload failed on another connection than the current one. */
-    fun reconnectedSinceFailure(): Boolean = failed && network.connection.value !== triedOn
+    fun reconnectedSinceFailure(): Boolean = hasFailed && network.connection.value !== triedOn
 
     suspend fun awaitConnectionChange() {
         network.connection.first { it !== triedOn }
@@ -60,7 +71,7 @@ class DueUpload(
     fun reconnects(waitMs: Long): Flow<Unit> {
         val waitEnds = clock() + waitMs
         return network.connection
-            .filter { !failed || it !== triedOn }
+            .filter { !hasFailed || it !== triedOn }
             .mapLatest {
                 delay(SETTLE_MS)
                 (missed || clock() >= waitEnds) && isSyncAllowed()

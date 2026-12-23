@@ -141,6 +141,7 @@ class LocationForegroundServiceTest {
         @Suppress("DEPRECATION")
         every { service.stopForeground(any<Boolean>()) } returns Unit
         every { service.stopSelf() } returns Unit
+        every { service.stopSelf(any()) } returns Unit
         injectDependencies()
     }
 
@@ -4475,13 +4476,14 @@ class LocationForegroundServiceTest {
         makeCold()
         trackingOff()
 
-        service.onStartCommand(intentFor(LocationForegroundService.ACTION_MANUAL_FLUSH), 0, 1)
+        service.onStartCommand(intentFor(LocationForegroundService.ACTION_MANUAL_FLUSH), 0, 7)
         advanceUntilIdle()
 
         coVerifyOrder {
             syncManager.manualFlush(userAsked = true)
             syncManager.syncColotaNow()
-            service.stopSelf()
+            // Without the ID Android would also stop a start that is still on its way
+            service.stopSelf(7)
         }
     }
 
@@ -4532,6 +4534,7 @@ class LocationForegroundServiceTest {
         advanceUntilIdle()
 
         verify(exactly = 0) { service.stopSelf() }
+        verify(exactly = 0) { service.stopSelf(any()) }
     }
 
     @Test
@@ -4545,6 +4548,7 @@ class LocationForegroundServiceTest {
 
         coVerify { syncManager.manualFlush(userAsked = true) }
         verify(exactly = 0) { service.stopSelf() }
+        verify(exactly = 0) { service.stopSelf(any()) }
     }
 
 }

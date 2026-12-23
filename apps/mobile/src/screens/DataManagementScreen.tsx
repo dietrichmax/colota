@@ -291,8 +291,7 @@ export function DataManagementScreen({ navigation }: RootScreenProps<"Data Manag
           })
           return
         }
-        // `remaining` is a fresh count of the queue. `failed` counts attempts inside the pass and can
-        // exceed it, since a row that failed twice is one row, so it never stands in for the queue.
+        // `remaining` is a fresh count of the queue, points recorded during the pass included.
         const sent = t("data.sync.progress", {
           sent: event.sent.toLocaleString(),
           total: queuedBefore.toLocaleString()
