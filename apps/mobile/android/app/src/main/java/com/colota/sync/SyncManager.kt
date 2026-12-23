@@ -113,7 +113,7 @@ class SyncManager(
         val intervalDiffers = syncIntervalSeconds != this.syncIntervalSeconds
         this.syncIntervalSeconds = syncIntervalSeconds
         if (intervalDiffers) waitChanged.trySend(Unit)
-        this.retryIntervalSeconds = retryIntervalSeconds
+        this.retryIntervalSeconds = retryIntervalSeconds.coerceAtLeast(1)
         this.isOfflineMode = isOfflineMode
         this.syncCondition = syncCondition
         this.syncSsid = syncSsid

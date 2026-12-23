@@ -1675,6 +1675,32 @@ class SyncManagerTest {
     }
 
     @Test
+    fun `a retry interval of 0 from a setup link doesn't spin the loop while nothing may be sent`() = scope.runTest {
+        every { dbHelper.getQueuedCount() } returns 5
+        var checks = 0
+        every { networkMonitor.isNetworkAvailable() } answers {
+            // Without a limit a spinning loop never hands the thread back, and the test hangs
+            check(++checks < 100) { "the loop runs without a pause" }
+            false
+        }
+        syncManager.updateConfig(
+            endpoint = "https://example.com",
+            syncIntervalSeconds = 0,
+            retryIntervalSeconds = 0,
+            isOfflineMode = false,
+            syncCondition = "any",
+            syncSsid = "",
+            authHeaders = emptyMap()
+        )
+
+        syncManager.startPeriodicSync()
+        advanceTimeBy(10_500)
+
+        assertEquals("one look per second, the shortest retry interval", 10, checks)
+        syncManager.stopPeriodicSync()
+    }
+
+    @Test
     fun `in instant mode a cut off Sync now doesn't start the retry interval over`() = scope.runTest {
         val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, clock = { scope.testScheduler.currentTime })
         manager.updateConfig("https://example.com", 0, 300, false, "any", "", emptyMap())

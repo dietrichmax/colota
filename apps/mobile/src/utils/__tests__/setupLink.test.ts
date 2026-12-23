@@ -175,6 +175,12 @@ describe("setupLink", () => {
     expect(validateConfig({ accuracyMode: "turbo" }).valid).toBe(false)
   })
 
+  it("drops a retry interval below a second, so the import screen never shows a value the sync won't use", () => {
+    expect(validateConfig({ interval: 10, retryInterval: 0 }).config.settings.retryInterval).toBeUndefined()
+    expect(validateConfig({ interval: 10, retryInterval: 0.5 }).config.settings.retryInterval).toBeUndefined()
+    expect(validateConfig({ interval: 10, retryInterval: 1 }).config.settings.retryInterval).toBe(1)
+  })
+
   it("takes current geofences only as a boolean, so a stray string cannot switch them on", () => {
     expect(validateConfig({ interval: 10, sendInRegions: false }).config.settings.sendInRegions).toBe(false)
     expect(validateConfig({ interval: 10, sendInRegions: "true" }).config.settings.sendInRegions).toBeUndefined()

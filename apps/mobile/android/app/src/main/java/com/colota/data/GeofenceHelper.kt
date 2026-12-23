@@ -75,7 +75,8 @@ class GeofenceHelper(private val context: Context) {
                     "heartbeat_enabled", "heartbeat_interval_minutes",
                 ),
                 "enabled = 1 AND pause_tracking = 1",
-                null, null, null, null
+                null, null, null,
+                "id ASC"
             ).use { cursor ->
                 val idIdx = cursor.getColumnIndexOrThrow("id")
                 val nameIdx = cursor.getColumnIndexOrThrow("name")
