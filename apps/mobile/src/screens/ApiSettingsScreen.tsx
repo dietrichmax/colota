@@ -113,6 +113,7 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
     message: saveMessage,
     isError: saveIsError,
     debouncedSaveAndRestart,
+    cancelDebouncedSave,
     immediateSaveAndRestart
   } = useAutoSave()
 
@@ -281,14 +282,17 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
         newHttpMethod,
         newDawarichMode
       )
-      if (!newSettings) return
+      if (!newSettings) {
+        cancelDebouncedSave()
+        return
+      }
 
       debouncedSaveAndRestart(
         () => setSettings(newSettings),
         () => restartTracking(newSettings)
       )
     },
-    [buildSanitizedSettings, setSettings, restartTracking, debouncedSaveAndRestart]
+    [buildSanitizedSettings, setSettings, restartTracking, debouncedSaveAndRestart, cancelDebouncedSave]
   )
 
   /**
@@ -638,7 +642,7 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
                           testID={`field-${key}`}
                           style={styles.fieldInput}
                           mono
-                          error={isDuplicate}
+                          error={fieldValue === "" ? t("requestFormat.emptyField") : isDuplicate}
                           value={localFieldMap[key]}
                           onChangeText={(text) => handleFieldChange(key, text)}
                           placeholder={referenceFieldMap[key]}

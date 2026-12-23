@@ -24,12 +24,13 @@ export function useAutoSave() {
   const saveTimeout = useTimeout()
   const restartTimeout = useTimeout()
   const messageTimeout = useTimeout()
-  const pending = useRef<(() => void) | null>(null)
+  const pendingSave = useRef<(() => void) | null>(null)
+  const pendingRestart = useRef<(() => void) | null>(null)
 
   // A running service reads its config only at start. Not in the background, where Android may refuse the START.
   useEffect(
     () => () => {
-      if (AppState.currentState === "active") pending.current?.()
+      if (AppState.currentState === "active") (pendingSave.current ?? pendingRestart.current)?.()
     },
     []
   )
@@ -64,7 +65,8 @@ export function useAutoSave() {
   const debouncedSaveAndRestart = useCallback(
     (saveFn: () => Promise<void>, restartFn: () => Promise<boolean>) => {
       const run = async () => {
-        pending.current = null
+        pendingSave.current = null
+        pendingRestart.current = null
         setSaving(true)
         try {
           await saveFn()
@@ -78,11 +80,17 @@ export function useAutoSave() {
         restartTimeout.clear()
         await runRestart(restartFn)
       }
-      pending.current = run
+      pendingSave.current = run
       saveTimeout.set(run, AUTOSAVE_DEBOUNCE_MS)
     },
     [saveTimeout, restartTimeout, runRestart, announce]
   )
+
+  /** Drops a typed edit that is not saved yet, for a screen whose input has become invalid. */
+  const cancelDebouncedSave = useCallback(() => {
+    saveTimeout.clear()
+    pendingSave.current = null
+  }, [saveTimeout])
 
   /**
    * Immediately saves and schedules a debounced restart.
@@ -92,15 +100,16 @@ export function useAutoSave() {
   const immediateSaveAndRestart = useCallback(
     (saveFn: () => Promise<void>, restartFn: () => Promise<boolean>) => {
       saveTimeout.clear()
-      pending.current = null
+      pendingSave.current = null
+      pendingRestart.current = null
       setSaving(true)
       saveFn()
         .then(() => {
           const restart = () => {
-            pending.current = null
+            pendingRestart.current = null
             runRestart(restartFn)
           }
-          pending.current = restart
+          pendingRestart.current = restart
           restartTimeout.set(restart, AUTOSAVE_DEBOUNCE_MS)
         })
         .catch((err) => {
@@ -117,6 +126,7 @@ export function useAutoSave() {
     message,
     isError,
     debouncedSaveAndRestart,
+    cancelDebouncedSave,
     immediateSaveAndRestart
   }
 }
