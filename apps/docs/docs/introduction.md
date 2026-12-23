@@ -3,7 +3,7 @@ title: "Introduction"
 description: "Features, screenshots, architecture and license"
 ---
 
-Colota is a self-hosted GPS tracking app for Android. It sends your location to your own server over HTTP(S), works offline, supports geofencing, and has no analytics or telemetry.
+Colota is a self-hosted GPS tracking app for Android. It sends your location to your own server over HTTP(S), works offline, supports geofencing, and has no analytics or telemetry. [Alternatives](/docs/alternatives) compares it to other Android trackers.
 
 ## Key features
 
@@ -15,7 +15,7 @@ Colota is a self-hosted GPS tracking app for Android. It sends your location to 
 - **Encrypted Backup** - Single password-encrypted archive of locations, settings, geofences and credentials.
 - **Location History** - View daily summaries, trip segmentation with manual merge and split, calendar with activity dots, per-trip export and per-point notes or deletion.
 - **Places** - Where you stop between trips shows up as a numbered place. Name it once and every visit there gets the name.
-- **Import Your History** - Bring in existing tracks from GeoJSON, Google Timeline, GPX, KML, CSV or a Dawarich or GeoPulse export.
+- **Import Your History** - Bring in existing tracks from GeoJSON, Google Timeline, GPX, KML, CSV or a Dawarich or GeoPulse export. [Moving from Google Timeline](/docs/guides/google-timeline) has the steps.
 - **Reliable Tracking** - Foreground service, auto-start on boot and exponential backoff retry.
 - **Geofencing** - Pause zones that stop recording locations. Optionally stop GPS entirely when on WiFi or when the device is motionless.
 - **Tracking profiles** - Automatically adjust GPS interval, distance filter and sync settings based on conditions like charging, Android Auto, Wi-Fi, a Bluetooth device, speed or stationary detection.
