@@ -31,6 +31,11 @@ class DueUpload(
     // Compared by identity: a connection that dropped and came back is a new, equal instance
     @Volatile private var triedOn: NetworkMonitor.Connection? = null
 
+    /** For a flush beside the loop. It is not due yet, or a reconnect would queue a second upload behind it. */
+    fun flushStarted() {
+        triedOn = network.connection.value
+    }
+
     /** Due until [done], so an upload that a settings save cancels is not lost, however long its last request blocks. */
     fun started() {
         missed = true
@@ -40,6 +45,7 @@ class DueUpload(
 
     fun done() {
         missed = false
+        hasFailed = false
     }
 
     /** A settings save restarts the loop and may have fixed the failure, so the same connection counts again. */

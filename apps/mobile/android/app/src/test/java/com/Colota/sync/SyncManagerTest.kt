@@ -1520,6 +1520,193 @@ class SyncManagerTest {
         manager.stopPeriodicSync()
     }
 
+    /** Lets 10 rows through, then fails a group of 10, and so on. */
+    private fun everySecondGroupFails(): () -> Int {
+        var requests = 0
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } answers {
+            if (requests++ % 20 < 10) BatchResult.Success else BatchResult.NetworkError
+        }
+        return { requests }
+    }
+
+    @Test
+    fun `the rest of a cut off Sync now goes out 30 s later, not an interval later`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        fakeQueue(40)
+        val requests = everySecondGroupFails()
+        goOnline()
+        advanceTimeBy(100_000)
+        manager.manualFlush()
+        assertEquals(30, dbHelper.getQueuedCount())
+
+        advanceTimeBy(29_000)
+        assertEquals(20, requests())
+        advanceTimeBy(2_000)
+        assertEquals("the retry fails too", 40, requests())
+        advanceTimeBy(58_000)
+        assertEquals(40, requests())
+        advanceTimeBy(2_000)
+        assertEquals("the wait grows", 60, requests())
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a cut off flush doesn't put off the next tick`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(60)
+        fakeQueue(20)
+        everySecondGroupFails()
+        goOnline()
+        advanceTimeBy(50_000)
+        manager.manualFlush(userAsked = false)
+        assertEquals(10, dbHelper.getQueuedCount())
+
+        advanceTimeBy(11_000)
+        assertEquals(0, dbHelper.getQueuedCount())
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a flush the server rate limits, or that meets a running limit, goes on when that wait ends`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        fakeQueue(30)
+        var requests = 0
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } answers {
+            if (++requests == 20) BatchResult.RateLimited(120) else BatchResult.Success
+        }
+        goOnline()
+        advanceTimeBy(10_000)
+        manager.manualFlush()
+        advanceTimeBy(119_000)
+        assertEquals(20, requests)
+        advanceTimeBy(2_000)
+        assertEquals(0, dbHelper.getQueuedCount())
+
+        fakeQueue(5)
+        SyncState.holdFor(60, scope.testScheduler.currentTime)
+        manager.manualFlush(userAsked = false)
+        assertEquals(5, dbHelper.getQueuedCount())
+        advanceTimeBy(61_000)
+        assertEquals(0, dbHelper.getQueuedCount())
+        manager.stopPeriodicSync()
+    }
+
+    /** The tick waited for the flush and sent the rest, so nothing is left to retry. */
+    @Test
+    fun `a tick that sends the rest of a cut off flush ends its retry`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        fakeQueue(20)
+        var requests = 0
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } coAnswers {
+            delay(1_000)
+            if (++requests in 11..20) BatchResult.NetworkError else BatchResult.Success
+        }
+        goOnline()
+        advanceTimeBy(899_500)
+        launch { manager.manualFlush() }
+        advanceTimeBy(5_000)
+        assertEquals(0, dbHelper.getQueuedCount())
+        assertEquals(1, ticks)
+
+        advanceTimeBy(800_000)
+        assertEquals(1, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a second Sync now that sends the rest starts the backoff again`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        fakeQueue(20)
+        everySecondGroupFails()
+        goOnline()
+        advanceTimeBy(10_000)
+        manager.manualFlush()
+        advanceTimeBy(5_000)
+        manager.manualFlush()
+        assertEquals(0, dbHelper.getQueuedCount())
+        advanceTimeBy(60_000)
+
+        fakeQueue(20)
+        everySecondGroupFails()
+        manager.manualFlush()
+        assertEquals(10, dbHelper.getQueuedCount())
+        advanceTimeBy(31_000)
+        assertEquals(0, dbHelper.getQueuedCount())
+        manager.stopPeriodicSync()
+    }
+
+    /** The save may be the fix, so the wait of the server before it doesn't count. */
+    @Test
+    fun `a settings save after a failed Sync now tries again at once`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        fakeQueue(5)
+        goOnline()
+        advanceTimeBy(901_000)
+        assertEquals("the tick failed, its backoff runs", 1, ticks)
+        manager.manualFlush()
+
+        manager.stopPeriodicSync()
+        manager.startPeriodicSync()
+        advanceTimeBy(7_000)
+        assertEquals(2, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    /** The flush outlasts the 6 s after which the restarted loop looks for a due upload, as with a server that times out. */
+    @Test
+    fun `a new server entered during a flush is tried soon after it`() = scope.runTest {
+        configureOnWifi()
+        fakeQueue(120)
+        every { networkMonitor.isNetworkAvailable() } returns true
+        returnToWifi()
+        var posts = 0
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } coAnswers { delay(3_000); posts++; BatchResult.Success }
+        syncManager.startPeriodicSync()
+        launch { syncManager.manualFlush() }
+        advanceTimeBy(500)
+        syncManager.stopPeriodicSync()
+        configureOnWifi(endpoint = "https://other.example")
+        syncManager.startPeriodicSync()
+        advanceTimeBy(15_000)
+        assertEquals("the flush ended with its batch", 50, posts)
+
+        advanceTimeBy(28_000)
+        assertEquals(0, dbHelper.getQueuedCount())
+        syncManager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `in instant mode a cut off Sync now doesn't start the retry interval over`() = scope.runTest {
+        val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, clock = { scope.testScheduler.currentTime })
+        manager.updateConfig("https://example.com", 0, 300, false, "any", "", emptyMap())
+        fakeQueue(20)
+        everySecondGroupFails()
+        goOnline()
+        manager.startPeriodicSync()
+        advanceTimeBy(290_000)
+        manager.manualFlush()
+        assertEquals(10, dbHelper.getQueuedCount())
+
+        advanceTimeBy(11_000)
+        assertEquals(0, dbHelper.getQueuedCount())
+        manager.stopPeriodicSync()
+    }
+
+    /** It would post the rows the server just refused once more. */
+    @Test
+    fun `a reconnect during a flush starts no second upload behind it`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        fakeQueue(20)
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } coAnswers { delay(5_000); BatchResult.Success }
+        advanceTimeBy(10_000)
+        goOnline()
+        launch { manager.manualFlush(userAsked = false) }
+        advanceTimeBy(100_000)
+
+        assertEquals(0, dbHelper.getQueuedCount())
+        assertEquals(0, ticks)
+        manager.stopPeriodicSync()
+    }
+
     /** Otherwise a phone holding rows its server never takes would post them every 30 s. */
     @Test
     fun `rows refused before wait for the interval`() = scope.runTest {
@@ -2752,5 +2939,57 @@ class SyncManagerTest {
         syncManager.manualFlush()
 
         verify(exactly = 0) { dbHelper.removeTransitions(any()) }
+    }
+
+    /** Answers the first post of an event with [first] and takes every later one. */
+    private fun eventAnswered(first: BatchResult): () -> Int {
+        val waiting = mutableListOf(QueuedTransition(7L, leaveHome.toString()))
+        every { dbHelper.getQueuedTransitions(any()) } answers { waiting.toList() }
+        every { dbHelper.getQueuedTransitionCount() } answers { waiting.size }
+        every { dbHelper.removeTransitions(any()) } answers { waiting.clear() }
+        var posts = 0
+        fun answer() = if (++posts == 1) first else BatchResult.Success
+        coEvery { networkManager.sendToEndpoint(match { isEvent(it) }, any(), any(), any(), any()) } answers { answer() }
+        coEvery { networkManager.sendBatchToEndpoint(any(), any(), any(), any(), match { it.isNotEmpty() }) } answers { answer() }
+        return { posts }
+    }
+
+    @Test
+    fun `an event that fails after its points is retried 30 s later, not an interval later`() = scope.runTest {
+        for (format in listOf(ApiFormat.FIELD_MAPPED, ApiFormat.OVERLAND_BATCH)) {
+            configureForEvents(apiFormat = format)
+            fakeQueue(5)
+            postsSucceed { }
+            coEvery { networkManager.sendBatchToEndpoint(any(), any(), any(), any(), any()) } returns BatchResult.Success
+            val posts = eventAnswered(BatchResult.ServerError(503))
+            syncManager.startPeriodicSync()
+            advanceTimeBy(1_000)
+
+            syncManager.queueTransitions(listOf(leaveHome))
+            assertEquals("$format", 1, posts())
+            assertEquals("$format", 0, dbHelper.getQueuedCount())
+            advanceTimeBy(31_000)
+
+            assertEquals("$format", 2, posts())
+            syncManager.stopPeriodicSync()
+        }
+    }
+
+    /** Asking again soon would not change the server's mind. */
+    @Test
+    fun `an event the server refuses waits for the interval`() = scope.runTest {
+        for (format in listOf(ApiFormat.FIELD_MAPPED, ApiFormat.OVERLAND_BATCH)) {
+            configureForEvents(apiFormat = format)
+            every { dbHelper.getQueuedLocations(any()) } returns emptyList()
+            val posts = eventAnswered(BatchResult.ClientError(422))
+            syncManager.startPeriodicSync()
+            advanceTimeBy(1_000)
+
+            syncManager.queueTransitions(listOf(leaveHome))
+            advanceTimeBy(800_000)
+
+            assertEquals("$format", 1, posts())
+            syncManager.stopPeriodicSync()
+        }
     }
 }
