@@ -1,6 +1,8 @@
 ---
 title: "Home Assistant"
 description: "The Colota integration, its entities and payload"
+metaTitle: "Home Assistant GPS tracking on Android"
+metaDescription: "Track an Android phone in Home Assistant with the Colota integration from HACS: device tracker, battery and charging sensors and geofence events."
 ---
 
 [Home Assistant](https://www.home-assistant.io/) is an open-source home automation platform.

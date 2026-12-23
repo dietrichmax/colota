@@ -1,6 +1,8 @@
 ---
 title: "Install Colota"
 description: "The Google Play and FOSS builds of Colota and where to get them."
+metaTitle: "Install on Android: Google Play, F-Droid or APK"
+metaDescription: "Install Colota on Android 8.0 or later from Google Play, F-Droid, IzzyOnDroid or GitHub. The FOSS build needs no Google Play Services."
 lede: "Free · Android 8.0+ · No server required"
 layout: install
 aliases:

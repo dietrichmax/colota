@@ -1,5 +1,6 @@
 ---
 title: "Privacy Policy"
+description: "What location data Colota stores on your phone, where it sends it and which permissions it uses."
 search: false
 ---
 

@@ -22,6 +22,8 @@
   --shortcut-height: 54px;
   --link-height: 40px;
   --hero-shot-phone-width: 280px;
+  --setup-card-height: 215px;
+  --setup-card-height-wide: 240px;
   --crop-ratio: 305 / 415;
   --crop-shift: -4.5%;
   /* Header and footer start where the sidebar's text does. */
@@ -492,6 +494,9 @@ a.row:hover { background: color-mix(in srgb, var(--color-text) 4%, var(--color-w
 .gen-choice label:has(:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 @media (forced-colors: active) { .gen-choice label:has(:checked) { outline: 2px solid Highlight; } }
 .setup-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); }
+/* Holds about the card's height until the script fills it, so the steps below move less. */
+.setup-card:empty { min-height: var(--setup-card-height); }
+@media (scripting: none) { .setup-card { display: none; } }
 .setup-actions { display: flex; flex-direction: column; gap: var(--space-md); margin-top: var(--space-lg); }
 .setup-actions a { text-decoration: none; }
 .setup-actions .gen-link { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -499,6 +504,7 @@ a.row:hover { background: color-mix(in srgb, var(--color-text) 4%, var(--color-w
 .setup-code .setup-empty { margin: 0; }
 @media (min-width: 760px) {
   .setup-card { grid-template-columns: minmax(0, 1fr) 200px; gap: var(--space-xl); }
+  .setup-card:empty { min-height: var(--setup-card-height-wide); }
   .setup-actions { flex-direction: row; align-items: center; }
   .setup-actions .gen-link { flex: 1; min-width: 0; }
   .setup-code .setup-empty { display: grid; place-items: center; aspect-ratio: 1; padding: var(--space-lg); background: var(--color-page); border-radius: var(--radius-sm); }

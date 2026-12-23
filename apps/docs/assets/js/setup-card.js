@@ -80,4 +80,3 @@ function update() {
 
 update()
 root.append(form, code)
-root.hidden = false

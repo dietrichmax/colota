@@ -1,6 +1,5 @@
 ---
-title: "Self-hosted GPS tracking for Android"
-description: "Colota is a self-hosted GPS tracking app for Android. Send your location to your own server, work offline, and keep your data private."
+title: "Self-hosted GPS tracker and timeline for Android"
 headline: "Your location history,\nkept on your phone"
 sub: "GPS tracking for Android. No account, no cloud. Sync to a server you run if you want one."
 facts:

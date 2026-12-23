@@ -1,6 +1,8 @@
 ---
 title: "Reitti"
 description: "Setup and payload format"
+metaTitle: "Send Android location to Reitti"
+metaDescription: "Set up Colota as the Android tracker for Reitti. API token, endpoint and payload format."
 ---
 
 [Reitti](https://github.com/dedicatedcode/reitti) is a self-hosted location tracking service.

@@ -1,6 +1,8 @@
 ---
 title: "Dawarich"
 description: "Single points or Overland batches to Dawarich"
+metaTitle: "Send Android location to Dawarich"
+metaDescription: "Set up Colota as the Android tracker for Dawarich, with single points or Overland batches. Endpoint, API key and payload format."
 lede: "Send single points or batches of location data to your Dawarich server."
 ---
 
