@@ -618,7 +618,7 @@
   "importApp.geopulse.step1": "GeoPulse でメニューを開き、「Import/Export Data」の「Export」タブに進みます。",
   "importApp.geopulse.step2": "形式「GeoPulse」と「All Time」を選び、「Start Export」をタップして ZIP をこのスマートフォンにダウンロードします。",
   "importApp.google_timeline.file": "スマートフォンからのタイムラインのエクスポート",
-  "importApp.google_timeline.note": "端末によっては Google マップにあります: プロフィール写真 → タイムライン → 設定 → タイムライン データをエクスポート。Google Takeout の Records.json も読み込めます。",
+  "importApp.google_timeline.note": "Google Takeout の Records.json も読み込めます。",
   "importApp.google_timeline.step1": "スマートフォンで設定を開き、位置情報 → 位置情報サービス → タイムライン に進みます。",
   "importApp.google_timeline.step2": "「タイムライン データをエクスポート」をタップしてファイルを保存します。",
   "importApp.reitti.file": "GPX ファイル",

@@ -557,7 +557,7 @@
   "importApp.geopulse.step1": "En GeoPulse, abre el menú, luego Import/Export Data y la pestaña Export.",
   "importApp.geopulse.step2": "Elige el formato GeoPulse y All Time, toca Start Export y descarga el ZIP a este teléfono.",
   "importApp.google_timeline.file": "Exportación de Cronología desde tu teléfono",
-  "importApp.google_timeline.note": "En algunos teléfonos está en Google Maps: tu foto de perfil, Tu cronología, Configuración, Exportar datos de Cronología. Un Records.json de Google Takeout también sirve.",
+  "importApp.google_timeline.note": "Un Records.json de Google Takeout también sirve.",
   "importApp.google_timeline.step1": "En tu teléfono, abre Configuración, luego Ubicación, Servicios de ubicación y Cronología.",
   "importApp.google_timeline.step2": "Toca Exportar datos de Cronología y guarda el archivo.",
   "importApp.reitti.file": "Archivo GPX",
