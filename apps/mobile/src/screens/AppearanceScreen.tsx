@@ -110,30 +110,49 @@ export function AppearanceScreen({ navigation }: ScreenProps) {
       .catch(() => {})
   }, [])
 
+  // The address check resolves the host, so an older draft can come back after a newer one or a reset.
+  const latest = useRef<Partial<Record<StyleKey, string>>>({})
+
   /** Refused rather than stored: a URL the map cannot load blanks every map, and only the reset undoes it. */
   const commitStyleUrl = useCallback(
     async (key: StyleKey, text: string) => {
       const setError = key === "mapStyleUrlLight" ? setLightError : setDarkError
       const setSaved = key === "mapStyleUrlLight" ? setSavedLight : setSavedDark
       const trimmed = text.trim()
+      latest.current[key] = trimmed
+      // Away from home a stored LAN host doesn't resolve, and leaving its field unchanged must not refuse it.
+      if (trimmed === (key === "mapStyleUrlLight" ? savedLight : savedDark)) {
+        setError(undefined)
+        return
+      }
       if (!isStyleUrlValid(trimmed)) {
         setError(t("appearance.mapStyle.error"))
         return
       }
-      setError(undefined)
       edited.current = true
+      if (trimmed !== "") {
+        const allowed = await NativeLocationService.isValidEndpointProtocol(trimmed)
+        if (latest.current[key] !== trimmed) return
+        if (!allowed) {
+          setError(t("connection.endpoint.publicHttp"))
+          return
+        }
+      }
+      setError(undefined)
       try {
         await NativeLocationService.saveSetting(key, trimmed)
-        setSaved(trimmed)
+        // A reset during the save clears `latest`.
+        if (latest.current[key] !== undefined) setSaved(trimmed)
       } catch (err) {
         logger.error("[AppearanceScreen] Failed to save map style URL:", err)
       }
     },
-    [t]
+    [savedLight, savedDark, t]
   )
 
   const resetMapStyle = useCallback(() => {
     edited.current = true
+    latest.current = {}
     setDraftLight("")
     setDraftDark("")
     setSavedLight("")

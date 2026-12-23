@@ -33,12 +33,14 @@ jest.mock("@react-navigation/native", () => ({
 const mockGetAppLanguage = jest.fn().mockResolvedValue({ picked: "", effective: "de-DE" })
 const mockSaveSetting = jest.fn().mockResolvedValue(undefined)
 const mockGetSetting = jest.fn().mockResolvedValue(null)
+const mockIsValidEndpointProtocol = jest.fn().mockResolvedValue(true)
 
 jest.mock("../../services/NativeLocationService", () => ({
   __esModule: true,
   default: {
     saveSetting: (key: string, value: string) => mockSaveSetting(key, value),
     getSetting: (key: string) => mockGetSetting(key),
+    isValidEndpointProtocol: (url: string) => mockIsValidEndpointProtocol(url),
     getBuildConfig: () => ({ APP_LANGUAGE: "en-GB" }),
     getAppLanguage: () => mockGetAppLanguage()
   }
@@ -273,6 +275,80 @@ describe("AppearanceScreen", () => {
 
     expect(await findByText("Starts with http:// or https:// and names a host.")).toBeTruthy()
     expect(mockSaveSetting).not.toHaveBeenCalledWith("mapStyleUrlLight", expect.anything())
+  })
+
+  it("refuses plain http to a public host, and saves nothing", async () => {
+    mockIsValidEndpointProtocol.mockResolvedValueOnce(false)
+    const { getByTestId, findByText } = await renderLoaded()
+    fireEvent.press(getByTestId("map-tile-server-toggle"))
+    fireEvent.changeText(getByTestId("map-style-url-light"), "http://tiles.example.org/light.json")
+    fireEvent(getByTestId("map-style-url-light"), "blur")
+
+    expect(await findByText("http is refused for a public host. Use https.")).toBeTruthy()
+    expect(mockIsValidEndpointProtocol).toHaveBeenCalledWith("http://tiles.example.org/light.json")
+    expect(mockSaveSetting).not.toHaveBeenCalledWith("mapStyleUrlLight", expect.anything())
+  })
+
+  it("drops an address whose check comes back after a newer one was entered", async () => {
+    let answerFirst: (allowed: boolean) => void = () => {}
+    mockIsValidEndpointProtocol.mockReturnValueOnce(new Promise<boolean>((resolve) => (answerFirst = resolve)))
+    const { getByTestId } = await renderLoaded()
+    fireEvent.press(getByTestId("map-tile-server-toggle"))
+    const field = () => getByTestId("map-style-url-light")
+    fireEvent.changeText(field(), "http://slow.example.lan/light.json")
+    fireEvent(field(), "blur")
+    fireEvent.changeText(field(), "https://tiles.example.org/light.json")
+    fireEvent(field(), "blur")
+    await waitFor(() =>
+      expect(mockSaveSetting).toHaveBeenCalledWith("mapStyleUrlLight", "https://tiles.example.org/light.json")
+    )
+    await act(async () => answerFirst(true))
+
+    expect(mockSaveSetting).not.toHaveBeenCalledWith("mapStyleUrlLight", "http://slow.example.lan/light.json")
+  })
+
+  it("keeps a reset that came while an address was still being checked", async () => {
+    mockGetSetting.mockResolvedValue("https://tiles.example.org/light.json")
+    let answer: (allowed: boolean) => void = () => {}
+    mockIsValidEndpointProtocol.mockReturnValueOnce(new Promise<boolean>((resolve) => (answer = resolve)))
+    const { getByTestId } = await renderLoaded()
+    fireEvent.press(getByTestId("map-tile-server-toggle"))
+    fireEvent.changeText(getByTestId("map-style-url-light"), "http://slow.example.lan/light.json")
+    fireEvent(getByTestId("map-style-url-light"), "blur")
+    fireEvent.press(getByTestId("map-style-reset-btn"))
+    await act(async () => answer(true))
+
+    expect(mockSaveSetting).toHaveBeenCalledWith("mapStyleUrlLight", "")
+    expect(mockSaveSetting).not.toHaveBeenCalledWith("mapStyleUrlLight", "http://slow.example.lan/light.json")
+  })
+
+  it("shows the default host after a reset that came while an address was being saved", async () => {
+    mockGetSetting.mockResolvedValue("https://tiles.example.org/light.json")
+    let saved: () => void = () => {}
+    const { getByTestId, getByText } = await renderLoaded()
+    fireEvent.press(getByTestId("map-tile-server-toggle"))
+    mockSaveSetting.mockReturnValueOnce(new Promise<void>((resolve) => (saved = resolve)))
+    fireEvent.changeText(getByTestId("map-style-url-light"), "https://new.example.org/light.json")
+    await act(async () => {
+      fireEvent(getByTestId("map-style-url-light"), "blur")
+    })
+    expect(mockSaveSetting).toHaveBeenCalledWith("mapStyleUrlLight", "https://new.example.org/light.json")
+    fireEvent.press(getByTestId("map-style-reset-btn"))
+    await act(async () => saved())
+
+    expect(getByText("maps.mxd.codes")).toBeTruthy()
+  })
+
+  it("does not check a stored address again when its field is left unchanged", async () => {
+    mockGetSetting.mockResolvedValue("http://nas.example.lan/light.json")
+    mockIsValidEndpointProtocol.mockClear()
+    const { getByTestId } = await renderLoaded()
+    fireEvent.press(getByTestId("map-tile-server-toggle"))
+    await act(async () => {
+      fireEvent(getByTestId("map-style-url-light"), "blur")
+    })
+
+    expect(mockIsValidEndpointProtocol).not.toHaveBeenCalled()
   })
 
   it("saves a good URL and moves the host on the row", async () => {
