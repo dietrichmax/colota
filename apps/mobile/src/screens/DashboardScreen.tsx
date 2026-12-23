@@ -303,7 +303,7 @@ export function DashboardScreen({ navigation }: ScreenProps) {
           locationEnabled={locationEnabled}
           activeZoneName={currentPauseZone}
           pauseReason={pauseReason}
-          activeProfileName={activeProfileName}
+          activeProfileName={activeProfile?.name ?? activeProfileName}
           coords={dockCoords}
           lastKnown={lastKnown ?? null}
           stoppedByBattery={stoppedByBattery}

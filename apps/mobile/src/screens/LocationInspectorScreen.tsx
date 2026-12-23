@@ -135,6 +135,8 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
   const hasEndpoint = settings.endpoint.trim().length > 0
   const selecting = selected.size > 0
 
+  const mapDateRef = useRef(mapDate)
+  mapDateRef.current = mapDate
   const fetchTrackIdRef = useRef(0)
   const fetchMonthIdRef = useRef(0)
   const deletingPointRef = useRef(false)
@@ -256,8 +258,9 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
   const refreshAfterEdit = useCallback(async () => {
     invalidateMonth()
     monthReads.current.clear()
-    await fetchTrackData()
-    await fetchDaysWithData(mapDate.getFullYear(), mapDate.getMonth())
+    // The day may have changed while the edit was saved; its own load is running then.
+    if (dayKey(mapDateRef.current) === dayKey(mapDate)) await fetchTrackData()
+    await fetchDaysWithData(mapDateRef.current.getFullYear(), mapDateRef.current.getMonth())
   }, [invalidateMonth, mapDate, fetchTrackData, fetchDaysWithData])
 
   const exitSelection = useCallback(() => setSelected(NO_SELECTION), [])

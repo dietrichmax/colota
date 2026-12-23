@@ -189,6 +189,24 @@ describe("useTodayTrack", () => {
       expect(mockGetLocationsByDateRange.mock.calls[1][0]).toBe(1000)
     })
 
+    it("keeps time order when a live point lands during the catch-up, or the map draws a line back", async () => {
+      mockGetLocationsByDateRange.mockResolvedValueOnce([makeCoords(1000)])
+      const { result, rerender } = renderHook(
+        ({ coords }: { coords: ReturnType<typeof makeCoords> | null }) => useTodayTrack(true, coords),
+        { initialProps: { coords: null as ReturnType<typeof makeCoords> | null } }
+      )
+      await act(async () => {})
+
+      let answer: (rows: unknown[]) => void = () => {}
+      mockGetLocationsByDateRange.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      await act(async () => appStateCallback?.("active"))
+      rerender({ coords: makeCoords(1030) })
+      rerender({ coords: makeCoords(1040) })
+      await act(async () => answer([makeCoords(1010), makeCoords(1020), makeCoords(1030)]))
+
+      expect(result.current.locations.map((l) => l.timestamp)).toEqual([1000, 1010, 1020, 1030, 1040])
+    })
+
     it("does full load when app comes to foreground with no prior data", async () => {
       mockGetLocationsByDateRange.mockResolvedValue([])
 

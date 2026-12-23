@@ -320,6 +320,16 @@ describe("DashboardScreen", () => {
     )
   })
 
+  it("names the active profile as saved, because a rename alone sends no switch event", async () => {
+    mockTracking = true
+    mockActiveProfileName = "Night"
+    mockActiveProfileId = 7
+    mockGetProfiles.mockResolvedValue([{ id: 7, name: "Sleep", interval: 300, syncInterval: 900 }])
+
+    const { getByTestId } = renderScreen()
+    await waitFor(() => expect(getByTestId("DashboardDock").props.activeProfileName).toBe("Sleep"))
+  })
+
   it("falls back to the settings pair when the active profile id matches no saved profile", async () => {
     mockTracking = true
     mockSettings = { ...DEFAULT_SETTINGS, interval: 30, syncInterval: 300 }

@@ -64,21 +64,16 @@ export function useTodayTrack(tracking: boolean, coords: LocationCoords | null) 
         altitude: r.altitude
       }))
 
-      if (since) {
-        // Incremental: append only points newer than the cutoff.
-        const cutoff = since
-        for (const loc of mapped) {
-          if (loc.timestamp && loc.timestamp > cutoff) {
-            locationsRef.current.push(loc)
-          }
-        }
-      } else {
-        // Full load: merge any points appended by coords during the await
-        const pendingCutoff = mapped.length > 0 ? (mapped[mapped.length - 1].timestamp ?? 0) : 0
-        const pendingPoints = locationsRef.current.filter((loc) => (loc.timestamp ?? 0) > pendingCutoff)
-        locationsRef.current = mapped.concat(pendingPoints)
-        loadedDayRef.current = todayDateStr()
-      }
+      // Points can arrive live during the read, so the rows go between what was there before and what came after.
+      const from = since ?? 0
+      const fresh = mapped.filter((loc) => (loc.timestamp ?? 0) > from)
+      const newest = fresh[fresh.length - 1]?.timestamp ?? from
+      locationsRef.current = [
+        ...locationsRef.current.filter((loc) => (loc.timestamp ?? 0) <= from),
+        ...fresh,
+        ...locationsRef.current.filter((loc) => (loc.timestamp ?? 0) > newest)
+      ]
+      if (!since) loadedDayRef.current = todayDateStr()
 
       if (locationsRef.current.length > 0) {
         const last = locationsRef.current[locationsRef.current.length - 1]

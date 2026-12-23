@@ -8,7 +8,6 @@ import { View, Text, StyleSheet, ScrollView, Share } from "react-native"
 import { Plus, Share2, UserRoundPen } from "lucide-react-native"
 import { useTheme } from "../hooks/useTheme"
 import { useTracking } from "../contexts/TrackingProvider"
-import { useActiveProfile } from "../hooks/useActiveProfile"
 import { ProfileService } from "../services/ProfileService"
 import { showAlert } from "../services/modalService"
 import { SavedTrackingProfile, ScreenProps } from "../types/global"
@@ -24,7 +23,6 @@ export function TrackingProfilesScreen({ navigation }: ScreenProps) {
   const { colors } = useTheme()
   const { t } = useTranslation()
   const { settings, activeProfileId, tracking } = useTracking()
-  const activeProfile = useActiveProfile(activeProfileId)
   const [profiles, setProfiles] = useState<SavedTrackingProfile[]>([])
 
   const loadProfiles = useCallback(async () => {
@@ -94,6 +92,7 @@ export function TrackingProfilesScreen({ navigation }: ScreenProps) {
     navigation.setOptions({ headerRight: renderHeaderActions })
   }, [navigation, renderHeaderActions])
 
+  const activeProfile = profiles.find((p) => p.id === activeProfileId) ?? null
   const state = describeProfileState(activeProfile, settings, tracking)
 
   return (

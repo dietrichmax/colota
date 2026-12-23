@@ -1,7 +1,17 @@
-import { renderHook, waitFor } from "@testing-library/react-native"
+import { act, renderHook, waitFor } from "@testing-library/react-native"
 
 jest.mock("../../utils/logger", () => ({
   logger: { error: jest.fn() }
+}))
+
+let mockRefocus: () => void = () => {}
+jest.mock("@react-navigation/native", () => ({
+  useFocusEffect: (effect: () => void | (() => void)) => {
+    const R = require("react")
+    const [focus, setFocus] = R.useState(0)
+    mockRefocus = () => setFocus((n: number) => n + 1)
+    R.useEffect(effect, [effect, focus])
+  }
 }))
 
 const mockGetProfiles = jest.fn()
@@ -50,6 +60,18 @@ describe("useActiveProfile", () => {
     await waitFor(() => expect(result.current).toBeNull())
   })
 
+  it("drops the old profile as soon as the id changes, not only once the new one is read", async () => {
+    const { result, rerender } = renderHook(({ id }: { id: number | null }) => useActiveProfile(id), {
+      initialProps: { id: 3 as number | null }
+    })
+    await waitFor(() => expect(result.current?.name).toBe("Charging"))
+
+    mockGetProfiles.mockReturnValue(new Promise(() => {}))
+    rerender({ id: 7 })
+
+    expect(result.current).toBeNull()
+  })
+
   it("clears when the profile deactivates", async () => {
     const { result, rerender } = renderHook(({ id }: { id: number | null }) => useActiveProfile(id), {
       initialProps: { id: 3 as number | null }
@@ -59,6 +81,16 @@ describe("useActiveProfile", () => {
     rerender({ id: null })
 
     expect(result.current).toBeNull()
+  })
+
+  it("shows the new name and intervals on return from the editor, though the id stayed the same", async () => {
+    const { result } = renderHook(() => useActiveProfile(7))
+    await waitFor(() => expect(result.current?.name).toBe("Night"))
+
+    mockGetProfiles.mockResolvedValue([{ ...profiles[1], name: "Sleep", interval: 600 }])
+    await act(async () => mockRefocus())
+
+    expect(result.current).toMatchObject({ name: "Sleep", interval: 600 })
   })
 
   it("only logs a failed read, because the line is background state", async () => {
