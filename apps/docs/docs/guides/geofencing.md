@@ -65,9 +65,9 @@ You can share all your geofences with another device or another user via a setup
 3. The system share sheet opens with a `colota://setup?config=...` link
 4. Send the link through any messenger, email or as a QR code
 
-When the recipient opens the link, Colota shows the import confirmation screen listing every incoming zone. By default, tapping **Apply Configuration** appends the zones to the recipient's existing list. A "Replace zones with the same name" toggle on the confirmation screen swaps incoming zones for any existing zones whose names match - the original zones are deleted before the new ones are created.
+When the recipient opens the link, Colota shows the import confirmation screen listing every incoming zone. By default, tapping **Apply Configuration** appends the zones to the recipient's existing list. A "Replace zones with the same name" toggle on the confirmation screen overwrites the existing zone of that name instead. If several zones share the name, one is left.
 
-The share button is all-or-nothing - every zone in the list is included. The `id`, `createdAt` and `enabled` fields are stripped, so imported zones always start enabled and get fresh database entries on the recipient's device.
+The share button is all-or-nothing - every zone in the list is included. The `id`, `createdAt` and `enabled` fields are stripped, so imported zones always start enabled.
 
 To share zones together with your tracking, sync and API settings in a single link, use **Settings › Share setup** instead (see [Deep link setup](deep-link-setup.md#sharing-from-the-app)).
 

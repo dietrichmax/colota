@@ -47,7 +47,7 @@ export function GeofenceScreen({ navigation }: ScreenProps) {
   const { t } = useTranslation()
 
   const [geofences, setGeofences] = useState<Geofence[] | null>(null)
-  const [currentPauseZone, setCurrentPauseZone] = useState<string | null>(null)
+  const [pauseZoneId, setPauseZoneId] = useState<number | null>(null)
   // `undefined` until the database has answered, so the tiles never open on the world view and jump.
   const [lastFix, setLastFix] = useState<Fix | null | undefined>(undefined)
   const [mapReady, setMapReady] = useState(false)
@@ -66,7 +66,7 @@ export function GeofenceScreen({ navigation }: ScreenProps) {
   const checkPauseZone = useCallback(async () => {
     try {
       const result = await NativeLocationService.checkCurrentPauseZone()
-      setCurrentPauseZone(result?.zoneName ?? null)
+      setPauseZoneId(result?.zoneId ?? null)
     } catch (err) {
       logger.error("[GeofenceScreen] Failed to check pause zone:", err)
     }
@@ -84,10 +84,7 @@ export function GeofenceScreen({ navigation }: ScreenProps) {
       loadGeofences()
       checkPauseZone()
     })
-    const zone = DeviceEventEmitter.addListener(
-      "onPauseZoneChange",
-      (data: { entered: boolean; zoneName: string | null }) => setCurrentPauseZone(data.entered ? data.zoneName : null)
-    )
+    const zone = DeviceEventEmitter.addListener("onPauseZoneChange", checkPauseZone)
     return () => {
       updated.remove()
       zone.remove()
@@ -234,7 +231,7 @@ export function GeofenceScreen({ navigation }: ScreenProps) {
               haloColor={colors.card}
               onPressZone={openEditor}
             />
-            {liveFix && <UserLocationOverlay coords={liveFix} isPaused={!!currentPauseZone} colors={colors} />}
+            {liveFix && <UserLocationOverlay coords={liveFix} isPaused={pauseZoneId !== null} colors={colors} />}
           </ColotaMapView>
         )}
         {showDisc && (
@@ -255,7 +252,7 @@ export function GeofenceScreen({ navigation }: ScreenProps) {
         {geofences === null ? null : hasZones ? (
           <Card rows>
             {geofences.map((zone, i) => {
-              const pausedHere = tracking && currentPauseZone === zone.name
+              const pausedHere = tracking && pauseZoneId === zone.id
               return (
                 <React.Fragment key={zone.id}>
                   {i > 0 && <Divider tight inset />}

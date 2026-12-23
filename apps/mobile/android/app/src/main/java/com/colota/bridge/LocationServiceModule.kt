@@ -718,6 +718,7 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
         }
 
         Arguments.createMap().apply {
+            dbHelper.getSetting(SettingsKeys.PAUSE_ZONE_ID)?.toIntOrNull()?.let { putInt("zoneId", it) }
             putString("zoneName", zoneName)
             putString("pauseReason", reason)
         }
