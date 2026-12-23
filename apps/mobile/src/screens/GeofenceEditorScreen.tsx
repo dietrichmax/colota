@@ -154,7 +154,8 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
   }, [])
 
   const handleSave = useCallback(async () => {
-    if (!name.trim()) {
+    const trimmedName = name.trim()
+    if (!trimmedName) {
       showAlert(t("geofenceEditor.missingName.title"), t("geofenceEditor.missingName.message"), "warning")
       return
     }
@@ -162,15 +163,26 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
       showAlert(t("geofenceEditor.invalidRadius.title"), t("geofenceEditor.invalidRadius.message"), "warning")
       return
     }
-    const effectiveHeartbeat = parsePositiveInt(heartbeatIntervalStr, 15)
-    const effectiveTimeout = parsePositiveInt(motionlessTimeoutStr, 10)
+    const effectiveHeartbeat = parsePositiveInt(heartbeatIntervalStr, Number(savedState.current.heartbeatIntervalStr))
+    const effectiveTimeout = parsePositiveInt(motionlessTimeoutStr, Number(savedState.current.motionlessTimeoutStr))
 
     setSaving(true)
     try {
+      if (!isEditing || trimmedName !== savedState.current.name) {
+        const geofences = await NativeLocationService.getGeofences()
+        if (geofences.some((g) => g.id !== geofenceId && g.name === trimmedName)) {
+          showAlert(
+            t("geofenceEditor.duplicateName.title"),
+            t("geofenceEditor.duplicateName.message", { name: trimmedName }),
+            "warning"
+          )
+          return
+        }
+      }
       if (isEditing && geofenceId) {
         await NativeLocationService.updateGeofence({
           id: geofenceId,
-          name: name.trim(),
+          name: trimmedName,
           lat: coord?.lat,
           lon: coord?.lon,
           radius,
@@ -188,7 +200,7 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
           return
         }
         await NativeLocationService.createGeofence({
-          name: name.trim(),
+          name: trimmedName,
           lat: coord.lat,
           lon: coord.lon,
           radius,
@@ -395,8 +407,8 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
           disabled={
             saving ||
             (isEditing && !hasChanges) ||
-            (heartbeatEnabled && !isPositiveInt(heartbeatIntervalStr)) ||
-            (pauseOnMotionless && !isPositiveInt(motionlessTimeoutStr))
+            (pauseTracking && heartbeatEnabled && !isPositiveInt(heartbeatIntervalStr)) ||
+            (pauseTracking && pauseOnMotionless && !isPositiveInt(motionlessTimeoutStr))
           }
           icon={Check}
         />

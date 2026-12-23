@@ -20,6 +20,7 @@ class GeofenceHelper(private val context: Context) {
 
     /** Runtime view of an enabled pause-tracking geofence row. */
     data class Geofence(
+        val id: Int,
         val name: String,
         val lat: Double,
         val lon: Double,
@@ -45,6 +46,10 @@ class GeofenceHelper(private val context: Context) {
         private const val TAG = "GeofenceHelper"
     }
 
+    fun getGeofenceById(id: Int): Geofence? =
+        loadGeofencesFromDB().find { it.id == id }
+
+    /** Only for a pause zone saved before its id was: names are not unique. */
     fun getGeofenceByName(name: String): Geofence? =
         loadGeofencesFromDB().find { it.name == name }
 
@@ -65,13 +70,14 @@ class GeofenceHelper(private val context: Context) {
             dbHelper.readableDatabase.query(
                 DatabaseHelper.TABLE_GEOFENCES,
                 arrayOf(
-                    "name", "latitude", "longitude", "radius",
+                    "id", "name", "latitude", "longitude", "radius",
                     "pause_on_wifi", "pause_on_motionless", "motionless_timeout_minutes",
                     "heartbeat_enabled", "heartbeat_interval_minutes",
                 ),
                 "enabled = 1 AND pause_tracking = 1",
                 null, null, null, null
             ).use { cursor ->
+                val idIdx = cursor.getColumnIndexOrThrow("id")
                 val nameIdx = cursor.getColumnIndexOrThrow("name")
                 val latIdx = cursor.getColumnIndexOrThrow("latitude")
                 val lonIdx = cursor.getColumnIndexOrThrow("longitude")
@@ -84,6 +90,7 @@ class GeofenceHelper(private val context: Context) {
 
                 while (cursor.moveToNext()) {
                     fences.add(Geofence(
+                        id = cursor.getInt(idIdx),
                         name = cursor.getString(nameIdx),
                         lat = cursor.getDouble(latIdx),
                         lon = cursor.getDouble(lonIdx),
