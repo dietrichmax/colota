@@ -1,6 +1,7 @@
+import sharp from "sharp"
 import { execFileSync, spawn } from "child_process"
 import { createServer } from "http"
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "fs"
 import { homedir, tmpdir } from "os"
 import { basename, dirname, join, resolve } from "path"
 import { fileURLToPath } from "url"
@@ -208,12 +209,13 @@ async function startStandIn() {
   return server
 }
 
-function collectScreenshots(dir) {
+async function collectScreenshots(dir) {
   if (!existsSync(dir)) return
   mkdirSync(OUT, { recursive: true })
   for (const file of readdirSync(dir, { recursive: true })) {
     if (!file.endsWith(".png") || basename(dirname(file)) !== "takeScreenshot") continue
-    copyFileSync(join(dir, file), join(OUT, basename(file)))
+    // 256 colours look the same here and take less than half the space.
+    await sharp(join(dir, file)).png({ palette: true }).toFile(join(OUT, basename(file)))
     console.log(`${basename(file)} -> ${OUT}`)
   }
 }
@@ -288,7 +290,7 @@ try {
   restoreDevice()
   if (startedEmulator) adb("emu", "kill")
 }
-collectScreenshots(join(work, "maestro"))
+await collectScreenshots(join(work, "maestro"))
 rmSync(work, { recursive: true, force: true })
 
 run("node", [
