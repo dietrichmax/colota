@@ -210,7 +210,7 @@ export const API_TEMPLATES: Record<Exclude<ApiTemplateName, "custom">, ApiTempla
   },
   phonetrack: {
     name: "phonetrack",
-    endpointExample: "https://nextcloud.example/apps/phonetrack/log/owntracks/SESSION_TOKEN/DEVICE_NAME",
+    endpointExample: "https://nextcloud.example/apps/phonetrack/logPost/SESSION_TOKEN/DEVICE_NAME",
     label: "PhoneTrack",
     descriptionKey: "template.phonetrack.description",
     fieldMap: {

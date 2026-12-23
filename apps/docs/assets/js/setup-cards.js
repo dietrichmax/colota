@@ -69,9 +69,10 @@ export const SETUP_CARDS = {
     })
   },
   phonetrack: {
-    pasted: /\/log\/owntracks\//,
-    fields: [address("OwnTracks URL", "https://nextcloud.example.com/apps/phonetrack/log/owntracks/...")],
-    config: (url) => ({ endpoint: url, apiTemplate: "owntracks" })
+    pasted: /\/phonetrack\/(log\/owntracks|logPost)\/[^/]+\/[^/]+/,
+    fields: [address("OwnTracks link", "https://nextcloud.example.com/apps/phonetrack/log/owntracks/...")],
+    // PhoneTrack's OwnTracks route drops speed and bearing, and its page shows no logPost URL to copy.
+    config: (url) => ({ endpoint: url.replace("/log/owntracks/", "/logPost/"), apiTemplate: "phonetrack" })
   },
   reitti: {
     path: "/api/v1/ingest",
