@@ -112,7 +112,7 @@ export function validateConfig(raw: unknown, currentTemplate?: ApiTemplateName):
 
   if ("endpoint" in obj && typeof obj.endpoint === "string" && obj.endpoint.length > 0) {
     const rejection = !isEndpointAllowed(obj.endpoint)
-      ? t("setup.err.publicHttp")
+      ? t("setup.err.scheme")
       : setupEndpointHost(obj.endpoint) === null
         ? t("setup.err.host")
         : null

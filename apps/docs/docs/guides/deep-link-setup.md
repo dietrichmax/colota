@@ -43,7 +43,7 @@ The `config` parameter is a base64-encoded JSON object. Only include the setting
 
 | Parameter | Type | Description |
 | --- | --- | --- |
-| `endpoint` | string | Server URL to send location data to. A host written as `user@host` or containing a backslash rejects the whole link. |
+| `endpoint` | string | Server URL to send location data to. A host written as `user@host` or containing a backslash rejects the whole link. `http://` works only for a server on your own network. If the host is public or its name does not resolve when you apply the link, nothing is applied. |
 | `interval` | number | GPS polling interval in seconds (must be > 0) |
 | `distance` | number | Minimum movement in meters before recording a new location |
 | `syncInterval` | number | Batch sync interval in seconds (0 = instant) |
@@ -86,7 +86,7 @@ Each entry in the `geofences` array describes one pause zone. `name`, `lat`, `lo
 | `heartbeatEnabled`         | boolean | `false`    | Record a point at the zone center while paused               |
 | `heartbeatIntervalMinutes` | number  | `15`       | Heartbeat interval in minutes                                |
 
-Imported geofences are appended by default. The import confirmation screen has a "Replace zones with the same name" toggle that deletes existing zones whose names match before creating the incoming ones.
+Imported geofences are appended by default. The import confirmation screen has a "Replace zones with the same name" toggle: an incoming zone then overwrites the existing zone of its name, and any further zones of that name are deleted.
 
 You can build links with geofences using the in-browser generator above, the Node.js or Python snippets below, or by sharing zones directly from the Geofences screen in the app (see the [Geofencing](geofencing.md#sharing-zones) guide).
 
@@ -110,7 +110,7 @@ Each entry in the `profiles` array describes one [tracking profile](tracking-pro
 | `deactivationDelay` | number | `60` (stationary: `0`) | Seconds to keep the profile active after the condition stops matching. Stationary resumes via the motion sensor instead |
 | `accuracyThreshold` | number | - | Accuracy filter in meters while the profile is active. Omitted or not a positive number keeps the Tracking & sync filter |
 
-Imported profiles are appended by default. When both profiles and geofences are present the same "Replace ... with the same name" toggle on the import screen also deletes existing profiles whose names match before creating the incoming ones.
+Imported profiles are appended by default. The "Replace ... with the same name" toggle works for them as it does for geofences. A link with both shows one toggle for both.
 
 You can build links with profiles using the in-browser generator above, the Node.js or Python snippets below, or by sharing profiles directly from the Tracking profiles screen in the app. The generator has no Bluetooth device condition, because the profile needs the device's address; share those profiles from the app.
 

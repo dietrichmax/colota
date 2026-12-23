@@ -33,6 +33,7 @@ import {
   type ConfigEntry,
   type ValidationResult
 } from "../utils/setupConfig"
+import { writeByName } from "../utils/writeByName"
 import { space } from "../constants"
 import { useTranslation } from "../i18n/useTranslation"
 // Handlers and the parse memo use the non-hook t, so no dependency list carries it.
@@ -78,6 +79,20 @@ export function SetupImportScreen({ route, navigation }: any) {
   const handleApply = async () => {
     setApplying(true)
     try {
+      // Only now: the check resolves the host, and opening a link must not look up a stranger's host
+      const { endpoint } = result.config.settings
+      const allowed = !endpoint || (await NativeLocationService.isValidEndpointProtocol(endpoint))
+      // Cancelled during the lookup
+      if (!navigation.isFocused()) return
+      if (!allowed) {
+        showAlert(
+          translate("setup.invalid"),
+          translate("setup.err.rejected", { reason: translate("setup.err.publicHttp") }),
+          "warning"
+        )
+        return
+      }
+
       // Deep merge nested objects (fieldMap, customFields) instead of replacing them
       const incoming = result.config.settings
       const merged: Settings = { ...currentSettings, ...incoming, hasCompletedSetup: true }
@@ -98,41 +113,24 @@ export function SetupImportScreen({ route, navigation }: any) {
         await NativeLocationService.saveAuthConfig(mergedAuth)
       }
 
-      // Apply geofences. Default is append-only (may create duplicates by name).
-      // When replaceByName is on, existing zones with matching names are deleted first.
       if (result.config.geofences.length > 0) {
-        const existingByName = replaceByName
-          ? new Map(
-              (await NativeLocationService.getGeofences())
-                .filter((g) => typeof g.id === "number")
-                .map((g) => [g.name, g.id as number])
-            )
-          : null
-        for (const g of result.config.geofences) {
-          if (existingByName) {
-            const existingId = existingByName.get(g.name)
-            if (existingId !== undefined) {
-              await NativeLocationService.deleteGeofence(existingId)
-            }
-          }
-          await NativeLocationService.createGeofence(g)
-        }
+        const existing = replaceByName ? await NativeLocationService.getGeofences() : []
+        // Lowest ID first, the zone the service is in when several share the place
+        existing.sort((a, b) => (a.id ?? 0) - (b.id ?? 0))
+        await writeByName(result.config.geofences, existing, {
+          create: (g) => NativeLocationService.createGeofence(g),
+          update: (g) => NativeLocationService.updateGeofence(g),
+          remove: (id) => NativeLocationService.deleteGeofence(id)
+        })
         DeviceEventEmitter.emit("geofenceUpdated")
       }
 
       if (result.config.profiles.length > 0) {
-        const existingProfilesByName = replaceByName
-          ? new Map((await NativeLocationService.getProfiles()).map((p) => [p.name, p.id]))
-          : null
-        for (const p of result.config.profiles) {
-          if (existingProfilesByName) {
-            const existingId = existingProfilesByName.get(p.name)
-            if (existingId !== undefined) {
-              await NativeLocationService.deleteProfile(existingId)
-            }
-          }
-          await NativeLocationService.createProfile(p)
-        }
+        await writeByName(result.config.profiles, replaceByName ? await NativeLocationService.getProfiles() : [], {
+          create: (p) => NativeLocationService.createProfile(p),
+          update: (p) => NativeLocationService.updateProfile(p),
+          remove: (id) => NativeLocationService.deleteProfile(id)
+        })
       }
 
       await restartTracking(merged)

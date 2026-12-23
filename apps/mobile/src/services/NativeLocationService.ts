@@ -468,9 +468,13 @@ class NativeLocationService {
 
   /**
    * Checks if device is currently inside a pause zone
-   * @returns Pause zone info with name and reason, or null
+   * @returns Pause zone info with id, name and reason, or null
    */
-  static async checkCurrentPauseZone(): Promise<{ zoneName: string; pauseReason: string | null } | null> {
+  static async checkCurrentPauseZone(): Promise<{
+    zoneId?: number
+    zoneName: string
+    pauseReason: string | null
+  } | null> {
     this.ensureModule()
     return this.safeExecute(() => LocationServiceModule.checkCurrentPauseZone(), null, "checkCurrentPauseZone failed")
   }

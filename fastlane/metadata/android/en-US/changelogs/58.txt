@@ -1,8 +1,8 @@
 - Neutral colors replace teal
 - History's calendar keeps its size between months
-- One upload sends the whole queue, and a failed one is retried sooner
-- A speed profile's looser accuracy filter also counts for switching
-- New map style URLs on public hosts need https
+- Uploads send the whole queue, and failed ones retry sooner
+- A speed profile's looser accuracy filter counts for switching
+- New map styles and setup links need https for public hosts
 - Cut-off GPX and KML files import with a warning
 - Fixed backups on Android 8 to 10
 - Fixed the PhoneTrack template. Set it up again

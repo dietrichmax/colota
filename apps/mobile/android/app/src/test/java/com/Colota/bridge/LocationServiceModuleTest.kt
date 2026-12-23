@@ -17,6 +17,7 @@ import androidx.documentfile.provider.DocumentFile
 import com.Colota.data.DatabaseHelper
 import com.Colota.data.GeofenceHelper
 import com.Colota.data.ProfileHelper
+import com.Colota.data.SettingsKeys
 import com.Colota.data.getDailyStats
 import com.Colota.service.LocationForegroundService
 import com.Colota.service.TrackingWatchdogScheduler
@@ -1190,6 +1191,27 @@ class LocationServiceModuleTest {
         assertEquals(0.0, crashTime())
         CrashReport.save(Thread.currentThread(), IllegalStateException())
         assertEquals(CrashReport.savedAt().toDouble(), crashTime())
+    }
+
+    // Two zones can share a name, so the list marks the one you are in by its id.
+    @Test
+    fun `checkCurrentPauseZone names the zone and its id`() {
+        val db = stubDatabase()
+        every { db.getSetting(SettingsKeys.PAUSE_ZONE_NAME) } returns "Home"
+        every { db.getSetting(SettingsKeys.PAUSE_ZONE_ID) } returns "7"
+        lateinit var settled: Promise
+
+        awaitPromise { promise ->
+            settled = promise
+            LocationServiceModule(mockContext).checkCurrentPauseZone(promise)
+        }
+
+        verify {
+            settled.resolve(match {
+                val zone = it as JavaOnlyMap
+                zone.getInt("zoneId") == 7 && zone.getString("zoneName") == "Home"
+            })
+        }
     }
 
     // Each scan holds a pooled connection, and the recording service needs one for every fix.
