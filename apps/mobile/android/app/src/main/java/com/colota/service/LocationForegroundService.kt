@@ -381,13 +381,17 @@ class LocationForegroundService : Service() {
             val savedZone = savedSettings[SettingsKeys.PAUSE_ZONE_NAME]
             if (!savedZone.isNullOrBlank()) {
                 insidePauseZone = true
+                val savedZoneId = savedSettings[SettingsKeys.PAUSE_ZONE_ID]?.toIntOrNull()
+                val restoredGeofence =
+                    if (savedZoneId != null) geofenceHelper.getGeofenceById(savedZoneId)
+                    else geofenceHelper.getGeofenceByName(savedZone)
                 currentZoneName = savedZone
-                val restoredGeofence = geofenceHelper.getGeofenceByName(savedZone)
                 currentZoneGeofence = restoredGeofence
                 if (restoredGeofence == null) {
                     AppLogger.w(TAG, "Restored pause zone state: $savedZone (geofence not found in DB - heartbeat/wifi/motionless settings unavailable)")
                 } else {
-                    AppLogger.d(TAG, "Restored pause zone state: $savedZone (heartbeat=${restoredGeofence.heartbeatEnabled}, wifi=${restoredGeofence.pauseOnWifi}, motionless=${restoredGeofence.pauseOnMotionless})")
+                    if (savedZoneId == null || restoredGeofence.name != savedZone) setCurrentZone(restoredGeofence)
+                    AppLogger.d(TAG, "Restored pause zone state: ${restoredGeofence.name} (heartbeat=${restoredGeofence.heartbeatEnabled}, wifi=${restoredGeofence.pauseOnWifi}, motionless=${restoredGeofence.pauseOnMotionless})")
                 }
                 if (restoredGeofence?.pauseOnWifi == true) {
                     // Also sets isWifiPaused synchronously if currently on unmetered network,
@@ -878,8 +882,8 @@ class LocationForegroundService : Service() {
                     recheckZoneWithLocation(cached)
                 } else {
                     // A restart under a hold never gets a fix, so settle the edit from the zone row.
-                    val zone = currentZoneName?.let { geofenceHelper.getGeofenceByName(it) }
-                    if (zone == null) exitPauseZone() else applyZoneSettingsIfChanged(zone)
+                    val zone = currentZoneGeofence?.let { geofenceHelper.getGeofenceById(it.id) }
+                    if (zone == null) exitPauseZone() else refreshCurrentZone(zone)
                 }
                 return
             }
@@ -924,15 +928,8 @@ class LocationForegroundService : Service() {
         val zone = geofenceHelper.getPauseZone(location)
 
         // Already inside this zone - refresh settings in case they changed via editor
-        if (zone != null && insidePauseZone && zone.name == currentZoneName) {
-            applyZoneSettingsIfChanged(zone)
-            updateNotification(forceUpdate = true)
-            val reason = when {
-                isWifiPaused -> "wifi"
-                isMotionlessPaused -> "motionless"
-                else -> null
-            }
-            LocationServiceModule.sendPauseZoneEvent(true, currentZoneName, reason)
+        if (zone != null && insidePauseZone && zone.id == currentZoneGeofence?.id) {
+            refreshCurrentZone(zone)
             return
         }
 
@@ -941,6 +938,20 @@ class LocationForegroundService : Service() {
         if (zone == null && !insidePauseZone && pendingPauseZone == null) {
             updateNotification(forceUpdate = true)
         }
+    }
+
+    private fun refreshCurrentZone(zone: GeofenceHelper.Geofence) {
+        // Back from a zone next door before its delay ended
+        if (pendingPauseZone != null) cancelEntryDelay()
+        applyZoneSettingsIfChanged(zone)
+        updateNotification(forceUpdate = true)
+        LocationServiceModule.sendPauseZoneEvent(true, currentZoneName, pauseReason())
+    }
+
+    private fun pauseReason(): String? = when {
+        isWifiPaused -> "wifi"
+        isMotionlessPaused -> "motionless"
+        else -> null
     }
 
     /**
@@ -953,7 +964,7 @@ class LocationForegroundService : Service() {
         // Switching the heartbeat on from the editor is an arrival as far as the user is concerned,
         // so it records at once. A restore or an interval change is not.
         val heartbeatJustEnabled = previousZone?.heartbeatEnabled != true && zone.heartbeatEnabled
-        currentZoneGeofence = zone
+        setCurrentZone(zone)
 
         if (zone.pauseOnWifi && wifiCallback == null) {
             registerWifiPause()
@@ -990,7 +1001,7 @@ class LocationForegroundService : Service() {
      */
     private fun applyZoneTransition(zone: GeofenceHelper.Geofence?): Job? {
         return when {
-            zone != null && (!insidePauseZone || zone.name != currentZoneName) -> {
+            zone != null && (!insidePauseZone || zone.id != currentZoneGeofence?.id) -> {
                 startEntryDelay(zone)
                 null
             }
@@ -1142,7 +1153,8 @@ class LocationForegroundService : Service() {
         val inRegions = if (config.reportsGeofences) geofenceTransitions.insideNames else emptyList()
 
         val zone = geofenceHelper.getPauseZone(location)
-        if (zone != null && insidePauseZone && zone.name == currentZoneName) {
+        if (zone != null && insidePauseZone && zone.id == currentZoneGeofence?.id) {
+            if (pendingPauseZone != null) cancelEntryDelay()
             AppLogger.d(TAG, "Location dropped: inside active pause zone '$currentZoneName'")
             // Send position to UI so the map stays current while paused
             val (bat, batStatus) = deviceInfoHelper.getCachedBatteryStatus()
@@ -1209,7 +1221,11 @@ class LocationForegroundService : Service() {
      * If the device exits the zone before the delay completes, the delay is cancelled.
      */
     private fun startEntryDelay(geofence: GeofenceHelper.Geofence) {
-        if (pendingPauseZone?.name == geofence.name) return
+        if (pendingPauseZone?.id == geofence.id) {
+            // An edit during the delay must not be lost when it ends
+            pendingPauseZone = geofence
+            return
+        }
         entryDelayJob?.cancel()
         pendingPauseZone = geofence
 
@@ -1225,10 +1241,7 @@ class LocationForegroundService : Service() {
         entryDelayJob = scope.launch {
             delay(delayMs)
             withContext(Dispatchers.Main) {
-                if (pendingPauseZone?.name == geofence.name) {
-                    pendingPauseZone = null
-                    enterPauseZone(geofence)
-                }
+                pendingPauseZone?.takeIf { it.id == geofence.id }?.let { enterPauseZone(it) }
             }
         }
     }
@@ -1243,20 +1256,30 @@ class LocationForegroundService : Service() {
         refreshNotificationForCurrentState()
     }
 
+    private fun setCurrentZone(zone: GeofenceHelper.Geofence?) {
+        currentZoneName = zone?.name
+        currentZoneGeofence = zone
+        // A restart reads the id only beside a name, so the id goes first
+        dbHelper.saveSetting(SettingsKeys.PAUSE_ZONE_ID, zone?.id?.toString() ?: "")
+        dbHelper.saveSetting(SettingsKeys.PAUSE_ZONE_NAME, zone?.name ?: "")
+    }
+
     private fun enterPauseZone(geofence: GeofenceHelper.Geofence) {
         // A start can enter from a fresh fix while an entry delay for the zone is pending; that delay would enter again.
         entryDelayJob?.cancel()
         entryDelayJob = null
         pendingPauseZone = null
         insidePauseZone = true
-        currentZoneName = geofence.name
-        currentZoneGeofence = geofence
-        dbHelper.saveSetting(SettingsKeys.PAUSE_ZONE_NAME, geofence.name)
+        setCurrentZone(geofence)
+
+        val wasHeld = isWifiPaused || isMotionlessPaused
+        startZoneHolds(geofence)
 
         refreshNotificationForCurrentState()
-        LocationServiceModule.sendPauseZoneEvent(true, geofence.name)
+        LocationServiceModule.sendPauseZoneEvent(true, geofence.name, pauseReason())
 
-        startZoneHolds(geofence)
+        // Last: a fix that is already there can end the pause inside this call
+        if (wasHeld) maybeResumeGps()
 
         profileManager.clearSpeedBuffer()
 
@@ -1276,9 +1299,7 @@ class LocationForegroundService : Service() {
         val wasMotionlessPaused = isMotionlessPaused
 
         insidePauseZone = false
-        currentZoneName = null
-        currentZoneGeofence = null
-        dbHelper.saveSetting(SettingsKeys.PAUSE_ZONE_NAME, "")
+        setCurrentZone(null)
 
         stopZoneHolds()
 
@@ -1295,12 +1316,14 @@ class LocationForegroundService : Service() {
     }
 
     /**
-     * Starts any pause-zone holds (WiFi, motionless, heartbeat) that the zone has enabled.
+     * Starts any pause-zone holds (WiFi, motionless, heartbeat) that the zone has enabled and ends those the
+     * zone before it left behind.
      * Must stay mirrored with [stopZoneHolds] - when adding a new hold, update both.
      */
     private fun startZoneHolds(zone: GeofenceHelper.Geofence) {
-        if (zone.pauseOnWifi) registerWifiPause()
-        if (zone.heartbeatEnabled) startHeartbeat(zone.heartbeatIntervalMinutes, firstDelayMs = 0L)
+        if (zone.pauseOnWifi) registerWifiPause() else unregisterWifiPause()
+        if (!zone.pauseOnMotionless) clearMotionlessPauseState()
+        if (zone.heartbeatEnabled) startHeartbeat(zone.heartbeatIntervalMinutes, firstDelayMs = 0L) else cancelHeartbeat()
         ensureMotionDetectorRunning()
     }
 
@@ -1467,8 +1490,7 @@ class LocationForegroundService : Service() {
         val zone = currentZoneGeofence
         if (!insidePauseZone || zone?.heartbeatEnabled != true) {
             cancelHeartbeat()
-            // A zone-to-zone move leaves the old alarm pending, so this reaches healthy services
-            // too. A pause hold also has no stream, so only intent may stop one.
+            // A pause hold also has no stream, so only intent may stop the service
             if (!shouldBeTracking) stopSelf()
             else if (!isLocationUpdatesRegistered()) maybeResumeGps()
             return

@@ -343,6 +343,7 @@ class LocationForegroundServiceTest {
         outsideHomeBefore(ServiceConfig(endpoint = "https://example.com", sendTransitions = true))
         setField("insidePauseZone", true)
         setField("currentZoneName", "Home")
+        setField("currentZoneGeofence", homeGeofence)
         every { geofenceHelper.getPauseZone(any()) } returns homeGeofence
 
         invokeHandleLocationUpdate(mockLocation())
@@ -1369,7 +1370,7 @@ class LocationForegroundServiceTest {
         setField("currentZoneName", "Home")
         setField("currentZoneGeofence", homeGeofence)
         setField("isWifiPaused", true)
-        every { geofenceHelper.getGeofenceByName("Home") } returns null
+        every { geofenceHelper.getGeofenceById(homeGeofence.id) } returns null
 
         invokeHandleZoneRecheckAction()
 
@@ -1403,7 +1404,7 @@ class LocationForegroundServiceTest {
         setField("isMotionlessPaused", true)
         val pausing = geofence("Home", pauseOnMotionless = true)
         setField("currentZoneGeofence", pausing)
-        every { geofenceHelper.getGeofenceByName("Home") } returns pausing
+        every { geofenceHelper.getGeofenceById(pausing.id) } returns pausing
 
         invokeHandleZoneRecheckAction()
 
@@ -2089,6 +2090,111 @@ class LocationForegroundServiceTest {
     }
 
     @Test
+    fun `renaming the zone you are in keeps the pause and passes the new name on`() {
+        setField("insidePauseZone", true)
+        setField("currentZoneName", "Home")
+        setField("currentZoneGeofence", homeGeofence)
+        val location = mockLocation()
+        every { geofenceHelper.getPauseZone(location) } returns homeGeofence.copy(name = "Flat")
+
+        invokeRecheckZoneWithLocation(location)
+
+        assertTrue(getField("insidePauseZone"))
+        assertNull(getField<GeofenceHelper.Geofence?>("pendingPauseZone"))
+        verify { dbHelper.saveSetting(SettingsKeys.PAUSE_ZONE_NAME, "Flat") }
+        verify { LocationServiceModule.sendPauseZoneEvent(true, "Flat", null) }
+    }
+
+    @Test
+    fun `renaming the zone during a hold without a fix passes the new name on`() {
+        setField("lastKnownLocation", null)
+        setField("insidePauseZone", true)
+        setField("currentZoneName", "Home")
+        setField("currentZoneGeofence", homeGeofence.copy(pauseOnMotionless = true))
+        setField("isMotionlessPaused", true)
+        every { geofenceHelper.getGeofenceById(homeGeofence.id) } returns
+            homeGeofence.copy(name = "Flat", pauseOnMotionless = true)
+
+        invokeHandleZoneRecheckAction()
+
+        assertTrue(getField("insidePauseZone"))
+        verify { LocationServiceModule.sendPauseZoneEvent(true, "Flat", "motionless") }
+    }
+
+    @Test
+    fun `a second zone of the same name is another zone`() {
+        setField("insidePauseZone", true)
+        setField("currentZoneName", "Home")
+        setField("currentZoneGeofence", homeGeofence)
+        val other = officeGeofence.copy(name = "Home")
+        val location = mockLocation()
+        every { geofenceHelper.getPauseZone(location) } returns other
+
+        invokeRecheckZoneWithLocation(location)
+
+        assertEquals(other, getField<GeofenceHelper.Geofence?>("pendingPauseZone"))
+    }
+
+    @Test
+    fun `a fix in a second zone of the same name starts its entry delay`() {
+        setField("insidePauseZone", true)
+        setField("currentZoneName", "Home")
+        setField("currentZoneGeofence", homeGeofence)
+        val other = officeGeofence.copy(name = "Home")
+        every { geofenceHelper.getPauseZone(any()) } returns other
+
+        invokeHandleLocationUpdate(mockLocation())
+
+        assertEquals(other, getField<GeofenceHelper.Geofence?>("pendingPauseZone"))
+    }
+
+    @Test
+    fun `entering a zone without the holds of the one before it brings GPS back`() = runServiceTest {
+        setField("insidePauseZone", true)
+        setField("currentZoneName", "Home")
+        setField("currentZoneGeofence", homeGeofence.copy(pauseOnMotionless = true))
+        setField("isMotionlessPaused", true)
+        setField("isWifiPaused", true)
+
+        invokeEnterPauseZone(officeGeofence)
+
+        assertFalse(getField("isMotionlessPaused"))
+        assertFalse(getField("isWifiPaused"))
+        verify { GeofenceHeartbeatScheduler.cancel(any()) }
+        verify { LocationServiceModule.sendPauseZoneEvent(true, "Office", null) }
+        verify { locationProvider.requestLocationUpdates(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a motionless hold carries over into a zone that has it too`() = runServiceTest {
+        setField("insidePauseZone", true)
+        setField("currentZoneName", "Home")
+        setField("currentZoneGeofence", homeGeofence.copy(pauseOnMotionless = true))
+        setField("isMotionlessPaused", true)
+
+        invokeEnterPauseZone(officeGeofence.copy(pauseOnMotionless = true))
+
+        assertTrue(getField("isMotionlessPaused"))
+        verify { LocationServiceModule.sendPauseZoneEvent(true, "Office", "motionless") }
+        verify(exactly = 0) { locationProvider.requestLocationUpdates(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `coming back before the next zone's delay ends stays in the zone`() {
+        for (comeBack in listOf(::invokeHandleLocationUpdate, ::invokeRecheckZoneWithLocation)) {
+            setField("insidePauseZone", true)
+            setField("currentZoneName", "Home")
+            setField("currentZoneGeofence", homeGeofence)
+            setField("pendingPauseZone", officeGeofence)
+            every { geofenceHelper.getPauseZone(any()) } returns homeGeofence
+
+            comeBack(mockLocation())
+
+            assertNull(getField<GeofenceHelper.Geofence?>("pendingPauseZone"))
+        }
+    }
+
+    @Test
     fun `recheckZone starts entry delay when moving between zones`() {
         setField("insidePauseZone", true)
         setField("currentZoneName", "Home")
@@ -2256,6 +2362,19 @@ class LocationForegroundServiceTest {
 
         assertSame(firstJob, getField<Job?>("entryDelayJob"))
         assertFalse(firstJob?.isCancelled == true)
+    }
+
+    @Test
+    fun `a zone edited during the entry delay is entered as edited, on time`() = testScope.runTest {
+        invokeStartEntryDelay(homeGeofence)
+        val firstJob: Job? = getField("entryDelayJob")
+
+        invokeStartEntryDelay(homeGeofence.copy(name = "Flat", heartbeatIntervalMinutes = 30))
+        assertSame(firstJob, getField<Job?>("entryDelayJob"))
+        advanceTimeBy((5000L * 3.5 + 1).toLong())
+
+        assertEquals("Flat", getField<String?>("currentZoneName"))
+        assertEquals(30, getField<GeofenceHelper.Geofence?>("currentZoneGeofence")!!.heartbeatIntervalMinutes)
     }
 
     @Test
@@ -3689,6 +3808,58 @@ class LocationForegroundServiceTest {
     }
 
     @Test
+    fun `a restart restores the zone by its id, not by a name two zones share`() = runServiceTest {
+        makeCold()
+        val second = geofence("Home", pauseOnMotionless = true, id = 2)
+        every { dbHelper.getAllSettings() } returns mapOf(
+            SettingsKeys.TRACKING_ENABLED to "true",
+            SettingsKeys.PAUSE_ZONE_ID to "2",
+            SettingsKeys.PAUSE_ZONE_NAME to "Home"
+        )
+        every { geofenceHelper.getGeofenceByName("Home") } returns geofence("Home", id = 1)
+        every { geofenceHelper.getGeofenceById(2) } returns second
+
+        service.onStartCommand(intentFor(null), 0, 1)
+        advanceUntilIdle()
+
+        assertEquals(second, getField<GeofenceHelper.Geofence?>("currentZoneGeofence"))
+        verify(exactly = 0) { dbHelper.saveSetting(SettingsKeys.PAUSE_ZONE_ID, any()) }
+    }
+
+    @Test
+    fun `a restart passes on a name changed while the service was down`() = runServiceTest {
+        makeCold()
+        every { dbHelper.getAllSettings() } returns mapOf(
+            SettingsKeys.TRACKING_ENABLED to "true",
+            SettingsKeys.PAUSE_ZONE_ID to "2",
+            SettingsKeys.PAUSE_ZONE_NAME to "Home"
+        )
+        every { geofenceHelper.getGeofenceById(2) } returns geofence("Flat", id = 2)
+
+        service.onStartCommand(intentFor(null), 0, 1)
+        advanceUntilIdle()
+
+        verify { dbHelper.saveSetting(SettingsKeys.PAUSE_ZONE_NAME, "Flat") }
+    }
+
+    @Test
+    fun `a restart finds a zone saved without an id by its name and saves the id`() = runServiceTest {
+        makeCold()
+        val home = geofence("Home", id = 7)
+        every { dbHelper.getAllSettings() } returns mapOf(
+            SettingsKeys.TRACKING_ENABLED to "true",
+            SettingsKeys.PAUSE_ZONE_NAME to "Home"
+        )
+        every { geofenceHelper.getGeofenceByName("Home") } returns home
+
+        service.onStartCommand(intentFor(null), 0, 1)
+        advanceUntilIdle()
+
+        assertEquals(home, getField<GeofenceHelper.Geofence?>("currentZoneGeofence"))
+        verify { dbHelper.saveSetting(SettingsKeys.PAUSE_ZONE_ID, "7") }
+    }
+
+    @Test
     fun `GPS starts again after a stale motionless hold is dropped`() = runServiceTest {
         setField("currentZoneName", "Home")
         setField("insidePauseZone", true)
@@ -4146,9 +4317,10 @@ class LocationForegroundServiceTest {
         pauseOnMotionless: Boolean = false,
         motionlessTimeoutMinutes: Int = 10,
         heartbeatEnabled: Boolean = false,
-        heartbeatIntervalMinutes: Int = 15
+        heartbeatIntervalMinutes: Int = 15,
+        id: Int = name.hashCode()
     ) = GeofenceHelper.Geofence(
-        name, lat, lon, radius, pauseOnWifi, pauseOnMotionless, motionlessTimeoutMinutes,
+        id, name, lat, lon, radius, pauseOnWifi, pauseOnMotionless, motionlessTimeoutMinutes,
         heartbeatEnabled, heartbeatIntervalMinutes
     )
 

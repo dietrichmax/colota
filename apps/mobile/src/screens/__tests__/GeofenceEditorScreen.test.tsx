@@ -10,6 +10,7 @@ import { Geofence } from "../../types/global"
 // --- Mocks ---
 
 const mockGetGeofences = jest.fn()
+const mockCreateGeofence = jest.fn().mockResolvedValue(2)
 const mockUpdateGeofence = jest.fn().mockResolvedValue(true)
 const mockDeleteGeofence = jest.fn().mockResolvedValue(true)
 
@@ -17,6 +18,7 @@ jest.mock("../../services/NativeLocationService", () => ({
   __esModule: true,
   default: {
     getGeofences: (...args: any[]) => mockGetGeofences(...args),
+    createGeofence: (...args: any[]) => mockCreateGeofence(...args),
     updateGeofence: (...args: any[]) => mockUpdateGeofence(...args),
     deleteGeofence: (...args: any[]) => mockDeleteGeofence(...args)
   }
@@ -294,6 +296,72 @@ describe("GeofenceEditorScreen", () => {
     fireEvent.press(getByText("Save geofence"))
 
     await waitFor(() => expect(mockShowAlert).toHaveBeenCalledWith("Missing Name", "Please enter a name.", "warning"))
+  })
+
+  it("refuses to rename a zone to a name another zone has", async () => {
+    mockGetGeofences.mockResolvedValue([mockExistingGeofence, { ...mockExistingGeofence, id: 2, name: "Work" }])
+    const { getByText, getByDisplayValue } = renderEdit()
+    await waitFor(() => expect(getByDisplayValue("Home")).toBeTruthy())
+
+    fireEvent.changeText(getByDisplayValue("Home"), "Work ")
+    fireEvent.press(getByText("Save geofence"))
+
+    await waitFor(() =>
+      expect(mockShowAlert).toHaveBeenCalledWith(
+        "Name already in use",
+        'A geofence named "Work" already exists.',
+        "warning"
+      )
+    )
+    expect(mockUpdateGeofence).not.toHaveBeenCalled()
+    expect(mockGoBack).not.toHaveBeenCalled()
+  })
+
+  it("refuses a new zone with a name another zone has", async () => {
+    mockGetGeofences.mockResolvedValue([{ ...mockExistingGeofence, name: "New Zone" }])
+    const { getByText } = renderNew()
+
+    fireEvent.press(getByText("Save geofence"))
+
+    await waitFor(() =>
+      expect(mockShowAlert).toHaveBeenCalledWith("Name already in use", expect.any(String), "warning")
+    )
+    expect(mockCreateGeofence).not.toHaveBeenCalled()
+  })
+
+  it("still saves other edits of a zone that already shares its name", async () => {
+    mockGetGeofences.mockResolvedValue([mockExistingGeofence, { ...mockExistingGeofence, id: 2 }])
+    const { getByTestId, getByText, getByDisplayValue } = renderEdit()
+    await waitFor(() => expect(getByDisplayValue("Home")).toBeTruthy())
+
+    fireEvent.changeText(getByTestId("geofence-radius-input"), "200")
+    fireEvent.press(getByText("Save geofence"))
+
+    await waitFor(() =>
+      expect(mockUpdateGeofence).toHaveBeenCalledWith(expect.objectContaining({ id: 1, radius: 200 }))
+    )
+  })
+
+  it.each([
+    ["heartbeat-toggle", "heartbeat-interval-input"],
+    ["pause-motionless-toggle", "motionless-timeout-input"]
+  ])("an empty field behind %s blocks Save only while it shows", async (toggle, input) => {
+    const stored = { motionlessTimeoutMinutes: 5, heartbeatIntervalMinutes: 30 }
+    mockGetGeofences.mockResolvedValue([{ ...mockExistingGeofence, ...stored }])
+    const { getByTestId, queryByTestId, getByText, getByDisplayValue } = renderEdit()
+    await waitFor(() => expect(getByDisplayValue("Home")).toBeTruthy())
+    const saveDisabled = () => getByTestId("btn-save-geofence").props.accessibilityState.disabled
+
+    fireEvent(getByTestId(toggle), "valueChange", true)
+    fireEvent.changeText(getByTestId(input), "")
+    expect(saveDisabled()).toBe(true)
+
+    fireEvent(getByTestId("pause-tracking-toggle"), "valueChange", false)
+    expect(queryByTestId(input)).toBeNull()
+    expect(saveDisabled()).toBe(false)
+
+    fireEvent.press(getByText("Save geofence"))
+    await waitFor(() => expect(mockUpdateGeofence).toHaveBeenCalledWith(expect.objectContaining(stored)))
   })
 
   it.each(["", "0", "12a"])("refuses the radius %p instead of saving the last valid one", async (typed) => {

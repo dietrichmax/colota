@@ -1,9 +1,10 @@
 - Neutral colors replace teal
-- The calendar in History keeps its size when you switch months
-- One upload sends the whole queue, and a missed or failed one is retried sooner
+- History's calendar keeps its size between months
+- One upload sends the whole queue, and a failed one is retried sooner
 - A speed profile's looser accuracy filter also counts for switching
 - New map style URLs on public hosts need https
 - Cut-off GPX and KML files import with a warning
 - Fixed backups on Android 8 to 10
-- Fixed the PhoneTrack template. Set it up again to use it
-- Fixed settings losing a saved value while its field is empty
+- Fixed the PhoneTrack template. Set it up again
+- Fixed mix-up of same-name geofences
+- Fixed settings losing their value while a field is empty
