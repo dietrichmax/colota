@@ -119,7 +119,7 @@ Errors surface to JS as `E_IMPORT_*` codes: `E_IMPORT_UNSUPPORTED`, `E_IMPORT_CA
 
 ### Import pipeline
 
-Native-only modules in the `importer/` package. Each format-specific parser hands every row to a sink as it reads it (`read(input, cancelled, nowSec, out)`) and returns how many were invalid; the dispatch logic in `LocationImporter` picks one based on a 4 KB content sniff.
+Native-only modules in the `importer/` package. Each format-specific parser hands every row to a sink as it reads it (`read(input, cancelled, nowSec, out)`) and returns how many were invalid, GPX and KML also whether the file ends before its root element does (`XmlReadResult`), which the preview shows as a warning; the dispatch logic in `LocationImporter` picks one based on a 4 KB content sniff.
 
 | Module | Purpose |
 | --- | --- |

@@ -8,6 +8,9 @@ package com.Colota.importer
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 
+/** [truncated] is true when the file ends before its root element does, so rows may be missing. */
+data class XmlReadResult(val invalid: Int, val truncated: Boolean)
+
 internal fun XmlPullParser.readTextOrNull(): String? {
     val event = next()
     if (event != XmlPullParser.TEXT) return null

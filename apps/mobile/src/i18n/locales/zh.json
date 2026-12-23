@@ -1262,6 +1262,7 @@
   "transfer.span": "{{from}} 至 {{to}}",
   "transfer.totalLocations_one": "{{n}} 个位置。",
   "transfer.totalLocations_other": "{{n}} 个位置。",
+  "transfer.truncated": "此文件不完整，可能缺少部分点。如有可能，请重新复制或导出。",
   "transfer.unusableRows_one": "{{n}} 个不可用行",
   "transfer.unusableRows_other": "{{n}} 个不可用行",
   "trip.a11y": "行程 {{index}}，{{start}} 至 {{end}}，{{distance}}，{{duration}}",

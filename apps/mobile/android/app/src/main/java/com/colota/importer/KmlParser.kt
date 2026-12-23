@@ -19,7 +19,7 @@ object KmlParser {
         cancelled: AtomicBoolean,
         nowSec: Long,
         out: (ImportRow) -> Unit,
-    ): Int {
+    ): XmlReadResult {
         var invalid = 0
         var kept = 0
         var untimedVertices = 0
@@ -43,7 +43,8 @@ object KmlParser {
         }
 
         // A LineString beside timed points is the same track drawn again, so its vertices lose nothing.
-        return invalid + if (kept == 0) untimedVertices else 0
+        val lostVertices = if (kept == 0) untimedVertices else 0
+        return XmlReadResult(invalid + lostVertices, truncated = parser.depth > 0)
     }
 
     private class Placemark(val rows: List<ImportRow>, val invalid: Int, val untimedVertices: Int)

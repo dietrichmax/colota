@@ -1324,6 +1324,7 @@
   "transfer.span": "{{from}}〜{{to}}",
   "transfer.totalLocations_one": "{{n}}件の位置情報。",
   "transfer.totalLocations_other": "{{n}}件の位置情報。",
+  "transfer.truncated": "このファイルは途中で終わっているため、ポイントが欠けている可能性があります。可能であれば、もう一度コピーまたはエクスポートしてください。",
   "transfer.unusableRows_one": "使用できない行{{n}}件",
   "transfer.unusableRows_other": "使用できない行{{n}}件",
   "trip.a11y": "トリップ{{index}}、{{start}}から{{end}}、{{distance}}、{{duration}}",

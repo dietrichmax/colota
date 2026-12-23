@@ -6,6 +6,7 @@
 package com.Colota.importer
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -341,5 +342,19 @@ class KmlParserTest {
             }
             assertEquals(1, KmlParser.parse((start + placemark).byteInputStream(), cancelled, nowSec).rows.size)
         }
+    }
+
+    @Test
+    fun `a file cut off between placemarks keeps them and says it is truncated, and a complete one does not`() {
+        val start = "<kml><Document><Placemark><TimeStamp><when>2024-01-01T00:00:00Z</when></TimeStamp>" +
+            "<Point><coordinates>1,2</coordinates></Point></Placemark>"
+        val end = "</Document></kml>"
+
+        for (cut in listOf("") + cutsAfterTags(end)) {
+            val result = KmlParser.parse((start + cut).byteInputStream(), cancelled, nowSec)
+            assertEquals("cut after $cut", 1, result.rows.size)
+            assertTrue("cut after $cut", result.truncated)
+        }
+        assertFalse(KmlParser.parse((start + end + "\n").byteInputStream(), cancelled, nowSec).truncated)
     }
 }

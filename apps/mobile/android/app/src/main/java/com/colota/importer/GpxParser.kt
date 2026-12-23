@@ -20,7 +20,7 @@ object GpxParser {
         cancelled: AtomicBoolean,
         nowSec: Long,
         out: (ImportRow) -> Unit,
-    ): Int {
+    ): XmlReadResult {
         var invalid = 0
 
         val parser = Xml.newPullParser().apply {
@@ -38,7 +38,7 @@ object GpxParser {
             event = parser.next()
         }
 
-        return invalid
+        return XmlReadResult(invalid, truncated = parser.depth > 0)
     }
 
     private fun readPoint(parser: XmlPullParser, nowSec: Long): ImportRow? {
