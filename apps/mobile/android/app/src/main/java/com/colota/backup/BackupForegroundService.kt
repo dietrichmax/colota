@@ -27,6 +27,7 @@ class BackupForegroundService : Service() {
         private const val CHANNEL_ID = "backup_restore"
         private const val NOTIFICATION_ID = 9201
         private const val EXTRA_MESSAGE = "message"
+        private const val ACTION_STOP = "com.Colota.BACKUP_STOP"
 
         // Must be called from Main (Android 12+ rejects background FGS starts).
         // Throws on rejection so the caller can abort rather than risk a mid-op kill.
@@ -45,11 +46,12 @@ class BackupForegroundService : Service() {
             }
         }
 
+        // Queued behind the start: Android kills the app when stopService lands before startForeground.
         fun stop(context: Context) {
             try {
-                context.stopService(Intent(context, BackupForegroundService::class.java))
+                context.startService(Intent(context, BackupForegroundService::class.java).setAction(ACTION_STOP))
             } catch (e: Exception) {
-                AppLogger.w(TAG, "stopService failed: ${e.message}")
+                AppLogger.w(TAG, "Stop failed: ${e.message}")
             }
         }
     }
@@ -59,8 +61,8 @@ class BackupForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // System-restart redelivery: no work to do, stop so the notification doesn't linger.
-        if (intent == null) {
+        // A null intent is a system restart with no work to do.
+        if (intent == null || intent.action == ACTION_STOP) {
             stopSelf(startId)
             return START_NOT_STICKY
         }
