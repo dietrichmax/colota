@@ -57,33 +57,29 @@ object KmlParser {
         var ts: Long? = null
         var data: Map<String, String> = emptyMap()
 
-        var event = parser.next()
-        while (!(event == XmlPullParser.END_TAG && parser.name == "Placemark")) {
-            if (event == XmlPullParser.START_TAG) {
-                when (parser.name) {
-                    "Point" -> {
-                        val parsed = readGeometryCoordinates(parser, "Point")
-                        if (parsed.isNotEmpty()) {
-                            pointCoord = parsed[0].first to parsed[0].second
-                            pointAltitude = parsed[0].third
-                        }
+        parser.forEachStartTag("Placemark") {
+            when (parser.name) {
+                "Point" -> {
+                    val parsed = readGeometryCoordinates(parser, "Point")
+                    if (parsed.isNotEmpty()) {
+                        pointCoord = parsed[0].first to parsed[0].second
+                        pointAltitude = parsed[0].third
                     }
-                    "LineString" -> {
-                        lineCoords = readGeometryCoordinates(parser, "LineString")
-                    }
-                    "TimeStamp" -> ts = readTimeStampWhen(parser)
-                    "TimeSpan" -> ts = ts ?: readTimeSpanBegin(parser)
-                    "Track" -> {
-                        val (added, badRows) = KmlTrack.read(parser, cancelled, nowSec)
-                        rows.addAll(added)
-                        invalid += badRows
-                    }
-                    "MultiTrack" -> Unit
-                    "ExtendedData" -> data = KmlExtendedData.read(parser)
-                    else -> parser.skipElement()
                 }
+                "LineString" -> {
+                    lineCoords = readGeometryCoordinates(parser, "LineString")
+                }
+                "TimeStamp" -> ts = readTimeStampWhen(parser)
+                "TimeSpan" -> ts = ts ?: readTimeSpanBegin(parser)
+                "Track" -> {
+                    val (added, badRows) = KmlTrack.read(parser, cancelled, nowSec)
+                    rows.addAll(added)
+                    invalid += badRows
+                }
+                "MultiTrack" -> Unit
+                "ExtendedData" -> data = KmlExtendedData.read(parser)
+                else -> parser.skipElement()
             }
-            event = parser.next()
         }
 
         fun named(aliases: Set<String>): String? = aliases.firstNotNullOfOrNull { data[it] }
@@ -121,19 +117,15 @@ object KmlParser {
         containerName: String,
     ): List<Triple<Double, Double, Int?>> {
         val result = ArrayList<Triple<Double, Double, Int?>>()
-        var event = parser.next()
-        while (!(event == XmlPullParser.END_TAG && parser.name == containerName)) {
-            if (event == XmlPullParser.START_TAG) {
-                if (parser.name == "coordinates") {
-                    val text = parser.readTextOrNull()
-                    if (text != null) {
-                        result.addAll(parseCoordinatesText(text))
-                    }
-                } else {
-                    parser.skipElement()
+        parser.forEachStartTag(containerName) {
+            if (parser.name == "coordinates") {
+                val text = parser.readTextOrNull()
+                if (text != null) {
+                    result.addAll(parseCoordinatesText(text))
                 }
+            } else {
+                parser.skipElement()
             }
-            event = parser.next()
         }
         return result
     }
@@ -151,34 +143,26 @@ object KmlParser {
 
     private fun readTimeStampWhen(parser: XmlPullParser): Long? {
         var ts: Long? = null
-        var event = parser.next()
-        while (!(event == XmlPullParser.END_TAG && parser.name == "TimeStamp")) {
-            if (event == XmlPullParser.START_TAG) {
-                if (parser.name == "when") {
-                    val text = parser.readTextOrNull()
-                    if (text != null) ts = parseIso8601Seconds(text)
-                } else {
-                    parser.skipElement()
-                }
+        parser.forEachStartTag("TimeStamp") {
+            if (parser.name == "when") {
+                val text = parser.readTextOrNull()
+                if (text != null) ts = parseIso8601Seconds(text)
+            } else {
+                parser.skipElement()
             }
-            event = parser.next()
         }
         return ts
     }
 
     private fun readTimeSpanBegin(parser: XmlPullParser): Long? {
         var ts: Long? = null
-        var event = parser.next()
-        while (!(event == XmlPullParser.END_TAG && parser.name == "TimeSpan")) {
-            if (event == XmlPullParser.START_TAG) {
-                if (parser.name == "begin" && ts == null) {
-                    val text = parser.readTextOrNull()
-                    if (text != null) ts = parseIso8601Seconds(text)
-                } else {
-                    parser.skipElement()
-                }
+        parser.forEachStartTag("TimeSpan") {
+            if (parser.name == "begin" && ts == null) {
+                val text = parser.readTextOrNull()
+                if (text != null) ts = parseIso8601Seconds(text)
+            } else {
+                parser.skipElement()
             }
-            event = parser.next()
         }
         return ts
     }
