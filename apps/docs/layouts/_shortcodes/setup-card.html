@@ -1,6 +1,6 @@
 {{- /* {{< setup-card "dawarich" "API key" >}}: the card of that name in assets/js/setup-cards.js, then what its link does; the second part names the secret the link carries, if any. */ -}}
 {{- .Page.Store.Set "script" "setup-card" }}
-<div class="generator setup-card" data-setup-card="{{ .Get 0 }}" data-pagefind-ignore hidden></div>
+<div class="generator setup-card" data-setup-card="{{ .Get 0 }}" data-pagefind-ignore></div>
 <noscript><p>The setup card needs JavaScript. The steps by hand are below.</p></noscript>
 {{ $text := `1. Scan the code with your phone, or tap **Open in Colota** on the phone itself
 2. Check the settings Colota shows

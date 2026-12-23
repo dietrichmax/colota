@@ -1,6 +1,8 @@
 ---
 title: "GeoPulse"
 description: "Setup, payload and geofence compatibility"
+metaTitle: "Send Android location to GeoPulse"
+metaDescription: "Set up Colota as the Android tracker for GeoPulse. Endpoint, login, payload format and geofence compatibility."
 ---
 
 [GeoPulse](https://github.com/tess1o/geopulse) is a self-hosted location tracking and visualization platform.

@@ -1,6 +1,8 @@
 ---
 title: "Traccar"
 description: "OsmAnd GET or Traccar JSON, device identifier and field mapping"
+metaTitle: "Send Android location to Traccar"
+metaDescription: "Use Colota as an Android client for Traccar over OsmAnd GET or Traccar JSON. Port, device identifier and field mapping."
 ---
 
 [Traccar](https://www.traccar.org/) is an open source GPS tracking platform. Colota supports two Traccar protocols:

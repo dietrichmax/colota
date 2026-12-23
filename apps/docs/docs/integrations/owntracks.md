@@ -1,6 +1,8 @@
 ---
 title: "OwnTracks"
 description: "Setup and the OwnTracks HTTP format"
+metaTitle: "Send Android location to OwnTracks Recorder"
+metaDescription: "Send your location from Android to an OwnTracks Recorder over HTTP with Colota. Endpoint, login and payload format."
 ---
 
 [OwnTracks](https://owntracks.org/) is an open-source location tracking platform.

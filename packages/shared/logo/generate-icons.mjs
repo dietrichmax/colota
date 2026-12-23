@@ -10,7 +10,7 @@ const logoTransparentBuffer = readFileSync(join(__dirname, "logo-transparent.svg
 const targets = [
   // Docs (full logo with background)
   { size: 192, out: "../../../apps/docs/static/img/app-icon.png", src: logoBuffer },
-  { size: 32, out: "../../../apps/docs/static/img/favicon.png", src: logoBuffer },
+  { size: 96, out: "../../../apps/docs/static/img/favicon.png", src: logoBuffer },
   // In-app (transparent, themed by the app)
   { size: 128, out: "../../../apps/mobile/src/assets/icons/icon.png", src: logoTransparentBuffer },
 ];

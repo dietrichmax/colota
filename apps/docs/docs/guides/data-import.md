@@ -1,6 +1,8 @@
 ---
 title: "Data import"
 description: "Formats, preview and additive imports"
+metaTitle: "Import GPX, KML, GeoJSON and CSV location history"
+metaDescription: "Import GPX, KML, GeoJSON, CSV, Google Timeline and Dawarich or GeoPulse exports into Colota on Android. Duplicates are skipped."
 ---
 
 Merge location history from external files into your Colota database. Data Import is **additive**: existing locations are preserved and duplicates are skipped. Use this to recover from a Colota export, migrate from Google Timeline, or pull historical data from another tracker

@@ -1,6 +1,8 @@
 ---
 title: "PhoneTrack (Nextcloud)"
 description: "Session link, logPost URL and payload"
+metaTitle: "Android client for Nextcloud PhoneTrack"
+metaDescription: "Log your Android location to Nextcloud PhoneTrack with Colota. Session link, logPost URL and payload format."
 ---
 
 [PhoneTrack](https://apps.nextcloud.com/apps/phonetrack) is a Nextcloud app for tracking mobile devices.
