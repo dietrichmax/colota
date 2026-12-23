@@ -172,6 +172,16 @@ class GeofenceHelperTest {
     }
 
     @Test
+    fun `where zones overlap the one created first pauses, whatever index the query runs on`() {
+        helper.insertGeofence("Work", 52.5, 13.4, 500.0, pause = true)
+        helper.insertGeofence("Canteen", 52.5, 13.4, 100.0, pause = true)
+        db.writableDatabase.execSQL("CREATE INDEX by_name ON geofences(enabled, pause_tracking, name)")
+        db.writableDatabase.execSQL("DROP INDEX idx_geofences_enabled")
+
+        assertEquals("Work", helper.getPauseZone(mockLocation(52.5, 13.4))!!.name)
+    }
+
+    @Test
     fun `getPauseZone ignores disabled zones`() {
         helper.insertGeofence("Home", 52.5, 13.4, 500.0, pause = true)
         val id = db.readableDatabase.query("geofences", arrayOf("id"), "name = ?", arrayOf("Home"), null, null, null).use {

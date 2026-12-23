@@ -161,7 +161,7 @@ export function validateConfig(raw: unknown, currentTemplate?: ApiTemplateName):
     })
   }
 
-  if ("retryInterval" in obj && typeof obj.retryInterval === "number" && obj.retryInterval >= 0) {
+  if ("retryInterval" in obj && typeof obj.retryInterval === "number" && obj.retryInterval >= 1) {
     settings.retryInterval = obj.retryInterval
     entries.push({
       field: "retryInterval",
