@@ -21,7 +21,7 @@ Choosing a method removes the credentials stored for the other methods, so picki
 
 ## Credential storage
 
-HTTP credentials (Basic auth, bearer tokens, custom headers, imported server CAs) are stored encrypted on-device using Android's `EncryptedSharedPreferences` and included in encrypted backups. A stored password or token is never shown again: its field stays empty and the note under it says it is set, and typing replaces it. Credentials never leave the device except as HTTP headers sent to your configured endpoint and inside a [setup link](/docs/guides/deep-link-setup) you share, which carries them in the clear.
+HTTP credentials (Basic auth, bearer tokens, custom headers, imported server CAs) are stored encrypted on-device using Android's `EncryptedSharedPreferences` and included in encrypted backups. A stored password or token is never shown again: its field stays empty and the note under it says it is set. Typing replaces it, and emptying the field again brings the stored one back. Credentials never leave the device except as HTTP headers sent to your configured endpoint and inside a [setup link](/docs/guides/deep-link-setup) you share, which carries them in the clear.
 
 Client certificate private keys are stored in the OS keystore, kept separate from other app credentials. The PKCS12 password you enter is used once during import and is not saved.
 

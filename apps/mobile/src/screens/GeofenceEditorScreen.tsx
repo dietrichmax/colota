@@ -158,7 +158,7 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
       showAlert(t("geofenceEditor.missingName.title"), t("geofenceEditor.missingName.message"), "warning")
       return
     }
-    if (radius <= 0) {
+    if (!(Number(radiusStr) > 0)) {
       showAlert(t("geofenceEditor.invalidRadius.title"), t("geofenceEditor.invalidRadius.message"), "warning")
       return
     }
@@ -213,6 +213,7 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
     name,
     coord,
     radius,
+    radiusStr,
     pauseTracking,
     pauseOnWifi,
     pauseOnMotionless,

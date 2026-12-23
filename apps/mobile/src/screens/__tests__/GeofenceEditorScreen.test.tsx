@@ -296,6 +296,20 @@ describe("GeofenceEditorScreen", () => {
     await waitFor(() => expect(mockShowAlert).toHaveBeenCalledWith("Missing Name", "Please enter a name.", "warning"))
   })
 
+  it.each(["", "0", "12a"])("refuses the radius %p instead of saving the last valid one", async (typed) => {
+    const { getByTestId, getByText, getByDisplayValue } = renderEdit()
+    await waitFor(() => expect(getByDisplayValue("Home")).toBeTruthy())
+
+    fireEvent.changeText(getByTestId("geofence-radius-input"), "1")
+    fireEvent.changeText(getByTestId("geofence-radius-input"), typed)
+    fireEvent.press(getByText("Save geofence"))
+
+    await waitFor(() =>
+      expect(mockShowAlert).toHaveBeenCalledWith("Invalid Radius", "Please enter a valid radius.", "warning")
+    )
+    expect(mockUpdateGeofence).not.toHaveBeenCalled()
+  })
+
   it("saves a moved zone, which delete-and-recreate was the only way to do before", async () => {
     const { getByText } = renderEditAt(40.7, -74)
 
