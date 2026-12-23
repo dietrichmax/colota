@@ -47,6 +47,7 @@ The `config` parameter is a base64-encoded JSON object. Only include the setting
 | `interval` | number | GPS polling interval in seconds (must be > 0) |
 | `distance` | number | Minimum movement in meters before recording a new location |
 | `syncInterval` | number | Batch sync interval in seconds (0 = instant) |
+| `retryInterval` | number | Seconds added to the wait before the next upload attempt while points are queued (at least 1). Only used while `syncInterval` is 0. |
 | `accuracyThreshold` | number | Discard locations less accurate than this (meters) |
 | `filterInaccurateLocations` | boolean | Enable accuracy filtering |
 | `accuracyMode` | string | Positioning accuracy: `high` (High accuracy, default) or `balanced` (Lower accuracy) |

@@ -107,7 +107,7 @@ export function cardAddress({ path, pasted, fields }, typed) {
   }
   if (!url || !/^https?:\/\//i.test(typed.trim())) return { hint: "Start the address with https:// or http://." }
   if (url.username || url.password) return { hint: "Leave the username and password out of the address." }
-  if (/^(localhost|127\..*|\[::1\])$/.test(url.hostname))
+  if (/^((.*\.)?localhost\.?|127\.[\d.]+|0\.0\.0\.0|\[::1?\])$/.test(url.hostname))
     return { hint: "On your phone this address means the phone itself. Use your server's address in the network." }
   if (pasted && !pasted.test(url.href)) return { hint: `Paste the complete ${fields[0].label}.` }
   const hint =
