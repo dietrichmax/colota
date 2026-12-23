@@ -1367,6 +1367,7 @@
   "transfer.span": "{{from}} ~ {{to}}",
   "transfer.totalLocations_one": "위치 {{n}}개.",
   "transfer.totalLocations_other": "위치 {{n}}개.",
+  "transfer.truncated": "파일이 중간에 끝나서 빠진 지점이 있을 수 있어요. 가능하면 다시 복사하거나 내보내세요.",
   "transfer.unusableRows_one": "사용할 수 없는 행 {{n}}개",
   "transfer.unusableRows_other": "사용할 수 없는 행 {{n}}개",
   "trip.a11y": "이동 {{index}}, {{start}}부터 {{end}}까지, {{distance}}, {{duration}}",

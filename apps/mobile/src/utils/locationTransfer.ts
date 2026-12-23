@@ -145,8 +145,13 @@ export function commitConfirm(preview: ImportPreview, queued: boolean): ConfirmC
   }
 }
 
-/** A parse that staged nothing. Three different reasons that all read as "nothing found" before. */
 export function emptyPreviewCopy(preview: ImportPreview): string {
+  const reason = emptyReason(preview)
+  return preview.truncated ? `${reason} ${t("transfer.truncated")}` : reason
+}
+
+/** A parse that staged nothing. Three different reasons that all read as "nothing found" before. */
+function emptyReason(preview: ImportPreview): string {
   if (preview.totalParsed === 0 && preview.invalid === 0) return t("transfer.empty.none")
   if (preview.totalParsed === 0)
     return t("transfer.empty.unusable", { count: preview.invalid, n: preview.invalid.toLocaleString() })

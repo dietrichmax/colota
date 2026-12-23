@@ -8,12 +8,18 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
 /** What a parser handed over, kept in a list, which only a test file is small enough for. */
-internal data class ParseResult(val rows: List<ImportRow>, val invalid: Int)
+internal data class ParseResult(val rows: List<ImportRow>, val invalid: Int, val truncated: Boolean = false)
 
 private fun collect(read: ((ImportRow) -> Unit) -> Int): ParseResult {
     val rows = ArrayList<ImportRow>()
     val invalid = read { rows.add(it) }
     return ParseResult(rows, invalid)
+}
+
+private fun collectXml(read: ((ImportRow) -> Unit) -> XmlReadResult): ParseResult {
+    var truncated = false
+    val parsed = collect { out -> read(out).also { truncated = it.truncated }.invalid }
+    return parsed.copy(truncated = truncated)
 }
 
 internal fun CsvParser.parse(input: InputStream, cancelled: AtomicBoolean, nowSec: Long) =
@@ -26,10 +32,10 @@ internal fun GoogleTimelineParser.parse(input: InputStream, cancelled: AtomicBoo
     collect { read(input, cancelled, nowSec, it) }
 
 internal fun GpxParser.parse(input: InputStream, cancelled: AtomicBoolean, nowSec: Long) =
-    collect { read(input, cancelled, nowSec, it) }
+    collectXml { read(input, cancelled, nowSec, it) }
 
 internal fun KmlParser.parse(input: InputStream, cancelled: AtomicBoolean, nowSec: Long) =
-    collect { read(input, cancelled, nowSec, it) }
+    collectXml { read(input, cancelled, nowSec, it) }
 
 internal fun DawarichArchiveParser.parse(input: InputStream, cancelled: AtomicBoolean, nowSec: Long) =
     collect { read(input, cancelled, nowSec, it) }

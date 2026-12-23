@@ -330,6 +330,7 @@ export function ExportImportScreen({ navigation, route }: RootScreenProps<"Expor
                   onPress={() => navigation.navigate("Backup & Restore")}
                 />
               </Card>
+              {preview.truncated ? <FieldMessage variant="warning">{t("transfer.truncated")}</FieldMessage> : null}
               {skipped ? <FieldMessage>{skipped}</FieldMessage> : null}
               <Button
                 variant="primary"

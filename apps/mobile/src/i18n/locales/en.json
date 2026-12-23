@@ -1367,6 +1367,7 @@
   "transfer.span": "{{from}} to {{to}}",
   "transfer.totalLocations_one": "{{n}} location.",
   "transfer.totalLocations_other": "{{n}} locations.",
+  "transfer.truncated": "This file ends too early, so points may be missing. If you can, copy or export it again.",
   "transfer.unusableRows_one": "{{n}} unusable row",
   "transfer.unusableRows_other": "{{n}} unusable rows",
   "trip.a11y": "Trip {{index}}, {{start}} to {{end}}, {{distance}}, {{duration}}",

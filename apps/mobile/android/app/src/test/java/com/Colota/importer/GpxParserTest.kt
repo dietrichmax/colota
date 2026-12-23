@@ -6,6 +6,7 @@
 package com.Colota.importer
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -191,5 +192,19 @@ class GpxParserTest {
             }
         }
         assertEquals(1, GpxParser.parse((start + point).byteInputStream(), cancelled, nowSec).rows.size)
+    }
+
+    @Test
+    fun `a file cut off between points keeps them and says it is truncated, and a complete one does not`() {
+        val point = "<trkpt lat=\"1\" lon=\"1\"><time>2024-01-01T00:00:00Z</time></trkpt>"
+        val start = "<gpx><trk><trkseg>$point"
+        val end = "</trkseg></trk></gpx>"
+
+        for (cut in listOf("") + cutsAfterTags(end)) {
+            val result = GpxParser.parse((start + cut).byteInputStream(), cancelled, nowSec)
+            assertEquals("cut after $cut", 1, result.rows.size)
+            assertTrue("cut after $cut", result.truncated)
+        }
+        assertFalse(GpxParser.parse((start + end + "\n").byteInputStream(), cancelled, nowSec).truncated)
     }
 }

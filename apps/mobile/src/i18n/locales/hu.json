@@ -1367,6 +1367,7 @@
   "transfer.span": "{{from}} – {{to}}",
   "transfer.totalLocations_one": "{{n}} pont.",
   "transfer.totalLocations_other": "{{n}} pont.",
+  "transfer.truncated": "Ez a fájl túl korán ér véget, ezért hiányozhatnak pontok. Ha tudod, másold át vagy exportáld újra.",
   "transfer.unusableRows_one": "{{n}} használhatatlan sor",
   "transfer.unusableRows_other": "{{n}} használhatatlan sor",
   "trip.a11y": "{{index}}. út, {{start}} – {{end}}, {{distance}}, {{duration}}",

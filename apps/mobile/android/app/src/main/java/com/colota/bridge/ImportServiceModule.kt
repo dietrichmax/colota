@@ -229,6 +229,7 @@ class ImportServiceModule(reactContext: ReactApplicationContext) :
         putInt("invalid", preview.invalid)
         putInt("duplicates", preview.duplicates)
         putInt("newRows", preview.newRows)
+        putBoolean("truncated", preview.truncated)
         if (preview.dateRangeStartSec != null) {
             putDouble("dateRangeStartSec", preview.dateRangeStartSec.toDouble())
         } else {

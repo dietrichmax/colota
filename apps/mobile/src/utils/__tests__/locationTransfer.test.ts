@@ -30,6 +30,7 @@ const preview = (over: Partial<ImportPreview> = {}): ImportPreview => ({
   newRows: 3481,
   dateRangeStartSec: START,
   dateRangeEndSec: END,
+  truncated: false,
   canQueueForSync: true,
   ...over
 })
@@ -188,6 +189,13 @@ describe("emptyPreviewCopy", () => {
   it("says duplicates were counted against the file too, not only against history", () => {
     const line = emptyPreviewCopy(preview({ newRows: 0, duplicates: 3481 }))
     expect(line).toContain("counted both inside the file and against what is already stored")
+  })
+
+  it("adds that the file ends too early, so nothing new in a cut-off copy doesn't read as everything imported", () => {
+    const over = { newRows: 0, duplicates: 3481 }
+    expect(emptyPreviewCopy(preview({ ...over, truncated: true }))).toBe(
+      `${emptyPreviewCopy(preview(over))} This file ends too early, so points may be missing. If you can, copy or export it again.`
+    )
   })
 })
 
