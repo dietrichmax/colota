@@ -55,7 +55,10 @@ test("each card makes the request its server reads", () => {
     },
     overland: { endpoint: PASTED.overland, apiTemplate: "overland", syncInterval: 300 },
     owntracks: { endpoint: "https://s.example/pub", apiTemplate: "owntracks", auth: login },
-    phonetrack: { endpoint: PASTED.phonetrack, apiTemplate: "owntracks" },
+    phonetrack: {
+      endpoint: "https://n.example/index.php/apps/phonetrack/logPost/tok/phone",
+      apiTemplate: "phonetrack"
+    },
     reitti: { endpoint: "https://s.example/api/v1/ingest/owntracks?token=x", apiTemplate: "reitti" },
     traccar: {
       endpoint: "https://s.example",
@@ -108,6 +111,12 @@ test("Home Assistant's cloud address is a webhook URL too", () => {
   const address = "https://hooks.nabu.casa/abc"
   assert.equal(filled("home-assistant", { address }).endpoint, address)
   assert.equal(filled("home-assistant", { address: "https://h.example" }), null)
+})
+
+test("PhoneTrack's logPost URL stays as it is, and a URL without a device name gives no link", () => {
+  const address = "https://n.example/apps/phonetrack/logPost/tok/phone"
+  assert.equal(filled("phonetrack", { address }).endpoint, address)
+  assert.equal(filled("phonetrack", { address: "https://n.example/apps/phonetrack/log/owntracks/tok" }), null)
 })
 
 test("half a login gives no link, because the app would fill in the last server's half", () => {
