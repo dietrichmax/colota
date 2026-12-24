@@ -308,6 +308,27 @@ describe("loadDisplayPreferences", () => {
   })
 })
 
+describe("getTimeFormat without a stored choice", () => {
+  afterEach(() => jest.restoreAllMocks())
+
+  function setDeviceLocale(locale: string) {
+    const DateTimeFormat = Intl.DateTimeFormat
+    jest.spyOn(Intl, "DateTimeFormat").mockImplementation((_, options) => new DateTimeFormat(locale, options))
+  }
+
+  it.each(["en-US", "en-CA", "es-MX", "ko", "zh-TW", "ar-EG"])("shows the 12-hour clock for %s", async (locale) => {
+    await setPreferences("", "")
+    setDeviceLocale(locale)
+    expect(getTimeFormat()).toBe("12h")
+  })
+
+  it.each(["en-GB", "de", "es", "hu", "ja", "zh-CN", "fa"])("shows the 24-hour clock for %s", async (locale) => {
+    await setPreferences("", "")
+    setDeviceLocale(locale)
+    expect(getTimeFormat()).toBe("24h")
+  })
+})
+
 describe("formatTime", () => {
   afterEach(async () => {
     await setPreferences("", "")

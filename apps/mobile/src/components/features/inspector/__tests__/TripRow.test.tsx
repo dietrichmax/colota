@@ -1,4 +1,5 @@
 import React from "react"
+import i18next from "i18next"
 import { render, fireEvent } from "@testing-library/react-native"
 import { StyleSheet } from "react-native"
 import { lightColors } from "@colota/shared"
@@ -64,6 +65,14 @@ function renderRow(props: Partial<React.ComponentProps<typeof TripRow>> = {}) {
 }
 
 describe("TripRow", () => {
+  afterEach(() => i18next.changeLanguage("en"))
+
+  it("names the trip in the app's language", async () => {
+    await i18next.changeLanguage("hu")
+
+    expect(renderRow().getByText(i18next.t("history.trip", { index: 2 }))).toBeTruthy()
+  })
+
   it("names the trip and sums it up in one line, so a row reads as a legend entry and a list item", () => {
     const { getByText } = renderRow()
 

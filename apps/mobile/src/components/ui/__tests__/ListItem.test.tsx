@@ -1,4 +1,5 @@
 import React from "react"
+import i18next from "i18next"
 import { render, fireEvent } from "@testing-library/react-native"
 import { StyleSheet } from "react-native"
 import { lightColors } from "@colota/shared"
@@ -12,6 +13,17 @@ import { ListItem } from "../ListItem"
 import { Toggle } from "../Toggle"
 
 describe("ListItem", () => {
+  afterEach(() => i18next.changeLanguage("en"))
+
+  it("speaks its own hint in the app's language", async () => {
+    await i18next.changeLanguage("hu")
+    const { getByTestId, rerender } = render(<ListItem label="Napló" onPress={jest.fn()} testID="row" />)
+    expect(getByTestId("row").props.accessibilityHint).toBe(i18next.t("common.opens", { label: "Napló" }))
+
+    rerender(<ListItem label="Napló" onPress={jest.fn()} accessibilityRole="link" testID="row" />)
+    expect(getByTestId("row").props.accessibilityHint).toBe(i18next.t("common.opensInBrowser", { label: "Napló" }))
+  })
+
   it("says whether the panel it opens is showing", () => {
     // Without the expanded state TalkBack announces a plain button and the panel opening
     // below is silent. A hint is not a substitute: it is read late and never on the change.

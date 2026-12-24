@@ -1,4 +1,5 @@
 import React from "react"
+import i18next from "i18next"
 import { render, fireEvent } from "@testing-library/react-native"
 import { StyleSheet } from "react-native"
 import { lightColors } from "@colota/shared"
@@ -12,6 +13,17 @@ import { TextField, SelectField } from "../TextField"
 const flat = (el: any) => StyleSheet.flatten(el.props.style)
 
 describe("TextField", () => {
+  afterEach(() => i18next.changeLanguage("en"))
+
+  it("names the eye in the app's language", async () => {
+    await i18next.changeLanguage("hu")
+    const { getByTestId } = render(<TextField label="Jelszó" testID="pw-input" secure />)
+
+    expect(getByTestId("pw-input-reveal").props.accessibilityLabel).toBe(
+      i18next.t("common.holdToShow", { label: "Jelszó" })
+    )
+  })
+
   it("keeps the text a constant distance from the edge as the border grows", () => {
     // Focus takes the border from 1 to 2. Without the matching padding drop the caret and
     // every character shift a pixel sideways the moment you tap in.

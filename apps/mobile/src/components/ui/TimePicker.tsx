@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { View, Text, StyleSheet } from "react-native"
 import { useTheme } from "../../hooks/useTheme"
+import { useTranslation } from "../../i18n/useTranslation"
 import { fontSizes, fonts } from "../../styles/typography"
 import { clamp, pad2 } from "../../utils/format"
 import { space } from "../../constants"
@@ -34,6 +35,7 @@ function format(h: number, m: number): string {
 
 export function TimePicker({ label, value, onChange }: TimePickerProps) {
   const { colors } = useTheme()
+  const { t } = useTranslation()
   const { h, m } = useMemo(() => parse(value), [value])
 
   const [hourText, setHourText] = useState(pad2(h))
@@ -69,7 +71,7 @@ export function TimePicker({ label, value, onChange }: TimePickerProps) {
       <View style={styles.row}>
         <TextField
           testID="timepicker-hour-value"
-          accessibilityLabel={`${label}, hours`}
+          accessibilityLabel={t("timePicker.hours", { label })}
           figure
           style={styles.field}
           value={hourText}
@@ -82,7 +84,7 @@ export function TimePicker({ label, value, onChange }: TimePickerProps) {
         <Text style={[styles.separator, { color: colors.text }]}>:</Text>
         <TextField
           testID="timepicker-minute-value"
-          accessibilityLabel={`${label}, minutes`}
+          accessibilityLabel={t("timePicker.minutes", { label })}
           figure
           style={styles.field}
           value={minuteText}

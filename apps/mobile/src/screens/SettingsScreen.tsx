@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import React, { useState, useCallback, useMemo, useEffect } from "react"
+import React, { useState, useCallback, useEffect } from "react"
 import { useFocusEffect } from "@react-navigation/native"
 import { StyleSheet, View, ScrollView, Linking, DeviceEventEmitter } from "react-native"
 import type { RootScreenProps } from "../types/navigation"
@@ -153,23 +153,21 @@ export function SettingsScreen({ navigation }: Props) {
     readSyncState()
   }, [settings.isOfflineMode, settings.endpoint, readSyncState])
 
-  const server = useMemo(
-    () =>
-      describeServer({
-        offline: settings.isOfflineMode,
-        endpoint: settings.endpoint,
-        deviceOnline,
-        queued: queueCount,
-        today: todayCount,
-        lastSyncTime,
-        lastSyncError
-      }),
-    [settings.isOfflineMode, settings.endpoint, deviceOnline, queueCount, todayCount, lastSyncTime, lastSyncError]
-  )
+  const server = describeServer({
+    offline: settings.isOfflineMode,
+    endpoint: settings.endpoint,
+    deviceOnline,
+    queued: queueCount,
+    today: todayCount,
+    lastSyncTime,
+    lastSyncError
+  })
 
-  const syncSummary = useMemo(
-    () => trackingSummary(settings.interval, settings.distance, settings.syncInterval, settings.isOfflineMode),
-    [settings.interval, settings.distance, settings.syncInterval, settings.isOfflineMode]
+  const syncSummary = trackingSummary(
+    settings.interval,
+    settings.distance,
+    settings.syncInterval,
+    settings.isOfflineMode
   )
 
   // No memo: the getters read a module cache, and keying on `preference` alone would freeze units and clock.
