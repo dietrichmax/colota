@@ -12,7 +12,7 @@ import { BACKUP_EVERY, type BackupSchedule, readSchedule, storeSchedule } from "
 import { inHousehold } from "../db/database.ts"
 import { failure } from "../errors.ts"
 import { withLoginLimits } from "../http/loginLimits.ts"
-import { loginKey } from "../http/schemas.ts"
+import { loginKey, object } from "../http/schemas.ts"
 import { countSessionRead } from "../http/limits.ts"
 
 const startedAt = new Date().toISOString()
@@ -68,18 +68,13 @@ export function backupRoutes(app: FastifyInstance, pool: Pool, jobs: BackupJobs)
     "/api/backups/schedule",
     {
       schema: {
-        body: {
-          type: "object",
-          required: ["every", "weekday", "hour", "kept", "password"],
-          additionalProperties: false,
-          properties: {
-            every: { enum: BACKUP_EVERY },
-            weekday: { type: "integer", minimum: 0, maximum: 6 },
-            hour: { type: "integer", minimum: 0, maximum: 23 },
-            kept: { type: "integer", minimum: 1, maximum: 365 },
-            password: loginKey
-          }
-        }
+        body: object({
+          every: { enum: BACKUP_EVERY },
+          weekday: { type: "integer", minimum: 0, maximum: 6 },
+          hour: { type: "integer", minimum: 0, maximum: 23 },
+          kept: { type: "integer", minimum: 1, maximum: 365 },
+          password: loginKey
+        })
       }
     },
     async (request, reply) => {
@@ -92,16 +87,7 @@ export function backupRoutes(app: FastifyInstance, pool: Pool, jobs: BackupJobs)
 
   app.post<{ Body: { name: string; password: string } }>(
     "/api/backups/restore",
-    {
-      schema: {
-        body: {
-          type: "object",
-          required: ["name", "password"],
-          additionalProperties: false,
-          properties: { name: { type: "string", minLength: 1, maxLength: 255 }, password: loginKey }
-        }
-      }
-    },
+    { schema: { body: object({ name: { type: "string", minLength: 1, maxLength: 255 }, password: loginKey }) } },
     async (request, reply) => {
       const { body } = request
       await checkAdminPassword(request, body.password)

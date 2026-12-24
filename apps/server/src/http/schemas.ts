@@ -3,6 +3,22 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
+type Properties = Record<string, object>
+
+/** For the browser's routes and pairing: drops a field it doesn't know. */
+export const object = (required: Properties, optional: Properties = {}) => ({
+  type: "object",
+  required: Object.keys(required),
+  additionalProperties: false,
+  properties: { ...required, ...optional }
+})
+
+/** For the device routes and the sealed lists: refuses a field it doesn't know, so a newer app can't lose data silently. */
+export const strictObject = (required: Properties, optional?: Properties) => ({
+  ...object(required, optional),
+  additionalProperties: { not: {} }
+})
+
 export const name = { type: "string", minLength: 1, maxLength: 100, pattern: "^\\P{Cc}*$" }
 export const email = { type: "string", format: "email", maxLength: 254 }
 /** The login key of FORMATS.md: base64 of 32 bytes, so a client that sends the typed password gets a 400. */
@@ -21,12 +37,7 @@ export function bytes(length: number) {
 export const dayNumber = { type: "integer", minimum: 0, maximum: 2147483647 }
 
 /** `from` and `to` are UTC days; `readDays` refuses `from` after `to`. */
-export const dayRange = {
-  type: "object",
-  required: ["from", "to"],
-  additionalProperties: { not: {} },
-  properties: { from: dayNumber, to: dayNumber, blocks: { type: "boolean" } }
-}
+export const dayRange = strictObject({ from: dayNumber, to: dayNumber }, { blocks: { type: "boolean" } })
 
 /** The browser may also ask for summaries. */
 export const browserDayRange = { ...dayRange, properties: { ...dayRange.properties, summary: { type: "boolean" } } }

@@ -9,7 +9,7 @@ import { checkPassword } from "../accounts/accounts.ts"
 import { failure } from "../errors.ts"
 import { readCookie, SESSION_COOKIE } from "../http/cookies.ts"
 import { withLoginLimits } from "../http/loginLimits.ts"
-import { base64, loginKey } from "../http/schemas.ts"
+import { base64, loginKey, object } from "../http/schemas.ts"
 import { createImport, storeImportBatch } from "../history/imports.ts"
 import { countImportUpload } from "../http/limits.ts"
 import { PHONE_BODY_BYTES } from "./phone.ts"
@@ -18,16 +18,7 @@ import { PHONE_BODY_BYTES } from "./phone.ts"
 export function importRoutes(app: FastifyInstance, pool: Pool, userLimit: number | undefined) {
   app.post<{ Body: { password: string } }>(
     "/api/imports",
-    {
-      schema: {
-        body: {
-          type: "object",
-          required: ["password"],
-          additionalProperties: false,
-          properties: { password: loginKey }
-        }
-      }
-    },
+    { schema: { body: object({ password: loginKey }) } },
     async (request, reply) => {
       const { user, body } = request
       // Blocks outlive the session, so a session alone must not write them.
@@ -49,15 +40,10 @@ export function importRoutes(app: FastifyInstance, pool: Pool, userLimit: number
         await countImportUpload(pool, request.user.id)
       },
       schema: {
-        body: {
-          type: "object",
-          required: ["token", "blocks"],
-          additionalProperties: false,
-          properties: {
-            token: { type: "string", maxLength: 64 },
-            blocks: { type: "array", maxItems: 100, items: base64 }
-          }
-        }
+        body: object({
+          token: { type: "string", maxLength: 64 },
+          blocks: { type: "array", maxItems: 100, items: base64 }
+        })
       }
     },
     (request) => {

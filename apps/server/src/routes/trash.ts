@@ -8,7 +8,7 @@ import type { Pool } from "pg"
 import { checkPassword } from "../accounts/accounts.ts"
 import { failure } from "../errors.ts"
 import { withLoginLimits } from "../http/loginLimits.ts"
-import { idParams, loginKey } from "../http/schemas.ts"
+import { idParams, loginKey, object } from "../http/schemas.ts"
 import { countSessionRead } from "../http/limits.ts"
 import { emptyTrash, listTrash, moveToTrash, purgeTrash, restoreTrash, trashOfDevice } from "../history/trash.ts"
 
@@ -24,14 +24,7 @@ export function trashRoutes(app: FastifyInstance, pool: Pool) {
   app.post<{ Body: { from: string; to: string; points: number } }>(
     "/api/trash",
     {
-      schema: {
-        body: {
-          type: "object",
-          required: ["from", "to", "points"],
-          additionalProperties: false,
-          properties: { from: date, to: date, points: { type: "integer", minimum: 0, maximum: 100_000_000 } }
-        }
-      }
+      schema: { body: object({ from: date, to: date, points: { type: "integer", minimum: 0, maximum: 100_000_000 } }) }
     },
     async ({ user, body }, reply) => {
       await countSessionRead(pool, user.id)
@@ -50,16 +43,7 @@ export function trashRoutes(app: FastifyInstance, pool: Pool) {
 
   app.post<{ Body: { password: string } }>(
     "/api/trash/empty",
-    {
-      schema: {
-        body: {
-          type: "object",
-          required: ["password"],
-          additionalProperties: false,
-          properties: { password: loginKey }
-        }
-      }
-    },
+    { schema: { body: object({ password: loginKey }) } },
     async (request, reply) => {
       const { user, body } = request
       // Removing for good can't be undone, so a stolen session alone must not do it.

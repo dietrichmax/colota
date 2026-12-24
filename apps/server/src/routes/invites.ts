@@ -12,7 +12,7 @@ import { failure } from "../errors.ts"
 import { acceptInvite, cancelInvite, createInvite, isOpenInvite, listInvites } from "../accounts/invites.ts"
 import { countNetworkAttempt, giveBackNetworkAttempt } from "../http/limits.ts"
 import { inPasswordQueue } from "../http/loginLimits.ts"
-import { email, idParams, loginKey, name } from "../http/schemas.ts"
+import { email, idParams, loginKey, name, object } from "../http/schemas.ts"
 
 export function inviteRoutes(app: FastifyInstance, pool: Pool) {
   app.post("/api/invites", async ({ user }, reply) => {
@@ -39,14 +39,7 @@ export function inviteRoutes(app: FastifyInstance, pool: Pool) {
     "/api/invites/accept",
     {
       config: { public: true },
-      schema: {
-        body: {
-          type: "object",
-          required: ["token", "name", "email", "password"],
-          additionalProperties: false,
-          properties: { token: { type: "string", maxLength: 64 }, name, email, password: loginKey }
-        }
-      }
+      schema: { body: object({ token: { type: "string", maxLength: 64 }, name, email, password: loginKey }) }
     },
     async ({ body, ip, headers }, reply) => {
       await countNetworkAttempt(pool, ip)

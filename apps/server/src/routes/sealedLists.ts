@@ -6,7 +6,7 @@
 import { createHash } from "node:crypto"
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
-import { bytes } from "../http/schemas.ts"
+import { bytes, strictObject } from "../http/schemas.ts"
 import { countSessionRead } from "../http/limits.ts"
 import { PLACES, readList, type SealedList, storeList, TRIP_EDITS } from "../lists/sealedLists.ts"
 
@@ -24,15 +24,10 @@ export function sealedListRoutes(app: FastifyInstance, pool: Pool) {
 function listRoutes(app: FastifyInstance, pool: Pool, list: SealedList) {
   const { path } = list
   type Body = { version: number } & Record<SealedList["column"], string>
-  const body = {
-    type: "object",
-    required: ["version", list.column],
-    additionalProperties: { not: {} },
-    properties: {
-      version: { type: "integer", minimum: 0, maximum: 2147483646 },
-      [list.column]: { anyOf: SEALED_SIZES.map(bytes) }
-    }
-  }
+  const body = strictObject({
+    version: { type: "integer", minimum: 0, maximum: 2147483646 },
+    [list.column]: { anyOf: SEALED_SIZES.map(bytes) }
+  })
   const answer = ({ version, sealed }: { version: number; sealed: string | null }) => ({
     version,
     [list.column]: sealed

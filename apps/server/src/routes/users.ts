@@ -8,7 +8,7 @@ import type { Pool } from "pg"
 import { checkPassword, listUsers, requireAdmin } from "../accounts/accounts.ts"
 import { failure } from "../errors.ts"
 import { withLoginLimits } from "../http/loginLimits.ts"
-import { idParams, loginKey } from "../http/schemas.ts"
+import { idParams, loginKey, object } from "../http/schemas.ts"
 import { countSessionRead } from "../http/limits.ts"
 import { createReset } from "../accounts/passwordResets.ts"
 
@@ -21,17 +21,7 @@ export function userRoutes(app: FastifyInstance, pool: Pool) {
 
   app.post<{ Params: { id: string }; Body: { password: string } }>(
     "/api/users/:id/password-reset",
-    {
-      schema: {
-        params: idParams,
-        body: {
-          type: "object",
-          required: ["password"],
-          additionalProperties: false,
-          properties: { password: loginKey }
-        }
-      }
-    },
+    { schema: { params: idParams, body: object({ password: loginKey }) } },
     async (request, reply) => {
       const { user, body, params } = request
       requireAdmin(user)

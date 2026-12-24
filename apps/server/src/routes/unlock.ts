@@ -7,7 +7,7 @@ import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
 import { failure } from "../errors.ts"
 import { readCookie, SESSION_COOKIE } from "../http/cookies.ts"
-import { bytes, idParams } from "../http/schemas.ts"
+import { bytes, idParams, object } from "../http/schemas.ts"
 import { countSessionRead, countUnlockPoll } from "../http/limits.ts"
 import {
   answerUnlockRequest,
@@ -21,16 +21,12 @@ import {
  * which the server never sees, so it passes the seed on without being able to open it.
  */
 export function unlockRoutes(app: FastifyInstance, pool: Pool) {
-  app.post(
-    "/api/unlock-request",
-    { schema: { body: { type: "object", additionalProperties: false, properties: {} } } },
-    async (request, reply) => {
-      await countSessionRead(pool, request.user.id)
-      const session = readCookie(request, SESSION_COOKIE)!
-      const opened = await openUnlockRequest(pool, request.user, session)
-      return reply.code(201).send(opened)
-    }
-  )
+  app.post("/api/unlock-request", { schema: { body: object({}) } }, async (request, reply) => {
+    await countSessionRead(pool, request.user.id)
+    const session = readCookie(request, SESSION_COOKIE)!
+    const opened = await openUnlockRequest(pool, request.user, session)
+    return reply.code(201).send(opened)
+  })
 
   app.get<{ Params: { id: string } }>(
     "/api/unlock-request/:id",
@@ -57,13 +53,7 @@ export function unlockRoutes(app: FastifyInstance, pool: Pool) {
 
   app.post<{ Params: { id: string }; Body: { sealed: string } }>(
     "/v1/unlock-requests/:id",
-    {
-      config: { device: "upload" },
-      schema: {
-        params: idParams,
-        body: { type: "object", required: ["sealed"], additionalProperties: false, properties: { sealed: bytes(60) } }
-      }
-    },
+    { config: { device: "upload" }, schema: { params: idParams, body: object({ sealed: bytes(60) }) } },
     async ({ device, params, body }, reply) => {
       if (!(await answerUnlockRequest(pool, device, params.id, Buffer.from(body.sealed, "base64")))) {
         throw failure(404, "This QR code is not waiting for this account")
