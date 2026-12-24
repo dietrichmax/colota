@@ -5,13 +5,13 @@
 
 import type { FastifyInstance, FastifyRequest } from "fastify"
 import type { Pool } from "pg"
-import { checkPassword, requireAdmin } from "../accounts/accounts.ts"
+import { requireAdmin } from "../accounts/accounts.ts"
 import type { BackupJobs } from "../backups/backupJobs.ts"
 import { readFolder, restorableName } from "../backups/backupList.ts"
 import { BACKUP_EVERY, type BackupSchedule, readSchedule, storeSchedule } from "../backups/backupSchedule.ts"
 import { inHousehold } from "../db/database.ts"
 import { failure } from "../errors.ts"
-import { withLoginLimits } from "../http/loginLimits.ts"
+import { needPassword } from "../http/loginLimits.ts"
 import { loginKey, object } from "../http/schemas.ts"
 import { countSessionRead } from "../http/limits.ts"
 
@@ -20,10 +20,8 @@ const startedAt = new Date().toISOString()
 export function backupRoutes(app: FastifyInstance, pool: Pool, jobs: BackupJobs) {
   /** Restoring and the schedule decide which backups exist, so a session alone must not change them. */
   async function checkAdminPassword(request: FastifyRequest, password: string) {
-    const { user } = request
-    requireAdmin(user)
-    const checked = await withLoginLimits(pool, request, user.email, () => checkPassword(pool, user, password))
-    if (!checked) throw failure(403, "Wrong password")
+    requireAdmin(request.user)
+    await needPassword(pool, request, password)
   }
 
   app.get("/api/backups", async ({ user }) => {

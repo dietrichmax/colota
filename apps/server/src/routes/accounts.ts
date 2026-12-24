@@ -12,7 +12,7 @@ import { hashPassword } from "../accounts/passwords.ts"
 import { readCookie, SESSION_COOKIE, setCookie, setLoginCookies } from "../http/cookies.ts"
 import { failure } from "../errors.ts"
 import { countSessionRead } from "../http/limits.ts"
-import { withLoginLimits } from "../http/loginLimits.ts"
+import { needPassword, withLoginLimits } from "../http/loginLimits.ts"
 import { bytes, email, loginKey, name, object } from "../http/schemas.ts"
 import { emailChangedMail, type Mailer, sendLater } from "../mail/mail.ts"
 import { VERSION } from "../version.ts"
@@ -97,9 +97,7 @@ export function accountRoutes(app: FastifyInstance, pool: Pool, mailer: Mailer |
     async (request) => {
       const { user, body } = request
       // Whoever holds the wrapped key can guess the password offline, so a session alone doesn't get it.
-      if (!(await withLoginLimits(pool, request, user.email, () => checkPassword(pool, user, body.password)))) {
-        throw failure(403, "Wrong password")
-      }
+      await needPassword(pool, request, body.password)
       const wrapped = await readWrappedKey(pool, user)
       if (!wrapped) throw failure(404, "The phone hasn't stored a wrapped key for this account yet")
       return wrapped

@@ -5,9 +5,8 @@
 
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
-import { checkPassword } from "../accounts/accounts.ts"
 import { failure } from "../errors.ts"
-import { withLoginLimits } from "../http/loginLimits.ts"
+import { needPassword } from "../http/loginLimits.ts"
 import { idParams, loginKey, object } from "../http/schemas.ts"
 import { countSessionRead } from "../http/limits.ts"
 import { emptyTrash, listTrash, moveToTrash, purgeTrash, restoreTrash, trashOfDevice } from "../history/trash.ts"
@@ -47,9 +46,7 @@ export function trashRoutes(app: FastifyInstance, pool: Pool) {
     async (request, reply) => {
       const { user, body } = request
       // Removing for good can't be undone, so a stolen session alone must not do it.
-      if (!(await withLoginLimits(pool, request, user.email, () => checkPassword(pool, user, body.password)))) {
-        throw failure(403, "Wrong password")
-      }
+      await needPassword(pool, request, body.password)
       await emptyTrash(pool, user)
       return reply.code(204).send()
     }
