@@ -17,7 +17,7 @@ type Props = {
 
 export function ListRow({ icon, title, status, actions, children }: Props) {
   return (
-    <div className="row list-row">
+    <div className="row stacked list-row">
       <div className="list-row-main">
         <span className="list-row-icon">{icon}</span>
         <span className="list-row-text">

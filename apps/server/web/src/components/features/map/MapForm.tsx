@@ -28,7 +28,7 @@ type Props = MapFormProps & {
 export function MapFormSection({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Rows label={label} titled>
-      <div className="row map-form-fields">{children}</div>
+      <div className="row stacked map-form-fields">{children}</div>
     </Rows>
   )
 }

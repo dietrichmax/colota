@@ -103,6 +103,13 @@ code {
   flex: 1 1 240px;
 }
 
+/* A form's fields, notes and actions under each other. */
+.form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

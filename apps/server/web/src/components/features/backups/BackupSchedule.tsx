@@ -55,7 +55,7 @@ export function BackupSchedule({ email, backups, onSaved }: Props) {
   }
 
   return (
-    <div className="row backup-schedule">
+    <div className="row stacked">
       <div className="backup-schedule-line">
         <div>
           <p className="backup-schedule-title">{scheduleText(backups)}</p>
@@ -70,7 +70,7 @@ export function BackupSchedule({ email, backups, onSaved }: Props) {
         )}
       </div>
       {editing && (
-        <div className="backup-schedule-form">
+        <div className="form-stack">
           <div className="fields">
             <Choice
               label="How often"

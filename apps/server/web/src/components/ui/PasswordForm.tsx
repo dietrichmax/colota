@@ -63,7 +63,7 @@ export function PasswordForm({
   )
 
   return (
-    <form className="password-form" onSubmit={send}>
+    <form className="form-stack" onSubmit={send}>
       <input type="hidden" name="username" autoComplete="username" value={email} />
       {inline ? (
         <div className="password-inline">

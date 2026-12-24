@@ -33,6 +33,11 @@
   font-size: var(--fs-body);
 }
 
+.row.stacked {
+  flex-direction: column;
+  align-items: stretch;
+}
+
 /* Dividers stop at the padding, as the app's. */
 .row + .row::before {
   content: "";

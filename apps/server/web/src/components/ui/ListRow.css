@@ -1,8 +1,3 @@
-.row.list-row {
-  flex-direction: column;
-  align-items: stretch;
-}
-
 /* The divider starts at the text, past the glyph. */
 .row + .row.list-row::before {
   left: calc(2 * var(--space-lg) + 20px);

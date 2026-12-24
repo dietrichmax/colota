@@ -16,6 +16,7 @@ import { Button } from "../components/ui/Button.tsx"
 import { Card } from "../components/ui/Card.tsx"
 import { ErrorBoundary } from "../components/ui/ErrorBoundary.tsx"
 import { CalendarIcon } from "../components/ui/icons.tsx"
+import { LinkButton } from "../components/ui/LinkButton.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"
 import { Row, Rows } from "../components/ui/Rows.tsx"
 import { Snackbar } from "../components/ui/Snackbar.tsx"
@@ -267,9 +268,5 @@ export function TripPage({ recoveryKey, version, date, start, accountMenu, onOpe
 
 /** A stay's name that opens the day with the stay picked, where it can be named and the trips around it merged. */
 function StayLink({ stay, onOpen }: { stay: Stay; onOpen: (selected: number) => void }) {
-  return (
-    <button type="button" className="stay-link" onClick={() => onOpen(stay.start)}>
-      {stayTitle(stay)}
-    </button>
-  )
+  return <LinkButton onClick={() => onOpen(stay.start)}>{stayTitle(stay)}</LinkButton>
 }

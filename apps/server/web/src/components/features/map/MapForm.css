@@ -10,8 +10,6 @@
 }
 
 .map-form-fields {
-  flex-direction: column;
-  align-items: stretch;
   gap: var(--space-lg);
 }
 
