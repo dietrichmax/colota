@@ -20,7 +20,7 @@ import kotlinx.coroutines.*
  * matching profile or the defaults.
  *
  * @param profileHelper CRUD access to profile database
- * @param scope Coroutine scope for deactivation delay timers
+ * @param scope Coroutine scope for the delay timers, which run on the main thread because a switch can change pause state
  * @param onConfigSwitch Callback to apply the resolved profile config (or defaults when null-profile)
  */
 class ProfileManager(
@@ -356,7 +356,7 @@ class ProfileManager(
         if (deactivationJob?.isActive == true) return // already scheduled
 
         val scheduledProfileId = profile.id
-        deactivationJob = scope.launch {
+        deactivationJob = scope.launch(Dispatchers.Main) {
             delay(profile.deactivationDelaySeconds * 1000L)
             ensureActive()
             deactivateIfStillActive(scheduledProfileId)
@@ -366,8 +366,8 @@ class ProfileManager(
     }
 
     /**
-     * Runs when the deactivation delay ends. The re-check covers evaluate() switching profile between
-     * ensureActive() and the lock. The top match then takes over if its activation delay has passed, else the defaults.
+     * Runs when the deactivation delay ends. The top match takes over if its activation delay has passed, else the
+     * defaults.
      */
     @Synchronized
     private fun deactivateIfStillActive(scheduledProfileId: Int) {
@@ -388,7 +388,7 @@ class ProfileManager(
         cancelActivation()
         pendingActivationProfileId = profile.id
         val scheduledProfileId = profile.id
-        activationJob = scope.launch {
+        activationJob = scope.launch(Dispatchers.Main) {
             delay(profile.activationDelaySeconds * 1000L)
             ensureActive()
             activateIfStillMatching(scheduledProfileId)

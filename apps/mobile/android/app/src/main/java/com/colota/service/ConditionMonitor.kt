@@ -10,13 +10,13 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
 import androidx.car.app.connection.CarConnection
 import androidx.lifecycle.Observer
 import com.Colota.network.NetworkMonitor
 import com.Colota.util.AppLogger
+import com.Colota.util.DeviceInfoHelper
 
 /**
  * Monitors device conditions (charging state, Android Auto connection, Wi-Fi, Bluetooth)
@@ -35,6 +35,7 @@ import com.Colota.util.AppLogger
 class ConditionMonitor(
     private val context: Context,
     private val networkMonitor: NetworkMonitor,
+    private val deviceInfoHelper: DeviceInfoHelper,
     private val profileManager: ProfileManager
 ) {
     companion object {
@@ -58,8 +59,7 @@ class ConditionMonitor(
 
         if (ProfileConstants.CONDITION_CHARGING in needed) {
             registerChargingMonitor()
-            val charging = readCurrentChargingState()
-            profileManager.onChargingStateChanged(charging)
+            profileManager.onChargingStateChanged(deviceInfoHelper.isPluggedIn())
         }
 
         if (ProfileConstants.CONDITION_ANDROID_AUTO in needed) {
@@ -191,12 +191,5 @@ class ConditionMonitor(
         } else {
             profileManager.onWifiStateChanged(connected, "")
         }
-    }
-
-    private fun readCurrentChargingState(): Boolean {
-        val batteryIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val status = batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
-        return status == BatteryManager.BATTERY_STATUS_CHARGING ||
-               status == BatteryManager.BATTERY_STATUS_FULL
     }
 }

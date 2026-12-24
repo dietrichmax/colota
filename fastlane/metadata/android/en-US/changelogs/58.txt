@@ -1,10 +1,11 @@
-- Neutral colors replace teal
+- Neutral colors
 - Maps skip the default server if you set your own
-- Uploads send the whole queue, and failed ones retry sooner
+- Uploads send the whole queue and retry sooner
 - A speed profile's looser accuracy filter counts for switching
-- New map styles and setup links need https for public hosts
+- New map styles and setup links need https on public hosts
 - Cut-off GPX and KML files import with a warning
 - Fixed backups on Android 8 to 10
+- Fixed charging profiles at charge limits
 - Fixed the PhoneTrack template. Set it up again
 - Fixed mix-up of same-name geofences
-- Fixed settings losing their value while a field is empty
+- Fixed empty fields clearing their setting

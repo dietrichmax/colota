@@ -10,10 +10,16 @@ import com.Colota.data.ProfileHelper
 import com.Colota.location.LocationAccuracy
 import com.Colota.util.AppLogger
 import io.mockk.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -35,9 +41,9 @@ class ProfileManagerTest {
     private var switchCount = 0
     private var lastStationaryCallback: Boolean? = null
 
-    private fun createManager(): ProfileManager {
+    private fun createManager(scope: CoroutineScope = testScope): ProfileManager {
         return ProfileManager(
-            profileHelper, testScope,
+            profileHelper, scope,
             onConfigSwitch = { config ->
                 switchedInterval = config.interval
                 switchedDistance = config.distance
@@ -217,6 +223,7 @@ class ProfileManagerTest {
     @Before
     fun setup() {
         testScope = TestScope()
+        Dispatchers.setMain(StandardTestDispatcher(testScope.testScheduler))
         profileHelper = mockk(relaxed = true)
         switchCount = 0
         switchedInterval = 0
@@ -239,6 +246,7 @@ class ProfileManagerTest {
 
     @After
     fun tearDown() {
+        Dispatchers.resetMain()
         unmockkObject(AppLogger)
         unmockkObject(com.Colota.bridge.LocationServiceModule)
     }
@@ -846,6 +854,25 @@ class ProfileManagerTest {
         advanceTimeBy(2_000)
         assertEquals("Charging", switchedProfileName)
         assertEquals(1, switchCount)
+    }
+
+    @Test
+    fun `delayed switches run on the main thread whatever thread the scope uses`() = testScope.runTest {
+        // A switch restarts the location stream and can change pause state, which belongs to the main thread.
+        // Only the main dispatcher follows the virtual clock here, so a switch from an IO thread would not be seen.
+        val ioScope = CoroutineScope(Dispatchers.IO)
+        every { profileHelper.getEnabledProfiles() } returns listOf(chargingProfile(activationDelay = 60, deactivationDelay = 60))
+        val manager = createManager(ioScope)
+
+        manager.onChargingStateChanged(true)
+        advanceTimeBy(60_001)
+        assertEquals("Charging", switchedProfileName)
+
+        manager.onChargingStateChanged(false)
+        advanceTimeBy(60_001)
+        assertNull(switchedProfileName)
+        assertEquals(2, switchCount)
+        ioScope.cancel()
     }
 
     @Test
