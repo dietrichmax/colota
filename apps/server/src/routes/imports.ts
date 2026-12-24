@@ -14,7 +14,7 @@ import { countImportUpload } from "../http/limits.ts"
 import { PHONE_BODY_BYTES } from "./phone.ts"
 
 /** A browser importing another app's export: it seals the blocks, the server stores them as a phone's. */
-export function importRoutes(app: FastifyInstance, pool: Pool, userLimit: number | undefined) {
+export function importRoutes(app: FastifyInstance, pool: Pool, userLimit: number) {
   app.post<{ Body: { password: string } }>(
     "/api/imports",
     { schema: { body: object({ password: loginKey }) } },
