@@ -8,9 +8,11 @@ import {
   mergeText,
   placeStats,
   sameText,
+  saveProblem,
   visitText
 } from "../web/src/components/features/places/placeText.ts"
 import type { NamedPlace } from "../../../packages/shared/src/places.ts"
+import { ListTooLong, UnreadableList } from "../web/src/utils/sealedList.ts"
 import type { HistoryStay } from "../web/src/places/visits.ts"
 
 const START = Date.UTC(2026, 10, 24, 11, 18) / 1000
@@ -117,4 +119,17 @@ test("a new place at a named stay says it takes every nearer stay, on every day,
     elsewhereText("Office"),
     "Every stay within the distance below gets this name, on every day. Office keeps the stays nearer to it."
   )
+})
+
+test("a full list says to delete a place, because trying again can't help", () => {
+  assert.equal(saveProblem(new ListTooLong()), "Your list of places is full. Delete a place and try again.")
+  assert.equal(saveProblem(new UnreadableList()), "Your places couldn't be opened, so nothing was saved.")
+  assert.equal(saveProblem(new Error("offline")), "Saving didn't work. Try again.")
+
+  assert.equal(saveProblem(new ListTooLong(), "Merging", "merged"), saveProblem(new ListTooLong()))
+  assert.equal(
+    saveProblem(new UnreadableList(), "Merging", "merged"),
+    "Your places couldn't be opened, so nothing was merged."
+  )
+  assert.equal(saveProblem(new Error("offline"), "Merging", "merged"), "Merging didn't work. Try again.")
 })

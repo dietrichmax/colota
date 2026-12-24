@@ -5,13 +5,12 @@
 
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react"
 import { SignedOut } from "../../../api.ts"
-import { UnreadableList } from "../../../utils/sealedList.ts"
 import type { NamedPlace } from "../../../../../../../packages/shared/src/places.ts"
 import { Button } from "../../ui/Button.tsx"
 import { Dialog } from "../../ui/Dialog.tsx"
 import { ErrorBoundary } from "../../ui/ErrorBoundary.tsx"
 import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
-import { type MergeCounts, mergeText } from "./placeText.ts"
+import { type MergeCounts, mergeText, saveProblem } from "./placeText.ts"
 import "../map/PlaceMapFrame.css"
 
 const PlaceMap = lazy(() => import("../map/PlaceMap.tsx").then(({ PlaceMap }) => ({ default: PlaceMap })))
@@ -45,11 +44,7 @@ export function MergePlaceDialog({ keep, other, radius, counts, onMerge, onClose
       ref.current?.close()
     } catch (failure) {
       if (failure instanceof SignedOut) return onSignedOut()
-      setError(
-        failure instanceof UnreadableList
-          ? "Your places couldn't be opened, so nothing was merged."
-          : "Merging didn't work. Try again."
-      )
+      setError(saveProblem(failure, "Merging", "merged"))
       setMerging(false)
     }
   }

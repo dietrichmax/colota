@@ -5,7 +5,6 @@
 
 import { useId, useMemo, useState } from "react"
 import { SignedOut } from "../../../api.ts"
-import { UnreadableList } from "../../../utils/sealedList.ts"
 import { merged, mergedRadius } from "../../../places/mergePlaces.ts"
 import { type HistoryStay, visitsOf } from "../../../places/visits.ts"
 import { type NamedPlace, type PlaceList, withApart } from "../../../../../../../packages/shared/src/places.ts"
@@ -14,7 +13,7 @@ import { Card } from "../../ui/Card.tsx"
 import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
 import { MergeIcon } from "../../ui/icons.tsx"
 import { MergePlaceDialog } from "./MergePlaceDialog.tsx"
-import { sameText } from "./placeText.ts"
+import { sameText, saveProblem } from "./placeText.ts"
 
 type Props = {
   place: NamedPlace
@@ -66,11 +65,7 @@ export function SamePlaceCard({ place, other, distance, list, stays, visits, cha
       onDone()
     } catch (failure) {
       if (failure instanceof SignedOut) return onSignedOut()
-      setError(
-        failure instanceof UnreadableList
-          ? "Your places couldn't be opened, so nothing was saved."
-          : "Saving didn't work. Try again."
-      )
+      setError(saveProblem(failure))
       setSaving(false)
     }
   }

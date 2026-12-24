@@ -5,7 +5,6 @@
 
 import { type FormEvent, lazy, Suspense, useLayoutEffect, useRef, useState } from "react"
 import { SignedOut } from "../../../api.ts"
-import { ListTooLong, UnreadableList } from "../../../utils/sealedList.ts"
 import { newPlaceId } from "../../../places/placeList.ts"
 import {
   DEFAULT_RADIUS,
@@ -21,16 +20,10 @@ import { ErrorBoundary } from "../../ui/ErrorBoundary.tsx"
 import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
 import { Note } from "../../ui/Note.tsx"
 import { TextField } from "../../ui/TextField.tsx"
-import { elsewhereText } from "./placeText.ts"
+import { elsewhereText, saveProblem } from "./placeText.ts"
 import "../map/PlaceMapFrame.css"
 
 const PlaceMap = lazy(() => import("../map/PlaceMap.tsx").then(({ PlaceMap }) => ({ default: PlaceMap })))
-
-function failureText(error: unknown) {
-  if (error instanceof UnreadableList) return "Your places couldn't be opened, so nothing was saved."
-  if (error instanceof ListTooLong) return "There are too many places to save another one."
-  return "Saving didn't work. Try again."
-}
 
 type Props = {
   /** Where a new place goes: the stay it is named from, with the name a place already gives it. */
@@ -76,7 +69,7 @@ export function NamePlaceDialog({ at, place, onSave, onClose, onSignedOut }: Pro
       ref.current?.close()
     } catch (failure) {
       if (failure instanceof SignedOut) return onSignedOut()
-      setError(failureText(failure))
+      setError(saveProblem(failure))
       setSaving(false)
     }
   }
