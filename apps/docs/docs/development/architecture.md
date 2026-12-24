@@ -391,7 +391,8 @@ The app uses [MapLibre GL Native](https://github.com/maplibre/maplibre-react-nat
 
 | Component | Purpose |
 | --- | --- |
-| `ColotaMapView` | Shared base map wrapping MapLibre's `Map` with the light or dark style URL, a custom compass and the credits dialog. Credits come from each source in the style or its TileJSON; a custom server that publishes none is credited by its host |
+| `ColotaMapView` | Shared base map wrapping MapLibre's `Map` with the light or dark style URL, a custom compass and `MapAttribution`. It mounts the map once the style URLs are read, so a phone with its own tile server doesn't load the default style first |
+| `MapAttribution` | The credits button and its dialog. Credits come from each source in the style or its TileJSON; a custom server that publishes none is credited by its host |
 | `DashboardMap` | Live tracking map with user marker, accuracy circle, today's track (its visibility is the screen's Route toggle, the map only draws it), geofence polygons with labels, follow-me until the user pans, then a centre button in the disc column. Frames the last known fix, or the zones when there is none |
 | `TrackMap` | Location history map: trip-colored track segments over a casing layer, a focused trip drawn wider while the rest dim, 48 dp point hitboxes, fit-to-day and fit-to-trip bounds, and each stay as a numbered ring (`StayLayers`) with a named place's name under it, whose tap wins over the point and line under it. A trip end a stay stands on is left out unless its trip is focused. Selection, focus and the picked stay are props; it draws no popup or legend |
 | `CalendarPicker` | Day, month and year panes inside `DayPickerModal`, dot indicators for days with data, per-day stats spoken by the cell |

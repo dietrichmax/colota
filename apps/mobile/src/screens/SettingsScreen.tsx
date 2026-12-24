@@ -7,6 +7,7 @@ import React, { useState, useCallback, useMemo, useEffect } from "react"
 import { useFocusEffect } from "@react-navigation/native"
 import { StyleSheet, View, ScrollView, Linking, DeviceEventEmitter } from "react-native"
 import type { RootScreenProps } from "../types/navigation"
+import type { SavedTrackingProfile } from "../types/global"
 import NativeLocationService from "../services/NativeLocationService"
 import { useTracking } from "../contexts/TrackingProvider"
 import { useTheme } from "../hooks/useTheme"
@@ -52,7 +53,7 @@ type Props = RootScreenProps<"Settings">
 type AutoExportStatus = Awaited<ReturnType<typeof NativeLocationService.getAutoExportStatus>>
 
 export function SettingsScreen({ navigation }: Props) {
-  const { settings, activeProfileName, tracking } = useTracking()
+  const { settings, activeProfileId, activeProfileName, tracking } = useTracking()
   const { colors, preference } = useTheme()
   const { t } = useTranslation()
 
@@ -64,7 +65,7 @@ export function SettingsScreen({ navigation }: Props) {
   const [lastSyncError, setLastSyncError] = useState("")
   const [deviceOnline, setDeviceOnline] = useState(true)
   const [lastBackupAt, setLastBackupAt] = useState<number | null>(null)
-  const [profileCount, setProfileCount] = useState(0)
+  const [profiles, setProfiles] = useState<SavedTrackingProfile[]>([])
   const [autoExport, setAutoExport] = useState<AutoExportStatus | null>(null)
   const [fileLogging, setFileLogging] = useState({ enabled: false, bytes: 0 })
   const [offlineAreas, setOfflineAreas] = useState<OfflineAreaInfo[]>([])
@@ -112,7 +113,7 @@ export function SettingsScreen({ navigation }: Props) {
   /** A sub keeps its last value when its own read rejects. */
   const readAll = useCallback(async () => {
     // One batch: the MapLibre pack walk must not wait behind the two sync reads on every focus.
-    const [, , profiles, exportStatus, logEnabled, logBytes, areas, lastBackup] = await Promise.allSettled([
+    const [, , savedProfiles, exportStatus, logEnabled, logBytes, areas, lastBackup] = await Promise.allSettled([
       readSyncState(),
       readColotaStatus(),
       ProfileService.getProfiles(),
@@ -122,7 +123,7 @@ export function SettingsScreen({ navigation }: Props) {
       loadOfflineAreas(),
       NativeLocationService.getSetting("last_backup_at", "0")
     ])
-    if (profiles.status === "fulfilled") setProfileCount(profiles.value.length)
+    if (savedProfiles.status === "fulfilled") setProfiles(savedProfiles.value)
     if (exportStatus.status === "fulfilled") setAutoExport(exportStatus.value)
     setFileLogging((prev) => ({
       enabled: logEnabled.status === "fulfilled" ? logEnabled.value === "true" : prev.enabled,
@@ -174,9 +175,10 @@ export function SettingsScreen({ navigation }: Props) {
   // No memo: the getters read a module cache, and keying on `preference` alone would freeze units and clock.
   const appearanceSummary = appearanceRowSub(preference, getUnitSystem(), getTimeFormat())
 
-  const profileSummary =
-    profileCount === 0 ? t("settings.profiles.none") : profileStateLabel(activeProfileName, tracking)
-  const inForce = profileCount > 0 && tracking && !!activeProfileName
+  // A rename alone sends no switch event, so the saved name goes first.
+  const activeName = profiles.find((p) => p.id === activeProfileId)?.name ?? activeProfileName
+  const profileSummary = profiles.length === 0 ? t("settings.profiles.none") : profileStateLabel(activeName, tracking)
+  const inForce = profiles.length > 0 && tracking && !!activeName
   const serverTint = syncTint(server.tone, colors)
   const colotaLine = colotaStatus ? describeSyncStatus(colotaStatus) : null
 

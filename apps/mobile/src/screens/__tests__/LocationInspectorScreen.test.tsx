@@ -1252,6 +1252,29 @@ describe("point card", () => {
     await waitFor(() => expect(getByTestId("dock-kind").props.children).toBe("legend"))
   })
 
+  it("stays on the day picked while a delete is being saved, instead of drawing the old day under its date", async () => {
+    withDay()
+    ;(showConfirm as jest.Mock).mockResolvedValueOnce(true)
+    let saved: () => void = () => {}
+    ;(NativeLocationService.deleteLocationsByIds as jest.Mock).mockReturnValueOnce(
+      new Promise<void>((resolve) => (saved = resolve))
+    )
+    const { getByTestId } = render(<LocationHistoryScreen {...createProps()} />)
+    await settled(getByTestId)
+    fireEvent.press(getByTestId("map-select-point"))
+    fireEvent.press(getByTestId("point-delete"))
+    await waitFor(() => expect(NativeLocationService.deleteLocationsByIds).toHaveBeenCalled())
+
+    fireEvent.press(getByTestId("day-previous"))
+    await settled(getByTestId)
+    const read = NativeLocationService.getLocationsByDateRange as jest.Mock
+    const reads = read.mock.calls.length
+    await act(async () => saved())
+
+    expect(getByTestId("day-header-date").props.children).toBe(dayKey(daysAgo(1)))
+    expect(read).toHaveBeenCalledTimes(reads)
+  })
+
   it("deletes nothing when the confirm is dismissed and keeps the card open", async () => {
     withDay()
     const { getByTestId } = render(<LocationHistoryScreen {...createProps()} />)

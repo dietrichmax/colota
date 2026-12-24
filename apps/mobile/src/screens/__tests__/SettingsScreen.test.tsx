@@ -11,12 +11,14 @@ jest.mock("@react-navigation/native", () => ({
 let mockSettings: Settings = { ...DEFAULT_SETTINGS }
 let mockTracking = false
 let mockActiveProfileName: string | null = null
+let mockActiveProfileId: number | null = null
 
 jest.mock("../../contexts/TrackingProvider", () => ({
   useTracking: () => ({
     settings: mockSettings,
     tracking: mockTracking,
-    activeProfileName: mockActiveProfileName
+    activeProfileName: mockActiveProfileName,
+    activeProfileId: mockActiveProfileId
   })
 }))
 
@@ -149,6 +151,7 @@ describe("SettingsScreen", () => {
     mockSettings = { ...DEFAULT_SETTINGS }
     mockTracking = false
     mockActiveProfileName = null
+    mockActiveProfileId = null
     mockFlavor = "gms"
   })
 
@@ -290,6 +293,16 @@ describe("SettingsScreen", () => {
 
       expect(await api.findByText("Charging is active")).toBeTruthy()
       expect(meta(api, "nav-tracking-profiles")[0]).toBe(lightColors.success)
+    })
+
+    it("names the active profile as saved, because a rename alone sends no switch event", async () => {
+      mockGetProfiles.mockResolvedValue([{ id: 1, name: "Sleep" }])
+      mockTracking = true
+      mockActiveProfileName = "Night"
+      mockActiveProfileId = 1
+      const api = renderScreen()
+
+      expect(await api.findByText("Sleep is active")).toBeTruthy()
     })
 
     it("says no profile active while tracking runs without one, and no profiles yet at zero", async () => {

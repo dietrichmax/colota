@@ -133,7 +133,7 @@ export function DashboardMap({
     }
   }, [mapLoads, position, lastKnown, geofences, cameraPadding])
 
-  // The event fires again on every style load (a theme flip, the saved style URL resolving), which must not snap the viewport.
+  // The event fires again on every style load (a theme flip, a new style URL), which must not snap the viewport.
   const handleMapReady = useCallback(() => {
     if (!firstLoadRef.current) return
     firstLoadRef.current = false
