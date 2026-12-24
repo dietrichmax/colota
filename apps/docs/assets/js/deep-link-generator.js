@@ -113,13 +113,13 @@ function geofenceCard() {
     h(
       "div",
       { class: "gen-flags" },
-      itemCheck("Pause tracking", "pauseTracking", g.pauseTracking),
-      itemCheck("Pause on Wi-Fi", "pauseOnWifi", g.pauseOnWifi)
+      itemCheck("Don't record in zone", "pauseTracking", g.pauseTracking),
+      itemCheck("Turn GPS off on WiFi", "pauseOnWifi", g.pauseOnWifi)
     ),
     h(
       "div",
       { class: "gen-flags" },
-      itemCheck("Pause when motionless", "pauseOnMotionless", g.pauseOnMotionless),
+      itemCheck("Turn GPS off without movement", "pauseOnMotionless", g.pauseOnMotionless),
       h("input", {
         class: "field-input",
         type: "number",

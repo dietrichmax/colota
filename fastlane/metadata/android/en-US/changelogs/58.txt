@@ -3,6 +3,7 @@
 - Uploads send the whole queue and retry sooner
 - A speed profile's looser accuracy filter counts for switching
 - New map styles and setup links need https on public hosts
-- Cut-off GPX and KML files import with a warning
+- Cut-off GPX/KML files import with a warning
+- Clearer geofence options
 - Fixed PhoneTrack template. Set it up again
-- Fixed: backups on Android 8-10, charging profiles at charge limits, same-name geofence mix-ups, empty fields clearing settings, parallel KML exports and Overland custom fields
+- Fixed: backups on Android 8-10, charging profiles at charge limits, same-name geofence mix-ups, empty fields clearing settings and Overland custom fields

@@ -52,7 +52,7 @@ The list opens with a line that says which profile is in force and its values, "
 
 > [!NOTE] Need to pause GPS?
 >
-> To pause GPS while you stay in one place, use a [geofence](geofencing) with Wi-Fi or motionless pause.
+> To pause GPS while you stay in one place, use a [geofence](geofencing) that turns GPS off on WiFi or without movement.
 
 Wi-Fi conditions react to network changes as they happen. A lost connection deactivates after the profile's deactivation delay — set it to 0 if you want the profile to drop the instant the network disappears. New Wi-Fi / Wi-Fi network profiles get the usual 0 s activation and 60 s deactivation defaults.
 
