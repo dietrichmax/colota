@@ -33,15 +33,8 @@
   color: var(--color-text-secondary);
 }
 
-.day-status-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-link);
-  font: inherit;
+.day-status .link-button {
   font-size: var(--fs-body);
-  text-decoration: underline;
-  cursor: pointer;
 }
 
 .day-status-details {

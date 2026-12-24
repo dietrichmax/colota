@@ -82,7 +82,7 @@ export function NamePlaceDialog({ at, place, onSave, onClose }: Props) {
       }
       onClose={onClose}
     >
-      <form className="dialog-form" onSubmit={save}>
+      <form className="form-stack" onSubmit={save}>
         <TextField
           label="Name"
           value={name}

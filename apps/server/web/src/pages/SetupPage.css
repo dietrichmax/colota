@@ -2,21 +2,4 @@
 .setup-restore-link {
   min-height: var(--size-chip);
   margin-inline-start: auto;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-link);
-  text-decoration: underline;
-  font: inherit;
-  cursor: pointer;
-}
-
-.setup-restore-link:disabled {
-  color: var(--color-text-disabled);
-  cursor: default;
-}
-
-.setup-restore-link:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
 }

@@ -18,6 +18,7 @@ import {
   RefreshIcon,
   WarningIcon
 } from "../../ui/icons.tsx"
+import { LinkButton } from "../../ui/LinkButton.tsx"
 import "./DayStatus.css"
 
 type Props = {
@@ -74,15 +75,9 @@ export function FailureCard({ failure, single, version, onRetry }: FailureProps)
           <RefreshIcon />
           Try again
         </Button>
-        <button
-          type="button"
-          className="day-status-link"
-          aria-expanded={details}
-          aria-controls="day-status-details"
-          onClick={() => setDetails(!details)}
-        >
+        <LinkButton aria-expanded={details} aria-controls="day-status-details" onClick={() => setDetails(!details)}>
           {details ? "Hide details" : "Show details"}
-        </button>
+        </LinkButton>
       </div>
       {details && (
         <div id="day-status-details" className="day-status-details">
@@ -114,9 +109,7 @@ export function DayStatus({ state, range, today, version, onPick, onRetry, onAdd
         >
           <div className="actions">
             <Button onClick={onAddPhone}>Add a phone</Button>
-            <button type="button" className="day-status-link" onClick={onImport}>
-              Import older history
-            </button>
+            <LinkButton onClick={onImport}>Import older history</LinkButton>
           </div>
         </StatusCard>
       )

@@ -71,7 +71,7 @@ export function ChangeLoginDialog({ field, email, onChanged, onClose }: Props) {
       subtitle={field === "email" ? `Now: ${email}` : undefined}
       onClose={onClose}
     >
-      <form className="dialog-form" onSubmit={submit}>
+      <form className="form-stack" onSubmit={submit}>
         {field === "email" ? (
           <>
             <TextField label="New email" name="newEmail" type="email" autoComplete="username" required autoFocus />

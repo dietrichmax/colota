@@ -45,7 +45,7 @@ export function BackupList({ email, files, restoring, onStarted }: Props) {
       onRestore={picked === file.name ? undefined : () => setPicked(file.name)}
     >
       {picked === file.name && (
-        <div className="backup-restore">
+        <div className="form-stack">
           <p className="card-text">
             Restoring puts this server back to {whenText(file.createdAt)}: every account, phone, session and password as
             it was then. Whatever came after is gone, every live link ends and the current state is saved as a backup
@@ -76,7 +76,7 @@ type RowProps = {
 /** A backup's date, kind and size in fixed columns, Restore after them, and what Restore opens under them. */
 export function BackupRow({ file, disabled, onRestore, children }: RowProps) {
   return (
-    <div className="row backup-file">
+    <div className="row stacked">
       <div className="backup-line">
         <span className="backup-when">{fileWhenText(file.createdAt)}</span>
         <span className={"kind" in file ? "backup-kind" : "backup-kind warning"}>

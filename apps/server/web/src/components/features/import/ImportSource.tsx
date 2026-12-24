@@ -15,7 +15,7 @@ export function ImportSource({ file, onFile }: Props) {
   const input = useRef<HTMLInputElement>(null)
 
   return (
-    <div className="import-source">
+    <div className="form-stack">
       <h2>Dawarich export</h2>
       <ol className="import-steps">
         <li>In Dawarich, open your account settings and click Export my data.</li>
