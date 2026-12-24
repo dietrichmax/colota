@@ -172,17 +172,24 @@ export async function openBlock(blockKey: CryptoKey, block: Bytes, label = BLOCK
   })
 }
 
-const dateFormats = new Map<string, Intl.DateTimeFormat>()
+const knownZones = new Map<string, string>()
 
 /** The point's zone, or UTC for a zone newer than the browser's time zone data, so the point isn't lost. */
-export function zoneOf(point: Point): string {
-  try {
-    new Intl.DateTimeFormat(undefined, { timeZone: point.zoneName })
-    return point.zoneName
-  } catch {
-    return "UTC"
+export function zoneOf({ zoneName }: Point): string {
+  let zone = knownZones.get(zoneName)
+  if (!zone) {
+    try {
+      new Intl.DateTimeFormat(undefined, { timeZone: zoneName })
+      zone = zoneName
+    } catch {
+      zone = "UTC"
+    }
+    knownZones.set(zoneName, zone)
   }
+  return zone
 }
+
+const dateFormats = new Map<string, Intl.DateTimeFormat>()
 
 /** The local date of a point in its own zone, as YYYY-MM-DD: the day FORMATS.md says it belongs to. */
 export function localDate(point: Point): string {

@@ -5,6 +5,7 @@
 
 import { placeAt } from "../../../../../../../packages/shared/src/stays.ts"
 import { formatDate, spanOf } from "../../../history/range.ts"
+import { ListTooLong, UnreadableList } from "../../../utils/sealedList.ts"
 import type { StepProgress } from "../../../history/readHistory.ts"
 import type { NamedPlace } from "../../../../../../../packages/shared/src/places.ts"
 import type { HistoryStay } from "../../../places/visits.ts"
@@ -53,6 +54,13 @@ export function placeStats(visits: readonly HistoryStay[], today: string) {
     { value: duration(spent), label: "time spent here" },
     { value: duration(spent / visits.length), label: "average visit" }
   ]
+}
+
+/** Why a change to the places wasn't saved. */
+export function saveProblem(error: unknown, failed = "Saving", done = "saved"): string {
+  if (error instanceof UnreadableList) return `Your places couldn't be opened, so nothing was ${done}.`
+  if (error instanceof ListTooLong) return "Your list of places is full. Delete a place and try again."
+  return `${failed} didn't work. Try again.`
 }
 
 /** What deleting a place does to the history, by its visits, null while they are counted. */

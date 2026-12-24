@@ -10,11 +10,12 @@ import type { Entry } from "../../../history/timeline.ts"
 export const clock = (at: number, zone: string) =>
   new Date(at * 1000).toLocaleTimeString(undefined, { timeStyle: "short", timeZone: zone })
 
+/** Rounded down, as in the app, so both show the same for a trip. */
 export function duration(seconds: number): string {
-  const minutes = Math.round(seconds / 60)
+  const minutes = Math.floor(seconds / 60)
   if (minutes < 60) return `${minutes} min`
   // A year's time on trips; its minutes would only push the number out of its tile.
-  if (minutes >= 100 * 60) return `${Math.round(minutes / 60)} h`
+  if (minutes >= 100 * 60) return `${Math.floor(minutes / 60)} h`
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`
 }
 
