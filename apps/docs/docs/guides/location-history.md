@@ -53,7 +53,7 @@ To fix where a trip starts or ends, see [Editing trips](./editing-trips).
 
 ## Places
 
-A stay is the time between two trips, plus the time before the first trip and after the last. Each spot gets a number for the day, so a stay back at an earlier spot shows that spot's number again.
+A stay is the time between two trips, plus the time before the first trip and after the last. That includes time when nothing was recorded, so how long it lasted is an estimate. Each spot gets a number for the day, so a stay back at an earlier spot shows that spot's number again.
 
 To name a place:
 
