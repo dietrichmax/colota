@@ -388,10 +388,7 @@ test("a reset link sends the login key as the password, and a used link reads ap
 })
 
 test("an admin creates a reset link for one account with their own login key, and a wrong password reads as one", async (t) => {
-  const calls = answer(
-    t,
-    Response.json({ token: "reset-token", expiresAt: "2026-12-05T13:00:00.000Z" }, { status: 201 })
-  )
+  const calls = answer(t, Response.json({ token: "reset-token" }, { status: 201 }))
   assert.deepEqual(await createPasswordReset("a/b", "key"), { kind: "ok", token: "reset-token" })
   assert.equal(calls[0].url, "/api/users/a%2Fb/password-reset")
   assert.deepEqual(JSON.parse(String(calls[0].init?.body)), { password: "key" })

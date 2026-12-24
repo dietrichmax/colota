@@ -174,7 +174,7 @@ test("while a restore holds the setup, the page keeps the map read before it ins
   await app.ready()
   const restoring = await db.superuser.connect()
   await restoring.query("begin; lock table setup in access exclusive mode")
-  jobs.restore = { name: "a.backup", startedAt: new Date().toISOString(), fromSetup: false, state: "running" }
+  jobs.restore = { name: "a.backup", fromSetup: false, state: "running" }
 
   const res = await Promise.race([app.inject("/"), sleep(2000).then(() => null)])
   await restoring.query("rollback")

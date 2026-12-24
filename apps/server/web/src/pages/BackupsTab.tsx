@@ -58,7 +58,7 @@ function AdminBackups({ me, onSignedOut }: Props) {
   }
 
   function restoreStarted(name: string) {
-    setStarted({ restore: { name, startedAt: new Date().toISOString(), state: "running" }, before: data })
+    setStarted({ restore: { name, state: "running" }, before: data })
     reload()
   }
 

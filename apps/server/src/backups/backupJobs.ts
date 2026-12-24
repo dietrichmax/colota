@@ -20,7 +20,7 @@ const RETRY_MS = 60 * 60 * 1000
 type BackupState = { startedAt: string } & ({ state: "running" } | { state: "failed"; message: string })
 
 /** `fromSetup` for a restore a server without a setup started, which refuses one that has a setup by then. */
-type RestoreState = { name: string; startedAt: string; fromSetup: boolean } & (
+type RestoreState = { name: string; fromSetup: boolean } & (
   | { state: "running" }
   | { state: "done"; server: string; createdAt: string; saved?: string }
   | { state: "failed"; message: string }
@@ -108,9 +108,8 @@ export class BackupJobs {
    */
   startRestore(name: string, { fromSetup = false } = {}): boolean {
     if (this.restore?.state === "running") return false
-    const startedAt = new Date().toISOString()
     const file = join(this.dir, name)
-    const started = { name, startedAt, fromSetup }
+    const started = { name, fromSetup }
     this.restore = { ...started, state: "running" }
     restoreBackup(this.pool, file, fromSetup ? { fromSetup } : { saveIn: this.dir }).then(
       ({ header, saved }) => {

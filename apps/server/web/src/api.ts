@@ -231,7 +231,7 @@ export async function readAccount(): Promise<Account | null> {
   return bodyOf<Account>(request, res, (body) => typeof body === "object" && body !== null)
 }
 
-type Usage = { id: string; name: string; email: string; used: number; days: number }
+type Usage = { id: string; name: string; used: number }
 
 export type DiskSpace = { used: number; total: number }
 
@@ -264,7 +264,7 @@ export type BackupFile = { name: string; bytes: number; createdAt: string } & (
 /** Every day or every week on `weekday` (0 is Sunday) at `hour` in the server's time zone, or never. */
 export type BackupSchedule = { every: "day" | "week" | "off"; weekday: number; hour: number; kept: number }
 
-export type RestoreState = { name: string; startedAt: string } & (
+export type RestoreState = { name: string } & (
   | { state: "running" }
   | { state: "done"; server: string; createdAt: string; saved?: string }
   | { state: "failed"; message: string }
@@ -665,7 +665,6 @@ export async function moveToTrash(from: string, to: string, points: number): Pro
   return res?.ok ? ((await res.json()) as TrashEntry) : null
 }
 
-/** "due" once the phone may be removing them, so they can't come back. */
 /** False when it didn't reach the server or was refused for a limit; 404 and 409 show in the reloaded list. */
 export async function restoreTrash(id: string): Promise<boolean> {
   try {
