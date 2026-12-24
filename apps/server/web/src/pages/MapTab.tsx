@@ -4,6 +4,7 @@
  */
 
 import { useCallback, useLayoutEffect, useState } from "react"
+import { flushSync } from "react-dom"
 import { type Basemap, type MapLayer, readMap } from "../api.ts"
 import { BasemapForm } from "../components/features/map/BasemapForm.tsx"
 import { LayerIcon } from "../components/features/map/LayerIcon.tsx"
@@ -53,8 +54,9 @@ export function MapTab({ onTitle }: Props) {
   }
 
   function close(focusId: string) {
-    setEditing(null)
-    requestAnimationFrame(() => document.getElementById(focusId)?.focus())
+    // Drawn at once: after an answer from the server React may draw the list later than the next frame.
+    flushSync(() => setEditing(null))
+    document.getElementById(focusId)?.focus()
   }
 
   if (failed && !editing) {
