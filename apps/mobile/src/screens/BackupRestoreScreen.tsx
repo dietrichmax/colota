@@ -26,6 +26,7 @@ import MtlsService from "../services/MtlsService"
 import ColotaServerService from "../services/ColotaServerService"
 import { showChoice, showConfirm } from "../services/modalService"
 import { logger } from "../utils/logger"
+import { pickOrAlert } from "../utils/pickOrAlert"
 import {
   archiveLine,
   backupErrorMessage,
@@ -128,7 +129,7 @@ export function BackupRestoreScreen({}: ScreenProps) {
       return
     }
 
-    const uri = await BackupService.pickBackupDestination()
+    const uri = await pickOrAlert("BackupRestoreScreen", () => BackupService.pickBackupDestination())
     if (!uri) return
 
     busyRef.current = true
@@ -155,7 +156,7 @@ export function BackupRestoreScreen({}: ScreenProps) {
 
   const onChooseFile = useCallback(async () => {
     if (busyRef.current) return
-    const source = await BackupService.pickBackupSource()
+    const source = await pickOrAlert("BackupRestoreScreen", () => BackupService.pickBackupSource())
     if (!source) return
     setPicked({ uri: source.uri, displayName: source.displayName ?? translate("backup.pickedFallback") })
     setManifest(null)

@@ -72,7 +72,9 @@ jest.mock("../../services/BackupService", () => {
 
 const mockShowConfirm = jest.fn()
 const mockShowChoice = jest.fn()
+const mockShowAlert = jest.fn()
 jest.mock("../../services/modalService", () => ({
+  showAlert: (...a: unknown[]) => mockShowAlert(...a),
   showConfirm: (...a: unknown[]) => mockShowConfirm(...a),
   showChoice: (...a: unknown[]) => mockShowChoice(...a)
 }))
@@ -274,6 +276,21 @@ describe("BackupRestoreScreen", () => {
       expect(await api.findByText(/^Backup written\./)).toBeTruthy()
     })
 
+    it("says so and writes nothing when the file picker did not open", async () => {
+      mockPickDestination.mockRejectedValue({ code: "E_PICKER_LAUNCH" })
+      const api = renderScreen()
+      await api.findByText(/^You last backed up /)
+      typeGoodPassword(api)
+      await waitFor(() => expect(api.getByTestId("create-backup-btn").props.accessibilityState.disabled).toBe(false))
+
+      fireEvent.press(api.getByTestId("create-backup-btn"))
+
+      await waitFor(() =>
+        expect(mockShowAlert).toHaveBeenCalledWith("Could not open the picker", expect.any(String), "error")
+      )
+      expect(mockCreateBackup).not.toHaveBeenCalled()
+    })
+
     it("writes nothing when the acknowledgement is dismissed", async () => {
       mockShowConfirm.mockResolvedValue(false)
       const api = renderScreen()
@@ -290,6 +307,19 @@ describe("BackupRestoreScreen", () => {
   })
 
   describe("opening an archive before replacing anything", () => {
+    it("says so when the file picker did not open", async () => {
+      mockPickSource.mockRejectedValue({ code: "E_PICKER_LAUNCH" })
+      const api = renderScreen()
+      await api.findByText(/^You last backed up /)
+
+      fireEvent.press(api.getByTestId("choose-backup-row"))
+
+      await waitFor(() =>
+        expect(mockShowAlert).toHaveBeenCalledWith("Could not open the picker", expect.any(String), "error")
+      )
+      expect(api.queryByTestId("picked-file")).toBeNull()
+    })
+
     /**
      * The whole point of the redesign. A wrong password used to be discovered inside restoreBackup,
      * after tracking was stopped and the auto-export alarm cancelled.

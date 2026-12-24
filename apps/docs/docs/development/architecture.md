@@ -53,7 +53,7 @@ All native code lives in `apps/mobile/android/app/src/`, organized by build flav
 
 ### Bridge modules
 
-Three React Native bridge modules are registered by `LocationServicePackage`: `LocationServiceModule` (the primary tracking-side bridge), `BackupServiceModule` (the encrypted-backup bridge) and `ImportServiceModule` (the external-file-import bridge). The two file-touching modules (Backup and Import) share `SafPickerCoordinator` (`util/SafPickerCoordinator.kt`) for the SAF `ACTION_CREATE_DOCUMENT` / `ACTION_OPEN_DOCUMENT` plumbing - each module holds its own instance with its own request codes so multiple coordinators coexist without interfering.
+`LocationServicePackage` registers six React Native bridge modules: `LocationServiceModule` (the primary tracking-side bridge), `BackupServiceModule` (encrypted backups), `ImportServiceModule` (importing files), `MtlsBridgeModule` (certificates and Test connection), `ColotaServerModule` (Colota Server) and `BuildConfigModule` (build constants and the app language). The first four open every file and folder picker through `SafPickerCoordinator` (`util/SafPickerCoordinator.kt`). Each module holds its own instance, and every pick gets its own request code, so a result reaches only the pick that asked for it. A picked file is read off the main thread. A second tap while a picker is open picks nothing, a picker that does not open rejects with `E_PICKER_LAUNCH`, and a pick gives way to the next one once its picker is gone, even while its file is still being read.
 
 ### LocationServiceModule
 
@@ -78,9 +78,9 @@ Emits events back to JavaScript:
 
 ### BackupServiceModule
 
-Second React Native bridge module (exposed as `"BackupServiceModule"`). Owns the encrypted backup pipeline end-to-end so the JS layer never touches credentials, the SQLite file, or the Argon2 key directly. JS-callable methods:
+React Native bridge module (exposed as `"BackupServiceModule"`). Owns the encrypted backup pipeline end-to-end so the JS layer never touches credentials, the SQLite file, or the Argon2 key directly. JS-callable methods:
 
-- `pickBackupDestination` / `pickBackupSource` - launches the Storage Access Framework picker (`ACTION_CREATE_DOCUMENT` / `ACTION_OPEN_DOCUMENT`); a single in-flight picker is enforced via a 5-minute timeout.
+- `pickBackupDestination` / `pickBackupSource` - launches the Storage Access Framework picker (`ACTION_CREATE_DOCUMENT` / `ACTION_OPEN_DOCUMENT`).
 - `createBackup(uri, password)` - validates password strength, claims an operation mutex, runs `BackupBuilder` against a cacheDir-staged file, then atomically copies into the SAF destination. Stops promotion to a foreground service when finished.
 - `describeBackup(uri, password)` - reads the archive's `manifest.json` and stops there, returning `createdAt`, `appVersion`, `appBuild` and `schemaDb`. It claims the same operation mutex but starts no foreground service, pauses no writers and extracts nothing, so a wrong password costs a retry rather than a stopped recording. The manifest is the first entry the builder writes, so the read costs one key derivation and the first chunk. A schema newer than the installed app is refused here, before any destructive control is offered.
 - `restoreBackup(uri, password)` - cancels the location service and any auto-export work, polls until both stop, then runs `BackupRestorer`. Its `finally` writes `tracking_enabled=false` whenever the database was replaced, success or failure, so the destination device doesn't auto-resume; the write sits in the `finally` and not the try because a throw after the swap would otherwise leave the flag as the archive carried it and recording could resume at the next revive. The same `finally` re-arms the auto-export alarm from whichever DB is live, because `pauseAllDbWriters` cancelled it whether or not the restore went through, and starts tracking again through `TrackingControl.start` when the restore failed before it replaced the database. Any failure raised after the swap that is not `SECRETS_PARTIAL` is reported to JS as `E_BACKUP_RESTORED_INCOMPLETE`, because a caller cannot otherwise tell from the code whether the swap already happened, and that answer decides whether it reloads the bundle.
@@ -106,7 +106,7 @@ Native-only modules in `backup/` package. The on-disk format is documented in `B
 
 ### ImportServiceModule
 
-Third React Native bridge module (exposed as `"ImportServiceModule"`). Owns the location-import pipeline end-to-end: file picker, streaming parse, dedup against the live DB and the two-stage commit. JS-callable methods:
+React Native bridge module (exposed as `"ImportServiceModule"`). Owns the location-import pipeline end-to-end: file picker, streaming parse, dedup against the live DB and the two-stage commit. JS-callable methods:
 
 - `pickImportSource` - launches the SAF `ACTION_OPEN_DOCUMENT` picker via the shared `SafPickerCoordinator`. MIME hints cover JSON, XML, CSV (`text/csv` and `text/comma-separated-values`, the type Android's Downloads gives a `.csv`) and `octet-stream`; the bare `type = "*/*"` keeps `.geojson` and `.gpx` from being filtered out by strict providers.
 - `importLocationsFromFile(uri)` - acquires the operation mutex, opens the file once, sniffs 4 KB for format detection, then prepends those bytes back via `SequenceInputStream` so the format-specific parser sees the full document without a second SAF open. The rows go into an `ImportStaging` file, which the module stashes for the commit step; a new pick drops the one before.

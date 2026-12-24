@@ -6,7 +6,6 @@
 package com.Colota.bridge
 
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.bluetooth.BluetoothManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -44,10 +43,10 @@ import com.Colota.util.AppFileLogger
 import com.Colota.util.CrashReport
 import com.Colota.util.FileOperations
 import com.Colota.util.LogExportMerger
+import com.Colota.util.SafPickerCoordinator
 import com.Colota.util.AppLogger
 import com.Colota.util.SecureStorageHelper
 import com.facebook.react.bridge.Arguments
-import com.facebook.react.bridge.BaseActivityEventListener
 import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -93,9 +92,7 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
     // Parallel month scans can take every pooled connection, the writer's included.
     private val monthScanMutex = Mutex()
 
-    // @ReactMethod writes, onActivityResult reads on the main thread - CAS prevents double-pick races.
-    private val safPickerPromise = java.util.concurrent.atomic.AtomicReference<Promise?>(null)
-    private val SAF_PICKER_REQUEST = 9002
+    private val pickerCoordinator = SafPickerCoordinator(reactContext, moduleScope)
 
     private val chargingReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -107,25 +104,9 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
     }
     private var chargingReceiverRegistered = false
 
-    private val activityEventListener = object : BaseActivityEventListener() {
-        override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
-            if (requestCode != SAF_PICKER_REQUEST) return
-            val promise = safPickerPromise.getAndSet(null) ?: return
-            if (resultCode != Activity.RESULT_OK || data?.data == null) {
-                promise.resolve(null)
-                return
-            }
-            val uri = data.data!!
-            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            reactApplicationContext.contentResolver.takePersistableUriPermission(uri, flags)
-            promise.resolve(uri.toString())
-        }
-    }
-
     init {
         reactContextRef = WeakReference(reactContext)
         reactContext.addLifecycleEventListener(this)
-        reactContext.addActivityEventListener(activityEventListener)
     }
 
     companion object {
@@ -322,6 +303,7 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
     }
 
     override fun invalidate() {
+        pickerCoordinator.dispose()
         moduleScope.cancel()
         networkMonitor.destroy()
         reactContextRef.clear()
@@ -1144,27 +1126,7 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
     // =========================================================================
 
     @ReactMethod
-    fun pickExportDirectory(promise: Promise) {
-        val activity = reactApplicationContext.currentActivity
-        if (activity == null) {
-            promise.reject("E_NO_ACTIVITY", "No current activity")
-            return
-        }
-        if (!safPickerPromise.compareAndSet(null, promise)) {
-            promise.reject("E_PICKER_BUSY", "A picker is already open")
-            return
-        }
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-            addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-        }
-        try {
-            activity.startActivityForResult(intent, SAF_PICKER_REQUEST)
-        } catch (e: Exception) {
-            safPickerPromise.compareAndSet(promise, null)
-            promise.reject("E_PICKER_LAUNCH", e.message ?: "Failed to launch picker", e)
-        }
-    }
+    fun pickExportDirectory(promise: Promise) = pickerCoordinator.pickDirectory(promise)
 
     @ReactMethod
     fun scheduleAutoExport(promise: Promise) = executeAsync(promise) {

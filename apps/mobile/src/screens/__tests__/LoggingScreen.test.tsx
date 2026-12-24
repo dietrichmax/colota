@@ -224,6 +224,19 @@ describe("the actions", () => {
     expect(mockShowAlert).not.toHaveBeenCalled()
   })
 
+  it("says so and saves nothing when the folder picker did not open", async () => {
+    mockPickExportDirectory.mockRejectedValue({ code: "E_PICKER_LAUNCH" })
+    const api = renderScreen()
+    await waitFor(() => expect(api.getByTestId("save-log-row")).toBeTruthy())
+
+    await act(async () => {
+      fireEvent.press(api.getByTestId("save-log-row"))
+    })
+
+    expect(mockShowAlert).toHaveBeenCalledWith("Could not open the picker", expect.any(String), "error")
+    expect(mockExportFileLogToUri).not.toHaveBeenCalled()
+  })
+
   it("says so when there was nothing recorded to write", async () => {
     mockExportFileLogToUri.mockResolvedValue(null)
     const api = renderScreen()

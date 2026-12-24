@@ -3,14 +3,13 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import React, { useCallback, useLayoutEffect, useRef } from "react"
+import React, { useCallback, useLayoutEffect } from "react"
 import { ScrollView, StyleSheet, Text, View } from "react-native"
 import { Download } from "lucide-react-native"
 import { Button, Card, Container, FieldMessage } from "../components"
 import { useTheme } from "../hooks/useTheme"
 import ImportService from "../services/ImportService"
-import { showAlert } from "../services/modalService"
-import { logger } from "../utils/logger"
+import { pickOrAlert } from "../utils/pickOrAlert"
 import { IMPORT_APPS } from "../utils/importApps"
 import { space } from "../constants"
 import { fontSizes, fonts, lineHeights } from "../styles/typography"
@@ -21,25 +20,15 @@ export function ImportAppScreen({ navigation, route }: RootScreenProps<"Import A
   const { colors } = useTheme()
   const { t } = useTranslation()
   const app = IMPORT_APPS[route.params.app]
-  const picking = useRef(false)
 
   useLayoutEffect(() => {
     navigation.setOptions({ headerTitle: app.label })
   }, [navigation, app.label])
 
   const chooseFile = useCallback(async () => {
-    if (picking.current) return
-    picking.current = true
-    try {
-      const source = await ImportService.pickImportSource()
-      if (source) navigation.popTo("Export & Import", { importUri: source.uri }, { merge: true })
-    } catch (err) {
-      logger.error("[ImportAppScreen] pickImportSource failed:", err)
-      showAlert(t("transfer.picker.title"), t("transfer.picker.message"), "error")
-    } finally {
-      picking.current = false
-    }
-  }, [navigation, t])
+    const source = await pickOrAlert("ImportAppScreen", () => ImportService.pickImportSource())
+    if (source) navigation.popTo("Export & Import", { importUri: source.uri }, { merge: true })
+  }, [navigation])
 
   return (
     <Container>
