@@ -270,6 +270,50 @@ describe("MtlsSection", () => {
       )
       expect(await findByText("File password")).toBeTruthy()
     })
+
+    it("says why Replace changed nothing, since the card looks the same either way", async () => {
+      mockGetClientCertInfo.mockResolvedValue(loaded(320))
+      mockShowChoice.mockResolvedValue(0)
+      mockPickKeyChainCert.mockResolvedValueOnce(null).mockRejectedValueOnce({ message: "Key is gone" })
+      const { findByText, queryByText } = render(<MtlsSection />)
+
+      fireEvent.press(await findByText("Replace"))
+      expect(await findByText(/^No certificate was picked/)).toBeTruthy()
+
+      fireEvent.press(await findByText("Replace"))
+      expect(await findByText("Key is gone")).toBeTruthy()
+      expect(queryByText(/^No certificate was picked/)).toBeNull()
+    })
+
+    it("shows no certificate after a failed import that lost the old one, instead of a Valid that is no longer true", async () => {
+      mockGetClientCertInfo.mockResolvedValueOnce(loaded(320)).mockResolvedValue({ configured: false })
+      mockShowChoice.mockResolvedValueOnce(1)
+      mockPickClientCertFile.mockResolvedValueOnce("BASE64")
+      mockImportClientCert.mockRejectedValueOnce({ code: "E_CERT_INVALID" })
+      const { findByText, getByText, queryByText } = render(<MtlsSection />)
+
+      fireEvent.press(await findByText("Replace"))
+      fireEvent.press(await findByText("Import"))
+      expect(await findByText("Not a valid PKCS12 file")).toBeTruthy()
+      await waitFor(() => expect(mockGetClientCertInfo).toHaveBeenCalledTimes(2))
+      fireEvent.press(getByText("Cancel"))
+
+      expect(await findByText("Pick from device certificates")).toBeTruthy()
+      expect(queryByText("Valid")).toBeNull()
+    })
+
+    it("says when the certificate could not be removed, and drops the line once it is", async () => {
+      mockGetClientCertInfo.mockResolvedValueOnce(loaded(320)).mockResolvedValue({ configured: false })
+      mockClearClientCert.mockRejectedValueOnce(new Error("keystore"))
+      const { findByTestId, findByText, queryByText } = render(<MtlsSection />)
+
+      fireEvent.press(await findByTestId("remove-cert-btn"))
+      expect(await findByText("Could not remove the certificate")).toBeTruthy()
+
+      fireEvent.press(await findByTestId("remove-cert-btn"))
+      expect(await findByText("Pick from device certificates")).toBeTruthy()
+      expect(queryByText("Could not remove the certificate")).toBeNull()
+    })
   })
 
   describe("trusted server CA", () => {
@@ -309,6 +353,30 @@ describe("MtlsSection", () => {
       await waitFor(() => expect(mockClearServerCa).toHaveBeenCalled())
       expect(getByText("Valid")).toBeTruthy()
       expect(getByText("Encrypted on this device and included in encrypted backups.")).toBeTruthy()
+    })
+
+    it("says why a loaded CA could not be replaced, and drops the line once the CA is removed", async () => {
+      mockGetServerCaInfo.mockResolvedValueOnce(loaded(900)).mockResolvedValue({ configured: false })
+      mockPickServerCaFile.mockResolvedValueOnce("BASE64")
+      mockImportServerCa.mockRejectedValueOnce({ code: "E_CA_INVALID" })
+      const { findByTestId, findByText, queryByText } = render(<MtlsSection />)
+
+      fireEvent.press(await findByText("Replace"))
+      expect(await findByText(/^Not a valid X\.509 certificate/)).toBeTruthy()
+
+      fireEvent.press(await findByTestId("remove-ca-btn"))
+      expect(await findByText("Import CA (.crt / .pem)")).toBeTruthy()
+      expect(queryByText(/^Not a valid X\.509 certificate/)).toBeNull()
+    })
+
+    it("says when a loaded CA could not be removed", async () => {
+      mockGetServerCaInfo.mockResolvedValue(loaded(900))
+      mockClearServerCa.mockRejectedValueOnce(new Error("disk"))
+      const { findByTestId, findByText } = render(<MtlsSection />)
+
+      fireEvent.press(await findByTestId("remove-ca-btn"))
+
+      expect(await findByText("Could not remove the certificate")).toBeTruthy()
     })
 
     it("names the consequence of an expired CA", async () => {

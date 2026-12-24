@@ -709,6 +709,7 @@
   "mtls.err.password": "パスワードが正しくありません",
   "mtls.err.readCert": "選択した証明書を読み取れませんでした",
   "mtls.err.readFile": "選択したファイルを読み取れませんでした",
+  "mtls.err.remove": "証明書を削除できませんでした",
   "mtls.filePicker.hint": "ファイルピッカーを開きます",
   "mtls.import": "インポート",
   "mtls.import.sub": "鍵は Android Keystore に移され、ファイルのパスワードは破棄されます。バックアップされません。",

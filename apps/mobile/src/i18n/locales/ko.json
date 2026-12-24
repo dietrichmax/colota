@@ -751,6 +751,7 @@
   "mtls.err.password": "비밀번호가 틀렸어요",
   "mtls.err.readCert": "선택한 인증서를 읽을 수 없어요",
   "mtls.err.readFile": "선택한 파일을 읽을 수 없어요",
+  "mtls.err.remove": "인증서를 삭제할 수 없어요",
   "mtls.filePicker.hint": "파일 선택기를 열어요",
   "mtls.import": "가져오기",
   "mtls.import.sub": "키는 Android 키 저장소로 옮겨지고 파일 비밀번호는 버려져요. 백업되지 않아요.",

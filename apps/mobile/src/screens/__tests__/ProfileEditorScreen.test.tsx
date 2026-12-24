@@ -1,5 +1,6 @@
 import React from "react"
 import { render, fireEvent, waitFor, act } from "@testing-library/react-native"
+import i18next from "i18next"
 import { TrackingProfile } from "../../types/global"
 import { SAVE_SUCCESS_DISPLAY_MS } from "../../constants"
 
@@ -618,6 +619,24 @@ describe("ProfileEditorScreen", () => {
       await waitFor(() =>
         expect(mockUpdateProfile).toHaveBeenCalledWith(expect.objectContaining({ id: 1, priority: 15 }))
       )
+    })
+
+    it("keeps unsaved edits when the app's language changes under the open editor", async () => {
+      const { findByTestId, getByTestId } = renderEdit()
+      fireEvent.changeText(await findByTestId("name-input"), "Edited name")
+
+      try {
+        await act(async () => {
+          await i18next.changeLanguage("es")
+        })
+
+        expect(mockSetOptions).toHaveBeenLastCalledWith({ headerTitle: "Editar perfil" })
+        expect(getByTestId("name-input").props.value).toBe("Edited name")
+      } finally {
+        await act(async () => {
+          await i18next.changeLanguage("en")
+        })
+      }
     })
 
     it("shows an error and goes back when the profile cannot load", async () => {

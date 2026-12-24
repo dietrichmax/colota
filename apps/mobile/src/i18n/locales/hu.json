@@ -751,6 +751,7 @@
   "mtls.err.password": "Hibás jelszó",
   "mtls.err.readCert": "A kiválasztott tanúsítványt nem sikerült beolvasni",
   "mtls.err.readFile": "A kiválasztott fájlt nem sikerült beolvasni",
+  "mtls.err.remove": "A tanúsítványt nem sikerült eltávolítani",
   "mtls.filePicker.hint": "Megnyitja a fájlválasztót",
   "mtls.import": "Importálás",
   "mtls.import.sub": "A kulcs az Android kulcstárolójába kerül, a fájl jelszavát pedig elveti. Nem kerül biztonsági mentésbe.",

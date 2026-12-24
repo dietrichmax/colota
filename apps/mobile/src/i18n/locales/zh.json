@@ -648,6 +648,7 @@
   "mtls.err.password": "密码不正确",
   "mtls.err.readCert": "无法读取所选证书",
   "mtls.err.readFile": "无法读取所选文件",
+  "mtls.err.remove": "无法移除证书",
   "mtls.filePicker.hint": "打开文件选择器",
   "mtls.import": "导入",
   "mtls.import.sub": "密钥会移入 Android Keystore，文件密码会丢弃，不进行备份。",

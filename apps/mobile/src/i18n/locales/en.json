@@ -751,6 +751,7 @@
   "mtls.err.password": "Incorrect password",
   "mtls.err.readCert": "Could not read the selected certificate",
   "mtls.err.readFile": "Could not read the selected file",
+  "mtls.err.remove": "Could not remove the certificate",
   "mtls.filePicker.hint": "Opens the file picker",
   "mtls.import": "Import",
   "mtls.import.sub": "Key moves into the Android Keystore and the file password is discarded. Not backed up.",
