@@ -36,6 +36,17 @@ test("skips a target with an invalid URL", () => {
   assert.equal(loadTargets().length, 0)
 })
 
+test("a skipped target doesn't shift the numbers after it", () => {
+  // /health shows this number, and it has to match the .env
+  process.env.TARGET_1_URL = "http://a"
+  process.env.TARGET_2_URL = "not-a-url"
+  process.env.TARGET_3_URL = "http://c"
+  assert.deepEqual(
+    loadTargets().map((t) => t.n),
+    [1, 3]
+  )
+})
+
 test("skips a target with credentials in the URL", () => {
   // fetch() rejects these, so loading one would only produce a target that never sends
   process.env.TARGET_1_URL = "https://admin:hunter2@geopulse.example.com/api/colota"

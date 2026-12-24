@@ -70,6 +70,17 @@ test("malformed JSON returns 400, not 500", async () => {
   assert.equal((await post("/overland", "{bad", withKey)).status, 400)
 })
 
+test("POST without a JSON body returns 400 on every route, not 500", async () => {
+  for (const path of ["/owntracks", "/locations", "/overland"]) {
+    assert.equal((await post(path, "lat=1", { ...withKey, "Content-Type": "text/plain" })).status, 400, path)
+    assert.equal((await fetch(base + path, { method: "POST", headers: withKey })).status, 400, path)
+  }
+})
+
+test("POST to a path that isn't a valid URL returns 404, not 500", async () => {
+  assert.equal((await post("//", validPoint, withKey)).status, 404)
+})
+
 test("POST /overland with a valid batch is accepted (201)", async () => {
   assert.equal((await post("/overland", JSON.stringify({ device_id: "d", locations: [] }), withKey)).status, 201)
 })
