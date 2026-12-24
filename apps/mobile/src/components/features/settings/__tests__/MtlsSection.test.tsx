@@ -341,6 +341,18 @@ describe("MtlsSection", () => {
       expect(await findByText(shown)).toBeTruthy()
     })
 
+    it("says in the app's own words that the picker did not open, for both files", async () => {
+      const failed = { code: "E_PICKER_LAUNCH", message: "No Activity found to handle Intent" }
+      mockPickServerCaFile.mockRejectedValueOnce(failed)
+      mockPickClientCertFile.mockRejectedValueOnce(failed)
+      const { findByText, getAllByText } = render(<MtlsSection />)
+
+      fireEvent.press(await findByText("Import CA (.crt / .pem)"))
+      fireEvent.press(await findByText("Import .p12 / .pfx"))
+
+      await waitFor(() => expect(getAllByText("The system file picker did not open.")).toHaveLength(2))
+    })
+
     it("reads Valid when loaded and removes only after the confirm", async () => {
       mockGetServerCaInfo.mockResolvedValue(loaded(900))
       const { findByTestId, getByText } = render(<MtlsSection />)

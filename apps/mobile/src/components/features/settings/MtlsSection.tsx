@@ -27,10 +27,12 @@ import { useTranslation } from "../../../i18n/useTranslation"
 import type { TranslationKey } from "../../../i18n/options"
 
 const CLIENT_CERT_ERR: Record<string, TranslationKey> = {
+  E_PICKER_LAUNCH: "transfer.picker.message",
   E_CERT_PASSWORD: "mtls.err.password",
   E_CERT_INVALID: "mtls.err.invalid"
 }
 const SERVER_CA_ERR: Record<string, TranslationKey> = {
+  E_PICKER_LAUNCH: "transfer.picker.message",
   E_CA_READ: "mtls.err.caRead",
   E_CA_INVALID: "mtls.err.caInvalid"
 }
@@ -127,7 +129,7 @@ export function MtlsSection() {
       setImportState({ kind: "picked", b64, password: "", importing: false, error: null })
     } catch (err: any) {
       logger.error("[MtlsSection] pick failed:", err)
-      setClientError(err?.message || t("mtls.err.readFile"))
+      setClientError(errMsg(CLIENT_CERT_ERR, err, "mtls.err.readFile"))
     }
   }, [])
 

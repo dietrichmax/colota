@@ -38,6 +38,7 @@ import NativeLocationService from "../services/NativeLocationService"
 import ImportService, { type ImportPreview } from "../services/ImportService"
 import { showAlert, showConfirm } from "../services/modalService"
 import { logger } from "../utils/logger"
+import { pickOrAlert } from "../utils/pickOrAlert"
 import { formatBytes } from "../utils/format"
 import { type ExportFormat } from "../utils/exportConverters"
 import { FILE_FORMATS } from "../utils/fileFormats"
@@ -187,16 +188,9 @@ export function ExportImportScreen({ navigation, route }: RootScreenProps<"Expor
 
   const handleChooseFile = useCallback(async () => {
     if (busyRef.current !== null) return
-    let source: { uri: string } | null = null
-    try {
-      source = await ImportService.pickImportSource()
-    } catch (err) {
-      logger.error("[ExportImportScreen] pickImportSource failed:", err)
-      showAlert(t("transfer.picker.title"), t("transfer.picker.message"), "error")
-      return
-    }
+    const source = await pickOrAlert("ExportImportScreen", () => ImportService.pickImportSource())
     if (source) await readFile(source.uri)
-  }, [readFile, t])
+  }, [readFile])
 
   // A file chosen on an app's import steps comes back here, so its preview and import work as for any file.
   const importUri = route.params?.importUri

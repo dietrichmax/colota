@@ -24,6 +24,7 @@ import { useTimeout } from "../hooks/useTimeout"
 import NativeLocationService from "../services/NativeLocationService"
 import { showAlert, showConfirm } from "../services/modalService"
 import { logger } from "../utils/logger"
+import { pickOrAlert } from "../utils/pickOrAlert"
 import { buildAppLog, buildExportHeader } from "../utils/logExport"
 import {
   captureHint,
@@ -110,7 +111,7 @@ export function LoggingScreen({ navigation }: ScreenProps) {
     )
       return
 
-    const treeUri = await NativeLocationService.pickExportDirectory()
+    const treeUri = await pickOrAlert("LoggingScreen", () => NativeLocationService.pickExportDirectory())
     if (!treeUri) return
 
     busyRef.current = true
