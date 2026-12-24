@@ -4,8 +4,17 @@ import {
   acceptInvite,
   cancelInvite,
   cancelPairing,
+  changeLogin,
+  createImport,
+  createInvite,
   createPairing,
   createPasswordReset,
+  emptyTrash,
+  fetchWrappedKey,
+  listDevices,
+  listInvites,
+  listLiveLinks,
+  listSessions,
   listSetupBackups,
   listUsers,
   logIn,
@@ -18,12 +27,17 @@ import {
   readSetupStatus,
   readUnlockAnswer,
   removeDevice,
+  rename,
   RequestError,
+  requestReset,
   resetPassword,
+  saveSchedule,
   setUp,
   SignedOut,
   signOutSession,
-  startSetupRestore
+  startRestore,
+  startSetupRestore,
+  storeBasemap
 } from "../web/src/api.ts"
 
 function answer(t: TestContext, response: Response | Error) {
@@ -419,4 +433,59 @@ test("the unlock poll tells waiting from an ended code and hands the answer on o
   t.mock.reset()
   answer(t, new Response(null, { status: 401 }))
   await assert.rejects(readUnlockAnswer("id-1"), SignedOut)
+})
+
+test("each refused request says what the page can tell the user, and any other answer that it failed", async (t) => {
+  const change = { password: "key", email: "anna@example.com", newPassword: "new", wrappedKey: null }
+  const schedule = { every: "day", weekday: 0, hour: 3, kept: 7 } as const
+  const requests: [() => Promise<{ kind: string }>, Record<number, string>][] = [
+    [() => fetchWrappedKey("key"), { 403: "wrong", 404: "none" }],
+    [() => saveSchedule(schedule, "key"), { 204: "ok", 403: "wrong" }],
+    // A proxy's page with status 200 is no started restore.
+    [() => startRestore("a.backup", "key"), { 202: "ok", 200: "failed", 403: "wrong", 404: "gone", 409: "running" }],
+    [() => startSetupRestore("a.backup", ""), { 200: "failed" }],
+    [() => emptyTrash("key"), { 204: "ok", 403: "wrong" }],
+    [() => createImport("key"), { 403: "wrong" }],
+    [() => requestReset("anna@example.com"), { 204: "ok", 404: "failed" }],
+    [() => rename("Anna"), { 204: "ok", 400: "failed" }],
+    [() => changeLogin(change), { 204: "ok", 403: "wrong", 409: "emailTaken" }]
+  ]
+  for (const [request, kinds] of requests) {
+    for (const [status, kind] of Object.entries({ ...kinds, 429: "limited", 500: "failed" })) {
+      t.mock.restoreAll()
+      answer(t, new Response(null, { status: Number(status) }))
+      assert.equal((await request()).kind, kind, `${request} on ${status}`)
+    }
+    t.mock.restoreAll()
+    answer(t, new TypeError("Failed to fetch"))
+    assert.deepEqual(await request(), { kind: "failed" })
+  }
+})
+
+test("a list reads as failed when the answer isn't one, so the page offers Try again instead of breaking", async (t) => {
+  for (const list of [listDevices, listInvites, listLiveLinks, listSessions, listUsers]) {
+    t.mock.restoreAll()
+    answer(t, Response.json([]))
+    assert.deepEqual(await list(), [])
+
+    t.mock.restoreAll()
+    answer(t, Response.json({ title: "Sign in to the proxy" }))
+    await assert.rejects(list(), RequestError)
+  }
+})
+
+test("a change after the session ended signs the page out instead of saying that saving failed", async (t) => {
+  const change = { password: "key", email: "anna@example.com", newPassword: "new", wrappedKey: null }
+  answer(t, new Response(null, { status: 401 }))
+  await assert.rejects(rename("Anna"), SignedOut)
+  await assert.rejects(changeLogin(change), SignedOut)
+  await assert.rejects(fetchWrappedKey("key"), SignedOut)
+  await assert.rejects(storeBasemap({ style: "", dark: "", attribution: "" }), SignedOut)
+})
+
+test("creating an invite posts and hands its token on, which no list shows again", async (t) => {
+  const invite = { id: "a", expiresAt: "2026-12-31T12:00:00.000Z", token: "invite-token" }
+  const calls = answer(t, Response.json(invite, { status: 201 }))
+  assert.deepEqual(await createInvite(), invite)
+  assert.equal(calls[0].init?.method, "POST")
 })

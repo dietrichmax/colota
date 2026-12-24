@@ -33,13 +33,11 @@ export class RequestError extends Error {
   }
 }
 
-async function get(request: string, url: string, signal?: AbortSignal): Promise<Response> {
-  try {
-    return await fetch(url, { signal })
-  } catch {
-    throw new RequestError(request, { status: null })
-  }
-}
+/** Null when fetch rejected, so there was no response. */
+const send = (url: string, init?: RequestInit): Promise<Response | null> => fetch(url, init).catch(() => null)
+
+const sendJson = (url: string, body: object, method = "POST") =>
+  send(url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
 
 /** The problem details of an error response, if the server sent them and not a proxy's page. */
 async function refusal(request: string, res: Response): Promise<RequestError> {
@@ -53,26 +51,66 @@ async function refusal(request: string, res: Response): Promise<RequestError> {
   })
 }
 
-/** The JSON body of a successful response, if it has the shape `valid` expects. */
-async function bodyOf<T>(request: string, res: Response, valid: (body: T) => boolean): Promise<T> {
+/** The response when it was successful; throws `SignedOut` when the session ended and a `RequestError` otherwise. */
+async function accepted(request: string, res: Response | null): Promise<Response> {
+  if (!res) throw new RequestError(request, { status: null })
+  if (res.status === 401) throw new SignedOut()
+  if (!res.ok) throw await refusal(request, res)
+  return res
+}
+
+/** The JSON body of a response that `accepted` lets through, if it has the shape `valid` expects. */
+async function bodyOf<T>(request: string, res: Response | null, valid: (body: T) => boolean): Promise<T> {
+  const answer = await accepted(request, res)
   try {
-    const body: T = await res.json()
+    const body: T = await answer.json()
     if (!valid(body)) throw new TypeError("Unexpected response")
     return body
   } catch (error) {
-    throw new RequestError(request, { status: res.status, errorName: error instanceof Error ? error.name : "Error" })
+    throw new RequestError(request, { status: answer.status, errorName: error instanceof Error ? error.name : "Error" })
   }
 }
 
-export type LoginResult =
-  { kind: "ok" } | { kind: "wrong" } | { kind: "limited"; retryAfterSeconds: number } | { kind: "failed" }
+async function getJson<T>(url: string, valid: (body: T) => boolean): Promise<T> {
+  return bodyOf(`GET ${url}`, await send(url), valid)
+}
+
+const isObject = (body: unknown) => typeof body === "object" && body !== null
+
+/** Deletes what can end by itself: a 404 says it is gone already. */
+async function deleteGone(path: string, id: string): Promise<void> {
+  const res = await send(`${path}/${encodeURIComponent(id)}`, { method: "DELETE" })
+  if (res?.status !== 404) await accepted(`DELETE ${path}/:id`, res)
+}
+
+type Limited = { kind: "limited"; retryAfterSeconds: number }
+
+const limited = (res: Response): Limited => ({
+  kind: "limited",
+  retryAfterSeconds: Number(res.headers.get("retry-after")) || 60
+})
+
+/** What `kinds` calls the response's status, else a limit's wait or `failed`. */
+function kindOf<K extends string = never>(
+  res: Response | null,
+  kinds?: Record<number, K>
+): { kind: K } | Limited | { kind: "failed" } {
+  const kind = res && kinds?.[res.status]
+  if (kind) return { kind }
+  return res?.status === 429 ? limited(res) : { kind: "failed" }
+}
+
+const resultOf = <K extends string = never>(res: Response | null, kinds?: Record<number, K>) =>
+  res?.ok ? { kind: "ok" as const } : kindOf(res, kinds)
+
+const WRONG_PASSWORD = { 403: "wrong" } as const
+
+export type LoginResult = { kind: "ok" } | { kind: "wrong" } | Limited | { kind: "failed" }
 
 /** The signed-in user, or null without a session. */
 export async function readMe(): Promise<Me | null> {
-  const res = await fetch("/api/me")
-  if (res.status === 401) return null
-  if (!res.ok) throw new Error(`/api/me answered ${res.status}`)
-  return res.json()
+  const res = await send("/api/me")
+  return res?.status === 401 ? null : bodyOf<Me>("GET /api/me", res, isObject)
 }
 
 /**
@@ -89,43 +127,18 @@ export type SetupStatus = {
 }
 
 /** `busy`: a restore runs or the server was set up meanwhile, which the setup status tells apart. */
-export type SetupRefusal =
-  { kind: "wrongToken" } | { kind: "busy" } | { kind: "limited"; retryAfterSeconds: number } | { kind: "failed" }
+export type SetupRefusal = { kind: "wrongToken" } | { kind: "busy" } | Limited | { kind: "failed" }
+
+const SETUP_REFUSALS = { 403: "wrongToken", 409: "busy" } as const
 
 export type SetupResult = { kind: "ok" } | SetupRefusal
 
-async function sendJson(url: string, body: object, method = "POST"): Promise<Response | null> {
-  try {
-    return await fetch(url, {
-      method,
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body)
-    })
-  } catch {
-    return null
-  }
-}
-
-const limited = (res: Response) => ({
-  kind: "limited" as const,
-  retryAfterSeconds: Number(res.headers.get("retry-after")) || 60
-})
-
 /** Takes the login key, never the password itself. */
 export async function logIn(email: string, loginKey: string): Promise<LoginResult> {
-  const res = await sendJson("/api/login", { email, password: loginKey })
-  if (!res) return { kind: "failed" }
-  if (res.ok) return { kind: "ok" }
-  if (res.status === 401) return { kind: "wrong" }
-  if (res.status === 429) return limited(res)
-  return { kind: "failed" }
+  return resultOf(await sendJson("/api/login", { email, password: loginKey }), { 401: "wrong" })
 }
 
-export async function readSetupStatus(): Promise<SetupStatus> {
-  const res = await fetch("/api/setup")
-  if (!res.ok) throw new Error(`/api/setup answered ${res.status}`)
-  return res.json()
-}
+export const readSetupStatus = () => getJson<SetupStatus>("/api/setup", isObject)
 
 /** Creates the first account. Takes the login key, never the password itself. */
 export async function setUp(account: {
@@ -136,43 +149,22 @@ export async function setUp(account: {
 }): Promise<SetupResult> {
   const { name, email, loginKey, token } = account
   const res = await sendJson("/api/setup", { name, email, password: loginKey, ...(token && { token }) })
-  return res?.ok ? { kind: "ok" } : setupRefusalOf(res)
-}
-
-function setupRefusalOf(res: Response | null): SetupRefusal {
-  if (res?.status === 403) return { kind: "wrongToken" }
-  if (res?.status === 409) return { kind: "busy" }
-  if (res?.status === 429) return limited(res)
-  return { kind: "failed" }
+  return resultOf(res, SETUP_REFUSALS)
 }
 
 type Invite = { id: string; expiresAt: string }
 
-export type AcceptResult =
-  | { kind: "ok" }
-  | { kind: "gone" }
-  | { kind: "emailTaken" }
-  | { kind: "limited"; retryAfterSeconds: number }
-  | { kind: "failed" }
+export type AcceptResult = { kind: "ok" } | { kind: "gone" } | { kind: "emailTaken" } | Limited | { kind: "failed" }
 
-export async function listInvites(): Promise<Invite[]> {
-  const res = await fetch("/api/invites")
-  if (!res.ok) throw new Error(`/api/invites answered ${res.status}`)
-  return res.json()
-}
+export const listInvites = () => getJson<Invite[]>("/api/invites", Array.isArray)
 
 /** The token comes back only here, so the link can be shown once. */
 export async function createInvite(): Promise<Invite & { token: string }> {
-  const res = await fetch("/api/invites", { method: "POST" })
-  if (!res.ok) throw new Error(`/api/invites answered ${res.status}`)
-  return res.json()
+  const res = await send("/api/invites", { method: "POST" })
+  return bodyOf<Invite & { token: string }>("POST /api/invites", res, isObject)
 }
 
-export async function cancelInvite(id: string): Promise<void> {
-  const res = await fetch(`/api/invites/${encodeURIComponent(id)}`, { method: "DELETE" })
-  // 404: it had expired or was used meanwhile, so it is gone either way.
-  if (!res.ok && res.status !== 404) throw new Error(`/api/invites answered ${res.status}`)
-}
+export const cancelInvite = (id: string) => deleteGone("/api/invites", id)
 
 /** Creates an account from an invite. Takes the login key, never the password itself. */
 export async function acceptInvite(account: {
@@ -183,19 +175,14 @@ export async function acceptInvite(account: {
 }): Promise<AcceptResult> {
   const { token, name, email, loginKey } = account
   const res = await sendJson("/api/invites/accept", { token, name, email, password: loginKey })
-  if (!res) return { kind: "failed" }
-  if (res.ok) return { kind: "ok" }
-  if (res.status === 404) return { kind: "gone" }
-  if (res.status === 409) return { kind: "emailTaken" }
-  if (res.status === 429) return limited(res)
-  return { kind: "failed" }
+  return resultOf(res, { 404: "gone", 409: "emailTaken" })
 }
 
 export type WrappedKeyResult =
   | { kind: "ok"; account: string; wrappedKey: string }
   | { kind: "wrong" }
   | { kind: "none" }
-  | { kind: "limited"; retryAfterSeconds: number }
+  | Limited
   | { kind: "failed" }
 
 /**
@@ -204,13 +191,9 @@ export type WrappedKeyResult =
  */
 export async function fetchWrappedKey(loginKey: string): Promise<WrappedKeyResult> {
   const res = await sendJson("/api/account/wrapped-key", { password: loginKey })
-  if (!res) return { kind: "failed" }
-  if (res.status === 401) throw new SignedOut()
-  if (res.ok) return { kind: "ok", ...(await res.json()) }
-  if (res.status === 403) return { kind: "wrong" }
-  if (res.status === 404) return { kind: "none" }
-  if (res.status === 429) return limited(res)
-  return { kind: "failed" }
+  if (res?.status === 401) throw new SignedOut()
+  if (res?.ok) return { kind: "ok", ...(await res.json()) }
+  return kindOf(res, { ...WRONG_PASSWORD, 404: "none" })
 }
 
 export type Account = {
@@ -223,12 +206,8 @@ export type Account = {
 
 /** Null while the account has no keys, before the phone set it up. */
 export async function readAccount(): Promise<Account | null> {
-  const request = "GET /api/account"
-  const res = await get(request, "/api/account")
-  if (res.status === 401) throw new SignedOut()
-  if (res.status === 404) return null
-  if (!res.ok) throw await refusal(request, res)
-  return bodyOf<Account>(request, res, (body) => typeof body === "object" && body !== null)
+  const res = await send("/api/account")
+  return res?.status === 404 ? null : bodyOf<Account>("GET /api/account", res, isObject)
 }
 
 type Usage = { id: string; name: string; used: number }
@@ -244,13 +223,7 @@ type Storage = {
   disks: { server: DiskSpace | null; backups: DiskSpace | null } | null
 }
 
-export async function readStorage(): Promise<Storage> {
-  const request = "GET /api/storage"
-  const res = await get(request, "/api/storage")
-  if (res.status === 401) throw new SignedOut()
-  if (!res.ok) throw await refusal(request, res)
-  return bodyOf<Storage>(request, res, (body) => typeof body === "object" && body !== null)
-}
+export const readStorage = () => getJson<Storage>("/api/storage", isObject)
 
 /**
  * A backup's kind (`scheduled`, `by-hand`, `before-restore`, `before-update` with the version it was made for or one
@@ -286,13 +259,7 @@ export type Backups = BackupSchedule & {
   server: { startedAt: string; memory: number; database: number; users: number }
 }
 
-export async function readBackups(): Promise<Backups> {
-  const request = "GET /api/backups"
-  const res = await get(request, "/api/backups")
-  if (res.status === 401) throw new SignedOut()
-  if (!res.ok) throw await refusal(request, res)
-  return bodyOf<Backups>(request, res, (body) => typeof body === "object" && body !== null && Array.isArray(body.files))
-}
+export const readBackups = () => getJson<Backups>("/api/backups", (body) => Array.isArray(body?.files))
 
 /** Starts a backup by hand; true when one runs now, this one or one started before. */
 export async function startBackup(): Promise<boolean> {
@@ -305,8 +272,7 @@ export async function saveSchedule(
   schedule: BackupSchedule,
   loginKey: string
 ): Promise<{ kind: "ok" } | PasswordRefusal> {
-  const res = await sendJson("/api/backups/schedule", { ...schedule, password: loginKey }, "PUT")
-  return res?.ok ? { kind: "ok" } : refusalOf(res)
+  return resultOf(await sendJson("/api/backups/schedule", { ...schedule, password: loginKey }, "PUT"), WRONG_PASSWORD)
 }
 
 /** Starts restoring a backup from the folder; takes the login key. */
@@ -315,10 +281,7 @@ export async function startRestore(
   loginKey: string
 ): Promise<{ kind: "ok" } | { kind: "gone" } | { kind: "running" } | PasswordRefusal> {
   const res = await sendJson("/api/backups/restore", { name, password: loginKey })
-  if (res?.status === 202) return { kind: "ok" }
-  if (res?.status === 404) return { kind: "gone" }
-  if (res?.status === 409) return { kind: "running" }
-  return refusalOf(res)
+  return kindOf(res, { 202: "ok", ...WRONG_PASSWORD, 404: "gone", 409: "running" })
 }
 
 /** The backups a server without a setup offers to restore, with how its last restore from the setup failed. */
@@ -327,7 +290,7 @@ export type SetupBackups = Pick<Backups, "dir" | "files" | "problem" | "restore"
 export async function listSetupBackups(token: string): Promise<{ kind: "ok"; backups: SetupBackups } | SetupRefusal> {
   const res = await sendJson("/api/setup/backups", { ...(token && { token }) })
   if (res?.ok) return { kind: "ok", backups: await res.json() }
-  return setupRefusalOf(res)
+  return kindOf(res, SETUP_REFUSALS)
 }
 
 export async function startSetupRestore(
@@ -335,9 +298,7 @@ export async function startSetupRestore(
   token: string
 ): Promise<{ kind: "ok" } | { kind: "gone" } | SetupRefusal> {
   const res = await sendJson("/api/setup/restore", { name, ...(token && { token }) })
-  if (res?.status === 202) return { kind: "ok" }
-  if (res?.status === 404) return { kind: "gone" }
-  return setupRefusalOf(res)
+  return kindOf(res, { 202: "ok", ...SETUP_REFUSALS, 404: "gone" })
 }
 
 /** Keeps the sealed recovery key with this session, so the browser opens the history without the password. */
@@ -348,39 +309,38 @@ export async function storeKeptKey(keptKey: string): Promise<boolean> {
 
 /** Null when this session keeps no key, or no longer: Lock and 7 days end it. */
 export async function readKeptKey(): Promise<string | null> {
-  const res = await fetch("/api/session/kept-key")
-  if (res.status === 401) throw new SignedOut()
-  if (res.status === 404) return null
-  if (!res.ok) throw new Error(`/api/session/kept-key answered ${res.status}`)
-  return (await res.json()).keptKey
+  const res = await send("/api/session/kept-key")
+  if (res?.status === 404) return null
+  const { keptKey } = await bodyOf<{ keptKey: string }>(
+    "GET /api/session/kept-key",
+    res,
+    (body) => typeof body?.keptKey === "string"
+  )
+  return keptKey
 }
 
 export async function forgetKeptKey(): Promise<void> {
-  const res = await fetch("/api/session/kept-key", { method: "DELETE" })
-  if (!res.ok) throw new Error(`/api/session/kept-key answered ${res.status}`)
+  await accepted("DELETE /api/session/kept-key", await send("/api/session/kept-key", { method: "DELETE" }))
 }
 
 /** Opens this session's QR code for a phone, replacing the one it had. */
 export async function openUnlockRequest(): Promise<{ id: string }> {
-  const request = "POST /api/unlock-request"
   const res = await sendJson("/api/unlock-request", {})
-  if (!res) throw new RequestError(request, { status: null })
-  if (res.status === 401) throw new SignedOut()
-  if (!res.ok) throw await refusal(request, res)
-  return bodyOf<{ id: string }>(request, res, (body) => typeof body?.id === "string")
+  return bodyOf<{ id: string }>("POST /api/unlock-request", res, (body) => typeof body?.id === "string")
 }
 
 /** The phone's sealed answer, which the server hands over once; `gone` once the code expired or another replaced it. */
 type UnlockAnswer = { kind: "sealed"; sealed: string } | { kind: "waiting" } | { kind: "gone" }
 
 export async function readUnlockAnswer(id: string): Promise<UnlockAnswer> {
-  const request = "GET /api/unlock-request/:id"
-  const res = await get(request, `/api/unlock-request/${encodeURIComponent(id)}`)
-  if (res.status === 401) throw new SignedOut()
-  if (res.status === 404) return { kind: "gone" }
-  if (res.status === 204) return { kind: "waiting" }
-  if (!res.ok) throw await refusal(request, res)
-  const { sealed } = await bodyOf<{ sealed: string }>(request, res, (body) => typeof body?.sealed === "string")
+  const res = await send(`/api/unlock-request/${encodeURIComponent(id)}`)
+  if (res?.status === 404) return { kind: "gone" }
+  if (res?.status === 204) return { kind: "waiting" }
+  const { sealed } = await bodyOf<{ sealed: string }>(
+    "GET /api/unlock-request/:id",
+    res,
+    (body) => typeof body?.sealed === "string"
+  )
   return { kind: "sealed", sealed }
 }
 
@@ -393,18 +353,10 @@ export type BrowserSession = {
   keptUntil: string | null
 }
 
-export async function listSessions(): Promise<BrowserSession[]> {
-  const res = await fetch("/api/sessions")
-  if (!res.ok) throw new Error(`/api/sessions answered ${res.status}`)
-  return res.json()
-}
+export const listSessions = () => getJson<BrowserSession[]>("/api/sessions", Array.isArray)
 
 /** Signs another browser out at once; its kept key goes with it. */
-export async function signOutSession(id: string): Promise<void> {
-  const res = await fetch(`/api/sessions/${encodeURIComponent(id)}`, { method: "DELETE" })
-  // 404: it signed out or expired meanwhile, so it is gone either way.
-  if (!res.ok && res.status !== 404) throw new Error(`/api/sessions answered ${res.status}`)
-}
+export const signOutSession = (id: string) => deleteGone("/api/sessions", id)
 
 export type ServerChecks = {
   proxy: "none" | "trusted" | "untrusted"
@@ -418,9 +370,7 @@ export type ServerChecks = {
 /** The server's side of the setup check, with when it was asked and answered, to compare the clocks. */
 export async function readChecks(): Promise<{ server: ServerChecks; sentAt: number; receivedAt: number }> {
   const sentAt = Date.now()
-  const res = await fetch("/api/checks")
-  if (!res.ok) throw new Error(`/api/checks answered ${res.status}`)
-  const server: ServerChecks = await res.json()
+  const server = await getJson<ServerChecks>("/api/checks", isObject)
   return { server, sentAt, receivedAt: Date.now() }
 }
 
@@ -471,17 +421,10 @@ export async function readDays(
 ): Promise<StoredDay[]> {
   const days: StoredDay[] = []
   for (let next: number | null = from; next !== null;) {
-    const request = "GET /api/days"
-    const res = await get(
-      request,
-      `/api/days?from=${next}&to=${to}&blocks=${blocks}${summary ? "&summary=true" : ""}`,
-      signal
-    )
-    if (res.status === 401) throw new SignedOut()
-    if (!res.ok) throw await refusal(request, res)
-    const page = await bodyOf<{ days: StoredDay[]; next: number | null }>(
-      request,
-      res,
+    const url = `/api/days?from=${next}&to=${to}&blocks=${blocks}${summary ? "&summary=true" : ""}`
+    const page: { days: StoredDay[]; next: number | null } = await bodyOf(
+      "GET /api/days",
+      await send(url, { signal }),
       (body) => Array.isArray(body?.days) && body.days.every((day) => Array.isArray(day?.inventory))
     )
     days.push(...page.days)
@@ -491,9 +434,9 @@ export async function readDays(
 }
 
 export async function logOut(): Promise<void> {
-  const res = await fetch("/api/logout", { method: "POST" })
+  const res = await send("/api/logout", { method: "POST" })
   // 401: the session had already ended.
-  if (!res.ok && res.status !== 401) throw new Error(`/api/logout answered ${res.status}`)
+  if (res?.status !== 401) await accepted("POST /api/logout", res)
 }
 
 /** `identity` is the phone ID its blocks carry as `device`, null until it records; `lastDay` the newest UTC day of them. */
@@ -510,16 +453,9 @@ export type Device = {
   status: string | null
 }
 
-export type PasswordRefusal = { kind: "wrong" } | { kind: "limited"; retryAfterSeconds: number } | { kind: "failed" }
+export type PasswordRefusal = { kind: "wrong" } | Limited | { kind: "failed" }
 
-const refusalOf = (res: Response | null): PasswordRefusal =>
-  res?.status === 403 ? { kind: "wrong" } : res?.status === 429 ? limited(res) : { kind: "failed" }
-
-export async function listDevices(): Promise<Device[]> {
-  const res = await fetch("/api/devices")
-  if (!res.ok) throw new Error(`/api/devices answered ${res.status}`)
-  return res.json()
-}
+export const listDevices = () => getJson<Device[]>("/api/devices", Array.isArray)
 
 /**
  * A code a phone trades for its own token within 10 minutes, and when it ends by this browser's clock, which may be off
@@ -529,7 +465,7 @@ export async function createPairing(
   loginKey: string
 ): Promise<{ kind: "ok"; code: string; until: number } | PasswordRefusal> {
   const res = await sendJson("/api/pairings", { password: loginKey })
-  if (!res?.ok) return refusalOf(res)
+  if (!res?.ok) return kindOf(res, WRONG_PASSWORD)
   try {
     const { code, expiresAt }: { code: string; expiresAt: string } = await res.json()
     const served = Date.parse(res.headers.get("date") ?? "")
@@ -545,14 +481,14 @@ export async function createPairing(
 
 /** Ends the open pairing code, so one left on screen pairs nothing. Best effort: it ends by itself after 10 minutes. */
 export async function cancelPairing(): Promise<void> {
-  await fetch("/api/pairings", { method: "DELETE" }).catch(() => {})
+  await send("/api/pairings", { method: "DELETE" })
 }
 
 /** Ends the device's access at once; its history stays. Takes the login key, never the password itself. */
 export async function removeDevice(id: string, loginKey: string): Promise<{ kind: "ok" } | PasswordRefusal> {
   const res = await sendJson(`/api/devices/${encodeURIComponent(id)}`, { password: loginKey }, "DELETE")
   // 404: removed meanwhile, from another tab or by a phone switch.
-  return res?.ok || res?.status === 404 ? { kind: "ok" } : refusalOf(res)
+  return resultOf(res, { ...WRONG_PASSWORD, 404: "ok" })
 }
 
 export type Basemap = { style: string; dark: string | null; attribution: string }
@@ -571,19 +507,10 @@ export type MapLayer = {
 /** What admins set for everyone on the server; without a `map` of theirs maps.mxd.codes is the basemap. */
 export type MapSource = { map: Basemap | null; layers: MapLayer[] }
 
-export async function readMap(): Promise<MapSource> {
-  const request = "GET /api/map"
-  const res = await get(request, "/api/map")
-  if (res.status === 401) throw new SignedOut()
-  if (!res.ok) throw await refusal(request, res)
-  return bodyOf<MapSource>(request, res, (body) => typeof body?.map === "object" && Array.isArray(body.layers))
-}
+export const readMap = () =>
+  getJson<MapSource>("/api/map", (body) => typeof body?.map === "object" && Array.isArray(body.layers))
 
-export type MapStoreResult =
-  | { kind: "ok" }
-  | { kind: "refused"; message: string }
-  | { kind: "limited"; retryAfterSeconds: number }
-  | { kind: "failed" }
+export type MapStoreResult = { kind: "ok" } | { kind: "refused"; message: string } | Limited | { kind: "failed" }
 
 /** Admins only; an empty style brings maps.mxd.codes back. */
 export const storeBasemap = (map: { style: string; dark: string; attribution: string }) =>
@@ -602,13 +529,11 @@ async function storeMap(method: "PUT" | "POST", url: string, body: object): Prom
     const { problem } = await refusal(`${method} /api/map`, res)
     if (problem.detail) return { kind: "refused", message: problem.detail }
   }
-  return res?.status === 429 ? limited(res) : { kind: "failed" }
+  return kindOf<never>(res)
 }
 
 export async function deleteMapLayer(id: string): Promise<void> {
-  const res = await fetch(`/api/map/layers/${id}`, { method: "DELETE" })
-  if (res.status === 401) throw new SignedOut()
-  if (!res.ok) throw new Error(`/api/map/layers answered ${res.status}`)
+  await accepted("DELETE /api/map/layers/:id", await send(`/api/map/layers/${id}`, { method: "DELETE" }))
 }
 
 /** False when it didn't reach the server or was refused, 404 for a phone removed meanwhile included. */
@@ -620,29 +545,19 @@ export async function setMailWhenSilent(id: string, on: boolean): Promise<boolea
 /** A running live link of the user's, with the name of the phone that sends its points. */
 type LiveLinkRow = { id: string; device: string; createdAt: string; endsAt: string }
 
-export async function listLiveLinks(): Promise<LiveLinkRow[]> {
-  const res = await fetch("/api/live-links")
-  if (!res.ok) throw new Error(`/api/live-links answered ${res.status}`)
-  return res.json()
-}
+export const listLiveLinks = () => getJson<LiveLinkRow[]>("/api/live-links", Array.isArray)
 
 /** Ends a link at once; the server deletes its points with it. */
-export async function endLiveLink(id: string): Promise<void> {
-  const res = await fetch(`/api/live-links/${encodeURIComponent(id)}`, { method: "DELETE" })
-  // 404: it ended meanwhile, so it is gone either way.
-  if (!res.ok && res.status !== 404) throw new Error(`/api/live-links answered ${res.status}`)
-}
+export const endLiveLink = (id: string) => deleteGone("/api/live-links", id)
 
 type LiveBlocks = { endsAt: string; blocks: { number: number; block: string }[]; more: boolean }
 
 /** The blocks a live link holds after `after`, or null once it ended, also for a link that never existed. */
 export async function readLiveBlocks(id: string, after: number, signal?: AbortSignal): Promise<LiveBlocks | null> {
-  const request = "GET /api/live/:id"
-  const res = await get(request, `/api/live/${encodeURIComponent(id)}?after=${after}`, signal)
-  if (res.status === 404) return null
-  if (!res.ok) throw await refusal(request, res)
+  const res = await send(`/api/live/${encodeURIComponent(id)}?after=${after}`, { signal })
+  if (res?.status === 404) return null
   return bodyOf<LiveBlocks>(
-    request,
+    "GET /api/live/:id",
     res,
     (body) => typeof body?.endsAt === "string" && Array.isArray(body.blocks) && typeof body.more === "boolean"
   )
@@ -651,13 +566,7 @@ export async function readLiveBlocks(id: string, after: number, signal?: AbortSi
 /** Local dates whose points are hidden until the phone removes them for good at `purgeAt`. */
 export type TrashEntry = { id: string; from: string; to: string; points: number; trashedAt: string; purgeAt: string }
 
-export async function readTrash(): Promise<TrashEntry[]> {
-  const request = "GET /api/trash"
-  const res = await get(request, "/api/trash")
-  if (res.status === 401) throw new SignedOut()
-  if (!res.ok) throw await refusal(request, res)
-  return bodyOf<TrashEntry[]>(request, res, Array.isArray)
-}
+export const readTrash = () => getJson<TrashEntry[]>("/api/trash", Array.isArray)
 
 /** The new entry, or null when it didn't work. */
 export async function moveToTrash(from: string, to: string, points: number): Promise<TrashEntry | null> {
@@ -667,12 +576,8 @@ export async function moveToTrash(from: string, to: string, points: number): Pro
 
 /** False when it didn't reach the server or was refused for a limit; 404 and 409 show in the reloaded list. */
 export async function restoreTrash(id: string): Promise<boolean> {
-  try {
-    const res = await fetch(`/api/trash/${encodeURIComponent(id)}`, { method: "DELETE" })
-    return res.ok || res.status === 404 || res.status === 409
-  } catch {
-    return false
-  }
+  const res = await send(`/api/trash/${encodeURIComponent(id)}`, { method: "DELETE" })
+  return res !== null && (res.ok || res.status === 404 || res.status === 409)
 }
 
 /** A list the browser seals and replaces whole (FORMATS.md), and the field the server carries it in. */
@@ -682,13 +587,8 @@ export type ListAddress = { path: "places" | "trip-edits"; field: "places" | "ed
 export type StoredList = { version: number; sealed: string | null }
 
 export async function readList({ path, field }: ListAddress): Promise<StoredList> {
-  const request = `GET /api/${path}`
-  const res = await get(request, `/api/${path}`)
-  if (res.status === 401) throw new SignedOut()
-  if (!res.ok) throw await refusal(request, res)
-  const body = await bodyOf<Record<string, unknown>>(
-    request,
-    res,
+  const body = await getJson<Record<string, unknown>>(
+    `/api/${path}`,
     (body) => Number.isSafeInteger(body?.version) && (body[field] === null || typeof body[field] === "string")
   )
   return { version: body.version as number, sealed: body[field] as string | null }
@@ -700,19 +600,17 @@ export async function writeList(
   version: number,
   sealed: string
 ): Promise<number | "changed"> {
-  const request = `PUT /api/${path}`
   const res = await sendJson(`/api/${path}`, { version, [field]: sealed }, "PUT")
-  if (!res) throw new RequestError(request, { status: null })
-  if (res.status === 401) throw new SignedOut()
-  if (res.status === 409) return "changed"
-  if (!res.ok) throw await refusal(request, res)
-  return (await bodyOf<{ version: number }>(request, res, (body) => Number.isSafeInteger(body?.version))).version
+  if (res?.status === 409) return "changed"
+  const { version: stored } = await bodyOf<{ version: number }>(`PUT /api/${path}`, res, (body) =>
+    Number.isSafeInteger(body?.version)
+  )
+  return stored
 }
 
 /** Takes the login key, never the password itself. */
 export async function emptyTrash(loginKey: string): Promise<{ kind: "ok" } | PasswordRefusal> {
-  const res = await sendJson("/api/trash/empty", { password: loginKey })
-  return res?.ok ? { kind: "ok" } : refusalOf(res)
+  return resultOf(await sendJson("/api/trash/empty", { password: loginKey }), WRONG_PASSWORD)
 }
 
 /**
@@ -723,7 +621,7 @@ export async function createImport(
   loginKey: string
 ): Promise<{ kind: "ok"; id: string; token: string } | PasswordRefusal> {
   const res = await sendJson("/api/imports", { password: loginKey })
-  if (!res?.ok) return refusalOf(res)
+  if (!res?.ok) return kindOf(res, WRONG_PASSWORD)
   try {
     const { id, token }: { id: string; token: string } = await res.json()
     return { kind: "ok", id, token }
@@ -740,21 +638,9 @@ export type UploadResult =
  * the page stopped waiting would be sealed again in a new series on Continue.
  */
 export async function uploadImportBatch(token: string, blocks: string[]): Promise<UploadResult[]> {
-  const request = "POST /api/imports/batches"
-  let res: Response
-  try {
-    res = await fetch("/api/imports/batches", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ token, blocks })
-    })
-  } catch {
-    throw new RequestError(request, { status: null })
-  }
-  if (res.status === 401) throw new SignedOut()
-  if (!res.ok) throw await refusal(request, res)
+  const res = await sendJson("/api/imports/batches", { token, blocks })
   const body = await bodyOf<{ blocks: { result: UploadResult }[] }>(
-    request,
+    "POST /api/imports/batches",
     res,
     (body) => Array.isArray(body?.blocks) && body.blocks.length === blocks.length
   )
@@ -763,11 +649,7 @@ export async function uploadImportBatch(token: string, blocks: string[]): Promis
 
 export type User = { id: string; name: string; email: string; role: "admin" | "user" }
 
-export async function listUsers(): Promise<User[]> {
-  const res = await fetch("/api/users")
-  if (!res.ok) throw new Error(`/api/users answered ${res.status}`)
-  return res.json()
-}
+export const listUsers = () => getJson<User[]>("/api/users", Array.isArray)
 
 /** A link that sets a new password for the user. Takes the admin's login key, never the password itself. */
 export async function createPasswordReset(
@@ -775,7 +657,7 @@ export async function createPasswordReset(
   loginKey: string
 ): Promise<{ kind: "ok"; token: string } | PasswordRefusal> {
   const res = await sendJson(`/api/users/${encodeURIComponent(id)}/password-reset`, { password: loginKey })
-  if (!res?.ok) return refusalOf(res)
+  if (!res?.ok) return kindOf(res, WRONG_PASSWORD)
   try {
     return { kind: "ok", token: (await res.json()).token }
   } catch {
@@ -783,15 +665,12 @@ export async function createPasswordReset(
   }
 }
 
-export type ResetRefusal = { kind: "gone" } | { kind: "limited"; retryAfterSeconds: number } | { kind: "failed" }
-
-const resetRefusalOf = (res: Response | null): ResetRefusal =>
-  res?.status === 404 ? { kind: "gone" } : res?.status === 429 ? limited(res) : { kind: "failed" }
+export type ResetRefusal = { kind: "gone" } | Limited | { kind: "failed" }
 
 /** The email the reset link is for, which the login key needs. */
 export async function readResetEmail(token: string): Promise<{ kind: "ok"; email: string } | ResetRefusal> {
   const res = await sendJson("/api/password-reset/email", { token })
-  if (!res?.ok) return resetRefusalOf(res)
+  if (!res?.ok) return kindOf(res, { 404: "gone" })
   try {
     return { kind: "ok", email: (await res.json()).email }
   } catch {
@@ -801,26 +680,18 @@ export async function readResetEmail(token: string): Promise<{ kind: "ok"; email
 
 /** Sets the new password and signs this browser in. Takes the login key, never the password itself. */
 export async function resetPassword(token: string, loginKey: string): Promise<{ kind: "ok" } | ResetRefusal> {
-  const res = await sendJson("/api/password-reset", { token, password: loginKey })
-  return res?.ok ? { kind: "ok" } : resetRefusalOf(res)
+  return resultOf(await sendJson("/api/password-reset", { token, password: loginKey }), { 404: "gone" })
 }
 
 /** Mails a reset link if an account uses the email; the answer is the same when none does. */
-export async function requestReset(
-  email: string
-): Promise<{ kind: "ok" } | { kind: "limited"; retryAfterSeconds: number } | { kind: "failed" }> {
-  const res = await sendJson("/api/password-reset/request", { email })
-  if (res?.ok) return { kind: "ok" }
-  return res?.status === 429 ? limited(res) : { kind: "failed" }
+export async function requestReset(email: string): Promise<{ kind: "ok" } | Limited | { kind: "failed" }> {
+  return resultOf(await sendJson("/api/password-reset/request", { email }))
 }
 
-export async function rename(
-  name: string
-): Promise<{ kind: "ok" } | { kind: "limited"; retryAfterSeconds: number } | { kind: "failed" }> {
+export async function rename(name: string): Promise<{ kind: "ok" } | Limited | { kind: "failed" }> {
   const res = await sendJson("/api/me", { name }, "PATCH")
   if (res?.status === 401) throw new SignedOut()
-  if (res?.ok) return { kind: "ok" }
-  return res?.status === 429 ? limited(res) : { kind: "failed" }
+  return resultOf(res)
 }
 
 export type LoginChange = { password: string; email: string; newPassword: string; wrappedKey: string | null }
@@ -835,6 +706,5 @@ export async function changeLogin(change: LoginChange): Promise<LoginChangeResul
   const res = await sendJson("/api/me/login", change)
   // Also when a reset ended the session while the password was checked.
   if (res?.status === 401) throw new SignedOut()
-  if (res?.ok) return { kind: "ok" }
-  return res?.status === 409 ? { kind: "emailTaken" } : refusalOf(res)
+  return resultOf(res, { ...WRONG_PASSWORD, 409: "emailTaken" })
 }
