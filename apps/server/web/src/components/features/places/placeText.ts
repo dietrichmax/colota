@@ -51,8 +51,8 @@ export function placeStats(visits: readonly HistoryStay[], today: string) {
       label: `${visits.length === 1 ? "visit" : "visits"} since ${dayText(first.date, today)}`
     },
     { value: dayText(last.date, today), label: `last visit, ${timeOf(last)}` },
-    { value: duration(spent), label: "time spent here" },
-    { value: duration(spent / visits.length), label: "average visit" }
+    { value: duration(spent), label: "estimated time here" },
+    { value: duration(spent / visits.length), label: "estimated average visit" }
   ]
 }
 

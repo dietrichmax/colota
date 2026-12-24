@@ -129,7 +129,12 @@ export function PlacePage({
             {visits && (
               <>
                 <h2 className="place-visits-title">Visits</h2>
-                {visits.length ? (
+                <p className="place-note">
+                  {visits.length
+                    ? "Times are estimates. Gaps in a day's recording count as time here, and a stay over midnight counts as one visit per day."
+                    : `No stay in your history is within ${place.radius} m of this place.`}
+                </p>
+                {visits.length > 0 && (
                   <Card aria-label="Visits, newest first">
                     <ol className="place-visits">
                       {visits.slice(0, shown).map((visit) => {
@@ -153,8 +158,6 @@ export function PlacePage({
                       </Button>
                     )}
                   </Card>
-                ) : (
-                  <p className="place-note">No stay in your history is within {place.radius} m of this place.</p>
                 )}
               </>
             )}
