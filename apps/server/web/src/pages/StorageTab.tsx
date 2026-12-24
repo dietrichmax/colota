@@ -46,14 +46,7 @@ export function StorageTab({ locked, history, onRetry, onUnlock }: Props) {
   const { data, failed, reload } = useLoad(readStorage)
 
   if (failed) {
-    return (
-      <ErrorMessage>
-        Loading the storage didn't work.{" "}
-        <Button variant="plain" onClick={reload}>
-          Try again
-        </Button>
-      </ErrorMessage>
-    )
+    return <ErrorMessage onRetry={reload}>Loading the storage didn't work.</ErrorMessage>
   }
   if (!data) return null
   const { used, days, limit, household, disks } = data
