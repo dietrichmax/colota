@@ -7,7 +7,7 @@ import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
 import { failure } from "../errors.ts"
 import { readCookie, SESSION_COOKIE } from "../http/cookies.ts"
-import { bytes, idParams, object } from "../http/schemas.ts"
+import { bytes, idParams, object, strictObject } from "../http/schemas.ts"
 import { countSessionRead, countUnlockPoll } from "../http/limits.ts"
 import {
   answerUnlockRequest,
@@ -53,7 +53,7 @@ export function unlockRoutes(app: FastifyInstance, pool: Pool) {
 
   app.post<{ Params: { id: string }; Body: { sealed: string } }>(
     "/v1/unlock-requests/:id",
-    { config: { device: "upload" }, schema: { params: idParams, body: object({ sealed: bytes(60) }) } },
+    { config: { device: "upload" }, schema: { params: idParams, body: strictObject({ sealed: bytes(60) }) } },
     async ({ device, params, body }, reply) => {
       if (!(await answerUnlockRequest(pool, device, params.id, Buffer.from(body.sealed, "base64")))) {
         throw failure(404, "This QR code is not waiting for this account")
