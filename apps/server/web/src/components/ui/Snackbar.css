@@ -27,21 +27,6 @@
   cursor: pointer;
 }
 
-@media (hover: hover) {
-  .snackbar-action:hover {
-    background-image: var(--hover-layer);
-  }
-}
-
-.snackbar-action:active {
-  background-image: var(--press-layer);
-}
-
-.snackbar-action:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
-}
-
 .snackbar span {
   flex: 1 1 auto;
 }

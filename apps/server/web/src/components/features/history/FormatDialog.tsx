@@ -29,6 +29,7 @@ export function FormatDialog({ ref, title, subtitle, onPick }: Props) {
           <li key={format}>
             <button
               type="button"
+              className="pressable"
               onClick={() => {
                 close()
                 onPick(format)

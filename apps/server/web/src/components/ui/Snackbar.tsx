@@ -31,7 +31,7 @@ export function Snackbar({ message, action, onClose }: Props) {
     <div className="snackbar floating" role="status">
       <span>{message}</span>
       {action && (
-        <button type="button" className="snackbar-action" onClick={action.onClick}>
+        <button type="button" className="pressable snackbar-action" onClick={action.onClick}>
           {action.label}
         </button>
       )}

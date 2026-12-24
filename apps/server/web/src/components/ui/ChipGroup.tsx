@@ -34,6 +34,7 @@ export function ChipGroup<T extends string | number>({
         <button
           key={option.value}
           type="button"
+          className="pressable"
           aria-pressed={value === option.value}
           onClick={() => value !== option.value && onPick(option.value)}
         >

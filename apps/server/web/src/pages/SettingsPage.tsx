@@ -128,7 +128,7 @@ export function SettingsPage({
                 return (
                   <li key={id}>
                     <a
-                      className="pick-row"
+                      className="pressable pick-row"
                       href={routeHash({ page: "settings", tab: id })}
                       id={itemId(id)}
                       aria-current={id === current ? "page" : undefined}

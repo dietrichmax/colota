@@ -78,7 +78,7 @@ export function DayPicker({ range, today, onChange }: Props) {
         ref={date}
         type="button"
         id="day-picker-date"
-        className="day-picker-date"
+        className="pressable day-picker-date"
         aria-haspopup="dialog"
         aria-label={`Choose dates, ${name}`}
         onClick={show}
@@ -100,13 +100,14 @@ export function DayPicker({ range, today, onChange }: Props) {
               <button
                 key={preset}
                 type="button"
+                className="pressable"
                 aria-current={!custom && current === preset ? "true" : undefined}
                 onClick={() => choose({ ...presetRange(preset, today), preset })}
               >
                 {label}
               </button>
             ))}
-            <button type="button" aria-pressed={custom !== null} onClick={startCustom}>
+            <button type="button" className="pressable" aria-pressed={custom !== null} onClick={startCustom}>
               Custom range
             </button>
           </div>
