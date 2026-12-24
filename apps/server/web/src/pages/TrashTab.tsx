@@ -45,14 +45,7 @@ export function TrashTab({ email }: { email: string }) {
   }
 
   if (failed) {
-    return (
-      <ErrorMessage>
-        Loading the trash didn't work.{" "}
-        <Button variant="plain" onClick={reload}>
-          Try again
-        </Button>
-      </ErrorMessage>
-    )
+    return <ErrorMessage onRetry={reload}>Loading the trash didn't work.</ErrorMessage>
   }
   if (!data) return null
   const now = Date.now()

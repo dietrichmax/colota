@@ -33,14 +33,7 @@ export function LiveLinkList() {
   }
 
   if (loadFailed) {
-    return (
-      <ErrorMessage>
-        Loading your live links didn't work.{" "}
-        <Button variant="plain" onClick={reload}>
-          Try again
-        </Button>
-      </ErrorMessage>
-    )
+    return <ErrorMessage onRetry={reload}>Loading your live links didn't work.</ErrorMessage>
   }
   if (!links) return null
   const now = Date.now()

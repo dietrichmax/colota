@@ -62,14 +62,7 @@ function AdminBackups({ me }: Props) {
   }
 
   if (failed && !restoring) {
-    return (
-      <ErrorMessage>
-        Loading the backups didn't work.{" "}
-        <Button variant="plain" onClick={reload}>
-          Try again
-        </Button>
-      </ErrorMessage>
-    )
+    return <ErrorMessage onRetry={reload}>Loading the backups didn't work.</ErrorMessage>
   }
   if (!data) return null
   const { files, problem, lastFailure, backup, server } = data

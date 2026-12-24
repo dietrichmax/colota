@@ -75,21 +75,9 @@ export function DevicesTab({ email, sendsMail, version, recoveryKey, onAddPhone,
               onRefresh={load}
             />
           )}
-          {loadFailed && (
-            <ErrorMessage>
-              Loading your phones didn't work.{" "}
-              <Button variant="plain" onClick={load}>
-                Try again
-              </Button>
-            </ErrorMessage>
-          )}
+          {loadFailed && <ErrorMessage onRetry={load}>Loading your phones didn't work.</ErrorMessage>}
           {recoveryKey && statusesFailed && (
-            <ErrorMessage>
-              Opening your phones' status didn't work.{" "}
-              <Button variant="plain" onClick={reopen}>
-                Try again
-              </Button>
-            </ErrorMessage>
+            <ErrorMessage onRetry={reopen}>Opening your phones' status didn't work.</ErrorMessage>
           )}
         </div>
         {shown && (

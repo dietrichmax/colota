@@ -50,14 +50,7 @@ export function MapTab({ onTitle }: Props) {
   }
 
   if (failed) {
-    return (
-      <ErrorMessage>
-        Loading the map settings didn't work.{" "}
-        <Button variant="plain" onClick={reload}>
-          Try again
-        </Button>
-      </ErrorMessage>
-    )
+    return <ErrorMessage onRetry={reload}>Loading the map settings didn't work.</ErrorMessage>
   }
   if (data === undefined) return null
   if (editing === "basemap") return <BasemapForm map={data.map} onClose={close} />
