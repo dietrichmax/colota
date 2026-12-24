@@ -3,8 +3,8 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { useCallback, useEffect, useState } from "react"
-import { type Backups, type Me, readBackups, type RestoreState, SignedOut, startBackup } from "../api.ts"
+import { useEffect, useState } from "react"
+import { type Backups, type Me, readBackups, type RestoreState, startBackup } from "../api.ts"
 import { BackupList } from "../components/features/backups/BackupList.tsx"
 import { BackupSchedule } from "../components/features/backups/BackupSchedule.tsx"
 import { restoreText, whenText } from "../components/features/backups/backupText.ts"
@@ -34,15 +34,7 @@ export function BackupsTab({ me, onSignedOut }: Props) {
 
 function AdminBackups({ me, onSignedOut }: Props) {
   // A restore can bring back a state without this session.
-  const read = useCallback(
-    () =>
-      readBackups().catch((error) => {
-        if (error instanceof SignedOut) onSignedOut()
-        throw error
-      }),
-    [onSignedOut]
-  )
-  const { data, failed, reload } = useLoad(read)
+  const { data, failed, reload } = useLoad(readBackups, onSignedOut)
   const [starting, setStarting] = useState(false)
   const [startFailed, setStartFailed] = useState(false)
   // A restore holds every table, so the reads after it started can wait and time out until it ends.

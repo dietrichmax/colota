@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useState } from "react"
-import { type Account, readUnlockAnswer } from "../../../api.ts"
+import { type Account, readUnlockAnswer, SignedOut } from "../../../api.ts"
 import { newPhoneCode, openPhoneAnswer, type PhoneCode } from "../../../history/phoneUnlock.ts"
 import { keyCheckOf } from "../../../history/unlock.ts"
 import { usePageVisible } from "../../../hooks/usePageVisible.ts"
@@ -26,12 +26,13 @@ type Props = {
   phone: string | null
   /** Resolves with the message to show, or null when it worked. */
   onUnlocked: (recoveryKey: Uint8Array) => Promise<string | null>
+  onSignedOut: () => void
   /** The smaller code of the dialog over the locked history. */
   compact?: boolean
 }
 
 /** A one-time code a phone of the same account scans to open the history here, without the password. */
-export function PhoneUnlock({ account, phone, onUnlocked, compact }: Props) {
+export function PhoneUnlock({ account, phone, onUnlocked, onSignedOut, compact }: Props) {
   const [round, setRound] = useState(0)
   const [state, setState] = useState<State>({ kind: "making" })
   // Tabs of one session share one code, so only the shown tab holds it and a tab shown again makes a new one.
@@ -65,7 +66,13 @@ export function PhoneUnlock({ account, phone, onUnlocked, compact }: Props) {
       if (failed) end(failed)
     }
     async function poll() {
-      const answer = await readUnlockAnswer(code!.id).catch(() => null)
+      const answer = await readUnlockAnswer(code!.id).catch((error) => {
+        if (polling && error instanceof SignedOut) {
+          stop()
+          onSignedOut()
+        }
+        return null
+      })
       if (!polling || !answer || answer.kind === "waiting") return
       if (answer.kind === "gone") end(EXPIRED)
       else await take(answer.sealed)
@@ -80,14 +87,17 @@ export function PhoneUnlock({ account, phone, onUnlocked, compact }: Props) {
         timer = setInterval(poll, POLL_MS)
         expiry = setTimeout(() => end(EXPIRED), CODE_MS)
       },
-      () => end("The code couldn't be created. Try again.")
+      (error) => {
+        if (mounted && error instanceof SignedOut) onSignedOut()
+        else end("The code couldn't be created. Try again.")
+      }
     )
     return () => {
       mounted = false
       stop()
       code?.key.fill(0)
     }
-  }, [round, visible, account, onUnlocked])
+  }, [round, visible, account, onUnlocked, onSignedOut])
 
   return (
     <div className={compact ? "phone-unlock compact" : "phone-unlock"}>

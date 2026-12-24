@@ -121,7 +121,11 @@ export function useImport(email: string, onSignedOut: () => void) {
     } catch {
       return passwordMessage({ kind: "failed" }, STARTING)
     }
-    const opened = await unlockWith(keys)
+    const opened = await unlockWith(keys).catch(() => null)
+    if (!opened) {
+      onSignedOut()
+      return null
+    }
     if (opened.kind !== "ok") return unlockMessage(opened, STARTING)
     const created = await createImport(keys.loginKey)
     if (created.kind !== "ok" || !shown.current) {

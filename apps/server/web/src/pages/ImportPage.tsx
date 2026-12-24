@@ -40,7 +40,7 @@ export function ImportPage({ email, accountMenu, onAddPhone, onOpenHistory, onSi
     email,
     onSignedOut
   )
-  const account = useLoad(readAccount)
+  const account = useLoad(readAccount, onSignedOut)
   const heading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => heading.current?.focus(), [])

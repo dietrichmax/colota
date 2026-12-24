@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type Account, fetchWrappedKey, readAccount, type WrappedKeyResult } from "../api.ts"
+import { type Account, fetchWrappedKey, readAccount, SignedOut, type WrappedKeyResult } from "../api.ts"
 import type { PasswordKeys } from "../password/derive.ts"
 import { passwordMessage } from "../utils/passwordMessage.ts"
 import { fromBase64 } from "./bytes.ts"
@@ -32,20 +32,28 @@ export function unlockMessage(result: Exclude<UnlockResult, { kind: "ok" }>, fai
 /** The account's `keyCheck`, which an opened seed must match. */
 export const keyCheckOf = (account: Account) => fromBase64(account.keyCheck)
 
-/** The account's seed, opened with the password. It stays in this tab's memory only. */
+/**
+ * The account's seed, opened with the password. It stays in this tab's memory only. Throws `SignedOut` when the session
+ * ended.
+ */
 export async function unlock(
   email: string,
   password: string,
   derive: (email: string, password: string) => Promise<PasswordKeys>
 ): Promise<UnlockResult> {
+  let keys: PasswordKeys
   try {
-    return await unlockWith(await derive(email, password))
+    keys = await derive(email, password)
   } catch {
     return { kind: "failed" }
   }
+  return unlockWith(keys)
 }
 
-/** The seed, opened with keys derived from the password; `account` is the account ID it belongs to. */
+/**
+ * The seed, opened with keys derived from the password; `account` is the account ID it belongs to. Throws `SignedOut`
+ * when the session ended.
+ */
 export async function unlockWith(keys: PasswordKeys): Promise<UnlockResult> {
   try {
     const wrapped = await fetchWrappedKey(keys.loginKey)
@@ -60,7 +68,8 @@ export async function unlockWith(keys: PasswordKeys): Promise<UnlockResult> {
       keyCheckOf(account)
     )
     return recoveryKey ? { kind: "ok", recoveryKey, account: wrapped.account } : { kind: "stale" }
-  } catch {
+  } catch (error) {
+    if (error instanceof SignedOut) throw error
     return { kind: "failed" }
   }
 }

@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { listDevices, readAccount } from "../api.ts"
+import { listDevices, readAccount, SignedOut } from "../api.ts"
 import { Button } from "../components/ui/Button.tsx"
 import { Card } from "../components/ui/Card.tsx"
 import { Facts } from "../components/ui/Facts.tsx"
@@ -33,11 +33,12 @@ type Props = {
   returning: boolean
   onUnlocked: (recoveryKey: Uint8Array, kept: boolean) => void
   onAddPhone: () => void
+  onSignedOut: () => void
 }
 
-export function UnlockPage({ email, returning, onUnlocked, onAddPhone }: Props) {
+export function UnlockPage({ email, returning, onUnlocked, onAddPhone, onSignedOut }: Props) {
   // A failed load shows the form, which tells the reason when it is used.
-  const { data: account, failed, reload } = useLoad(readAccount)
+  const { data: account, failed, reload } = useLoad(readAccount, onSignedOut)
   const mounted = useMounted()
   const { data: devices } = useLoad(listDevices)
   const [keep, setKeep] = useState(false)
@@ -69,8 +70,14 @@ export function UnlockPage({ email, returning, onUnlocked, onAddPhone }: Props) 
   )
 
   async function submit(password: string): Promise<string | null> {
-    const result = await unlock(email, password, passwordKeys)
-    return result.kind === "ok" ? finish(result.recoveryKey) : unlockMessage(result)
+    try {
+      const result = await unlock(email, password, passwordKeys)
+      return result.kind === "ok" ? await finish(result.recoveryKey) : unlockMessage(result)
+    } catch (error) {
+      if (!(error instanceof SignedOut)) throw error
+      onSignedOut()
+      return null
+    }
   }
 
   if (reopening || (account === undefined && !failed)) return null
@@ -93,6 +100,7 @@ export function UnlockPage({ email, returning, onUnlocked, onAddPhone }: Props) 
             account={account}
             phone={devices?.find((device) => device.recording)?.name ?? null}
             onUnlocked={finish}
+            onSignedOut={onSignedOut}
             compact={returning}
           />
         )}
