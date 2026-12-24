@@ -20,6 +20,10 @@ Errors are `application/problem+json` with `title`, `status` and, below 500, a `
 
 Every write can be sent again with the same bytes after a timeout or a 5xx: registering and switching answer 200, a batch answers `already_stored`. A phone keeps the bytes it sent until it has an answer and never seals a block again in between, because a new block has a new hash and meets the first one as `overlap`. A retried delete is the exception, see [Deleting](#deleting).
 
+## Versions
+
+`GET /v1/device` answers `server`, this server's version such as `0.1.0`, and `minApp`, the lowest `versionCode` of the app it works with. An app below `minApp` asks its user to update it and otherwise goes on as before: the server doesn't know the app's version and refuses only what it can't take. An app that needs a newer server compares `server`.
+
 ## Pairing
 
 A logged-in user creates a pairing code in the browser, valid for 10 minutes. The phone trades it once:
@@ -43,7 +47,7 @@ Every route below answers 401 for an unknown token. Each request counts before i
 
 | Route | Counts as | Success |
 | --- | --- | --- |
-| `GET /v1/device` | read | 200 `{"id": "…", "name": "…", "email": "…", "account": "…"}`, `account` null without keys |
+| `GET /v1/device` | read | 200 `{"id": "…", "name": "…", "email": "…", "account": "…", "server": "…", "minApp": …}`, `account` null without keys |
 | `POST /v1/account` | upload | 201, or 200 for the same registration again |
 | `POST /v1/batches` | upload | 200 with a result per block |
 | `POST /v1/deletions` | upload | 200 `{"deletedAt": …}` |

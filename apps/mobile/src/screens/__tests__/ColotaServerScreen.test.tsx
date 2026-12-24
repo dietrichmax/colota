@@ -27,7 +27,7 @@ const mockCreateAccount = jest.fn()
 const mockShowWords = jest.fn()
 const mockCheckWords = jest.fn()
 const mockRestore = jest.fn()
-const mockIsRemoved = jest.fn()
+const mockPairingState = jest.fn()
 const mockUnpair = jest.fn()
 const mockGetStatus = jest.fn()
 const mockTurnOnBrowserReading = jest.fn()
@@ -46,7 +46,7 @@ jest.mock("../../services/ColotaServerService", () => ({
     showWords: (title: string) => mockShowWords(title),
     checkWords: (text: string) => mockCheckWords(text),
     restore: (text: string, password: string, title: string) => mockRestore(text, password, title),
-    isRemoved: () => mockIsRemoved(),
+    pairingState: () => mockPairingState(),
     unpair: () => mockUnpair(),
     getStatus: () => mockGetStatus(),
     turnOnBrowserReading: (password: string, title: string) => mockTurnOnBrowserReading(password, title),
@@ -196,7 +196,7 @@ beforeEach(() => {
     return { count: typed.length, unknown, valid: typed.length === 24 && unknown.length === 0 }
   })
   mockRestore.mockResolvedValue(undefined)
-  mockIsRemoved.mockResolvedValue(false)
+  mockPairingState.mockResolvedValue("paired")
   mockUnpair.mockResolvedValue(true)
   mockGetStatus.mockResolvedValue(null)
   mockHasWrappedKey.mockResolvedValue(true)
@@ -316,7 +316,7 @@ it.each([
     () => {
       mockGetServer.mockResolvedValue(server)
       mockHasAccount.mockResolvedValue(true)
-      mockIsRemoved.mockResolvedValue(true)
+      mockPairingState.mockResolvedValue("removed")
     },
     undefined,
     "removed-line"
@@ -1058,7 +1058,7 @@ describe("on a paired phone", () => {
     }
 
     it("shows a phone the server no longer accepts why, and offers to unpair instead of syncing", async () => {
-      mockIsRemoved.mockResolvedValue(true)
+      mockPairingState.mockResolvedValue("removed")
       mockHasAccount.mockResolvedValue(true)
       const screen = await renderScreen()
       await waitFor(() => expect(screen.getByText(en["colotaServer.removed"])).toBeTruthy())
@@ -1072,7 +1072,7 @@ describe("on a paired phone", () => {
     })
 
     it("offers a removed phone without an account no way to create or take one over", async () => {
-      mockIsRemoved.mockResolvedValue(true)
+      mockPairingState.mockResolvedValue("removed")
       const screen = await renderScreen()
       await waitFor(() => expect(screen.getByText(en["colotaServer.removed"])).toBeTruthy())
 
@@ -1082,7 +1082,7 @@ describe("on a paired phone", () => {
 
     it("shows the account without waiting for the server, so an offline phone opens at once", async () => {
       mockHasAccount.mockResolvedValue(true)
-      mockIsRemoved.mockReturnValue(new Promise(() => {}))
+      mockPairingState.mockReturnValue(new Promise(() => {}))
       const screen = await renderScreen()
       await waitFor(() => expect(screen.getByTestId("sync-now-row")).toBeTruthy())
     })
@@ -1114,7 +1114,7 @@ describe("on a paired phone", () => {
     })
 
     it("tells a removed phone only why it was removed, not a second stop line", async () => {
-      mockIsRemoved.mockResolvedValue(true)
+      mockPairingState.mockResolvedValue("removed")
       mockHasAccount.mockResolvedValue(true)
       mockGetStatus.mockResolvedValue({
         uploadedAt: null,
@@ -1128,8 +1128,31 @@ describe("on a paired phone", () => {
       expect(screen.queryByText("Removed from the server. Nothing uploaded yet")).toBeNull()
     })
 
+    it("asks an app the server finds too old to update, and still lets it sync, show its words and unpair", async () => {
+      mockPairingState.mockResolvedValue("outdated")
+      const screen = await renderOwn()
+      await waitFor(() => expect(screen.getByText(en["colotaServer.outdated"])).toBeTruthy())
+
+      expect(screen.getByTestId("outdated-line").props.iconColor).toBe(lightColors.warning)
+      expect(screen.getByTestId("sync-now-row")).toBeTruthy()
+      expect(screen.getByTestId("show-words-row")).toBeTruthy()
+      expect(screen.getByTestId("unpair-btn")).toBeTruthy()
+    })
+
+    it("keeps the update card off the recovery words, which need the whole screen", async () => {
+      mockPairingState.mockResolvedValue("outdated")
+      const screen = await renderOwn()
+      await waitFor(() => expect(screen.getByTestId("outdated-line")).toBeTruthy())
+
+      await act(async () => {
+        fireEvent.press(screen.getByTestId("show-words-row"))
+      })
+
+      expect(screen.queryByTestId("outdated-line")).toBeNull()
+    })
+
     it("treats no answer as still paired, so an offline phone is never told it was removed", async () => {
-      mockIsRemoved.mockRejectedValue(Object.assign(new Error("0"), { code: "E_RETRY" }))
+      mockPairingState.mockRejectedValue(Object.assign(new Error("0"), { code: "E_RETRY" }))
       const screen = await renderOwn()
       expect(screen.queryByText(en["colotaServer.removed"])).toBeNull()
       expect(screen.getByTestId("sync-now-row")).toBeTruthy()
