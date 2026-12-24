@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto"
 import { test } from "node:test"
 import { countRead, countSessionRead, countUnlockPoll, countUpload } from "../src/http/limits.ts"
 import { loginKey } from "./loginKey.ts"
-import { start } from "./phone.ts"
+import { start, waitingFor } from "./phone.ts"
 
 type Server = Awaited<ReturnType<typeof start>>
 
@@ -66,6 +66,26 @@ test("a phone of the same user answers once, and the browser takes the answer on
   assert.deepEqual(taken.json(), { sealed })
   assert.equal((await browser(server).poll(id)).statusCode, 404, "a second read gets nothing")
 })
+
+for (const [ending, first] of [
+  ["a sign-out", "delete from sessions"],
+  ["an email change", "update users set email = 'anna@mail.example.org'"]
+]) {
+  test(`${ending} while a code opens answers 401, so the browser asks to sign in`, async (t) => {
+    const server = await start(t)
+    const change = await server.superuser.connect()
+    await change.query("begin")
+    await change.query(first)
+
+    const opening = browser(server).open()
+    await waitingFor(server.superuser, "%")
+    await change.query("delete from sessions")
+    await change.query("commit")
+    change.release()
+
+    assert.equal((await opening).statusCode, 401)
+  })
+}
 
 test("a code shown to another user's session can't be read or answered, so a scanned stranger's code unlocks nothing", async (t) => {
   const server = await start(t)

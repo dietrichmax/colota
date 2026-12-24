@@ -23,14 +23,16 @@ export function createImport(
   return inHousehold(pool, user.householdId, async (client) => {
     const keys = await client.query("select 1 from account_keys where user_id = $1", [user.id])
     if (!keys.rowCount) return undefined
+    // Before the session: an email change locks the user and then deletes the sessions.
+    await client.query("select 1 from users where id = $1 for key share", [user.id])
     const identity = randomBytes(16)
     const token = createToken()
     const { rowCount } = await client.query(
       `insert into imports (identity, token_hash, household_id, user_id, session_id)
-       select $1, decode($2, 'hex'), $3, $4, id from sessions where token_hash = decode($5, 'hex')`,
+       select $1, decode($2, 'hex'), $3, $4, id from sessions where token_hash = decode($5, 'hex') for key share`,
       [identity, hashToken(token), user.householdId, user.id, hashToken(session)]
     )
-    // A password reset during the check deleted the session.
+    // A sign-out, a password reset or an email change meanwhile deleted the session.
     if (!rowCount) throw failure(401, "Signed out")
     return { id: identity.toString("base64"), token }
   })
