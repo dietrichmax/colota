@@ -204,15 +204,36 @@ class ColotaUploadsTest {
         coEvery { sync.sync(any(), any()) } returnsMany listOf(Answer.Retry(0), Answer.RateLimited(120))
 
         uploads.run(userAsked = false)
-        assertTrue(uploads.backingOff)
         uploads.run(userAsked = false)
         coVerify(exactly = 1) { sync.sync(any(), any()) }
         uploads.run(userAsked = false, reconnected = true)
         coVerify(exactly = 2) { sync.sync(any(), any()) }
 
-        assertFalse(uploads.backingOff)
         uploads.run(userAsked = false, reconnected = true)
         coVerify(exactly = 2) { sync.sync(any(), any()) }
+    }
+
+    @Test
+    fun `only a refusal and a finished pass leave nothing to retry`() = runBlocking {
+        pair()
+        val answers = listOf(Answer.Retry(503), Answer.RateLimited(0), Answer.Refused(403), Answer.Ok(Unit))
+        coEvery { sync.sync(any(), any()) } returnsMany answers
+
+        val retried = answers.map {
+            uploads.run(userAsked = true)
+            uploads.willRetry
+        }
+
+        assertEquals(listOf(true, true, false, false), retried)
+    }
+
+    /** The loop waits out the hold, so none at all would ask again without a pause. */
+    @Test
+    fun `a 429 with a wait of 0 still holds for a second`() = runBlocking {
+        pair()
+        coEvery { sync.sync(any(), any()) } returns Answer.RateLimited(0)
+        uploads.run(userAsked = false)
+        assertEquals(1_000, uploads.holdMs())
     }
 
     @Test

@@ -9,6 +9,7 @@ import io.mockk.*
 import org.junit.After
 import org.junit.Before
 import com.Colota.network.NetworkMonitor
+import com.Colota.sync.ApiFormat
 
 /** Tests for NetworkManager's request flow. Pool behaviour needs a device. */
 class NetworkManagerTest {
@@ -114,6 +115,30 @@ class NetworkManagerTest {
     // With no points the events must still make a request; a silent Success would drop them unsent
     @Test
     fun `an Overland request with events and no points still goes out, with an empty locations`() {
+        val event = JSONObject().put("_type", "transition").put("event", "enter").put("desc", "Home")
+            .put("lat", 52.0).put("lon", 13.0).put("tst", 1704067200L)
+
+        val sent = bodyOf { manager, url -> manager.sendBatchToEndpoint(emptyList(), emptyMap(), url, emptyMap(), listOf(event)) }
+
+        assertEquals(0, sent.getJSONArray("locations").length())
+        assertEquals("enter", sent.getJSONArray("transitions").getJSONObject(0).getJSONObject("properties").getString("event"))
+    }
+
+    // Instant mode and the pause heartbeat send single points, which need the same envelope as a batch
+    @Test
+    fun `a single Overland point carries the custom fields at envelope level`() {
+        val point = JSONObject().put("lat", 52.0).put("lon", 13.0).put("tst", 1704067200L)
+            .put("device_id", "phone").put("trip", "holiday")
+
+        val sent = bodyOf { manager, url -> manager.sendToEndpoint(point, url, apiFormat = ApiFormat.OVERLAND_BATCH) }
+
+        assertEquals(setOf("locations", "device_id", "trip"), sent.keys().asSequence().toSet())
+        assertEquals("holiday", sent.getString("trip"))
+        assertEquals("phone", sent.getString("device_id"))
+    }
+
+    /** The JSON a server receives from [send], which has to succeed. */
+    private fun bodyOf(send: suspend (NetworkManager, String) -> BatchResult): JSONObject {
         val server = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))
         val body = java.util.concurrent.CompletableFuture<String>()
         val serving = Thread {
@@ -132,19 +157,11 @@ class NetworkManagerTest {
         try {
             val monitor = mockk<NetworkMonitor>()
             every { monitor.isNetworkAvailable() } returns true
-            val event = JSONObject().put("_type", "transition").put("event", "enter").put("desc", "Home")
-                .put("lat", 52.0).put("lon", 13.0).put("tst", 1704067200L)
-
             val result = kotlinx.coroutines.runBlocking {
-                NetworkManager(mockk<Context>(relaxed = true), monitor).sendBatchToEndpoint(
-                    emptyList(), emptyMap(), "http://127.0.0.1:${server.localPort}/", emptyMap(), listOf(event)
-                )
+                send(NetworkManager(mockk<Context>(relaxed = true), monitor), "http://127.0.0.1:${server.localPort}/")
             }
-
             assertEquals(BatchResult.Success, result)
-            val sent = JSONObject(body.get(5, java.util.concurrent.TimeUnit.SECONDS))
-            assertEquals(0, sent.getJSONArray("locations").length())
-            assertEquals("enter", sent.getJSONArray("transitions").getJSONObject(0).getJSONObject("properties").getString("event"))
+            return JSONObject(body.get(5, java.util.concurrent.TimeUnit.SECONDS))
         } finally {
             serving.join(5000)
             server.close()

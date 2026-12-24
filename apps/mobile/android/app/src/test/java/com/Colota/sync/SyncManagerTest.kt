@@ -1843,7 +1843,7 @@ class SyncManagerTest {
     fun `a failed Colota Server pass runs again on the next connection, past its backoff`() = scope.runTest {
         val colota = mockk<ColotaUploads>(relaxed = true) {
             every { paired() } returns true
-            every { backingOff } returns true
+            every { willRetry } returns true
             every { holdMs() } returns 900_000
         }
         val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
@@ -1869,7 +1869,7 @@ class SyncManagerTest {
     fun `a failed Colota Server pass runs again when its backoff ends`() = scope.runTest {
         val colota = mockk<ColotaUploads>(relaxed = true) {
             every { paired() } returns true
-            every { backingOff } returnsMany listOf(true, false)
+            every { willRetry } returnsMany listOf(true, false)
             every { holdMs() } returns 30_000
         }
         val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
@@ -1891,7 +1891,7 @@ class SyncManagerTest {
     fun `a settings save during a Colota Server backoff doesn't hold the retry for an interval`() = scope.runTest {
         val colota = mockk<ColotaUploads>(relaxed = true) {
             every { paired() } returns true
-            every { backingOff } returns true
+            every { willRetry } returns true
             every { holdMs() } returns 30_000
         }
         val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
@@ -1907,6 +1907,50 @@ class SyncManagerTest {
         manager.startPeriodicSync()
         advanceTimeBy(7_000)
         coVerify(exactly = 2) { colota.run(any(), any()) }
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `the rest of a cut off Sync now to Colota Server goes out when its hold ends, not an interval later`() = scope.runTest {
+        val colota = mockk<ColotaUploads>(relaxed = true) {
+            every { paired() } returns true
+            every { willRetry } returnsMany listOf(true, true, false)
+            every { holdMs() } returns 30_000
+        }
+        val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
+        manager.updateConfig(
+            "", 900, 30, isOfflineMode = false, syncCondition = "any", syncSsid = "", authHeaders = emptyMap()
+        )
+        goOnline()
+        manager.startPeriodicSync()
+        advanceTimeBy(100_000)
+        manager.syncColotaNow()
+
+        advanceTimeBy(29_000)
+        coVerify(exactly = 0) { colota.run(userAsked = false, reconnected = any()) }
+        advanceTimeBy(2_000)
+        coVerify(exactly = 1) { colota.run(userAsked = false, reconnected = any()) }
+        advanceTimeBy(890_000)
+        coVerify(exactly = 1) { colota.run(userAsked = false, reconnected = any()) }
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a Sync now to Colota Server that sent everything doesn't move the next pass`() = scope.runTest {
+        val colota = mockk<ColotaUploads>(relaxed = true) { every { paired() } returns true }
+        val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
+        manager.updateConfig(
+            "", 900, 30, isOfflineMode = false, syncCondition = "any", syncSsid = "", authHeaders = emptyMap()
+        )
+        goOnline()
+        manager.startPeriodicSync()
+        advanceTimeBy(100_000)
+        manager.syncColotaNow()
+
+        advanceTimeBy(799_000)
+        coVerify(exactly = 0) { colota.run(userAsked = false, reconnected = any()) }
+        advanceTimeBy(2_000)
+        coVerify(exactly = 1) { colota.run(userAsked = false, reconnected = any()) }
         manager.stopPeriodicSync()
     }
 
