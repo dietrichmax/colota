@@ -17,7 +17,7 @@ import java.util.Locale
 
 /** Spools KML LineString coords to a temp file to avoid OOM on large exports. */
 class KmlCoordsCollector(cacheDir: File) : AutoCloseable {
-    private val tempFile = File(cacheDir, "kml_coords_temp.txt")
+    private val tempFile = File.createTempFile("kml_coords_", ".txt", cacheDir)
     private val writer = BufferedWriter(FileWriter(tempFile))
 
     fun add(coord: String) {

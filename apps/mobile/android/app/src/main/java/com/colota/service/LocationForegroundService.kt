@@ -306,7 +306,7 @@ class LocationForegroundService : Service() {
             },
             onStationaryChanged = ::handleStationaryChanged
         )
-        conditionMonitor = ConditionMonitor(this, networkMonitor, profileManager)
+        conditionMonitor = ConditionMonitor(this, networkMonitor, deviceInfoHelper, profileManager)
 
         notificationHelper = NotificationHelper(this, notificationManager)
         notificationHelper.createChannel()

@@ -20,11 +20,11 @@ import org.junit.Before
 import org.junit.Test
 import com.Colota.network.NetworkMonitor
 import com.Colota.util.AppLogger
+import com.Colota.util.DeviceInfoHelper
 import org.junit.After
 
 /**
  * Tests for ConditionMonitor:
- * - readCurrentChargingState (battery status parsing)
  * - start() lifecycle (initial state, receiver registration, car connection)
  * - Charging BroadcastReceiver (power connected/disconnected events)
  * - Car connection lifecycle (start/stop, observer cleanup)
@@ -52,6 +52,7 @@ class ConditionMonitorTest {
         }
 
         monitor = createMonitor()
+        mockBattery(plugged = false)
 
         // By default, return all condition types so monitors are started
         every { mockProfileManager.getNeededConditionTypes() } returns setOf(
@@ -72,73 +73,32 @@ class ConditionMonitorTest {
     }
 
     // ========================================================================
-    // readCurrentChargingState
-    // ========================================================================
-
-    @Test
-    fun `readCurrentChargingState returns true when charging`() {
-        mockBatteryStatus(BatteryManager.BATTERY_STATUS_CHARGING)
-        assertTrue(callReadCurrentChargingState())
-    }
-
-    @Test
-    fun `readCurrentChargingState returns true when full`() {
-        mockBatteryStatus(BatteryManager.BATTERY_STATUS_FULL)
-        assertTrue(callReadCurrentChargingState())
-    }
-
-    @Test
-    fun `readCurrentChargingState returns false when discharging`() {
-        mockBatteryStatus(BatteryManager.BATTERY_STATUS_DISCHARGING)
-        assertFalse(callReadCurrentChargingState())
-    }
-
-    @Test
-    fun `readCurrentChargingState returns false when not charging`() {
-        mockBatteryStatus(BatteryManager.BATTERY_STATUS_NOT_CHARGING)
-        assertFalse(callReadCurrentChargingState())
-    }
-
-    @Test
-    fun `readCurrentChargingState returns false when unknown`() {
-        mockBatteryStatus(BatteryManager.BATTERY_STATUS_UNKNOWN)
-        assertFalse(callReadCurrentChargingState())
-    }
-
-    @Test
-    fun `readCurrentChargingState returns false when null intent`() {
-        every { mockContext.registerReceiver(isNull(), any<IntentFilter>()) } returns null
-        assertFalse(callReadCurrentChargingState())
-    }
-
-    // ========================================================================
     // start — initial state and registration
     // ========================================================================
 
     @Test
-    fun `start notifies profileManager with initial charging state`() {
-        mockBatteryStatus(BatteryManager.BATTERY_STATUS_CHARGING)
+    fun `start reports a plugged-in phone as charging even when a charge limit holds the battery`() {
+        // The Charging condition means plugged in, and a settings change calls start() again
+        mockBattery(plugged = true, status = BatteryManager.BATTERY_STATUS_NOT_CHARGING)
         monitor.start()
         verify { mockProfileManager.onChargingStateChanged(true) }
     }
 
     @Test
-    fun `start notifies profileManager when initially not charging`() {
-        mockBatteryStatus(BatteryManager.BATTERY_STATUS_DISCHARGING)
+    fun `start reports an unplugged phone as not charging`() {
+        mockBattery(plugged = false)
         monitor.start()
         verify { mockProfileManager.onChargingStateChanged(false) }
     }
 
     @Test
     fun `start registers charging broadcast receiver`() {
-        mockBatteryStatus(BatteryManager.BATTERY_STATUS_DISCHARGING)
         monitor.start()
         verify { mockContext.registerReceiver(any(), any<IntentFilter>()) }
     }
 
     @Test
     fun `start calls stop first to prevent duplicate registrations`() {
-        mockBatteryStatus(BatteryManager.BATTERY_STATUS_DISCHARGING)
         val oldReceiver = mockk<BroadcastReceiver>()
         setField(monitor, "chargingReceiver", oldReceiver)
 
@@ -149,7 +109,6 @@ class ConditionMonitorTest {
 
     @Test
     fun `start begins car connection monitoring`() {
-        mockBatteryStatus(BatteryManager.BATTERY_STATUS_DISCHARGING)
         monitor.start()
         verify { monitor["startCarConnectionMonitor"]() }
     }
@@ -160,7 +119,6 @@ class ConditionMonitorTest {
 
     @Test
     fun `start probes the SSID once when a profile watches the network`() {
-        mockBatteryStatus(BatteryManager.BATTERY_STATUS_DISCHARGING)
         every { mockProfileManager.getNeededConditionTypes() } returns setOf(ProfileConstants.CONDITION_WIFI_SSID)
         every { mockNetworkMonitor.isWifiConnected() } returns true
         every { mockNetworkMonitor.readSsidOnce(any()) } answers {
@@ -176,7 +134,6 @@ class ConditionMonitorTest {
 
     @Test
     fun `wifi changes re-read the SSID and reach the profile manager`() {
-        mockBatteryStatus(BatteryManager.BATTERY_STATUS_DISCHARGING)
         every { mockProfileManager.getNeededConditionTypes() } returns setOf(ProfileConstants.CONDITION_WIFI_SSID)
         // start() stops first (clearing the listener with null), so keep the last registration.
         var listener: (() -> Unit)? = null
@@ -198,7 +155,6 @@ class ConditionMonitorTest {
 
     @Test
     fun `the any-wifi condition is pushed without touching the SSID`() {
-        mockBatteryStatus(BatteryManager.BATTERY_STATUS_DISCHARGING)
         every { mockProfileManager.getNeededConditionTypes() } returns setOf(ProfileConstants.CONDITION_WIFI_ANY)
         every { mockNetworkMonitor.isWifiConnected() } returns true
 
@@ -210,7 +166,6 @@ class ConditionMonitorTest {
 
     @Test
     fun `Location coming back re-reads the network name`() {
-        mockBatteryStatus(BatteryManager.BATTERY_STATUS_DISCHARGING)
         every { mockProfileManager.getNeededConditionTypes() } returns setOf(ProfileConstants.CONDITION_WIFI_SSID)
         every { mockNetworkMonitor.isWifiConnected() } returns true
         var name = ""
@@ -227,7 +182,6 @@ class ConditionMonitorTest {
 
     @Test
     fun `Location coming back reads nothing without a Wi-Fi condition`() {
-        mockBatteryStatus(BatteryManager.BATTERY_STATUS_DISCHARGING)
 
         monitor.start()
         monitor.onLocationEnabled()
@@ -239,7 +193,6 @@ class ConditionMonitorTest {
     /** Probes can answer out of order. */
     @Test
     fun `a probe result superseded by a newer network change is dropped`() {
-        mockBatteryStatus(BatteryManager.BATTERY_STATUS_DISCHARGING)
         every { mockProfileManager.getNeededConditionTypes() } returns setOf(ProfileConstants.CONDITION_WIFI_SSID)
         every { mockNetworkMonitor.isWifiConnected() } returns true
         var listener: (() -> Unit)? = null
@@ -258,7 +211,6 @@ class ConditionMonitorTest {
 
     @Test
     fun `start does not register the wifi listener without a wifi condition`() {
-        mockBatteryStatus(BatteryManager.BATTERY_STATUS_DISCHARGING)
 
         monitor.start()
 
@@ -269,7 +221,6 @@ class ConditionMonitorTest {
 
     @Test
     fun `stop clears the wifi listener`() {
-        mockBatteryStatus(BatteryManager.BATTERY_STATUS_DISCHARGING)
         every { mockProfileManager.getNeededConditionTypes() } returns setOf(ProfileConstants.CONDITION_WIFI_SSID)
 
         monitor.start()
@@ -296,7 +247,6 @@ class ConditionMonitorTest {
 
     @Test
     fun `start does not touch Bluetooth without a Bluetooth condition`() {
-        mockBatteryStatus(BatteryManager.BATTERY_STATUS_DISCHARGING)
         monitor.start()
 
         verify(exactly = 0) { mockContext.getSystemService(Context.BLUETOOTH_SERVICE) }
@@ -308,7 +258,6 @@ class ConditionMonitorTest {
 
     @Test
     fun `charging receiver notifies profileManager on power connected`() {
-        mockBatteryStatus(BatteryManager.BATTERY_STATUS_DISCHARGING)
         monitor.start()
 
         val receiver = getField(monitor, "chargingReceiver") as BroadcastReceiver
@@ -320,7 +269,7 @@ class ConditionMonitorTest {
 
     @Test
     fun `charging receiver notifies profileManager on power disconnected`() {
-        mockBatteryStatus(BatteryManager.BATTERY_STATUS_CHARGING)
+        mockBattery(plugged = true)
         monitor.start()
 
         val receiver = getField(monitor, "chargingReceiver") as BroadcastReceiver
@@ -332,7 +281,6 @@ class ConditionMonitorTest {
 
     @Test
     fun `charging receiver ignores unrelated actions`() {
-        mockBatteryStatus(BatteryManager.BATTERY_STATUS_DISCHARGING)
         monitor.start()
 
         // start() called onChargingStateChanged(false) once
@@ -352,7 +300,6 @@ class ConditionMonitorTest {
 
     @Test
     fun `stop unregisters charging receiver`() {
-        mockBatteryStatus(BatteryManager.BATTERY_STATUS_DISCHARGING)
         monitor.start()
 
         val receiver = getField(monitor, "chargingReceiver") as BroadcastReceiver
@@ -381,7 +328,6 @@ class ConditionMonitorTest {
 
     @Test
     fun `stop calls stopCarConnectionMonitor`() {
-        mockBatteryStatus(BatteryManager.BATTERY_STATUS_DISCHARGING)
         monitor.start()
         monitor.stop()
         verify { monitor["stopCarConnectionMonitor"]() }
@@ -454,6 +400,7 @@ class ConditionMonitorTest {
         val spy = spyk(raw, recordPrivateCalls = true)
         setField(spy, "context", mockContext)
         setField(spy, "networkMonitor", mockNetworkMonitor)
+        setField(spy, "deviceInfoHelper", DeviceInfoHelper(mockContext))
         setField(spy, "profileManager", mockProfileManager)
         setField(spy, "mainHandler", mockHandler)
         setField(spy, "bluetoothMonitor", BluetoothDeviceMonitor(mockContext) { mockProfileManager.onBluetoothDevicesChanged(it) })
@@ -467,17 +414,12 @@ class ConditionMonitorTest {
         return spy
     }
 
-    private fun mockBatteryStatus(status: Int) {
-        val batteryIntent = mockk<Intent> {
-            every { getIntExtra(BatteryManager.EXTRA_STATUS, -1) } returns status
+    private fun mockBattery(plugged: Boolean, status: Int = BatteryManager.BATTERY_STATUS_UNKNOWN) {
+        val batteryIntent = mockk<Intent>(relaxed = true) {
+            every { getIntExtra(BatteryManager.EXTRA_STATUS, any()) } returns status
+            every { getIntExtra(BatteryManager.EXTRA_PLUGGED, any()) } returns if (plugged) BatteryManager.BATTERY_PLUGGED_AC else 0
         }
         every { mockContext.registerReceiver(isNull(), any<IntentFilter>()) } returns batteryIntent
-    }
-
-    private fun callReadCurrentChargingState(): Boolean {
-        val method = ConditionMonitor::class.java.getDeclaredMethod("readCurrentChargingState")
-        method.isAccessible = true
-        return method.invoke(monitor) as Boolean
     }
 
     private fun setField(obj: Any, name: String, value: Any?) {
