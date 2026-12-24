@@ -5,6 +5,7 @@ import org.junit.Rule
 import org.json.JSONObject
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.io.StringWriter
 
 class ExportConvertersTest {
@@ -384,6 +385,31 @@ class ExportConvertersTest {
         for (format in listOf("csv", "geojson", "gpx", "kml")) {
             ExportConverters.convert(format, sparse)
         }
+    }
+
+    /** An auto-export can start while a manual export runs. */
+    @Test
+    fun `two KML exports at the same time keep their own coordinates`() {
+        fun row(lat: Double) = listOf(mapOf<String, Any?>("latitude" to lat, "longitude" to 13.0, "timestamp" to 1700000000L))
+        val first = File(tempFolder.root, "first.kml")
+        val second = File(tempFolder.root, "second.kml")
+
+        ExportConverters.exportToFile("kml", first) { _, offset ->
+            when (offset) {
+                0 -> row(52.0)
+                ExportConverters.PAGE_SIZE -> {
+                    ExportConverters.exportToFile("kml", second) { _, inner -> if (inner == 0) row(48.0) else emptyList() }
+                    emptyList()
+                }
+                else -> emptyList()
+            }
+        }
+
+        fun line(file: File) = file.readText().substringAfter("<LineString>").substringBefore("</LineString>")
+        assertTrue(line(first), line(first).contains("13,52,0"))
+        assertFalse(line(first), line(first).contains("13,48,0"))
+        assertTrue(line(second), line(second).contains("13,48,0"))
+        assertEquals("no temp file stays", setOf(first, second), tempFolder.root.listFiles()!!.toSet())
     }
 
     // --- Streaming interface ---

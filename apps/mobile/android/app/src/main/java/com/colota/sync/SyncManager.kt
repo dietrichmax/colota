@@ -96,6 +96,9 @@ class SyncManager(
     /** A new interval or a flush that was cut off. */
     private val waitChanged = Channel<Unit>(Channel.CONFLATED)
 
+    /** A Sync now to Colota Server that was cut off. */
+    private val colotaCutOff = Channel<Unit>(Channel.CONFLATED)
+
     fun updateConfig(
         endpoint: String,
         syncIntervalSeconds: Int,
@@ -227,7 +230,13 @@ class SyncManager(
                 while (isActive) {
                     val waitMs = retryInMs ?: (maxOf(syncIntervalSeconds.toLong(), COLOTA_MIN_INTERVAL_SECONDS) * 1000L)
                     retryInMs = null
-                    withTimeoutOrNull(waitMs) { colotaDue.reconnects(waitMs).first() }
+                    val cutOff = withTimeoutOrNull(waitMs) {
+                        merge(colotaCutOff.receiveAsFlow().map { true }, colotaDue.reconnects(waitMs).map { false }).first()
+                    }
+                    if (cutOff == true) {
+                        if (uploads.willRetry) retryInMs = uploads.holdMs()
+                        continue
+                    }
                     if (!isSyncAllowed()) {
                         colotaDue.refused()
                         continue
@@ -235,7 +244,7 @@ class SyncManager(
                     val reconnected = colotaDue.reconnectedSinceFailure()
                     colotaDue.started()
                     uploads.run(userAsked = false, reconnected = reconnected)
-                    if (uploads.backingOff) {
+                    if (uploads.willRetry) {
                         colotaDue.failed()
                         retryInMs = uploads.holdMs()
                     } else {
@@ -306,7 +315,15 @@ class SyncManager(
     }
 
     suspend fun syncColotaNow() {
-        if (!isOfflineMode) colota?.run(userAsked = true)
+        val uploads = colota?.takeIf { !isOfflineMode } ?: return
+        colotaDue.flushStarted()
+        uploads.run(userAsked = true)
+        if (uploads.willRetry) {
+            colotaDue.failed()
+            colotaCutOff.trySend(Unit)
+        } else {
+            colotaDue.done()
+        }
     }
 
     suspend fun queueAndSend(locationId: Long, payload: JSONObject, bypassInterval: Boolean = false) {

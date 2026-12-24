@@ -9,7 +9,7 @@ import {
   mapName,
   startOf
 } from "../web/src/components/features/history/entryText.ts"
-import type { Point } from "../web/src/history/points.ts"
+import { type Point, zoneOf } from "../web/src/history/points.ts"
 import { type Entry, timelineOf } from "../web/src/history/timeline.ts"
 
 const START = Date.UTC(2026, 10, 30, 5) / 1000
@@ -27,16 +27,16 @@ function entries(): Entry[] {
   return timelineOf(points).entries
 }
 
-test("a duration reads in minutes under an hour and in hours and minutes above, rounded to the minute", () => {
-  assert.equal(duration(29), "0 min")
-  assert.equal(duration(59 * 60 + 29), "59 min")
+test("a duration reads in minutes under an hour and in hours and minutes above, rounded down as in the app", () => {
+  assert.equal(duration(59), "0 min")
+  assert.equal(duration(59 * 60 + 59), "59 min")
   assert.equal(duration(2 * 3600 + 9 * 60), "2 h 9 min")
 })
 
 test("a duration drops its minutes from 100 h on, so a year on trips still fits its stat tile", () => {
   assert.equal(duration(99 * 3600 + 59 * 60), "99 h 59 min")
   assert.equal(duration(353 * 3600 + 20 * 60), "353 h")
-  assert.equal(duration(353 * 3600 + 40 * 60), "354 h")
+  assert.equal(duration(353 * 3600 + 40 * 60), "353 h")
 })
 
 test("a distance drops its decimal from 100 km on, so a week with a flight still fits its stat tile on one line", () => {
@@ -82,4 +82,15 @@ test("a card's line wraps only after a dot, so a time, a distance or a duration 
     line("7:20 PM", "until 11:44 PM", "4 h 23 min"),
     "7:20\u00a0PM\u00a0· until\u00a011:44\u00a0PM\u00a0· 4\u00a0h\u00a023\u00a0min"
   )
+})
+
+test("a zone is tested once and not for every point, because a range asks for thousands", (t) => {
+  const build = t.mock.method(Intl, "DateTimeFormat")
+
+  assert.equal(zoneOf(at(0, 52.52, "Asia/Tokyo")), "Asia/Tokyo")
+  assert.equal(zoneOf(at(1, 52.52, "Asia/Tokyo")), "Asia/Tokyo")
+  assert.equal(zoneOf(at(0, 52.52, "Mars/Base")), "UTC")
+  assert.equal(zoneOf(at(1, 52.52, "Mars/Base")), "UTC")
+
+  assert.equal(build.mock.callCount(), 2)
 })

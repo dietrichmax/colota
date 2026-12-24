@@ -16,8 +16,12 @@ export interface Target {
   splitDelayMs?: number // delay between requests when splitting a batch (non-overland targets)
 }
 
-export function loadTargets(): Target[] {
-  const targets: Target[] = []
+export interface LoadedTarget extends Target {
+  n: number // the n in TARGET_n
+}
+
+export function loadTargets(): LoadedTarget[] {
+  const targets: LoadedTarget[] = []
   for (let i = 1; ; i++) {
     const url = process.env[`TARGET_${i}_URL`]
     if (!url) break
@@ -54,6 +58,7 @@ export function loadTargets(): Target[] {
     const splitConcurrency = Number(process.env[`TARGET_${i}_SPLIT_CONCURRENCY`]) || undefined
     const splitDelayMs = Number(process.env[`TARGET_${i}_SPLIT_DELAY_MS`]) || undefined
     targets.push({
+      n: i,
       url,
       type,
       ...(auth ? { auth } : {}),

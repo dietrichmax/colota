@@ -33,7 +33,12 @@ export function useDay(recoveryKey: Uint8Array, range: DateRange, onSignedOut: (
     loadDay(range, today(), {
       points: async () => {
         const [day, hidden] = await Promise.all([
-          pointsOf(recoveryKey, range, (from, to) => readDays(from, to, signal, unitOf(range) === "year"), signal),
+          pointsOf(
+            recoveryKey,
+            range,
+            (from, to) => readDays(from, to, signal, { summary: unitOf(range) === "year" }),
+            signal
+          ),
           readOnce(trash, readTrash)
         ])
         const points = withoutTrash(day.points, hidden)

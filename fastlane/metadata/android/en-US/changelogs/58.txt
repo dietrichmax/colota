@@ -1,5 +1,6 @@
 - Neutral colors
 - Maps skip the default server if you set your own
+- Maps use only your server if set
 - Uploads send the whole queue and retry sooner
 - A speed profile's looser accuracy filter counts for switching
 - New map styles and setup links need https on public hosts
@@ -9,3 +10,5 @@
 - Fixed the PhoneTrack template. Set it up again
 - Fixed mix-up of same-name geofences
 - Fixed empty fields clearing their setting
+- Fixed PhoneTrack template. Set it up again
+- Fixed: backups on Android 8-10, charging profiles at charge limits, same-name geofence mix-ups, empty fields clearing settings, parallel KML exports and Overland custom fields

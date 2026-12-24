@@ -9,7 +9,7 @@ Colota is a drop-in Android client for the [Overland](https://github.com/aaronpk
 
 ## Setup
 
-Enter your Overland-compatible server's batch URL. Some implementations use a path like `/api/v1/overland/batches`. Check your server's docs. The card also sets the sync interval to 5 minutes, because Overland is a batch-only protocol and instant sync is not supported.
+Enter your Overland-compatible server's batch URL. Some implementations use a path like `/api/v1/overland/batches`. Check your server's docs. The card also sets the sync interval to 5 minutes, so points go out in batches.
 
 {{< setup-card "overland" "access key, if the URL has one" >}}
 
@@ -59,7 +59,7 @@ Each upload is a single POST containing one or more locations as GeoJSON Feature
 
 **HTTP method**: POST only. The Overland protocol does not support GET; the option is hidden when this template is selected.
 
-**Sync interval**: must be non-zero. Picking instant sync auto-downgrades the format to single-point on the wire because the Overland endpoint expects bundles, not individual points.
+**Sync interval**: pick one above Instant. With Instant every point goes out in its own request, as a batch of one.
 
 ## Device identifier
 

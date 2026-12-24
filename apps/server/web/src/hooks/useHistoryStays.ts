@@ -3,92 +3,99 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { useCallback, useEffect, useState } from "react"
-import { readAccount, readDays, readTrash, SignedOut } from "../api.ts"
-import { countOf } from "../history/points.ts"
-import { type HistorySources, readHistory, type StepProgress } from "../history/readHistory.ts"
-import type { Trashed } from "../history/trash.ts"
-import { type HistoryStay, stayCollector } from "../places/visits.ts"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { readAccount, readDays, readList, readTrash, SignedOut } from "../api.ts"
+import { blockKeyOf } from "../history/keys.ts"
+import { STEP_DAYS, type StepProgress } from "../history/readHistory.ts"
+import { TRIP_EDIT_LIST } from "../history/tripEditing.ts"
+import type { HistoryStay } from "../places/visits.ts"
+import { historyState, NOTHING_READ, readWholeHistory, type WholeHistory } from "../places/wholeHistory.ts"
+import { openList } from "../utils/sealedList.ts"
 import { wait } from "../utils/wait.ts"
 
 export type HistoryStays =
   | { kind: "idle" }
   | { kind: "reading"; progress: StepProgress | null }
-  | { kind: "read"; stays: HistoryStay[]; points: number; unreadable: number }
+  | { kind: "read"; stays: HistoryStay[]; points: number; unreadable: number; editsFailed: boolean }
   | { kind: "failed" }
 
-/** One read of the whole history for the stays Places counts visits in and the points Storage counts. */
-export async function readWholeHistory(
+async function readState(recoveryKey: Uint8Array, signal: AbortSignal) {
+  const [account, trash, stored] = await Promise.all([readAccount(), readTrash(), readList(TRIP_EDIT_LIST)])
+  const list = await openList(await blockKeyOf(recoveryKey), TRIP_EDIT_LIST, stored.sealed)
+  const { firstDay, lastDay } = account ?? {}
+  const days =
+    firstDay == null || lastDay == null
+      ? []
+      : await readDays(firstDay, lastDay, signal, { summary: true, blocks: false })
+  return historyState(days, trash, list?.edits ?? null)
+}
+
+async function readStays(
   recoveryKey: Uint8Array,
-  range: { firstDay: number; lastDay: number; trash: Trashed[] },
-  sources: HistorySources,
+  old: WholeHistory,
   onProgress: (progress: StepProgress) => void,
   signal: AbortSignal
 ) {
-  const collector = stayCollector()
-  let points = 0
-  const { unreadable } = await readHistory(
-    recoveryKey,
-    range,
-    sources,
-    (step) => {
-      points += countOf(step)
-      collector.add(step)
-    },
-    onProgress,
-    signal
-  )
-  return { stays: collector.done(), points, unreadable }
-}
-
-async function readStays(recoveryKey: Uint8Array, onProgress: (progress: StepProgress) => void, signal: AbortSignal) {
-  const [account, trash] = await Promise.all([readAccount(), readTrash()])
-  if (account?.firstDay == null || account.lastDay == null) return { stays: [], points: 0, unreadable: 0 }
-  return readWholeHistory(
-    recoveryKey,
-    { firstDay: account.firstDay, lastDay: account.lastDay, trash },
-    // A summary holds the points the trip rule needs, in a fraction of the bytes.
-    { read: (from, to, signal) => readDays(from, to, signal, true), wait },
-    onProgress,
-    signal
-  )
+  const state = await readState(recoveryKey, signal)
+  // A summary holds the points the trip rule needs, in a fraction of the bytes.
+  const read = (from: number, to: number, signal: AbortSignal) => readDays(from, to, signal, { summary: true })
+  return readWholeHistory(recoveryKey, old, state, { read, wait }, onProgress, signal)
 }
 
 /**
- * The stays of the whole history, which Places counts visits in, and its points, which Storage counts. Read once a
- * Places page or Storage shows (`asked`) and kept while the history stays unlocked, so they share one read; a lock
- * drops them.
+ * The stays of the whole history and its points, which the Places pages and Storage share. Each time `shown` turns to
+ * one of them it reads what changed since; the last figures stay up meanwhile unless that takes more than one step. A
+ * read goes on after the page is left, and a lock drops everything.
  */
-export function useHistoryStays(recoveryKey: Uint8Array | null, asked: boolean, onSignedOut: () => void) {
-  const [wanted, setWanted] = useState(false)
-
-  useEffect(() => {
-    if (asked && recoveryKey) setWanted(true)
-  }, [asked, recoveryKey])
-  const [attempt, setAttempt] = useState(0)
+export function useHistoryStays(
+  recoveryKey: Uint8Array | null,
+  shown: "places" | "storage" | null,
+  onSignedOut: () => void
+) {
   const [stays, setStays] = useState<HistoryStays>({ kind: "idle" })
+  const kept = useRef<WholeHistory | null>(null)
+  const running = useRef<AbortController | null>(null)
 
-  useEffect(() => {
-    if (!recoveryKey) {
-      setWanted(false)
-      setStays({ kind: "idle" })
-      return
-    }
-    if (!wanted) return
+  const update = useCallback(() => {
+    if (!recoveryKey || running.current) return
     const reading = new AbortController()
     const { signal } = reading
-    setStays({ kind: "reading", progress: null })
-    readStays(recoveryKey, (progress) => !signal.aborted && setStays({ kind: "reading", progress }), signal).then(
-      (read) => !signal.aborted && setStays({ kind: "read", ...read }),
+    running.current = reading
+    setStays((now) => (now.kind === "read" ? now : { kind: "reading", progress: null }))
+    const onProgress = (progress: StepProgress) => {
+      if (!signal.aborted && (!kept.current || progress.total > STEP_DAYS)) setStays({ kind: "reading", progress })
+    }
+    readStays(recoveryKey, kept.current ?? NOTHING_READ, onProgress, signal).then(
+      (history) => {
+        if (signal.aborted) return
+        running.current = null
+        kept.current = history
+        const { stays, unreadable, state } = history
+        const points = [...history.points.values()].reduce((sum, count) => sum + count, 0)
+        setStays({ kind: "read", stays, points, unreadable: unreadable.length, editsFailed: state.edits === null })
+      },
       (error) => {
         if (signal.aborted) return
+        running.current = null
         if (error instanceof SignedOut) onSignedOut()
         else setStays({ kind: "failed" })
       }
     )
-    return () => reading.abort()
-  }, [recoveryKey, wanted, attempt, onSignedOut])
+  }, [recoveryKey, onSignedOut])
 
-  const retry = useCallback(() => setAttempt((count) => count + 1), [])
-  return { stays, retry }
+  useEffect(
+    () => () => {
+      running.current?.abort()
+      running.current = null
+      kept.current = null
+      setStays({ kind: "idle" })
+    },
+    [recoveryKey]
+  )
+
+  useEffect(() => {
+    if (shown) update()
+  }, [shown, update])
+
+  return { stays, retry: update }
 }

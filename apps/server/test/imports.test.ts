@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { countImportUpload } from "../src/http/limits.ts"
 import { loginKey } from "./loginKey.ts"
-import { anna, makeBlock, type Phone, start } from "./phone.ts"
+import { anna, makeBlock, type Phone, start, TODAY } from "./phone.ts"
 
 type Server = Awaited<ReturnType<typeof start>>
 
@@ -47,6 +47,24 @@ test("an import writes only under its own ID, and the phone never under the impo
 
   assert.deepEqual(results(await browser(server).upload(imported.token, [makeBlock(server.phone)])), ["invalid"])
   assert.deepEqual(await server.results([makeBlock(imported)]), ["invalid"])
+})
+
+test("a day the storage has no room for leaves no summary behind, which a year would count again after Continue", async (t) => {
+  const server = await start(t, { COLOTA_USER_STORAGE_MB: "1" })
+  const imported = await newImport(server)
+  const summarySeries = Buffer.alloc(16, 1).toString("base64")
+  const batch = [
+    makeBlock(imported, { kind: "day", size: 600 * 1024 }),
+    makeBlock(imported, { kind: "summary", series: summarySeries }),
+    makeBlock(imported, { kind: "day", day: TODAY - 1, size: 600 * 1024 }),
+    makeBlock(imported, { kind: "summary", day: TODAY - 1, series: summarySeries })
+  ]
+
+  const refused = await browser(server).upload(imported.token, batch)
+
+  assert.deepEqual(results(refused), Array(4).fill("over_quota"))
+  assert.equal((await server.superuser.query("select 1 from blocks")).rowCount, 0)
+  assert.deepEqual(results(await browser(server).upload(imported.token, batch.slice(0, 2))), ["stored", "stored"])
 })
 
 test("starting an import asks the password, since the blocks outlive a stolen session", async (t) => {

@@ -44,7 +44,9 @@ class ColotaUploads(
     @Volatile private var holdUntilMs = 0L
     @Volatile private var failures = 0
     /** True while the hold comes from a pass that failed, not from a rate limit or a refusal. */
-    @Volatile var backingOff = false
+    @Volatile private var backingOff = false
+    /** True when the next pass after the hold can send the rest. After a refusal only the user asking can. */
+    @Volatile var willRetry = false
         private set
 
     fun holdMs(): Long = (holdUntilMs - clock()).coerceIn(0, MAX_RATE_LIMIT_SECONDS * 1000)
@@ -70,6 +72,7 @@ class ColotaUploads(
     suspend fun run(userAsked: Boolean, reconnected: Boolean = false) {
         if (!userAsked && clock() < holdUntilMs && !(reconnected && backingOff)) return
         backingOff = false
+        willRetry = false
         if (reconnected) failures = 0
         var historyMismatch = false
         val answer = try {
@@ -109,11 +112,12 @@ class ColotaUploads(
         holdUntilMs = when (answer) {
             is Answer.Ok -> 0L
             is Answer.RateLimited ->
-                now + (answer.retryAfterSeconds ?: MAX_RATE_LIMIT_SECONDS).coerceIn(0, MAX_RATE_LIMIT_SECONDS) * 1000
+                now + (answer.retryAfterSeconds ?: MAX_RATE_LIMIT_SECONDS).coerceIn(1, MAX_RATE_LIMIT_SECONDS) * 1000
             is Answer.Retry -> now + SyncSchedule.backoffSeconds(++failures) * 1000
             // The same request gets the same answer, so only the user asking sends it again.
             is Answer.Refused -> Long.MAX_VALUE
         }
+        willRetry = backingOff || answer is Answer.RateLimited
     }
 
     /**

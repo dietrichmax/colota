@@ -47,7 +47,8 @@ class NetworkManager(private val context: Context, private val networkMonitor: N
         httpMethod: String = "POST",
         apiFormat: ApiFormat = ApiFormat.FIELD_MAPPED
     ): BatchResult {
-        val result = runRequest(payload, endpoint, extraHeaders, httpMethod, apiFormat, emptyMap())
+        val customFields = PayloadBuilder.extractEnvelopeCustomFields(payload)
+        val result = runRequest(payload, endpoint, extraHeaders, httpMethod, apiFormat, customFields)
         if (result.ok) {
             AppLogger.d(TAG, "Location successfully sent")
         } else if (result.errorMessage != null) {

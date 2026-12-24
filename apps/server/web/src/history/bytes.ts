@@ -49,12 +49,17 @@ export function frame(parts: Uint8Array[]): Bytes {
   )
 }
 
-export function unframe(bytes: Bytes): Bytes[] {
+/** The parts of a frame. Throws unless `bytes` holds exactly `expected` complete ones. */
+export function unframe(bytes: Bytes, expected: number): Bytes[] {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length)
   const parts: Bytes[] = []
-  for (let at = 0; at < bytes.length; at += 4 + view.getUint32(at)) {
-    parts.push(bytes.subarray(at + 4, at + 4 + view.getUint32(at)))
+  for (let at = 0; at < bytes.length;) {
+    const end = at + 4 + view.getUint32(at)
+    if (end > bytes.length) throw new Error("A part of the frame is cut off")
+    parts.push(bytes.subarray(at + 4, end))
+    at = end
   }
+  if (parts.length !== expected) throw new Error("The frame has another number of parts")
   return parts
 }
 

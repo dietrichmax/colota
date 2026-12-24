@@ -127,7 +127,9 @@ export function Calendar({ marked, today, start, isDisabled, onPick, onHover }: 
           aria-label={
             pane.kind === "days"
               ? `Choose a year and month, ${formatDate(month, { month: "long", year: "numeric" })}`
-              : "Back to the days"
+              : pane.kind === "months"
+                ? `Choose a year, ${pane.year}`
+                : "Back to the days"
           }
           aria-expanded={pane.kind !== "days"}
           onClick={() =>

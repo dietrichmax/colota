@@ -27,10 +27,16 @@ export type BackupManifest = {
   schemaDb: number
 }
 
-function passwordToCodes(password: string): number[] {
+// Pass as UTF-16 code units so the Kotlin side never builds a non-wipeable String.
+// The JS string is still uncleanable; this only narrows the native-heap lifetime.
+async function withPasswordCodes<T>(password: string, call: (codes: number[]) => Promise<T>): Promise<T> {
   const codes = new Array<number>(password.length)
   for (let i = 0; i < password.length; i++) codes[i] = password.charCodeAt(i)
-  return codes
+  try {
+    return await call(codes)
+  } finally {
+    codes.fill(0)
+  }
 }
 
 class BackupService {
@@ -42,12 +48,7 @@ class BackupService {
 
   static async passwordStrength(password: string): Promise<PasswordStrengthResult> {
     BackupService.ensureModule()
-    const codes = passwordToCodes(password)
-    try {
-      return await BackupServiceModule.passwordStrength(codes)
-    } finally {
-      codes.fill(0)
-    }
+    return withPasswordCodes(password, (codes) => BackupServiceModule.passwordStrength(codes))
   }
 
   static async pickBackupDestination(): Promise<string | null> {
@@ -60,32 +61,20 @@ class BackupService {
     return BackupServiceModule.pickBackupSource()
   }
 
-  // Pass as UTF-16 code units so the Kotlin side never builds a non-wipeable String.
-  // The JS string is still uncleanable; this only narrows the native-heap lifetime.
   static async createBackup(uri: string, password: string): Promise<void> {
     BackupService.ensureModule()
-    const codes = passwordToCodes(password)
-    try {
-      await BackupServiceModule.createBackup(uri, codes)
-    } finally {
-      codes.fill(0)
-    }
+    return withPasswordCodes(password, (codes) => BackupServiceModule.createBackup(uri, codes))
   }
 
   /** Reads the archive's manifest and nothing else, so a wrong password costs only a retry. */
   static async describeBackup(uri: string, password: string): Promise<BackupManifest> {
     BackupService.ensureModule()
-    return BackupServiceModule.describeBackup(uri, passwordToCodes(password))
+    return withPasswordCodes(password, (codes) => BackupServiceModule.describeBackup(uri, codes))
   }
 
   static async restoreBackup(uri: string, password: string): Promise<void> {
     BackupService.ensureModule()
-    const codes = passwordToCodes(password)
-    try {
-      await BackupServiceModule.restoreBackup(uri, codes)
-    } finally {
-      codes.fill(0)
-    }
+    return withPasswordCodes(password, (codes) => BackupServiceModule.restoreBackup(uri, codes))
   }
 
   // RN reload so all modules re-read state from the restored DB.

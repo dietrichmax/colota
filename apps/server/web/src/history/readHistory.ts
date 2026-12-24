@@ -21,7 +21,8 @@ export type HistorySources = {
 
 /**
  * Hands the points from `firstDay` to `lastDay` (UTC days) outside the trash to `onPoints`, a step at a time in time
- * order. A rate limit waits and reads the step again; a block that can't be opened is counted, not fatal.
+ * order. A rate limit waits and reads the step again; a block that can't be opened is counted, with its UTC day, not
+ * fatal.
  */
 export async function readHistory(
   recoveryKey: Uint8Array,
@@ -30,9 +31,9 @@ export async function readHistory(
   onPoints: (points: Point[]) => void,
   onProgress: (progress: StepProgress) => void,
   signal: AbortSignal
-): Promise<{ unreadable: number }> {
+): Promise<{ unreadable: number; unreadableDays: number[] }> {
   const total = lastDay - firstDay + 1
-  let unreadable = 0
+  const unreadableDays: number[] = []
   for (let from = firstDay; from <= lastDay; from += STEP_DAYS) {
     const to = Math.min(from + STEP_DAYS - 1, lastDay)
     const done = from - firstDay
@@ -48,8 +49,8 @@ export async function readHistory(
     const opened = await openDays(recoveryKey, days, signal)
     signal.throwIfAborted()
     onPoints(withoutTrash(opened.points, trash))
-    unreadable += opened.unreadable
+    unreadableDays.push(...opened.unreadableDays)
   }
   onProgress({ done: total, total, waitSeconds: null })
-  return { unreadable }
+  return { unreadable: unreadableDays.length, unreadableDays }
 }

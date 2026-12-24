@@ -78,6 +78,20 @@ class NetworkMonitorTest {
     }
 
     @Test
+    fun `destroy unregisters the default and the Wi-Fi callback`() {
+        val cm = mockk<ConnectivityManager>(relaxed = true)
+        val default = slot<ConnectivityManager.NetworkCallback>()
+        val wifi = slot<ConnectivityManager.NetworkCallback>()
+        every { cm.registerDefaultNetworkCallback(capture(default)) } just Runs
+        every { cm.registerNetworkCallback(any<NetworkRequest>(), capture(wifi)) } just Runs
+
+        newMonitorWith(cm).destroy()
+
+        verify(exactly = 1) { cm.unregisterNetworkCallback(default.captured) }
+        verify(exactly = 1) { cm.unregisterNetworkCallback(wifi.captured) }
+    }
+
+    @Test
     fun `the SSID is only read while tracking is on`() {
         val cm = mockk<ConnectivityManager>(relaxed = true)
         val slot = slot<ConnectivityManager.NetworkCallback>()
