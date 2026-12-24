@@ -148,7 +148,7 @@ class MtlsBridgeModule(reactContext: ReactApplicationContext) :
 
     @ReactMethod
     fun clearClientCert(promise: Promise) = executeAsync(promise) {
-        ClientCertSslContextProvider.deleteAndroidKeyStoreClientCert()
+        check(ClientCertSslContextProvider.deleteAndroidKeyStoreClientCert()) { "Could not delete the client certificate" }
         secureStorage.clearKeyChainAlias()
         networkManager.invalidateClientCertCache()
         true
