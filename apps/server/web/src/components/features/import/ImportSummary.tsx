@@ -30,8 +30,8 @@ export function ImportSummary({ survey, points }: { survey: Survey; points: numb
       <section className="import-what" aria-labelledby="import-what-title">
         <h2 id="import-what-title">What comes over</h2>
         <p>
-          The points only. Visits, places and the rest of the export are skipped. Trips are worked out from the points,
-          as for your phone's.
+          The points only, one per second. Visits, places, speeds and the rest of the export are skipped. Trips are
+          worked out from the points, as for your phone's, and times use this browser's time zone.
         </p>
       </section>
     </aside>
