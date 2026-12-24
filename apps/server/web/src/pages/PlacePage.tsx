@@ -4,14 +4,21 @@
  */
 
 import { lazy, type MouseEvent, type ReactNode, Suspense, useEffect, useMemo, useState } from "react"
-import { DeletePlaceDialog } from "../components/features/places/DeletePlaceDialog.tsx"
 import { NamePlaceDialog } from "../components/features/places/NamePlaceDialog.tsx"
 import { SamePlaceCard } from "../components/features/places/SamePlaceCard.tsx"
 import { PlacesStatus } from "../components/features/places/PlacesStatus.tsx"
-import { countingText, namedOn, placeStats, visitText } from "../components/features/places/placeText.ts"
+import {
+  countingText,
+  deleteText,
+  namedOn,
+  placeStats,
+  saveProblem,
+  visitText
+} from "../components/features/places/placeText.ts"
 import { BackLink } from "../components/ui/BackLink.tsx"
 import { Button } from "../components/ui/Button.tsx"
 import { Card } from "../components/ui/Card.tsx"
+import { ConfirmDialog } from "../components/ui/ConfirmDialog.tsx"
 import { ErrorBoundary } from "../components/ui/ErrorBoundary.tsx"
 import { ChevronRightIcon, RenameIcon, TrashIcon } from "../components/ui/icons.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"
@@ -197,15 +204,20 @@ export function PlacePage({
         />
       )}
       {place && dialog === "delete" && (
-        <DeletePlaceDialog
-          place={place}
-          visits={visits?.length ?? null}
-          onDelete={async () => {
+        <ConfirmDialog
+          title={`Delete ${place.name}?`}
+          confirm="Delete"
+          busy="Deleting…"
+          danger
+          onConfirm={async () => {
             await change((list) => withoutPlace(list, placeId))
             if (here.current) onBack()
           }}
+          problem={(failure) => saveProblem(failure, "Deleting", "deleted")}
           onClose={() => setDialog(null)}
-        />
+        >
+          <p className="card-text">{deleteText(visits?.length ?? null)}</p>
+        </ConfirmDialog>
       )}
     </>
   )

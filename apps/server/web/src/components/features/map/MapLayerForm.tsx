@@ -4,11 +4,11 @@
  */
 
 import { useState } from "react"
-import { type MapLayer, storeMapLayer } from "../../../api.ts"
+import { deleteMapLayer, type MapLayer, storeMapLayer } from "../../../api.ts"
 import { Button } from "../../ui/Button.tsx"
 import { ChipGroup } from "../../ui/ChipGroup.tsx"
+import { ConfirmDialog } from "../../ui/ConfirmDialog.tsx"
 import { TextField } from "../../ui/TextField.tsx"
-import { DeleteLayerDialog } from "./DeleteLayerDialog.tsx"
 import { MapForm, type MapFormProps, MapFormSection } from "./MapForm.tsx"
 
 const TYPES: { value: MapLayer["type"]; label: string }[] = [
@@ -142,7 +142,17 @@ export function MapLayerForm({ layer, onDeleted, ...form }: Props) {
         )}
       </MapForm>
       {deleting && layer && (
-        <DeleteLayerDialog layer={layer} onDeleted={onDeleted} onClose={() => setDeleting(false)} />
+        <ConfirmDialog
+          title={`Delete ${layer.name}?`}
+          confirm="Delete"
+          busy="Deleting…"
+          danger
+          onConfirm={() => deleteMapLayer(layer.id).then(onDeleted)}
+          problem={() => "Deleting didn't work. Try again."}
+          onClose={() => setDeleting(false)}
+        >
+          <p className="card-text">Nobody on this server can pick it any more once their page loads again.</p>
+        </ConfirmDialog>
       )}
     </>
   )
