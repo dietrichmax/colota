@@ -40,7 +40,8 @@ class NextBlock(
 /**
  * Decides and seals the blocks of one UTC day and series. New points go into a `sync` block, [SINGLES_PER_COMBINE]
  * stored single blocks become one, and once the day is over or a point changed a `day` block replaces them all. A
- * block is sealed once and its bytes are sent until the server holds them, so nothing is planned while one is unsent.
+ * block is sealed once, but for a new time after `out_of_range`, and sent until the server holds it, so nothing is
+ * planned while one is unsent.
  */
 object DayBlocks {
 
