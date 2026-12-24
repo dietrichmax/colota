@@ -1,8 +1,10 @@
 import assert from "node:assert/strict"
 import { hkdfSync, randomBytes } from "node:crypto"
 import { test, type TestContext } from "node:test"
+import { SignedOut } from "../web/src/api.ts"
 import { fromBase64, toBase64 } from "../web/src/history/bytes.ts"
 import { wrapSeed } from "../web/src/history/keys.ts"
+import { unlock } from "../web/src/history/unlock.ts"
 import { signIn } from "../web/src/utils/signIn.ts"
 
 const email = "anna@example.com"
@@ -69,4 +71,22 @@ test("keys that can't be derived send nothing and say signing in didn't work", a
 
   assert.deepEqual(result, { kind: "failed" })
   assert.equal(requests.length, 0)
+})
+
+test("an ended session is told apart from a failed unlock, so a locked tab can show the sign-in", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 401 }))
+  await assert.rejects(
+    unlock(email, password, async () => keys),
+    SignedOut
+  )
+
+  t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 503 }))
+  assert.deepEqual(await unlock(email, password, async () => keys), { kind: "failed" })
+})
+
+test("a session the browser didn't keep after signing in opens no history and doesn't break the sign-in", async (t) => {
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    return new Response(null, { status: url === "/api/login" ? 204 : 401 })
+  })
+  assert.deepEqual(await signIn(email, password, async () => keys), { kind: "ok", recoveryKey: null })
 })

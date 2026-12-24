@@ -4,7 +4,7 @@
  */
 
 import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react"
-import { logOut, type Me, readMe, readSetupStatus } from "./api.ts"
+import { cancelPairing, logOut, type Me, readMe, readSetupStatus } from "./api.ts"
 import { Button } from "./components/ui/Button.tsx"
 import { Card } from "./components/ui/Card.tsx"
 import { today } from "./utils/dates.ts"
@@ -170,8 +170,11 @@ export function App() {
     if (signingOut.current) return
     signingOut.current = true
     setSignOutFailed(false)
+    // A pairing code on screen ends first: without the session it can't be withdrawn any more.
+    const withdrawn = route.page === "addPhone" ? cancelPairing() : Promise.resolve()
     // Logout deletes the session and the kept key with it.
-    logOut()
+    withdrawn
+      .then(logOut)
       .then(
         () => {
           lock()
@@ -269,12 +272,24 @@ export function App() {
             )}
             {page === "history" && !recoveryKey && place && (
               <LockedHistory accountMenu={account}>
-                <UnlockPage email={me.email} returning onUnlocked={unlocked} onAddPhone={addPhone} />
+                <UnlockPage
+                  email={me.email}
+                  returning
+                  onUnlocked={unlocked}
+                  onAddPhone={addPhone}
+                  onSignedOut={signedOut}
+                />
               </LockedHistory>
             )}
             {!recoveryKey && lockedHere && (
               <div className="locked">
-                <UnlockPage email={me.email} returning={false} onUnlocked={unlocked} onAddPhone={addPhone} />
+                <UnlockPage
+                  email={me.email}
+                  returning={false}
+                  onUnlocked={unlocked}
+                  onAddPhone={addPhone}
+                  onSignedOut={signedOut}
+                />
               </div>
             )}
             {page === "places" && recoveryKey && !route.placeId && (

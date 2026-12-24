@@ -10,7 +10,6 @@ import {
   IZZYONDROID_URL,
   PLAY_STORE_WEB_URL
 } from "../../../../../packages/shared/src/links.ts"
-import { cancelPairing } from "../api.ts"
 import { AddPhone } from "../components/features/devices/AddPhone.tsx"
 import { BackLink } from "../components/ui/BackLink.tsx"
 import { Card } from "../components/ui/Card.tsx"
@@ -24,16 +23,10 @@ type Props = { email: string; accountMenu: ReactNode; onBack: () => void }
 export function AddPhonePage({ email, accountMenu, onBack }: Props) {
   const local = onlyThisComputer(location.hostname)
 
-  // Ends a code still on screen, so nobody who saw it can pair once the page is left.
-  function back() {
-    cancelPairing()
-    onBack()
-  }
-
   return (
     <>
       <div className="add-phone-head">
-        <BackLink label="Devices & access" onClick={back} />
+        <BackLink label="Devices & access" onClick={onBack} />
         <div className="add-phone-title">
           <PageHeading title="Add a phone" subtitle="Pair Colota on your phone with a code." />
           {accountMenu}

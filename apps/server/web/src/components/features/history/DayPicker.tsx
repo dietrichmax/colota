@@ -20,6 +20,7 @@ import { appliable, type CustomRange, markedOf, outOfReach, pickDay, rangeError 
 import { Button } from "../../ui/Button.tsx"
 import { Calendar } from "./Calendar.tsx"
 import { RangeFields } from "./RangeFields.tsx"
+import { useCloseBeside } from "../../../hooks/useCloseBeside.ts"
 import { shortDate } from "../../../utils/dates.ts"
 import { IconButton } from "../../ui/IconButton.tsx"
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "../../ui/icons.tsx"
@@ -30,6 +31,7 @@ type Props = { range: DateRange; today: string; onChange: (range: DateRange) => 
 /** The shown day or range between previous and next, as in the app; it opens the presets and a calendar. */
 export function DayPicker({ range, today, onChange }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const closeBeside = useCloseBeside(dialog)
   const date = useRef<HTMLButtonElement>(null)
   // Raised on every open, so the calendar starts afresh at the shown range.
   const [opens, setOpens] = useState(0)
@@ -91,12 +93,7 @@ export function DayPicker({ range, today, onChange }: Props) {
       >
         <ChevronRightIcon />
       </IconButton>
-      <dialog
-        ref={dialog}
-        className="day-picker-dialog floating"
-        aria-label="Choose dates"
-        onClick={(event) => event.target === dialog.current && close()}
-      >
+      <dialog ref={dialog} className="day-picker-dialog floating" aria-label="Choose dates" {...closeBeside}>
         <div className="day-picker-body" key={opens}>
           <div className="day-picker-presets">
             {PRESETS.map(({ preset, label }) => (

@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { useCallback, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { cancelPairing, createPairing, type Device, listDevices } from "../../../api.ts"
 import { loginKey } from "../../../password/index.ts"
 import { passwordMessage } from "../../../utils/passwordMessage.ts"
@@ -24,6 +24,11 @@ export function AddPhone({ email, onClose }: Props) {
   const [step, setStep] = useState<Step>({ kind: "password" })
 
   const paired = useCallback((phone: Device) => setStep({ kind: "paired", name: phone.name }), [])
+
+  // Ends a code that was on screen once the page is left, so nobody who saw it can pair.
+  useEffect(() => {
+    if (step.kind === "code") return () => void cancelPairing()
+  }, [step.kind])
 
   async function create(password: string): Promise<string | null> {
     // Listed before the code exists, so no phone can pair in between and count as known.
@@ -53,13 +58,7 @@ export function AddPhone({ email, onClose }: Props) {
           onPaired={paired}
           onNewCode={() => setStep({ kind: "password" })}
         >
-          <Button
-            variant="plain"
-            onClick={() => {
-              cancelPairing()
-              onClose()
-            }}
-          >
+          <Button variant="plain" onClick={onClose}>
             Cancel
           </Button>
         </PairingCard>

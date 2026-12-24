@@ -4,6 +4,7 @@
  */
 
 import { type ReactNode, useRef } from "react"
+import { useCloseBeside } from "../../hooks/useCloseBeside.ts"
 import { CheckIcon } from "./icons.tsx"
 import "./Menu.css"
 
@@ -27,6 +28,7 @@ type Props = {
 /** A popover of actions or choices under its button: modal for the focus and Esc, but without a scrim. */
 export function Menu({ label, trigger, head, items }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const closeBeside = useCloseBeside(dialog)
   const close = () => dialog.current!.close()
 
   function open(button: HTMLElement) {
@@ -41,12 +43,7 @@ export function Menu({ label, trigger, head, items }: Props) {
   return (
     <>
       {trigger(open)}
-      <dialog
-        ref={dialog}
-        className="menu floating"
-        aria-label={label}
-        onClick={(event) => event.target === dialog.current && close()}
-      >
+      <dialog ref={dialog} className="menu floating" aria-label={label} {...closeBeside}>
         <div className="menu-body">
           {head}
           <ul>

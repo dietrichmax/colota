@@ -198,10 +198,14 @@ export type WrappedKeyResult =
   | { kind: "limited"; retryAfterSeconds: number }
   | { kind: "failed" }
 
-/** The recovery key wrapped with the password. Takes the login key, never the password itself. */
+/**
+ * The recovery key wrapped with the password. Takes the login key, never the password itself. Throws `SignedOut` when
+ * the session ended.
+ */
 export async function fetchWrappedKey(loginKey: string): Promise<WrappedKeyResult> {
   const res = await sendJson("/api/account/wrapped-key", { password: loginKey })
   if (!res) return { kind: "failed" }
+  if (res.status === 401) throw new SignedOut()
   if (res.ok) return { kind: "ok", ...(await res.json()) }
   if (res.status === 403) return { kind: "wrong" }
   if (res.status === 404) return { kind: "none" }
