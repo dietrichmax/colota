@@ -21,8 +21,8 @@ function phone(server: Server, token = server.token) {
   const headers = { authorization: `Bearer ${token}` }
   return {
     read: (id: string) => server.app.inject({ url: `/v1/unlock-requests/${id}`, headers }),
-    answer: (id: string, sealed = sealedAnswer()) =>
-      server.app.inject({ method: "POST", url: `/v1/unlock-requests/${id}`, headers, payload: { sealed } })
+    answer: (id: string, sealed = sealedAnswer(), more = {}) =>
+      server.app.inject({ method: "POST", url: `/v1/unlock-requests/${id}`, headers, payload: { sealed, ...more } })
   }
 }
 
@@ -117,11 +117,12 @@ test("only the newest code of a session works, and none after it expires or the 
   assert.equal((await phone(server).read(third)).statusCode, 404)
 })
 
-test("only an answer of the exact size is taken", async (t) => {
+test("only an answer of the exact size is taken, and an unknown field is refused, not dropped", async (t) => {
   const server = await start(t)
   const { id } = (await browser(server).open()).json()
   assert.equal((await phone(server).answer(id, randomBytes(59).toString("base64"))).statusCode, 400)
   assert.equal((await phone(server).answer(id, randomBytes(1176).toString("base64"))).statusCode, 400)
+  assert.equal((await phone(server).answer(id, sealedAnswer(), { later: true })).statusCode, 400)
   assert.equal((await phone(server).answer(id)).statusCode, 204)
 })
 
