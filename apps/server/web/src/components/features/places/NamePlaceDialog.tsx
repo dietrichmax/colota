@@ -4,7 +4,6 @@
  */
 
 import { type FormEvent, lazy, Suspense, useLayoutEffect, useRef, useState } from "react"
-import { SignedOut } from "../../../api.ts"
 import { newPlaceId } from "../../../places/placeList.ts"
 import {
   DEFAULT_RADIUS,
@@ -33,14 +32,13 @@ type Props = {
   /** Stores the place; throws when that fails. */
   onSave: (place: NamedPlace) => Promise<void>
   onClose: () => void
-  onSignedOut: () => void
 }
 
 /**
  * Names the place a stay is at, or renames a place, with the distance within which a stay counts as there. Open while
  * mounted: it shows before the map inside it starts, so the map fits the circle on a dialog that has a size.
  */
-export function NamePlaceDialog({ at, place, onSave, onClose, onSignedOut }: Props) {
+export function NamePlaceDialog({ at, place, onSave, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const [name, setName] = useState(place?.name ?? "")
   const [radius, setRadius] = useState(place?.radius ?? DEFAULT_RADIUS)
@@ -68,7 +66,6 @@ export function NamePlaceDialog({ at, place, onSave, onClose, onSignedOut }: Pro
       })
       ref.current?.close()
     } catch (failure) {
-      if (failure instanceof SignedOut) return onSignedOut()
       setError(saveProblem(failure))
       setSaving(false)
     }

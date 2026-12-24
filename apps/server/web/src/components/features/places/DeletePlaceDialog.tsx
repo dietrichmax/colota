@@ -4,7 +4,6 @@
  */
 
 import { useLayoutEffect, useRef, useState } from "react"
-import { SignedOut } from "../../../api.ts"
 import { UnreadableList } from "../../../utils/sealedList.ts"
 import type { NamedPlace } from "../../../../../../../packages/shared/src/places.ts"
 import { Button } from "../../ui/Button.tsx"
@@ -19,11 +18,10 @@ type Props = {
   /** Deletes the place; throws when that fails. */
   onDelete: () => Promise<void>
   onClose: () => void
-  onSignedOut: () => void
 }
 
 /** Asks before a place goes. Open while mounted. */
-export function DeletePlaceDialog({ place, visits, onDelete, onClose, onSignedOut }: Props) {
+export function DeletePlaceDialog({ place, visits, onDelete, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -36,7 +34,6 @@ export function DeletePlaceDialog({ place, visits, onDelete, onClose, onSignedOu
     try {
       await onDelete()
     } catch (failure) {
-      if (failure instanceof SignedOut) return onSignedOut()
       setError(
         failure instanceof UnreadableList
           ? "Your places couldn't be opened, so nothing was deleted."

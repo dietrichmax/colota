@@ -31,16 +31,12 @@ type Props = {
   accountMenu: ReactNode
   onAddPhone: () => void
   onOpenHistory: () => void
-  onSignedOut: () => void
 }
 
 /** Another app's export, read and sealed in this browser and uploaded under an import of its own. */
-export function ImportPage({ email, accountMenu, onAddPhone, onOpenHistory, onSignedOut }: Props) {
-  const { file, setFile, stage, tested, progress, test, cancelTest, start, pause, resume, another } = useImport(
-    email,
-    onSignedOut
-  )
-  const account = useLoad(readAccount, onSignedOut)
+export function ImportPage({ email, accountMenu, onAddPhone, onOpenHistory }: Props) {
+  const { file, setFile, stage, tested, progress, test, cancelTest, start, pause, resume, another } = useImport(email)
+  const account = useLoad(readAccount)
   const heading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => heading.current?.focus(), [])

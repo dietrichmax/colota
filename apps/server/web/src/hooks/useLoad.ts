@@ -4,9 +4,8 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { SignedOut } from "../api.ts"
 
-export function useLoad<T>(read: () => Promise<T>, onSignedOut?: () => void) {
+export function useLoad<T>(read: () => Promise<T>) {
   const [data, setData] = useState<T>()
   const [failed, setFailed] = useState(false)
   const loads = useRef(0)
@@ -16,13 +15,9 @@ export function useLoad<T>(read: () => Promise<T>, onSignedOut?: () => void) {
     setFailed(false)
     read().then(
       (value) => load === loads.current && setData(value),
-      (error) => {
-        if (load !== loads.current) return
-        setFailed(true)
-        if (error instanceof SignedOut) onSignedOut?.()
-      }
+      () => load === loads.current && setFailed(true)
     )
-  }, [read, onSignedOut])
+  }, [read])
 
   useEffect(reload, [reload])
   return { data, failed, reload }

@@ -42,7 +42,6 @@ type Props = {
   backLabel: string
   onBack: () => void
   onOpenVisit: (visit: HistoryStay) => void
-  onSignedOut: () => void
 }
 
 /** One named place: its numbers, its visits newest first and its circle, with Rename and Delete, and Merge for a place it overlaps. */
@@ -54,10 +53,9 @@ export function PlacePage({
   onRetry,
   backLabel,
   onBack,
-  onOpenVisit,
-  onSignedOut
+  onOpenVisit
 }: Props) {
-  const { places, list, failed, change } = usePlaces(recoveryKey, onSignedOut)
+  const { places, list, failed, change } = usePlaces(recoveryKey)
   const [dialog, setDialog] = useState<"rename" | "delete" | null>(null)
   const [shown, setShown] = useState(PAGE)
   const [answered, setAnswered] = useState(0)
@@ -185,7 +183,6 @@ export function PlacePage({
                 visits={byPlace}
                 change={change}
                 onDone={() => setAnswered((count) => count + 1)}
-                onSignedOut={onSignedOut}
               />
             )}
           </div>
@@ -197,7 +194,6 @@ export function PlacePage({
           place={place}
           onSave={(renamed) => change((list) => withPlace(list, renamed))}
           onClose={() => setDialog(null)}
-          onSignedOut={onSignedOut}
         />
       )}
       {place && dialog === "delete" && (
@@ -209,7 +205,6 @@ export function PlacePage({
             if (here.current) onBack()
           }}
           onClose={() => setDialog(null)}
-          onSignedOut={onSignedOut}
         />
       )}
     </>

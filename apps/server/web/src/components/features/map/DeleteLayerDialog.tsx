@@ -4,15 +4,15 @@
  */
 
 import { useLayoutEffect, useRef, useState } from "react"
-import { deleteMapLayer, type MapLayer, SignedOut } from "../../../api.ts"
+import { deleteMapLayer, type MapLayer } from "../../../api.ts"
 import { Button } from "../../ui/Button.tsx"
 import { Dialog } from "../../ui/Dialog.tsx"
 import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
 
-type Props = { layer: MapLayer; onDeleted: () => void; onClose: () => void; onSignedOut: () => void }
+type Props = { layer: MapLayer; onDeleted: () => void; onClose: () => void }
 
 /** Asks before a layer goes. Open while mounted. */
-export function DeleteLayerDialog({ layer, onDeleted, onClose, onSignedOut }: Props) {
+export function DeleteLayerDialog({ layer, onDeleted, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const [deleting, setDeleting] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -25,8 +25,7 @@ export function DeleteLayerDialog({ layer, onDeleted, onClose, onSignedOut }: Pr
     try {
       await deleteMapLayer(layer.id)
       onDeleted()
-    } catch (failure) {
-      if (failure instanceof SignedOut) return onSignedOut()
+    } catch {
       setFailed(true)
       setDeleting(false)
     }

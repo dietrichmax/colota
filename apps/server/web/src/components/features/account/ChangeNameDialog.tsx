@@ -4,16 +4,16 @@
  */
 
 import { type FormEvent, useLayoutEffect, useRef, useState } from "react"
-import { rename, SignedOut } from "../../../api.ts"
+import { rename } from "../../../api.ts"
 import { tooManyAttempts } from "../../../utils/tooManyAttempts.ts"
 import { Button } from "../../ui/Button.tsx"
 import { Dialog } from "../../ui/Dialog.tsx"
 import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
 import { TextField } from "../../ui/TextField.tsx"
 
-type Props = { name: string; onSaved: () => void; onClose: () => void; onSignedOut: () => void }
+type Props = { name: string; onSaved: () => void; onClose: () => void }
 
-export function ChangeNameDialog({ name, onSaved, onClose, onSignedOut }: Props) {
+export function ChangeNameDialog({ name, onSaved, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const [value, setValue] = useState(name)
   const [saving, setSaving] = useState(false)
@@ -27,18 +27,13 @@ export function ChangeNameDialog({ name, onSaved, onClose, onSignedOut }: Props)
     if (!trimmed) return setError("Enter a name.")
     setSaving(true)
     setError(null)
-    try {
-      const result = await rename(trimmed)
-      if (result.kind === "ok") {
-        onSaved()
-        ref.current?.close()
-        return
-      }
-      setError(result.kind === "limited" ? tooManyAttempts(result.retryAfterSeconds) : "Saving didn't work. Try again.")
-    } catch (failure) {
-      if (failure instanceof SignedOut) return onSignedOut()
-      setError("Saving didn't work. Try again.")
+    const result = await rename(trimmed)
+    if (result.kind === "ok") {
+      onSaved()
+      ref.current?.close()
+      return
     }
+    setError(result.kind === "limited" ? tooManyAttempts(result.retryAfterSeconds) : "Saving didn't work. Try again.")
     setSaving(false)
   }
 

@@ -4,7 +4,7 @@
  */
 
 import { type FormEvent, type ReactNode, useState } from "react"
-import { type MapStoreResult, SignedOut } from "../../../api.ts"
+import { type MapStoreResult } from "../../../api.ts"
 import { tooManyAttempts } from "../../../utils/tooManyAttempts.ts"
 import { BackLink } from "../../ui/BackLink.tsx"
 import { Button } from "../../ui/Button.tsx"
@@ -13,7 +13,7 @@ import { Note } from "../../ui/Note.tsx"
 import { Rows } from "../../ui/Rows.tsx"
 import "./MapForm.css"
 
-export type MapFormProps = { onClose: (saved: boolean) => void; onSignedOut: () => void }
+export type MapFormProps = { onClose: (saved: boolean) => void }
 
 type Props = MapFormProps & {
   saveLabel: string
@@ -34,7 +34,7 @@ export function MapFormSection({ label, children }: { label: string; children: R
 }
 
 /** An admin's editor for one map everyone on the server can show. */
-export function MapForm({ saveLabel, store, extra, onClose, onSignedOut, children }: Props) {
+export function MapForm({ saveLabel, store, extra, onClose, children }: Props) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -42,20 +42,15 @@ export function MapForm({ saveLabel, store, extra, onClose, onSignedOut, childre
     event.preventDefault()
     setSaving(true)
     setError(null)
-    try {
-      const result = await store()
-      if (result.kind === "ok") return onClose(true)
-      setError(
-        result.kind === "refused"
-          ? result.message
-          : result.kind === "limited"
-            ? tooManyAttempts(result.retryAfterSeconds)
-            : "Saving didn't work. Try again."
-      )
-    } catch (failure) {
-      if (failure instanceof SignedOut) return onSignedOut()
-      setError("Saving didn't work. Try again.")
-    }
+    const result = await store()
+    if (result.kind === "ok") return onClose(true)
+    setError(
+      result.kind === "refused"
+        ? result.message
+        : result.kind === "limited"
+          ? tooManyAttempts(result.retryAfterSeconds)
+          : "Saving didn't work. Try again."
+    )
     setSaving(false)
   }
 

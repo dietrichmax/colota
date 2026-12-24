@@ -27,11 +27,10 @@ const layerStatus = ({ type, url, minZoom, maxZoom }: MapLayer) =>
 type Props = {
   /** Titles the page while an editor is open, null once the list is back. */
   onTitle: (title: string | null) => void
-  onSignedOut: () => void
 }
 
 /** The maps everyone on the server can show. Only admins open this section. */
-export function MapTab({ onTitle, onSignedOut }: Props) {
+export function MapTab({ onTitle }: Props) {
   const { data, failed, reload } = useLoad(readMap)
   // "basemap", "new" or the id of a layer.
   const [editing, setEditing] = useState<string | null>(null)
@@ -61,11 +60,10 @@ export function MapTab({ onTitle, onSignedOut }: Props) {
     )
   }
   if (data === undefined) return null
-  const form = { onClose: (saved: boolean) => close(saved), onSignedOut }
-  if (editing === "basemap") return <BasemapForm map={data.map} {...form} />
+  if (editing === "basemap") return <BasemapForm map={data.map} onClose={close} />
   if (editing) {
     const layer = data.layers.find(({ id }) => id === editing) ?? null
-    return <MapLayerForm layer={layer} onDeleted={() => close(true, ADD_ID)} {...form} />
+    return <MapLayerForm layer={layer} onDeleted={() => close(true, ADD_ID)} onClose={close} />
   }
 
   const edit = (id: string, name: string) => (

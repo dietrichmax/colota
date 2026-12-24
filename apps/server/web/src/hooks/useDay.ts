@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { type Account, readAccount, readDays, readTrash, SignedOut, type TrashEntry } from "../api.ts"
+import { type Account, readAccount, readDays, readTrash, type TrashEntry } from "../api.ts"
 import { pointsOf } from "../history/day.ts"
 import { type DayState, loadDay } from "../history/dayState.ts"
 import { countOf } from "../history/points.ts"
@@ -17,7 +17,7 @@ import { readOnce } from "../utils/readOnce.ts"
  * The points of a range without what the trash hides, as `loadDay` reads them; `range` must keep its identity while its
  * dates do. `retry` reads the account and the trash again too, and `unreadable` counts the blocks that didn't open.
  */
-export function useDay(recoveryKey: Uint8Array, range: DateRange, onSignedOut: () => void) {
+export function useDay(recoveryKey: Uint8Array, range: DateRange) {
   // Kept with the range it belongs to, so a new range never shows the last one's points for a render.
   const [loaded, setLoaded] = useState<{ range: DateRange; state: DayState } | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -45,12 +45,9 @@ export function useDay(recoveryKey: Uint8Array, range: DateRange, onSignedOut: (
         return { ...day, points, trashed: countOf(day.points) - countOf(points) }
       },
       account: () => readOnce(account, readAccount)
-    }).then(
-      (state) => !signal.aborted && setLoaded({ range, state }),
-      (error) => !signal.aborted && error instanceof SignedOut && onSignedOut()
-    )
+    }).then((state) => !signal.aborted && setLoaded({ range, state }))
     return () => loading.abort()
-  }, [recoveryKey, range, attempt, onSignedOut])
+  }, [recoveryKey, range, attempt])
 
   const retry = useCallback(() => {
     account.current = null

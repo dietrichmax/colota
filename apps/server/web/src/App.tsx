@@ -4,7 +4,7 @@
  */
 
 import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react"
-import { cancelPairing, logOut, type Me, readMe, readSetupStatus } from "./api.ts"
+import { cancelPairing, logOut, type Me, onSessionEnd, readMe, readSetupStatus } from "./api.ts"
 import { Button } from "./components/ui/Button.tsx"
 import { Card } from "./components/ui/Card.tsx"
 import { today } from "./utils/dates.ts"
@@ -122,13 +122,13 @@ export function App() {
     unlockFor.current = null
     setState({ kind: "signedOut" })
   }, [lock])
+  useEffect(() => onSessionEnd(signedOut), [signedOut])
   useIdleLock(recoveryKey !== null && !kept, lock)
   const historyStays = useHistoryStays(
     recoveryKey,
-    route.page === "places" ? "places" : route.page === "settings" && route.tab === "storage" ? "storage" : null,
-    signedOut
+    route.page === "places" ? "places" : route.page === "settings" && route.tab === "storage" ? "storage" : null
   )
-  useSessionCheck(recoveryKey !== null, kept, lock, signedOut)
+  useSessionCheck(recoveryKey !== null, kept, lock)
 
   const refresh = useCallback(() => {
     readState().then(
@@ -245,7 +245,6 @@ export function App() {
                 onAddPhone={addPhone}
                 onImport={() => open("import")}
                 onLockHere={() => stopKeeping().then(lock)}
-                onSignedOut={signedOut}
                 onRenamed={refresh}
                 onLoginChanged={loginChanged}
                 onUnlock={() => {
@@ -267,29 +266,16 @@ export function App() {
                 accountMenu={account}
                 onAddPhone={addPhone}
                 onOpenHistory={() => open("history")}
-                onSignedOut={signedOut}
               />
             )}
             {page === "history" && !recoveryKey && place && (
               <LockedHistory accountMenu={account}>
-                <UnlockPage
-                  email={me.email}
-                  returning
-                  onUnlocked={unlocked}
-                  onAddPhone={addPhone}
-                  onSignedOut={signedOut}
-                />
+                <UnlockPage email={me.email} returning onUnlocked={unlocked} onAddPhone={addPhone} />
               </LockedHistory>
             )}
             {!recoveryKey && lockedHere && (
               <div className="locked">
-                <UnlockPage
-                  email={me.email}
-                  returning={false}
-                  onUnlocked={unlocked}
-                  onAddPhone={addPhone}
-                  onSignedOut={signedOut}
-                />
+                <UnlockPage email={me.email} returning={false} onUnlocked={unlocked} onAddPhone={addPhone} />
               </div>
             )}
             {page === "places" && recoveryKey && !route.placeId && (
@@ -300,7 +286,6 @@ export function App() {
                 onRetry={historyStays.retry}
                 onOpen={(placeId) => go({ page: "places", tab: null, placeId })}
                 onOpenHistory={() => open("history")}
-                onSignedOut={signedOut}
               />
             )}
             {page === "places" && recoveryKey && route.placeId && (
@@ -317,7 +302,6 @@ export function App() {
                   setPlace({ from: visit.date, to: visit.date, selected: visit.start, day: null })
                   open("history")
                 }}
-                onSignedOut={signedOut}
               />
             )}
             {page === "history" && recoveryKey && place && (
@@ -333,7 +317,6 @@ export function App() {
                 onManageLayers={manageLayers}
                 onOpenTrip={(date, start) => go({ page: "trip", tab: null, date, start })}
                 onOpenPlace={(placeId) => go({ page: "places", tab: null, placeId })}
-                onSignedOut={signedOut}
               />
             )}
             {page === "trip" && recoveryKey && date && start && (
@@ -349,7 +332,6 @@ export function App() {
                   back({ page: "history", tab: null })
                 }}
                 onManageLayers={manageLayers}
-                onSignedOut={signedOut}
               />
             )}
           </main>

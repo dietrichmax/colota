@@ -5,9 +5,6 @@
 
 export type Me = { name: string; email: string; role: "admin" | "user"; version: string; sendsMail: boolean }
 
-/** This browser's session ended: signed out here or from another browser, or expired. */
-export class SignedOut extends Error {}
-
 /** The problem details of an error response; `errorId` starts the server's log line for it. */
 export type Problem = { title?: string; detail?: string; errorId?: string }
 
@@ -33,11 +30,30 @@ export class RequestError extends Error {
   }
 }
 
-/** Null when fetch rejected, so there was no response. */
-const send = (url: string, init?: RequestInit): Promise<Response | null> => fetch(url, init).catch(() => null)
+let sessionEnded = () => {}
 
-const sendJson = (url: string, body: object, method = "POST") =>
-  send(url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+/** `listener` runs when a request finds this browser's session ended, before its caller gets the response. */
+export function onSessionEnd(listener: () => void) {
+  sessionEnded = listener
+}
+
+/** Null when fetch rejected, so there was no response. */
+const fetched = (url: string, init?: RequestInit): Promise<Response | null> => fetch(url, init).catch(() => null)
+
+async function send(url: string, init?: RequestInit): Promise<Response | null> {
+  const res = await fetched(url, init)
+  // A 401 can also answer a request sent before the email or password changed, which replaced the session.
+  if (res?.status === 401 && (await readMe().catch(() => undefined)) === null) sessionEnded()
+  return res
+}
+
+const jsonInit = (body: object, method = "POST"): RequestInit => ({
+  method,
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify(body)
+})
+
+const sendJson = (url: string, body: object, method?: string) => send(url, jsonInit(body, method))
 
 /** The problem details of an error response, if the server sent them and not a proxy's page. */
 async function refusal(request: string, res: Response): Promise<RequestError> {
@@ -51,10 +67,9 @@ async function refusal(request: string, res: Response): Promise<RequestError> {
   })
 }
 
-/** The response when it was successful; throws `SignedOut` when the session ended and a `RequestError` otherwise. */
+/** The response when it was successful; throws a `RequestError` otherwise. */
 async function accepted(request: string, res: Response | null): Promise<Response> {
   if (!res) throw new RequestError(request, { status: null })
-  if (res.status === 401) throw new SignedOut()
   if (!res.ok) throw await refusal(request, res)
   return res
 }
@@ -109,7 +124,8 @@ export type LoginResult = { kind: "ok" } | { kind: "wrong" } | Limited | { kind:
 
 /** The signed-in user, or null without a session. */
 export async function readMe(): Promise<Me | null> {
-  const res = await send("/api/me")
+  // Not `send`, which asks here on a 401.
+  const res = await fetched("/api/me")
   return res?.status === 401 ? null : bodyOf<Me>("GET /api/me", res, isObject)
 }
 
@@ -135,7 +151,8 @@ export type SetupResult = { kind: "ok" } | SetupRefusal
 
 /** Takes the login key, never the password itself. */
 export async function logIn(email: string, loginKey: string): Promise<LoginResult> {
-  return resultOf(await sendJson("/api/login", { email, password: loginKey }), { 401: "wrong" })
+  // Not `send`: here a 401 is a wrong password.
+  return resultOf(await fetched("/api/login", jsonInit({ email, password: loginKey })), { 401: "wrong" })
 }
 
 export const readSetupStatus = () => getJson<SetupStatus>("/api/setup", isObject)
@@ -185,13 +202,9 @@ export type WrappedKeyResult =
   | Limited
   | { kind: "failed" }
 
-/**
- * The recovery key wrapped with the password. Takes the login key, never the password itself. Throws `SignedOut` when
- * the session ended.
- */
+/** The recovery key wrapped with the password. Takes the login key, never the password itself. */
 export async function fetchWrappedKey(loginKey: string): Promise<WrappedKeyResult> {
   const res = await sendJson("/api/account/wrapped-key", { password: loginKey })
-  if (res?.status === 401) throw new SignedOut()
   if (res?.ok) return { kind: "ok", ...(await res.json()) }
   return kindOf(res, { ...WRONG_PASSWORD, 404: "none" })
 }
@@ -379,32 +392,25 @@ export type MailCheck = { mail: "off" | "ok" | "failed"; mailError?: string }
 
 /** Null when the check itself didn't run, so it tells nothing. */
 export async function checkMail(): Promise<MailCheck | null> {
-  try {
-    const res = await fetch("/api/checks/mail")
-    return res.ok ? await res.json() : null
-  } catch {
-    return null
-  }
+  const res = await send("/api/checks/mail")
+  return res?.ok ? await res.json().catch(() => null) : null
 }
 
 export type UploadCheck = "ok" | "tooLarge" | "cutOff" | "limited" | "failed"
 
 /** Sends `bytes` that the server drops, to see whether a reverse proxy lets an upload that large through. */
 export async function checkUpload(bytes: number): Promise<UploadCheck> {
-  try {
-    const res = await fetch("/api/checks/upload", {
-      method: "POST",
-      headers: { "content-type": "application/octet-stream" },
-      body: new Uint8Array(bytes)
-    })
-    if (res.ok) return "ok"
-    if (res.status === 413) return "tooLarge"
-    if (res.status === 429) return "limited"
-    return "failed"
-  } catch {
-    // A proxy that refuses a large body often closes the connection instead of answering 413.
-    return "cutOff"
-  }
+  const res = await send("/api/checks/upload", {
+    method: "POST",
+    headers: { "content-type": "application/octet-stream" },
+    body: new Uint8Array(bytes)
+  })
+  // A proxy that refuses a large body often closes the connection instead of answering 413.
+  if (!res) return "cutOff"
+  if (res.ok) return "ok"
+  if (res.status === 413) return "tooLarge"
+  if (res.status === 429) return "limited"
+  return "failed"
 }
 
 export type StoredDay = { day: number; inventory: { hash?: string; device?: string; block?: string }[] }
@@ -523,7 +529,6 @@ export const storeMapLayer = (id: string | null, layer: Omit<MapLayer, "id">) =>
 /** `refused` carries the server's reason. */
 async function storeMap(method: "PUT" | "POST", url: string, body: object): Promise<MapStoreResult> {
   const res = await sendJson(url, body, method)
-  if (res?.status === 401) throw new SignedOut()
   if (res?.ok) return { kind: "ok" }
   if (res?.status === 400 || res?.status === 404) {
     const { problem } = await refusal(`${method} /api/map`, res)
@@ -689,9 +694,7 @@ export async function requestReset(email: string): Promise<{ kind: "ok" } | Limi
 }
 
 export async function rename(name: string): Promise<{ kind: "ok" } | Limited | { kind: "failed" }> {
-  const res = await sendJson("/api/me", { name }, "PATCH")
-  if (res?.status === 401) throw new SignedOut()
-  return resultOf(res)
+  return resultOf(await sendJson("/api/me", { name }, "PATCH"))
 }
 
 export type LoginChange = { password: string; email: string; newPassword: string; wrappedKey: string | null }
@@ -703,8 +706,5 @@ export type LoginChangeResult = { kind: "ok" } | { kind: "emailTaken" } | Passwo
  * keys, never the passwords themselves.
  */
 export async function changeLogin(change: LoginChange): Promise<LoginChangeResult> {
-  const res = await sendJson("/api/me/login", change)
-  // Also when a reset ended the session while the password was checked.
-  if (res?.status === 401) throw new SignedOut()
-  return resultOf(res, { ...WRONG_PASSWORD, 409: "emailTaken" })
+  return resultOf(await sendJson("/api/me/login", change), { ...WRONG_PASSWORD, 409: "emailTaken" })
 }

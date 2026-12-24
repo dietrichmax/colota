@@ -142,12 +142,7 @@ export function MapLayerForm({ layer, onDeleted, ...form }: Props) {
         )}
       </MapForm>
       {deleting && layer && (
-        <DeleteLayerDialog
-          layer={layer}
-          onDeleted={onDeleted}
-          onClose={() => setDeleting(false)}
-          onSignedOut={form.onSignedOut}
-        />
+        <DeleteLayerDialog layer={layer} onDeleted={onDeleted} onClose={() => setDeleting(false)} />
       )}
     </>
   )
