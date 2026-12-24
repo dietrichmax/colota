@@ -80,7 +80,8 @@ jest.mock("../../components", () => {
       })
     },
     Container: ({ children }: any) => R.createElement(View, null, children),
-    SectionTitle: ({ children }: any) => R.createElement(Text, null, children),
+    SectionTitle: ({ children, hint }: any) =>
+      R.createElement(View, null, R.createElement(Text, null, children), hint && R.createElement(Text, null, hint)),
     Card: ({ children }: any) => R.createElement(View, null, children),
     SettingRow: ({ label, children }: any) => R.createElement(View, null, R.createElement(Text, null, label), children),
     ListItem: ({ label, sub, onPress, testID }: any) =>
@@ -387,6 +388,30 @@ describe("GeofenceEditorScreen", () => {
     await waitFor(() =>
       expect(mockUpdateGeofence).toHaveBeenCalledWith(expect.objectContaining({ id: 1, lat: 40.7, lon: -74 }))
     )
+  })
+
+  it("says GPS keeps running in a zone until it is turned off, so nobody expects a zone alone to save battery", async () => {
+    const { getByText, queryByText, getByLabelText } = renderNew()
+    const hint = "Runs to notice when you leave. Turn it off to save battery."
+
+    expect(getByText(hint)).toBeTruthy()
+    expect(getByLabelText("Turn GPS off on WiFi").props.value).toBe(false)
+    expect(getByLabelText("Turn GPS off without movement").props.value).toBe(false)
+
+    // With recording on, GPS runs to record and neither switch can turn it off.
+    fireEvent(getByLabelText("Don't record in zone"), "valueChange", false)
+    expect(queryByText(hint)).toBeNull()
+  })
+
+  it("explains what brings GPS back only when both switches hold it off", async () => {
+    const { queryByText, getByTestId } = renderNew()
+    const note = "With both on, GPS comes back only when WiFi is gone and the phone moves."
+
+    fireEvent(getByTestId("pause-wifi-toggle"), "valueChange", true)
+    expect(queryByText(note)).toBeNull()
+
+    fireEvent(getByTestId("pause-motionless-toggle"), "valueChange", true)
+    expect(queryByText(note)).toBeTruthy()
   })
 
   it("opens Place Zone carrying the draft, so the radius is drawn as it will be", async () => {

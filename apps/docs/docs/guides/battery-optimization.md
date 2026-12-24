@@ -19,7 +19,7 @@ Settings and tips to reduce battery usage without losing GPS fixes.
 2. **Lower the positioning accuracy** - switch **Positioning accuracy** (Tracking & sync) to **Lower accuracy** to trade fix precision for battery; leave it on **High accuracy** when accuracy matters
 3. **Enable accuracy filtering** - Reject poor GPS fixes to avoid unnecessary processing
 4. **Use batch sync** instead of instant - Reduces network usage and wake-ups
-5. **Create geofences** for home/work - Stops recording locations in known zones. Enable **Pause when on WiFi** to also stop GPS entirely when connected to your home network, or **Pause when motionless** to stop GPS after sitting still for a set time
+5. **Create geofences** for home/work - Stops recording locations in known zones. Turn on **Turn GPS off on WiFi** to also stop GPS entirely when connected to your home network, or **Turn GPS off without movement** to stop GPS after sitting still for a set time
 6. **Enable movement threshold** - 10-50m, skip stationary updates
 7. **Disable battery optimization** for Colota in Android settings to prevent the OS from killing the service
 

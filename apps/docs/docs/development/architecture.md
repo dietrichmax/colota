@@ -261,11 +261,11 @@ Builds the cached `SSLSocketFactory` used for mTLS. The key managers are supplie
 
 Manages pause zones using the **haversine formula** for distance calculations. Reads geofences directly from SQLite on each lookup. The service tells zones apart by row ID, since an import can leave two zones with the same name.
 
-Each geofence supports three independent GPS pause modes, configured per zone:
+These settings decide what happens inside a geofence:
 
-- **Pause tracking** - Stops saving locations inside the zone. Syncing goes on. GPS continues running to detect exit.
-- **WiFi pause** - Stops GPS entirely when connected to an unmetered network (WiFi/Ethernet). Implemented via `ConnectivityManager.NetworkCallback`, which fires immediately on network availability changes. An active network counter handles devices with multiple simultaneous unmetered networks - GPS only resumes once all of them are gone, after a short debounce.
-- **Motionless pause** - Stops GPS after the device has been still for the configured per-zone dwell window (default 1 minute). Stillness is detected by `RawSensorMotionDetector` (batched accelerometer variance + parallel SIG_MOTION); any motion above the variance threshold resets the timer. The same detector fires GPS resume when movement returns. A hold restored after a service restart starts the detector from a STATIONARY baseline, because a fresh detector starts in MOVING and only a MOVING edge releases the hold.
+- **Don't record in zone** (`pauseTracking`) - Stops saving locations inside the zone. Syncing goes on. GPS continues running to detect exit.
+- **Turn GPS off on WiFi** (`pauseOnWifi`, WiFi pause) - Stops GPS entirely when connected to an unmetered network (WiFi/Ethernet). Implemented via `ConnectivityManager.NetworkCallback`, which fires immediately on network availability changes. An active network counter handles devices with multiple simultaneous unmetered networks - GPS only resumes once all of them are gone, after a short debounce.
+- **Turn GPS off without movement** (`pauseOnMotionless`, motionless pause) - Stops GPS after the device has been still for the configured per-zone dwell window (default 1 minute). Stillness is detected by `RawSensorMotionDetector` (batched accelerometer variance + parallel SIG_MOTION); any motion above the variance threshold resets the timer. The same detector fires GPS resume when movement returns. A hold restored after a service restart starts the detector from a STATIONARY baseline, because a fresh detector starts in MOVING and only a MOVING edge releases the hold.
 
 A per-zone **stationary heartbeat** records a point at the geofence center at a relaxed interval while paused. The point is a synthetic fix, so no GPS wake is required. The save is unconditional and transmission goes through `SyncManager.queueAndSend`, so offline mode and sync conditions gate the upload without dropping the recording. It fires once on zone entry; restoring a zone after a service restart schedules the interval without recording, so repeated restarts cannot stack duplicate points. Configured via `heartbeatEnabled` and `heartbeatIntervalMinutes` per geofence.
 
@@ -351,7 +351,7 @@ For backups, two `internal` methods support the export/import flow without expos
 | `AuthSettingsScreen` | Authentication method as a radio group (None, Basic auth, Bearer token) with never-echoed secrets, and custom HTTP headers |
 | `MtlsSettingsScreen` | Client certificate (device store pick or PKCS12 import into the Android Keystore) and the trusted server CA, each with a state line from `utils/certificateState` |
 | `GeofenceScreen` | Pause zones as rows over a map. Create geofence opens the editor on an empty draft; deletion happens there |
-| `GeofenceEditorScreen` | Every property of a zone: name, radius, location, record pause, WiFi pause, motionless pause and timeout, stationary heartbeat |
+| `GeofenceEditorScreen` | Every property of a zone: name, radius, location and the Recording, GPS and Reports settings |
 | `PlaceZoneScreen` | Picks a zone coordinate on a map with the radius drawn live, returning it to the editor with `popTo` and `merge` |
 | `PlaceEditorScreen` | Names a place from a stay, or renames or deletes one: name, radius chips and `PlaceCircleMap`, written to the `places` table through `utils/placeStore`, then synced with Colota Server through `utils/placeSync` |
 | `TrackingProfilesScreen` | One card: a state line naming the profile in force (or what applies instead), then a row per profile in evaluation order reading as a rule, each with its enabled switch |
