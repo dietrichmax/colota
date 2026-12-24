@@ -15,7 +15,11 @@ type ItemProps = { icon: ReactNode; label: string; current: boolean; to: Page }
 
 function Item({ icon, label, current, to }: ItemProps) {
   return (
-    <a className="rail-item" href={routeHash({ page: to, tab: null })} aria-current={current ? "page" : undefined}>
+    <a
+      className="pressable rail-item"
+      href={routeHash({ page: to, tab: null })}
+      aria-current={current ? "page" : undefined}
+    >
       {icon}
       {label}
     </a>

@@ -51,6 +51,7 @@ export function Menu({ label, trigger, head, items }: Props) {
               <li key={index}>
                 <button
                   type="button"
+                  className="pressable"
                   aria-pressed={current}
                   onClick={() => {
                     close()

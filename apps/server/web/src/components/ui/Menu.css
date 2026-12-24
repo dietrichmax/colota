@@ -85,18 +85,3 @@
     min-height: 48px;
   }
 }
-
-@media (hover: hover) {
-  .menu li button:hover {
-    background-image: var(--hover-layer);
-  }
-}
-
-.menu li button:active {
-  background-image: var(--press-layer);
-}
-
-.menu li button:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
-}

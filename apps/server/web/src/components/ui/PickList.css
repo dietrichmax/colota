@@ -99,18 +99,3 @@
 .pick-row[aria-current] .pick-row-label {
   font-weight: 700;
 }
-
-@media (hover: hover) {
-  .pick-row:hover {
-    background-image: var(--hover-layer);
-  }
-}
-
-.pick-row:active {
-  background-image: var(--press-layer);
-}
-
-.pick-row:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
-}

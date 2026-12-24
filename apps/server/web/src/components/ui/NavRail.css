@@ -31,6 +31,7 @@
   font: 500 var(--fs-small) var(--font);
   text-decoration: none;
   cursor: pointer;
+  outline-offset: revert;
 }
 
 .rail-item[aria-current="page"] {
@@ -47,20 +48,6 @@
   .rail-item[aria-current="page"] {
     color: Highlight;
   }
-}
-
-@media (hover: hover) {
-  .rail-item:hover {
-    background-image: var(--hover-layer);
-  }
-}
-
-.rail-item:active {
-  background-image: var(--press-layer);
-}
-
-.rail-item:focus-visible {
-  outline: 2px solid var(--color-primary);
 }
 
 @media (max-width: 700px) {

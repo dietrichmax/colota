@@ -24,7 +24,7 @@ export function AccountMenu({ me, onLock, onLostPhone, onSignOut }: Props) {
       trigger={(open) => (
         <button
           type="button"
-          className="account-button"
+          className="pressable account-button"
           aria-haspopup="dialog"
           onClick={(event) => open(event.currentTarget)}
         >

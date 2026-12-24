@@ -53,7 +53,7 @@ export function PhoneList({ devices, statuses, selected, onSelect, onRefresh }: 
               <button
                 id={phoneRowId(device.id)}
                 type="button"
-                className="pick-row"
+                className="pressable pick-row"
                 aria-current={device.id === selected || undefined}
                 onClick={() => onSelect(device.id)}
               >

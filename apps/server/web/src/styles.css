@@ -128,6 +128,25 @@ code {
   outline: none;
 }
 
+/* What can be pressed and isn't a Button. The ring sits inside a row's edge; :where() lets an element move it out. */
+:where(.pressable) {
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .pressable:not(:disabled, [aria-disabled="true"]):hover {
+    background-image: var(--hover-layer);
+  }
+}
+
+.pressable:not(:disabled, [aria-disabled="true"]):active {
+  background-image: var(--press-layer);
+}
+
+.pressable:focus-visible {
+  outline: 2px solid var(--color-primary);
+}
+
 .split {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

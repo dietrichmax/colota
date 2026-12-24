@@ -20,26 +20,12 @@
   font: 600 var(--fs-label) var(--font);
   white-space: nowrap;
   cursor: pointer;
+  outline-offset: 2px;
 }
 
 .day-picker-date svg {
   flex: none;
   color: var(--color-text-secondary);
-}
-
-@media (hover: hover) {
-  .day-picker-date:hover {
-    background-image: var(--hover-layer);
-  }
-}
-
-.day-picker-date:active {
-  background-image: var(--press-layer);
-}
-
-.day-picker-date:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
 }
 
 @media (pointer: coarse) {
@@ -96,21 +82,6 @@
 .day-picker-presets button[aria-pressed="true"] {
   background-color: var(--color-primary-container);
   color: var(--color-on-primary-container);
-}
-
-@media (hover: hover) {
-  .day-picker-presets button:hover {
-    background-image: var(--hover-layer);
-  }
-}
-
-.day-picker-presets button:active {
-  background-image: var(--press-layer);
-}
-
-.day-picker-presets button:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
 }
 
 .day-picker-calendar {

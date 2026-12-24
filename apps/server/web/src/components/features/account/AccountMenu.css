@@ -10,6 +10,7 @@
   color: var(--color-text);
   font: 600 var(--fs-label) var(--font);
   cursor: pointer;
+  outline-offset: 2px;
 }
 
 @media (pointer: coarse) {
@@ -18,21 +19,6 @@
     position: absolute;
     inset: calc(-1 * var(--space-xs));
   }
-}
-
-@media (hover: hover) {
-  .account-button:hover {
-    background-image: var(--hover-layer);
-  }
-}
-
-.account-button:active {
-  background-image: var(--press-layer);
-}
-
-.account-button:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
 }
 
 .account-menu-head {

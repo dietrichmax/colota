@@ -20,6 +20,7 @@
   font-size: var(--fs-caption);
   font-weight: 500;
   cursor: pointer;
+  outline-offset: 2px;
 }
 
 /* On a card or a dialog the chips take the well, as the app's do on a sheet. */
@@ -31,21 +32,6 @@
   background-color: var(--color-primary-container);
   color: var(--color-on-primary-container);
   font-weight: 600;
-}
-
-@media (hover: hover) {
-  .chip-group button:hover {
-    background-image: var(--hover-layer);
-  }
-}
-
-.chip-group button:active {
-  background-image: var(--press-layer);
-}
-
-.chip-group button:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
 }
 
 /* A 32px chip, 48px to hit with a finger, as the app's hit slop. */
