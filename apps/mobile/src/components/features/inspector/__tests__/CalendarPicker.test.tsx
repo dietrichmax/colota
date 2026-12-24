@@ -67,6 +67,13 @@ describe("CalendarPicker day grid", () => {
     expect(view.queryByTestId("year-pane")).toBeNull()
   })
 
+  it("shrinks a long month at large text instead of pushing the next-month button out of the dialog", () => {
+    const view = renderPicker()
+
+    expect(StyleSheet.flatten(view.getByTestId("calendar-pane-btn").props.style).flexShrink).toBe(1)
+    expect(StyleSheet.flatten(view.getByText("September 2026").props.style).flexShrink).toBe(1)
+  })
+
   it.each([
     [4, new Date(2021, 1, 3)],
     [5, new Date(2026, 8, 3)],

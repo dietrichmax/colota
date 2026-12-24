@@ -355,6 +355,38 @@ describe("DashboardScreen", () => {
     expect(mockOpenLocationSettings).not.toHaveBeenCalled()
   })
 
+  it("asks and starts once for two quick taps, and takes the next tap after that start is done", async () => {
+    mockIsLocationEnabled.mockResolvedValue(false)
+    mockShowConfirm.mockResolvedValue(false)
+
+    const { getByText } = renderScreen()
+    await settle()
+    fireEvent.press(getByText("Start tracking"))
+    fireEvent.press(getByText("Start tracking"))
+    await settle()
+
+    expect(mockShowConfirm).toHaveBeenCalledTimes(1)
+    expect(mockStartTracking).toHaveBeenCalledTimes(1)
+
+    fireEvent.press(getByText("Start tracking"))
+    await settle()
+    expect(mockStartTracking).toHaveBeenCalledTimes(2)
+  })
+
+  it("takes the next tap after a start that failed", async () => {
+    mockStartTracking.mockRejectedValueOnce(new Error("no"))
+    jest.spyOn(console, "error").mockImplementationOnce(() => {})
+
+    const { getByText } = renderScreen()
+    await settle()
+    fireEvent.press(getByText("Start tracking"))
+    await settle()
+    fireEvent.press(getByText("Start tracking"))
+    await settle()
+
+    expect(mockStartTracking).toHaveBeenCalledTimes(2)
+  })
+
   it("opens location settings and skips start when the user picks Location settings", async () => {
     mockIsLocationEnabled.mockResolvedValue(false)
     mockShowConfirm.mockResolvedValue(true)
