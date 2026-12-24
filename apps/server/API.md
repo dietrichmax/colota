@@ -62,6 +62,8 @@ Every route below answers 401 for an unknown token. Each request counts before i
 | `PUT /v1/device/status` | upload | 204 |
 | `GET /v1/places` | read | 200 `{"version": …, "places": "…"}` |
 | `PUT /v1/places` | upload | 200 `{"version": …}` |
+| `GET /v1/trip-edits` | read | 200 `{"version": …, "edits": "…"}` |
+| `PUT /v1/trip-edits` | upload | 200 `{"version": …}` |
 | `DELETE /v1/device` | upload | 204 |
 
 A phone is the recording phone after a 201 or 200 from `POST /v1/account` or the switch, until it gets a 401. Uploads, `POST /v1/deletions`, `PUT /v1/account/wrapped-key` and `DELETE /v1/trash/:id` from any other device answer 403, also before the account has keys.

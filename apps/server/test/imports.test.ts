@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { countImportUpload } from "../src/http/limits.ts"
 import { loginKey } from "./loginKey.ts"
-import { anna, makeBlock, type Phone, start, TODAY } from "./phone.ts"
+import { anna, makeBlock, type Phone, start, TODAY, waitingFor } from "./phone.ts"
 
 type Server = Awaited<ReturnType<typeof start>>
 
@@ -40,6 +40,26 @@ test("an import's blocks are stored under its own ID, beside the phone's own blo
     [imported.device, server.phone.device]
   )
 })
+
+for (const [ending, first] of [
+  ["a sign-out", "delete from sessions"],
+  ["an email change", "update users set email = 'anna@mail.example.org'"]
+]) {
+  test(`${ending} while an import opens answers 401, so the browser asks to sign in`, async (t) => {
+    const server = await start(t)
+    const change = await server.superuser.connect()
+    await change.query("begin")
+    await change.query(first)
+
+    const opening = browser(server).create()
+    await waitingFor(server.superuser, "%")
+    await change.query("delete from sessions")
+    await change.query("commit")
+    change.release()
+
+    assert.equal((await opening).statusCode, 401)
+  })
+}
 
 test("an import writes only under its own ID, and the phone never under the import's", async (t) => {
   const server = await start(t)
