@@ -21,7 +21,7 @@ test("the browser encodes the points of fixtures/server byte for byte as the app
 
 test("a block the browser seals is the app's byte for byte, so the phone and every reader open it", async () => {
   for (const block of fixture.blocks) {
-    const [header, iv] = unframe(fromBase64(block.bytes))
+    const [header, iv] = unframe(fromBase64(block.bytes), 3)
     const sealed = await sealBlock(await blockKey(), jsonOf(header), fromBase64(block.plaintext), iv)
 
     assert.equal(toBase64(sealed), block.bytes)
@@ -45,6 +45,8 @@ test("points that don't fit one block are refused rather than sealed past the se
   const noise = new Uint8Array(randomBytes(1024 * 1024))
 
   await assert.rejects(pack(noise), /don't fit/)
+  // These deflate to a few KiB, but every reader stops inflating at 8 MiB.
+  await assert.rejects(pack(new Uint8Array(8 * 1024 * 1024 + 1)), /don't fit/)
 })
 
 test("a block of the largest padded size goes to base64 and back, as a dense day's block is sent", () => {

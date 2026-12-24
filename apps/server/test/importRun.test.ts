@@ -34,7 +34,7 @@ type Header = { device: string; series: string; day: number; kind: string; first
 function server() {
   const blocks: string[] = []
   const batches: string[][] = []
-  const headerOf = (block: string) => jsonOf<Header>(unframe(fromBase64(block))[0])
+  const headerOf = (block: string) => jsonOf<Header>(unframe(fromBase64(block), 3)[0])
   return {
     blocks,
     batches,

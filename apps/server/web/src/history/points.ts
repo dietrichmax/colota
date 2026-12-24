@@ -125,16 +125,18 @@ export function decodePoints(
 /** How many recorded points these stand for. */
 export const countOf = (points: Point[]) => points.reduce((sum, point) => sum + (point.count ?? 1), 0)
 
-// Far above a day of points at one per second, far below what a deflate bomb would make of a 1 MiB block.
-const MAX_ENCODED_BYTES = 32 * 1024 * 1024
+export const MIN_PLAINTEXT = 128
+export const MAX_PLAINTEXT = 1024 * 1024
+// Above a day of points at one per second, far below what a deflate bomb would make of a 1 MiB block.
+export const MAX_ENCODED = 8 * 1024 * 1024
 
-async function inflate(compressed: Bytes): Promise<Uint8Array> {
+async function inflate(compressed: Bytes): Promise<Bytes> {
   const reader = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader()
   const chunks: Uint8Array[] = []
   let total = 0
   for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
     total += chunk.value.length
-    if (total > MAX_ENCODED_BYTES) {
+    if (total > MAX_ENCODED) {
       await reader.cancel()
       throw new Error("The points are too big")
     }
@@ -143,19 +145,28 @@ async function inflate(compressed: Bytes): Promise<Uint8Array> {
   return concat(...chunks)
 }
 
+/** The encoded points of a block's plaintext, which `pack` in seal.ts makes. Throws on a size or padding it doesn't. */
+export async function unpack(plaintext: Bytes): Promise<Bytes> {
+  const size = plaintext.length
+  if (size < MIN_PLAINTEXT || size > MAX_PLAINTEXT || size & (size - 1)) throw new Error("Not a padded size")
+  const end = 4 + new DataView(plaintext.buffer, plaintext.byteOffset).getUint32(0)
+  if (end > size) throw new Error("The compressed points end too early")
+  if (plaintext.subarray(end).some((byte) => byte !== 0)) throw new Error("The padding isn't zero")
+  return inflate(plaintext.subarray(4, end))
+}
+
 export const BLOCK_LABEL = text.encode("colota/block/v2")
 
 /** A block's points; throws when it doesn't open under the key. A live block opens under its link's key and label. */
 export async function openBlock(blockKey: CryptoKey, block: Bytes, label = BLOCK_LABEL): Promise<Point[]> {
-  const [header, iv, sealed] = unframe(block)
+  const [header, iv, sealed] = unframe(block, 3)
+  if (iv.length !== 12) throw new Error("Not an IV of 12 bytes")
   const { day, kind } = jsonOf<{ day: number; kind?: string }>(header)
   const additionalData = frame([label, header])
   const plaintext = new Uint8Array(
     await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData }, blockKey, sealed)
   )
-  const length = new DataView(plaintext.buffer).getUint32(0)
-  const encoded = await inflate(plaintext.subarray(4, 4 + length))
-  const { zones, notes, points, edits } = decodePoints(encoded, kind === "summary")
+  const { zones, notes, points, edits } = decodePoints(await unpack(plaintext), kind === "summary")
   const editAt = new Map(edits.map((edit) => [edit.index, edit]))
   // The first point's path starts in the day before, so the reader measures that step itself.
   return points.map(({ path, ...point }, i) => {

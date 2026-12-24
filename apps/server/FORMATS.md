@@ -1,6 +1,6 @@
 # Colota Server Formats
 
-Colota Server stores location history that it cannot read. The phone encrypts every point with a key from the account's seed before upload, so the server only checks sizes, dates and ranges. This file describes those objects byte by byte. `fixtures/server/v2.json` holds a worked example of each.
+Colota Server stores location history that it cannot read. The phone encrypts every point with a key from the account's seed before upload, so the server only checks sizes, dates and ranges. This file describes those objects byte by byte. `fixtures/server/v2.json` holds a worked example of each and `fixtures/server/v2-invalid.json` broken blocks that every reader refuses.
 
 ## Basics
 
@@ -54,7 +54,7 @@ The answer is 60 bytes: a random 12-byte IV, the seed encrypted with AES-256-GCM
 
 ## Block
 
-A block is `frame([header, iv, ciphertext])`: the header, a 12-byte IV and the AES-256-GCM ciphertext under `block` with its 16-byte tag. The additional data is `frame(["colota/block/v2", header])`, so the server reads the header but can't change it without the block failing to open.
+A block is `frame([header, iv, ciphertext])`: the header, a 12-byte IV and the AES-256-GCM ciphertext under `block` with its 16-byte tag. The additional data is `frame(["colota/block/v2", header])`, so the server reads the header but can't change it without the block failing to open. A reader refuses a frame with another number of parts, a part cut off or an IV of another length.
 
 ```json
 {
@@ -83,9 +83,9 @@ A block is `frame([header, iv, ciphertext])`: the header, a 12-byte IV and the A
 
 ### Points
 
-The plaintext is the encoded points compressed with raw deflate, with the compressed length as a 4-byte big-endian number in front. The whole plaintext, length included, is padded with zeros to a power of two from 128 bytes to 1 MiB, which keeps the block under the server's limit of 2 MiB. Compressed bytes differ between deflate implementations, so a reader must accept any valid deflate stream.
+The plaintext is the encoded points compressed with raw deflate, with the compressed length as a 4-byte big-endian number in front. The whole plaintext, length included, is padded with zeros to a power of two from 128 bytes to 1 MiB, which keeps the block under the server's limit of 2 MiB. The encoded points take at most 8 MiB before compression, so a small block can't fill a reader's memory. Compressed bytes differ between deflate implementations, so a reader must accept any valid deflate stream. It refuses a plaintext of another size, padding that isn't zero, a stream that is cut off or ends before the length in front and more than 8 MiB of points.
 
-The encoded points are unsigned LEB128 varints of at most 32 bits: at most five bytes, the fifth below 16. Text is UTF-8, read as it stands, a leading byte order mark included. A reader refuses a block that breaks a rule of this section, so the app and the browser read the same points from the same bytes.
+The encoded points are unsigned LEB128 varints of at most 32 bits: at most five bytes, the fifth below 16. Text is UTF-8, read as it stands, a leading byte order mark included. A reader refuses numbers and text of any other form, counts and lengths past the end, a `time`, `zone` or `note` outside its range, a trip edit that breaks rule 5 and bytes after the last one, so the app and the browser read the same points from the same bytes.
 
 1. The number of points.
 2. The zone list: a count, then each zone as its UTF-8 length and its IANA name, in the order the points first use them.
