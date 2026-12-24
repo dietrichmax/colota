@@ -1,4 +1,5 @@
 import React from "react"
+import i18next from "i18next"
 import { render, fireEvent } from "@testing-library/react-native"
 jest.mock("../../../hooks/useTheme", () => ({
   useTheme: () => ({ colors: require("@colota/shared").lightColors })
@@ -7,6 +8,16 @@ jest.mock("../../../hooks/useTheme", () => ({
 import { TimePicker } from "../TimePicker"
 
 describe("TimePicker", () => {
+  afterEach(() => i18next.changeLanguage("en"))
+
+  it("names the fields in the app's language", async () => {
+    await i18next.changeLanguage("hu")
+    const { getByLabelText } = renderPicker()
+
+    expect(getByLabelText(i18next.t("timePicker.hours", { label: "Time (24h)" }))).toBeTruthy()
+    expect(getByLabelText(i18next.t("timePicker.minutes", { label: "Time (24h)" }))).toBeTruthy()
+  })
+
   const onChange = jest.fn()
 
   beforeEach(() => {

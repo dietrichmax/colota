@@ -44,8 +44,10 @@ export function AppearanceScreen({ navigation }: ScreenProps) {
   } = useTheme()
   const { t } = useTranslation()
 
-  const [unitSystem, setUnitSystem] = useState<UnitSystem>(getUnitSystem)
-  const [timeFormat, setTimeFormat] = useState<TimeFormat>(getTimeFormat)
+  const [pickedUnitSystem, setPickedUnitSystem] = useState<UnitSystem | null>(null)
+  const unitSystem = pickedUnitSystem ?? getUnitSystem()
+  const [pickedTimeFormat, setPickedTimeFormat] = useState<TimeFormat | null>(null)
+  const timeFormat = pickedTimeFormat ?? getTimeFormat()
 
   // The row sub reads the saved pair, not the drafts, so the host moves on a save and not per keystroke.
   const [draftLight, setDraftLight] = useState("")
@@ -64,33 +66,25 @@ export function AppearanceScreen({ navigation }: ScreenProps) {
         ? t("language.system")
         : LANGUAGE_NAMES[languageChoice]
 
-  const selectUnitSystem = useCallback(
-    async (value: UnitSystem) => {
-      const prev = unitSystem
-      setUnitSystem(value)
-      try {
-        await NativeLocationService.saveSetting("unitSystem", value)
-        await loadDisplayPreferences()
-      } catch {
-        setUnitSystem(prev)
-      }
-    },
-    [unitSystem]
-  )
+  const selectUnitSystem = useCallback(async (value: UnitSystem) => {
+    setPickedUnitSystem(value)
+    try {
+      await NativeLocationService.saveSetting("unitSystem", value)
+      await loadDisplayPreferences()
+    } catch {
+      setPickedUnitSystem(null)
+    }
+  }, [])
 
-  const selectTimeFormat = useCallback(
-    async (value: TimeFormat) => {
-      const prev = timeFormat
-      setTimeFormat(value)
-      try {
-        await NativeLocationService.saveSetting("timeFormat", value)
-        await loadDisplayPreferences()
-      } catch {
-        setTimeFormat(prev)
-      }
-    },
-    [timeFormat]
-  )
+  const selectTimeFormat = useCallback(async (value: TimeFormat) => {
+    setPickedTimeFormat(value)
+    try {
+      await NativeLocationService.saveSetting("timeFormat", value)
+      await loadDisplayPreferences()
+    } catch {
+      setPickedTimeFormat(null)
+    }
+  }, [])
 
   // The initial read must not undo a save that beat it.
   const edited = useRef(false)

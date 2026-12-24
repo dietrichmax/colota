@@ -1,4 +1,5 @@
 import React from "react"
+import i18next from "i18next"
 import { act, render, fireEvent, waitFor } from "@testing-library/react-native"
 
 // --- Mocks ---
@@ -33,6 +34,7 @@ jest.mock("@react-navigation/native", () => ({
 const mockGetAppLanguage = jest.fn().mockResolvedValue({ picked: "", effective: "de-DE" })
 const mockSaveSetting = jest.fn().mockResolvedValue(undefined)
 const mockGetSetting = jest.fn().mockResolvedValue(null)
+const mockGetTimeFormat = jest.fn(() => "24h")
 const mockIsValidEndpointProtocol = jest.fn().mockResolvedValue(true)
 
 jest.mock("../../services/NativeLocationService", () => ({
@@ -49,7 +51,7 @@ jest.mock("../../services/NativeLocationService", () => ({
 jest.mock("../../utils/geo", () => ({
   ...jest.requireActual("../../utils/geo"),
   getUnitSystem: () => "metric",
-  getTimeFormat: () => "24h",
+  getTimeFormat: () => mockGetTimeFormat(),
   loadDisplayPreferences: jest.fn().mockResolvedValue(undefined)
 }))
 
@@ -117,8 +119,11 @@ const renderLoaded = async () => {
 }
 
 describe("AppearanceScreen", () => {
+  afterEach(() => i18next.changeLanguage("en"))
+
   beforeEach(() => {
     jest.clearAllMocks()
+    mockGetTimeFormat.mockReturnValue("24h")
     theme.wallpaperColors = false
     theme.wallpaperColorsAvailable = true
     theme.wallpaperPaletteReady = true
@@ -139,6 +144,30 @@ describe("AppearanceScreen", () => {
 
     expect(getByText("Metric")).toBeTruthy()
     expect(getByText("Imperial")).toBeTruthy()
+  })
+
+  it("shows the clock of a language picked while the screen stays open", async () => {
+    const { clockSample } = require("../../utils/appearance")
+    const { getByText } = await renderLoaded()
+    expect(getByText(clockSample("24h"))).toBeTruthy()
+
+    mockGetTimeFormat.mockReturnValue("12h")
+    await act(async () => {
+      await i18next.changeLanguage("ko")
+    })
+
+    expect(getByText(clockSample("12h"))).toBeTruthy()
+  })
+
+  it("goes back to the clock in use when the pick can't be saved", async () => {
+    const { clockSample } = require("../../utils/appearance")
+    const { getByText, getByTestId } = await renderLoaded()
+    mockSaveSetting.mockRejectedValueOnce(new Error("disk full"))
+
+    fireEvent.press(getByTestId("time-format-12h"))
+    expect(getByText(clockSample("12h"))).toBeTruthy()
+
+    await waitFor(() => expect(getByText(clockSample("24h"))).toBeTruthy())
   })
 
   it("shows time format chips with 24h and 12h", async () => {

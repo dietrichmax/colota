@@ -8,6 +8,7 @@ import { View, Text, TextInput, Pressable, StyleSheet, StyleProp, ViewStyle } fr
 import type { TextInputProps, TextInputInstance } from "react-native"
 import { Eye, EyeOff, CircleAlert, ChevronRight } from "lucide-react-native"
 import { useTheme } from "../../hooks/useTheme"
+import { useTranslation } from "../../i18n/useTranslation"
 import { fontSizes, fonts } from "../../styles/typography"
 import { size, space, HIT_SLOP_MD, STATE_LAYER_ALPHA } from "../../constants"
 import { radius } from "@colota/shared"
@@ -57,6 +58,7 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(function 
   ref
 ) {
   const { colors } = useTheme()
+  const { t } = useTranslation()
   const [focused, setFocused] = useState(false)
   const [revealed, setRevealed] = useState(false)
 
@@ -116,7 +118,7 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(function 
             disabled={disabled}
             hitSlop={HIT_SLOP_MD}
             accessibilityRole="button"
-            accessibilityLabel={`Hold to show ${name}`}
+            accessibilityLabel={t("common.holdToShow", { label: name })}
           >
             <RevealIcon size={size.icon.md} color={disabled ? colors.textDisabled : colors.textSecondary} />
           </Pressable>

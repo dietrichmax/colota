@@ -75,7 +75,7 @@ export function TripRow({ trip, index, selected, selecting, onPress, onLongPress
       </View>
       <View style={rowStyles.column}>
         <View style={rowStyles.titleRow}>
-          <Text style={[rowStyles.title, { color: content }]}>Trip {index}</Text>
+          <Text style={[rowStyles.title, { color: content }]}>{t("history.trip", { index })}</Text>
           <Text style={[rowStyles.time, { color: subContent }]}>
             {start} - {end}
           </Text>

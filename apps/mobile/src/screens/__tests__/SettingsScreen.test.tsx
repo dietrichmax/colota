@@ -1,4 +1,5 @@
 import React from "react"
+import i18next from "i18next"
 import { render, fireEvent, waitFor, act } from "@testing-library/react-native"
 import { DeviceEventEmitter, Linking } from "react-native"
 import { lightColors } from "@colota/shared"
@@ -249,6 +250,22 @@ describe("SettingsScreen", () => {
   })
 
   describe("the two state rows", () => {
+    afterEach(() => i18next.changeLanguage("en"))
+
+    it("follows a language picked while the screen stays open underneath", async () => {
+      const { trackingSummary } = require("../../utils/dashboardState")
+      const { interval, distance, syncInterval } = DEFAULT_SETTINGS
+      const api = renderScreen()
+      expect(await api.findByText("No server configured")).toBeTruthy()
+
+      await act(async () => {
+        await i18next.changeLanguage("hu")
+      })
+
+      expect(api.queryByText("No server configured")).toBeNull()
+      expect(api.getByText(trackingSummary(interval, distance, syncInterval, false))).toBeTruthy()
+    })
+
     it("prints the server relationship and tints the glyph when it is wrong", async () => {
       mockSettings = { ...DEFAULT_SETTINGS, endpoint: "https://api.example.com/track" }
       mockGetStats.mockResolvedValue({
