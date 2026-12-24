@@ -457,19 +457,24 @@ export async function checkUpload(bytes: number): Promise<UploadCheck> {
   }
 }
 
-export type StoredDay = { day: number; inventory: { device?: string; block?: string }[] }
+export type StoredDay = { day: number; inventory: { hash?: string; device?: string; block?: string }[] }
 
 /**
- * Every page of the UTC days from `from` to `to`, with their blocks. With `summary`, a day with a summary sends that
- * instead of its points, as a year reads them.
+ * Every page of the UTC days from `from` to `to`, with their blocks, or without `blocks` only their hashes. With
+ * `summary`, a day with a summary sends that instead of its points, as a year reads them.
  */
-export async function readDays(from: number, to: number, signal?: AbortSignal, summary = false): Promise<StoredDay[]> {
+export async function readDays(
+  from: number,
+  to: number,
+  signal?: AbortSignal,
+  { summary = false, blocks = true } = {}
+): Promise<StoredDay[]> {
   const days: StoredDay[] = []
   for (let next: number | null = from; next !== null;) {
     const request = "GET /api/days"
     const res = await get(
       request,
-      `/api/days?from=${next}&to=${to}&blocks=true${summary ? "&summary=true" : ""}`,
+      `/api/days?from=${next}&to=${to}&blocks=${blocks}${summary ? "&summary=true" : ""}`,
       signal
     )
     if (res.status === 401) throw new SignedOut()

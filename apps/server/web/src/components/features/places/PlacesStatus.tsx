@@ -25,5 +25,8 @@ export function PlacesStatus({ failed, stays, onRetry }: Props) {
   }
   if (stays.kind === "read" && stays.unreadable > 0)
     return <ErrorMessage>{unreadableText(stays.unreadable)}</ErrorMessage>
+  if (stays.kind === "read" && stays.editsFailed) {
+    return <ErrorMessage>Your trip edits couldn't be read, so visits are counted without them.</ErrorMessage>
+  }
   return null
 }

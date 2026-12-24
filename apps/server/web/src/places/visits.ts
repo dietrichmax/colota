@@ -7,6 +7,7 @@ import { placeAt } from "../../../../../packages/shared/src/stays.ts"
 import { dateReader, type Point } from "../history/points.ts"
 import { type Stay, timelineOf } from "../history/timeline.ts"
 import type { NamedPlace } from "../../../../../packages/shared/src/places.ts"
+import type { TripEdit } from "../../../../../packages/shared/src/tripEdits.ts"
 
 /** A stay of the history on its local date, with the stay before it that date, where the trip there started. */
 export type HistoryStay = Stay & { date: string; before: Stay | null }
@@ -15,11 +16,11 @@ export type HistoryStay = Stay & { date: string; before: Stay | null }
 const lastOf = (date: string) => Date.parse(`${date}T12:00:00Z`) / 1000 + 86_400
 
 /**
- * Cuts the history into stays as the day view does, one local date at a time, from points that come in time order a
- * step at a time. A date is cut only once no zone can still be on it, so a date read across two steps, or one that
- * comes back after a flight west, stays whole.
+ * Cuts the history into stays as the day view does, with the account's trip edits, one local date at a time, from
+ * points that come in time order a step at a time. A date is cut only once no zone can still be on it, so a date read
+ * across two steps, or one that comes back after a flight west, stays whole.
  */
-export function stayCollector() {
+export function stayCollector(edits: readonly TripEdit[] = []) {
   const stays: HistoryStay[] = []
   const open = new Map<string, Point[]>()
 
@@ -27,7 +28,7 @@ export function stayCollector() {
     for (const date of [...open.keys()].sort()) {
       if (lastOf(date) > at) continue
       let before: Stay | null = null
-      for (const entry of timelineOf(open.get(date)!).entries) {
+      for (const entry of timelineOf(open.get(date)!, [], edits).entries) {
         if (entry.kind !== "stay") continue
         stays.push({ ...entry, date, before })
         before = entry

@@ -125,7 +125,7 @@ export function App() {
   useIdleLock(recoveryKey !== null && !kept, lock)
   const historyStays = useHistoryStays(
     recoveryKey,
-    route.page === "places" || (route.page === "settings" && route.tab === "storage"),
+    route.page === "places" ? "places" : route.page === "settings" && route.tab === "storage" ? "storage" : null,
     signedOut
   )
   useSessionCheck(recoveryKey !== null, kept, lock, signedOut)
