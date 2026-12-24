@@ -4,7 +4,6 @@
  */
 
 import React, { useCallback } from "react"
-import { ScrollView, StyleSheet, View } from "react-native"
 import { DailyStat } from "../../../types/global"
 import { useTheme } from "../../../hooks/useTheme"
 import { DialogShell } from "../../ui/DialogShell"
@@ -48,32 +47,19 @@ export function DayPickerModal({
       visible={visible}
       onRequestClose={onRequestClose}
       gutter="picker"
-      fitScreen
       footer={
         <Button variant="ghost" title={t("common.close")} onPress={onRequestClose} testID="day-picker-close-btn" />
       }
     >
-      {/* The calendar is taller than a phone on its side. */}
-      <ScrollView style={styles.scroll} testID="day-picker-scroll">
-        {/* Needed for scrolling: the card's Pressable otherwise keeps a swipe that starts between the days. */}
-        <View onStartShouldSetResponder={() => true}>
-          <CalendarPicker
-            date={date}
-            onSelectDay={handleSelect}
-            colors={colors}
-            daysWithData={daysWithData}
-            dayStats={dayStats}
-            onMonthChange={onMonthChange}
-            onPrefetchMonth={onPrefetchMonth}
-          />
-        </View>
-      </ScrollView>
+      <CalendarPicker
+        date={date}
+        onSelectDay={handleSelect}
+        colors={colors}
+        daysWithData={daysWithData}
+        dayStats={dayStats}
+        onMonthChange={onMonthChange}
+        onPrefetchMonth={onPrefetchMonth}
+      />
     </DialogShell>
   )
 }
-
-const styles = StyleSheet.create({
-  scroll: {
-    flexGrow: 0
-  }
-})
