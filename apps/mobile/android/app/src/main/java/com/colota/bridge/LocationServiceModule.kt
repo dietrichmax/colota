@@ -323,6 +323,7 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
 
     override fun invalidate() {
         moduleScope.cancel()
+        networkMonitor.destroy()
         reactContextRef.clear()
         super.invalidate()
     }

@@ -386,6 +386,19 @@ class LocationServiceModuleTest {
         assertFalse(LocationServiceModule.sendLocationStateEvent(true))
     }
 
+    /** A React reload builds a new module, so the old one's callback would stay registered until the app process ends. */
+    @Test
+    fun `invalidate unregisters the network callback`() {
+        val connectivity = mockk<ConnectivityManager>(relaxed = true)
+        val registered = slot<ConnectivityManager.NetworkCallback>()
+        every { connectivity.registerDefaultNetworkCallback(capture(registered)) } just Runs
+        every { mockContext.getSystemService(Context.CONNECTIVITY_SERVICE) } returns connectivity
+
+        LocationServiceModule(mockContext).invalidate()
+
+        verify(exactly = 1) { connectivity.unregisterNetworkCallback(registered.captured) }
+    }
+
     // ========================================================================
     // handleChargingChange — invalidates cache and emits event
     // ========================================================================
