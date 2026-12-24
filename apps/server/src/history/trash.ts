@@ -118,7 +118,7 @@ export async function trashOfDevice(pool: Pool, device: Device): Promise<PhoneEn
  */
 export function purgeTrash(pool: Pool, device: Device, id: string): Promise<"purged" | "not due" | "missing"> {
   return inHousehold(pool, device.householdId, async (client) => {
-    if (!(await lockRecording(client, device))) throw failure(403, "Only the recording phone removes trash")
+    await lockRecording(client, device)
     const { rows } = await client.query<{ due: boolean }>(
       "select purge_at <= now() as due from trash where id = $1 and user_id = $2 for update",
       [id, device.userId]

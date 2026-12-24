@@ -41,9 +41,9 @@ export type Owner = Pick<Device, "userId" | "householdId">
 
 /**
  * Locks the account for the whole upload, and the device, so neither a phone switch nor a removal slips past. A key
- * share still lets the device's last use be updated.
+ * share still lets the device's last use be updated. Any other device than the recording phone gets 403.
  */
-export async function lockRecording(client: PoolClient, device: Device): Promise<Uploader | undefined> {
+export async function lockRecording(client: PoolClient, device: Device): Promise<Uploader> {
   const { rows } = await client.query<{ account_id: Buffer; device_identity: Buffer }>(
     `select a.account_id, a.device_identity
      from account_keys a
@@ -52,7 +52,8 @@ export async function lockRecording(client: PoolClient, device: Device): Promise
      for update of a for key share of d`,
     [device.userId, device.id]
   )
-  return rows[0] && { accountId: rows[0].account_id, identity: rows[0].device_identity }
+  if (!rows[0]) throw failure(403, "This device is not the account's recording phone")
+  return { accountId: rows[0].account_id, identity: rows[0].device_identity }
 }
 
 export const today = () => Math.floor(Date.now() / 86_400_000)
@@ -201,7 +202,6 @@ export function storeBatch(
 ): Promise<{ blocks: Answer[] }> {
   return inHousehold(pool, device.householdId, async (client) => {
     const recording = await lockRecording(client, device)
-    if (!recording) throw failure(403, "This device is not the account's recording phone")
     return storeBlocks(client, device, recording, blocks, userLimit)
   })
 }
@@ -214,7 +214,7 @@ export function storeBatch(
 export function deleteDays(pool: Pool, device: Device, from: number, to: number): Promise<{ deletedAt: number }> {
   if (from > to) throw failure(400, "This range of days is not valid")
   return inHousehold(pool, device.householdId, async (client) => {
-    if (!(await lockRecording(client, device))) throw failure(403, "This device is not the account's recording phone")
+    await lockRecording(client, device)
     const first = Math.max(from, FIRST_DAY)
     const last = Math.min(to, today() + 1)
     const user = device.userId
