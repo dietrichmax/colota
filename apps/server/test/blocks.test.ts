@@ -86,6 +86,18 @@ test("days, upload numbers and sizes stay within their bounds", async (t) => {
   assert.deepEqual(await results([makeBlock(phone, { day: TODAY + 1 })]), ["stored"])
 })
 
+test("a refused block is answered with its hash, so the phone knows which one it was", async (t) => {
+  const { phone, send } = await start(t)
+  const blocks = [makeBlock(phone, { size: 2 * 1024 * 1024 }), randomBytes(64), makeBlock(phone, { day: TODAY + 2 })]
+
+  const answer = await send(blocks)
+
+  assert.deepEqual(
+    answer.blocks,
+    ["too_big", "invalid", "out_of_range"].map((result, i) => ({ hash: hashOf(blocks[i]).toString("base64"), result }))
+  )
+})
+
 test("a block replaces exactly the blocks inside its range that it names, and their retries stay safe", async (t) => {
   const { phone, results, superuser } = await start(t)
   const one = makeBlock(phone, { first: 1 })

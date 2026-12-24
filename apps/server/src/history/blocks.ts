@@ -68,7 +68,7 @@ const isKey = (value: unknown, length: number) =>
 type Block = { bytes: Buffer; hash: Buffer; header: BlockHeader }
 
 /** The server can't open a block, but its header is the additional data of its encryption, so it reads that. */
-function readBlock(bytes: Buffer, uploader: Uploader): Block | Result {
+function readHeader(bytes: Buffer, uploader: Uploader): BlockHeader | Result {
   if (bytes.length > MAX_BLOCK_BYTES) return "too_big"
   const parts = unframe(bytes, 3)
   if (!parts) return "invalid"
@@ -96,7 +96,7 @@ function readBlock(bytes: Buffer, uploader: Uploader): Block | Result {
     header.first >= 1 &&
     header.first <= header.last &&
     header.last <= MAX_UPLOAD_NUMBER
-  return inRange ? { bytes, hash: createHash("sha256").update(bytes).digest(), header } : "out_of_range"
+  return inRange ? header : "out_of_range"
 }
 
 /** The user's blocks, against the limit the admin may set. */
@@ -183,9 +183,11 @@ export async function storeBlocks(
 ): Promise<{ blocks: Answer[] }> {
   const answers: Answer[] = []
   for (const bytes of blocks) {
-    const block = readBlock(bytes, uploader)
-    const result = typeof block === "string" ? block : await storeBlock(client, owner, block, userLimit)
-    answers.push({ hash: createHash("sha256").update(bytes).digest("base64"), result })
+    const hash = createHash("sha256").update(bytes).digest()
+    const header = readHeader(bytes, uploader)
+    const result =
+      typeof header === "string" ? header : await storeBlock(client, owner, { bytes, hash, header }, userLimit)
+    answers.push({ hash: hash.toString("base64"), result })
   }
   await client.query("delete from replaced_hashes where user_id = $1 and replaced_at < now() - interval '30 days'", [
     owner.userId
