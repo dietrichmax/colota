@@ -8,7 +8,7 @@ import type { Pool } from "pg"
 import { requireAdmin } from "../accounts/accounts.ts"
 import { failure } from "../errors.ts"
 import { countSessionRead } from "../http/limits.ts"
-import { idParams } from "../http/schemas.ts"
+import { idParams, object } from "../http/schemas.ts"
 import { browserLoads } from "../settings.ts"
 import type { Basemap, LayerFields, MapSources } from "../web/mapSource.ts"
 
@@ -60,30 +60,20 @@ function layerFrom(body: LayerFields): LayerFields {
 const line = (maxLength: number) => ({ type: "string", maxLength, pattern: "^[^\\u0000-\\u001f\\u007f]*$" })
 const zoom = { type: "integer", minimum: 0, maximum: 24 }
 
-const basemapSchema = {
-  type: "object",
-  required: ["style", "dark", "attribution"],
-  additionalProperties: false,
-  properties: {
-    style: { type: "string", maxLength: 2000 },
-    dark: { type: "string", maxLength: 2000 },
-    attribution: line(300)
-  }
-}
+const basemapSchema = object({
+  style: { type: "string", maxLength: 2000 },
+  dark: { type: "string", maxLength: 2000 },
+  attribution: line(300)
+})
 
-const layerSchema = {
-  type: "object",
-  required: ["type", "name", "url", "attribution", "minZoom", "maxZoom"],
-  additionalProperties: false,
-  properties: {
-    type: { enum: ["raster", "style"] },
-    name: line(60),
-    url: line(2000),
-    attribution: line(300),
-    minZoom: zoom,
-    maxZoom: zoom
-  }
-}
+const layerSchema = object({
+  type: { enum: ["raster", "style"] },
+  name: line(60),
+  url: line(2000),
+  attribution: line(300),
+  minZoom: zoom,
+  maxZoom: zoom
+})
 
 export function mapRoutes(app: FastifyInstance, pool: Pool, sources: MapSources) {
   app.get("/api/map", async ({ user }) => {

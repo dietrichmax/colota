@@ -91,6 +91,13 @@ test("a phone trades a pairing code for a device token that identifies it", asyn
   assert.equal((await pair(value, "Other phone")).statusCode, 404)
 })
 
+test("pairing drops a field it doesn't know, so an app newer than the server still pairs", async (t) => {
+  const { app, code } = await start(t)
+  const payload = { code: (await code()).code, name: "Pixel 7", model: "later" }
+
+  assert.equal((await app.inject({ method: "POST", url: "/v1/pair", payload })).statusCode, 201)
+})
+
 test("a code works for 10 minutes, and a new one replaces the old one", async (t) => {
   const { code, pair, superuser } = await start(t)
 

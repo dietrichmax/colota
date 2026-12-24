@@ -11,21 +11,12 @@ import { failure } from "../errors.ts"
 import { countNetworkAttempt, countSessionRead } from "../http/limits.ts"
 import { withLoginLimits } from "../http/loginLimits.ts"
 import { type Mailer, newPhoneMail, sendLater } from "../mail/mail.ts"
-import { idParams, loginKey, name } from "../http/schemas.ts"
+import { idParams, loginKey, name, object } from "../http/schemas.ts"
 
 export function deviceRoutes(app: FastifyInstance, pool: Pool, mailer: Mailer | undefined, url: string | undefined) {
   app.post<{ Body: { password: string } }>(
     "/api/pairings",
-    {
-      schema: {
-        body: {
-          type: "object",
-          required: ["password"],
-          additionalProperties: false,
-          properties: { password: loginKey }
-        }
-      }
-    },
+    { schema: { body: object({ password: loginKey }) } },
     async (request, reply) => {
       const { user, body } = request
       // A device survives a password change, so a session alone must not add one.
@@ -46,17 +37,7 @@ export function deviceRoutes(app: FastifyInstance, pool: Pool, mailer: Mailer | 
 
   app.patch<{ Params: { id: string }; Body: { mailWhenSilent: boolean } }>(
     "/api/devices/:id",
-    {
-      schema: {
-        params: idParams,
-        body: {
-          type: "object",
-          required: ["mailWhenSilent"],
-          additionalProperties: false,
-          properties: { mailWhenSilent: { type: "boolean" } }
-        }
-      }
-    },
+    { schema: { params: idParams, body: object({ mailWhenSilent: { type: "boolean" } }) } },
     async ({ user, body, params }, reply) => {
       await countSessionRead(pool, user.id)
       if (!(await setMailWhenSilent(pool, user, params.id, body.mailWhenSilent))) throw failure(404, "Not found")
@@ -66,17 +47,7 @@ export function deviceRoutes(app: FastifyInstance, pool: Pool, mailer: Mailer | 
 
   app.delete<{ Params: { id: string }; Body: { password: string } }>(
     "/api/devices/:id",
-    {
-      schema: {
-        params: idParams,
-        body: {
-          type: "object",
-          required: ["password"],
-          additionalProperties: false,
-          properties: { password: loginKey }
-        }
-      }
-    },
+    { schema: { params: idParams, body: object({ password: loginKey }) } },
     async (request, reply) => {
       const { user, body, params } = request
       // A stolen session must not be able to cut the owner's phone off.
@@ -90,17 +61,7 @@ export function deviceRoutes(app: FastifyInstance, pool: Pool, mailer: Mailer | 
 
   app.post<{ Body: { code: string; name: string } }>(
     "/v1/pair",
-    {
-      config: { public: true },
-      schema: {
-        body: {
-          type: "object",
-          required: ["code", "name"],
-          additionalProperties: false,
-          properties: { code: { type: "string", maxLength: 64 }, name }
-        }
-      }
-    },
+    { config: { public: true }, schema: { body: object({ code: { type: "string", maxLength: 64 }, name }) } },
     async ({ body, ip }, reply) => {
       await countNetworkAttempt(pool, ip)
       const paired = await pair(pool, body.code, body.name)

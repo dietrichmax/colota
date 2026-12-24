@@ -14,7 +14,7 @@ import { failure } from "../errors.ts"
 import { setLoginCookies } from "../http/cookies.ts"
 import { countNetworkAttempt, giveBackNetworkAttempt } from "../http/limits.ts"
 import { inPasswordQueue } from "../http/loginLimits.ts"
-import { email, loginKey, name } from "../http/schemas.ts"
+import { email, loginKey, name, object } from "../http/schemas.ts"
 import { SETUP_TOKEN_MAX } from "../settings.ts"
 import { VERSION } from "../version.ts"
 
@@ -65,17 +65,7 @@ export function setupRoutes(
 
   app.post<{ Body: { name: string; email: string; password: string; token?: string } }>(
     "/api/setup",
-    {
-      config: { public: true },
-      schema: {
-        body: {
-          type: "object",
-          required: ["name", "email", "password"],
-          additionalProperties: false,
-          properties: { name, email, password: loginKey, token }
-        }
-      }
-    },
+    { config: { public: true }, schema: { body: object({ name, email, password: loginKey }, { token }) } },
     async ({ body, ip, headers }, reply) => {
       await checkSetupOpen(ip, body.token)
       const login = await inPasswordQueue(
@@ -90,10 +80,7 @@ export function setupRoutes(
 
   app.post<{ Body: { token?: string } }>(
     "/api/setup/backups",
-    {
-      config: { public: true },
-      schema: { body: { type: "object", additionalProperties: false, properties: { token } } }
-    },
+    { config: { public: true }, schema: { body: object({}, { token }) } },
     async ({ body, ip }) => {
       await checkSetupOpen(ip, body.token)
       return { dir: jobs.dir, ...(await readFolder(jobs.dir)), restore: jobs.restore ?? null }
@@ -104,14 +91,7 @@ export function setupRoutes(
     "/api/setup/restore",
     {
       config: { public: true },
-      schema: {
-        body: {
-          type: "object",
-          required: ["name"],
-          additionalProperties: false,
-          properties: { name: { type: "string", minLength: 1, maxLength: 255 }, token }
-        }
-      }
+      schema: { body: object({ name: { type: "string", minLength: 1, maxLength: 255 } }, { token }) }
     },
     async ({ body, ip }, reply) => {
       await checkSetupOpen(ip, body.token)

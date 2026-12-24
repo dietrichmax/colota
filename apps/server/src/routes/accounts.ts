@@ -13,7 +13,7 @@ import { readCookie, SESSION_COOKIE, setCookie, setLoginCookies } from "../http/
 import { failure } from "../errors.ts"
 import { countSessionRead } from "../http/limits.ts"
 import { withLoginLimits } from "../http/loginLimits.ts"
-import { bytes, email, loginKey, name } from "../http/schemas.ts"
+import { bytes, email, loginKey, name, object } from "../http/schemas.ts"
 import { emailChangedMail, type Mailer, sendLater } from "../mail/mail.ts"
 import { VERSION } from "../version.ts"
 import { readWrappedKey } from "../accounts/wrappedKey.ts"
@@ -23,17 +23,7 @@ export function accountRoutes(app: FastifyInstance, pool: Pool, mailer: Mailer |
 
   app.post<{ Body: { email: string; password: string } }>(
     "/api/login",
-    {
-      config: { public: true },
-      schema: {
-        body: {
-          type: "object",
-          required: ["email", "password"],
-          additionalProperties: false,
-          properties: { email, password: loginKey }
-        }
-      }
-    },
+    { config: { public: true }, schema: { body: object({ email, password: loginKey }) } },
     async (request, reply) => {
       const { body } = request
       const login = await withLoginLimits(pool, request, body.email, (known) =>
@@ -56,9 +46,7 @@ export function accountRoutes(app: FastifyInstance, pool: Pool, mailer: Mailer |
 
   app.patch<{ Body: { name: string } }>(
     "/api/me",
-    {
-      schema: { body: { type: "object", required: ["name"], additionalProperties: false, properties: { name } } }
-    },
+    { schema: { body: object({ name }) } },
     async ({ user, body }, reply) => {
       await countSessionRead(pool, user.id)
       await renameUser(pool, user, body.name)
@@ -70,17 +58,12 @@ export function accountRoutes(app: FastifyInstance, pool: Pool, mailer: Mailer |
     "/api/me/login",
     {
       schema: {
-        body: {
-          type: "object",
-          required: ["password", "email", "newPassword", "wrappedKey"],
-          additionalProperties: false,
-          properties: {
-            password: loginKey,
-            email,
-            newPassword: loginKey,
-            wrappedKey: { ...bytes(60), type: ["string", "null"] }
-          }
-        }
+        body: object({
+          password: loginKey,
+          email,
+          newPassword: loginKey,
+          wrappedKey: { ...bytes(60), type: ["string", "null"] }
+        })
       }
     },
     async (request, reply) => {
@@ -110,16 +93,7 @@ export function accountRoutes(app: FastifyInstance, pool: Pool, mailer: Mailer |
 
   app.post<{ Body: { password: string } }>(
     "/api/account/wrapped-key",
-    {
-      schema: {
-        body: {
-          type: "object",
-          required: ["password"],
-          additionalProperties: false,
-          properties: { password: loginKey }
-        }
-      }
-    },
+    { schema: { body: object({ password: loginKey }) } },
     async (request) => {
       const { user, body } = request
       // Whoever holds the wrapped key can guess the password offline, so a session alone doesn't get it.
