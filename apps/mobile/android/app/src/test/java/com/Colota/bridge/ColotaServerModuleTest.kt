@@ -1,5 +1,6 @@
 package com.Colota.bridge
 
+import android.app.Application
 import android.content.Context
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
@@ -20,6 +21,7 @@ import com.Colota.colotaserver.browser.PhoneUnlock
 import com.Colota.colotaserver.keys.RecoveryWords
 import com.Colota.colotaserver.live.SharedLink
 import com.Colota.colotaserver.takeover.WrongSeed
+import com.Colota.service.LocationForegroundService
 import com.Colota.util.SecureStorageHelper
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_DEVICE_TOKEN
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_SERVER_URL
@@ -43,11 +45,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
 class ColotaServerModuleTest {
@@ -108,6 +112,17 @@ class ColotaServerModuleTest {
         val paired = mockk<Promise>(relaxed = true)
         module.getServer(paired)
         verify { paired.resolve("https://colota.example") }
+    }
+
+    @Test
+    fun `sync now asks the service for Colota Server only, never for the queue of the own endpoint`() {
+        val promise = mockk<Promise>(relaxed = true)
+        module.syncNow(promise)
+
+        verify { promise.resolve(null) }
+        val app = shadowOf(ApplicationProvider.getApplicationContext<Application>())
+        assertEquals(LocationForegroundService.ACTION_SYNC_COLOTA, app.nextStartedService.action)
+        assertNull(app.nextStartedService)
     }
 
     @Test

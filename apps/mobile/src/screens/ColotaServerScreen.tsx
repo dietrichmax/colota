@@ -30,7 +30,6 @@ import { LiveLinksCard } from "../components/features/colotaServer/LiveLinksCard
 import { SyncNowCard } from "../components/features/colotaServer/SyncNowCard"
 import { UnpairButton } from "../components/features/colotaServer/UnpairButton"
 import ColotaServerService, { type PairingState, type SyncStatus } from "../services/ColotaServerService"
-import NativeLocationService from "../services/NativeLocationService"
 import { showAlert } from "../services/modalService"
 import { describeSyncStatus } from "../utils/colotaSyncStatus"
 import { logger } from "../utils/logger"
@@ -196,7 +195,7 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
     setAccount("own")
     // The service starts the upload loop only on a full start, so a running one is restarted.
     await restartTracking().catch((err) => logger.error("[ColotaServer] Restart failed:", err))
-    await NativeLocationService.manualFlush().catch((err) => logger.error("[ColotaServer] First sync failed:", err))
+    await ColotaServerService.syncNow().catch((err) => logger.error("[ColotaServer] First sync failed:", err))
     readWrappedKey()
   }
 

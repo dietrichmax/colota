@@ -104,6 +104,9 @@ class LocationForegroundService : Service() {
     @Volatile private var isStopping = false
     private var lastStartId = 0
 
+    /** Syncs the user asked for that still run; the first to end must not stop the service under another. Main thread only. */
+    private var requestedSyncs = 0
+
     /** Debounces the burst of PROVIDERS_CHANGED broadcasts when system Location toggles (one per provider). */
     @Volatile private var lastBroadcastLocationEnabled: Boolean = true
 
@@ -214,6 +217,8 @@ class LocationForegroundService : Service() {
         private const val ACTIVE_STALL_FLOOR_MS = 10 * 60_000L
 
         const val ACTION_MANUAL_FLUSH = "com.Colota.ACTION_MANUAL_FLUSH"
+        /** Colota Server only: the queue of the user's own endpoint stays under its sync condition. */
+        const val ACTION_SYNC_COLOTA = "com.Colota.SYNC_COLOTA"
         const val ACTION_RECHECK_ZONE = "com.Colota.RECHECK_PAUSE_ZONE"
         const val ACTION_REFRESH_NOTIFICATION = "com.Colota.REFRESH_NOTIFICATION"
         const val ACTION_RECHECK_PROFILES = "com.Colota.RECHECK_PROFILES"
@@ -245,6 +250,7 @@ class LocationForegroundService : Service() {
         /** Actions that skip config reload and preserve current notification state. */
         private val LIGHTWEIGHT_ACTIONS = setOf(
             ACTION_MANUAL_FLUSH,
+            ACTION_SYNC_COLOTA,
             ACTION_RECHECK_ZONE,
             ACTION_REFRESH_NOTIFICATION,
             ACTION_RECHECK_PROFILES,
@@ -449,7 +455,7 @@ class LocationForegroundService : Service() {
         // A stale alarm can wake a fresh instance after the user stopped tracking. Its handler
         // would find nothing to do and nothing would stop the service it just created.
         if (cold && isLightweight && !shouldBeTracking &&
-            action != ACTION_STOP_REQUEST && action != ACTION_MANUAL_FLUSH
+            action != ACTION_STOP_REQUEST && action != ACTION_MANUAL_FLUSH && action != ACTION_SYNC_COLOTA
         ) {
             AppLogger.d(TAG, "Lightweight wake on a cold service with tracking off - stopping")
             stopSelf()
@@ -471,7 +477,11 @@ class LocationForegroundService : Service() {
             ACTION_REFRESH_NOTIFICATION -> handleRefreshNotification()
             ACTION_RECHECK_ZONE -> handleZoneRecheckAction()
             ACTION_RECHECK_PROFILES -> handleRecheckProfiles()
-            ACTION_MANUAL_FLUSH -> handleManualFlush()
+            ACTION_MANUAL_FLUSH -> runRequestedSync {
+                syncManager.manualFlush()
+                syncManager.syncColotaNow()
+            }
+            ACTION_SYNC_COLOTA -> runRequestedSync { syncManager.syncColotaNow() }
             ACTION_STATIONARY_HEARTBEAT -> handleStationaryHeartbeatFired()
             ACTION_GEOFENCE_HEARTBEAT -> handleGeofenceHeartbeatFired(shouldBeTracking)
             ACTION_STOP_REQUEST -> stopForegroundServiceWithReason(
@@ -505,13 +515,14 @@ class LocationForegroundService : Service() {
         }
     }
 
-    private fun handleManualFlush() {
+    private fun runRequestedSync(sync: suspend () -> Unit) {
+        requestedSyncs++
         serviceScope?.launch {
-            syncManager.manualFlush()
-            syncManager.syncColotaNow()
-            // Tracking may have started during the flush. With the last start's ID, Android ignores the stop if another start is on its way.
+            sync()
+            // Tracking may have started during the sync. With the last start's ID, Android ignores the stop if another start is on its way.
             withContext(Dispatchers.Main) {
-                if (dbHelper.getSetting(SettingsKeys.TRACKING_ENABLED, "false") != "true") stopSelf(lastStartId)
+                requestedSyncs--
+                if (requestedSyncs == 0 && dbHelper.getSetting(SettingsKeys.TRACKING_ENABLED, "false") != "true") stopSelf(lastStartId)
             }
         }
     }
