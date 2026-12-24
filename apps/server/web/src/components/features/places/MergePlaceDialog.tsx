@@ -3,12 +3,10 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react"
+import { lazy, Suspense } from "react"
 import type { NamedPlace } from "../../../../../../../packages/shared/src/places.ts"
-import { Button } from "../../ui/Button.tsx"
-import { Dialog } from "../../ui/Dialog.tsx"
+import { ConfirmDialog } from "../../ui/ConfirmDialog.tsx"
 import { ErrorBoundary } from "../../ui/ErrorBoundary.tsx"
-import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
 import { type MergeCounts, mergeText, saveProblem } from "./placeText.ts"
 import "../map/PlaceMapFrame.css"
 
@@ -28,26 +26,15 @@ type Props = {
 
 /** Shows what merging `other` into `keep` does, with the grown circle beside the circles it touches, and asks. Open while mounted. */
 export function MergePlaceDialog({ keep, other, radius, counts, onMerge, onClose }: Props) {
-  const ref = useRef<HTMLDialogElement>(null)
-  const [merging, setMerging] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  useLayoutEffect(() => ref.current?.showModal(), [])
-
-  async function merge() {
-    setMerging(true)
-    setError(null)
-    try {
-      await onMerge()
-      ref.current?.close()
-    } catch (failure) {
-      setError(saveProblem(failure, "Merging", "merged"))
-      setMerging(false)
-    }
-  }
-
   return (
-    <Dialog ref={ref} title={`Merge ${other.name} into ${keep.name}?`} onClose={onClose}>
+    <ConfirmDialog
+      title={`Merge ${other.name} into ${keep.name}?`}
+      confirm="Merge"
+      busy="Merging…"
+      onConfirm={onMerge}
+      problem={(failure) => saveProblem(failure, "Merging", "merged")}
+      onClose={onClose}
+    >
       <p className="card-text">{mergeText(keep, other, radius, counts)}</p>
       <ErrorBoundary fallback={null}>
         <Suspense fallback={<div className="place-map-canvas" />}>
@@ -57,15 +44,6 @@ export function MergePlaceDialog({ keep, other, radius, counts, onMerge, onClose
           />
         </Suspense>
       </ErrorBoundary>
-      {error && <ErrorMessage>{error}</ErrorMessage>}
-      <div className="actions">
-        <Button variant="plain" onClick={() => ref.current?.close()}>
-          Cancel
-        </Button>
-        <Button disabled={merging} onClick={merge}>
-          {merging ? "Merging…" : "Merge"}
-        </Button>
-      </div>
-    </Dialog>
+    </ConfirmDialog>
   )
 }
