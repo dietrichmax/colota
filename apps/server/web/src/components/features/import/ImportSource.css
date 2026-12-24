@@ -4,10 +4,6 @@
   gap: var(--space-md);
 }
 
-.import-app {
-  max-width: 320px;
-}
-
 .import-steps {
   margin: 0;
   padding-left: var(--space-20);

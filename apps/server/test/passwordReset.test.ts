@@ -184,6 +184,11 @@ test("a used, replaced, expired or made-up link is refused before any password i
   assert.equal((await reset(used.token)).statusCode, 204)
   // Anna's, so no newer link of Ben's replaces the used one.
   const expired = (await linkFor(anna.email)).json()
+  const { rows } = await superuser.query(
+    "select extract(epoch from expires_at - now())::float / 60 as minutes from password_resets"
+  )
+  assert.equal(rows.length, 1)
+  assert.ok(rows[0].minutes > 59.9 && rows[0].minutes <= 60, `${rows[0].minutes} minutes`)
   await superuser.query("update password_resets set expires_at = now() where token_hash = sha256($1::bytea)", [
     expired.token
   ])
@@ -195,8 +200,6 @@ test("a used, replaced, expired or made-up link is refused before any password i
   }
 
   assert.equal(hashes.count(), 0)
-  const minutes = (Date.parse(expired.expiresAt) - Date.now()) / 60_000
-  assert.ok(minutes > 59.9 && minutes <= 60, `${minutes} minutes`)
 })
 
 test("a link that is replaced or expires while its reset waits for the password hash changes nothing", async (t) => {

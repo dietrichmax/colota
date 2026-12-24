@@ -143,7 +143,7 @@ test("no scheduled backup starts while a restore holds the tables, and the day's
   const dir = await backupDir(t)
   const jobs = new BackupJobs(server.pool, dir)
 
-  jobs.restore = { name: "a.backup", startedAt: on(13, 9).toISOString(), fromSetup: false, state: "running" }
+  jobs.restore = { name: "a.backup", fromSetup: false, state: "running" }
   await jobs.runScheduled(on(13, 10))
   assert.deepEqual(await readdir(dir), [])
 

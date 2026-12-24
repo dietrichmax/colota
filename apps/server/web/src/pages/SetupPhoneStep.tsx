@@ -53,7 +53,7 @@ export function SetupPhoneStep({ email, takeKey, steps, onDone }: Props) {
   }
 
   function leave() {
-    if (code && !paired) cancelPairing().catch(() => {})
+    if (code && !paired) void cancelPairing()
     onDone()
   }
 

@@ -47,8 +47,11 @@ test("a phone of the same user answers once, and the browser takes the answer on
   await server.superuser.query("update sessions set label = 'Firefox on Linux'")
   const opened = await browser(server).open()
   assert.equal(opened.statusCode, 201)
-  const { id, expiresAt } = opened.json()
-  assert.ok(Math.abs(Date.parse(expiresAt) - Date.now() - 120_000) < 5_000)
+  const { id } = opened.json()
+  const { rows } = await server.superuser.query(
+    "select extract(epoch from expires_at - now())::int as seconds from unlock_requests"
+  )
+  assert.ok(rows[0].seconds > 115 && rows[0].seconds <= 120, `${rows[0].seconds} seconds`)
   assert.equal((await browser(server).poll(id)).statusCode, 204, "waiting for the phone")
 
   const read = await phone(server).read(id)

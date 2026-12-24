@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-// Writes web/src/tokens.css from packages/shared. The file is committed because the image build sees only apps/server.
+// Writes web/src/tokens.css from packages/shared.
 import { writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { darkColors, lightColors, type ThemeColors } from "../../../../packages/shared/src/colors.ts"

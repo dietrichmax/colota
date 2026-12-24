@@ -10,20 +10,19 @@ import { hashPassword } from "./passwords.ts"
 
 export const RESET_MINUTES = 60
 
-type Reset = { token: string; expiresAt: Date }
+type Reset = { token: string }
 
 /** Replaces the user's open link, so only the newest one works, also when two are created at once. */
 async function replaceReset(client: PoolClient, householdId: string, userId: string): Promise<Reset> {
   const token = createToken()
   await client.query("delete from password_resets where expires_at <= now()")
-  const { rows } = await client.query<{ expiresAt: Date }>(
+  await client.query(
     `insert into password_resets (token_hash, household_id, user_id, expires_at)
      values (decode($1, 'hex'), $2, $3, now() + make_interval(mins => $4))
-     on conflict (user_id) do update set token_hash = excluded.token_hash, expires_at = excluded.expires_at
-     returning expires_at as "expiresAt"`,
+     on conflict (user_id) do update set token_hash = excluded.token_hash, expires_at = excluded.expires_at`,
     [hashToken(token), householdId, userId, RESET_MINUTES]
   )
-  return { token, expiresAt: rows[0].expiresAt }
+  return { token }
 }
 
 /** Undefined unless the user is in the admin's household. */
