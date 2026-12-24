@@ -181,6 +181,14 @@ describe("setupLink", () => {
     expect(validateConfig({ interval: 10, retryInterval: 1 }).config.settings.retryInterval).toBe(1)
   })
 
+  it("cuts the intervals to whole seconds, because the service uses its default for a stored decimal", () => {
+    const { config, entries } = validateConfig({ interval: 16.1, syncInterval: 300.5, retryInterval: 45.5 })
+    expect(config.settings).toMatchObject({ interval: 16, syncInterval: 300, retryInterval: 45 })
+    expect(entries.map((e) => e.value)).toEqual(["16 s", "5 min", "45 s"])
+
+    expect(validateConfig({ interval: 0.5 }).config.settings.interval).toBe(1)
+  })
+
   it("takes current geofences only as a boolean, so a stray string cannot switch them on", () => {
     expect(validateConfig({ interval: 10, sendInRegions: false }).config.settings.sendInRegions).toBe(false)
     expect(validateConfig({ interval: 10, sendInRegions: "true" }).config.settings.sendInRegions).toBeUndefined()
@@ -230,6 +238,33 @@ describe("setupLink", () => {
   it("carries a zone name outside Latin-1, which base64 alone can't encode", () => {
     const link = buildGeofencesLink([{ ...parts.geofences[0], name: "Łódź 🏠" }])
     expect(decodeConfig(link.split("config=")[1])).toMatchObject({ geofences: [{ name: "Łódź 🏠" }] })
+  })
+
+  it("shares zones oldest first, so where two overlap the other phone pauses in the same one", () => {
+    const newestFirst = [
+      { ...parts.geofences[0], id: 9, name: "Garden" },
+      { ...parts.geofences[0], id: 2, name: "Home" }
+    ]
+    const names = (config: unknown) => validateConfig(config).config.geofences.map((g) => g.name)
+
+    expect(names(decodeConfig(buildGeofencesLink(newestFirst).split("config=")[1]))).toEqual(["Home", "Garden"])
+    expect(names(buildSetupConfig({ ...parts, geofences: newestFirst }, ALL))).toEqual(["Home", "Garden"])
+  })
+
+  it("raises a zone's minutes to 1, because a heartbeat of 0 records without a pause and a negative one crashes", () => {
+    const minutes = (value: number) => {
+      const zone = { ...parts.geofences[0], motionlessTimeoutMinutes: value, heartbeatIntervalMinutes: value }
+      const [{ motionlessTimeoutMinutes, heartbeatIntervalMinutes }] = validateConfig({ geofences: [zone] }).config
+        .geofences
+      return [motionlessTimeoutMinutes, heartbeatIntervalMinutes]
+    }
+
+    expect([-1, 0, 0.5, 20.5].map(minutes)).toEqual([
+      [1, 1],
+      [1, 1],
+      [1, 1],
+      [20, 20]
+    ])
   })
 
   it("decodeConfig restores a '+' that the deep-link query parser turned into a space", () => {

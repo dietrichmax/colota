@@ -1,5 +1,5 @@
 - Neutral colors replace teal
-- History's calendar keeps its size between months
+- Maps skip the default server if you set your own
 - Uploads send the whole queue, and failed ones retry sooner
 - A speed profile's looser accuracy filter counts for switching
 - New map styles and setup links need https for public hosts
