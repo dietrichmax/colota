@@ -36,7 +36,10 @@ export function createImport(
   })
 }
 
-/** Stores an import's blocks under the account's row lock, as a phone's upload does. */
+/**
+ * Stores an import's blocks under the account's row lock, as a phone's upload does, but all of them or none: a summary
+ * stored without its day would count twice once the browser seals that day again.
+ */
 export function storeImportBatch(
   pool: Pool,
   user: User,
@@ -56,6 +59,12 @@ export function storeImportBatch(
     )
     if (!rows[0]) throw failure(404, "This import is not this browser's")
     const owner = { userId: user.id, householdId: user.householdId }
-    return storeBlocks(client, owner, { accountId: rows[0].account_id, identity: rows[0].identity }, blocks, userLimit)
+    const uploader = { accountId: rows[0].account_id, identity: rows[0].identity }
+    await client.query("savepoint batch")
+    const answer = await storeBlocks(client, owner, uploader, blocks, userLimit)
+    const refused = answer.blocks.find(({ result }) => result !== "stored" && result !== "already_stored")
+    if (!refused) return answer
+    await client.query("rollback to savepoint batch")
+    return { blocks: answer.blocks.map(({ hash }) => ({ hash, result: refused.result })) }
   })
 }

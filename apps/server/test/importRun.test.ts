@@ -195,6 +195,35 @@ test("a stored block that doesn't open stops the import, since its points could 
   )
 })
 
+test("an import that lost its connection and page goes on with the same file, each point stored once", async () => {
+  const exported = await exportOf([points(DAY, 5), points(DAY + 1, 5), points(DAY + 2, 5)])
+  const stored = server()
+  // The server stores the second file's batch, but its answer never arrives.
+  const upload = async (blocks: string[]) => {
+    const answer = await stored.upload(blocks)
+    if (stored.headerOf(blocks[0]).day === DAY + 1) throw new TypeError("Failed to fetch")
+    return answer
+  }
+  await assert.rejects(run(exported, targetOf(stored, { upload })), TypeError)
+
+  const again = await run(exported, targetOf(stored, { device: "BBBBBBBBBBBBBBBBBBBBBB==" }))
+
+  assert.deepEqual(totalOf(again), { held: 10, imported: 5 })
+  const opened = await openDays(seed(), await stored.read(DAY, DAY + 2))
+  assert.equal(opened.points.length, 15)
+  assert.equal(new Set(opened.points.map((point) => point.at)).size, 15)
+})
+
+test("the test run finds a damaged file, before anything is sent", async () => {
+  const { file, entries } = await exportOf([points(DAY, 5)])
+  const damaged = [{ ...entries[0], checksum: 0 }]
+
+  await assert.rejects(
+    survey(file, damaged, NOW, new AbortController().signal, () => {}),
+    /damaged/
+  )
+})
+
 test("a batch holds at most 100 blocks, the most an upload takes", async () => {
   const stored = server()
   const days = Array.from({ length: 60 }, (_, i) => points(DAY + i, 3)).flat()
