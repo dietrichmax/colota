@@ -32,8 +32,8 @@ type Props = {
 /** The maps everyone on the server can show. Only admins open this section. */
 export function MapTab({ onTitle }: Props) {
   const { data, failed, reload } = useLoad(readMap)
-  // "basemap", "new" or the id of a layer.
-  const [editing, setEditing] = useState<string | null>(null)
+  // The layer and not its id, so a late delete can't turn its open editor into one for a new layer.
+  const [editing, setEditing] = useState<"basemap" | "new" | MapLayer | null>(null)
   const [changed, setChanged] = useState(false)
   const title = editing === null ? null : editing === "basemap" ? "Basemap" : "Map layer"
   useLayoutEffect(() => {
@@ -42,54 +42,69 @@ export function MapTab({ onTitle }: Props) {
   }, [title, onTitle])
   const closeNote = useCallback(() => setChanged(false), [])
 
-  function close(saved: boolean, focusId = editing === "new" ? ADD_ID : editId(editing!)) {
+  function open(map: "basemap" | "new" | MapLayer) {
+    setEditing(map)
+    setChanged(false)
+  }
+
+  function stored() {
+    setChanged(true)
+    reload()
+  }
+
+  function close(focusId: string) {
     setEditing(null)
-    setChanged(saved)
-    if (saved) reload()
     requestAnimationFrame(() => document.getElementById(focusId)?.focus())
   }
 
-  if (failed) {
+  if (failed && !editing) {
     return <ErrorMessage onRetry={reload}>Loading the map settings didn't work.</ErrorMessage>
   }
   if (data === undefined) return null
-  if (editing === "basemap") return <BasemapForm map={data.map} onClose={close} />
+  if (editing === "basemap") {
+    return <BasemapForm map={data.map} onStored={stored} onClose={() => close(editId(editing))} />
+  }
   if (editing) {
-    const layer = data.layers.find(({ id }) => id === editing) ?? null
-    return <MapLayerForm layer={layer} onDeleted={() => close(true, ADD_ID)} onClose={close} />
+    const layer = editing === "new" ? null : editing
+    return (
+      <MapLayerForm
+        layer={layer}
+        onStored={stored}
+        onDeleted={() => close(ADD_ID)}
+        onClose={() => close(layer ? editId(layer.id) : ADD_ID)}
+      />
+    )
   }
 
-  const edit = (id: string, name: string) => (
-    <Button variant="plain" id={editId(id)} aria-label={`Edit ${name}`} onClick={() => setEditing(id)}>
-      Edit
-    </Button>
-  )
+  const edit = (map: "basemap" | MapLayer) => {
+    const { id, name } = map === "basemap" ? { id: map, name: map } : map
+    return (
+      <Button variant="plain" id={editId(id)} aria-label={`Edit ${name}`} onClick={() => open(map)}>
+        Edit
+      </Button>
+    )
+  }
   return (
     <>
       <Rows
         label="Everyone on this server"
         titled
         action={
-          <Button id={ADD_ID} onClick={() => setEditing("new")}>
+          <Button id={ADD_ID} onClick={() => open("new")}>
             <PlusIcon />
             Add layer
           </Button>
         }
         footer="Saving leaves the maps already open as they are. They change once the page loads again."
       >
-        <ListRow
-          icon={<MapIcon />}
-          title="Basemap"
-          status={basemapStatus(data.map)}
-          actions={edit("basemap", "basemap")}
-        />
+        <ListRow icon={<MapIcon />} title="Basemap" status={basemapStatus(data.map)} actions={edit("basemap")} />
         {data.layers.map((layer) => (
           <ListRow
             key={layer.id}
             icon={<LayerIcon type={layer.type} />}
             title={layer.name}
             status={layerStatus(layer)}
-            actions={edit(layer.id, layer.name)}
+            actions={edit(layer)}
           />
         ))}
       </Rows>
