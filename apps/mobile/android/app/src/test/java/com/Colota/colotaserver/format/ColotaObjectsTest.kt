@@ -3,6 +3,7 @@ package com.Colota.colotaserver.format
 import com.Colota.colotaserver.keys.RecoveryWords
 import com.Colota.colotaserver.keys.SeedKeys
 import com.Colota.colotaserver.live.LiveSharing
+import com.Colota.colotaserver.invalidServerFixture
 import com.Colota.colotaserver.openStatus
 import com.Colota.colotaserver.serverFixture
 import com.Colota.data.DatabaseHelper.Companion.BOUNDARY_ACTION_SPLIT
@@ -13,7 +14,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
-import java.nio.ByteBuffer
 import java.util.Base64
 import javax.crypto.AEADBadTagException
 import kotlin.random.Random
@@ -103,50 +103,37 @@ class ColotaObjectsTest {
     }
 
     @Test
-    fun `a trip edit list that names no boundary is refused, as the browser refuses it`() {
-        val encoded = bytes(blocks[0], "encoded")
-        val broken = listOf(
-            byteArrayOf(2, 1, 60, 1, 0, 60, 1),
-            byteArrayOf(1, 2, 60, 1),
-            byteArrayOf(1, 1, 0, 1),
-            byteArrayOf(1, 1, 60, 2),
-            byteArrayOf(5, 1, 60, 1),
-            byteArrayOf(1, 1, 60, 1, 0)
-        )
-        for (list in broken) {
-            assertThrows(IllegalArgumentException::class.java) { BlockPoints.decode(encoded + list) }
+    fun `every broken block of the fixtures fails at its own step, as the browser refuses it`() {
+        val cases = invalidServerFixture.getJSONArray("cases").objects()
+        for (case in cases) {
+            val reason = case.getString("reason")
+            val fails = case.getString("fails")
+            val plaintext = ColotaObjects.openBlock(bytes(case, "bytes"), blockKey)?.second
+            assertEquals(reason, fails == "open", plaintext == null)
+            if (plaintext == null) continue
+            if (fails == "unpack") {
+                assertThrows(reason, IllegalArgumentException::class.java) { BlockPoints.unpack(plaintext) }
+                continue
+            }
+            val encoded = BlockPoints.unpack(plaintext)
+            assertThrows(reason, IllegalArgumentException::class.java) { BlockPoints.decode(encoded) }
         }
-        assertEquals(pointsOf(blocks[0]), BlockPoints.decode(encoded + 0))
     }
 
     @Test
-    fun `a number at the 32-bit edge reads as the browser reads it and one past it is refused`() {
+    fun `a number at the 32-bit edge reads as the browser reads it`() {
         fun raw(vararg values: Int) = ByteArray(values.size) { values[it].toByte() }
         // One point in zone "A" whose latitude takes five bytes, then its trip edit list.
-        fun onePoint(fifthByte: Int, vararg edits: Int) =
-            raw(1, 1, 1, 0x41, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF, fifthByte) + ByteArray(10) + raw(*edits)
-        assertEquals(Int.MIN_VALUE, BlockPoints.decode(onePoint(0x0F)).single().lat)
-        val maxGap = onePoint(0x0F, 1, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0x07, 1)
-        assertEquals(TripEdit(Int.MAX_VALUE, BOUNDARY_ACTION_SPLIT), BlockPoints.decode(maxGap).single().edit)
-        for (broken in listOf(onePoint(0x10), onePoint(0x0F, 1, 0, 0x80, 0x80, 0x80, 0x80, 0x08, 1))) {
-            assertThrows(IllegalArgumentException::class.java) { BlockPoints.decode(broken) }
-        }
+        val encoded = raw(1, 1, 1, 0x41, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0x0F) + ByteArray(10)
+        val point = BlockPoints.decode(encoded + raw(1, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0x07, 1)).single()
+        assertEquals(Int.MIN_VALUE, point.lat)
+        assertEquals(TripEdit(Int.MAX_VALUE, BOUNDARY_ACTION_SPLIT), point.edit)
     }
 
     @Test
-    fun `a point outside its day, an index past its list or broken text is refused, as the browser refuses it`() {
+    fun `an empty trip edit list reads like none and a leading byte order mark stays, as the browser reads them`() {
         fun raw(vararg values: Int) = ByteArray(values.size) { values[it].toByte() }
-        val zoneA = raw(1, 1, 1, 0x41, 0)
-        val broken = listOf(
-            zoneA + raw(1) + ByteArray(11),
-            zoneA + ByteArray(9) + raw(2, 0, 0),
-            zoneA + ByteArray(10) + raw(2, 0),
-            raw(0, 0, 2, 0),
-            raw(1, 1, 1, 0xC3, 0) + ByteArray(12)
-        )
-        for (bytes in broken) {
-            assertThrows(IllegalArgumentException::class.java) { BlockPoints.decode(bytes) }
-        }
+        assertEquals(pointsOf(blocks[0]), BlockPoints.decode(bytes(blocks[0], "encoded") + 0))
         val byteOrderMark = raw(1, 1, 4, 0xEF, 0xBB, 0xBF, 0x41, 0) + ByteArray(12)
         assertEquals("\uFEFFA", BlockPoints.decode(byteOrderMark).single().zone)
     }
@@ -249,25 +236,18 @@ class ColotaObjectsTest {
     }
 
     @Test
-    fun `a hostile or broken block is refused without exhausting the heap`() {
-        val encoded = bytes(blocks[0], "encoded")
-        val hugeZoneList = byteArrayOf(1, 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0x07)
-        val hugePointCount = byteArrayOf(0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0x07, 0, 0)
-        val pastEdits = encoded + byteArrayOf(0, 0)
-        for (broken in listOf(hugeZoneList, hugePointCount, pastEdits, encoded.copyOf(encoded.size - 1))) {
-            assertThrows(IllegalArgumentException::class.java) { BlockPoints.decode(broken) }
-        }
-        val plaintext = bytes(blocks[0], "plaintext")
-        val dirtyPadding = plaintext.copyOf().also { it[it.size - 1] = 1 }
-        val size = ByteBuffer.wrap(plaintext).int
-        val cutStream = plaintext.copyOf().also {
-            ByteBuffer.wrap(it).putInt(size - 10)
-            it.fill(0, 4 + size - 10, 4 + size)
-        }
-        for (broken in listOf(dirtyPadding, cutStream, plaintext.copyOf(64), plaintext.copyOf(3))) {
-            assertThrows(IllegalArgumentException::class.java) { BlockPoints.unpack(broken) }
-        }
+    fun `points no reader takes are refused before they are sealed`() {
         assertThrows(IllegalArgumentException::class.java) { BlockPoints.pack(Random(1).nextBytes(2 * 1024 * 1024)) }
+        // These deflate to a few KiB, but every reader stops inflating at 8 MiB.
+        assertThrows(IllegalArgumentException::class.java) { BlockPoints.pack(ByteArray(8 * 1024 * 1024 + 1)) }
+    }
+
+    @Test
+    fun `a plaintext past 1 MiB is refused, though its size is a power of two`() {
+        // An empty stored deflate block, so only the size is wrong.
+        val empty = byteArrayOf(0, 0, 0, 5, 1, 0, 0, 0xFF.toByte(), 0xFF.toByte())
+        assertEquals(0, BlockPoints.unpack(empty.copyOf(1024 * 1024)).size)
+        assertThrows(IllegalArgumentException::class.java) { BlockPoints.unpack(empty.copyOf(2 * 1024 * 1024)) }
     }
 
     private fun assertBytes(item: JSONObject, actual: ByteArray) =
