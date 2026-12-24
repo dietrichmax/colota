@@ -104,6 +104,23 @@ class ColotaPurgeTest {
         assertCleanedUp()
     }
 
+    /** Between the delete and the next upload, the phone's unsent block is the only copy of such a point. */
+    @Test
+    fun `a purge while the phone's clock runs ahead keeps the points deleted on the phone once the clock is right`() {
+        val (kept, _) = recordAndTrash()
+        db.writableDatabase.execSQL("DELETE FROM locations WHERE timestamp = $dayBeforeNoon")
+        val ahead = 3 * 86_400L
+        settle(skew = -ahead, from = recorded + ahead)
+        assertTrue("sealed ahead of the server", "out_of_range" in server.refusals())
+        assertTrue(dayBeforeNoon !in serverTimes())
+
+        settle(from = recorded + 600)
+
+        assertEquals(emptyList<String>(), server.lost())
+        assertEquals(kept, serverTimes())
+        assertCleanedUp()
+    }
+
     @Test
     fun `a point of an entry not due yet goes up again and stays hidden, so restoring it later still works`() {
         val (kept, _) = recordAndTrash(

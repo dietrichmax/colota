@@ -41,7 +41,7 @@ import kotlin.concurrent.withLock
 /**
  * Seals this phone's points into Colota Server blocks and keeps each block until the server holds it. Saving a block
  * with its day is one transaction, so a crash keeps both or neither. A day the server refuses is held with the result
- * and seals and sends nothing until it is released.
+ * and seals and sends nothing until it is released, but a full server and a wrong clock are tried again once a day.
  */
 class ColotaSync(
     private val dbHelper: DatabaseHelper,
@@ -114,6 +114,7 @@ class ColotaSync(
             val account = ColotaState.account(db)?.takeIf { !it.switchPending } ?: return 0
             val blockKey = blockKey(account) ?: return 0
             NewPointDays.mark(db, PointRows.newestId(db))
+            outbox.resealOutOfRange(db, blockKey, nowSeconds)
             return sealer.seal(db, account, blockKey, nowSeconds)
         }
     }
@@ -259,7 +260,7 @@ class ColotaSync(
     /** Lets every held day send and seal again, for a sync the user asked for. */
     fun release() = PASS.withLock {
         dbHelper.requireNotRestoring()
-        dbHelper.writableDatabase.execSQL("UPDATE $DAYS SET refused = NULL, refused_at = NULL")
+        outbox.release(dbHelper.writableDatabase)
     }
 
     /**
