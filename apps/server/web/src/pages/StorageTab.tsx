@@ -59,14 +59,14 @@ export function StorageTab({ locked, history, onRetry, onUnlock }: Props) {
         label="Your history"
         titled
         footer={
-          limit !== null &&
           isNearlyFull({ used, total: limit }) &&
           "When it's full, your phone keeps new points and tries again once a day until there is room."
         }
       >
-        <Row label="Used">{limit ? `${sizeText(used)} of ${sizeText(limit)}` : sizeText(used)}</Row>
-        {limit !== null && <UsageBar space={{ used, total: limit }} />}
-        {!limit && <Row label="Limit">None</Row>}
+        <Row label="Used">
+          {sizeText(used)} of {sizeText(limit)}
+        </Row>
+        <UsageBar space={{ used, total: limit }} />
         <Row label="Days with history">{days.toLocaleString()}</Row>
         {days === 0 ? (
           <Row label="Points">0</Row>

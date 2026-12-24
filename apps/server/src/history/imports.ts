@@ -48,7 +48,7 @@ export function storeImportBatch(
   session: string,
   token: string,
   blocks: Buffer[],
-  userLimit?: number
+  userLimit: number
 ) {
   return inHousehold(pool, user.householdId, async (client) => {
     const { rows } = await client.query<{ account_id: Buffer; identity: Buffer }>(

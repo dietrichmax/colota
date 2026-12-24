@@ -99,7 +99,7 @@ function readHeader(bytes: Buffer, uploader: Uploader): BlockHeader | Result {
   return inRange ? header : "out_of_range"
 }
 
-/** The user's blocks, against the limit the admin may set. */
+/** The user's blocks, as the storage limit counts them. */
 export async function storedBytes(client: PoolClient, user: string): Promise<number> {
   const { rows } = await client.query<{ size: string }>(
     "select coalesce(sum(octet_length(block)), 0) as size from blocks where user_id = $1",
@@ -108,8 +108,11 @@ export async function storedBytes(client: PoolClient, user: string): Promise<num
   return Number(rows[0].size)
 }
 
-/** Stores a block and replaces exactly the blocks it names. */
-async function storeBlock(client: PoolClient, owner: Owner, block: Block, userLimit?: number): Promise<Result> {
+/** What the user's blocks take and may take, in bytes. */
+type Space = { used: number; limit: number }
+
+/** Stores a block, counted into `space`, and replaces exactly the blocks it names. */
+async function storeBlock(client: PoolClient, owner: Owner, block: Block, space: Space): Promise<Result> {
   const { header, hash, bytes } = block
   const user = owner.userId
   const seen = await client.query(
@@ -142,9 +145,7 @@ async function storeBlock(client: PoolClient, owner: Owner, block: Block, userLi
     [user, header.day]
   )
   if (Number(day[0].size) - replaced + bytes.length > MAX_DAY_BYTES) return "over_quota"
-  if (userLimit !== undefined && (await storedBytes(client, user)) - replaced + bytes.length > userLimit) {
-    return "over_quota"
-  }
+  if (space.used - replaced + bytes.length > space.limit) return "over_quota"
 
   const old = overlapping.map((row) => row.hash)
   await client.query("delete from blocks where user_id = $1 and hash = any($2::bytea[])", [user, old])
@@ -168,6 +169,7 @@ async function storeBlock(client: PoolClient, owner: Owner, block: Block, userLi
       bytes
     ]
   )
+  space.used += bytes.length - replaced
   return "stored"
 }
 
@@ -179,14 +181,15 @@ export async function storeBlocks(
   owner: Owner,
   uploader: Uploader,
   blocks: Buffer[],
-  userLimit?: number
+  userLimit: number
 ): Promise<{ blocks: Answer[] }> {
   const answers: Answer[] = []
+  // Read once: a user can hold millions of tiny blocks, and a sum per block would keep the connection busy for long.
+  const space = { used: await storedBytes(client, owner.userId), limit: userLimit }
   for (const bytes of blocks) {
     const hash = createHash("sha256").update(bytes).digest()
     const header = readHeader(bytes, uploader)
-    const result =
-      typeof header === "string" ? header : await storeBlock(client, owner, { bytes, hash, header }, userLimit)
+    const result = typeof header === "string" ? header : await storeBlock(client, owner, { bytes, hash, header }, space)
     answers.push({ hash: hash.toString("base64"), result })
   }
   await client.query("delete from replaced_hashes where user_id = $1 and replaced_at < now() - interval '30 days'", [
@@ -200,7 +203,7 @@ export function storeBatch(
   pool: Pool,
   device: Device,
   blocks: Buffer[],
-  userLimit?: number
+  userLimit: number
 ): Promise<{ blocks: Answer[] }> {
   return inHousehold(pool, device.householdId, async (client) => {
     const recording = await lockRecording(client, device)

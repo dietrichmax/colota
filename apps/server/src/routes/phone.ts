@@ -21,7 +21,7 @@ import { loginOf, readWrappedKey, storeWrappedKey } from "../accounts/wrappedKey
 export const PHONE_BODY_BYTES = 4 * 1024 * 1024
 
 /** The routes a paired phone calls with its device token. */
-export function phoneRoutes(app: FastifyInstance, pool: Pool, userLimit: number | undefined) {
+export function phoneRoutes(app: FastifyInstance, pool: Pool, userLimit: number) {
   /** The password of the phone's user, for what a token alone must not do; the hash it matched. */
   async function needOwnerPassword(request: FastifyRequest, password: string): Promise<string> {
     const { email, passwordHash } = await loginOf(pool, request.device)

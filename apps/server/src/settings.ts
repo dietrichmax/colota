@@ -7,6 +7,8 @@ import { isIP } from "node:net"
 import { readMailSettings, type SmtpVariables } from "./mail/mailSettings.ts"
 
 export const SETUP_TOKEN_MAX = 256
+// Decades of history, so only a user who fills the disk on purpose meets it.
+const DEFAULT_USER_STORAGE_MB = 10 * 1024
 
 function checkProxies(trustProxy: string) {
   for (const entry of trustProxy.split(",").map((value) => value.trim())) {
@@ -33,7 +35,7 @@ export type Settings = {
   /** Addresses or ranges of the reverse proxies, separated by commas. */
   TRUST_PROXY?: string
   COLOTA_SETUP_TOKEN?: string
-  /** Most a user may store in blocks. No limit when unset. */
+  /** Most a user may store in blocks. */
   COLOTA_USER_STORAGE_MB?: string
   /** The address the browser opens, which links the server prints start with. */
   COLOTA_URL?: string
@@ -48,7 +50,7 @@ export function readSettings(settings: Settings) {
   if (COLOTA_USER_STORAGE_MB && !/^[1-9][0-9]{0,6}$/.test(COLOTA_USER_STORAGE_MB)) {
     throw new Error("COLOTA_USER_STORAGE_MB needs a whole number of megabytes")
   }
-  const userLimit = COLOTA_USER_STORAGE_MB ? Number(COLOTA_USER_STORAGE_MB) * 1024 * 1024 : undefined
+  const userLimit = Number(COLOTA_USER_STORAGE_MB || DEFAULT_USER_STORAGE_MB) * 1024 * 1024
   if (COLOTA_SETUP_TOKEN && COLOTA_SETUP_TOKEN.length > SETUP_TOKEN_MAX) {
     throw new Error(`COLOTA_SETUP_TOKEN can have at most ${SETUP_TOKEN_MAX} characters`)
   }

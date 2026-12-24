@@ -231,7 +231,7 @@ export type DiskSpace = { used: number; total: number }
 type Storage = {
   used: number
   days: number
-  limit: number | null
+  limit: number
   household: { users: Usage[]; database: number } | null
   disks: { server: DiskSpace | null; backups: DiskSpace | null } | null
 }
