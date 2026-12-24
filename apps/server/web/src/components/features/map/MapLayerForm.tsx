@@ -5,6 +5,7 @@
 
 import { useState } from "react"
 import { deleteMapLayer, type MapLayer, storeMapLayer } from "../../../api.ts"
+import { useMounted } from "../../../hooks/useMounted.ts"
 import { Button } from "../../ui/Button.tsx"
 import { ChipGroup } from "../../ui/ChipGroup.tsx"
 import { ConfirmDialog } from "../../ui/ConfirmDialog.tsx"
@@ -27,6 +28,13 @@ export function MapLayerForm({ layer, onDeleted, ...form }: Props) {
   const [minZoom, setMinZoom] = useState(String(layer?.minZoom ?? 0))
   const [maxZoom, setMaxZoom] = useState(String(layer?.maxZoom ?? 19))
   const [deleting, setDeleting] = useState(false)
+  const here = useMounted()
+
+  async function remove(id: string) {
+    await deleteMapLayer(id)
+    form.onStored()
+    if (here.current) onDeleted()
+  }
 
   return (
     <>
@@ -147,7 +155,7 @@ export function MapLayerForm({ layer, onDeleted, ...form }: Props) {
           confirm="Delete"
           busy="Deleting…"
           danger
-          onConfirm={() => deleteMapLayer(layer.id).then(onDeleted)}
+          onConfirm={() => remove(layer.id)}
           problem={() => "Deleting didn't work. Try again."}
           onClose={() => setDeleting(false)}
         >

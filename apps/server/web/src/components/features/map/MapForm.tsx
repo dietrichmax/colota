@@ -5,6 +5,7 @@
 
 import { type FormEvent, type ReactNode, useState } from "react"
 import { type MapStoreResult } from "../../../api.ts"
+import { useMounted } from "../../../hooks/useMounted.ts"
 import { tooManyAttempts } from "../../../utils/tooManyAttempts.ts"
 import { BackLink } from "../../ui/BackLink.tsx"
 import { Button } from "../../ui/Button.tsx"
@@ -13,7 +14,11 @@ import { Note } from "../../ui/Note.tsx"
 import { Rows } from "../../ui/Rows.tsx"
 import "./MapForm.css"
 
-export type MapFormProps = { onClose: (saved: boolean) => void }
+export type MapFormProps = {
+  /** A save or delete worked, also when the admin has left the editor meanwhile. */
+  onStored: () => void
+  onClose: () => void
+}
 
 type Props = MapFormProps & {
   saveLabel: string
@@ -34,16 +39,22 @@ export function MapFormSection({ label, children }: { label: string; children: R
 }
 
 /** An admin's editor for one map everyone on the server can show. */
-export function MapForm({ saveLabel, store, extra, onClose, children }: Props) {
+export function MapForm({ saveLabel, store, extra, onStored, onClose, children }: Props) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // An answer that arrives after the editor was left doesn't close the one open by then.
+  const here = useMounted()
 
   async function save(event: FormEvent) {
     event.preventDefault()
     setSaving(true)
     setError(null)
     const result = await store()
-    if (result.kind === "ok") return onClose(true)
+    if (result.kind === "ok") {
+      onStored()
+      if (here.current) onClose()
+      return
+    }
     setError(
       result.kind === "refused"
         ? result.message
@@ -56,7 +67,7 @@ export function MapForm({ saveLabel, store, extra, onClose, children }: Props) {
 
   return (
     <form className="map-form" onSubmit={save}>
-      <BackLink label="Map settings" onClick={() => onClose(false)} />
+      <BackLink label="Map settings" onClick={onClose} />
       {children}
       <Note>
         Every browser loads the map from its own address, so the provider sees the viewer's IP address and the areas
@@ -65,7 +76,7 @@ export function MapForm({ saveLabel, store, extra, onClose, children }: Props) {
       {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="actions map-form-actions">
         {extra}
-        <Button variant="plain" onClick={() => onClose(false)} disabled={saving}>
+        <Button variant="plain" onClick={onClose} disabled={saving}>
           Cancel
         </Button>
         <Button type="submit" disabled={saving}>
