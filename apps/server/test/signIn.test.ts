@@ -1,7 +1,6 @@
 import assert from "node:assert/strict"
 import { hkdfSync, randomBytes } from "node:crypto"
 import { test, type TestContext } from "node:test"
-import { SignedOut } from "../web/src/api.ts"
 import { fromBase64, toBase64 } from "../web/src/history/bytes.ts"
 import { wrapSeed } from "../web/src/history/keys.ts"
 import { unlock } from "../web/src/history/unlock.ts"
@@ -73,13 +72,7 @@ test("keys that can't be derived send nothing and say signing in didn't work", a
   assert.equal(requests.length, 0)
 })
 
-test("an ended session is told apart from a failed unlock, so a locked tab can show the sign-in", async (t) => {
-  t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 401 }))
-  await assert.rejects(
-    unlock(email, password, async () => keys),
-    SignedOut
-  )
-
+test("an unlock the server can't answer says that it failed", async (t) => {
   t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 503 }))
   assert.deepEqual(await unlock(email, password, async () => keys), { kind: "failed" })
 })

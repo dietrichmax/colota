@@ -15,7 +15,6 @@ type Props = {
   me: Me
   onRenamed: () => void
   onLoginChanged: (email: string) => Promise<void>
-  onSignedOut: () => void
 }
 
 type Change = "name" | "email" | "password"
@@ -42,7 +41,7 @@ function AccountRow(props: {
 }
 
 /** Who the account is, and its name, email and password with a way to change each. */
-export function AccountSection({ me, onRenamed, onLoginChanged, onSignedOut }: Props) {
+export function AccountSection({ me, onRenamed, onLoginChanged }: Props) {
   const [change, setChange] = useState<Change | null>(null)
   const close = () => setChange(null)
 
@@ -75,17 +74,9 @@ export function AccountSection({ me, onRenamed, onLoginChanged, onSignedOut }: P
           <span className="visually-hidden">Set</span>
         </AccountRow>
       </Rows>
-      {change === "name" && (
-        <ChangeNameDialog name={me.name} onSaved={onRenamed} onClose={close} onSignedOut={onSignedOut} />
-      )}
+      {change === "name" && <ChangeNameDialog name={me.name} onSaved={onRenamed} onClose={close} />}
       {(change === "email" || change === "password") && (
-        <ChangeLoginDialog
-          field={change}
-          email={me.email}
-          onChanged={onLoginChanged}
-          onClose={close}
-          onSignedOut={onSignedOut}
-        />
+        <ChangeLoginDialog field={change} email={me.email} onChanged={onLoginChanged} onClose={close} />
       )}
     </>
   )

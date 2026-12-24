@@ -4,7 +4,6 @@
  */
 
 import { useId, useMemo, useState } from "react"
-import { SignedOut } from "../../../api.ts"
 import { merged, mergedRadius } from "../../../places/mergePlaces.ts"
 import { type HistoryStay, visitsOf } from "../../../places/visits.ts"
 import { type NamedPlace, type PlaceList, withApart } from "../../../../../../../packages/shared/src/places.ts"
@@ -27,13 +26,12 @@ type Props = {
   change: (edit: (list: PlaceList) => PlaceList) => Promise<void>
   /** Called once the two are merged or kept apart. */
   onDone: () => void
-  onSignedOut: () => void
 }
 
 const countIn = (visits: Map<string, HistoryStay[]>, id: string) => visits.get(id)?.length ?? 0
 
 /** Asks whether `other` is the same place as `place`, with Merge and Keep apart. */
-export function SamePlaceCard({ place, other, distance, list, stays, visits, change, onDone, onSignedOut }: Props) {
+export function SamePlaceCard({ place, other, distance, list, stays, visits, change, onDone }: Props) {
   const titleId = useId()
   const [asking, setAsking] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -64,7 +62,6 @@ export function SamePlaceCard({ place, other, distance, list, stays, visits, cha
       await change((list) => withApart(list, place.id, other.id))
       onDone()
     } catch (failure) {
-      if (failure instanceof SignedOut) return onSignedOut()
       setError(saveProblem(failure))
       setSaving(false)
     }
@@ -95,7 +92,6 @@ export function SamePlaceCard({ place, other, distance, list, stays, visits, cha
             onDone()
           }}
           onClose={() => setAsking(false)}
-          onSignedOut={onSignedOut}
         />
       )}
     </Card>

@@ -4,20 +4,20 @@
  */
 
 import { useEffect } from "react"
-import { readKeptKey, SignedOut } from "../api.ts"
+import { readKeptKey } from "../api.ts"
 
 /**
- * While the history is open, calls `signedOut` once the session has ended (signed out from another browser, or
- * expired), and for a kept key `lock` once the server no longer keeps it (Lock in another tab, or the 7 days are over).
- * Checks every minute and when the tab shows again; any other failure changes nothing.
+ * While the history is open, asks the server for the kept key every minute and when the tab shows again. An ended
+ * session answers 401, which `onSessionEnd` reports, and a key the server no longer keeps (Lock in another tab, or the 7
+ * days are over) calls `lock`. Any other failure changes nothing.
  */
-export function useSessionCheck(active: boolean, kept: boolean, lock: () => void, signedOut: () => void) {
+export function useSessionCheck(active: boolean, kept: boolean, lock: () => void) {
   useEffect(() => {
     if (!active) return
     const check = () =>
       readKeptKey().then(
         (key) => kept && key === null && lock(),
-        (error) => error instanceof SignedOut && signedOut()
+        () => {}
       )
     const timer = setInterval(check, 60_000)
     addEventListener("visibilitychange", check)
@@ -25,5 +25,5 @@ export function useSessionCheck(active: boolean, kept: boolean, lock: () => void
       clearInterval(timer)
       removeEventListener("visibilitychange", check)
     }
-  }, [active, kept, lock, signedOut])
+  }, [active, kept, lock])
 }

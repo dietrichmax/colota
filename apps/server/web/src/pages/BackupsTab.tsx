@@ -19,9 +19,9 @@ import "./BackupsTab.css"
 /** How often the tab asks while a backup or restore runs; session reads are limited. */
 const POLL_MS = 10_000
 
-type Props = { me: Me; onSignedOut: () => void }
+type Props = { me: Me }
 
-export function BackupsTab({ me, onSignedOut }: Props) {
+export function BackupsTab({ me }: Props) {
   if (me.role !== "admin") {
     return (
       <Rows label="This server" titled>
@@ -29,12 +29,11 @@ export function BackupsTab({ me, onSignedOut }: Props) {
       </Rows>
     )
   }
-  return <AdminBackups me={me} onSignedOut={onSignedOut} />
+  return <AdminBackups me={me} />
 }
 
-function AdminBackups({ me, onSignedOut }: Props) {
-  // A restore can bring back a state without this session.
-  const { data, failed, reload } = useLoad(readBackups, onSignedOut)
+function AdminBackups({ me }: Props) {
+  const { data, failed, reload } = useLoad(readBackups)
   const [starting, setStarting] = useState(false)
   const [startFailed, setStartFailed] = useState(false)
   // A restore holds every table, so the reads after it started can wait and time out until it ends.

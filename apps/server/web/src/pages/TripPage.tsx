@@ -53,25 +53,15 @@ type Props = {
   onOpenDay: (selected: number) => void
   /** Opens the map layers in Settings, for an admin. */
   onManageLayers?: () => void
-  onSignedOut: () => void
 }
 
 /** One trip of a day, read as the day view reads its day: the route between the stays it joins, its speed and its numbers. */
-export function TripPage({
-  recoveryKey,
-  version,
-  date,
-  start,
-  accountMenu,
-  onOpenDay,
-  onManageLayers,
-  onSignedOut
-}: Props) {
+export function TripPage({ recoveryKey, version, date, start, accountMenu, onOpenDay, onManageLayers }: Props) {
   const onBack = () => onOpenDay(start)
   const range = useMemo(() => ({ from: date, to: date }), [date])
-  const { state, retry, unreadable } = useDay(recoveryKey, range, onSignedOut)
-  const { places } = usePlaces(recoveryKey, onSignedOut)
-  const tripEdits = useTripEdits(recoveryKey, onSignedOut)
+  const { state, retry, unreadable } = useDay(recoveryKey, range)
+  const { places } = usePlaces(recoveryKey)
+  const tripEdits = useTripEdits(recoveryKey)
   const found = state.kind === "points" ? state.day : null
   const timeline = useMemo(
     () => (found ? timelineOf(found.points, places ?? NO_PLACES, tripEdits.edits) : null),

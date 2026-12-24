@@ -69,7 +69,6 @@ type Props = {
   onImport: () => void
   onLockHere: () => Promise<void>
   onUnlock: () => void
-  onSignedOut: () => void
   onRenamed: () => void
   /** The email and password changed, which signed this browser in again under `email`. */
   onLoginChanged: (email: string) => Promise<void>
@@ -88,7 +87,6 @@ export function SettingsPage({
   onImport,
   onLockHere,
   onUnlock,
-  onSignedOut,
   onRenamed,
   onLoginChanged
 }: Props) {
@@ -151,9 +149,7 @@ export function SettingsPage({
         ))}
       </nav>
       <div className="content settings-panel">
-        {shown === "account" && (
-          <AccountSection me={me} onRenamed={onRenamed} onLoginChanged={onLoginChanged} onSignedOut={onSignedOut} />
-        )}
+        {shown === "account" && <AccountSection me={me} onRenamed={onRenamed} onLoginChanged={onLoginChanged} />}
         {shown === "devices" && (
           <DevicesTab
             email={me.email}
@@ -166,11 +162,11 @@ export function SettingsPage({
           />
         )}
         {shown === "users" && <UsersTab email={me.email} />}
-        {shown === "backups" && <BackupsTab me={me} onSignedOut={onSignedOut} />}
+        {shown === "backups" && <BackupsTab me={me} />}
         {shown === "storage" && (
           <StorageTab locked={!recoveryKey} history={history.stays} onRetry={history.retry} onUnlock={onUnlock} />
         )}
-        {shown === "map" && <MapTab onTitle={setMapTitle} onSignedOut={onSignedOut} />}
+        {shown === "map" && <MapTab onTitle={setMapTitle} />}
         {shown === "trash" && <TrashTab email={me.email} />}
         {shown === "transfer" && <TransferTab recoveryKey={recoveryKey} onUnlock={onUnlock} onImport={onImport} />}
       </div>

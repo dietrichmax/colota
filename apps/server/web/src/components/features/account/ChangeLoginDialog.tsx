@@ -4,7 +4,6 @@
  */
 
 import { type FormEvent, useLayoutEffect, useRef, useState } from "react"
-import { SignedOut } from "../../../api.ts"
 import { changeLoginKeys } from "../../../password/changeLogin.ts"
 import { passwordKeys } from "../../../password/index.ts"
 import { Button } from "../../ui/Button.tsx"
@@ -21,11 +20,10 @@ type Props = {
   /** Called with the email the account now signs in with, once the server took the change. */
   onChanged: (email: string) => Promise<void>
   onClose: () => void
-  onSignedOut: () => void
 }
 
 /** Changes the email or the password, which both make the keys, so the browser wraps the recovery key again. */
-export function ChangeLoginDialog({ field, email, onChanged, onClose, onSignedOut }: Props) {
+export function ChangeLoginDialog({ field, email, onChanged, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -44,18 +42,13 @@ export function ChangeLoginDialog({ field, email, onChanged, onClose, onSignedOu
       field === "email" ? { email: entered.newEmail.trim(), password } : { email, password: entered.newPassword }
     setBusy(true)
     setError(null)
-    try {
-      const result = await changeLoginKeys({ email, password }, to, passwordKeys)
-      if (result.kind === "ok") {
-        await onChanged(to.email.toLowerCase())
-        ref.current?.close()
-        return
-      }
-      setError(loginChangeMessage(result, field))
-    } catch (failure) {
-      if (failure instanceof SignedOut) return onSignedOut()
-      setError(loginChangeMessage({ kind: "failed" }, field))
+    const result = await changeLoginKeys({ email, password }, to, passwordKeys)
+    if (result.kind === "ok") {
+      await onChanged(to.email.toLowerCase())
+      ref.current?.close()
+      return
     }
+    setError(loginChangeMessage(result, field))
     setBusy(false)
   }
 

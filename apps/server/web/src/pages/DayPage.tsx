@@ -59,7 +59,6 @@ type Props = {
   onManageLayers?: () => void
   onOpenTrip: (date: string, start: number) => void
   onOpenPlace: (placeId: string) => void
-  onSignedOut: () => void
 }
 
 export function DayPage({
@@ -73,8 +72,7 @@ export function DayPage({
   onOpenTrash,
   onManageLayers,
   onOpenTrip,
-  onOpenPlace,
-  onSignedOut
+  onOpenPlace
 }: Props) {
   const { from, to, preset, selected } = place
   const range = useMemo(() => ({ from, to }), [from, to])
@@ -82,7 +80,7 @@ export function DayPage({
   const named = { from, to, preset }
   const single = from === to
   const now = today()
-  const { state, retry, unreadable } = useDay(recoveryKey, range, onSignedOut)
+  const { state, retry, unreadable } = useDay(recoveryKey, range)
   const [view, setView] = useState<DayView>("map")
   const focusPicked = useRef(false)
   const savedPlace = useRef(false)
@@ -91,8 +89,8 @@ export function DayPage({
   const shownPlace = useRef(place)
   shownPlace.current = place
   const closeNote = useCallback(() => setNote(null), [])
-  const { places, change } = usePlaces(recoveryKey, onSignedOut)
-  const tripEdits = useTripEdits(recoveryKey, onSignedOut)
+  const { places, change } = usePlaces(recoveryKey)
+  const tripEdits = useTripEdits(recoveryKey)
   const [naming, setNaming] = useState<Stay | null>(null)
 
   useEffect(() => {
@@ -333,7 +331,6 @@ export function DayPage({
             savedPlace.current = true
           }}
           onClose={() => setNaming(null)}
-          onSignedOut={onSignedOut}
         />
       )}
       {note && (

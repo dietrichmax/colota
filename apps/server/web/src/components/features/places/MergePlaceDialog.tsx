@@ -4,7 +4,6 @@
  */
 
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react"
-import { SignedOut } from "../../../api.ts"
 import type { NamedPlace } from "../../../../../../../packages/shared/src/places.ts"
 import { Button } from "../../ui/Button.tsx"
 import { Dialog } from "../../ui/Dialog.tsx"
@@ -25,11 +24,10 @@ type Props = {
   /** Merges the two; throws when that fails. */
   onMerge: () => Promise<void>
   onClose: () => void
-  onSignedOut: () => void
 }
 
 /** Shows what merging `other` into `keep` does, with the grown circle beside the circles it touches, and asks. Open while mounted. */
-export function MergePlaceDialog({ keep, other, radius, counts, onMerge, onClose, onSignedOut }: Props) {
+export function MergePlaceDialog({ keep, other, radius, counts, onMerge, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const [merging, setMerging] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -43,7 +41,6 @@ export function MergePlaceDialog({ keep, other, radius, counts, onMerge, onClose
       await onMerge()
       ref.current?.close()
     } catch (failure) {
-      if (failure instanceof SignedOut) return onSignedOut()
       setError(saveProblem(failure, "Merging", "merged"))
       setMerging(false)
     }

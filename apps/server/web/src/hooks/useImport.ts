@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useRef, useState } from "react"
-import { createImport, readDays, SignedOut, uploadImportBatch } from "../api.ts"
+import { createImport, readDays, uploadImportBatch } from "../api.ts"
 import { unlockMessage, unlockWith } from "../history/unlock.ts"
 import { passwordKeys } from "../password/index.ts"
 import { passwordMessage } from "../utils/passwordMessage.ts"
@@ -58,7 +58,7 @@ function importProblem(error: unknown): string {
  * The import's steps: a test run of the file, then the password, then the run, which Pause stops after the batch on its
  * way and Continue starts again at the file it stopped in. Leaving the page ends it and zeroes the seed.
  */
-export function useImport(email: string, onSignedOut: () => void) {
+export function useImport(email: string) {
   const [file, setFile] = useState<File | null>(null)
   const [stage, setStage] = useState<Stage>({ kind: "choose", problem: null })
   const [tested, setTested] = useState<Tested | null>(null)
@@ -121,11 +121,7 @@ export function useImport(email: string, onSignedOut: () => void) {
     } catch {
       return passwordMessage({ kind: "failed" }, STARTING)
     }
-    const opened = await unlockWith(keys).catch(() => null)
-    if (!opened) {
-      onSignedOut()
-      return null
-    }
+    const opened = await unlockWith(keys)
     if (opened.kind !== "ok") return unlockMessage(opened, STARTING)
     const created = await createImport(keys.loginKey)
     if (created.kind !== "ok" || !shown.current) {
@@ -164,7 +160,6 @@ export function useImport(email: string, onSignedOut: () => void) {
       target.current = null
       setStage({ kind: "done" })
     } catch (error) {
-      if (error instanceof SignedOut) return onSignedOut()
       if (running.current === controller) {
         setStage({ kind: "paused", problem: controller.signal.aborted ? null : importProblem(error) })
       }

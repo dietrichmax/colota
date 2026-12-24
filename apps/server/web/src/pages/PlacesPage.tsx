@@ -30,7 +30,6 @@ type Props = {
   onRetry: () => void
   onOpen: (placeId: string) => void
   onOpenHistory: () => void
-  onSignedOut: () => void
 }
 
 function subtitleOf(count: number, stays: HistoryStays) {
@@ -40,8 +39,8 @@ function subtitleOf(count: number, stays: HistoryStays) {
 }
 
 /** The places the user named, searchable and sortable, beside a map of them all. */
-export function PlacesPage({ recoveryKey, stays, accountMenu, onRetry, onOpen, onOpenHistory, onSignedOut }: Props) {
-  const { places, failed } = usePlaces(recoveryKey, onSignedOut)
+export function PlacesPage({ recoveryKey, stays, accountMenu, onRetry, onOpen, onOpenHistory }: Props) {
+  const { places, failed } = usePlaces(recoveryKey)
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState(BY_NAME)
 

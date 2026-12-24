@@ -35,7 +35,7 @@ export function signIn(email: string, password: string, derive: Derive<PasswordK
   return withLoginKey(email, password, derive, async (keys): Promise<SignInResult> => {
     const result = await logIn(email, keys.loginKey)
     if (result.kind !== "ok") return result
-    const opened = await unlockWith(keys).catch(() => null)
-    return { kind: "ok", recoveryKey: opened?.kind === "ok" ? opened.recoveryKey : null }
+    const opened = await unlockWith(keys)
+    return { kind: "ok", recoveryKey: opened.kind === "ok" ? opened.recoveryKey : null }
   })
 }

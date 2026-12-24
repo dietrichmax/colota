@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { readAccount, readDays, readList, readTrash, SignedOut } from "../api.ts"
+import { readAccount, readDays, readList, readTrash } from "../api.ts"
 import { blockKeyOf } from "../history/keys.ts"
 import { STEP_DAYS, type StepProgress } from "../history/readHistory.ts"
 import { TRIP_EDIT_LIST } from "../history/tripEditing.ts"
@@ -47,11 +47,7 @@ async function readStays(
  * one of them it reads what changed since; the last figures stay up meanwhile unless that takes more than one step. A
  * read goes on after the page is left, and a lock drops everything.
  */
-export function useHistoryStays(
-  recoveryKey: Uint8Array | null,
-  shown: "places" | "storage" | null,
-  onSignedOut: () => void
-) {
+export function useHistoryStays(recoveryKey: Uint8Array | null, shown: "places" | "storage" | null) {
   const [stays, setStays] = useState<HistoryStays>({ kind: "idle" })
   const kept = useRef<WholeHistory | null>(null)
   const running = useRef<AbortController | null>(null)
@@ -74,14 +70,13 @@ export function useHistoryStays(
         const points = [...history.points.values()].reduce((sum, count) => sum + count, 0)
         setStays({ kind: "read", stays, points, unreadable: unreadable.length, editsFailed: state.edits === null })
       },
-      (error) => {
+      () => {
         if (signal.aborted) return
         running.current = null
-        if (error instanceof SignedOut) onSignedOut()
-        else setStays({ kind: "failed" })
+        setStays({ kind: "failed" })
       }
     )
-  }, [recoveryKey, onSignedOut])
+  }, [recoveryKey])
 
   useEffect(
     () => () => {
