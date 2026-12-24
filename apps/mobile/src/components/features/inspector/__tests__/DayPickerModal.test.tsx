@@ -57,7 +57,7 @@ describe("DayPickerModal", () => {
     const view = renderModal()
 
     expect(StyleSheet.flatten(view.getByTestId("dialog-card").props.style).flexShrink).toBe(1)
-    const scroll = view.getByTestId("day-picker-scroll")
+    const scroll = view.getByTestId("dialog-content")
     expect(within(scroll).getByTestId("prev-month-btn")).toBeTruthy()
     expect(within(scroll).queryByTestId("day-picker-close-btn")).toBeNull()
   })
