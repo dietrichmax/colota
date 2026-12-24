@@ -4,10 +4,9 @@
  */
 
 import React, { useCallback, useEffect, useState } from "react"
-import { Button, Card, FieldMessage, Intro, SectionTitle, TextField } from "../../index"
+import { Button, Card, Intro, SectionTitle, TextField } from "../../index"
 import { ServerAddress } from "./ServerAddress"
 import ColotaServerService from "../../../services/ColotaServerService"
-import NativeLocationService from "../../../services/NativeLocationService"
 import { showAlert } from "../../../services/modalService"
 import { logger } from "../../../utils/logger"
 import { parsePairingLink, readPairing, type PairingLink } from "../../../utils/pairingLink"
@@ -35,10 +34,10 @@ export function PairingForm({ params, onPaired }: Props) {
   const [pairing, setPairing] = useState(false)
 
   // Checked before the host is offered, so nobody confirms an address the app will never send to.
-  const offer = useCallback(async (candidate: PairingLink | null) => {
+  const offer = useCallback((candidate: PairingLink | null) => {
     if (!candidate) return setDraftError("colotaServer.link.invalid")
-    if (!(await NativeLocationService.isValidEndpointProtocol(candidate.server))) {
-      return setDraftError("connection.endpoint.publicHttp")
+    if (!/^https:/i.test(candidate.server) && !/^(localhost|127\.0\.0\.1)(:|$)/i.test(candidate.host)) {
+      return setDraftError("colotaServer.link.https")
     }
     setDraftError(null)
     setDraft("")
@@ -72,9 +71,6 @@ export function PairingForm({ params, onPaired }: Props) {
         <SectionTitle>{t("common.server")}</SectionTitle>
         <Card>
           <ServerAddress host={link.host} address={link.server} />
-          {/^http:/i.test(link.server) && (
-            <FieldMessage variant="warning">{t("connection.endpoint.privateHttp")}</FieldMessage>
-          )}
         </Card>
         <Button title={t("colotaServer.pair")} onPress={handlePair} loading={pairing} testID="pair-btn" />
         <Button

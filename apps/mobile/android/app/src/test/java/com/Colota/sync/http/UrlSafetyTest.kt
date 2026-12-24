@@ -62,6 +62,16 @@ class UrlSafetyTest {
     }
 
     @Test
+    fun `isHttpsOrLoopback takes plain http only to this device`() {
+        for (url in listOf("https://colota.example", "https://192.168.1.10", "http://localhost:3300", "http://127.0.0.1:3300")) {
+            assertTrue(url, UrlSafety.isHttpsOrLoopback(url))
+        }
+        for (url in listOf("http://192.168.1.10", "http://localhost.example.org", "http://localhost@example.org", "ftp://localhost")) {
+            assertFalse(url, UrlSafety.isHttpsOrLoopback(url))
+        }
+    }
+
+    @Test
     fun `isValidProtocol returns false for malformed URL`() {
         assertFalse(UrlSafety.isValidProtocol("not-a-url"))
     }

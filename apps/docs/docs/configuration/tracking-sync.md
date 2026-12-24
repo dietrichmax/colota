@@ -84,7 +84,7 @@ Controls when Colota uploads locations. Locations are always recorded and queued
 This is useful for:
 
 - **Limited mobile data** - Avoid using cellular bandwidth for location uploads
-- **Private backends** - Only sync when on your home network or VPN
+- **Private backends** - Only sync when on your home network or VPN. Recommended for a server you reach over plain `http://`, since its address can be another device on another network. **VPN** helps only if the server is reached through the VPN
 - **Roaming** - Prevent expensive data charges while traveling abroad
 
 Configure this in **Settings › Tracking & sync › Sync only on**. For a specific network, type the name as shown in Wi-Fi settings, or take the one the phone is on from the button under the field.

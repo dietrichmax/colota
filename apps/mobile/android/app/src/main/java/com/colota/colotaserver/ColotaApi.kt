@@ -315,8 +315,8 @@ class ColotaApi(
     ): Answer<T> =
         withContext(Dispatchers.IO) {
             val url = baseUrl.trimEnd('/') + path
-            if (!UrlSafety.isValidProtocol(url)) {
-                AppLogger.w(TAG, "$route: not sent, a server outside a private network needs HTTPS")
+            if (!UrlSafety.isHttpsOrLoopback(url)) {
+                AppLogger.w(TAG, "$route: not sent, the server needs HTTPS")
                 return@withContext Answer.Retry(0)
             }
             val auth = token?.let { mapOf("Authorization" to "Bearer $it") } ?: emptyMap()

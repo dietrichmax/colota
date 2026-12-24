@@ -7,7 +7,7 @@ An overview of how Colota handles your data at rest, in transit and on-device.
 
 ## Data in transit
 
-HTTPS is enforced for all public server endpoints. HTTP is only allowed for private/local network addresses (`192.168.x.x`, `10.x.x.x`, `172.16-31.x.x`, `100.64.x.x`, `localhost`) to support self-hosted setups.
+HTTPS is enforced for all public server endpoints. HTTP is only allowed for private/local network addresses (`192.168.x.x`, `10.x.x.x`, `172.16-31.x.x`, `100.64.x.x`, `localhost`) to support self-hosted setups. On another network such an address can be someone else's device, so limit uploads with [Sync only on](/docs/configuration/tracking-sync#sync-condition).
 
 ### TLS trust anchors
 

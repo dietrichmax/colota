@@ -41,6 +41,15 @@ object UrlSafety {
     }
 
     /**
+     * What Colota Server may be reached by: HTTPS, or plain HTTP on this device. A private address isn't enough, since
+     * on another network it is someone else's device, which would get the token and the password proof.
+     */
+    fun isHttpsOrLoopback(endpoint: String): Boolean {
+        val url = try { URL(endpoint) } catch (_: Exception) { return false }
+        return url.protocol == "https" || (url.protocol == "http" && url.host in listOf("localhost", "127.0.0.1"))
+    }
+
+    /**
      * Matches Android's local network definition:
      * loopback, site-local (RFC 1918), link-local, and CGNAT (100.64.0.0/10).
      */

@@ -96,8 +96,8 @@ class ColotaPairingTest {
     }
 
     @Test
-    fun `a link to plain http outside a private network is refused before the code is sent`() {
-        for (url in listOf("http://8.8.8.8", "ftp://colota.example", "colota.example")) {
+    fun `a link to plain http is refused, on a private network too, before the code is sent`() {
+        for (url in listOf("http://8.8.8.8", "http://192.168.1.10:3000", "ftp://colota.example", "colota.example")) {
             assertThrows(url, IllegalArgumentException::class.java) {
                 runBlocking { pairing.pair(url, "code", "Pixel") }
             }
