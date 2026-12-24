@@ -15,6 +15,7 @@ import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
 import com.Colota.backup.BackupOrphanCleanup
 import com.Colota.bridge.LocationServicePackage
 import com.Colota.util.FileLoggerInitializer
+import com.Colota.util.JavaScriptErrorHandler
 import com.Colota.util.MemoryPressureLogger
 
 class MainApplication : Application(), ReactApplication {
@@ -22,7 +23,10 @@ class MainApplication : Application(), ReactApplication {
     override val reactHost: ReactHost by lazy {
         getDefaultReactHost(
             context = applicationContext,
-            packageList = PackageList(this).packages + listOf(LocationServicePackage())
+            packageList = PackageList(this).packages + listOf(LocationServicePackage()),
+            exceptionHandler = {
+                JavaScriptErrorHandler.handle(it) { reactHost.currentReactContext?.currentActivity?.finish() }
+            }
         )
     }
 

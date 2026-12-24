@@ -5,10 +5,7 @@
 
 /**
  * @format
- * React Native Entry Point - Production Ready
- *
- * Enhanced entry point with error handling, performance monitoring,
- * and development tools.
+ * React Native entry point
  */
 import { AppRegistry, LogBox, Platform } from "react-native"
 import App from "./App"
@@ -33,27 +30,6 @@ if (__DEV__) {
     // iOS-specific dev tools
     console.log("[Dev] iOS development mode enabled")
   }
-}
-
-/**
- * Global error handler for uncaught errors
- * Logs errors and prevents app crashes in production
- */
-const errorHandler = (error, isFatal) => {
-  if (isFatal) {
-    console.error("[Fatal Error]", error)
-    // In production, you might want to:
-    // - Send error to crash reporting service (Sentry, Crashlytics)
-    // - Show user-friendly error screen
-    // - Log to analytics
-  } else {
-    console.warn("[Error]", error)
-  }
-}
-
-// Set global error handler (only in production)
-if (!__DEV__) {
-  ErrorUtils.setGlobalHandler(errorHandler)
 }
 
 // Register the main application component

@@ -107,6 +107,8 @@ They hold the time, the app and Android version, the thread, the error and where
 
 **Read the log** does not show the crash details. Open the saved file to read them. The next crash after you reopen the app replaces the saved one. When the app stops responding, or crashes in native code such as the graphics driver, nothing is saved. If the app crashes every time it opens, you cannot reach the saved details.
 
+Some errors close only the screen. Their details are saved the same way, and tracking keeps running.
+
 ### Reading it first
 
 **Read the log** opens a preview of the most recent lines. Search filters on the message, and the chips set the lowest level shown, each carrying its own count so you can see there are four errors without selecting Errors.
