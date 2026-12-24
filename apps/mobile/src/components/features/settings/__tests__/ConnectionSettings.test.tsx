@@ -216,7 +216,7 @@ describe("ConnectionSettings", () => {
       fireEvent.changeText(endpointField(api), "http://192.168.1.10:5055")
       fireEvent(endpointField(api), "blur")
 
-      expect(await api.findByText("Not encrypted: plain http on a private host.")).toBeTruthy()
+      expect(await api.findByText(/^Not encrypted\..*Sync only on/)).toBeTruthy()
       expect(onSettingsChange).toHaveBeenCalledWith(expect.objectContaining({ endpoint: "http://192.168.1.10:5055" }))
     })
 

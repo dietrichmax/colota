@@ -57,12 +57,10 @@ jest.mock("../../services/ColotaServerService", () => ({
   }
 }))
 
-const mockIsValidEndpointProtocol = jest.fn()
 const mockManualFlush = jest.fn()
 jest.mock("../../services/NativeLocationService", () => ({
   __esModule: true,
   default: {
-    isValidEndpointProtocol: (url: string) => mockIsValidEndpointProtocol(url),
     manualFlush: () => mockManualFlush()
   }
 }))
@@ -185,7 +183,6 @@ beforeEach(() => {
   mockFontScale = 1
   mockGetServer.mockResolvedValue(null)
   mockPair.mockResolvedValue(undefined)
-  mockIsValidEndpointProtocol.mockResolvedValue(true)
   mockHasAccount.mockResolvedValue(false)
   mockAccountKeys.mockResolvedValue(null)
   mockCreateAccount.mockResolvedValue(words)
@@ -229,10 +226,9 @@ it("pairs with a pasted link only after the user saw the host and pressed Pair",
 })
 
 it("asks for the same confirmation when a website or app opens the link", async () => {
-  const screen = await renderScreen({ server: "http://192.168.1.10:8080", code: "token_123" })
+  const screen = await renderScreen({ server, code: "token_123" })
 
-  await waitFor(() => expect(screen.getByText("192.168.1.10:8080")).toBeTruthy())
-  expect(screen.getByText(en["connection.endpoint.privateHttp"])).toBeTruthy()
+  await waitFor(() => expect(screen.getByText("colota.example.org")).toBeTruthy())
   expect(mockPair).not.toHaveBeenCalled()
 
   fireEvent.press(screen.getByTestId("cancel-btn"))
@@ -251,13 +247,20 @@ it("offers nothing to pair from a link whose host can't be trusted", async () =>
   expect(mockPair).not.toHaveBeenCalled()
 })
 
-it("refuses an address the app will never send to before anyone confirms it", async () => {
-  mockIsValidEndpointProtocol.mockResolvedValue(false)
-  const screen = await renderScreen({ server: "http://colota.example.org", code: "token_123" })
+it.each(["http://colota.example.org", "http://192.168.1.10:8080", "http://localhost.example.org"])(
+  "refuses plain http to %s before anyone confirms it, since the app would never send there",
+  async (address) => {
+    const screen = await renderScreen({ server: address, code: "token_123" })
 
-  await waitFor(() => expect(screen.getByText(en["connection.endpoint.publicHttp"])).toBeTruthy())
-  expect(mockIsValidEndpointProtocol).toHaveBeenCalledWith("http://colota.example.org")
-  expect(screen.queryByTestId("pair-btn")).toBeNull()
+    await waitFor(() => expect(screen.getByText(en["colotaServer.link.https"])).toBeTruthy())
+    expect(screen.queryByTestId("pair-btn")).toBeNull()
+  }
+)
+
+it("offers a server on this device over plain http, as adb reverse gives a development server", async () => {
+  const screen = await renderScreen({ server: "http://localhost:3300", code: "token_123" })
+
+  await waitFor(() => expect(screen.getByTestId("pair-btn")).toBeTruthy())
 })
 
 // Android hands the same link to the app again when it comes back from recents.
@@ -268,7 +271,6 @@ it("keeps a paired phone paired when the link arrives again", async () => {
   await waitFor(() => expect(screen.getByTestId("server-line")).toBeTruthy())
   expect(screen.getByText("colota.example.org")).toBeTruthy()
   expect(screen.queryByTestId("pair-btn")).toBeNull()
-  expect(mockIsValidEndpointProtocol).not.toHaveBeenCalled()
 })
 
 it.each([
