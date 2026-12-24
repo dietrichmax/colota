@@ -398,16 +398,20 @@ class ColotaServerModuleTest {
 
     @Test
     fun `only a removed phone reads as removed, so no network or a rate limit never offers to unpair`() {
-        val outcomes = listOf(Answer.Ok(true), Answer.Ok(false))
-        for (answer in outcomes) {
-            coEvery { unpairing.removed() } returns answer
+        val outcomes = mapOf(
+            ColotaUnpairing.State.PAIRED to "paired",
+            ColotaUnpairing.State.REMOVED to "removed",
+            ColotaUnpairing.State.OUTDATED to "outdated"
+        )
+        for ((state, wire) in outcomes) {
+            coEvery { unpairing.state(any()) } returns Answer.Ok(state)
             val promise = mockk<Promise>(relaxed = true)
-            module.isRemoved(promise)
-            verify { promise.resolve(answer.value) }
+            module.pairingState(promise)
+            verify { promise.resolve(wire) }
         }
-        coEvery { unpairing.removed() } returns Answer.RateLimited(60)
+        coEvery { unpairing.state(any()) } returns Answer.RateLimited(60)
         val limited = mockk<Promise>(relaxed = true)
-        module.isRemoved(limited)
+        module.pairingState(limited)
         verify { limited.reject("E_RATE_LIMITED", any<String>()) }
     }
 

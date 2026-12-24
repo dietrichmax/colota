@@ -21,6 +21,12 @@ export type SyncStatus = {
   held: Record<string, number>
 }
 
+/**
+ * `removed` when the server removed this phone or another phone took over the account, `outdated` when the server asks
+ * for a newer app.
+ */
+export type PairingState = "paired" | "removed" | "outdated"
+
 /** A running live link; `url` carries its key, so only the one who should see the location gets it. Unix seconds. */
 export type LiveLink = { id: string; url: string; createdAt: number; endsAt: number }
 
@@ -135,12 +141,12 @@ class ColotaServerService {
   }
 
   /**
-   * Whether the server removed this phone or another phone took over the account. Rejects like `pair`, or with
-   * `E_ACCOUNT`, so no network or a rate limit never reads as removed.
+   * Whether the server still takes this phone. Rejects like `pair`, or with `E_ACCOUNT`, so no network or a rate limit
+   * never reads as removed.
    */
-  static async isRemoved(): Promise<boolean> {
+  static async pairingState(): Promise<PairingState> {
     this.ensureModule()
-    return ColotaServerModule.isRemoved()
+    return ColotaServerModule.pairingState()
   }
 
   /**

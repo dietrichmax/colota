@@ -5,6 +5,7 @@
 
 package com.Colota.colotaserver.pairing
 
+import com.Colota.BuildConfig
 import com.Colota.colotaserver.Answer
 import com.Colota.colotaserver.ColotaApi
 import com.Colota.colotaserver.keys.ColotaKeys
@@ -29,12 +30,17 @@ class ColotaUnpairing(
     private val api: (baseUrl: String, token: String?) -> ColotaApi
 ) {
 
-    /** Whether the server no longer knows this phone's token: the owner removed it or another phone took over. */
-    suspend fun removed(): Answer<Boolean> {
+    /**
+     * REMOVED when the server no longer knows this phone's token: the owner removed it or another phone took over.
+     * OUTDATED when the server asks for a newer app than this one.
+     */
+    enum class State { PAIRED, REMOVED, OUTDATED }
+
+    suspend fun state(version: Int = BuildConfig.VERSION_CODE): Answer<State> {
         val client = checkNotNull(storage.pairedClient(api)) { "Not paired" }
         return when (val answer = client.device()) {
-            is Answer.Ok -> Answer.Ok(false)
-            is Answer.Refused -> if (answer.status == 401) Answer.Ok(true) else answer
+            is Answer.Ok -> Answer.Ok(if (version < answer.value.minApp) State.OUTDATED else State.PAIRED)
+            is Answer.Refused -> if (answer.status == 401) Answer.Ok(State.REMOVED) else answer
             is Answer.RateLimited -> answer
             is Answer.Retry -> answer
         }

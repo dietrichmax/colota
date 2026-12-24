@@ -5,6 +5,7 @@ import { buildApp } from "../src/app.ts"
 import { inScope, migrate } from "../src/db/database.ts"
 import { countAccountAttempt, countRead, countUpload } from "../src/http/limits.ts"
 import { storeStatus } from "../src/devices/devices.ts"
+import { MIN_APP, VERSION } from "../src/version.ts"
 import { createDatabase } from "./database.ts"
 import { loginKey } from "./loginKey.ts"
 import { makeBlock, start as startRecording, TODAY, waitingFor } from "./phone.ts"
@@ -84,8 +85,16 @@ test("a phone trades a pairing code for a device token that identifies it", asyn
       status: null
     }
   )
-  // No account has keys yet, so the phone sets one up instead of restoring.
-  assert.deepEqual((await device(`Bearer ${token}`)).json(), { id, name: "Pixel 7", email: anna.email, account: null })
+  assert.deepEqual((await device(`Bearer ${token}`)).json(), {
+    id,
+    name: "Pixel 7",
+    email: anna.email,
+    // No account has keys yet, so the phone sets one up instead of restoring.
+    account: null,
+    server: VERSION,
+    // An app older than this asks its user to update.
+    minApp: MIN_APP
+  })
   assert.notEqual((await as(annaSession, "GET", "/api/devices")).json()[0].lastUsedAt, null)
   // Every code works once.
   assert.equal((await pair(value, "Other phone")).statusCode, 404)

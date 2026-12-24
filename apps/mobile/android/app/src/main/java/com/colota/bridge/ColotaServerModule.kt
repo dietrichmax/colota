@@ -330,12 +330,12 @@ class ColotaServerModule internal constructor(
         }
     }
 
-    /** Whether the server removed this phone or another phone took over; rejects like [pair], or with `E_ACCOUNT`. */
+    /** `paired`, `removed` or `outdated`, as [ColotaUnpairing.State]; rejects like [pair], or with `E_ACCOUNT`. */
     @ReactMethod
-    fun isRemoved(promise: Promise) {
+    fun pairingState(promise: Promise) {
         scope.launch {
             try {
-                settle(unpairing.removed(), promise) { it }
+                settle(unpairing.state(), promise) { it.name.lowercase() }
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Reading the device failed", e)
                 promise.reject("E_ACCOUNT", e.message ?: "Could not read the device", e)

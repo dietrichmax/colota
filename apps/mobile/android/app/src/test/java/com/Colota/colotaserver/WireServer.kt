@@ -57,7 +57,7 @@ internal class WireServer : AutoCloseable {
         }
         return when ("${request.method} $path") {
             "GET /v1/device" -> ok(JSONObject().put("id", device).put("name", "Phone").put("email", EMAIL)
-                .put("account", account ?: JSONObject.NULL))
+                .put("account", account ?: JSONObject.NULL).put("server", "0.1.0").put("minApp", 1))
             "DELETE /v1/device" -> LocalServer.reply(204)
             "PUT /v1/device/status" -> LocalServer.reply(204)
             "POST /v1/account" -> LocalServer.reply(201, "{}").also {

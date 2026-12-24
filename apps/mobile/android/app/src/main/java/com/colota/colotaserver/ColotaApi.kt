@@ -47,8 +47,11 @@ sealed class Answer<out T> {
 
 class Paired(val id: String, val token: String)
 
-/** [id] is the server's ID of this device, which binds its status; [email] is the user's and salts the password. */
-class DeviceInfo(val id: String, val email: String, val account: String?)
+/**
+ * [id] is the server's ID of this device, which binds its status; [email] is the user's and salts the password.
+ * [minApp] is the lowest version code of the app the server works with.
+ */
+class DeviceInfo(val id: String, val email: String, val account: String?, val minApp: Int)
 
 enum class UploadResult(val wire: String) {
     STORED("stored"),
@@ -135,7 +138,7 @@ class ColotaApi(
 
     suspend fun device(): Answer<DeviceInfo> = call("/v1/device", null, 200) { json ->
         val account = if (json.isNull("account")) null else json.getString("account")
-        DeviceInfo(json.getString("id"), json.getString("email"), account)
+        DeviceInfo(json.getString("id"), json.getString("email"), account, json.getInt("minApp"))
     }
 
     /** Replaces this device's status, sealed by `ColotaObjects.sealStatus`. */

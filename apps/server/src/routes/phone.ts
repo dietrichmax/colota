@@ -13,6 +13,7 @@ import { type Registration, registerAccount } from "../accounts/keys.ts"
 import { withLoginLimits } from "../http/loginLimits.ts"
 import { base64, bytes, dayNumber, dayRange, loginKey, strictObject } from "../http/schemas.ts"
 import { verifyPassword } from "../accounts/passwords.ts"
+import { MIN_APP, VERSION } from "../version.ts"
 import { switchPhone } from "../devices/switch.ts"
 import { loginOf, readWrappedKey, storeWrappedKey } from "../accounts/wrappedKey.ts"
 
@@ -90,7 +91,9 @@ export function phoneRoutes(app: FastifyInstance, pool: Pool, userLimit: number 
   app.get("/v1/device", { config: { device: "read" } }, async ({ device }) => ({
     id: device.id,
     name: device.name,
-    ...(await ownerOf(pool, device))
+    ...(await ownerOf(pool, device)),
+    server: VERSION,
+    minApp: MIN_APP
   }))
 
   app.put<{ Body: { status: string } }>(

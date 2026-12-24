@@ -51,7 +51,7 @@ class StatusSenderTest {
     private val stored = mutableListOf<ByteArray>()
     private var storeAnswer: Answer<Unit> = Answer.Ok(Unit)
     private val api = mockk<ColotaApi> {
-        coEvery { device() } returns Answer.Ok(DeviceInfo(DEVICE_ID, "anna@example.com", "YWNj"))
+        coEvery { device() } returns Answer.Ok(DeviceInfo(DEVICE_ID, "anna@example.com", "YWNj", 1))
         coEvery { storeStatus(any()) } answers {
             stored += firstArg<ByteArray>()
             storeAnswer
@@ -128,7 +128,7 @@ class StatusSenderTest {
         assertEquals(Answer.RateLimited(60), sender.send(api, newest()))
         assertEquals("Nothing is sealed without the device ID", 1, stored.size)
 
-        coEvery { api.device() } returns Answer.Ok(DeviceInfo(DEVICE_ID, "anna@example.com", "YWNj"))
+        coEvery { api.device() } returns Answer.Ok(DeviceInfo(DEVICE_ID, "anna@example.com", "YWNj", 1))
         storeAnswer = Answer.Ok(Unit)
         assertEquals(Answer.Ok(Unit), sender.send(api, newest()))
         assertEquals(2, stored.size)

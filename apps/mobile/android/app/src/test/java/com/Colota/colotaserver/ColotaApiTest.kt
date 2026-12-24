@@ -216,17 +216,18 @@ class ColotaApiTest {
     @Test
     fun `the device's answer names its ID, the account and the email, which a status and a takeover need`() =
         runBlocking {
-            reply = Reply(200, """{"id":"dev","name":"Pixel","email":"anna@example.com","account":"YWNj"}""")
+            reply = Reply(200, """{"id":"dev","name":"Pixel","email":"anna@example.com","account":"YWNj","minApp":58}""")
             val device = (api.device() as Answer.Ok).value
             assertEquals("The status is bound to this ID", "dev", device.id)
             assertEquals("YWNj", device.account)
             assertEquals("anna@example.com", device.email)
-            reply = Reply(200, """{"id":"dev","name":"Pixel","email":"anna@example.com","account":null}""")
+            assertEquals(58, device.minApp)
+            reply = Reply(200, """{"id":"dev","name":"Pixel","email":"anna@example.com","account":null,"minApp":58}""")
             assertNull((api.device() as Answer.Ok).value.account)
-            reply = Reply(200, """{"id":"dev","name":"Pixel","email":"anna@example.com"}""")
+            reply = Reply(200, """{"id":"dev","name":"Pixel","email":"anna@example.com","minApp":58}""")
             assertNull((api.device() as Answer.Ok).value.account)
             // Without the email the phone can't salt the password, so the answer isn't taken.
-            reply = Reply(200, """{"id":"dev","name":"Pixel","account":"YWNj"}""")
+            reply = Reply(200, """{"id":"dev","name":"Pixel","account":"YWNj","minApp":58}""")
             assertEquals(Answer.Retry(200), api.device())
         }
 
