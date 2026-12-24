@@ -45,7 +45,8 @@ class MtlsBridgeModule(reactContext: ReactApplicationContext) :
     ReactContextBaseJavaModule(reactContext) {
 
     private val secureStorage = SecureStorageHelper.getInstance(reactContext)
-    private val networkManager = NetworkManager(reactContext, NetworkMonitor(reactContext))
+    private val networkMonitor = NetworkMonitor(reactContext)
+    private val networkManager = NetworkManager(reactContext, networkMonitor)
     private val moduleScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     // @ReactMethod writes, onActivityResult reads on the main thread - CAS prevents double-pick races.
@@ -97,6 +98,7 @@ class MtlsBridgeModule(reactContext: ReactApplicationContext) :
 
     override fun invalidate() {
         moduleScope.cancel()
+        networkMonitor.destroy()
         reactApplicationContext.removeActivityEventListener(activityEventListener)
         super.invalidate()
     }
