@@ -11,11 +11,9 @@ const { name, pool, superuser, url, drop } = await createDatabase()
 before(() => Promise.all([migrate(pool), migrate(pool)]))
 after(drop)
 
-async function createHousehold(householdName: string): Promise<string> {
+async function createHousehold(): Promise<string> {
   const id = randomUUID()
-  await inHousehold(pool, id, (client) =>
-    client.query("insert into households (id, name) values ($1, $2)", [id, householdName])
-  )
+  await inHousehold(pool, id, (client) => client.query("insert into households (id) values ($1)", [id]))
   return id
 }
 
@@ -31,24 +29,22 @@ test("every migration runs once, also when two servers start together or one sta
 })
 
 test("a query without a where clause only sees its own household", async () => {
-  const a = await createHousehold("A")
-  const b = await createHousehold("B")
+  const a = await createHousehold()
+  await createHousehold()
 
   const seen = await inHousehold(pool, a, (client) => client.query("select id from households"))
-  const changed = await inHousehold(pool, a, (client) => client.query("update households set name = 'changed'"))
-  const other = await inHousehold(pool, b, (client) => client.query("select name from households"))
+  const changed = await inHousehold(pool, a, (client) => client.query("update households set id = id"))
 
   assert.deepEqual(seen.rows, [{ id: a }])
   assert.equal(changed.rowCount, 1)
-  assert.deepEqual(other.rows, [{ name: "B" }])
 })
 
 test("a household cannot add a row to another household", async () => {
-  const a = await createHousehold("A")
+  const a = await createHousehold()
   const id = randomUUID()
 
   await assert.rejects(
-    inHousehold(pool, a, (client) => client.query("insert into households (id, name) values ($1, 'B')", [id])),
+    inHousehold(pool, a, (client) => client.query("insert into households (id) values ($1)", [id])),
     /row-level security/
   )
 })
@@ -56,7 +52,7 @@ test("a household cannot add a row to another household", async () => {
 test("no household is visible outside its transaction, even on a connection that was used for one", async (t) => {
   const single = new pg.Pool({ connectionString: url, max: 1 })
   t.after(() => single.end())
-  const a = await createHousehold("A")
+  const a = await createHousehold()
 
   const inside = await inHousehold(single, a, (client) => client.query("select id from households"))
   const outside = await single.query("select id from households")
@@ -70,7 +66,7 @@ test("nothing is saved when the work fails halfway", async () => {
 
   await assert.rejects(
     inHousehold(pool, id, async (client) => {
-      await client.query("insert into households (id, name) values ($1, 'A')", [id])
+      await client.query("insert into households (id) values ($1)", [id])
       throw new Error("failed halfway")
     }),
     /failed halfway/
@@ -81,7 +77,7 @@ test("nothing is saved when the work fails halfway", async () => {
 })
 
 test("the server keeps working after it loses a connection in the middle of a transaction", async () => {
-  const id = await createHousehold("A")
+  const id = await createHousehold()
 
   await assert.rejects(
     inHousehold(pool, id, async (client) => {

@@ -250,7 +250,7 @@ test("only an admin creates a link, with their password again, for a user of the
   const { app, asAnna, benSession, linkFor, superuser, reset, login } = await resetting(t)
   const household = randomUUID()
   const stranger = randomUUID()
-  await superuser.query("insert into households (id, name) values ($1, 'Other')", [household])
+  await superuser.query("insert into households (id) values ($1)", [household])
   await superuser.query("insert into users values ($1, $2, 'Carl', 'carl@example.com', 'x', 'admin')", [
     stranger,
     household

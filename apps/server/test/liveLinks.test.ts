@@ -107,8 +107,7 @@ test("a link ends after 1, 8 or 24 hours, so no link shares a location without a
 
   const res = await phone(server).create(24)
   assert.equal(res.statusCode, 201, res.body)
-  const hours = (Date.parse(res.json().endsAt) - Date.parse(res.json().createdAt)) / 3_600_000
-  assert.equal(hours, 24)
+  assert.equal(Math.round((Date.parse(res.json().endsAt) - Date.now()) / 3_600_000), 24)
   assert.equal((await phone(server).create(2)).statusCode, 400)
   assert.equal((await phone(server).create(48)).statusCode, 400)
 })

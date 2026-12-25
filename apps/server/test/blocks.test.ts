@@ -307,7 +307,7 @@ test("replaced hashes older than 30 days are removed during the user's uploads",
   await results([makeBlock(phone, { first: 1, last: 2, replaces: [hashOf(one)] })])
   await superuser.query("update replaced_hashes set replaced_at = now() - interval '31 days'")
   await superuser.query(
-    "insert into replaced_hashes select user_id, household_id, '\\x02', day, now() - interval '29 days' from blocks"
+    "insert into replaced_hashes select user_id, household_id, '\\x02', now() - interval '29 days' from blocks"
   )
 
   await results([makeBlock(phone, { first: 3 })])

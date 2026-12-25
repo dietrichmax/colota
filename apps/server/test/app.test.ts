@@ -428,7 +428,7 @@ test("a login, session or browser check only opens its own row, and can't change
   const ben = randomUUID()
   const hash = "ab".repeat(32)
   await inHousehold(pool, household, async (client) => {
-    await client.query("insert into households (id, name) values ($1, 'Ben')", [household])
+    await client.query("insert into households (id) values ($1)", [household])
     await client.query("insert into users values ($1, $2, 'Ben', 'ben@example.com', 'x', 'admin')", [ben, household])
     await client.query("insert into sessions values (decode($1, 'hex'), $2, $3, now() + interval '1 day')", [
       hash,
@@ -474,7 +474,7 @@ test("an email belongs to one account, and a session or browser to its user's ho
   const { post, superuser } = await start(t)
   await post("/api/setup", anna)
   const household = randomUUID()
-  await superuser.query("insert into households (id, name) values ($1, 'Ben')", [household])
+  await superuser.query("insert into households (id) values ($1)", [household])
   const addUser = (email: string) =>
     superuser.query("insert into users values ($1, $2, 'Ben', $3, 'x', 'user')", [randomUUID(), household, email])
 
