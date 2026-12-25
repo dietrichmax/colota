@@ -27,6 +27,8 @@ function phone(server: Server, token = server.token) {
   return {
     list: (tag?: string) =>
       server.app.inject({ url: "/v1/trash", headers: { ...headers, ...(tag && { "if-none-match": tag }) } }),
+    move: (id: string = randomUUID(), sealed = sealedOf()) =>
+      server.app.inject({ method: "POST", url: "/v1/trash", headers, payload: { id, sealed } }),
     purge: (id: string) => server.app.inject({ method: "DELETE", url: `/v1/trash/${id}`, headers })
   }
 }
@@ -122,6 +124,7 @@ test("the trash takes 1000 entries, and a try that got lost still finds its own"
   )
 
   assert.equal((await trash.move()).statusCode, 409)
+  assert.equal((await phone(server).move()).statusCode, 409)
   assert.equal((await trash.move(id)).statusCode, 201)
 })
 
@@ -175,6 +178,31 @@ test("only the recording phone removes an entry, and only once it is due, so its
   assert.equal((await phone(server).purge(id)).statusCode, 404)
 })
 
+test("what the recording phone deletes is listed and restored in the browser, and a second try adds nothing", async (t) => {
+  const server = await start(t)
+  const [id, sealed] = [randomUUID(), sealedOf()]
+
+  assert.equal((await phone(server).move(id, sealed)).statusCode, 204)
+  assert.equal((await phone(server).move(id, sealed)).statusCode, 204)
+
+  const listed = (await browser(server).list()).json()
+  assert.deepEqual(
+    listed.map((entry: { id: string; sealed: string }) => [entry.id, entry.sealed]),
+    [[id, sealed]]
+  )
+  assert.equal((await browser(server).restore(id)).statusCode, 204)
+  assert.deepEqual((await phone(server).list()).json().trash, [])
+})
+
+test("only the recording phone fills the trash, and only with an entry the browser could have stored", async (t) => {
+  const server = await start(t)
+  const other = phone(server, await server.pairPhone("Tablet"))
+
+  assert.equal((await other.move()).statusCode, 403)
+  assert.equal((await phone(server).move(randomUUID(), sealedOf(3))).statusCode, 400)
+  assert.deepEqual((await browser(server).list()).json(), [])
+})
+
 test("another user sees, restores and empties none of it, not even an admin", async (t) => {
   const server = await start(t)
   const annas = (await browser(server).move()).json()
@@ -193,15 +221,17 @@ test("the trash counts against the browser's and the phone's limits, and emptyin
   const trash = browser(server)
   const { rows } = await server.superuser.query("select id from users")
   const { rows: devices } = await server.superuser.query("select id from devices")
-  for (const count of [
-    () => countSessionRead(server.pool, rows[0].id),
-    () => countRead(server.pool, devices[0].id),
-    () => countUpload(server.pool, devices[0].id)
-  ]) {
-    await assert.rejects(async () => {
+  const useUp = (count: () => Promise<unknown>) =>
+    assert.rejects(async () => {
       for (;;) await count()
     })
-  }
+  await useUp(() => countUpload(server.pool, devices[0].id))
+  assert.equal((await phone(server).move()).statusCode, 429)
+  assert.equal((await phone(server).purge(randomUUID())).statusCode, 429)
+  assert.equal((await phone(server).list()).statusCode, 200, "a phone that used up its uploads still hides")
+
+  await useUp(() => countSessionRead(server.pool, rows[0].id))
+  await useUp(() => countRead(server.pool, devices[0].id))
   for (let i = 0; i < 10; i++) assert.equal((await trash.empty(loginKey(`guess ${i}`))).statusCode, 403)
 
   assert.equal((await trash.list()).statusCode, 429)
@@ -209,5 +239,4 @@ test("the trash counts against the browser's and the phone's limits, and emptyin
   assert.equal((await trash.restore(crypto.randomUUID())).statusCode, 429)
   assert.equal((await trash.empty()).statusCode, 429)
   assert.equal((await phone(server).list()).statusCode, 429)
-  assert.equal((await phone(server).purge(crypto.randomUUID())).statusCode, 429)
 })

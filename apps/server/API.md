@@ -57,6 +57,7 @@ Every route below answers 401 for an unknown token. Each request counts before i
 | `PUT /v1/account/wrapped-key` | upload | 204 |
 | `POST /v1/account/wrapped-key` | read | 200 `{"wrappedKey": "…"}` |
 | `GET /v1/trash` | read | 200 `{"trash": […]}` |
+| `POST /v1/trash` | upload | 204 |
 | `DELETE /v1/trash/:id` | upload | 204 |
 | `GET /v1/unlock-requests/:id` | read | 200 `{"browser": "…"}` |
 | `POST /v1/unlock-requests/:id` | upload | 204 |
@@ -70,7 +71,7 @@ Every route below answers 401 for an unknown token. Each request counts before i
 | `PUT /v1/trip-edits` | upload | 200 `{"version": …}` |
 | `DELETE /v1/device` | upload | 204 |
 
-A phone is the recording phone after a 201 or 200 from `POST /v1/account` or the switch, until it gets a 401. Uploads, `POST /v1/deletions`, `PUT /v1/account/wrapped-key` and `DELETE /v1/trash/:id` from any other device answer 403, also before the account has keys.
+A phone is the recording phone after a 201 or 200 from `POST /v1/account` or the switch, until it gets a 401. Uploads, `POST /v1/deletions`, `PUT /v1/account/wrapped-key`, `POST /v1/trash` and `DELETE /v1/trash/:id` from any other device answer 403, also before the account has keys.
 
 ### Registering
 
@@ -127,15 +128,29 @@ Single points are deleted by replacing the day's block. A day from before a swit
 
 ### Trash
 
-The user moves days, trips, time spans and single points to the trash in the browser. Their points stay in their blocks: every reader hides the points an entry names, as `FORMATS.md` describes (Trash), if they were recorded until its `trashedAt`. The browser restores an entry by deleting it until it is due, 30 days after it was trashed or at once when the user empties the trash.
+The user moves days, trips, time spans and single points to the trash in the browser, or trips and points on the recording phone. Their points stay in their blocks: every reader hides the points an entry names, as `FORMATS.md` describes (Trash), if they were recorded until its `trashedAt`. The browser restores an entry by deleting it until it is due, 30 days after it was trashed or at once when the user empties the trash.
 
 `GET /v1/trash` answers `{"trash": [{"id", "sealed", "trashedAt", "due"}]}`, oldest entry first, to every device of the account. `sealed` is the entry in base64, `trashedAt` is Unix seconds. The answer comes with an `ETag`, in quotes. A device that sends it back as `If-None-Match` gets 304 without a body until an entry comes, goes or falls due, so it keeps the last list to go on removing due entries from.
+
+`POST /v1/trash {"id", "sealed"}` stores what the user deleted on the recording phone and answers 204. The phone draws the ID, a random UUID in lowercase, and seals the entry for it, always with `ranges`: the server sets `trashedAt` when it stores the entry, so a date would also hide what was recorded there since the delete.
+
+A phone without an answer reads the list first. An entry in it is stored, any other is sent again. A second try with the same ID changes nothing while the entry is stored, but one the user restored meanwhile goes to the trash again. Only a list read after the 204, or after a list that held the entry, says that a missing entry was restored.
+
+| Status | Meaning |
+| --- | --- |
+| 400 | The ID is not a lowercase UUID, or `sealed` is not of a size `FORMATS.md` allows |
+| 403 | The device is not the recording phone |
+| 409 | The trash holds 1000 entries, or the ID is another user's. The phone keeps the points hidden and tries again |
 
 The recording phone removes each due entry for good:
 
 1. It reads back every UTC day the entry can hide points of and drops its own points of the entry.
 2. It deletes every UTC day that held a point of the entry (see Deleting) and uploads the day again without them: its own points as usual, the points it read and doesn't hold itself in a block of a series of their own, all sealed at `deletedAt` or later.
 3. It sends `DELETE /v1/trash/:id` once every delete is answered. The entry goes, so the points would show again if a block still held them.
+
+For a due entry that doesn't open it sends only step 3. No point is deleted, so points the entry hid show again.
+
+`DELETE /v1/trash/:id` answers:
 
 | Status | Meaning                                           |
 | ------ | ------------------------------------------------- |
