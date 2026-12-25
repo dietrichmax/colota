@@ -69,6 +69,7 @@ export function ChangeLoginDialog({ field, email, onChanged, onClose }: Props) {
       ref={ref}
       title={field === "email" ? "Change email" : "Change password"}
       subtitle={field === "email" ? `Now: ${email}` : undefined}
+      busy={busy}
       onClose={onClose}
     >
       <form className="form-stack" onSubmit={submit}>

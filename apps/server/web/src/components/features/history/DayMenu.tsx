@@ -34,7 +34,7 @@ export function DayMenu({ range: shown, today, points, onMoved }: Props) {
     const entry = await moveToTrash(range.from, range.to, points)
     if (!entry) return setState("failed")
     setState("idle")
-    dialog.current!.close()
+    dialog.current?.close()
     onMoved(entry)
   }
 
@@ -58,6 +58,7 @@ export function DayMenu({ range: shown, today, points, onMoved }: Props) {
         ref={dialog}
         title={single ? "Move this day to the trash?" : "Move these days to the trash?"}
         subtitle={`${rangeText(range, today)} · ${points === 1 ? "1 point" : `${points.toLocaleString()} points`}`}
+        busy={state === "moving"}
       >
         <p className="card-text">
           They are hidden here, in exports and in the app. You can restore them under Settings › Trash for 30 days, then
@@ -66,11 +67,11 @@ export function DayMenu({ range: shown, today, points, onMoved }: Props) {
         {range.to === today && <p className="card-text">Points recorded later today still show.</p>}
         {state === "failed" && <ErrorMessage>Moving to the trash didn't work. Try again.</ErrorMessage>}
         <div className="actions">
-          <Button variant="plain" onClick={() => dialog.current!.close()}>
+          <Button variant="plain" onClick={() => dialog.current!.close()} disabled={state === "moving"}>
             Cancel
           </Button>
           <Button variant="danger" disabled={state === "moving"} onClick={move}>
-            Move to trash
+            {state === "moving" ? "Moving…" : "Move to trash"}
           </Button>
         </div>
       </Dialog>
