@@ -79,7 +79,6 @@ const loaded = (daysLeft: number, extra: Record<string, unknown> = {}) => ({
   configured: true,
   subject: "CN=colota-test-client,O=Colota",
   issuer: "CN=Test CA",
-  notBefore: Date.now() - ONE_DAY_MS,
   notAfter: Date.now() + daysLeft * ONE_DAY_MS + 60_000,
   ...extra
 })

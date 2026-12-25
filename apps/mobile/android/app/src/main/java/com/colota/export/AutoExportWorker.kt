@@ -264,17 +264,15 @@ class AutoExportWorker(
     }
 
     private fun ensureNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                strings.getString(R.string.channel_auto_export),
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = strings.getString(R.string.channel_auto_export_description)
-            }
-            nm.createNotificationChannel(channel)
+        val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            strings.getString(R.string.channel_auto_export),
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = strings.getString(R.string.channel_auto_export_description)
         }
+        nm.createNotificationChannel(channel)
     }
 
     private fun showNotification(title: String, message: String, directoryUri: Uri? = null) {

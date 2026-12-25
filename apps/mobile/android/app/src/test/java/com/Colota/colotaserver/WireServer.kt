@@ -56,7 +56,7 @@ internal class WireServer : AutoCloseable {
             return ok(JSONObject().put("browser", "Firefox on Linux"))
         }
         return when ("${request.method} $path") {
-            "GET /v1/device" -> ok(JSONObject().put("id", device).put("name", "Phone").put("email", EMAIL)
+            "GET /v1/device" -> ok(JSONObject().put("id", device).put("email", EMAIL)
                 .put("account", account ?: JSONObject.NULL).put("server", "0.1.0").put("minApp", 1))
             "DELETE /v1/device" -> LocalServer.reply(204)
             "PUT /v1/device/status" -> LocalServer.reply(204)
@@ -95,7 +95,7 @@ internal class WireServer : AutoCloseable {
     /** One live link; its blocks are stored as sent, since only the link's key opens them. */
     private fun live(method: String, path: String, body: JSONObject): String = when {
         method == "POST" && path == "/v1/live-links" -> LocalServer.reply(
-            201, JSONObject().put("id", LINK).put("createdAt", "2026-12-11T10:00:00Z")
+            201, JSONObject().put("id", LINK)
                 .put("endsAt", "2026-12-11T${10 + body.getInt("hours")}:00:00Z").toString()
         )
         method == "POST" && path == "/v1/live-links/$LINK/blocks" -> {

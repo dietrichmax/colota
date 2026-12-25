@@ -12,7 +12,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import androidx.core.content.ContextCompat
-import com.Colota.BuildConfig
 import com.Colota.data.DatabaseHelper
 import com.Colota.data.GeofenceHelper
 import com.Colota.data.ProfileHelper
@@ -195,7 +194,6 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
             return emit("onProfileSwitch") {
                 if (profileName != null) putString("profileName", profileName) else putNull("profileName")
                 if (profileId != null) putInt("profileId", profileId) else putNull("profileId")
-                putBoolean("isDefault", profileName == null)
             }
         }
 
@@ -233,8 +231,8 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
             }
 
         @JvmStatic
-        fun sendChargingStateEvent(isPlugged: Boolean): Boolean =
-            emit("onChargingStateChanged") { putBoolean("isPlugged", isPlugged) }
+        fun sendChargingStateEvent(): Boolean =
+            emit("onChargingStateChanged") {}
 
         @JvmStatic
         fun sendLocationStateEvent(locationEnabled: Boolean): Boolean =
@@ -266,7 +264,7 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
         // Cache invalidation needed because DeviceInfoHelper caches battery status
         // for 60s; without this the dashboard re-poll could see stale "discharging".
         deviceInfo.invalidateBatteryCache()
-        sendChargingStateEvent(isPlugged)
+        sendChargingStateEvent()
     }
 
     internal fun resyncChargingState() {
@@ -373,15 +371,6 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
-    fun getTableData(tableName: String, limit: Int, offset: Int, promise: Promise) = 
-        executeAsync(promise) {
-            val rawData = dbHelper.getTableData(tableName, limit, offset)
-            Arguments.createArray().apply {
-                rawData.forEach { row -> pushMap(Arguments.makeNativeMap(row)) }
-            }
-        }
-
-    @ReactMethod
     fun getLocationsByDateRange(startTimestamp: Double, endTimestamp: Double, promise: Promise) =
         executeAsync(promise) {
             Arguments.createArray().apply {
@@ -411,15 +400,6 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
             val days = monthScanMutex.withLock {
                 dbHelper.getDaysWithData(startTimestamp.toLong(), endTimestamp.toLong())
             }
-            Arguments.createArray().apply {
-                days.forEach { pushString(it) }
-            }
-        }
-
-    @ReactMethod
-    fun getDaysWithNotes(startTimestamp: Double, endTimestamp: Double, promise: Promise) =
-        executeAsync(promise) {
-            val days = dbHelper.getDaysWithNotes(startTimestamp.toLong(), endTimestamp.toLong())
             Arguments.createArray().apply {
                 days.forEach { pushString(it) }
             }
@@ -822,17 +802,6 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
         })
     }
 
-    @ReactMethod
-    fun recheckProfiles(promise: Promise) {
-        try {
-            triggerProfileRecheck()
-            promise.resolve(true)
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "Profile recheck failed", e)
-            promise.reject("RECHECK_ERROR", e.message, e)
-        }
-    }
-
     private fun triggerProfileRecheck() {
         if (!LocationForegroundService.isRunning) return
         try {
@@ -840,12 +809,6 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
         } catch (e: Exception) {
             AppLogger.w(TAG, "Profile recheck skipped: service not running")
         }
-    }
-
-    @ReactMethod
-    fun recheckZoneSettings(promise: Promise) {
-        triggerZoneRecheck() 
-        promise.resolve(null)
     }
 
     @ReactMethod
@@ -972,11 +935,6 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
-    fun writeFile(fileName: String, content: String, promise: Promise) = 
-        executeAsync(promise) { fileOps.writeFile(fileName, content) }
-
-
-    @ReactMethod
     fun shareFile(filePath: String, mimeType: String, title: String, promise: Promise) = 
         executeAsync(promise) { fileOps.shareFile(filePath, mimeType, title) }
 
@@ -992,14 +950,6 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
             }
         }
     }
-
-    @ReactMethod
-    fun deleteFile(filePath: String, promise: Promise) =
-        executeAsync(promise) { fileOps.deleteFile(filePath) }
-
-    @ReactMethod
-    fun getCacheDirectory(promise: Promise) =
-        executeAsync(promise) { fileOps.getCacheDirectory() }
 
     @ReactMethod
     fun getAllAuthConfig(promise: Promise) = executeAsync(promise) {
@@ -1018,14 +968,6 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
             config.getString(jsKey)?.let { secureStorage.putString(storageKey, it) }
         }
         true
-    }
-
-    @ReactMethod
-    fun getAuthHeaders(promise: Promise) = executeAsync(promise) {
-        val headers = secureStorage.getAuthHeaders()
-        Arguments.createMap().apply {
-            headers.forEach { (k, v) -> putString(k, v) }
-        }
     }
 
     @ReactMethod

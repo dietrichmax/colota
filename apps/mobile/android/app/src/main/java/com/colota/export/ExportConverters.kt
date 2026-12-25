@@ -292,42 +292,6 @@ object ExportConverters {
             db.getLocationsPage(limit, last)
         }
 
-    fun writeHeader(writer: Writer, format: String) {
-        forFormat(format).writeHeader(writer)
-    }
-
-    /** Opens the disk side channel for [format]; null for formats that don't spool. */
-    fun newSideChannel(format: String, cacheDir: File): AutoCloseable? =
-        forFormat(format).newSideChannel(cacheDir)
-
-    /** `sink` comes from [newSideChannel]; null for formats that don't spool. */
-    fun writeRows(
-        writer: Writer,
-        format: String,
-        rows: List<Map<String, Any?>>,
-        globalOffset: Int,
-        sink: AutoCloseable?
-    ) {
-        forFormat(format).writeRows(writer, rows.map(ExportRow::from), globalOffset, sink)
-    }
-
-    fun writeFooter(writer: Writer, format: String, sink: AutoCloseable?) {
-        forFormat(format).writeFooter(writer, sink)
-    }
-
-    fun convert(format: String, rows: List<Map<String, Any?>>): String {
-        val writer = forFormat(format)
-        val sw = java.io.StringWriter()
-        val sink = writer.newSideChannel(java.io.File(System.getProperty("java.io.tmpdir")!!))
-
-        sink.use {
-            writer.writeHeader(sw)
-            writer.writeRows(sw, rows.map(ExportRow::from), 0, sink)
-            writer.writeFooter(sw, sink)
-        }
-        return sw.toString()
-    }
-
     fun extensionFor(format: String): String = when (format) {
         "csv", "geojson", "gpx", "kml" -> forFormat(format).extension
         else -> ".txt"

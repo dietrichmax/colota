@@ -16,7 +16,6 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import androidx.core.content.ContextCompat
-import com.Colota.BuildConfig
 import com.Colota.bridge.LocationServiceModule
 import com.Colota.util.AppLogger
 import com.Colota.data.DatabaseHelper
@@ -227,8 +226,6 @@ class LocationForegroundService : Service() {
         /** Internal stop request from triggers (broadcast receiver, shortcut activity). */
         const val ACTION_STOP_REQUEST = "com.Colota.ACTION_STOP_REQUEST"
         const val EXTRA_STOP_REASON = "stop_reason"
-        /** Debug-only: directly inject a MotionState transition. `--es state STATIONARY|MOVING`. */
-        const val ACTION_DEBUG_FORCE_MOTION = "com.Colota.DEBUG_FORCE_MOTION"
         /** Alarm delivery for the stationary-profile heartbeat; see [StationaryHeartbeatScheduler]. */
         const val ACTION_STATIONARY_HEARTBEAT = "com.Colota.STATIONARY_HEARTBEAT"
         /** Alarm delivery for the geofence-zone heartbeat; see [GeofenceHeartbeatScheduler]. */
@@ -326,7 +323,6 @@ class LocationForegroundService : Service() {
         }
 
         registerLocationProvidersReceiver()
-        registerDebugMotionReceiver()
 
         AppLogger.d(TAG, "Service created - provider: ${locationProvider.javaClass.simpleName}, motionSensor=${motionDetector?.isAvailable}")
     }
@@ -566,7 +562,6 @@ class LocationForegroundService : Service() {
         teardownStep("heartbeat") { cancelHeartbeat() }
         teardownStep("stationaryHeartbeat") { cancelStationaryHeartbeat() }
         teardownStep("locationProvidersReceiver") { unregisterLocationProvidersReceiver() }
-        teardownStep("debugMotionReceiver") { unregisterDebugMotionReceiver() }
         teardownStep("batteryMonitor") { batteryMonitor.stop() }
         teardownStep("conditionMonitor") { conditionMonitor.stop() }
         teardownStep("locationUpdates") { stopLocationUpdates() }
@@ -1767,38 +1762,6 @@ class LocationForegroundService : Service() {
         ensureMotionDetectorRunning()
         // Reset the edge-triggered detector so continuing motion re-fires a MOVING edge.
         if (stationary) (motionDetector as? RawSensorMotionDetector)?.resyncStationaryBaseline()
-    }
-
-    // ── Debug-only motion injection (BuildConfig.DEBUG) ───────────────────
-
-    private val debugMotionReceiver = if (BuildConfig.DEBUG) object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action != ACTION_DEBUG_FORCE_MOTION) return
-            val raw = intent.getStringExtra("state") ?: run {
-                AppLogger.w(TAG, "DEBUG_FORCE_MOTION: missing 'state' extra")
-                return
-            }
-            val state = try {
-                MotionState.valueOf(raw)
-            } catch (_: IllegalArgumentException) {
-                AppLogger.w(TAG, "DEBUG_FORCE_MOTION: invalid state '$raw' (expected STATIONARY|MOVING)")
-                return
-            }
-            (motionDetector as? RawSensorMotionDetector)?.forceState(state)
-            AppLogger.d(TAG, "DEBUG_FORCE_MOTION -> $state")
-        }
-    } else null
-
-    private fun registerDebugMotionReceiver() {
-        val receiver = debugMotionReceiver ?: return
-        ContextCompat.registerReceiver(
-            this, receiver, IntentFilter(ACTION_DEBUG_FORCE_MOTION), ContextCompat.RECEIVER_NOT_EXPORTED
-        )
-    }
-
-    private fun unregisterDebugMotionReceiver() {
-        val receiver = debugMotionReceiver ?: return
-        try { unregisterReceiver(receiver) } catch (_: IllegalArgumentException) {}
     }
 
     // ── Profile hot-swap ────────────────────────────────────────────────

@@ -13,7 +13,6 @@ import org.junit.After
 /**
  * Tests for DeviceInfoHelper using a real instance:
  * - isBatteryCritical (via mocked battery intent)
- * - getBatteryStatusString (via spyk + stubbed getCachedBatteryStatus)
  * - getBatteryStatus (via mocked battery intent)
  */
 class DeviceInfoHelperTest {
@@ -110,38 +109,6 @@ class DeviceInfoHelperTest {
         assertTrue(helper.isBatteryCritical(1))
         mockBatteryIntent(level = 1, scale = 100, status = BatteryManager.BATTERY_STATUS_DISCHARGING, plugged = 0)
         assertFalse(helper.isBatteryCritical(1))
-    }
-
-    // --- getBatteryStatusString ---
-
-    @Test
-    fun `battery status string for discharging`() {
-        every { helper.getCachedBatteryStatus() } returns Pair(50, 1)
-        assertEquals("50% (Unplugged/Discharging)", helper.getBatteryStatusString())
-    }
-
-    @Test
-    fun `battery status string for charging`() {
-        every { helper.getCachedBatteryStatus() } returns Pair(85, 2)
-        assertEquals("85% (Charging)", helper.getBatteryStatusString())
-    }
-
-    @Test
-    fun `battery status string for full`() {
-        every { helper.getCachedBatteryStatus() } returns Pair(100, 3)
-        assertEquals("100% (Full)", helper.getBatteryStatusString())
-    }
-
-    @Test
-    fun `battery status string for unknown`() {
-        every { helper.getCachedBatteryStatus() } returns Pair(75, 0)
-        assertEquals("75% (Unknown)", helper.getBatteryStatusString())
-    }
-
-    @Test
-    fun `battery status string for unexpected code`() {
-        every { helper.getCachedBatteryStatus() } returns Pair(60, 99)
-        assertEquals("60% (Unknown (99))", helper.getBatteryStatusString())
     }
 
     // --- getBatteryStatus (real intent parsing) ---

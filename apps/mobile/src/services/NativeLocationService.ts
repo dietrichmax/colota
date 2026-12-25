@@ -162,21 +162,6 @@ class NativeLocationService {
   // ============================================================================
 
   /**
-   * Fetches raw rows from a database table
-   * @param tableName 'locations', 'queue', or 'geofences'
-   * @param limit Maximum rows to return
-   * @param offset Pagination offset
-   */
-  static async getTableData(tableName: string, limit: number, offset: number = 0): Promise<any[]> {
-    this.ensureModule()
-    return this.safeExecute(
-      () => LocationServiceModule.getTableData(tableName, limit, offset),
-      [],
-      `getTableData(${tableName}) failed`
-    )
-  }
-
-  /**
    * Returns database health summary
    */
   static async getStats(): Promise<DatabaseStats> {
@@ -226,19 +211,6 @@ class NativeLocationService {
       () => LocationServiceModule.getDaysWithData(startTimestamp, endTimestamp),
       [],
       "getDaysWithData failed"
-    )
-  }
-
-  /**
-   * Returns date strings (YYYY-MM-DD) in the range that have at least one annotated point.
-   * Used by the calendar view to flag days with notes.
-   */
-  static async getDaysWithNotes(startTimestamp: number, endTimestamp: number): Promise<string[]> {
-    this.ensureModule()
-    return this.safeExecute(
-      () => LocationServiceModule.getDaysWithNotes(startTimestamp, endTimestamp),
-      [],
-      "getDaysWithNotes failed"
     )
   }
 
@@ -479,20 +451,6 @@ class NativeLocationService {
     return this.safeExecute(() => LocationServiceModule.checkCurrentPauseZone(), null, "checkCurrentPauseZone failed")
   }
 
-  /**
-   * Triggers immediate recheck of pause zone settings
-   * Use after modifying geofence pause settings to update notification instantly
-   */
-  static async recheckZoneSettings(): Promise<void> {
-    this.ensureModule()
-    logger.debug("[NativeLocationService] Triggering zone settings recheck")
-    try {
-      await LocationServiceModule.recheckZoneSettings()
-    } catch (error) {
-      logger.error("[NativeLocationService] Recheck failed:", error)
-    }
-  }
-
   // ============================================================================
   // TRACKING PROFILES
   // ============================================================================
@@ -584,18 +542,6 @@ class NativeLocationService {
     this.ensureModule()
     logger.debug("[NativeLocationService] Deleting profile:", id)
     return LocationServiceModule.deleteProfile(id)
-  }
-
-  /**
-   * Triggers profile re-evaluation in the foreground service
-   */
-  static async recheckProfiles(): Promise<void> {
-    this.ensureModule()
-    try {
-      await LocationServiceModule.recheckProfiles()
-    } catch (error) {
-      logger.error("[NativeLocationService] Profile recheck failed:", error)
-    }
   }
 
   /**
@@ -834,14 +780,6 @@ class NativeLocationService {
   // ============================================================================
 
   /**
-   * Writes content to a file in cache directory
-   */
-  static async writeFile(fileName: string, content: string): Promise<string> {
-    this.ensureModule()
-    return LocationServiceModule.writeFile(fileName, content)
-  }
-
-  /**
    * Shares a file using native share sheet
    */
   static async shareFile(filePath: string, mimeType: string, title: string): Promise<boolean> {
@@ -855,22 +793,6 @@ class NativeLocationService {
   static async copyToClipboard(text: string, label: string = "Colota"): Promise<void> {
     this.ensureModule()
     await LocationServiceModule.copyToClipboard(text, label)
-  }
-
-  /**
-   * Deletes a file
-   */
-  static async deleteFile(filePath: string): Promise<boolean> {
-    this.ensureModule()
-    return LocationServiceModule.deleteFile(filePath)
-  }
-
-  /**
-   * Gets cache directory path
-   */
-  static async getCacheDirectory(): Promise<string> {
-    this.ensureModule()
-    return LocationServiceModule.getCacheDirectory()
   }
 
   /** Logcat entries for the app's process, or file-log entries when file logging is enabled. */
@@ -1066,14 +988,6 @@ class NativeLocationService {
       bearerToken: config.bearerToken,
       customHeaders: JSON.stringify(config.customHeaders)
     })
-  }
-
-  /**
-   * Returns computed auth + custom headers for HTTP requests
-   */
-  static async getAuthHeaders(): Promise<Record<string, string>> {
-    this.ensureModule()
-    return LocationServiceModule.getAuthHeaders()
   }
 }
 

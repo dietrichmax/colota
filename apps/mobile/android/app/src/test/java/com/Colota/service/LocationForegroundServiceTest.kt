@@ -4619,7 +4619,7 @@ class LocationForegroundServiceTest {
         every { dbHelper.getAllSettings() } returns mapOf("interval" to "5000", "syncInterval" to "0")
         every { profileManager.activeConfig() } returns ProfileManager.ProfileConfig(
             interval = 2000L, distance = 10f, syncInterval = 60,
-            profileName = "Stationary", profileId = 3, conditionType = ProfileConstants.CONDITION_STATIONARY,
+            conditionType = ProfileConstants.CONDITION_STATIONARY,
             accuracyThreshold = null
         )
 

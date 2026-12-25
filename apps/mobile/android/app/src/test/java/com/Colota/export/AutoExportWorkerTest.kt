@@ -135,7 +135,7 @@ class AutoExportWorkerTest {
             "latitude" to 52.0, "longitude" to 13.0, "timestamp" to 1700000000L,
             "accuracy" to "test\"quoted\"value"
         ))
-        val json = ExportConverters.convert("geojson", rows)
+        val json = exportText("geojson", rows)
         assertTrue(json.contains("test\\\"quoted\\\"value"))
     }
 
@@ -145,7 +145,7 @@ class AutoExportWorkerTest {
             "latitude" to 52.0, "longitude" to 13.0, "timestamp" to 1700000000L,
             "accuracy" to "path\\to\\file\nnewline"
         ))
-        val json = ExportConverters.convert("geojson", rows)
+        val json = exportText("geojson", rows)
         assertTrue(json.contains("path\\\\to\\\\file"))
         assertTrue(json.contains("\\n"))
     }

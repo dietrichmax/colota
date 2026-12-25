@@ -486,13 +486,13 @@ class SyncManager(
             val processedBefore = totalProcessed
 
             if (current.apiFormat == ApiFormat.OVERLAND_BATCH) {
-                val result = batchSender.sendBatchRecursive(queued, current.endpoint, current.authHeaders) { sent, failed ->
+                val stop = batchSender.sendBatchRecursive(queued, current.endpoint, current.authHeaders) { sent, failed ->
                     totalProcessed += sent
                     totalSucceeded += sent
                     totalFailed += failed
                     reportProgress()
                 }
-                if (result.stop) {
+                if (stop) {
                     AppLogger.d(TAG, "Sync pass stopped: the server is unreachable, failing or rate limiting")
                     passStopped = true
                     break

@@ -23,8 +23,6 @@ export type BackupSource = {
 export type BackupManifest = {
   createdAt: string
   appVersion: string
-  appBuild: number
-  schemaDb: number
 }
 
 // Pass as UTF-16 code units so the Kotlin side never builds a non-wipeable String.

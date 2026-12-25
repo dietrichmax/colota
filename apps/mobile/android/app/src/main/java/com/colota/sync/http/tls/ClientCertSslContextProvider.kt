@@ -95,7 +95,6 @@ class ClientCertSslContextProvider private constructor(context: Context) {
         private fun X509Certificate.toCertInfo() = CertInfo(
             subject = subjectX500Principal.name,
             issuer = issuerX500Principal.name,
-            notBefore = notBefore.time,
             notAfter = notAfter.time,
         )
 
@@ -202,7 +201,6 @@ class ClientCertSslContextProvider private constructor(context: Context) {
     data class CertInfo(
         val subject: String,
         val issuer: String,
-        val notBefore: Long,
         val notAfter: Long,
     )
 }

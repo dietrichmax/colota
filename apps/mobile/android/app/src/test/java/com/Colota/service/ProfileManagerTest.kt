@@ -36,20 +36,19 @@ class ProfileManagerTest {
     private var switchedDistance: Float = 0f
     private var switchedSyncInterval: Int = 0
     private var switchedProfileName: String? = null
-    private var switchedProfileId: Int? = null
     private var switchedAccuracyThreshold: Float? = null
     private var switchCount = 0
     private var lastStationaryCallback: Boolean? = null
 
     private fun createManager(scope: CoroutineScope = testScope): ProfileManager {
-        return ProfileManager(
+        lateinit var manager: ProfileManager
+        manager = ProfileManager(
             profileHelper, scope,
             onConfigSwitch = { config ->
                 switchedInterval = config.interval
                 switchedDistance = config.distance
                 switchedSyncInterval = config.syncInterval
-                switchedProfileName = config.profileName
-                switchedProfileId = config.profileId
+                switchedProfileName = manager.getActiveProfileName()
                 switchedAccuracyThreshold = config.accuracyThreshold
                 switchCount++
             },
@@ -57,6 +56,7 @@ class ProfileManagerTest {
                 lastStationaryCallback = stationary
             }
         )
+        return manager
     }
 
     private fun chargingProfile(
@@ -230,7 +230,6 @@ class ProfileManagerTest {
         switchedDistance = 0f
         switchedSyncInterval = 0
         switchedProfileName = null
-        switchedProfileId = null
         switchedAccuracyThreshold = null
         lastStationaryCallback = null
 
@@ -712,7 +711,6 @@ class ProfileManagerTest {
         manager.onChargingStateChanged(true)
 
         assertEquals("High", switchedProfileName)
-        assertEquals(2, switchedProfileId)
     }
 
     /**
@@ -1021,7 +1019,6 @@ class ProfileManagerTest {
 
         val config = manager.activeConfig()!!
         assertEquals(10000L, config.interval)
-        assertEquals("Charging", config.profileName)
         assertEquals(ProfileConstants.CONDITION_CHARGING, config.conditionType)
     }
 

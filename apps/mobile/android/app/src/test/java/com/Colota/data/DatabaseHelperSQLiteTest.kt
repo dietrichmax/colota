@@ -537,7 +537,7 @@ class DatabaseHelperSQLiteTest {
 
         db.deleteLocations(listOf(id1, id3))
 
-        val remaining = db.getTableData(DatabaseHelper.TABLE_LOCATIONS, 100, 0)
+        val remaining = db.getLocationsPage(100, null)
         assertEquals(1, remaining.size)
         assertEquals(53.0, remaining[0]["latitude"] as Double, 0.001)
     }
@@ -556,7 +556,7 @@ class DatabaseHelperSQLiteTest {
         db.saveLocation(latitude = 52.0, longitude = 13.0, timestamp = 1000L)
         db.deleteLocations(emptyList())
 
-        val remaining = db.getTableData(DatabaseHelper.TABLE_LOCATIONS, 100, 0)
+        val remaining = db.getLocationsPage(100, null)
         assertEquals(1, remaining.size)
     }
 
@@ -1060,32 +1060,11 @@ class DatabaseHelperSQLiteTest {
     }
 
     // ========================================================================
-    // getTableData — pagination and type handling
+    // getLocationsPage
     // ========================================================================
 
     @Test
-    fun `getTableData returns paginated results`() {
-        repeat(10) { i ->
-            db.saveLocation(latitude = 52.0 + i, longitude = 13.0, timestamp = 1000L + i)
-        }
-
-        val page1 = db.getTableData(DatabaseHelper.TABLE_LOCATIONS, 3, 0)
-        val page2 = db.getTableData(DatabaseHelper.TABLE_LOCATIONS, 3, 3)
-
-        assertEquals(3, page1.size)
-        assertEquals(3, page2.size)
-        // Locations ordered by timestamp DESC — newest first
-        val t1 = page1[0]["timestamp"] as Long
-        val t2 = page1[1]["timestamp"] as Long
-        val t3 = page1[2]["timestamp"] as Long
-        assertTrue("Page 1 should be sorted newest-first", t1 > t2 && t2 > t3)
-        // Page 2 starts after page 1
-        val t4 = page2[0]["timestamp"] as Long
-        assertTrue("Page 2 should continue after page 1", t3 > t4)
-    }
-
-    @Test
-    fun `getTableData handles mixed column types`() {
+    fun `getLocationsPage reads each column in its own type`() {
         db.saveLocation(
             latitude = 52.52,
             longitude = 13.405,
@@ -1095,7 +1074,7 @@ class DatabaseHelperSQLiteTest {
             endpoint = "https://example.com"
         )
 
-        val data = db.getTableData(DatabaseHelper.TABLE_LOCATIONS, 1, 0)
+        val data = db.getLocationsPage(1, null)
         assertEquals(1, data.size)
         val row = data[0]
         // REAL columns
@@ -1104,16 +1083,6 @@ class DatabaseHelperSQLiteTest {
         assertTrue(row["timestamp"] is Long)
         // TEXT columns
         assertTrue(row["endpoint"] is String)
-    }
-
-    @Test
-    fun `getTableData rejects unknown table names`() {
-        try {
-            db.getTableData("evil_table; DROP TABLE locations", 10, 0)
-            fail("Should throw IllegalArgumentException")
-        } catch (e: IllegalArgumentException) {
-            assertTrue(e.message!!.contains("Invalid table name"))
-        }
     }
 
     // ========================================================================
@@ -1338,7 +1307,7 @@ class DatabaseHelperSQLiteTest {
         }
 
         // Rolled-back row should not exist
-        val data = db.getTableData(DatabaseHelper.TABLE_LOCATIONS, 100, 0)
+        val data = db.getLocationsPage(100, null)
         assertEquals(1, data.size)
         assertEquals(52.0, data[0]["latitude"] as Double, 0.001)
     }
@@ -1376,36 +1345,6 @@ class DatabaseHelperSQLiteTest {
 
         val days = db.getDaysWithData(4000L, 6000L)
         assertEquals(1, days.size)
-    }
-
-    // ========================================================================
-    // getDaysWithNotes
-    // ========================================================================
-
-    @Test
-    fun `getDaysWithNotes returns only days with non-empty notes`() {
-        val annotated = db.saveLocation(latitude = 52.0, longitude = 13.0, timestamp = 1708344000L) // day A, midday
-        db.saveLocation(latitude = 52.1, longitude = 13.1, timestamp = 1708344060L) // day A, no note
-        db.saveLocation(latitude = 53.0, longitude = 14.0, timestamp = 1708430400L) // day B (+1 day), no note
-        db.updateLocationNote(annotated, "lunch spot")
-
-        // Full range: only day A carries a note
-        assertEquals(1, db.getDaysWithNotes(1708300000L, 1708500000L).size)
-        // Narrowed to day A: the annotated day is returned
-        assertEquals(1, db.getDaysWithNotes(1708300000L, 1708387200L).size)
-        // Narrowed to day B: has points but none annotated
-        assertTrue(db.getDaysWithNotes(1708387200L, 1708500000L).isEmpty())
-    }
-
-    @Test
-    fun `getDaysWithNotes excludes empty and cleared notes`() {
-        val emptied = db.saveLocation(latitude = 52.0, longitude = 13.0, timestamp = 1708344000L)
-        val cleared = db.saveLocation(latitude = 53.0, longitude = 14.0, timestamp = 1708430400L)
-        db.updateLocationNote(emptied, "") // empty string
-        db.updateLocationNote(cleared, null) // cleared back to null
-
-        val days = db.getDaysWithNotes(1708300000L, 1708500000L)
-        assertTrue(days.isEmpty())
     }
 
     // ========================================================================
@@ -1675,7 +1614,7 @@ class DatabaseHelperSQLiteTest {
         val deleted = db.deleteOlderThan(7)
         assertEquals(1, deleted)
 
-        val remaining = db.getTableData(DatabaseHelper.TABLE_LOCATIONS, 100, 0)
+        val remaining = db.getLocationsPage(100, null)
         assertEquals(1, remaining.size)
         assertEquals(53.0, remaining[0]["latitude"] as Double, 0.001)
     }
@@ -1768,7 +1707,7 @@ class DatabaseHelperSQLiteTest {
         val deleted = db.deleteInRange(2000L, 3000L)
         assertEquals(3, deleted)
 
-        val remaining = db.getTableData(DatabaseHelper.TABLE_LOCATIONS, 100, 0)
+        val remaining = db.getLocationsPage(100, null)
         assertEquals(2, remaining.size)
         val timestamps = remaining.map { (it["timestamp"] as Number).toLong() }.toSet()
         assertEquals(setOf(1000L, 4000L), timestamps)
@@ -1789,7 +1728,7 @@ class DatabaseHelperSQLiteTest {
         val deleted = db.deleteInRanges(listOf(1000L to 2000L, 3000L to 4000L))
         assertEquals(3, deleted)
 
-        val remaining = db.getTableData(DatabaseHelper.TABLE_LOCATIONS, 100, 0)
+        val remaining = db.getLocationsPage(100, null)
         val timestamps = remaining.map { (it["timestamp"] as Number).toLong() }.toSet()
         assertEquals(setOf(2500L, 4500L), timestamps)
     }
@@ -1801,7 +1740,7 @@ class DatabaseHelperSQLiteTest {
         val deleted = db.deleteInRanges(emptyList())
         assertEquals(0, deleted)
 
-        val remaining = db.getTableData(DatabaseHelper.TABLE_LOCATIONS, 100, 0)
+        val remaining = db.getLocationsPage(100, null)
         assertEquals(1, remaining.size)
     }
 

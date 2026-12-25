@@ -23,16 +23,17 @@ class OverlandBatchSender(
         private const val TAG = "SyncManager"
     }
 
-    data class BatchSendResult(val processed: Int, val failed: Int, val stop: Boolean)
-
-    /** [onProgress] hears each finished piece of the bisect: the rows it sent and the rows it failed. */
+    /**
+     * True when the pass has to stop. [onProgress] hears each finished piece of the bisect: the rows it sent and the rows
+     * it failed.
+     */
     suspend fun sendBatchRecursive(
         items: List<QueuedLocation>,
         endpoint: String,
         authHeaders: Map<String, String>,
         onProgress: (sent: Int, failed: Int) -> Unit = { _, _ -> },
-    ): BatchSendResult {
-        if (items.isEmpty()) return BatchSendResult(0, 0, false)
+    ): Boolean {
+        if (items.isEmpty()) return false
 
         // One corrupt payload must not fail the whole batch
         val parsed = items.mapNotNull { item ->
@@ -46,9 +47,7 @@ class OverlandBatchSender(
         }
         val corruptedFailed = items.size - parsed.size
         if (corruptedFailed > 0) onProgress(0, corruptedFailed)
-        if (parsed.isEmpty()) {
-            return BatchSendResult(processed = 0, failed = corruptedFailed, stop = false)
-        }
+        if (parsed.isEmpty()) return false
 
         val parseableItems = parsed.map { it.first }
         val payloads = parsed.map { it.second }
@@ -66,24 +65,18 @@ class OverlandBatchSender(
                 dbHelper.markLocationsSent(parseableItems.map { it.locationId })
                 dbHelper.removeBatchFromQueue(parseableItems.map { it.queueId })
                 onProgress(parseableItems.size, 0)
-                BatchSendResult(processed = parseableItems.size, failed = corruptedFailed, stop = false)
+                false
             }
             is BatchResult.ClientError -> {
                 if (parseableItems.size == 1) {
                     dbHelper.incrementRetryCount(parseableItems[0].queueId, "4xx: ${result.code}")
                     onProgress(0, 1)
-                    BatchSendResult(processed = 0, failed = 1 + corruptedFailed, stop = false)
+                    false
                 } else {
                     val mid = parseableItems.size / 2
-                    val left = sendBatchRecursive(parseableItems.take(mid), endpoint, authHeaders, onProgress)
-                    if (left.stop) return BatchSendResult(left.processed, left.failed + corruptedFailed, stop = true)
+                    if (sendBatchRecursive(parseableItems.take(mid), endpoint, authHeaders, onProgress)) return true
                     yield()
-                    val right = sendBatchRecursive(parseableItems.drop(mid), endpoint, authHeaders, onProgress)
-                    BatchSendResult(
-                        processed = left.processed + right.processed,
-                        failed = left.failed + right.failed + corruptedFailed,
-                        stop = left.stop || right.stop,
-                    )
+                    sendBatchRecursive(parseableItems.drop(mid), endpoint, authHeaders, onProgress)
                 }
             }
             is BatchResult.ServerError -> {
@@ -91,16 +84,16 @@ class OverlandBatchSender(
                     parseableItems.forEach { dbHelper.incrementRetryCount(it.queueId, reason) }
                 }
                 onProgress(0, parseableItems.size)
-                BatchSendResult(processed = 0, failed = parseableItems.size + corruptedFailed, stop = true)
+                true
             }
             is BatchResult.RateLimited -> {
                 onRateLimited(result.retryAfterSeconds)
                 onProgress(0, parseableItems.size)
-                BatchSendResult(processed = 0, failed = parseableItems.size + corruptedFailed, stop = true)
+                true
             }
             BatchResult.NetworkError -> {
                 onProgress(0, parseableItems.size)
-                BatchSendResult(processed = 0, failed = parseableItems.size + corruptedFailed, stop = true)
+                true
             }
         }
     }

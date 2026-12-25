@@ -481,7 +481,6 @@ export type { BoundaryAction, TripBoundaryOverride } from "@colota/shared"
 export type ClientCertInfo = {
   subject: string
   issuer: string
-  notBefore: number
   notAfter: number
 }
 

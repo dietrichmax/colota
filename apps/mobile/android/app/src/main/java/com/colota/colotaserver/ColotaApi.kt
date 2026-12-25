@@ -44,8 +44,6 @@ sealed class Answer<out T> {
     data class Retry(val status: Int, val untrusted: Boolean = false) : Answer<Nothing>()
 }
 
-class Paired(val id: String, val token: String)
-
 /**
  * [id] is the server's ID of this device, which binds its status; [email] is the user's and salts the password.
  * [minApp] is the lowest version code of the app the server works with.
@@ -131,11 +129,12 @@ class ColotaApi(
         private val LINK_ID = Regex("[A-Za-z0-9_-]{21}[AQgw]")
     }
 
-    suspend fun pair(code: String, name: String): Answer<Paired> =
+    /** The device token. */
+    suspend fun pair(code: String, name: String): Answer<String> =
         call("/v1/pair", JSONObject().put("code", code).put("name", name), 201) { json ->
             val token = json.getString("token")
             require(TOKEN.matches(token)) { "Not a device token" }
-            Paired(json.getString("id"), token)
+            token
         }
 
     suspend fun device(): Answer<DeviceInfo> = call("/v1/device", null, 200) { json ->

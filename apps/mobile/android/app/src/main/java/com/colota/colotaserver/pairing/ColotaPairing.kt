@@ -45,7 +45,7 @@ class ColotaPairing(
         return when (val answer = api(serverUrl, null).pair(code, name)) {
             is Answer.Ok -> {
                 storage.commitStrings(
-                    mapOf(KEY_COLOTA_SERVER_URL to serverUrl, KEY_COLOTA_DEVICE_TOKEN to answer.value.token)
+                    mapOf(KEY_COLOTA_SERVER_URL to serverUrl, KEY_COLOTA_DEVICE_TOKEN to answer.value)
                 )
                 Answer.Ok(Unit)
             }

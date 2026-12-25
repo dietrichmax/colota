@@ -84,12 +84,11 @@ class ColotaApiTest {
     }
 
     @Test
-    fun `pairing sends the code without a token and returns the device's ID and token`() = runBlocking {
+    fun `pairing sends the code without a token and returns the device's token`() = runBlocking {
         reply = Reply(201, """{"id":"3f2a","token":"$TOKEN"}""")
-        val paired = (ColotaApi(baseUrl, null).pair("123456", "Pixel 7") as Answer.Ok).value
+        val token = (ColotaApi(baseUrl, null).pair("123456", "Pixel 7") as Answer.Ok).value
 
-        assertEquals(TOKEN, paired.token)
-        assertEquals("3f2a", paired.id)
+        assertEquals(TOKEN, token)
         val sent = requests.single()
         assertEquals("POST /v1/pair", "${sent.method} ${sent.path}")
         assertNull(sent.authorization)
@@ -215,18 +214,18 @@ class ColotaApiTest {
     @Test
     fun `the device's answer names its ID, the account and the email, which a status and a takeover need`() =
         runBlocking {
-            reply = Reply(200, """{"id":"dev","name":"Pixel","email":"anna@example.com","account":"YWNj","minApp":58}""")
+            reply = Reply(200, """{"id":"dev","email":"anna@example.com","account":"YWNj","minApp":58}""")
             val device = (api.device() as Answer.Ok).value
             assertEquals("The status is bound to this ID", "dev", device.id)
             assertEquals("YWNj", device.account)
             assertEquals("anna@example.com", device.email)
             assertEquals(58, device.minApp)
-            reply = Reply(200, """{"id":"dev","name":"Pixel","email":"anna@example.com","account":null,"minApp":58}""")
+            reply = Reply(200, """{"id":"dev","email":"anna@example.com","account":null,"minApp":58}""")
             assertNull((api.device() as Answer.Ok).value.account)
-            reply = Reply(200, """{"id":"dev","name":"Pixel","email":"anna@example.com","minApp":58}""")
+            reply = Reply(200, """{"id":"dev","email":"anna@example.com","minApp":58}""")
             assertNull((api.device() as Answer.Ok).value.account)
             // Without the email the phone can't salt the password, so the answer isn't taken.
-            reply = Reply(200, """{"id":"dev","name":"Pixel","account":"YWNj","minApp":58}""")
+            reply = Reply(200, """{"id":"dev","account":"YWNj","minApp":58}""")
             assertEquals(Answer.Retry(200), api.device())
         }
 
@@ -396,7 +395,7 @@ class ColotaApiTest {
     @Test
     fun `a live link is created for its hours and fed and ended under its ID, which only goes into the path`() =
         runBlocking {
-            val times = """"createdAt":"2026-12-11T10:00:00.123Z","endsAt":"2026-12-11T11:00:00.123Z""""
+            val times = """"endsAt":"2026-12-11T11:00:00.123Z""""
             reply = Reply(201, """{"id":"$LINK",$times}""")
             val created = (api.createLiveLink(1) as Answer.Ok).value
             assertEquals(LINK, created.id)
@@ -420,9 +419,9 @@ class ColotaApiTest {
         for (id in listOf("../device", "A".repeat(21) + "B", "$LINK=")) {
             assertThrows(IllegalArgumentException::class.java) { runBlocking { api.endLiveLink(id) } }
         }
-        reply = Reply(201, """{"id":"../device","createdAt":"2026-12-11T10:00:00Z","endsAt":"2026-12-11T11:00:00Z"}""")
+        reply = Reply(201, """{"id":"../device","endsAt":"2026-12-11T11:00:00Z"}""")
         assertEquals(Answer.Retry(201), api.createLiveLink(1))
-        reply = Reply(201, """{"id":"$LINK","createdAt":"2026-12-11T10:00:00Z","endsAt":"tomorrow"}""")
+        reply = Reply(201, """{"id":"$LINK","endsAt":"tomorrow"}""")
         assertEquals(Answer.Retry(201), api.createLiveLink(1))
         assertEquals(2, requests.size)
     }

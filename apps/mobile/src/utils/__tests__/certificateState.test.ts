@@ -19,7 +19,6 @@ const cert = (daysLeft: number, extra: Record<string, unknown> = {}) => ({
   configured: true as const,
   subject: "CN=max",
   issuer: "CN=Home CA",
-  notBefore: NOW.getTime() - 365 * DAY,
   notAfter: NOW.getTime() + daysLeft * DAY + 1000,
   ...extra
 })
