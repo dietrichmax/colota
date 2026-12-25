@@ -7,7 +7,7 @@
  * @format
  * React Native entry point
  */
-import { AppRegistry, LogBox, Platform } from "react-native"
+import { AppRegistry, LogBox } from "react-native"
 import App from "./App"
 import { name as appName } from "./app.json"
 
@@ -21,15 +21,6 @@ if (__DEV__) {
     "Require cycle:" // Common in large React Native projects
     // Add other warnings to ignore
   ])
-
-  // Enable React Native performance monitoring
-  if (Platform.OS === "android") {
-    // Android-specific dev tools
-    console.log("[Dev] Android development mode enabled")
-  } else if (Platform.OS === "ios") {
-    // iOS-specific dev tools
-    console.log("[Dev] iOS development mode enabled")
-  }
 }
 
 // Register the main application component

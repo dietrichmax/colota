@@ -34,7 +34,6 @@ type Props = {
   shape?: ButtonShape
   icon?: LucideIcon
   loading?: boolean
-  expanded?: boolean
   /** Lifts the painted Pressable; a shadow on the wrapper draws nothing because it has no fill. */
   floating?: boolean
   testID?: string
@@ -50,7 +49,6 @@ export function Button({
   shape = "rounded",
   icon: Icon,
   loading = false,
-  expanded,
   floating = false,
   testID
 }: Props) {
@@ -80,7 +78,7 @@ export function Button({
       <Pressable
         testID={testID}
         accessibilityRole="button"
-        accessibilityState={{ disabled: disabled || loading, expanded }}
+        accessibilityState={{ disabled: disabled || loading }}
         android_ripple={disabled || loading ? undefined : { color: v.text + STATE_LAYER_ALPHA }}
         style={[
           styles.button,

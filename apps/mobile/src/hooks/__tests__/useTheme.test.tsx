@@ -205,14 +205,18 @@ describe("useTheme", () => {
 })
 
 describe("wallpaper colors", () => {
-  it("separates what the platform offers from whether a palette arrived", async () => {
+  it("doesn't offer the setting before Android 12", async () => {
+    const version = Object.getOwnPropertyDescriptor(Platform, "Version")
+    Object.defineProperty(Platform, "Version", { configurable: true, get: () => 30 })
+
     const { result } = renderHook(() => useTheme(), { wrapper })
 
     await waitFor(() => {
       expect(NativeLocationService.getSystemPalette).toHaveBeenCalled()
     })
     expect(result.current.wallpaperPaletteReady).toBe(false)
-    expect(result.current.wallpaperColorsAvailable).toBe(Platform.OS === "android" && Number(Platform.Version) >= 31)
+    expect(result.current.wallpaperColorsAvailable).toBe(false)
+    if (version) Object.defineProperty(Platform, "Version", version)
   })
 
   it("still offers the setting when the platform supports it but the read failed", async () => {
@@ -226,7 +230,7 @@ describe("wallpaper colors", () => {
     await waitFor(() => {
       expect(NativeLocationService.getSystemPalette).toHaveBeenCalled()
     })
-    expect(result.current.wallpaperColorsAvailable).toBe(Platform.OS === "android")
+    expect(result.current.wallpaperColorsAvailable).toBe(true)
     expect(result.current.wallpaperPaletteReady).toBe(false)
     if (version) Object.defineProperty(Platform, "Version", version)
   })

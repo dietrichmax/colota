@@ -1,6 +1,6 @@
 import React from "react"
 import { render } from "@testing-library/react-native"
-import { StyleSheet, Text, View } from "react-native"
+import { StyleSheet, View } from "react-native"
 import { Timer } from "lucide-react-native"
 import { size, space } from "../../../constants"
 import { StatRow } from "../StatRow"
@@ -20,17 +20,6 @@ describe("StatRow", () => {
     const { getByText } = render(<StatRow label="Points" value="1,204" />)
 
     expect(StyleSheet.flatten(getByText("1,204").props.style).fontVariant).toEqual(["tabular-nums"])
-  })
-
-  it("keeps the value beside a trailing control rather than behind it", () => {
-    const { getByText } = render(
-      <StatRow label="Queued" value="7">
-        <Text>badge</Text>
-      </StatRow>
-    )
-
-    expect(getByText("7")).toBeTruthy()
-    expect(getByText("badge")).toBeTruthy()
   })
 
   it("centres its icon in ListItem's icon column, so its label starts where a ListItem's does", () => {

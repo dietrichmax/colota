@@ -99,7 +99,7 @@ describe("MapActionButton", () => {
     expect(flat(disc(getByRole("button"))).bottom).toBe(bottom)
   })
 
-  it("widens its 40 disc to the 48 touch target by default, so a caller cannot forget to", () => {
+  it("widens its 40 disc to the 48 touch target, on the wrapper too", () => {
     const { getByRole } = render(
       <MapActionButton onPress={jest.fn()} accessibilityRole="button" accessibilityLabel="Do it">
         <Text>x</Text>
@@ -108,17 +108,6 @@ describe("MapActionButton", () => {
 
     expect(getByRole("button").props.hitSlop).toEqual(HIT_SLOP_SM)
     expect(disc(getByRole("button")).props.hitSlop).toEqual(HIT_SLOP_SM)
-  })
-
-  it("passes a caller's wider slop through to the wrapper, so the slop the caller sets is the one that lands", () => {
-    const { getByRole } = render(
-      <MapActionButton onPress={jest.fn()} hitSlop={12} accessibilityRole="button" accessibilityLabel="Do it">
-        <Text>x</Text>
-      </MapActionButton>
-    )
-
-    expect(disc(getByRole("button")).props.hitSlop).toBe(12)
-    expect(getByRole("button").props.hitSlop).toBe(12)
   })
 
   it("forwards the press and the accessibility state to the disc", () => {

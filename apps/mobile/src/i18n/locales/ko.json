@@ -1157,7 +1157,6 @@
   "share.zones_one": "구역 {{n}}개",
   "share.zones_other": "구역 {{n}}개",
   "split.alreadyBoundary": "이 지점은 이미 이동의 시작점이에요.",
-  "split.notATrip": "이 지점은 이동에 포함되지 않아요. Colota는 100 m 이상 움직이지 않은 구간을 이동에서 제외해요.",
   "split.tooShort": "나누려면 양쪽에 지점이 2개 이상 있어야 해서, 이동의 처음 두 지점과 마지막 두 지점에서는 새 이동을 시작할 수 없어요.",
   "split.tripTooShort": "이 이동은 너무 짧아서 나눌 수 없어요. 나누면 이동이 2개가 되고, 각각 지점이 2개 이상 있어야 해요.",
   "state.lastFix": "마지막 위치 {{when}}",

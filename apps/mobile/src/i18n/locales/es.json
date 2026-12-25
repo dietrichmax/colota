@@ -1050,7 +1050,6 @@
   "share.zones_one": "{{n}} zona",
   "share.zones_other": "{{n}} zonas",
   "split.alreadyBoundary": "Este punto ya inicia un trayecto.",
-  "split.notATrip": "Este punto no es parte de un trayecto. Colota deja fuera los recorridos que nunca viajan más de 100 m.",
   "split.tooShort": "Una división necesita al menos dos puntos a cada lado, así que los dos primeros y los dos últimos puntos de un trayecto no pueden iniciar uno nuevo.",
   "split.tripTooShort": "Este trayecto es demasiado corto para dividirlo. Al dividirlo se crean dos trayectos, y cada uno necesita al menos dos puntos.",
   "state.lastFix": "Última posición {{when}}",

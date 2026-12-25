@@ -1157,7 +1157,6 @@
   "share.zones_one": "{{n}} zóna",
   "share.zones_other": "{{n}} zóna",
   "split.alreadyBoundary": "Ezzel a ponttal már kezdődik egy út.",
-  "split.notATrip": "Ez a pont nem része egy útnak. A Colota kihagyja azokat a szakaszokat, amelyek sosem távolodnak el 100 m-nél jobban.",
   "split.tooShort": "A felosztáshoz mindkét oldalon legalább két pont kell, ezért egy út első két és utolsó két pontjával nem kezdődhet új út.",
   "split.tripTooShort": "Ez az út túl rövid a felosztáshoz. A felosztás két utat hoz létre, és mindkettőhöz legalább két pont kell.",
   "state.lastFix": "Utolsó pont: {{when}}",

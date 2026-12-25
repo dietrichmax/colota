@@ -142,17 +142,16 @@ type SelectFieldProps = {
   placeholder: string
   onPress: () => void
   error?: string
-  style?: StyleProp<ViewStyle>
   testID?: string
 }
 
 /** TextField's look for a value picked on another screen: the box opens the picker instead of a keyboard. */
-export function SelectField({ label, value, placeholder, onPress, error, style, testID }: SelectFieldProps) {
+export function SelectField({ label, value, placeholder, onPress, error, testID }: SelectFieldProps) {
   const { colors } = useTheme()
   const borderWidth = error ? 2 : 0
 
   return (
-    <View style={style}>
+    <View>
       <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>
       <View style={[styles.selectBox, { borderWidth, borderColor: colors.error, backgroundColor: colors.well }]}>
         <Pressable

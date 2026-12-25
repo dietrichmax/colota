@@ -77,7 +77,6 @@ interface Props {
   cameraPadding: ViewPadding
   controlsBottom: number
   controlsEnd: number
-  onMapReady?: () => void
 }
 
 export function TrackMap({
@@ -96,8 +95,7 @@ export function TrackMap({
   onPickStay,
   cameraPadding,
   controlsBottom,
-  controlsEnd,
-  onMapReady
+  controlsEnd
 }: Props) {
   const mapRef = useRef<ColotaMapRef>(null)
   const [isCentered, setIsCentered] = useState(true)
@@ -176,10 +174,7 @@ export function TrackMap({
     })
   }, [fitTarget, mapReady, fitVersion, fitCamera, cameraPadding])
 
-  const handleMapReady = useCallback(() => {
-    setMapReady(true)
-    onMapReady?.()
-  }, [onMapReady])
+  const handleMapReady = useCallback(() => setMapReady(true), [])
 
   const handleFitDay = useCallback(() => {
     if (dayBounds && mapRef.current?.camera) {
