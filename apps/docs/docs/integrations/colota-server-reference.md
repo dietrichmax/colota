@@ -36,9 +36,11 @@ Without `TRUST_PROXY` the server sees the proxy's address on every request, so a
 | On the Docker host, connecting to a published port | The network's gateway, such as `172.18.0.1`   |
 | On the same machine, without Docker                | `loopback`                                    |
 
+`compose.yml` already trusts `172.16.0.0/12`, which usually covers the first two rows.
+
 > [!WARNING]
 >
-> Don't publish the server's port while the whole subnet is trusted. A request to a published port arrives from the gateway, which is inside the subnet, so its sender could set their own `X-Forwarded-For`.
+> Publish the server's port only on `127.0.0.1` while the whole subnet is trusted. A request to a published port arrives from the gateway, which is inside the subnet, so anyone who reaches the port could set their own `X-Forwarded-For`.
 
 ## Limits
 
@@ -121,6 +123,20 @@ Access, the backup schedule and the maps come back as they were at the backup. A
 > A backup holds every account's password hash and its recovery key wrapped with the password, so anyone with the file can guess the passwords offline. Copy backups to another machine only with a tool that encrypts them, such as restic.
 
 ## Updates
+
+1. Note the commit your version was built from, in case you want to go back to it:
+
+   ```sh
+   docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' colota-server
+   ```
+
+2. Set `COLOTA_VERSION` in `.env` to the new version or leave it at `beta`. Then download and start it. The first line also replaces `compose.yml`, so skip it if you changed the file:
+
+   ```sh
+   curl -fsSLO https://raw.githubusercontent.com/dietrichmax/colota/main/apps/server/compose.yml
+   docker compose pull
+   docker compose up -d
+   ```
 
 When an update changes the database, the server first saves it as a backup in `COLOTA_BACKUP_DIR` and changes it only then. If it can't write that backup, it changes nothing and doesn't start, and its log says why. **Settings**, **Backups and updates** then shows when the update to the running version changed the database and the backup before it.
 
