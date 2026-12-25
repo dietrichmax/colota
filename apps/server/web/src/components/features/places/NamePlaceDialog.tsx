@@ -42,6 +42,8 @@ export function NamePlaceDialog({ at, place, onSave, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const [name, setName] = useState(place?.name ?? "")
   const [radius, setRadius] = useState(place?.radius ?? DEFAULT_RADIUS)
+  // One ID for every try: a save whose answer got lost may have stored the place
+  const [id] = useState(() => place?.id ?? newPlaceId())
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const { latitude, longitude } = place ?? at
@@ -57,7 +59,7 @@ export function NamePlaceDialog({ at, place, onSave, onClose }: Props) {
     setError(null)
     try {
       await onSave({
-        id: place?.id ?? newPlaceId(),
+        id,
         name: trimmed,
         latitude,
         longitude,
