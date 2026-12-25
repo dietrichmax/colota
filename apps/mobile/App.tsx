@@ -7,7 +7,7 @@ import { NavigationContainer, NavigationContainerRef, DefaultTheme, DarkTheme } 
 import { LucideProvider } from "lucide-react-native"
 import { createNativeStackNavigator } from "@react-navigation/native-stack"
 import { SafeAreaProvider } from "react-native-safe-area-context"
-import { View, StatusBar, Platform, StyleSheet, AppState } from "react-native"
+import { View, StatusBar, StyleSheet, AppState } from "react-native"
 import { ThemeProvider, useTheme } from "./src/hooks/useTheme"
 import { fonts } from "./src/styles/typography"
 import { TrackingProvider } from "./src/contexts/TrackingProvider"
@@ -271,10 +271,7 @@ function AppNavigator() {
       },
       headerTitleAlign: "left" as const,
       contentStyle: { backgroundColor: colors.background },
-      headerBackTitleVisible: false,
-      ...(Platform.OS === "android" && {
-        animation: "slide_from_right" as const
-      })
+      animation: "slide_from_right" as const
     }),
     [colors]
   )

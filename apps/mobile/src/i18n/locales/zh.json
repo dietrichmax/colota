@@ -1050,7 +1050,6 @@
   "share.zones_one": "{{n}} 个区域",
   "share.zones_other": "{{n}} 个区域",
   "split.alreadyBoundary": "此点已经是行程起点。",
-  "split.notATrip": "此点不属于行程。Colota 会排除从未移动超过 100 米的记录。",
   "split.tooShort": "分段两侧至少各需要两个点，因此行程的前两个和后两个点不能开始新行程。",
   "split.tripTooShort": "此行程太短，无法分段。分段会产生两个行程，而每个行程至少需要两个点。",
   "state.lastFix": "上次定位 {{when}}",

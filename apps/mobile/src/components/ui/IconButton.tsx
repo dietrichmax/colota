@@ -4,7 +4,7 @@
  */
 
 import React from "react"
-import { Pressable, ActivityIndicator, StyleSheet, StyleProp, ViewStyle } from "react-native"
+import { Pressable, ActivityIndicator, StyleSheet } from "react-native"
 import { type LucideIcon } from "lucide-react-native"
 import { useTheme } from "../../hooks/useTheme"
 import { size, space, HIT_SLOP_MD, STATE_LAYER_ALPHA } from "../../constants"
@@ -20,7 +20,6 @@ type IconButtonProps = {
   tone?: IconButtonTone
   disabled?: boolean
   loading?: boolean
-  style?: StyleProp<ViewStyle>
   testID?: string
 }
 
@@ -35,7 +34,6 @@ export function IconButton({
   tone = "neutral",
   disabled = false,
   loading = false,
-  style,
   testID
 }: IconButtonProps) {
   const { colors } = useTheme()
@@ -57,7 +55,7 @@ export function IconButton({
           ? undefined
           : { color: content + STATE_LAYER_ALPHA, borderless: true, radius: size.touch / 2 }
       }
-      style={[styles.button, { backgroundColor: fill }, style]}
+      style={[styles.button, { backgroundColor: fill }]}
     >
       {loading ? <ActivityIndicator size="small" color={content} /> : <Icon size={size.icon.sm} color={content} />}
     </Pressable>

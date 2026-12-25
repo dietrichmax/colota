@@ -15,8 +15,6 @@ type StatRowProps = {
   icon?: LucideIcon
   label: string
   value: string
-  /** A trailing glyph or control. The value keeps its own place to the left of it. */
-  children?: React.ReactNode
   testID?: string
 }
 
@@ -24,7 +22,7 @@ type StatRowProps = {
  * A label and the number it names, on one line. Four screens drew this by hand with four
  * different type steps; the value is tabular so a figure that updates does not jitter.
  */
-export function StatRow({ icon: Icon, label, value, children, testID }: StatRowProps) {
+export function StatRow({ icon: Icon, label, value, testID }: StatRowProps) {
   const { colors } = useTheme()
 
   return (
@@ -37,12 +35,9 @@ export function StatRow({ icon: Icon, label, value, children, testID }: StatRowP
         )}
         <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>
       </View>
-      <View style={styles.trailing}>
-        <Text numberOfLines={1} style={[styles.value, { color: colors.text }]}>
-          {value}
-        </Text>
-        {children}
-      </View>
+      <Text numberOfLines={1} style={[styles.value, { color: colors.text }]}>
+        {value}
+      </Text>
     </View>
   )
 }
@@ -66,13 +61,6 @@ const styles = StyleSheet.create({
   label: {
     fontSize: fontSizes.body,
     ...fonts.regular
-  },
-  trailing: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.sm,
-    flexShrink: 1,
-    minWidth: 0
   },
   value: {
     fontSize: fontSizes.label,

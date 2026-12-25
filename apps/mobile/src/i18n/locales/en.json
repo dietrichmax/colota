@@ -1157,7 +1157,6 @@
   "share.zones_one": "{{n}} zone",
   "share.zones_other": "{{n}} zones",
   "split.alreadyBoundary": "This point already starts a trip.",
-  "split.notATrip": "This point is not part of a trip. Colota leaves out runs that never travel more than 100 m.",
   "split.tooShort": "A split needs at least two points on each side, so the first two and last two points of a trip cannot start a new one.",
   "split.tripTooShort": "This trip is too short to split. Splitting makes two trips, and each one needs at least two points.",
   "state.lastFix": "Last fix {{when}}",

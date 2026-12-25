@@ -29,13 +29,7 @@ let mockActiveProfileName: string | null = null
 let mockActiveProfileId: number | null = null
 let mockInsets = { top: 24, bottom: 0, left: 0, right: 0 }
 
-const grantedPermissions = {
-  location: true,
-  background: true,
-  notifications: true,
-  batteryOptimized: true,
-  localNetwork: true
-}
+const grantedPermissions = { location: true, background: true }
 
 jest.mock("../../contexts/TrackingProvider", () => ({
   useTracking: () => ({

@@ -11,25 +11,22 @@ import { clamp } from "../../../utils/format"
 interface InteractiveLineChartProps {
   data: number[]
   color: string
-  fillColor?: string
   textColor: string
   backgroundColor: string
   formatValue: (value: number) => string
-  height?: number
 }
 
 const CHART_PADDING = { top: 24, bottom: 20, left: 40, right: 0 }
+const CHART_HEIGHT = 140
 const TOOLTIP_WIDTH = 70
 const TOOLTIP_HEIGHT = 22
 
 export function InteractiveLineChart({
   data,
   color,
-  fillColor,
   textColor,
   backgroundColor,
-  formatValue,
-  height = 140
+  formatValue
 }: InteractiveLineChartProps) {
   const [chartWidth, setChartWidth] = useState(0)
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
@@ -75,11 +72,11 @@ export function InteractiveLineChart({
   )
 
   if (data.length < 2 || chartWidth === 0) {
-    return <View style={{ height }} onLayout={onLayout} />
+    return <View style={{ height: CHART_HEIGHT }} onLayout={onLayout} />
   }
 
   const plotW = chartWidth - CHART_PADDING.left - CHART_PADDING.right
-  const plotH = height - CHART_PADDING.top - CHART_PADDING.bottom
+  const plotH = CHART_HEIGHT - CHART_PADDING.top - CHART_PADDING.bottom
   const minVal = data.reduce((min, v) => Math.min(min, v), Infinity)
   const maxVal = data.reduce((max, v) => Math.max(max, v), -Infinity)
   const range = maxVal - minVal || 1
@@ -107,10 +104,10 @@ export function InteractiveLineChart({
   if (tooltipX + TOOLTIP_WIDTH > chartWidth - 2) tooltipX = chartWidth - TOOLTIP_WIDTH - 2
 
   return (
-    <View style={{ height }} onLayout={onLayout} {...panResponder.panHandlers}>
-      <Svg width={chartWidth} height={height}>
+    <View style={{ height: CHART_HEIGHT }} onLayout={onLayout} {...panResponder.panHandlers}>
+      <Svg width={chartWidth} height={CHART_HEIGHT}>
         {/* Area fill */}
-        <Path d={fillPath} fill={fillColor ?? color + "20"} />
+        <Path d={fillPath} fill={color + "20"} />
 
         {/* Line */}
         <Path d={linePath} stroke={color} strokeWidth={1.5} fill="none" />

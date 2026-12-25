@@ -11,8 +11,6 @@
 
 export type LogLevel = "DEBUG" | "INFO" | "WARN" | "ERROR"
 
-export const LOG_LEVELS: readonly LogLevel[] = ["DEBUG", "INFO", "WARN", "ERROR"]
-
 export interface LogEntry {
   timestamp: string
   level: LogLevel
