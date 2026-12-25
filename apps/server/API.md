@@ -47,7 +47,7 @@ Every route below answers 401 for an unknown token. Each request counts before i
 
 | Route | Counts as | Success |
 | --- | --- | --- |
-| `GET /v1/device` | read | 200 `{"id": "…", "name": "…", "email": "…", "account": "…", "server": "…", "minApp": …}`, `account` null without keys |
+| `GET /v1/device` | read | 200 `{"id": "…", "email": "…", "account": "…", "server": "…", "minApp": …}`, `account` null without keys |
 | `POST /v1/account` | upload | 201, or 200 for the same registration again |
 | `POST /v1/batches` | upload | 200 with a result per block |
 | `POST /v1/deletions` | upload | 200 `{"deletedAt": …}` |
@@ -61,7 +61,7 @@ Every route below answers 401 for an unknown token. Each request counts before i
 | `DELETE /v1/trash/:id` | upload | 204 |
 | `GET /v1/unlock-requests/:id` | read | 200 `{"browser": "…"}` |
 | `POST /v1/unlock-requests/:id` | upload | 204 |
-| `POST /v1/live-links` | upload | 201 `{"id": "…", "createdAt": "…", "endsAt": "…"}` |
+| `POST /v1/live-links` | upload | 201 `{"id": "…", "endsAt": "…"}` |
 | `POST /v1/live-links/:id/blocks` | upload | 200 with a result per block |
 | `DELETE /v1/live-links/:id` | upload | 204 |
 | `PUT /v1/device/status` | upload | 204 |

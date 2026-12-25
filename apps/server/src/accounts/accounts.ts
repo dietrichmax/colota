@@ -122,7 +122,7 @@ export async function setUp(
     const first = await client.query("insert into setup (server_version) values ($1) on conflict do nothing", [VERSION])
     if (!first.rowCount) return undefined
 
-    await client.query("insert into households (id, name) values ($1, $2)", [householdId, name])
+    await client.query("insert into households (id) values ($1)", [householdId])
     await client.query(
       `insert into users (id, household_id, name, email, password_hash, role)
        values ($1, $2, $3, $4, $5, 'admin')`,

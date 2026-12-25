@@ -90,7 +90,6 @@ export function phoneRoutes(app: FastifyInstance, pool: Pool, userLimit: number)
 
   app.get("/v1/device", { config: { device: "read" } }, async ({ device }) => ({
     id: device.id,
-    name: device.name,
     ...(await ownerOf(pool, device)),
     server: VERSION,
     minApp: MIN_APP

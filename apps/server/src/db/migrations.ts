@@ -429,5 +429,11 @@ export const migrations = [
       create index on trash (user_id, trashed_at);
     end if;
   end $$;
+  `,
+  `
+  alter table households
+    drop column if exists name,
+    drop column if exists created_at;
+  alter table replaced_hashes drop column if exists day;
   `
 ]

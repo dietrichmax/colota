@@ -149,10 +149,11 @@ async function storeBlock(client: PoolClient, owner: Owner, block: Block, space:
 
   const old = overlapping.map((row) => row.hash)
   await client.query("delete from blocks where user_id = $1 and hash = any($2::bytea[])", [user, old])
-  await client.query(
-    "insert into replaced_hashes (user_id, household_id, hash, day) select $1, $2, unnest($3::bytea[]), $4",
-    [user, owner.householdId, old, header.day]
-  )
+  await client.query("insert into replaced_hashes (user_id, household_id, hash) select $1, $2, unnest($3::bytea[])", [
+    user,
+    owner.householdId,
+    old
+  ])
   await client.query(
     `insert into blocks (user_id, household_id, day, device_identity, series, first, last, summary, hash, block)
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
@@ -235,9 +236,9 @@ export function deleteDays(pool: Pool, device: Device, from: number, to: number)
       )
       await client.query(
         `with gone as (delete from blocks where user_id = $1 and day between $2 and $3
-           returning user_id, household_id, hash, day)
-         insert into replaced_hashes (user_id, household_id, hash, day)
-           select user_id, household_id, hash, day from gone`,
+           returning user_id, household_id, hash)
+         insert into replaced_hashes (user_id, household_id, hash)
+           select user_id, household_id, hash from gone`,
         [user, first, last]
       )
     }
