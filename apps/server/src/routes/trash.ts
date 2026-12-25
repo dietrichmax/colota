@@ -6,12 +6,14 @@
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
 import { failure } from "../errors.ts"
+import { deviceHas } from "../http/etag.ts"
 import { needPassword } from "../http/loginLimits.ts"
-import { idParams, loginKey, object } from "../http/schemas.ts"
+import { idParams, loginKey, object, sealedJson, strictObject } from "../http/schemas.ts"
 import { countSessionRead } from "../http/limits.ts"
 import { emptyTrash, listTrash, moveToTrash, purgeTrash, restoreTrash, trashOfDevice } from "../history/trash.ts"
 
-const date = { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+// Lowercase, since the entry is sealed for the ID as it is spelled.
+const entryId = { type: "string", pattern: "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$" }
 
 /** The browser fills and restores the trash; the recording phone removes what is due. */
 export function trashRoutes(app: FastifyInstance, pool: Pool) {
@@ -20,14 +22,12 @@ export function trashRoutes(app: FastifyInstance, pool: Pool) {
     return listTrash(pool, user)
   })
 
-  app.post<{ Body: { from: string; to: string; points: number } }>(
+  app.post<{ Body: { id: string; sealed: string } }>(
     "/api/trash",
-    {
-      schema: { body: object({ from: date, to: date, points: { type: "integer", minimum: 0, maximum: 100_000_000 } }) }
-    },
+    { schema: { body: strictObject({ id: entryId, sealed: sealedJson(1, 2, 4, 8, 16) }) } },
     async ({ user, body }, reply) => {
       await countSessionRead(pool, user.id)
-      return reply.code(201).send(await moveToTrash(pool, user, body.from, body.to, body.points))
+      return reply.code(201).send(await moveToTrash(pool, user, body.id, Buffer.from(body.sealed, "base64")))
     }
   )
 
@@ -52,9 +52,11 @@ export function trashRoutes(app: FastifyInstance, pool: Pool) {
     }
   )
 
-  app.get("/v1/trash", { config: { device: "read" } }, async ({ device }) => ({
-    trash: await trashOfDevice(pool, device)
-  }))
+  // A phone reads it on every pass, and sealed entries don't compress.
+  app.get("/v1/trash", { config: { device: "read" } }, async (request, reply) => {
+    const trash = await trashOfDevice(pool, request.device)
+    return deviceHas(request, reply, JSON.stringify(trash)) ? reply.code(304).send() : { trash }
+  })
 
   app.delete<{ Params: { id: string } }>(
     "/v1/trash/:id",

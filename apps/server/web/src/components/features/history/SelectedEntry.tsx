@@ -15,14 +15,16 @@ type Props = {
   onName?: (stay: Stay) => void
   onMerge?: () => void
   details?: { href: string; onOpen: () => void }
+  /** Moves a trip to the trash at once, for a stay opens the time span to move. */
+  onTrash: () => void
   onClose: () => void
 }
 
 /** The entry picked in the list or on the map, named over the map so it's clear what the map shows. */
-export function SelectedEntry({ entry, onName, onMerge, details, onClose }: Props) {
+export function SelectedEntry({ entry, onName, onMerge, details, onTrash, onClose }: Props) {
   const { time, title, sub } = describe(entry)
   const stay = entry.kind === "stay" ? entry : null
-  const actions = (details || onName || onMerge) && (
+  const actions = (
     <>
       {details && (
         <a
@@ -47,6 +49,9 @@ export function SelectedEntry({ entry, onName, onMerge, details, onClose }: Prop
           Merge trips
         </Button>
       )}
+      <Button variant="plain" aria-haspopup={stay ? "dialog" : undefined} onClick={onTrash}>
+        {stay ? "Move visit to trash…" : "Move trip to trash"}
+      </Button>
     </>
   )
   return (

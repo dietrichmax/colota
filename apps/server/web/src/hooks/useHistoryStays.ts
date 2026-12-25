@@ -4,9 +4,10 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { readAccount, readDays, readList, readTrash } from "../api.ts"
+import { readAccount, readDays, readList } from "../api.ts"
 import { blockKeyOf } from "../history/keys.ts"
 import { STEP_DAYS, type StepProgress } from "../history/readHistory.ts"
+import { readOpenTrash } from "../history/trash.ts"
 import { TRIP_EDIT_LIST } from "../history/tripEditing.ts"
 import type { HistoryStay } from "../places/visits.ts"
 import { historyState, NOTHING_READ, readWholeHistory, type WholeHistory } from "../places/wholeHistory.ts"
@@ -20,7 +21,11 @@ export type HistoryStays =
   | { kind: "failed" }
 
 async function readState(recoveryKey: Uint8Array, signal: AbortSignal) {
-  const [account, trash, stored] = await Promise.all([readAccount(), readTrash(), readList(TRIP_EDIT_LIST)])
+  const [account, trash, stored] = await Promise.all([
+    readAccount(),
+    readOpenTrash(recoveryKey),
+    readList(TRIP_EDIT_LIST)
+  ])
   const list = await openList(await blockKeyOf(recoveryKey), TRIP_EDIT_LIST, stored.sealed)
   const { firstDay, lastDay } = account ?? {}
   const days =

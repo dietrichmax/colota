@@ -43,7 +43,7 @@ const SECTIONS: Record<SettingsTab, Section> = {
   storage: { label: "Storage", sub: () => "Space your history uses", icon: <StorageIcon /> },
   map: { label: "Map", sub: () => "Basemap and layers", icon: <MapIcon /> },
   transfer: { label: "Export & import", sub: () => "GeoJSON, GPX, KML, CSV", icon: <TransferIcon /> },
-  trash: { label: "Trash", sub: () => "Days you moved there", icon: <TrashIcon /> }
+  trash: { label: "Trash", sub: () => "History you removed", icon: <TrashIcon /> }
 }
 
 const SERVER_VERSION: Section = { ...SECTIONS.backups, label: "Server version", icon: <InfoIcon /> }
@@ -167,7 +167,7 @@ export function SettingsPage({
           <StorageTab locked={!recoveryKey} history={history.stays} onRetry={history.retry} onUnlock={onUnlock} />
         )}
         {shown === "map" && <MapTab onTitle={setMapTitle} />}
-        {shown === "trash" && <TrashTab email={me.email} />}
+        {shown === "trash" && <TrashTab email={me.email} recoveryKey={recoveryKey} onUnlock={onUnlock} />}
         {shown === "transfer" && <TransferTab recoveryKey={recoveryKey} onUnlock={onUnlock} onImport={onImport} />}
       </div>
     </div>

@@ -3,7 +3,7 @@
  * every table set.
  */
 import assert from "node:assert/strict"
-import { randomBytes } from "node:crypto"
+import { randomBytes, randomUUID } from "node:crypto"
 import type { TestContext } from "node:test"
 import { mailSilentPhones } from "../src/devices/silentPhones.ts"
 import type { Mail } from "../src/mail/mail.ts"
@@ -55,7 +55,7 @@ export async function wholeHistory(t: TestContext) {
     payload: { keptKey: base64(randomBytes(60)) }
   })
   assert.equal(kept.statusCode, 204)
-  assert.equal((await asAnna("/api/trash", { from: "2020-01-01", to: "2020-01-02", points: 3 })).statusCode, 201)
+  assert.equal((await asAnna("/api/trash", { id: randomUUID(), sealed: base64(randomBytes(1052)) })).statusCode, 201)
   const places = await server.app.inject({
     method: "PUT",
     url: "/api/places",

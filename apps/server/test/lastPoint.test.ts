@@ -4,6 +4,7 @@ import { test } from "node:test"
 import type { StoredDay } from "../web/src/api.ts"
 import { fromBase64, toBase64 } from "../web/src/history/bytes.ts"
 import { blockKeyOf } from "../web/src/history/keys.ts"
+import type { Trashed } from "../web/src/history/trash.ts"
 import { lastPointOf } from "../web/src/history/lastPoint.ts"
 import { encodePoints, pack, sealBlock } from "../web/src/history/seal.ts"
 import type { ImportPoint } from "../web/src/import/dawarich.ts"
@@ -79,8 +80,11 @@ test("a point in the trash is no last point, while one recorded after trashing i
   const days: StoredDay[] = [
     { day: DAY, inventory: [await block(PHONE, [point(start + 60, 80), point(start + 120, 72)])] }
   ]
-  const trashedAt = (at: number) => [
-    { from: "2000-01-01", to: "2099-12-31", trashedAt: new Date(at * 1000).toISOString() }
+  const trashedAt = (at: number): Trashed[] => [
+    {
+      content: { kind: "days", from: "2000-01-01", to: "2099-12-31", points: 1 },
+      trashedAt: new Date(at * 1000).toISOString()
+    }
   ]
 
   assert.equal((await lastPointOf(seed, PHONE, days, trashedAt(start + 90))).point?.at, start + 120)

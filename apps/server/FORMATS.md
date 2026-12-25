@@ -233,3 +233,31 @@ The list is sealed as the places are, with the additional data `frame(["colota/t
 | `at`              | Unix seconds when the edit was made, from 2000-01-01                                   |
 
 A reader takes for each boundary the entry with the latest `at`, and of two with the same `at` the later in the list. It applies the entry as a block's trip edit is applied, only where the two points are next to each other, and in place of any edit a block lists for that boundary; `2` removes that one too. A reader skips an entry that isn't an object or breaks a rule of this table and every field it doesn't know. A writer replaces the readable entries of each boundary it edits with one and keeps everything else as it was, so the list holds one entry per edited boundary. Undoing an edit writes the boundary's action from before it, `2` where there was none. As for the places, every number is one a 64-bit float holds exactly, and the server keeps only the list stored last.
+
+## Trash
+
+A trash entry says which points every reader hides until the user restores them or the recording phone removes them for good (API.md, Trash). Each entry is an object of its own, which the browser seals. The server sees when it was moved and roughly how large it is, but not which points it hides.
+
+An entry is sealed like the device status, with the additional data `frame(["colota/trash/v1", id])`, where `id` is the entry's ID: a random UUID in lowercase that the writer draws, so an entry doesn't open under another one's ID. The plaintext is UTF-8 JSON padded with spaces to a power of two from 1 KiB to 16 KiB. It hides either whole dates or times:
+
+```json
+{ "kind": "days", "from": "2026-11-30", "to": "2026-12-01", "points": 2840 }
+```
+
+```json
+{ "kind": "trip", "zone": "Europe/Berlin", "ranges": [[1796029000, 1796030800]], "points": 31 }
+```
+
+| Field | Meaning |
+| --- | --- |
+| `kind` | `days`, or for times what the user picked: `trip`, `point` or `span` |
+| `from`, `to` | Of `days`: the first and last local date as `YYYY-MM-DD`, `to` not before `from` |
+| `ranges` | Of times: 1 to 500 pairs of Unix seconds, each the first and last second hidden, the second not before the first and at most 8640000000000, the last a browser can show |
+| `zone` | Of times: the zone the phone was in, as in a block's `zones`, for showing them |
+| `points` | How many recorded points the entry hid when it was moved, 0 or more, for showing it |
+
+A reader hides a point when its time is at most the entry's `trashedAt`, which the server sets, and, for `days`, its local date in the point's own zone lies from `from` to `to`, or for times its time lies in one of the ranges. Points recorded later stay, so a trashed today fills again. `ranges` can overlap and come in any order.
+
+A reader ignores a field it doesn't know. It takes an entry with `ranges` and a `kind` it doesn't know as a `span`. An entry that doesn't open or breaks a rule of this table hides nothing, and no phone removes anything for it.
+
+In a summary, `path` leads over the points since the summary point before it. Where a reader hides that one, it measures the distance to the next point straight instead.

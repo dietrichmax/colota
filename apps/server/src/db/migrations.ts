@@ -414,5 +414,20 @@ export const migrations = [
   alter table sessions no force row level security;
   update sessions set last_used_at = expires_at - interval '30 days';
   alter table sessions force row level security;
+  `,
+  `
+  -- What an entry hides is sealed (FORMATS.md, Trash). The server can't seal the dates of old entries, so they go.
+  do $$
+  begin
+    if exists (select from information_schema.columns where table_name = 'trash' and column_name = 'from_date') then
+      truncate trash;
+      alter table trash
+        drop column from_date,
+        drop column to_date,
+        drop column points,
+        add column sealed bytea not null;
+      create index on trash (user_id, trashed_at);
+    end if;
+  end $$;
   `
 ]

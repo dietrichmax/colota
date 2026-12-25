@@ -19,6 +19,10 @@ import { BOUNDARY_ACTION_MERGE, BOUNDARY_ACTION_SPLIT } from "../../../packages/
 const fixture = JSON.parse(readFileSync(new URL("../../../fixtures/server/v2.json", import.meta.url), "utf8"))
 const seed = fromBase64(fixture.seed.seed)
 const DAY = 20_430
+const trashedDays = (first: number, last: number): Trashed => ({
+  content: { kind: "days", from: dateOf(first), to: dateOf(last), points: 1 },
+  trashedAt: "2100-01-01T00:00:00Z"
+})
 const HOME = [52.52, 13.405]
 const OFFICE = [52.545, 13.36]
 
@@ -113,7 +117,7 @@ test("the count adds what each summary point stands for and leaves out the trash
     await storedDay(DAY + 40, noon(DAY + 40, 3)),
     await storedDay(DAY + 41, noon(DAY + 41, 5))
   ]
-  const trash = [{ from: dateOf(DAY + 41), to: dateOf(DAY + 41), trashedAt: "2100-01-01T00:00:00Z" }]
+  const trash = [trashedDays(DAY + 41, DAY + 41)]
 
   const { history } = await read({ days, trash })
 
@@ -177,8 +181,20 @@ for (const zone of ["Europe/Berlin", "America/New_York"]) {
     // An import fills a day in the middle.
     days[20] = await stored(DAY + 20, 900)
     await changes({ days }, [[18, 22]])
-    const trash = [{ from: dateOf(DAY + 30), to: dateOf(DAY + 31), trashedAt: "2100-01-01T00:00:00Z" }]
+    const trash = [trashedDays(DAY + 30, DAY + 31)]
     await changes({ days, trash }, [[27, 34]])
+    // A drive on its own goes to the trash and comes back.
+    const drive: Trashed = {
+      content: {
+        kind: "trip",
+        zone,
+        ranges: [[(DAY + 40) * 86_400 + 32_400, (DAY + 40) * 86_400 + 34_200]],
+        points: 31
+      },
+      trashedAt: "2100-01-01T00:00:00Z"
+    }
+    await changes({ days, trash: [...trash, drive] }, [[38, 42]])
+    await changes({ days, trash }, [[38, 42]])
     const at = (minute: number) => (DAY + 10) * 86_400 + minute * 60
     const edits: TripEdit[] = [{ before: at(554), after: at(555), action: BOUNDARY_ACTION_SPLIT, at: at(1500) }]
     await changes({ days, trash, edits }, [[8, 12]])
@@ -214,21 +230,18 @@ test("a part that doesn't open stays in the note while only the changed days are
 
 test("nothing is read again when the trash is emptied or it or an edit names days without history", async () => {
   const days = [await storedDay(DAY, workday(DAY)), await storedDay(DAY + 1, workday(DAY + 1))]
-  const entry = {
-    from: dateOf(DAY),
-    to: dateOf(DAY),
-    trashedAt: "2100-01-01T00:00:00Z",
-    purgeAt: "2100-01-31T00:00:00Z"
-  }
+  const entry = { ...trashedDays(DAY, DAY), purgeAt: "2100-01-31T00:00:00Z" }
   const { history } = await read({ days, trash: [entry] })
   const purging = { ...entry, purgeAt: "2100-01-02T00:00:00Z" }
-  const early = { from: "2020-01-01", to: "2020-01-02", trashedAt: "2100-01-01T00:00:00Z" }
+  const early = trashedDays(18_262, 18_263)
+  const unreadable: Trashed = { content: null, trashedAt: "2100-01-01T00:00:00Z" }
   // A time in milliseconds, as a faulty app could store it.
   const milliseconds: TripEdit = { before: DAY * 86_400_000, after: DAY * 86_400_000 + 1, action: 1, at: DAY * 86_400 }
 
   for (const change of [
     { trash: [purging] },
     { trash: [entry, early] },
+    { trash: [entry, unreadable] },
     { trash: [entry], edits: [milliseconds] },
     { trash: [entry], edits: null }
   ]) {

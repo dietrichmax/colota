@@ -4,7 +4,6 @@
  */
 
 import { lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { restoreTrash } from "../api.ts"
 import { longDate, rangeText, today } from "../utils/dates.ts"
 import { DayPicker } from "../components/features/history/DayPicker.tsx"
 import { daySub } from "../components/features/history/entryText.ts"
@@ -20,11 +19,16 @@ import { SpanSwitch } from "../components/features/history/SpanSwitch.tsx"
 import { RangeSummary } from "../components/features/history/RangeSummary.tsx"
 import { SelectedDay } from "../components/features/history/SelectedDay.tsx"
 import { SelectedEntry } from "../components/features/history/SelectedEntry.tsx"
+import { TimeSpanDialog } from "../components/features/history/TimeSpanDialog.tsx"
 import { UnreadableNote } from "../components/features/history/UnreadableNote.tsx"
 import { NamePlaceDialog } from "../components/features/places/NamePlaceDialog.tsx"
 import { useDay } from "../hooks/useDay.ts"
 import { usePlaces } from "../hooks/usePlaces.ts"
+import { useTrash } from "../hooks/useTrash.ts"
 import { type EditNote, storeWithUndo, useTripEdits } from "../hooks/useTripEdits.ts"
+import { countOf } from "../history/points.ts"
+import { type TimeSpan, visitSpan, WHOLE_DAY } from "../history/timeSpan.ts"
+import { timesOf } from "../history/trash.ts"
 import { mergeTrips } from "../history/tripEditing.ts"
 import { type NamedPlace, newPlaceTakes, withPlace } from "../../../../../packages/shared/src/places.ts"
 import { anchorOf, type DateRange, type Span, spanRange, unitOf } from "../history/range.ts"
@@ -80,15 +84,18 @@ export function DayPage({
   const named = { from, to, preset }
   const single = from === to
   const now = today()
-  const { state, retry, unreadable } = useDay(recoveryKey, range)
+  const { state, retry, hide, show, unreadable } = useDay(recoveryKey, range)
   const [view, setView] = useState<DayView>("map")
   const focusPicked = useRef(false)
+  const heading = useRef<HTMLHeadingElement>(null)
   const savedPlace = useRef(false)
   const [note, setNote] = useState<EditNote | null>(null)
   // A merge that ends after the user moved on leaves the day and the pick they moved to.
   const shownPlace = useRef(place)
   shownPlace.current = place
   const closeNote = useCallback(() => setNote(null), [])
+  const trash = useTrash(recoveryKey, { hide, show }, setNote)
+  const [span, setSpan] = useState<TimeSpan | null>(null)
   const { places, change } = usePlaces(recoveryKey)
   const tripEdits = useTripEdits(recoveryKey)
   const [naming, setNaming] = useState<Stay | null>(null)
@@ -150,16 +157,23 @@ export function DayPage({
     showOnMap()
   }
   // The card that held the focus goes, so the focus stays on the map it was over.
-  const focusMap = () => document.querySelector<HTMLElement>(".day-map canvas")?.focus()
+  const focusMap = () => (document.querySelector<HTMLElement>(".day-map canvas") ?? heading.current)?.focus()
   function showOnMap() {
     // Under 700px the list hides the map; the move tells a screen reader where the entry went.
     focusPicked.current = view === "trips"
     setView("map")
   }
-  async function undoTrash(id: string) {
-    setNote(null)
-    if (await restoreTrash(id)) return retry()
-    setNote({ key: `${id}-failed`, message: "Undo didn't work. Restore it under Settings › Trash." })
+  /** Moves the picked trip to the trash, or asks for the time span of the picked stay. */
+  async function trashEntry() {
+    if (picked!.kind === "trip") {
+      const { startTime: first, endTime: last } = picked!.trip
+      const content = timesOf("trip", found!.points, ({ at }) => at >= first && at <= last)
+      if (!(await trash.move(content!, "Trip moved to trash")) || shownPlace.current !== place || !heading.current)
+        return
+      select(null)
+      return focusMap()
+    }
+    setSpan(visitSpan(picked!, before, after))
   }
   /** Joins the trips on both sides of the picked stop and picks the trip they make. */
   async function merge([earlier, later]: readonly [TripEntry, TripEntry]) {
@@ -174,7 +188,9 @@ export function DayPage({
   return (
     <>
       <div className="day-header">
-        <h1>History</h1>
+        <h1 ref={heading} tabIndex={-1}>
+          History
+        </h1>
         <div className="day-range">
           <DayPicker range={named} today={now} onChange={pick} />
           {single && (
@@ -188,15 +204,10 @@ export function DayPage({
           <DayMenu
             range={range}
             today={now}
-            points={found?.points.length ?? 0}
-            onMoved={(entry) => {
-              setNote({
-                key: entry.id,
-                message: entry.from === entry.to ? "Day moved to trash" : "Days moved to trash",
-                undo: () => undoTrash(entry.id)
-              })
-              retry()
-            }}
+            points={found ? countOf(found.points) : 0}
+            send={trash.send}
+            onMoved={(entry) => trash.moved(entry, single ? "Day moved to trash" : "Days moved to trash")}
+            onTimeSpan={() => setSpan(WHOLE_DAY)}
           />
           {accountMenu}
         </div>
@@ -251,6 +262,7 @@ export function DayPage({
                               }
                             : undefined
                       }
+                      onTrash={trashEntry}
                       onClose={() => {
                         select(null)
                         focusMap()
@@ -331,6 +343,22 @@ export function DayPage({
             savedPlace.current = true
           }}
           onClose={() => setNaming(null)}
+        />
+      )}
+      {span && found && (
+        <TimeSpanDialog
+          date={from}
+          points={found.points}
+          span={span}
+          send={trash.send}
+          onMoved={(entry) => {
+            if (picked) {
+              select(null)
+              focusMap()
+            }
+            trash.moved(entry, span.visit ? "Visit moved to trash" : "Time span moved to trash")
+          }}
+          onClose={() => setSpan(null)}
         />
       )}
       {note && (
