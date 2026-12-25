@@ -229,6 +229,7 @@
   "cert.expiresIn_other": "{{n}}일 후 만료",
   "cert.failure.ca": "서버 인증서 확인이 실패해요",
   "cert.failure.client": "서버가 거부해요",
+  "cert.keychainGone": "Android 설정에서 삭제되었을 수 있어요. 다시 고르거나 여기에서 삭제하세요.",
   "cert.missingFields": "인증서 필드 누락",
   "cert.notSet": "설정 안 됨",
   "cert.source.keychain": "기기 인증 정보 저장소",

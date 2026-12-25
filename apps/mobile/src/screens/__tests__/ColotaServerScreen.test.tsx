@@ -225,6 +225,18 @@ it("pairs with a pasted link only after the user saw the host and pressed Pair",
   expect(screen.queryByTestId("pair-btn")).toBeNull()
 })
 
+it("pairs once on two presses inside one render, since the code works only once", async () => {
+  const screen = await renderScreen({ server, code: "token_123" })
+  const pair = await screen.findByTestId("pair-btn")
+
+  await act(async () => {
+    fireEvent.press(pair)
+    fireEvent.press(pair)
+  })
+
+  expect(mockPair).toHaveBeenCalledTimes(1)
+})
+
 it("asks for the same confirmation when a website or app opens the link", async () => {
   const screen = await renderScreen({ server, code: "token_123" })
 

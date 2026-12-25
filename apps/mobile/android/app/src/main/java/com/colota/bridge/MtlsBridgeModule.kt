@@ -112,10 +112,11 @@ class MtlsBridgeModule(reactContext: ReactApplicationContext) :
         } else {
             ClientCertSslContextProvider.getAndroidKeyStoreClientCertInfo()
         }
-        if (info == null) {
+        // An alias that reads as nothing is still the one sync uses, so it isn't reported as no certificate.
+        if (info == null && keychainAlias == null) {
             Arguments.createMap().apply { putBoolean("configured", false) }
         } else {
-            buildCertInfoMap(info).apply {
+            (info?.let { buildCertInfoMap(it) } ?: Arguments.createMap()).apply {
                 putBoolean("configured", true)
                 putString("source", if (keychainAlias != null) "keychain" else "p12")
             }
@@ -220,10 +221,7 @@ class MtlsBridgeModule(reactContext: ReactApplicationContext) :
                 buildCertInfoMap(info).apply { putBoolean("configured", true) }
             } catch (e: Exception) {
                 AppLogger.w(TAG, "Stored server CA could not be parsed: ${e.message}")
-                Arguments.createMap().apply {
-                    putBoolean("configured", true)
-                    putString("error", e.message ?: "CA unreadable")
-                }
+                Arguments.createMap().apply { putBoolean("configured", true) }
             }
         }
     }

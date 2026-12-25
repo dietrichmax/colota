@@ -45,24 +45,21 @@ export function ConnectionScreen({ navigation }: ScreenProps) {
   useFocusEffect(
     useCallback(() => {
       let cancelled = false
-      const refresh = async () => {
+      // Each read stands alone, so one that fails leaves the other rows filled.
+      const show = async <T,>(read: Promise<T>, apply: (value: T) => void) => {
         try {
-          const [nextStats, online, fix, nextAuth, cert] = await Promise.all([
-            NativeLocationService.getStats(),
-            NativeLocationService.isNetworkAvailable(),
-            NativeLocationService.getMostRecentLocation(),
-            NativeLocationService.getAuthConfig(),
-            MtlsService.getClientCertInfo()
-          ])
-          if (cancelled) return
-          setStats(nextStats)
-          setDeviceOnline(online)
-          setHasFix(fix !== null)
-          setAuth(nextAuth)
-          setCertInfo(cert)
+          const value = await read
+          if (!cancelled) apply(value)
         } catch (err) {
           logger.error("[ConnectionScreen] Failed to read the server state:", err)
         }
+      }
+      const refresh = () => {
+        show(NativeLocationService.getStats(), setStats)
+        show(NativeLocationService.isNetworkAvailable(), setDeviceOnline)
+        show(NativeLocationService.getMostRecentLocation(), (fix) => setHasFix(fix !== null))
+        show(NativeLocationService.getAuthConfig(), setAuth)
+        show(MtlsService.getClientCertInfo(), setCertInfo)
       }
       refresh()
       const subs = ["onSyncProgress", "onSyncError", "onLocationUpdate"].map((event) =>
@@ -114,7 +111,7 @@ export function ConnectionScreen({ navigation }: ScreenProps) {
           hasFix={hasFix}
           requestSummary={requestSummary}
           authSummary={authSummary(auth)}
-          certificateSummary={certificate.rowSub}
+          certificateSummary={certInfo ? certificate.rowSub : ""}
           navigation={navigation}
         />
       </ScrollView>

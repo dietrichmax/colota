@@ -81,6 +81,7 @@ Once imported, the cert lives in the OS keystore - not in the app's regular sett
 - If you imported a `.p12`, uninstalling Colota removes it - re-import after reinstall.
 - The Trusted server CA is a public certificate; it is stored encrypted with the other credentials and included in encrypted backups.
 - A certificate inside 30 days of its expiry reads **Expires in N days** on the card, on the Connection screen's Client certificate row and appended to the sync line, so a failing sync shows its cause.
+- A device certificate that was removed in Android settings reads **Cannot be read**. Pick it again or remove it in Colota.
 
 ### Removing
 

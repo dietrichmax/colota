@@ -531,6 +531,21 @@ describe("AutoExportScreen", () => {
     })
   })
 
+  it("keeps what is being typed when an export finishes, and saves that on blur", async () => {
+    const { getByTestId, getByDisplayValue } = render(<AutoExportScreen {...mockProps} />)
+    await waitFor(() => expect(getByDisplayValue("colota_export_{date}_{time}")).toBeTruthy())
+    fireEvent.changeText(getByTestId("numeric-input-Files to keep"), "25")
+    fireEvent.changeText(getByDisplayValue("colota_export_{date}_{time}"), "colota_export_{date}_{ti")
+
+    await act(async () => {
+      DeviceEventEmitter.emit("onAutoExportComplete", { success: true, fileName: null, rowCount: 0, error: null })
+    })
+
+    expect(getByDisplayValue("colota_export_{date}_{ti")).toBeTruthy()
+    fireEvent(getByTestId("numeric-input-Files to keep"), "blur")
+    await waitFor(() => expect(mockSaveSetting).toHaveBeenCalledWith("autoExportRetentionCount", "25"))
+  })
+
   it("retention 0 saves as unlimited", async () => {
     const { getByTestId, getByText } = render(<AutoExportScreen {...mockProps} />)
 
@@ -997,6 +1012,19 @@ describe("AutoExportScreen", () => {
     await waitFor(() => {
       expect(mockSaveSetting).toHaveBeenCalledWith("autoExportMonthlyDom", "15")
     })
+  })
+
+  it("shows the saved day again after a half-typed one left with Monthly", async () => {
+    const status = await mockGetAutoExportStatus()
+    mockGetAutoExportStatus.mockResolvedValue({ ...status, interval: "monthly", monthlyDom: 15 })
+    const { findByTestId, getByTestId, getByText } = render(<AutoExportScreen {...mockProps} />)
+    fireEvent.changeText(await findByTestId("numeric-input-Day of month"), "3")
+
+    fireEvent.press(getByText("Daily"))
+    fireEvent.press(getByText("Monthly"))
+
+    expect(getByTestId("numeric-input-Day of month").props.value).toBe("15")
+    await waitFor(() => expect(mockSaveSetting).toHaveBeenCalledWith("autoExportInterval", "monthly"))
   })
 
   it("clamps day-of-month to 31", async () => {

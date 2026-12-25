@@ -229,6 +229,7 @@
   "cert.expiresIn_other": "Expires in {{n}} days",
   "cert.failure.ca": "server certificate checks will fail",
   "cert.failure.client": "the server will refuse it",
+  "cert.keychainGone": "It may have been removed in Android settings. Pick it again or remove it here.",
   "cert.missingFields": "Missing certificate fields",
   "cert.notSet": "Not set",
   "cert.source.keychain": "device credential store",
