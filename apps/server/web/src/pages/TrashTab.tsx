@@ -3,12 +3,14 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { useState } from "react"
-import { emptyTrash, readTrash, restoreTrash, type TrashEntry } from "../api.ts"
+import { type ReactNode, useCallback, useState } from "react"
+import { emptyTrash, readTrash, restoreTrash } from "../api.ts"
 import { Button } from "../components/ui/Button.tsx"
-import { dayOf, rangeText, today } from "../utils/dates.ts"
+import { openTrash } from "../history/trash.ts"
+import { trashRows, type TrashRow } from "../components/features/history/trashText.ts"
+import { today } from "../utils/dates.ts"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
-import { TrashIcon } from "../components/ui/icons.tsx"
+import { CalendarIcon, ClockIcon, LockIcon, PointIcon, TripIcon } from "../components/ui/icons.tsx"
 import { ListRow } from "../components/ui/ListRow.tsx"
 import { PasswordForm } from "../components/ui/PasswordForm.tsx"
 import { Row, Rows } from "../components/ui/Rows.tsx"
@@ -17,21 +19,33 @@ import { loginKey } from "../password/index.ts"
 import { withLoginKey } from "../utils/signIn.ts"
 import { useLoad } from "../hooks/useLoad.ts"
 
-const pointsText = (points: number) => (points === 1 ? "1 point" : `${points.toLocaleString()} points`)
-
-function statusOf(entry: TrashEntry, now: number) {
-  const due = Date.parse(entry.purgeAt) <= now
-  return `${pointsText(entry.points)} · ${due ? "Waiting for your phone to delete them" : `Deleted for good on ${dayOf(entry.purgeAt)}`}`
+const ICONS: Record<NonNullable<TrashRow["kind"]>, ReactNode> = {
+  days: <CalendarIcon />,
+  trip: <TripIcon />,
+  point: <PointIcon />,
+  span: <ClockIcon />
 }
 
-export function TrashTab({ email }: { email: string }) {
-  const { data, failed, reload } = useLoad(readTrash)
+type Props = {
+  email: string
+  /** Null while the history is locked. */
+  recoveryKey: Uint8Array | null
+  onUnlock: () => void
+}
+
+export function TrashTab({ email, recoveryKey, onUnlock }: Props) {
+  const read = useCallback(async () => {
+    const stored = await readTrash()
+    return { stored, entries: recoveryKey && (await openTrash(recoveryKey, stored)) }
+  }, [recoveryKey])
+  const { data, failed, reload } = useLoad(read)
   const [emptying, setEmptying] = useState(false)
   const [restoreFailed, setRestoreFailed] = useState(false)
 
-  async function restore(id: string) {
+  async function restore(ids: string[]) {
     setRestoreFailed(false)
-    if (!(await restoreTrash(id))) setRestoreFailed(true)
+    const restored = await Promise.all(ids.map(restoreTrash))
+    if (restored.includes(false)) setRestoreFailed(true)
     reload()
   }
 
@@ -47,24 +61,27 @@ export function TrashTab({ email }: { email: string }) {
     return <ErrorMessage onRetry={reload}>Loading the trash didn't work.</ErrorMessage>
   }
   if (!data) return null
+  // Null at once after Lock, before the trash is read again.
+  const entries = recoveryKey && data.entries
+  const locked = data.stored.length > 0 && !entries
   const now = Date.now()
-  const restorable = data.some((entry) => Date.parse(entry.purgeAt) > now)
+  const rows = trashRows(entries ?? [], now, today())
 
   return (
     <>
-      {restoreFailed && <ErrorMessage>Restoring didn't work. Try again.</ErrorMessage>}
+      {restoreFailed && <ErrorMessage>Restoring didn't work.</ErrorMessage>}
       <Rows
         label="Trash"
         titled
         action={
-          restorable &&
+          data.stored.some(({ purgeAt }) => Date.parse(purgeAt) > now) &&
           !emptying && (
             <Button variant="plain" onClick={() => setEmptying(true)}>
               Empty trash
             </Button>
           )
         }
-        footer="Days in the trash are hidden on every device and in exports, but not in files you already saved. After 30 days, or once you empty the trash, your phone deletes them for good."
+        footer="Items in the trash are hidden on every device and in exports, but not in files you already saved. After 30 days, or once you empty the trash, your phone deletes them for good."
       >
         {emptying && (
           <div className="row stacked">
@@ -82,20 +99,23 @@ export function TrashTab({ email }: { email: string }) {
             />
           </div>
         )}
-        {data.length === 0 && <Row label="Nothing in the trash." />}
-        {data.map((entry) => (
+        {data.stored.length === 0 && <Row label="Nothing in the trash." />}
+        {locked && (
+          <Row label={data.stored.length === 1 ? "1 item" : `${data.stored.length.toLocaleString()} items`}>
+            <Button variant="plain" onClick={onUnlock}>
+              Unlock to see them
+            </Button>
+          </Row>
+        )}
+        {rows.map(({ ids, kind, title, status, due }) => (
           <ListRow
-            key={entry.id}
-            icon={<TrashIcon />}
-            title={rangeText(entry, today())}
-            status={statusOf(entry, now)}
+            key={ids[0]}
+            icon={kind ? ICONS[kind] : <LockIcon />}
+            title={title}
+            status={status}
             actions={
-              Date.parse(entry.purgeAt) > now && (
-                <Button
-                  variant="plain"
-                  aria-label={`Restore ${rangeText(entry, today())}`}
-                  onClick={() => restore(entry.id)}
-                >
+              !due && (
+                <Button variant="plain" aria-label={`Restore ${title}`} onClick={() => restore(ids)}>
                   Restore
                 </Button>
               )

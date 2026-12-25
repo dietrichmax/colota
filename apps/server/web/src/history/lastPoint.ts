@@ -3,10 +3,10 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { readDays, readTrash, type StoredDay } from "../api.ts"
+import { readDays, type StoredDay } from "../api.ts"
 import { openDays } from "./day.ts"
 import type { Point } from "./points.ts"
-import { type Trashed, withoutTrash } from "./trash.ts"
+import { readOpenTrash, type Trashed, withoutTrash } from "./trash.ts"
 
 type LastPoint = { point: Point | null; unreadable: number }
 
@@ -27,6 +27,6 @@ export async function lastPointOf(
 
 /** The phone's newest point, from the one UTC day the server lists as its newest. */
 export async function readLastPoint(recoveryKey: Uint8Array, identity: string, lastDay: number): Promise<LastPoint> {
-  const [days, trash] = await Promise.all([readDays(lastDay, lastDay), readTrash()])
+  const [days, trash] = await Promise.all([readDays(lastDay, lastDay), readOpenTrash(recoveryKey)])
   return lastPointOf(recoveryKey, identity, days, trash)
 }

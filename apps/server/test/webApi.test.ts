@@ -36,6 +36,7 @@ import {
   readUnlockAnswer,
   removeDevice,
   rename,
+  restoreTrash,
   RequestError,
   requestReset,
   resetPassword,
@@ -536,7 +537,7 @@ test("a request a dialog waits for gives up after 30 seconds, since the dialog c
     () => changeLogin(change),
     forgetKeptKey,
     () => storeKeptKey("key"),
-    () => moveToTrash("2026-12-24", "2026-12-24", 3),
+    () => moveToTrash("id", "sealed"),
     () => readList(list),
     () => writeList(list, 1, "sealed"),
     () => deleteMapLayer("layer-1")
@@ -549,6 +550,19 @@ test("a request a dialog waits for gives up after 30 seconds, since the dialog c
     await request().catch(() => {})
     assert.equal(calls[0].init?.signal, limit, String(request))
     assert.deepEqual(timeout.mock.calls[0].arguments, [30_000])
+  }
+})
+
+test("restoring an entry that went already worked, while one whose points are being deleted for good can't be", async (t) => {
+  for (const [status, restored] of [
+    [204, true],
+    [404, true],
+    [409, false],
+    [429, false]
+  ] as const) {
+    t.mock.restoreAll()
+    answer(t, new Response(null, { status }))
+    assert.equal(await restoreTrash("id"), restored, String(status))
   }
 })
 

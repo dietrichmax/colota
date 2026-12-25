@@ -3,15 +3,14 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { createHash } from "node:crypto"
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
-import { bytes, strictObject } from "../http/schemas.ts"
+import { deviceHas } from "../http/etag.ts"
+import { sealedJson, strictObject } from "../http/schemas.ts"
 import { countSessionRead } from "../http/limits.ts"
 import { PLACES, readList, type SealedList, storeList, TRIP_EDITS } from "../lists/sealedLists.ts"
 
-// A 12-byte IV and a 16-byte tag around plaintext padded to a power of two from 1 KiB to 256 KiB (FORMATS.md).
-const SEALED_SIZES = [1, 2, 4, 8, 16, 32, 64, 128, 256].map((kib) => kib * 1024 + 28)
+const SEALED = sealedJson(1, 2, 4, 8, 16, 32, 64, 128, 256)
 
 /**
  * The account's named places and its trip edits, each one sealed list that the browser and every phone of the user
@@ -26,7 +25,7 @@ function listRoutes(app: FastifyInstance, pool: Pool, list: SealedList) {
   type Body = { version: number } & Record<SealedList["column"], string>
   const body = strictObject({
     version: { type: "integer", minimum: 0, maximum: 2147483646 },
-    [list.column]: { anyOf: SEALED_SIZES.map(bytes) }
+    [list.column]: SEALED
   })
   const answer = ({ version, sealed }: { version: number; sealed: string | null }) => ({
     version,
@@ -46,19 +45,11 @@ function listRoutes(app: FastifyInstance, pool: Pool, list: SealedList) {
   })
 
   // The tag hashes the bytes, not the version, since a restore can bring a version back with another list.
-  app.get<{ Headers: { "if-none-match"?: string } }>(
-    `/v1/${path}`,
-    { config: { device: "read" } },
-    async ({ device, headers }, reply) => {
-      const stored = await readList(pool, device, list)
-      if (stored.sealed) {
-        const tag = `"${createHash("sha256").update(stored.sealed, "base64").digest("base64")}"`
-        reply.header("etag", tag)
-        if (headers["if-none-match"] === tag) return reply.code(304).send()
-      }
-      return answer(stored)
-    }
-  )
+  app.get(`/v1/${path}`, { config: { device: "read" } }, async (request, reply) => {
+    const stored = await readList(pool, request.device, list)
+    if (stored.sealed && deviceHas(request, reply, Buffer.from(stored.sealed, "base64"))) return reply.code(304).send()
+    return answer(stored)
+  })
 
   app.put<{ Body: Body }>(
     `/v1/${path}`,

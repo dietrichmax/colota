@@ -169,7 +169,26 @@ test("the block key opens the account's trip edits under their own label, as JSO
   assert.throws(() => openUnder("colota/places/v1"))
 })
 
-test("the server takes the account, every block, the status, the places and the trip edits of the test vectors", async (t) => {
+test("the block key opens each trash entry for its own ID only, as JSON padded with spaces to 1 KiB", () => {
+  const [first, second] = fixture.trash
+  const openAs = (bytes: Buffer, id: string) =>
+    open(
+      base64(fixture.seed.block),
+      bytes.subarray(0, 12),
+      bytes.subarray(12),
+      frame([Buffer.from("colota/trash/v1"), Buffer.from(id)])
+    )
+  for (const { id, fields, plaintext, bytes } of [first, second]) {
+    assert.equal(base64(bytes).length, 12 + 1024 + 16)
+    const opened = openAs(base64(bytes), id)
+    assert.equal(opened.toString("base64"), plaintext)
+    assert.deepEqual(JSON.parse(opened.toString()), fields)
+  }
+  // The server can't swap two entries, or a restore would show the wrong points.
+  assert.throws(() => openAs(base64(first.bytes), second.id))
+})
+
+test("the server takes the account, every block, the status, the lists and the trash of the test vectors", async (t) => {
   const { account, device, seed, day } = fixture
   const server = await start(t, undefined, { account, device, keyCheck: seed.keyCheck })
 
@@ -212,4 +231,13 @@ test("the server takes the account, every block, the status, the places and the 
     payload: { version: 0, edits: fixture.tripEdits.bytes }
   })
   assert.equal(tripEdits.statusCode, 200)
+  for (const { id, bytes } of fixture.trash) {
+    const moved = await server.app.inject({
+      method: "POST",
+      url: "/api/trash",
+      cookies: { "__Host-session": server.session },
+      payload: { id, sealed: bytes }
+    })
+    assert.equal(moved.statusCode, 201)
+  }
 })

@@ -290,6 +290,20 @@ const tripEdits = Buffer.concat([
   encrypt(blockKey, tripEditsIv, tripEditsPlaintext, frame([Buffer.from("colota/trip-edits/v1")]))
 ])
 
+// The browser moved the day's second point to the trash, and with another entry the whole date, which its last point lies after.
+const trash = [
+  { id: "5d0c7a4e-1b7f-4c36-9a52-6e8d3f2b1c90", kind: "point", zone: ZONES[0], ranges: [[28_860, 28_860].map(sealed)] },
+  { id: "c2f9e1d8-3a64-4b05-8d17-90ab4c5e6f71", kind: "days", from: "2026-11-30", to: "2026-11-30" }
+].map(({ id, ...entry }) => {
+  const fields = { ...entry, points: entry.kind === "days" ? 2 : 1 }
+  const plaintext = Buffer.alloc(1024, " ")
+  plaintext.write(JSON.stringify(fields))
+  const iv = fixed(`trash/${id}/iv`, 12)
+  const context = frame([Buffer.from("colota/trash/v1"), Buffer.from(id)])
+  const bytes = Buffer.concat([iv, encrypt(blockKey, iv, plaintext, context)])
+  return { id, fields, plaintext: base64(plaintext), bytes: base64(bytes) }
+})
+
 const fixture = {
   day,
   account,
@@ -317,7 +331,8 @@ const fixture = {
   },
   status: { id: statusId, fields: statusFields, plaintext: base64(statusPlaintext), bytes: base64(status) },
   places: { fields: placesFields, plaintext: base64(placesPlaintext), bytes: base64(places) },
-  tripEdits: { fields: tripEditsFields, plaintext: base64(tripEditsPlaintext), bytes: base64(tripEdits) }
+  tripEdits: { fields: tripEditsFields, plaintext: base64(tripEditsPlaintext), bytes: base64(tripEdits) },
+  trash
 }
 
 writeFileSync(OUT, await format(JSON.stringify(fixture), { ...(await resolveConfig(OUT)), parser: "json" }))

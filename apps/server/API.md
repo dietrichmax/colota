@@ -127,13 +127,13 @@ Single points are deleted by replacing the day's block. A day from before a swit
 
 ### Trash
 
-The user moves local dates to the trash in the browser. Their points stay in their blocks: every reader hides the points whose local date, in the point's own zone, lies from `from` to `to` of an entry and whose time is at most its `trashedAt`. Points recorded later on those dates, as on a trashed today, stay. The browser restores an entry by deleting it until it is due, 30 days after it was trashed or at once when the user empties the trash.
+The user moves days, trips, time spans and single points to the trash in the browser. Their points stay in their blocks: every reader hides the points an entry names, as `FORMATS.md` describes (Trash), if they were recorded until its `trashedAt`. The browser restores an entry by deleting it until it is due, 30 days after it was trashed or at once when the user empties the trash.
 
-`GET /v1/trash` answers `{"trash": [{"id", "from", "to", "trashedAt", "due"}]}`, oldest dates first, to every device of the account. `from` and `to` are dates as `YYYY-MM-DD`, `trashedAt` is Unix seconds.
+`GET /v1/trash` answers `{"trash": [{"id", "sealed", "trashedAt", "due"}]}`, oldest entry first, to every device of the account. `sealed` is the entry in base64, `trashedAt` is Unix seconds. The answer comes with an `ETag`, in quotes. A device that sends it back as `If-None-Match` gets 304 without a body until an entry comes, goes or falls due, so it keeps the last list to go on removing due entries from.
 
 The recording phone removes each due entry for good:
 
-1. It reads the UTC days around those dates back and drops its own points of the entry.
+1. It reads back every UTC day the entry can hide points of and drops its own points of the entry.
 2. It deletes every UTC day that held a point of the entry (see Deleting) and uploads the day again without them: its own points as usual, the points it read and doesn't hold itself in a block of a series of their own, all sealed at `deletedAt` or later.
 3. It sends `DELETE /v1/trash/:id` once every delete is answered. The entry goes, so the points would show again if a block still held them.
 

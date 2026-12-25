@@ -321,12 +321,17 @@ export function App() {
             )}
             {page === "trip" && recoveryKey && date && start && (
               <TripPage
-                key={routeHash(route)}
+                key={date}
                 recoveryKey={recoveryKey}
                 version={me.version}
                 date={date}
                 start={start}
                 accountMenu={account}
+                onStart={(start) => {
+                  const moved = { ...route, start }
+                  history.replaceState(history.state, "", routeHash(moved))
+                  setRoute(moved)
+                }}
                 onOpenDay={(selected) => {
                   setPlace({ from: date, to: date, selected, day: null })
                   back({ page: "history", tab: null })

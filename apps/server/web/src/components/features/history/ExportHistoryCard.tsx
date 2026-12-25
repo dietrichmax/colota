@@ -4,10 +4,12 @@
  */
 
 import { useEffect, useRef, useState } from "react"
-import { readAccount, readDays, readTrash } from "../../../api.ts"
+import { readAccount, readDays } from "../../../api.ts"
 import { saveFile } from "../../../history/exportFile.ts"
 import { exportHistory, type ExportProgress } from "../../../history/exportHistory.ts"
 import type { ExportFormat } from "../../../history/exportText.ts"
+import { pointsText } from "./pointText.ts"
+import { readOpenTrash } from "../../../history/trash.ts"
 import { wait } from "../../../utils/wait.ts"
 import { Button } from "../../ui/Button.tsx"
 import { Card } from "../../ui/Card.tsx"
@@ -41,7 +43,7 @@ export function ExportHistoryCard({ recoveryKey, onUnlock }: Props) {
     let pace: Pace = { at: Date.now(), done: 0 }
     setState({ kind: "running", progress: null, pace })
     try {
-      const [account, trash] = await Promise.all([readAccount(), readTrash()])
+      const [account, trash] = await Promise.all([readAccount(), readOpenTrash(recoveryKey)])
       if (account?.firstDay == null || account.lastDay == null) return setState({ kind: "empty" })
       const range = { firstDay: account.firstDay, lastDay: account.lastDay, trash }
       const result = await exportHistory(
@@ -98,7 +100,7 @@ export function ExportHistoryCard({ recoveryKey, onUnlock }: Props) {
         <>
           {state.kind === "saved" && (
             <p className="card-text" role="status">
-              Saved {state.points === 1 ? "1 point" : `${state.points.toLocaleString()} points`} as {state.name}.
+              Saved {pointsText(state.points)} as {state.name}.
             </p>
           )}
           {state.kind === "saved" && state.unreadable > 0 && (

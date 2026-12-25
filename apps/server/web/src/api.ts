@@ -572,21 +572,21 @@ export async function readLiveBlocks(id: string, after: number, signal?: AbortSi
   )
 }
 
-/** Local dates whose points are hidden until the phone removes them for good at `purgeAt`. */
-export type TrashEntry = { id: string; from: string; to: string; points: number; trashedAt: string; purgeAt: string }
+/** An entry as the server keeps it; `history/trash.ts` opens it. */
+export type StoredTrash = { id: string; sealed: string; trashedAt: string; purgeAt: string }
 
-export const readTrash = () => getJson<TrashEntry[]>("/api/trash", Array.isArray)
+export const readTrash = () => getJson<StoredTrash[]>("/api/trash", Array.isArray)
 
 /** The new entry, or null when it didn't work. */
-export async function moveToTrash(from: string, to: string, points: number): Promise<TrashEntry | null> {
-  const res = await sendForDialog("/api/trash", jsonInit({ from, to, points }))
-  return res?.ok ? ((await res.json().catch(() => null)) as TrashEntry | null) : null
+export async function moveToTrash(id: string, sealed: string): Promise<StoredTrash | null> {
+  const res = await sendForDialog("/api/trash", jsonInit({ id, sealed }))
+  return res?.ok ? ((await res.json().catch(() => null)) as StoredTrash | null) : null
 }
 
-/** False when it didn't reach the server or was refused for a limit; 404 and 409 show in the reloaded list. */
+/** Also true when the entry went already, as from another tab; false once its points are being deleted for good. */
 export async function restoreTrash(id: string): Promise<boolean> {
   const res = await send(`/api/trash/${encodeURIComponent(id)}`, { method: "DELETE" })
-  return res !== null && (res.ok || res.status === 404 || res.status === 409)
+  return res !== null && (res.ok || res.status === 404)
 }
 
 /** A list the browser seals and replaces whole (FORMATS.md), and the field the server carries it in. */

@@ -13,7 +13,7 @@ export const object = (required: Properties, optional: Properties = {}) => ({
   properties: { ...required, ...optional }
 })
 
-/** For the device routes and the sealed lists: refuses a field it doesn't know, so a newer app can't lose data silently. */
+/** For the device routes, the sealed lists and the trash: refuses a field it doesn't know, so a newer app can't lose data silently. */
 export const strictObject = (required: Properties, optional?: Properties) => ({
   ...object(required, optional),
   additionalProperties: { not: {} }
@@ -32,6 +32,9 @@ export function bytes(length: number) {
   const full = Math.floor(length / 3) * 4 + [0, 1, 2][length % 3]
   return { type: "string", pattern: `^[A-Za-z0-9+/]{${full}}${last}$` }
 }
+
+/** What the browser and the phone seal: a 12-byte IV and a 16-byte tag around JSON padded to a power of two (FORMATS.md). */
+export const sealedJson = (...kib: number[]) => ({ anyOf: kib.map((size) => bytes(size * 1024 + 28)) })
 
 /** A UTC day since 1970. */
 export const dayNumber = { type: "integer", minimum: 0, maximum: 2147483647 }

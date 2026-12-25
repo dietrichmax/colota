@@ -19,7 +19,7 @@ export type HistoryState = { days: Map<number, string>; trash: Trashed[]; edits:
 /** The state from an answer without blocks; of the trash only what hides points, so emptying it changes nothing here. */
 export const historyState = (days: StoredDay[], trash: Trashed[], edits: TripEdit[] | null): HistoryState => ({
   days: new Map(days.map(({ day, inventory }) => [day, inventory.map(({ hash }) => hash).join()])),
-  trash: trash.map(({ from, to, trashedAt }) => ({ from, to, trashedAt })),
+  trash: trash.map(({ content, trashedAt }) => ({ content, trashedAt })),
   edits
 })
 
@@ -52,12 +52,19 @@ function differing<T>(old: T[], now: T[]): T[] {
   ]
 }
 
+/** The UTC days an entry hides points of; a local date has them from the UTC day before it to the one after. */
+const trashedDays = ({ content }: Trashed): number[] =>
+  content === null
+    ? []
+    : content.kind === "days"
+      ? [dayNumber(content.from) - 1, dayNumber(content.to) + 1]
+      : content.ranges.flat().map(dayOf)
+
 /** The UTC days from the first to the last whose points or trips changed, or null. */
 function changedDays(old: HistoryState, now: HistoryState): [number, number] | null {
   const changed = [
     ...[...old.days.keys(), ...now.days.keys()].filter((day) => old.days.get(day) !== now.days.get(day)),
-    // A local date has points in the UTC days from the one before to the one after.
-    ...differing(old.trash, now.trash).flatMap(({ from, to }) => [dayNumber(from) - 1, dayNumber(to) + 1]),
+    ...differing(old.trash, now.trash).flatMap(trashedDays),
     ...differing(old.edits ?? [], now.edits ?? []).flatMap(({ before, after }) => [dayOf(before), dayOf(after)])
   ].sort((a, b) => a - b)
   return changed.length ? [changed[0], changed[changed.length - 1]] : null

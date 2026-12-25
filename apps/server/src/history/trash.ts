@@ -3,76 +3,57 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { randomUUIDv7 } from "node:crypto"
 import type { Pool } from "pg"
 import { lockRecording } from "./blocks.ts"
 import { inHousehold } from "../db/database.ts"
 import type { Device } from "../devices/devices.ts"
 import { failure } from "../errors.ts"
 
-/** Days a trashed range can be restored before the recording phone removes it for good. */
+/** Days an entry can be restored before the recording phone removes its points for good. */
 const TRASH_DAYS = 30
 const MAX_ENTRIES = 1000
-const MAX_SPAN_DAYS = 400
-const FIRST_DATE = "2000-01-01"
 
 type Owner = { householdId: string; id: string }
 
-type TrashEntry = {
-  id: string
-  from: string
-  to: string
-  points: number
-  trashedAt: Date
-  purgeAt: Date
-}
+/** `sealed` says which points the entry hides, which only the account's browsers and phones can read. */
+type TrashEntry = { id: string; sealed: string; trashedAt: Date; purgeAt: Date }
 
-const COLUMNS = `id, to_char(from_date, 'YYYY-MM-DD') as "from", to_char(to_date, 'YYYY-MM-DD') as "to", points,
-  trashed_at as "trashedAt", purge_at as "purgeAt"`
+const COLUMNS = `id, sealed, trashed_at as "trashedAt", purge_at as "purgeAt"`
 
-function isDate(value: string) {
-  const date = new Date(`${value}T00:00:00Z`)
-  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value)
-}
-const dayOf = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000
-
-/** Throws 400 unless `from` to `to` are real local dates from 2000 to tomorrow, at most `MAX_SPAN_DAYS` long. */
-function checkRange(from: string, to: string) {
-  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
-  const valid =
-    isDate(from) &&
-    isDate(to) &&
-    from >= FIRST_DATE &&
-    from <= to &&
-    to <= tomorrow &&
-    dayOf(to) - dayOf(from) < MAX_SPAN_DAYS
-  if (!valid) throw failure(400, "This range of dates is not valid")
-}
+type Stored<T> = Omit<T, "sealed"> & { sealed: Buffer }
+const answerOf = <T extends { sealed: string }>(row: Stored<T>) => ({ ...row, sealed: row.sealed.toString("base64") })
 
 export async function listTrash(pool: Pool, user: Owner): Promise<TrashEntry[]> {
   const { rows } = await inHousehold(pool, user.householdId, (client) =>
-    client.query<TrashEntry>(`select ${COLUMNS} from trash where user_id = $1 order by from_date desc`, [user.id])
+    client.query<Stored<TrashEntry>>(`select ${COLUMNS} from trash where user_id = $1 order by trashed_at desc, id`, [
+      user.id
+    ])
   )
-  return rows
+  return rows.map(answerOf)
 }
 
 /**
- * Hides the points of `from` to `to` (local dates) recorded until now everywhere; `points` is what the browser counted,
- * for the list.
+ * Stores an entry, which hides points recorded until now everywhere. The browser draws the ID, so a second try after a
+ * lost answer gets the entry the first one stored.
  */
-export function moveToTrash(pool: Pool, user: Owner, from: string, to: string, points: number): Promise<TrashEntry> {
-  checkRange(from, to)
+export function moveToTrash(pool: Pool, user: Owner, id: string, sealed: Buffer): Promise<TrashEntry> {
   return inHousehold(pool, user.householdId, async (client) => {
+    const stored = () =>
+      client.query<Stored<TrashEntry>>(`select ${COLUMNS} from trash where id = $1 and user_id = $2`, [id, user.id])
+    const { rows: earlier } = await stored()
+    if (earlier.length) return answerOf(earlier[0])
     const { rows: count } = await client.query<{ n: string }>("select count(*) as n from trash where user_id = $1", [
       user.id
     ])
     if (Number(count[0].n) >= MAX_ENTRIES) throw failure(409, "The trash is full. Empty it first")
-    const { rows } = await client.query<TrashEntry>(
-      `insert into trash (id, user_id, household_id, from_date, to_date, points, purge_at)
-       values ($1, $2, $3, $4, $5, $6, now() + make_interval(days => $7)) returning ${COLUMNS}`,
-      [randomUUIDv7(), user.id, user.householdId, from, to, points, TRASH_DAYS]
+    await client.query(
+      `insert into trash (id, user_id, household_id, sealed, purge_at)
+       values ($1, $2, $3, $4, now() + make_interval(days => $5)) on conflict (id) do nothing`,
+      [id, user.id, user.householdId, sealed, TRASH_DAYS]
     )
-    return rows[0]
+    const { rows } = await stored()
+    if (!rows.length) throw failure(409, "This ID is taken")
+    return answerOf(rows[0])
   })
 }
 
@@ -97,19 +78,18 @@ export async function emptyTrash(pool: Pool, user: Owner): Promise<void> {
   )
 }
 
-type PhoneEntry = { id: string; from: string; to: string; trashedAt: number; due: boolean }
+type PhoneEntry = { id: string; sealed: string; trashedAt: number; due: boolean }
 
 /** What a phone hides, and which entries it removes for good because they are due. */
 export async function trashOfDevice(pool: Pool, device: Device): Promise<PhoneEntry[]> {
   const { rows } = await inHousehold(pool, device.householdId, (client) =>
-    client.query<PhoneEntry>(
-      `select id, to_char(from_date, 'YYYY-MM-DD') as "from", to_char(to_date, 'YYYY-MM-DD') as "to",
-         floor(extract(epoch from trashed_at))::float8 as "trashedAt", purge_at <= now() as due
-       from trash where user_id = $1 order by from_date`,
+    client.query<Stored<PhoneEntry>>(
+      `select id, sealed, floor(extract(epoch from trashed_at))::float8 as "trashedAt", purge_at <= now() as due
+       from trash where user_id = $1 order by trashed_at, id`,
       [device.userId]
     )
   )
-  return rows
+  return rows.map(answerOf)
 }
 
 /**

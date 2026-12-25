@@ -3,8 +3,8 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { frame, fromBase64, jsonOf, text } from "./bytes.ts"
 import { blockKeyOf } from "./keys.ts"
+import { openJson } from "./sealedJson.ts"
 
 /** What a phone says about itself (FORMATS.md, Device Status); null where it said nothing usable. */
 export type DeviceStatus = {
@@ -23,7 +23,7 @@ export type DeviceStatus = {
 
 export type OpenedStatus = DeviceStatus | "unreadable"
 
-const LABEL = text.encode("colota/device-status/v1")
+const LABEL = "colota/device-status/v1"
 const YEAR_2000 = 946_684_800
 
 const count = (value: unknown) => (Number.isSafeInteger(value) && (value as number) >= 0 ? (value as number) : null)
@@ -43,18 +43,7 @@ export async function openStatus(
   base64: string,
   now = Date.now()
 ): Promise<DeviceStatus | null> {
-  let fields: unknown
-  try {
-    const sealed = fromBase64(base64)
-    const plaintext = await crypto.subtle.decrypt(
-      { name: "AES-GCM", iv: sealed.subarray(0, 12), additionalData: frame([LABEL, text.encode(id)]) },
-      blockKey,
-      sealed.subarray(12)
-    )
-    fields = jsonOf(new Uint8Array(plaintext))
-  } catch {
-    return null
-  }
+  const fields = await openJson(blockKey, [LABEL, id], base64)
   if (typeof fields !== "object" || fields === null || Array.isArray(fields)) return null
   const field = fields as Record<string, unknown>
   return {
