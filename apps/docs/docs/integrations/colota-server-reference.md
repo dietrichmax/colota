@@ -127,7 +127,7 @@ When an update changes the database, the server first saves it as a backup in `C
 The version before doesn't start on a database the update changed. To go back to it:
 
 1. Note the backup's name: the newest file the list calls "before the update to", or the `Saved ... before the update` line in the server's log.
-2. Build the image of the version you ran before the update.
+2. Set `COLOTA_VERSION` in `.env` to the version you ran before the update, such as `v0.1.0`. After an update of `beta`, set the commit you noted before it.
 3. Stop the server and empty its database. With the bundled PostgreSQL:
 
    ```sh
