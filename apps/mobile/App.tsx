@@ -307,7 +307,7 @@ function AppNavigator() {
       config: {
         screens: {
           "Setup Import": "setup",
-          ...(__DEV__ && { "Colota Server": "pair" }),
+          "Colota Server": "pair",
           "Unlock Browser": "unlock"
         }
       }
