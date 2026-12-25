@@ -87,3 +87,4 @@ jobs:
           for asset in $(grep --only-matching --extended-regexp '/assets/[^"]+' index.html); do
             curl --fail --silent --output /dev/null "http://localhost:3000$asset"
           done
+          curl --fail --silent http://localhost:3000/licenses.txt | grep '^maplibre-gl '

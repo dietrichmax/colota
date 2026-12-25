@@ -14,6 +14,7 @@ const TYPES: Record<string, { type: string; compress: boolean }> = {
   ".css": { type: "text/css; charset=utf-8", compress: true },
   ".svg": { type: "image/svg+xml", compress: true },
   ".json": { type: "application/json", compress: true },
+  ".txt": { type: "text/plain; charset=utf-8", compress: true },
   ".webmanifest": { type: "application/manifest+json", compress: true },
   ".png": { type: "image/png", compress: false },
   ".ico": { type: "image/x-icon", compress: false },

@@ -227,9 +227,9 @@ test("only the files of the build are served, so no path reaches anything else o
 })
 
 test("a build file of an unknown type stops the start instead of going out with a guessed type", (t) => {
-  const dir = webDir(t, { "index.html": html, "notes.txt": "hello" })
+  const dir = webDir(t, { "index.html": html, "notes.md": "hello" })
 
-  assert.throws(() => loadWeb(dir), /unknown type: notes\.txt/)
+  assert.throws(() => loadWeb(dir), /unknown type: notes\.md/)
 })
 
 test("without a built web UI the server still answers the API", async (t) => {
