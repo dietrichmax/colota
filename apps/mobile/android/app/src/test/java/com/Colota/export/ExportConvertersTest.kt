@@ -6,7 +6,6 @@ import org.json.JSONObject
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
-import java.io.StringWriter
 
 class ExportConvertersTest {
 
@@ -60,36 +59,36 @@ class ExportConvertersTest {
 
     @Test
     fun `convert dispatches to correct format`() {
-        val csv = ExportConverters.convert("csv", sampleRows)
+        val csv = exportText("csv", sampleRows)
         assertTrue(csv.startsWith("id,timestamp,"))
 
-        val geojson = ExportConverters.convert("geojson", sampleRows)
+        val geojson = exportText("geojson", sampleRows)
         assertTrue(geojson.contains("FeatureCollection"))
 
-        val gpx = ExportConverters.convert("gpx", sampleRows)
+        val gpx = exportText("gpx", sampleRows)
         assertTrue(gpx.contains("<gpx"))
 
-        val kml = ExportConverters.convert("kml", sampleRows)
+        val kml = exportText("kml", sampleRows)
         assertTrue(kml.contains("<kml"))
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun `convert throws for unknown format`() {
-        ExportConverters.convert("xml", sampleRows)
+        exportText("xml", sampleRows)
     }
 
     // --- CSV ---
 
     @Test
     fun `convert CSV contains header row`() {
-        val csv = ExportConverters.convert("csv", sampleRows)
+        val csv = exportText("csv", sampleRows)
         val lines = csv.lines()
         assertEquals("id,timestamp,iso_time,latitude,longitude,accuracy,altitude,speed,bearing,battery,battery_status,note", lines[0])
     }
 
     @Test
     fun `convert CSV contains correct data rows`() {
-        val csv = ExportConverters.convert("csv", sampleRows)
+        val csv = exportText("csv", sampleRows)
         val lines = csv.lines().filter { it.isNotBlank() }
         assertEquals(3, lines.size) // header + 2 data rows
         assertTrue(lines[1].startsWith("0,1700000000,"))
@@ -99,7 +98,7 @@ class ExportConvertersTest {
 
     @Test
     fun `convert CSV handles empty input`() {
-        val csv = ExportConverters.convert("csv", emptyList())
+        val csv = exportText("csv", emptyList())
         val lines = csv.lines().filter { it.isNotBlank() }
         assertEquals(1, lines.size) // header only
     }
@@ -158,7 +157,7 @@ class ExportConvertersTest {
 
     @Test
     fun `convert GeoJSON conforms to RFC 7946`() {
-        assertRfc7946(ExportConverters.convert("geojson", sampleRows), sampleRows.size)
+        assertRfc7946(exportText("geojson", sampleRows), sampleRows.size)
     }
 
     @Test
@@ -168,12 +167,12 @@ class ExportConvertersTest {
 
     @Test
     fun `an empty GeoJSON export is still a valid FeatureCollection`() {
-        assertRfc7946(streamToString("geojson", emptyList()), 0)
+        assertRfc7946(exportText("geojson", emptyList()), 0)
     }
 
     @Test
     fun `a streamed GeoJSON export conforms to RFC 7946 across chunk boundaries`() {
-        val streamed = streamToString("geojson", emptyList(), chunks = listOf(listOf(sampleRows[0]), listOf(sampleRows[1])))
+        val streamed = exportText("geojson", listOf(sampleRows[0]), listOf(sampleRows[1]))
         assertRfc7946(streamed, 2)
     }
 
@@ -181,7 +180,7 @@ class ExportConvertersTest {
     @Test
     fun `a sparse row still conforms to RFC 7946`() {
         val sparse = listOf(mapOf<String, Any?>("latitude" to 52.0, "longitude" to 13.0, "timestamp" to 1700000000L))
-        assertRfc7946(ExportConverters.convert("geojson", sparse), 1)
+        assertRfc7946(exportText("geojson", sparse), 1)
     }
 
     /**
@@ -191,7 +190,7 @@ class ExportConvertersTest {
      */
     @Test
     fun `convert GeoJSON produces one Point feature per location`() {
-        val json = ExportConverters.convert("geojson", sampleRows)
+        val json = exportText("geojson", sampleRows)
         assertTrue(json.contains("\"type\": \"FeatureCollection\""))
         assertEquals(sampleRows.size, Regex("\"type\": \"Feature\"").findAll(json).count())
         assertEquals(sampleRows.size, Regex("\"type\": \"Point\"").findAll(json).count())
@@ -200,7 +199,7 @@ class ExportConvertersTest {
 
     @Test
     fun `convert GeoJSON writes properties as scalars, so a reader gets typed columns`() {
-        val json = ExportConverters.convert("geojson", sampleRows)
+        val json = exportText("geojson", sampleRows)
         assertTrue(json.contains("\"accuracy\": 10"))
         assertTrue(json.contains("\"accuracy\": 15"))
         assertTrue(json.contains("\"speed\": 1.2"))
@@ -213,21 +212,21 @@ class ExportConvertersTest {
     // empty for most rows costs nothing.
     @Test
     fun `convert GeoJSON omits a property the row does not carry`() {
-        val json = ExportConverters.convert("geojson", sampleRows)
+        val json = exportText("geojson", sampleRows)
         assertFalse(json.contains("\"note\": null"))
         assertFalse(json.contains("null"))
     }
 
     @Test
     fun `convert GeoJSON contains coordinates in lon-lat order`() {
-        val json = ExportConverters.convert("geojson", sampleRows)
+        val json = exportText("geojson", sampleRows)
         assertTrue(json.contains("[13.405, 52.52]"))
         assertTrue(json.contains("[2.3522, 48.8566]"))
     }
 
     @Test
     fun `convert GeoJSON writes one point as one feature, not a collection of one`() {
-        val json = ExportConverters.convert("geojson", listOf(sampleRows[0]))
+        val json = exportText("geojson", listOf(sampleRows[0]))
         assertEquals(1, Regex("\"type\": \"Point\"").findAll(json).count())
         assertTrue(json.contains("\"accuracy\": 10"))
     }
@@ -236,21 +235,21 @@ class ExportConvertersTest {
 
     @Test
     fun `convert GPX contains XML header and gpx root`() {
-        val gpx = ExportConverters.convert("gpx", sampleRows)
+        val gpx = exportText("gpx", sampleRows)
         assertTrue(gpx.startsWith("<?xml version=\"1.0\""))
         assertTrue(gpx.contains("<gpx version=\"1.1\""))
     }
 
     @Test
     fun `convert GPX contains track points with coordinates`() {
-        val gpx = ExportConverters.convert("gpx", sampleRows)
+        val gpx = exportText("gpx", sampleRows)
         assertTrue(gpx.contains("<trkpt lat=\"52.520000\" lon=\"13.405000\">"))
         assertTrue(gpx.contains("<trkpt lat=\"48.856600\" lon=\"2.352200\">"))
     }
 
     @Test
     fun `convert GPX contains elevation and time`() {
-        val gpx = ExportConverters.convert("gpx", sampleRows)
+        val gpx = exportText("gpx", sampleRows)
         assertTrue(gpx.contains("<ele>34</ele>"))
         assertTrue(gpx.contains("<time>"))
     }
@@ -259,14 +258,14 @@ class ExportConvertersTest {
 
     @Test
     fun `convert KML contains XML header and kml root`() {
-        val kml = ExportConverters.convert("kml", sampleRows)
+        val kml = exportText("kml", sampleRows)
         assertTrue(kml.startsWith("<?xml version=\"1.0\""))
         assertTrue(kml.contains("<kml xmlns="))
     }
 
     @Test
     fun `convert KML contains LineString coordinates`() {
-        val kml = ExportConverters.convert("kml", sampleRows)
+        val kml = exportText("kml", sampleRows)
         assertTrue(kml.contains("<LineString>"))
         assertTrue(kml.contains("13.405,52.52,34"))
         assertTrue(kml.contains("2.3522,48.8566,40"))
@@ -274,7 +273,7 @@ class ExportConvertersTest {
 
     @Test
     fun `convert KML contains individual placemarks`() {
-        val kml = ExportConverters.convert("kml", sampleRows)
+        val kml = exportText("kml", sampleRows)
         val placemarkCount = Regex("<Placemark>").findAll(kml).count()
         assertEquals(3, placemarkCount) // 1 track + 2 point placemarks
     }
@@ -293,13 +292,13 @@ class ExportConvertersTest {
 
     @Test
     fun `CSV quotes a note containing commas quotes and newlines`() {
-        val csv = ExportConverters.convert("csv", noteRows)
+        val csv = exportText("csv", noteRows)
         assertTrue(csv.contains("\"deer, \"\"big\"\" <antlers> & a\nnewline\""))
     }
 
     @Test
     fun `GeoJSON JSON-escapes the note and omits it when absent`() {
-        val json = ExportConverters.convert("geojson", noteRows)
+        val json = exportText("geojson", noteRows)
         assertTrue(json.contains("\\\"big\\\""))
         // One feature carries a note, the other has no note member at all.
         assertEquals(1, Regex("\"note\":").findAll(json).count())
@@ -307,7 +306,7 @@ class ExportConvertersTest {
 
     @Test
     fun `GPX writes an XML-escaped note in extensions, empty when absent`() {
-        val gpx = ExportConverters.convert("gpx", noteRows)
+        val gpx = exportText("gpx", noteRows)
         assertTrue(gpx.contains("<note>deer, &quot;big&quot; &lt;antlers&gt; &amp; a\nnewline</note>"))
         assertTrue(gpx.contains("<note></note>")) // empty for the point without a note
         assertEquals(2, Regex("<note>").findAll(gpx).count()) // one per point, like the other extensions
@@ -315,7 +314,7 @@ class ExportConvertersTest {
 
     @Test
     fun `KML writes an escaped note Data entry, empty when absent`() {
-        val kml = ExportConverters.convert("kml", noteRows)
+        val kml = exportText("kml", noteRows)
         assertTrue(kml.contains("&lt;antlers&gt;"))
         // note Data sits in the existing per-point ExtendedData, like battery_status
         assertEquals(2, Regex("<Data name=\"note\">").findAll(kml).count())
@@ -329,7 +328,7 @@ class ExportConvertersTest {
             "latitude" to 52.0, "longitude" to 13.0, "timestamp" to 1700000000L,
             "accuracy" to "test\"quoted\"value"
         ))
-        val json = ExportConverters.convert("geojson", rows)
+        val json = exportText("geojson", rows)
         assertTrue(json.contains("test\\\"quoted\\\"value"))
     }
 
@@ -339,7 +338,7 @@ class ExportConvertersTest {
             "latitude" to 52.0, "longitude" to 13.0, "timestamp" to 1700000000L,
             "accuracy" to "path\\to\\file"
         ))
-        val json = ExportConverters.convert("geojson", rows)
+        val json = exportText("geojson", rows)
         assertTrue(json.contains("path\\\\to\\\\file"))
     }
 
@@ -349,7 +348,7 @@ class ExportConvertersTest {
             "latitude" to 52.0, "longitude" to 13.0, "timestamp" to 1700000000L,
             "accuracy" to "line1\nline2\ttab"
         ))
-        val json = ExportConverters.convert("geojson", rows)
+        val json = exportText("geojson", rows)
         assertTrue(json.contains("line1\\nline2\\ttab"))
     }
 
@@ -360,7 +359,7 @@ class ExportConvertersTest {
         // Whole doubles must strip ".0" exactly (deterministic). Fractional values only need to
         // round-trip; byte-identity with JS for arbitrary doubles is best-effort (Double.toString,
         // not separately verified on ART).
-        val csv = ExportConverters.convert("csv", listOf(mapOf<String, Any?>(
+        val csv = exportText("csv", listOf(mapOf<String, Any?>(
             "latitude" to 48.137154123, "longitude" to 11.5761249, "timestamp" to 1700000000L,
             "accuracy" to 5.0, "altitude" to 100.0, "speed" to 12.0, "bearing" to 359.9,
             "battery" to 80L, "battery_status" to 2L
@@ -383,7 +382,7 @@ class ExportConvertersTest {
 
         // Should not throw
         for (format in listOf("csv", "geojson", "gpx", "kml")) {
-            ExportConverters.convert(format, sparse)
+            exportText(format, sparse)
         }
     }
 
@@ -410,134 +409,62 @@ class ExportConvertersTest {
         assertEquals("no temp file stays", setOf(first, second), tempFolder.root.listFiles()!!.toSet())
     }
 
-    // --- Streaming interface ---
-
-    private fun streamToString(format: String, rows: List<Map<String, Any?>>, chunks: List<List<Map<String, Any?>>>? = null): String {
-        val writer = StringWriter()
-        val sink = ExportConverters.newSideChannel(format, tempFolder.root)
-        sink.use {
-            ExportConverters.writeHeader(writer, format)
-            if (chunks != null) {
-                var offset = 0
-                for (chunk in chunks) {
-                    ExportConverters.writeRows(writer, format, chunk, offset, sink)
-                    offset += chunk.size
-                }
-            } else {
-                ExportConverters.writeRows(writer, format, rows, 0, sink)
-            }
-            ExportConverters.writeFooter(writer, format, sink)
-        }
-        return writer.toString()
-    }
+    // --- Pages ---
 
     @Test
-    fun `streaming CSV produces header and data rows`() {
-        val result = streamToString("csv", sampleRows)
-        val lines = result.lines().filter { it.isNotBlank() }
-        assertEquals("id,timestamp,iso_time,latitude,longitude,accuracy,altitude,speed,bearing,battery,battery_status,note", lines[0])
-        assertEquals(3, lines.size)
-        assertTrue(lines[1].startsWith("0,1700000000,"))
-        assertTrue(lines[1].contains("52.52"))
-    }
-
-    @Test
-    fun `streaming GeoJSON produces valid structure`() {
-        val result = streamToString("geojson", sampleRows)
-        assertTrue(result.contains("\"type\": \"FeatureCollection\""))
-        assertTrue(result.contains("\"type\": \"Feature\""))
-        assertTrue(result.contains("[13.405, 52.52]"))
-    }
-
-    @Test
-    fun `streaming GPX produces valid XML`() {
-        val result = streamToString("gpx", sampleRows)
-        assertTrue(result.contains("<?xml version=\"1.0\""))
-        assertTrue(result.contains("<trkpt lat=\"52.520000\" lon=\"13.405000\">"))
-        assertTrue(result.contains("</trkseg>"))
-        assertTrue(result.trimEnd().endsWith("</gpx>"))
-    }
-
-    @Test
-    fun `streaming KML collects coords and writes LineString in footer`() {
-        val result = streamToString("kml", sampleRows)
-        assertTrue(result.contains("<kml xmlns="))
-        assertTrue(result.contains("<LineString>"))
-        assertTrue(result.contains("13.405,52.52,34"))
-        // Point placemarks written inline
-        val placemarkCount = Regex("<Placemark>").findAll(result).count()
-        assertEquals(3, placemarkCount) // 2 point placemarks + 1 LineString placemark
-        assertTrue(result.trimEnd().endsWith("</kml>"))
-    }
-
-    @Test
-    fun `streaming with multiple chunks produces correct output`() {
+    fun `an export of several pages reads as one`() {
         val chunk1 = listOf(sampleRows[0])
         val chunk2 = listOf(sampleRows[1])
 
-        val csvResult = streamToString("csv", emptyList(), chunks = listOf(chunk1, chunk2))
+        val csvResult = exportText("csv", chunk1, chunk2)
         val csvLines = csvResult.lines().filter { it.isNotBlank() }
         assertEquals(3, csvLines.size)
         assertTrue(csvLines[1].startsWith("0,"))
         assertTrue(csvLines[2].startsWith("1,"))
 
-        val geojsonResult = streamToString("geojson", emptyList(), chunks = listOf(chunk1, chunk2))
+        val geojsonResult = exportText("geojson", chunk1, chunk2)
         // A chunk boundary is invisible in the output: two rows, two features, whichever chunk they came in.
         assertTrue(geojsonResult.contains("[13.405, 52.52]"))
         assertTrue(geojsonResult.contains("[2.3522, 48.8566]"))
         assertEquals(2, Regex("\"type\": \"Feature\"").findAll(geojsonResult).count())
 
-        val gpxResult = streamToString("gpx", emptyList(), chunks = listOf(chunk1, chunk2))
+        val gpxResult = exportText("gpx", chunk1, chunk2)
         assertTrue(gpxResult.contains("lat=\"52.520000\""))
         assertTrue(gpxResult.contains("lat=\"48.856600\""))
 
-        val kmlResult = streamToString("kml", emptyList(), chunks = listOf(chunk1, chunk2))
+        val kmlResult = exportText("kml", chunk1, chunk2)
         assertTrue(kmlResult.contains("13.405,52.52,34"))
         assertTrue(kmlResult.contains("2.3522,48.8566,40"))
     }
 
     @Test
-    fun `streaming with empty rows produces valid structure`() {
+    fun `an export without rows keeps a valid structure`() {
         for (format in listOf("csv", "geojson", "gpx", "kml")) {
-            val result = streamToString(format, emptyList())
+            val result = exportText(format, emptyList())
             assertTrue("$format should produce non-empty output", result.isNotBlank())
         }
 
-        val csvResult = streamToString("csv", emptyList())
+        val csvResult = exportText("csv", emptyList())
         val csvLines = csvResult.lines().filter { it.isNotBlank() }
         assertEquals(1, csvLines.size) // header only
 
-        val geojsonResult = streamToString("geojson", emptyList())
+        val geojsonResult = exportText("geojson", emptyList())
         assertTrue(geojsonResult.contains("FeatureCollection"))
         assertTrue("an empty export is a FeatureCollection with no features", geojsonResult.contains("\"features\": ["))
         assertEquals(0, Regex("\"type\": \"Feature\"").findAll(geojsonResult).count())
     }
 
     @Test
-    fun `streaming handles missing fields gracefully`() {
-        val sparse = listOf(mapOf<String, Any?>("latitude" to 52.0, "longitude" to 13.0, "timestamp" to 1700000000L))
-        for (format in listOf("csv", "geojson", "gpx", "kml")) {
-            // Should not throw
-            streamToString(format, sparse)
-        }
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun `writeHeader throws for unknown format`() {
-        ExportConverters.writeHeader(StringWriter(), "xml")
-    }
-
-    @Test
     fun `convert includes bearing and battery_status across formats`() {
-        val csv = ExportConverters.convert("csv", sampleRows)
+        val csv = exportText("csv", sampleRows)
         assertTrue(csv.lines()[1].endsWith(",Charging,")) // battery_status label, then empty note (last column)
-        val gj = ExportConverters.convert("geojson", sampleRows)
+        val gj = exportText("geojson", sampleRows)
         assertTrue(gj.contains("\"bearing\": 180")) // whole double -> no trailing ".0"
         assertTrue(gj.contains("\"battery_status\": \"Charging\""))
-        val gpx = ExportConverters.convert("gpx", sampleRows)
+        val gpx = exportText("gpx", sampleRows)
         assertTrue(gpx.contains("<bearing>180</bearing>"))
         assertTrue(gpx.contains("<battery_status>Charging</battery_status>"))
-        val kml = ExportConverters.convert("kml", sampleRows)
+        val kml = exportText("kml", sampleRows)
         assertTrue(kml.contains("<Data name=\"bearing\"><value>180</value></Data>"))
         assertTrue(kml.contains("<Data name=\"battery_status\"><value>Charging</value></Data>"))
     }
@@ -607,7 +534,7 @@ class ExportConvertersTest {
     @Test
     fun `convert matches the golden files the browser also reads`() {
         for (format in listOf("csv", "geojson", "gpx", "kml")) {
-            assertEquals(format, norm(golden("points.$format")), norm(ExportConverters.convert(format, pointFixture)))
+            assertEquals(format, norm(golden("points.$format")), norm(exportText(format, pointFixture)))
         }
     }
 

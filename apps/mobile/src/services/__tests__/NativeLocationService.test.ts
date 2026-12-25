@@ -13,7 +13,6 @@ jest.mock("react-native", () => ({
         lastSyncTime: 0,
         lastSyncError: ""
       }),
-      getTableData: jest.fn().mockResolvedValue([]),
       getLocationsByDateRange: jest.fn().mockResolvedValue([]),
       getMostRecentLocation: jest.fn().mockResolvedValue(null),
       manualFlush: jest.fn().mockResolvedValue(true),
@@ -35,7 +34,6 @@ jest.mock("react-native", () => ({
       updateGeofence: jest.fn().mockResolvedValue(true),
       deleteGeofence: jest.fn().mockResolvedValue(true),
       checkCurrentPauseZone: jest.fn().mockResolvedValue(null),
-      recheckZoneSettings: jest.fn().mockResolvedValue(undefined),
       saveSetting: jest.fn().mockResolvedValue(undefined),
       getSetting: jest.fn().mockResolvedValue(null),
       getAllSettings: jest.fn().mockResolvedValue({}),
@@ -47,7 +45,6 @@ jest.mock("react-native", () => ({
         systemVersion: "14",
         apiLevel: 34
       }),
-      writeFile: jest.fn().mockResolvedValue("/cache/test.csv"),
       setFileLoggingEnabled: jest.fn().mockResolvedValue(undefined),
       clearFileLog: jest.fn().mockResolvedValue(undefined),
       getFileLogSize: jest.fn().mockResolvedValue(2516582),
@@ -75,8 +72,6 @@ jest.mock("react-native", () => ({
         fileCount: 3
       }),
       copyToClipboard: jest.fn().mockResolvedValue(undefined),
-      deleteFile: jest.fn().mockResolvedValue(true),
-      getCacheDirectory: jest.fn().mockResolvedValue("/cache"),
       getAllAuthConfig: jest.fn().mockResolvedValue({
         authType: "none",
         username: "",
@@ -85,7 +80,6 @@ jest.mock("react-native", () => ({
         customHeaders: "{}"
       }),
       saveAuthConfig: jest.fn().mockResolvedValue(true),
-      getAuthHeaders: jest.fn().mockResolvedValue({}),
       isNetworkAvailable: jest.fn().mockResolvedValue(true),
       isValidEndpointProtocol: jest.fn().mockResolvedValue(true),
       isPrivateEndpoint: jest.fn().mockResolvedValue(false),
@@ -322,19 +316,6 @@ describe("NativeLocationService", () => {
         lastSyncTime: 0,
         lastSyncError: ""
       })
-    })
-  })
-
-  describe("getTableData", () => {
-    it("returns empty array on error", async () => {
-      nativeMock.getTableData.mockRejectedValueOnce(new Error("DB error"))
-      const result = await NativeLocationService.getTableData("locations", 10)
-      expect(result).toEqual([])
-    })
-
-    it("passes table name, limit, and offset", async () => {
-      await NativeLocationService.getTableData("queue", 50, 10)
-      expect(nativeMock.getTableData).toHaveBeenCalledWith("queue", 50, 10)
     })
   })
 
@@ -798,13 +779,6 @@ describe("NativeLocationService", () => {
 
       await expect(run(() => NativeLocationService.clearSentHistory())).resolves.toBe(42)
       await expect(run(() => NativeLocationService.clearAllLocations())).resolves.toBe(50)
-    })
-  })
-
-  describe("file operations", () => {
-    it("writeFile returns file path", async () => {
-      const path = await NativeLocationService.writeFile("test.csv", "data")
-      expect(path).toBe("/cache/test.csv")
     })
   })
 

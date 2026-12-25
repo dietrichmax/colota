@@ -341,27 +341,21 @@ class LocationServiceModuleTest {
     // ========================================================================
 
     @Test
-    fun `sendChargingStateEvent emits onChargingStateChanged when charging`() {
-        assertTrue(LocationServiceModule.sendChargingStateEvent(true))
-        verify { mockEmitter.emit("onChargingStateChanged", any()) }
-    }
-
-    @Test
-    fun `sendChargingStateEvent emits onChargingStateChanged when discharging`() {
-        assertTrue(LocationServiceModule.sendChargingStateEvent(false))
+    fun `sendChargingStateEvent emits onChargingStateChanged`() {
+        assertTrue(LocationServiceModule.sendChargingStateEvent())
         verify { mockEmitter.emit("onChargingStateChanged", any()) }
     }
 
     @Test
     fun `sendChargingStateEvent returns false when no context`() {
         setCompanionField("reactContextRef", WeakReference<ReactApplicationContext>(null))
-        assertFalse(LocationServiceModule.sendChargingStateEvent(true))
+        assertFalse(LocationServiceModule.sendChargingStateEvent())
     }
 
     @Test
     fun `sendChargingStateEvent returns false when no active react instance`() {
         every { mockContext.hasActiveReactInstance() } returns false
-        assertFalse(LocationServiceModule.sendChargingStateEvent(true))
+        assertFalse(LocationServiceModule.sendChargingStateEvent())
     }
 
     // ========================================================================

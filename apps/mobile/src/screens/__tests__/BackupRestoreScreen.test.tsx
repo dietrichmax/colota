@@ -133,7 +133,7 @@ jest.mock("../../components", () => {
 import { BackupRestoreScreen } from "../BackupRestoreScreen"
 
 const MADE_AT = "2026-09-03T09:15:00Z"
-const manifest = { createdAt: MADE_AT, appVersion: "1.16.0", appBuild: 48, schemaDb: 7 }
+const manifest = { createdAt: MADE_AT, appVersion: "1.16.0" }
 const strong = { score: 3, label: "Strong", bits: 62 }
 
 const mockNavigation = { navigate: jest.fn(), setOptions: jest.fn(), goBack: jest.fn() }

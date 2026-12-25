@@ -266,18 +266,6 @@ class SecureStorageHelperTest {
     }
 
     @Test
-    fun `hasServerCa returns false when no CA stored`() {
-        every { prefs.getString("mtls_server_ca_b64", null) } returns null
-        assertFalse(helper.hasServerCa())
-    }
-
-    @Test
-    fun `hasServerCa returns true when CA stored`() {
-        every { prefs.getString("mtls_server_ca_b64", null) } returns "AAAA"
-        assertTrue(helper.hasServerCa())
-    }
-
-    @Test
     fun `getServerCaBytes decodes valid base64`() {
         val raw = byteArrayOf(0x05, 0x06, 0x07, 0x08)
         val encoded = java.util.Base64.getEncoder().encodeToString(raw)

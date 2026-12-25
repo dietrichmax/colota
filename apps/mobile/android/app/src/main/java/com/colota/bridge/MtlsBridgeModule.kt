@@ -288,7 +288,6 @@ class MtlsBridgeModule(reactContext: ReactApplicationContext) :
         Arguments.createMap().apply {
             putString("subject", info.subject)
             putString("issuer", info.issuer)
-            putDouble("notBefore", info.notBefore.toDouble())
             putDouble("notAfter", info.notAfter.toDouble())
         }
 

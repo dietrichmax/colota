@@ -434,8 +434,6 @@ class DatabaseHelper private constructor(context: Context) :
         }
     }
 
-    private val ALLOWED_TABLES = setOf(TABLE_LOCATIONS, TABLE_QUEUE, TABLE_SETTINGS, TABLE_GEOFENCES, TABLE_PROFILES)
-
     private inline fun Cursor.forEachRow(onRow: (Map<String, Any?>) -> Unit) {
         val columns = columnNames
         while (moveToNext()) {
@@ -456,27 +454,6 @@ class DatabaseHelper private constructor(context: Context) :
     }
 
     private fun Cursor.toMapList(): List<Map<String, Any?>> = buildList { forEachRow(::add) }
-
-    fun getTableData(tableName: String, limit: Int, offset: Int): List<Map<String, Any?>> {
-        require(tableName in ALLOWED_TABLES) { "Invalid table name: $tableName" }
-
-        val orderBy = when(tableName) {
-            TABLE_LOCATIONS -> "timestamp DESC"
-            TABLE_QUEUE -> "created_at DESC"
-            TABLE_GEOFENCES -> "created_at DESC"
-            else -> "ROWID DESC"
-        }
-
-        return try {
-            readableDatabase.query(
-                tableName, null, null, null, null, null,
-                orderBy, "$limit OFFSET $offset"
-            ).use { it.toMapList() }
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "Error reading table $tableName", e)
-            emptyList()
-        }
-    }
 
     /**
      * One page of an export in chronological order: the rows after [last], or the first ones without it.
@@ -1034,32 +1011,6 @@ class DatabaseHelper private constructor(context: Context) :
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Error getting days with data", e)
-        }
-        return days
-    }
-
-    /**
-     * Returns date strings (YYYY-MM-DD) in the range with at least one annotated
-     * location (non-empty note). Used by the calendar to flag days that have notes.
-     */
-    fun getDaysWithNotes(startTimestamp: Long, endTimestamp: Long): List<String> {
-        val days = mutableListOf<String>()
-        try {
-            readableDatabase.rawQuery(
-                """
-                SELECT DISTINCT strftime('%Y-%m-%d', timestamp, 'unixepoch', 'localtime') as day
-                FROM $TABLE_LOCATIONS
-                WHERE timestamp >= ? AND timestamp <= ? AND note IS NOT NULL AND note != ''
-                ORDER BY day ASC
-                """.trimIndent(),
-                arrayOf(startTimestamp.toString(), endTimestamp.toString())
-            ).use { cursor ->
-                while (cursor.moveToNext()) {
-                    days.add(cursor.getString(0))
-                }
-            }
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "Error getting days with notes", e)
         }
         return days
     }

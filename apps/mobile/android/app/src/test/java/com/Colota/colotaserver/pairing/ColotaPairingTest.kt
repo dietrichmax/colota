@@ -6,7 +6,6 @@ import androidx.test.core.app.ApplicationProvider
 import com.Colota.colotaserver.AccountInfo
 import com.Colota.colotaserver.Answer
 import com.Colota.colotaserver.ColotaApi
-import com.Colota.colotaserver.Paired
 import com.Colota.colotaserver.keys.ColotaKeys
 import com.Colota.colotaserver.keys.RecoveryWords
 import com.Colota.colotaserver.keys.SeedKeys
@@ -79,7 +78,7 @@ class ColotaPairingTest {
         assertEquals(Answer.Refused(400), pairing.pair("https://colota.example", "wrong", "Pixel"))
         assertEquals(emptyMap<String, String>(), stored)
 
-        coEvery { api.pair("code", "Pixel") } returns Answer.Ok(Paired("id", "token"))
+        coEvery { api.pair("code", "Pixel") } returns Answer.Ok("token")
         assertEquals(Answer.Ok(Unit), pairing.pair("https://colota.example", "code", "Pixel"))
         val paired = mapOf(KEY_COLOTA_SERVER_URL to "https://colota.example", KEY_COLOTA_DEVICE_TOKEN to "token")
         assertEquals(paired, stored)

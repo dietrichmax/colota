@@ -217,8 +217,6 @@ class BackupServiceModule(reactContext: ReactApplicationContext) :
                     Arguments.createMap().apply {
                         putString("createdAt", manifest.optString("createdAt", ""))
                         putString("appVersion", manifest.optString("appVersion", ""))
-                        putInt("appBuild", manifest.optInt("appBuild", 0))
-                        putInt("schemaDb", manifest.optJSONObject("schema")?.optInt("db", -1) ?: -1)
                     }
                 )
             } catch (e: Exception) {

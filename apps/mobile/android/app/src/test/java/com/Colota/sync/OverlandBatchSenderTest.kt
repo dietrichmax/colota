@@ -47,12 +47,12 @@ class OverlandBatchSenderTest {
         val items = rows(50)
         coEvery { networkManager.sendBatchToEndpoint(any(), any(), any(), any()) } returns BatchResult.Success
 
-        val result = sender.sendBatchRecursive(items, endpoint, emptyMap())
+        val stop = sender.sendBatchRecursive(items, endpoint, emptyMap())
 
         coVerify(exactly = 1) { networkManager.sendBatchToEndpoint(any(), any(), any(), any()) }
         verify { dbHelper.markLocationsSent(items.map { it.locationId }) }
         verify { dbHelper.removeBatchFromQueue(items.map { it.queueId }) }
-        assertEquals(OverlandBatchSender.BatchSendResult(processed = 50, failed = 0, stop = false), result)
+        assertFalse(stop)
     }
 
     /** Splitting on a 5xx would turn one outage into N more requests per cycle. */
@@ -61,11 +61,11 @@ class OverlandBatchSenderTest {
         val items = rows(4)
         coEvery { networkManager.sendBatchToEndpoint(any(), any(), any(), any()) } returns BatchResult.ServerError(500)
 
-        val result = sender.sendBatchRecursive(items, endpoint, emptyMap())
+        val stop = sender.sendBatchRecursive(items, endpoint, emptyMap())
 
         coVerify(exactly = 1) { networkManager.sendBatchToEndpoint(any(), any(), any(), any()) }
         items.forEach { verify(exactly = 1) { dbHelper.incrementRetryCount(it.queueId, "5xx: 500") } }
-        assertTrue(result.stop)
+        assertTrue(stop)
     }
 
     /** An outage says nothing about the rows, so they keep their place in the queue. */
@@ -73,11 +73,11 @@ class OverlandBatchSenderTest {
     fun `a network error ends the pass without splitting or bumping`() = runTest {
         coEvery { networkManager.sendBatchToEndpoint(any(), any(), any(), any()) } returns BatchResult.NetworkError
 
-        val result = sender.sendBatchRecursive(rows(3), endpoint, emptyMap())
+        val stop = sender.sendBatchRecursive(rows(3), endpoint, emptyMap())
 
         coVerify(exactly = 1) { networkManager.sendBatchToEndpoint(any(), any(), any(), any()) }
         verify(exactly = 0) { dbHelper.incrementRetryCount(any(), any()) }
-        assertTrue(result.stop)
+        assertTrue(stop)
     }
 
     /** One row the server refuses must not hold back the rows batched with it. */
@@ -92,12 +92,12 @@ class OverlandBatchSenderTest {
         every { dbHelper.markLocationsSent(any()) } answers { sentLocationIds.addAll(firstArg<List<Long>>()) }
         every { dbHelper.removeBatchFromQueue(any()) } answers { removedQueueIds.addAll(firstArg<List<Long>>()) }
 
-        val result = sender.sendBatchRecursive(rows(4), endpoint, emptyMap())
+        val stop = sender.sendBatchRecursive(rows(4), endpoint, emptyMap())
 
         verify { dbHelper.incrementRetryCount(4L, "4xx: 400") }
         assertEquals(setOf(101L, 102L, 103L), sentLocationIds)
         assertEquals(setOf(1L, 2L, 3L), removedQueueIds)
-        assertEquals(OverlandBatchSender.BatchSendResult(processed = 3, failed = 1, stop = false), result)
+        assertFalse(stop)
     }
 
     /** A fully rejected batch costs about two requests per row, so the caller must hear from the split before it ends. */
@@ -109,10 +109,9 @@ class OverlandBatchSenderTest {
         }
         val reports = mutableListOf<Pair<Int, Int>>()
 
-        val result = sender.sendBatchRecursive(rows(4), endpoint, emptyMap()) { sent, failed -> reports.add(sent to failed) }
+        sender.sendBatchRecursive(rows(4), endpoint, emptyMap()) { sent, failed -> reports.add(sent to failed) }
 
         assertEquals(listOf(2 to 0, 1 to 0, 0 to 1), reports)
-        assertEquals(result.processed to result.failed, reports.sumOf { it.first } to reports.sumOf { it.second })
     }
 
     @Test
@@ -157,14 +156,14 @@ class OverlandBatchSenderTest {
             BatchResult.Success
         }
 
-        val result = sender.sendBatchRecursive(listOf(corrupted, valid1, valid2), endpoint, emptyMap())
+        val stop = sender.sendBatchRecursive(listOf(corrupted, valid1, valid2), endpoint, emptyMap())
 
         verify { dbHelper.incrementRetryCount(1L, "Corrupt payload") }
         assertEquals(2, capturedItemCount)
         verify { dbHelper.markLocationsSent(listOf(101L, 102L)) }
         verify { dbHelper.removeBatchFromQueue(listOf(2L, 3L)) }
         verify(exactly = 0) { dbHelper.removeBatchFromQueue(match { it.contains(1L) }) }
-        assertEquals(OverlandBatchSender.BatchSendResult(processed = 2, failed = 1, stop = false), result)
+        assertFalse(stop)
     }
 
     /** Splitting a rate-limited batch would turn one refused request into many more. */
@@ -172,12 +171,12 @@ class OverlandBatchSenderTest {
     fun `a 429 ends the pass without splitting and hands its Retry-After to the caller`() = runTest {
         coEvery { networkManager.sendBatchToEndpoint(any(), any(), any(), any()) } returns BatchResult.RateLimited(120)
 
-        val result = sender.sendBatchRecursive(rows(3), endpoint, emptyMap())
+        val stop = sender.sendBatchRecursive(rows(3), endpoint, emptyMap())
 
         coVerify(exactly = 1) { networkManager.sendBatchToEndpoint(any(), any(), any(), any()) }
         verify(exactly = 0) { dbHelper.incrementRetryCount(any(), any()) }
         assertEquals(listOf<Long?>(120L), rateLimits)
-        assertTrue(result.stop)
+        assertTrue(stop)
     }
 
     /** A rate limit met while bisecting ends the pass, so the other half is not sent either. */
@@ -189,10 +188,10 @@ class OverlandBatchSenderTest {
             BatchResult.Success
         )
 
-        val result = sender.sendBatchRecursive(rows(4), endpoint, emptyMap())
+        val stop = sender.sendBatchRecursive(rows(4), endpoint, emptyMap())
 
         coVerify(exactly = 2) { networkManager.sendBatchToEndpoint(any(), any(), any(), any()) }
         assertEquals(listOf<Long?>(null), rateLimits)
-        assertTrue(result.stop)
+        assertTrue(stop)
     }
 }

@@ -79,7 +79,7 @@ class LiveSharingTest {
         return when {
             request.method == "POST" && path == "/v1/live-links" -> {
                 serverLinks += LINK
-                LocalServer.reply(201, """{"id":"$LINK","createdAt":"2026-12-11T10:00:00Z","endsAt":"$ENDS"}""")
+                LocalServer.reply(201, """{"id":"$LINK","endsAt":"$ENDS"}""")
             }
             LINK !in serverLinks -> LocalServer.reply(404, """{"status":404}""", LocalServer.PROBLEM)
             request.method == "POST" && blocksReply != null -> blocksReply!!
