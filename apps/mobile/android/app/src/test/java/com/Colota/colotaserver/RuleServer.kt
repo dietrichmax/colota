@@ -31,14 +31,14 @@ internal class RuleServer(
         val live: Map<String, Stored>,
         val replaced: Set<String>,
         val deletions: Map<Int, Long> = emptyMap(),
-        val trash: List<TrashEntry> = emptyList(),
+        val trash: List<StoredTrash> = emptyList(),
         val restoreId: String = ""
     )
 
     private var live = mutableMapOf<String, Stored>()
     private var replaced = mutableSetOf<String>()
     private var deletions = mutableMapOf<Int, Long>()
-    private var trash = mutableListOf<TrashEntry>()
+    private var trash = mutableListOf<StoredTrash>()
     private var restoreId = UUID.randomUUID().toString()
     private var uploads = 0
     private var dayReads = 0
@@ -162,7 +162,7 @@ internal class RuleServer(
 
     @Synchronized fun trash() = trash.toList()
 
-    @Synchronized fun trash(entries: List<TrashEntry>) {
+    @Synchronized fun trash(entries: List<StoredTrash>) {
         trash = entries.toMutableList()
     }
 
@@ -206,13 +206,8 @@ internal class RuleServer(
         return LocalServer.reply(200, JSONObject().put("deletedAt", now).toString())
     }
 
-    @Synchronized private fun listTrash(): String {
-        val entries = trash.map {
-            JSONObject().put("id", it.id).put("from", it.from.toString()).put("to", it.to.toString())
-                .put("trashedAt", it.trashedAt).put("due", it.due)
-        }
-        return LocalServer.reply(200, JSONObject().put("trash", JSONArray(entries)).toString())
-    }
+    @Synchronized private fun listTrash() =
+        LocalServer.reply(200, JSONObject().put("trash", JSONArray(trash.map(::trashJson))).toString())
 
     @Synchronized private fun endTrash(id: String): String {
         val entry = trash.firstOrNull { it.id == id } ?: return LocalServer.reply(404, "{}", LocalServer.PROBLEM)

@@ -7,6 +7,7 @@ package com.Colota.colotaserver.sync
 
 import com.Colota.colotaserver.Answer
 import com.Colota.colotaserver.ColotaApi
+import com.Colota.colotaserver.TrashList
 import com.Colota.colotaserver.pairedClient
 import com.Colota.colotaserver.places.AccountPlaces
 import com.Colota.colotaserver.status.StatusSender
@@ -48,6 +49,9 @@ class ColotaUploads(
     /** True when the next pass after the hold can send the rest. After a refusal only the user asking can. */
     @Volatile var willRetry = false
         private set
+
+    /** The trash as last read, which a 304 stands for. */
+    @Volatile private var trash: TrashList? = null
 
     fun holdMs(): Long = (holdUntilMs - clock()).coerceIn(0, MAX_RATE_LIMIT_SECONDS * 1000)
 
@@ -126,14 +130,17 @@ class ColotaUploads(
      */
     private suspend fun applyTrash(client: ColotaApi) {
         try {
-            when (val trash = client.trash()) {
+            val held = trash
+            when (val answer = client.trash(held?.tag)) {
                 is Answer.Ok -> {
-                    val moved = sync.applyTrash(trash.value)
+                    val list = answer.value ?: held ?: return
+                    trash = list
+                    val moved = sync.applyTrash(list.entries)
                     if (moved > 0) AppLogger.i(TAG, "Trash: $moved points moved")
-                    val purged = sync.purge(client, trash.value)
+                    val purged = sync.purge(client, list.entries)
                     if (purged !is Answer.Ok) AppLogger.w(TAG, "Deleting the trash for good stopped: $purged")
                 }
-                else -> AppLogger.w(TAG, "Reading the trash stopped: $trash")
+                else -> AppLogger.w(TAG, "Reading the trash stopped: $answer")
             }
         } catch (e: CancellationException) {
             throw e

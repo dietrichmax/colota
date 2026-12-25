@@ -8,7 +8,7 @@ package com.Colota.colotaserver.trash
 import android.database.sqlite.SQLiteDatabase
 import com.Colota.colotaserver.Answer
 import com.Colota.colotaserver.ColotaApi
-import com.Colota.colotaserver.TrashEntry
+import com.Colota.colotaserver.StoredTrash
 import com.Colota.colotaserver.blocks.DayBlocks
 import com.Colota.colotaserver.blocks.DayBlocks.SECONDS_PER_DAY
 import com.Colota.colotaserver.blocks.DaySealer
@@ -32,21 +32,25 @@ import com.Colota.data.ColotaTables.TRASH
 import com.Colota.data.DatabaseHelper
 import com.Colota.data.DatabaseHelper.Companion.TABLE_LOCATIONS
 import com.Colota.data.inTransaction
+import com.Colota.util.AppLogger
 import java.time.ZoneId
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
 /**
- * Deletes a due trash entry for good, one at a time and across passes: reads back the UTC days around its dates,
+ * Deletes a due trash entry for good, one at a time and across passes: reads back the UTC days its points can lie in,
  * keeps the points of those days that aren't the entry's and that the phone doesn't send itself, deletes every day
  * that held one of the entry's points, seals the kept points again into one block per day in a series of their own,
  * lets the day's own points go up again with the next sync and ends the entry. Each step is written before the next
  * request, so a crash or a lost answer repeats the step and loses nothing. A [REBUILD] does the same for days a server
- * restore brought back in a series the phone no longer seals, without an entry to end.
+ * restore brought back in a series the phone no longer seals, without an entry to end. A due entry that doesn't open
+ * ends without deleting anything, or it would stay forever.
  */
 internal class TrashPurge(private val dbHelper: DatabaseHelper, private val pass: ReentrantLock) {
 
     companion object {
+        private const val TAG = "TrashPurge"
+
         /** The entry of a purge that only deletes and seals its days again, with no trash entry to end. */
         const val REBUILD = "rebuild"
 
@@ -90,25 +94,29 @@ internal class TrashPurge(private val dbHelper: DatabaseHelper, private val pass
 
     private class Purge(val entry: String, val read: Boolean)
 
-    /** One step or more of the first due entry of [trash], or of the one under way, for [account]. */
+    /** One step or more of the entry under way, or of the first due one of [trash] whose points are all sent. */
     suspend fun run(
         api: ColotaApi,
         account: SyncAccount,
         blockKey: ByteArray,
-        trash: List<TrashEntry>,
+        trash: List<StoredTrash>,
         now: () -> Long
     ): Answer<Unit> {
         val purge = locked { current(it) }
         if (purge?.read == true) return delete(api, account, blockKey, purge.entry, now)
-        val entry = trash.firstOrNull { it.due && (purge == null || it.id == purge.entry) }
-        if (entry == null) {
-            // Only a purge that deleted nothing yet is under way here, so dropping it loses nothing.
-            if (purge != null) locked { finish(it) }
-            return Answer.Ok(Unit)
+        // Days kept by a purge that deleted nothing yet are read again.
+        locked { finish(it) }
+        for (due in trash.filter { it.due }) {
+            val entry = TrashEntry.open(due, blockKey)
+            if (entry == null) {
+                AppLogger.w(TAG, "A due trash entry doesn't open, ending it without deleting")
+                return api.endTrash(due.id)
+            }
+            if (locked { TrashedPoints.waiting(it, entry) || unsent(it, window(entry, now)) }) continue
+            locked { it.execSQL("INSERT INTO $PURGE (entry, read) VALUES (?, 0)", arrayOf(entry.id)) }
+            return read(api, account, blockKey, entry, now)
         }
-        if (locked { TrashedPoints.waiting(it, entry) || unsent(it, window(entry, now)) }) return Answer.Ok(Unit)
-        locked { it.execSQL("INSERT OR IGNORE INTO $PURGE (entry, read) VALUES (?, 0)", arrayOf(entry.id)) }
-        return read(api, account, blockKey, entry, now)
+        return Answer.Ok(Unit)
     }
 
     private suspend fun read(
@@ -141,7 +149,7 @@ internal class TrashPurge(private val dbHelper: DatabaseHelper, private val pass
     private fun keep(entry: TrashEntry, day: Int, points: List<BlockPoint>) {
         val zones = HashMap<String, ZoneId>()
         fun trashed(point: BlockPoint) =
-            TrashedPoints.covers(entry, day * SECONDS_PER_DAY + point.time, zones.getOrPut(point.zone) {
+            entry.hides(day * SECONDS_PER_DAY + point.time, zones.getOrPut(point.zone) {
                 TrashedPoints.zoneOf(point.zone)
             })
         if (points.none(::trashed)) return
@@ -226,8 +234,8 @@ internal class TrashPurge(private val dbHelper: DatabaseHelper, private val pass
 
     /** The UTC days a point of [entry] can lie in, within the server's range. */
     private fun window(entry: TrashEntry, now: () -> Long): IntRange =
-        maxOf(entry.from.toEpochDay() - 1, FIRST_DAY.toLong()).toInt()..
-            minOf(entry.to.toEpochDay() + 1, now() / SECONDS_PER_DAY + 1).toInt()
+        maxOf(entry.seconds.first / SECONDS_PER_DAY, FIRST_DAY.toLong()).toInt()..
+            minOf(entry.seconds.last / SECONDS_PER_DAY, now() / SECONDS_PER_DAY + 1).toInt()
 
     /** A sealed block the server doesn't hold yet can carry a point of the entry, which reading back wouldn't see. */
     private fun unsent(db: SQLiteDatabase, days: IntRange): Boolean = db.rawQuery(

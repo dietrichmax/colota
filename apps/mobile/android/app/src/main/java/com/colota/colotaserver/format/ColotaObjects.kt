@@ -63,8 +63,8 @@ data class LiveHeader(val link: String, val day: Int, val sealed: Long) {
 }
 
 /**
- * Blocks, the answer to a browser's unlock request, the device status, the places list and the trip edits, byte for
- * byte as `apps/server/FORMATS.md` describes them.
+ * Blocks, the answer to a browser's unlock request, the device status, the places list, the trip edits and a trash
+ * entry, byte for byte as `apps/server/FORMATS.md` describes them.
  */
 object ColotaObjects {
 
@@ -74,6 +74,7 @@ object ColotaObjects {
     private const val DEVICE_STATUS = "colota/device-status/v1"
     private const val PLACES = "colota/places/v1"
     private const val TRIP_EDITS = "colota/trip-edits/v1"
+    private const val TRASH = "colota/trash/v1"
     private const val MIN_LIST = 1024
     private const val MAX_LIST = 256 * 1024
     private const val IV_BYTES = 12
@@ -164,21 +165,29 @@ object ColotaObjects {
 
     @VisibleForTesting
     internal fun sealPlaces(list: String, blockKey: ByteArray, iv: ByteArray): ByteArray =
-        sealList(PLACES, list, blockKey, iv)
+        sealList(listOf(PLACES), list, blockKey, iv)
 
     /** The JSON of a sealed places list without its padding, or null unless [blockKey] opens it to UTF-8 text. */
-    fun openPlaces(sealed: ByteArray, blockKey: ByteArray): String? = openList(PLACES, sealed, blockKey)
+    fun openPlaces(sealed: ByteArray, blockKey: ByteArray): String? = openList(listOf(PLACES), sealed, blockKey)
 
     fun sealTripEdits(list: String, blockKey: ByteArray): ByteArray =
         sealTripEdits(list, blockKey, randomBytes(IV_BYTES))
 
     @VisibleForTesting
     internal fun sealTripEdits(list: String, blockKey: ByteArray, iv: ByteArray): ByteArray =
-        sealList(TRIP_EDITS, list, blockKey, iv)
+        sealList(listOf(TRIP_EDITS), list, blockKey, iv)
 
-    fun openTripEdits(sealed: ByteArray, blockKey: ByteArray): String? = openList(TRIP_EDITS, sealed, blockKey)
+    fun openTripEdits(sealed: ByteArray, blockKey: ByteArray): String? = openList(listOf(TRIP_EDITS), sealed, blockKey)
 
-    private fun sealList(label: String, list: String, blockKey: ByteArray, iv: ByteArray): ByteArray {
+    @VisibleForTesting
+    internal fun sealTrash(id: String, content: String, blockKey: ByteArray, iv: ByteArray): ByteArray =
+        sealList(listOf(TRASH, id), content, blockKey, iv)
+
+    /** The JSON of trash entry [id] without its padding, or null unless [blockKey] opens it to UTF-8 text. */
+    fun openTrash(id: String, sealed: ByteArray, blockKey: ByteArray): String? =
+        openList(listOf(TRASH, id), sealed, blockKey)
+
+    private fun sealList(label: List<String>, list: String, blockKey: ByteArray, iv: ByteArray): ByteArray {
         val json = list.toByteArray(Charsets.UTF_8)
         var size = MIN_LIST
         while (size < json.size) size *= 2
@@ -186,14 +195,14 @@ object ColotaObjects {
         require(blockKey.size == KEY_BYTES && iv.size == IV_BYTES) { "Wrong size" }
         val plaintext = ByteArray(size) { ' '.code.toByte() }
         json.copyInto(plaintext)
-        val aad = Signed.frame(listOf(label.toByteArray()))
+        val aad = Signed.frame(label.map { it.toByteArray() })
         return iv + aesGcm(Cipher.ENCRYPT_MODE, blockKey, iv, aad).doFinal(plaintext)
     }
 
-    private fun openList(label: String, sealed: ByteArray, blockKey: ByteArray): String? {
+    private fun openList(label: List<String>, sealed: ByteArray, blockKey: ByteArray): String? {
         if (sealed.size <= IV_BYTES || blockKey.size != KEY_BYTES) return null
         val iv = sealed.copyOfRange(0, IV_BYTES)
-        val aad = Signed.frame(listOf(label.toByteArray()))
+        val aad = Signed.frame(label.map { it.toByteArray() })
         return try {
             val cipher = aesGcm(Cipher.DECRYPT_MODE, blockKey, iv, aad)
             val plaintext = cipher.doFinal(sealed, IV_BYTES, sealed.size - IV_BYTES)

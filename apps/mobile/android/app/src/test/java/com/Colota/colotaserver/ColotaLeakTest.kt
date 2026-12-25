@@ -151,7 +151,7 @@ class ColotaLeakTest {
         /** Hides the trash and deletes what is due for good, as a pass does. */
         suspend fun trash(now: Long) {
             val client = storage.pairedClient(api)!!
-            val trash = (client.trash() as Answer.Ok).value
+            val trash = (client.trash() as Answer.Ok).value!!.entries
             sync.applyTrash(trash)
             assertEquals(Answer.Ok(Unit), sync.purge(client, trash) { now })
         }
@@ -179,9 +179,12 @@ class ColotaLeakTest {
         // The next day the day's points go up again as one day block.
         old.send(at(86_400 + 3_600))
         val trashed = LocalDate.ofEpochDay(day - 1L)
-        server.trash = listOf(TrashEntry(TRASH_ID, trashed, trashed, at(86_400 + 3_600), due = true))
+        val oldKey = SeedKeys.block(old.keys.seed()!!)
+        server.trash = listOf(
+            storedTrash(oldKey, TRASH_ID, trashedDays(trashed), trashedAt = at(86_400 + 3_600), due = true)
+        )
         old.trash(at(86_400 + 3_660))
-        assertEquals("The trashed date was deleted for good", emptyList<TrashEntry>(), server.trash)
+        assertEquals("The trashed date was deleted for good", emptyList<StoredTrash>(), server.trash)
         assertEquals(Answer.Ok(false), old.pairing.accountKeys())
         assertEquals(Answer.Ok(Unit), old.browserReading.turnOn(password))
         assertEquals(Answer.Ok("Firefox on Linux"), old.phoneUnlock.browser(UNLOCK_ID))
