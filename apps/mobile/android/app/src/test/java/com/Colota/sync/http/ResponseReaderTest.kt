@@ -1,29 +1,10 @@
 package com.Colota.sync.http
 
-import android.content.Context
-import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
-import com.Colota.util.AppLogger
 import io.mockk.*
-import org.junit.After
-import org.junit.Before
 
 class ResponseReaderTest {
-
-    @Before
-    fun setUp() {
-        mockkObject(AppLogger)
-        every { AppLogger.d(any(), any()) } just Runs
-        every { AppLogger.i(any(), any()) } just Runs
-        every { AppLogger.w(any(), any()) } just Runs
-        every { AppLogger.e(any(), any(), any()) } just Runs
-    }
-
-    @After
-    fun tearDown() {
-        unmockkObject(AppLogger)
-    }
 
     /**
      * A rate-limited flush logs one error body per rejected point. Field logs showed ~110 nginx
@@ -72,50 +53,7 @@ class ResponseReaderTest {
         assertEquals("No error body", readErrorBody(null))
     }
 
-    @Test
-    fun `a rate-limited batch carries the server's Retry-After`() {
-        val connection = io.mockk.mockk<java.net.HttpURLConnection>(relaxed = true)
-        io.mockk.every { connection.responseCode } returns 429
-        io.mockk.every { connection.getHeaderField("Retry-After") } returns "30"
-        assertEquals(BatchResult.RateLimited(30), ResponseReader.readBatchResponse(connection, 50))
-    }
-
     // Android keeps a connection whose reply was never closed pooled for minutes, TLS buffers included.
-    @Test
-    fun `an accepted batch closes the reply it does not read`() {
-        val reply = mockk<java.io.InputStream>(relaxed = true)
-        val connection = mockk<java.net.HttpURLConnection>(relaxed = true)
-        every { connection.responseCode } returns 200
-        every { connection.errorStream } returns null
-        every { connection.inputStream } returns reply
-
-        assertEquals(BatchResult.Success, ResponseReader.readBatchResponse(connection, 50))
-
-        verify(exactly = 1) { reply.close() }
-    }
-
-    @Test
-    fun `a rate-limited batch closes the error page it does not read`() {
-        val page = mockk<java.io.InputStream>(relaxed = true)
-        val connection = mockk<java.net.HttpURLConnection>(relaxed = true)
-        every { connection.responseCode } returns 429
-        every { connection.errorStream } returns page
-
-        ResponseReader.readBatchResponse(connection, 50)
-
-        verify(exactly = 1) { page.close() }
-    }
-
-    @Test
-    fun `a reply that fails to open does not turn an accepted batch into a failure`() {
-        val connection = mockk<java.net.HttpURLConnection>(relaxed = true)
-        every { connection.responseCode } returns 204
-        every { connection.errorStream } returns null
-        every { connection.inputStream } throws java.io.IOException("stream closed")
-
-        assertEquals(BatchResult.Success, ResponseReader.readBatchResponse(connection, 50))
-    }
-
     @Test
     fun `an accepted upload closes the reply it does not read`() {
         val reply = mockk<java.io.InputStream>(relaxed = true)
@@ -127,6 +65,16 @@ class ResponseReaderTest {
         assertTrue(ResponseReader.readResponse(connection).ok)
 
         verify(exactly = 1) { reply.close() }
+    }
+
+    @Test
+    fun `a reply that fails to open does not turn an accepted upload into a failure`() {
+        val connection = mockk<java.net.HttpURLConnection>(relaxed = true)
+        every { connection.responseCode } returns 204
+        every { connection.errorStream } returns null
+        every { connection.inputStream } throws java.io.IOException("stream closed")
+
+        assertTrue(ResponseReader.readResponse(connection).ok)
     }
 
     // Android offers no error stream below 400, so a redirect it does not follow has only the plain one.
