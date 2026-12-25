@@ -396,6 +396,26 @@ class ColotaSyncTest {
     }
 
     @Test
+    fun `the password step hears of the phone ID before the uploads, which can take long, and only once`() = bounded {
+        val batchesSent = mutableListOf<Int>()
+        val told = ColotaSync(db, colotaKeys, onRegistered = {
+            assertTrue(sync.account()!!.registered)
+            batchesSent += server.batches.size
+        })
+        save(100)
+        server.registerStatus = 409
+        told.sync(server.api) { noon }
+        assertTrue(batchesSent.isEmpty())
+
+        server.registerStatus = 201
+        told.sync(server.api) { noon }
+        told.sync(server.api) { noon }
+
+        assertEquals(listOf(0), batchesSent)
+        assertEquals(1, server.batches.size)
+    }
+
+    @Test
     fun `stored blocks leave the outbox and a stored day block replaces the sync blocks here`() = bounded {
         save(100)
         assertEquals(Answer.Ok(Unit), sync.sync(server.api) { noon })

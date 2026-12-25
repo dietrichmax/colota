@@ -43,12 +43,14 @@ import kotlin.concurrent.withLock
  * Seals this phone's points into Colota Server blocks and keeps each block until the server holds it. Saving a block
  * with its day is one transaction, so a crash keeps both or neither. A day the server refuses is held with the result
  * and seals and sends nothing until it is released, but a full server and a wrong clock are tried again once a day.
+ * [onRegistered] runs as soon as a sync registered the phone ID, since the uploads after it can take long.
  */
 class ColotaSync(
     private val dbHelper: DatabaseHelper,
     private val keys: ColotaKeys,
     maxPendingBytes: Int = DaySealer.MAX_PENDING_BYTES,
-    maxBodyBytes: Int = ColotaOutbox.MAX_BODY_BYTES
+    maxBodyBytes: Int = ColotaOutbox.MAX_BODY_BYTES,
+    private val onRegistered: () -> Unit = {}
 ) {
 
     private val sealer = DaySealer(maxPendingBytes)
@@ -191,7 +193,10 @@ class ColotaSync(
         // A state restored from another phone would make this token its phone, without the key to seal for it.
         if (withContext(Dispatchers.IO) { blockKey(account) } == null) return Answer.Ok(Unit)
         val answer = api.register(account.account, account.device, account.keyCheck)
-        if (answer is Answer.Ok) withContext(Dispatchers.IO) { registered(account.device) }
+        if (answer is Answer.Ok) {
+            withContext(Dispatchers.IO) { registered(account.device) }
+            onRegistered()
+        }
         return answer
     }
 
