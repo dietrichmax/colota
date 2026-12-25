@@ -19,13 +19,15 @@
   --beside-shot-width: 320px;
   --search-field-width: 276px;
   --step-size: 26px;
+  --mark-size: 38px;
+  --mark-number-size: 20px;
   --shortcut-height: 54px;
   --link-height: 40px;
   --hero-shot-phone-width: 280px;
   --setup-card-height: 215px;
   --setup-card-height-wide: 240px;
   --crop-ratio: 305 / 415;
-  --crop-shift: -4.5%;
+  --crop-shift: -10%;
   /* Header and footer start where the sidebar's text does. */
   --frame-inset: max(28px, calc((100% - var(--page-width)) / 2 + 28px));
   --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace;
@@ -318,6 +320,8 @@ button { font: inherit; color: inherit; }
 
 /* End of a doc page */
 .doc-end { margin-top: var(--space-xxl); padding-top: var(--space-lg); border-top: 1px solid var(--color-divider); }
+.end-line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-sm) var(--space-lg); }
+.updated { margin: 0; font-size: var(--fs-body); color: var(--color-text-secondary); }
 .edit { display: inline-flex; align-items: center; gap: var(--space-sm); font-size: var(--fs-body); color: var(--color-link); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .pager { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-lg); margin-top: var(--space-lg); }
 .pager-card { display: flex; align-items: center; gap: var(--space-md); padding: var(--space-md) var(--space-lg); background: var(--color-well); border-radius: var(--radius-md); font-weight: 600; line-height: 1.5; }
@@ -425,7 +429,18 @@ a.row:hover { background: color-mix(in srgb, var(--color-text) 4%, var(--color-w
 .beside .gallery { margin: 0; }
 .beside .gallery figure { width: 100%; }
 .cropped picture { display: block; aspect-ratio: var(--crop-ratio); overflow: hidden; border-radius: var(--radius-sm); box-shadow: 0 0 0 1px var(--color-divider); }
-.cropped img { width: 100%; transform: translateY(var(--crop-shift)); box-shadow: none; border-radius: 0; }
+.cropped img { width: 100%; margin-top: var(--crop-shift); box-shadow: none; border-radius: 0; }
+/* A step's number on its control. A margin in percent counts from the width, so it holds the place at every size. */
+.beside .gallery-item { position: relative; }
+.shot-mark {
+  position: absolute; left: var(--x); top: 0; margin-top: calc(var(--y) + var(--crop-shift));
+  width: var(--mark-size); height: var(--mark-size); transform: translate(-50%, -50%);
+  border: 2px solid var(--color-primary); border-radius: 50%; outline: 2px solid var(--color-page);
+}
+.shot-mark b {
+  position: absolute; left: 55%; top: -20%; width: var(--mark-number-size); height: var(--mark-number-size); line-height: var(--mark-number-size); text-align: center;
+  border-radius: 50%; outline: 2px solid var(--color-page); background: var(--color-primary); color: var(--color-text-on-primary); font-size: var(--fs-caption); font-weight: 600;
+}
 @media (max-width: 759px) {
   .beside { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .beside ol { font-size: var(--fs-input); }

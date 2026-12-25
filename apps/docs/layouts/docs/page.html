@@ -25,7 +25,10 @@
         {{ .Content }}
       </article>
       <div class="doc-end">
-        <a class="edit" href="{{ hugo.Data.links.REPO_URL }}{{ site.Params.editBase }}{{ .File.Path }}">{{ partial "icon.html" (dict "name" "pencil" "class" "sm") }}Edit this page on GitHub</a>
+        <div class="end-line">
+          {{- with .Lastmod }}<p class="updated">Updated <time datetime="{{ .Format "2006-01-02" }}">{{ .Format "2 January 2006" }}</time></p>{{ end }}
+          <a class="edit" href="{{ hugo.Data.links.REPO_URL }}{{ site.Params.editBase }}{{ .File.Path }}">{{ partial "icon.html" (dict "name" "pencil" "class" "sm") }}Edit this page on GitHub</a>
+        </div>
         <nav class="pager" aria-label="Previous and next page">
           {{- if gt $i 0 }}{{ with index $flat (sub $i 1) }}
             <a class="pager-card" href="{{ .RelPermalink }}" rel="prev">{{ partial "icon.html" (dict "name" "chevron-left") }}<span><small>Previous</small>{{ .Title }}</span></a>

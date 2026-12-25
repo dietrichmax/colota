@@ -16,7 +16,7 @@ A tracking profile is a rule: while a condition holds, such as charging, Android
 
 ## Setup
 
-{{< beside "TrackingProfiles|Tracking profiles" >}}
+{{< beside "TrackingProfiles|Tracking profiles" "2|975|201" >}}
 1. Open **Settings › Tracking profiles**.
 2. Tap **+** to create a profile.
 3. Choose a condition, such as **Charging**.
