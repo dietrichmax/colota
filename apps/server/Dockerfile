@@ -1,4 +1,4 @@
-# Built from the repository root (`docker build -f apps/server/Dockerfile .`), so the web UI can import packages/shared.
+# Built from the repository root (`docker build -f apps/server/Dockerfile .`), so the server and the web UI can import packages/shared.
 # The bundles are plain JavaScript, so both platforms share one build without emulation.
 FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS builder
 WORKDIR /app/apps/server
@@ -18,6 +18,7 @@ LABEL org.opencontainers.image.title="Colota Server" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later"
 WORKDIR /app
 ENV NODE_ENV=production
+COPY LICENSE ./
 COPY --from=builder /app/apps/server/dist/server.cjs /app/apps/server/dist/admin.cjs ./
 COPY --from=builder /app/apps/server/dist/web ./web
 EXPOSE 3000
