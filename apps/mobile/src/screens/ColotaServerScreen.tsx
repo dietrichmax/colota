@@ -88,7 +88,7 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
     const turn = ++wrappedKeyTurn.current
     const value = await ColotaServerService.hasWrappedKey().catch((err) => {
       logger.error("[ColotaServer] Failed to read the account:", err?.code)
-      return null
+      return wrappedKeyNow.current
     })
     if (turn === wrappedKeyTurn.current) putWrappedKey(value)
   }, [putWrappedKey])

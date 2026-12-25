@@ -938,6 +938,18 @@ describe("on a paired phone", () => {
       expect(screen.queryByTestId("browser-password")).toBeNull()
     })
 
+    it("keeps asking for the password when the connection drops while the first upload runs", async () => {
+      mockHasWrappedKey.mockResolvedValue(false)
+      const screen = await passWordCheck()
+      fireEvent.changeText(screen.getByTestId("browser-password"), "correct horse")
+
+      mockHasWrappedKey.mockRejectedValue(refused("0"))
+      await act(async () => DeviceEventEmitter.emit("onColotaSync", {}))
+
+      expect(screen.queryByTestId("browser-waiting")).toBeNull()
+      expect(screen.getByTestId("browser-password").props.value).toBe("correct horse")
+    })
+
     it("lets the owner skip it after the word check, then asks on the card once the server has none", async () => {
       mockHasWrappedKey.mockResolvedValue(null)
       const screen = await passWordCheck()

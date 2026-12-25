@@ -176,7 +176,10 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
         fun sendTrackingStartedEvent(reason: String): Boolean =
             emit("onTrackingStarted") { putString("reason", reason) }
 
-        /** Fires after each Colota Server pass; `ColotaServerModule.getStatus` says how it ended. */
+        /**
+         * Fires after each Colota Server pass and once the server took the phone ID; `ColotaServerModule.getStatus`
+         * says how sync stands.
+         */
         @JvmStatic
         fun sendColotaSyncEvent(): Boolean = emit("onColotaSync") {}
 
