@@ -73,10 +73,10 @@ class ColotaTrashTest {
         sync.seal(nowSeconds())
         val before = row(morning)
 
-        assertEquals(1, sync.applyTrash(listOf(entry(date, date))))
+        assertEquals(1, sync.trash.apply(listOf(entry(date, date))))
         assertEquals(listOf(nextDay), ids())
 
-        assertEquals(1, sync.applyTrash(emptyList()))
+        assertEquals(1, sync.trash.apply(emptyList()))
         assertEquals(listOf(morning, nextDay), ids())
         assertEquals("every column comes back as it was", before, row(morning))
     }
@@ -88,7 +88,7 @@ class ColotaTrashTest {
         val newYork = save(-1800, zone = "America/New_York")
         sync.seal(nowSeconds())
 
-        sync.applyTrash(listOf(entry(date, date)))
+        sync.trash.apply(listOf(entry(date, date)))
 
         assertEquals(listOf(newYork), ids())
         assertTrue(berlin !in ids())
@@ -100,7 +100,7 @@ class ColotaTrashTest {
         val after = save(9 * 3600)
         sync.seal(nowSeconds())
 
-        sync.applyTrash(listOf(entry(date, date, trashedAt = day * 86_400L + 8 * 3600)))
+        sync.trash.apply(listOf(entry(date, date, trashedAt = day * 86_400L + 8 * 3600)))
 
         assertEquals(listOf(after), ids())
         assertTrue(before !in ids())
@@ -116,10 +116,10 @@ class ColotaTrashTest {
         val single = save(20 * 3600)
         sync.seal(nowSeconds())
 
-        assertEquals(4, sync.applyTrash(listOf(times(20 * 3600L..20 * 3600L, trip))))
+        assertEquals(4, sync.trash.apply(listOf(times(20 * 3600L..20 * 3600L, trip))))
         assertEquals(listOf(before, after), ids())
 
-        sync.applyTrash(emptyList())
+        sync.trash.apply(emptyList())
         assertEquals((hidden + before + after + single).sorted(), ids())
     }
 
@@ -129,7 +129,7 @@ class ColotaTrashTest {
         val after = save(8 * 3600 + 1)
         sync.seal(nowSeconds())
 
-        sync.applyTrash(listOf(times(0L..86_399L, trashedAt = at(8 * 3600))))
+        sync.trash.apply(listOf(times(0L..86_399L, trashedAt = at(8 * 3600))))
 
         assertEquals(listOf(after), ids())
     }
@@ -142,11 +142,11 @@ class ColotaTrashTest {
         val whole = entry(date, date)
         val broken = StoredTrash(whole.id, whole.sealed.copyOf().also { it[20]++ }, whole.trashedAt, due = false)
 
-        assertEquals(0, sync.applyTrash(listOf(broken)))
+        assertEquals(0, sync.trash.apply(listOf(broken)))
         assertEquals(listOf(morning, evening), ids())
 
-        sync.applyTrash(listOf(times(8 * 3600L..8 * 3600L)))
-        assertEquals(0, sync.applyTrash(listOf(broken)))
+        sync.trash.apply(listOf(times(8 * 3600L..8 * 3600L)))
+        assertEquals(0, sync.trash.apply(listOf(broken)))
         assertEquals(listOf(evening), ids())
     }
 
@@ -155,11 +155,11 @@ class ColotaTrashTest {
         save(8 * 3600)
         val evening = save(20 * 3600)
         sync.seal(nowSeconds())
-        sync.applyTrash(listOf(times(8 * 3600L..8 * 3600L)))
+        sync.trash.apply(listOf(times(8 * 3600L..8 * 3600L)))
         colotaKeys.saveSeed(TestAccount(Random(9).nextBytes(32)).seed)
 
-        assertEquals(0, sync.applyTrash(emptyList()))
-        assertEquals(0, sync.applyTrash(listOf(entry(date, date))))
+        assertEquals(0, sync.trash.apply(emptyList()))
+        assertEquals(0, sync.trash.apply(listOf(entry(date, date))))
 
         assertEquals(listOf(evening), ids())
     }
@@ -170,12 +170,12 @@ class ColotaTrashTest {
         sync.seal(nowSeconds())
         val unsealed = save(9 * 3600)
 
-        sync.applyTrash(listOf(entry(date, date)))
+        sync.trash.apply(listOf(entry(date, date)))
         assertEquals(listOf(unsealed), ids())
 
         storeAll()
         sync.seal(nowSeconds())
-        sync.applyTrash(listOf(entry(date, date)))
+        sync.trash.apply(listOf(entry(date, date)))
         assertEquals(emptyList<Long>(), ids())
     }
 
@@ -185,12 +185,12 @@ class ColotaTrashTest {
         sync.seal(nowSeconds())
         val day = entry(date, date, id = "day")
         val week = entry(date.minusDays(3), date.plusDays(3), id = "week")
-        sync.applyTrash(listOf(day, week))
+        sync.trash.apply(listOf(day, week))
 
-        sync.applyTrash(listOf(week))
+        sync.trash.apply(listOf(week))
         assertEquals(emptyList<Long>(), ids())
 
-        sync.applyTrash(emptyList())
+        sync.trash.apply(emptyList())
         assertEquals(listOf(point), ids())
     }
 
@@ -198,7 +198,7 @@ class ColotaTrashTest {
     fun `an unpairing phone gets its trashed points back, since no server is left to restore or delete them`() {
         val point = save(8 * 3600)
         sync.seal(nowSeconds())
-        sync.applyTrash(listOf(entry(date, date)))
+        sync.trash.apply(listOf(entry(date, date)))
 
         sync.forget()
 
@@ -210,10 +210,10 @@ class ColotaTrashTest {
     fun `a restored entry plans its day again, so a block left unreplaced while points were away gets replaced`() {
         save(8 * 3600)
         sync.seal(nowSeconds())
-        sync.applyTrash(listOf(entry(date, date)))
+        sync.trash.apply(listOf(entry(date, date)))
         db.writableDatabase.execSQL("UPDATE colota_days SET dirty = 0")
 
-        sync.applyTrash(emptyList())
+        sync.trash.apply(emptyList())
 
         assertEquals(1, count("colota_days WHERE dirty = 1"))
     }

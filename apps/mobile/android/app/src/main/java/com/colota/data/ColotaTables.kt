@@ -12,8 +12,8 @@ import com.Colota.util.AppLogger
 
 /**
  * What this phone keeps of its Colota Server sync: the account the state belongs to, per UTC day the series, the
- * sealed blocks, the points in the account's trash, the trash entry being deleted for good and the places list as
- * last synced.
+ * sealed blocks, the points in the account's trash, the trash entries made here, the trash entry being deleted for good
+ * and the places list as last synced.
  */
 internal object ColotaTables {
 
@@ -22,6 +22,7 @@ internal object ColotaTables {
     const val BLOCKS = "colota_blocks"
     const val HISTORY = "colota_history"
     const val TRASH = "colota_trash"
+    const val PHONE_TRASH = "colota_phone_trash"
     const val PURGE = "colota_purge"
     const val PURGE_DAYS = "colota_purge_days"
     const val PLACES = "colota_places"
@@ -124,7 +125,7 @@ internal object ColotaTables {
     private const val CREATE_HISTORY =
         "CREATE TABLE $HISTORY (id INTEGER PRIMARY KEY, edited INTEGER NOT NULL DEFAULT 0)"
 
-    // The locations rows the user moved to the trash, by the server's `entry`, with every column, so they go back as
+    // The locations rows the user moved to the trash, by trash `entry`, with every column, so they go back as
     // they were when the entry is restored.
     private const val CREATE_TRASH = """
         CREATE TABLE $TRASH (
@@ -147,6 +148,11 @@ internal object ColotaTables {
         )
     """
 
+    // The trash entries this phone made of what the user deleted here, with their JSON `content`, until the server no
+    // longer lists them. While `sent` is 0 the server may not know the entry, so its absence there means nothing.
+    const val CREATE_PHONE_TRASH = "CREATE TABLE IF NOT EXISTS $PHONE_TRASH (" +
+        "entry TEXT PRIMARY KEY, content TEXT NOT NULL, sent INTEGER NOT NULL DEFAULT 0)"
+
     // The due trash entry this phone deletes for good, one at a time; `read` once every day of it was read back.
     private const val CREATE_PURGE = "CREATE TABLE $PURGE (entry TEXT PRIMARY KEY, read INTEGER NOT NULL)"
 
@@ -160,15 +166,15 @@ internal object ColotaTables {
         "CREATE TABLE $PLACES (id INTEGER PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL, list TEXT, " +
             "behind INTEGER NOT NULL)"
 
-    private val TABLES = listOf(STATE, DAYS, BLOCKS, HISTORY, TRASH, PURGE, PURGE_DAYS, PLACES)
+    private val TABLES = listOf(STATE, DAYS, BLOCKS, HISTORY, TRASH, PHONE_TRASH, PURGE, PURGE_DAYS, PLACES)
 
     // Tables of earlier development builds.
     private val GONE = listOf("colota_key_copies")
 
     fun create(db: SQLiteDatabase) {
         val tables = listOf(
-            CREATE_STATE, CREATE_DAYS, CREATE_BLOCKS, CREATE_HISTORY, CREATE_TRASH, CREATE_PURGE, CREATE_PURGE_DAYS,
-            CREATE_PLACES
+            CREATE_STATE, CREATE_DAYS, CREATE_BLOCKS, CREATE_HISTORY, CREATE_TRASH, CREATE_PHONE_TRASH, CREATE_PURGE,
+            CREATE_PURGE_DAYS, CREATE_PLACES
         )
         for (statement in tables) {
             db.execSQL(statement)

@@ -12,6 +12,7 @@ import com.Colota.colotaserver.DaysPage
 import com.Colota.colotaserver.DeviceInfo
 import com.Colota.colotaserver.StoredDay
 import com.Colota.colotaserver.TestAccount
+import com.Colota.colotaserver.TrashList
 import com.Colota.colotaserver.UploadResult
 import com.Colota.colotaserver.format.BlockPoint
 import com.Colota.colotaserver.format.TripEdit
@@ -238,7 +239,9 @@ class ColotaRestoreTest {
 
             val date = LocalDate.ofEpochDay(day.toLong())
             val due = storedTrash(testAccount.blockKey, "entry", trashedDays(date), 0, due = true)
-            assertEquals("No purge while the history is read", Answer.Ok(Unit), sync.purge(mockk(), listOf(due)))
+            // The strict mock takes no delete and no end of the entry.
+            coEvery { api.trash(any()) } returns Answer.Ok(TrashList(null, listOf(due)))
+            assertEquals("No purge while the history is read", Answer.Ok(Unit), sync.syncTrash(api))
 
             serve(StoredDay(day, listOf(old.block(day, 0))))
             coEvery { api.upload(any()) } answers { Answer.Ok(firstArg<List<ByteArray>>().map { UploadResult.STORED }) }
@@ -258,7 +261,7 @@ class ColotaRestoreTest {
             coEvery { api.days(day + 2, day + 2, true) } returns Answer.Retry(503)
             assertEquals(Answer.Ok(Unit), restore.restore(seed.copyOf(), PASSWORD))
             val second = LocalDate.ofEpochDay(day + 1L)
-            sync.applyTrash(listOf(storedTrash(testAccount.blockKey, "entry", trashedDays(second), 1_900_000_000L)))
+            sync.trash.apply(listOf(storedTrash(testAccount.blockKey, "entry", trashedDays(second), 1_900_000_000L)))
             assertEquals(1, count("SELECT COUNT(*) FROM colota_trash"))
 
             coEvery { api.days(day + 1, day + 2, true) } returns Answer.Ok(DaysPage(days.drop(1), null))

@@ -298,6 +298,21 @@ class ColotaApiTest {
         }
 
     @Test
+    fun `an entry goes up sealed under its ID, and a full trash refuses it by its status`() = runBlocking {
+        val id = "6f1c2b8e-0d4a-4c43-9a51-2f7e8d3b1a90"
+        reply = Reply(204)
+        assertEquals(Answer.Ok(Unit), api.moveToTrash(id, byteArrayOf(1, 2, 3)))
+        val sent = requests.last()
+        assertEquals("POST /v1/trash", "${sent.method} ${sent.path}")
+        val body = sent.body!!
+        assertEquals(setOf("id", "sealed"), body.keys().asSequence().toSet())
+        assertEquals(id to "AQID", body.getString("id") to body.getString("sealed"))
+
+        reply = Reply(409, "{}", mapOf("Content-Type" to "application/problem+json"))
+        assertEquals(Answer.Refused(409), api.moveToTrash(id, byteArrayOf(1, 2, 3)))
+    }
+
+    @Test
     fun `an entry is ended by its ID, and an ID that would change the path is never sent`() = runBlocking {
         val id = "6f1c2b8e-0d4a-4c43-9a51-2f7e8d3b1a90"
         reply = Reply(204)

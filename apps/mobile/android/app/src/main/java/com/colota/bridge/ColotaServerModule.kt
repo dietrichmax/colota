@@ -35,6 +35,7 @@ import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
+import com.facebook.react.bridge.ReadableArray
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +48,7 @@ import kotlinx.coroutines.withContext
  * Pairs this phone with a Colota Server, says which one it is paired with, creates the account, takes one over with
  * the password and, when the server holds no wrapped seed, the recovery words, shows the words, lets a browser read
  * with the password or unlocks it from its QR code, the last five only after [DeviceUnlock] confirmed the owner,
- * shares live links, syncs the places list and unpairs.
+ * shares live links, moves deleted points to the trash, syncs the places list and unpairs.
  */
 class ColotaServerModule internal constructor(
     reactContext: ReactApplicationContext,
@@ -359,6 +360,27 @@ class ColotaServerModule internal constructor(
         } catch (e: Exception) {
             AppLogger.e(TAG, "Starting the sync failed", e)
             promise.reject("E_SYNC", e.message ?: "Could not start the sync", e)
+        }
+    }
+
+    /**
+     * Moves the points of each of [ranges], `[{ start, end }]` in Unix seconds with both ends included, to the account's
+     * trash as an entry of their own; [kind] is `trip` or `point`. Resolves with how many points moved before the
+     * server knows, which the next sync tells it, or rejects with `E_TRASH`.
+     */
+    @ReactMethod
+    fun moveToTrash(kind: String, ranges: ReadableArray, promise: Promise) {
+        val seconds = (0 until ranges.size()).mapNotNull(ranges::getMap)
+            .map { it.getDouble("start").toLong()..it.getDouble("end").toLong() }
+        scope.launch {
+            try {
+                val moved = sync.moveToTrash(kind, seconds)
+                if (moved > 0) LocationForegroundService.refreshNotification(reactApplicationContext)
+                promise.resolve(moved)
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "Moving to the trash failed", e)
+                promise.reject("E_TRASH", e.message ?: "Could not move to the trash", e)
+            }
         }
     }
 

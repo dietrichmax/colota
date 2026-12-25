@@ -179,6 +179,10 @@ object ColotaObjects {
 
     fun openTripEdits(sealed: ByteArray, blockKey: ByteArray): String? = openList(listOf(TRIP_EDITS), sealed, blockKey)
 
+    /** The JSON [content] of trash entry [id], bound to that ID. */
+    fun sealTrash(id: String, content: String, blockKey: ByteArray): ByteArray =
+        sealTrash(id, content, blockKey, randomBytes(IV_BYTES))
+
     @VisibleForTesting
     internal fun sealTrash(id: String, content: String, blockKey: ByteArray, iv: ByteArray): ByteArray =
         sealList(listOf(TRASH, id), content, blockKey, iv)

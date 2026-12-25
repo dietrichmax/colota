@@ -148,12 +148,9 @@ class ColotaLeakTest {
 
         suspend fun send(now: Long) = assertEquals(Answer.Ok(Unit), sync.sync(storage.pairedClient(api)!!) { now })
 
-        /** Hides the trash and deletes what is due for good, as a pass does. */
+        /** Hides the trash, sends what was deleted here and deletes what is due for good, as a pass does. */
         suspend fun trash(now: Long) {
-            val client = storage.pairedClient(api)!!
-            val trash = (client.trash() as Answer.Ok).value!!.entries
-            sync.applyTrash(trash)
-            assertEquals(Answer.Ok(Unit), sync.purge(client, trash) { now })
+            assertEquals(Answer.Ok(Unit), sync.syncTrash(storage.pairedClient(api)!!) { now })
         }
     }
 
@@ -185,6 +182,9 @@ class ColotaLeakTest {
         )
         old.trash(at(86_400 + 3_660))
         assertEquals("The trashed date was deleted for good", emptyList<StoredTrash>(), server.trash)
+        assertEquals(1, old.sync.moveToTrash("point", listOf(at(3_600)..at(3_600))))
+        old.trash(at(86_400 + 3_670))
+        assertEquals("The point deleted on the phone went to the trash", 1, server.trash.size)
         assertEquals(Answer.Ok(false), old.pairing.accountKeys())
         assertEquals(Answer.Ok(Unit), old.browserReading.turnOn(password))
         assertEquals(Answer.Ok("Firefox on Linux"), old.phoneUnlock.browser(UNLOCK_ID))
@@ -216,7 +216,8 @@ class ColotaLeakTest {
             setOf(
                 "POST /v1/pair", "GET /v1/account", "POST /v1/account", "POST /v1/batches", "GET /v1/device",
                 "GET /v1/days", "POST /v1/account/switch", "PUT /v1/account/wrapped-key",
-                "POST /v1/account/wrapped-key", "DELETE /v1/device", "GET /v1/trash", "POST /v1/deletions",
+                "POST /v1/account/wrapped-key", "DELETE /v1/device", "GET /v1/trash", "POST /v1/trash",
+                "POST /v1/deletions",
                 "DELETE /v1/trash/$TRASH_ID", "GET /v1/unlock-requests/$UNLOCK_ID",
                 "POST /v1/unlock-requests/$UNLOCK_ID", "POST /v1/live-links",
                 "POST /v1/live-links/${WireServer.LINK}/blocks", "DELETE /v1/live-links/${WireServer.LINK}",
@@ -269,6 +270,8 @@ class ColotaLeakTest {
             "the places list" to ColotaObjects.openPlaces(it, blockKey)!!.toByteArray()
         } + sent(otherRequests, "edits").map {
             "the trip edits" to ColotaObjects.openTripEdits(it, blockKey)!!.toByteArray()
+        } + server.trash.map {
+            "the trash entry" to ColotaObjects.openTrash(it.id, it.sealed, blockKey)!!.toByteArray()
         } + (plaintexts + livePlaintexts).flatMap {
             listOf("a block's plaintext" to it, "a block's points" to BlockPoints.unpack(it))
         }

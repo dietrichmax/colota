@@ -32,7 +32,7 @@ internal class WireServer : AutoCloseable {
     @Volatile var tripEdits: String? = null
     private var tripEditsVersion = 0
 
-    /** What `GET /v1/trash` lists; `DELETE /v1/trash/:id` removes an entry. */
+    /** What `GET /v1/trash` lists; `POST /v1/trash` adds an entry, `DELETE /v1/trash/:id` removes one. */
     @Volatile var trash = listOf<StoredTrash>()
 
     private val server = LocalServer(::answer)
@@ -76,6 +76,9 @@ internal class WireServer : AutoCloseable {
             "GET /v1/days" -> days(request.target)
             "POST /v1/batches" -> batch(body)
             "GET /v1/trash" -> ok(JSONObject().put("trash", JSONArray(trash.map(::trashJson))))
+            "POST /v1/trash" -> LocalServer.reply(204).also {
+                trash += StoredTrash(body.getString("id"), b64(body.getString("sealed")), Long.MAX_VALUE, due = false)
+            }
             "POST /v1/deletions" -> delete(body)
             "GET /v1/places" -> ok(JSONObject().put("version", placesVersion).put("places", places ?: JSONObject.NULL))
             "PUT /v1/places" -> {

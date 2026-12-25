@@ -444,9 +444,7 @@ class ColotaPurgeTest {
     private suspend fun pass(now: Long) = withTimeout(30_000) {
         val sync = sync()
         sync.sync(server.api) { now }
-        val trash = (server.api.trash() as Answer.Ok).value!!.entries
-        sync.applyTrash(trash)
-        sync.purge(server.api, trash) { now }
+        sync.syncTrash(server.api) { now }
     }
 
     private fun sync() = ColotaSync(db, colotaKeys)

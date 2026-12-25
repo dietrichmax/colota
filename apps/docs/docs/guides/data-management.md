@@ -50,6 +50,8 @@ The same card carries a split icon, which starts a new trip at that point instea
 
 Deleting locally does not remove anything already uploaded to your server.
 
+On the phone that records for a Colota Server account, trips and single points go to the account's trash instead. They disappear from the phone at once and from the browser after the next sync. You can restore them in the browser under **Settings › Trash** for 30 days, then they are deleted on the server too. Unpairing the phone deletes them from the phone for good, but what hasn't synced to the trash by then stays visible in the browser.
+
 ## Imported locations and the queue
 
 Locations brought in via [Data import](data-import.md) are marked as already synced by default, so they **do not show up in the queue counter** and don't get re-uploaded to your backend. If you switched on **Also queue for upload** on the import preview instead (the "migration" path), the imported rows do land in the queue and the next sync drains them - the counters here will reflect that until they finish uploading.

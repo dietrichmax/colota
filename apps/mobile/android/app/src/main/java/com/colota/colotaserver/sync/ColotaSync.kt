@@ -8,7 +8,6 @@ package com.Colota.colotaserver.sync
 import com.Colota.colotaserver.Answer
 import com.Colota.colotaserver.ColotaApi
 import com.Colota.colotaserver.StoredDay
-import com.Colota.colotaserver.StoredTrash
 import com.Colota.colotaserver.UploadResult
 import com.Colota.colotaserver.blocks.DaySealer
 import com.Colota.colotaserver.blocks.NewPointDays
@@ -18,12 +17,13 @@ import com.Colota.colotaserver.keys.ColotaKeys
 import com.Colota.colotaserver.takeover.HistoryCheck
 import com.Colota.colotaserver.takeover.HistoryMismatch
 import com.Colota.colotaserver.takeover.HistoryRows
-import com.Colota.colotaserver.trash.TrashEntry
-import com.Colota.colotaserver.trash.TrashPurge
+import com.Colota.colotaserver.trash.AccountTrash
+import com.Colota.colotaserver.trash.PhoneTrash
 import com.Colota.colotaserver.trash.TrashedPoints
 import com.Colota.data.ColotaTables.BLOCKS
 import com.Colota.data.ColotaTables.DAYS
 import com.Colota.data.ColotaTables.HISTORY
+import com.Colota.data.ColotaTables.PHONE_TRASH
 import com.Colota.data.ColotaTables.PLACES
 import com.Colota.data.ColotaTables.PURGE
 import com.Colota.data.ColotaTables.PURGE_DAYS
@@ -53,7 +53,7 @@ class ColotaSync(
 
     private val sealer = DaySealer(maxPendingBytes)
     private val outbox = ColotaOutbox(maxBodyBytes)
-    private val purger = TrashPurge(dbHelper, PASS)
+    internal val trash = AccountTrash(dbHelper, PASS, ::blockKey)
     private val reconcile = ColotaReconcile(dbHelper, PASS)
 
     companion object {
@@ -265,47 +265,27 @@ class ColotaSync(
     }
 
     /**
-     * Drops the sync state and everything still to be sent, for a phone that unpairs. Trashed points come back, since
-     * no server is left to restore or delete them, and a purge under way stops.
+     * Drops the sync state and everything still to be sent, for a phone that unpairs. Points trashed in the browser come
+     * back, since no server is left to restore or delete them, those deleted here don't, and a purge under way stops.
      */
     fun forget() = PASS.withLock {
         dbHelper.requireNotRestoring()
         val db = dbHelper.writableDatabase
         db.inTransaction {
+            PhoneTrash.dropPoints(db)
             TrashedPoints.restoreAll(db)
-            for (table in listOf(BLOCKS, DAYS, STATE, HISTORY, PURGE, PURGE_DAYS, PLACES)) {
+            for (table in listOf(BLOCKS, DAYS, STATE, HISTORY, PHONE_TRASH, PURGE, PURGE_DAYS, PLACES)) {
                 db.execSQL("DELETE FROM $table")
             }
         }
     }
 
-    /**
-     * Hides the points of the account's [trash] on this phone and brings back those of entries it no longer lists.
-     * Returns how many points moved. Does nothing without a sync state or its block key.
-     */
-    fun applyTrash(trash: List<StoredTrash>): Int = PASS.withLock {
-        dbHelper.requireNotRestoring()
-        val blockKey = account()?.let(::blockKey) ?: return@withLock 0
-        val db = dbHelper.writableDatabase
-        val entries = trash.mapNotNull { TrashEntry.open(it, blockKey) }
-        db.inTransaction { TrashedPoints.apply(db, trash.map { it.id }.toSet(), entries) }
-    }
+    /** A pass over the account's trash (see [AccountTrash]), never beside a sync, whose uploads would race its deletes. */
+    suspend fun syncTrash(api: ColotaApi, now: () -> Long = { System.currentTimeMillis() / 1000 }): Answer<Unit> =
+        SENDING.withLock { withContext(Dispatchers.IO) { trash.run(api, now) } }
 
-    /**
-     * Deletes the due entries of [trash] for good, one step or more of one entry per call (see [TrashPurge]); never
-     * beside a sync, whose uploads would race the deletes. Does nothing until this phone seals for the account.
-     */
-    suspend fun purge(
-        api: ColotaApi,
-        trash: List<StoredTrash>,
-        now: () -> Long = { System.currentTimeMillis() / 1000 }
-    ): Answer<Unit> = SENDING.withLock {
-        withContext(Dispatchers.IO) {
-            val account = account()?.takeIf { it.ready } ?: return@withContext Answer.Ok(Unit)
-            val blockKey = blockKey(account) ?: return@withContext Answer.Ok(Unit)
-            purger.run(api, account, blockKey, trash, now)
-        }
-    }
+    /** See [AccountTrash.move]. */
+    fun moveToTrash(kind: String, ranges: List<LongRange>): Int = trash.move(kind, ranges)
 
     /**
      * Keeps why the last pass stopped, or that it went through, beside the sync state; a pass that went through on a

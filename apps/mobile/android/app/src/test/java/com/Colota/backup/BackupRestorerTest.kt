@@ -129,12 +129,15 @@ class BackupRestorerTest {
             "INSERT INTO colota_blocks (hash, day, series, first, last, count, kind, replaces, bytes, state) " +
                 "VALUES ('block', 20787, 's', 0, 60, 1, 'sync', '', x'00', 0)"
         )
+        // Without its entry the points a delete moved to colota_trash would come back with the next sync.
+        db.writableDatabase.execSQL("INSERT INTO colota_phone_trash (entry, content) VALUES ('unsent', '{}')")
 
         restorer.restore(ByteArrayInputStream(backup), password)
 
         assertEquals("live", colotaQuery("SELECT account FROM colota_state"))
         assertEquals("20787", colotaQuery("SELECT day FROM colota_days"))
         assertEquals("block", colotaQuery("SELECT hash FROM colota_blocks"))
+        assertEquals("unsent", colotaQuery("SELECT entry FROM colota_phone_trash"))
     }
 
     @Test

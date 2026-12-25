@@ -478,6 +478,22 @@ class ColotaServerModuleTest {
     }
 
     @Test
+    fun `deleted trips go to the trash by their seconds, and a phone without an account tells the screen`() {
+        val ranges = JavaOnlyArray.of(
+            JavaOnlyMap.of("start", 100.0, "end", 200.0), JavaOnlyMap.of("start", 300.0, "end", 300.0)
+        )
+        every { sync.moveToTrash("trip", listOf(100L..200L, 300L..300L)) } returns 12
+        val moved = mockk<Promise>(relaxed = true)
+        module.moveToTrash("trip", ranges, moved)
+        verify { moved.resolve(12) }
+
+        every { sync.moveToTrash(any(), any()) } throws IllegalStateException("No account")
+        val failed = mockk<Promise>(relaxed = true)
+        module.moveToTrash("trip", ranges, failed)
+        verify { failed.reject("E_TRASH", "No account", any<Throwable>()) }
+    }
+
+    @Test
     fun `reading in the browser turns on only after the owner confirmed, since it needs the recovery words`() {
         coEvery { browserReading.turnOn("hunter2 hunter2") } returns Answer.Ok(Unit)
         coEvery { unlock.unlock("Confirm") } returns false
