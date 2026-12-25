@@ -576,7 +576,7 @@ export const readTrash = () => getJson<TrashEntry[]>("/api/trash", Array.isArray
 /** The new entry, or null when it didn't work. */
 export async function moveToTrash(from: string, to: string, points: number): Promise<TrashEntry | null> {
   const res = await sendJson("/api/trash", { from, to, points })
-  return res?.ok ? ((await res.json()) as TrashEntry) : null
+  return res?.ok ? ((await res.json().catch(() => null)) as TrashEntry | null) : null
 }
 
 /** False when it didn't reach the server or was refused for a limit; 404 and 409 show in the reloaded list. */

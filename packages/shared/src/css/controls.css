@@ -33,8 +33,11 @@
   background-color: var(--color-primary);
 }
 
+/* The text colour, not currentColor: a layer in the label's own colour would drop its contrast below 4.5:1. */
 .button.danger {
   background-color: var(--color-error);
+  --hover-layer: linear-gradient(color-mix(in srgb, var(--color-text) 8%, transparent) 0 0);
+  --press-layer: linear-gradient(color-mix(in srgb, var(--color-text) 10%, transparent) 0 0);
 }
 
 /* A second action beside a primary one, as the app's secondary Button. */
