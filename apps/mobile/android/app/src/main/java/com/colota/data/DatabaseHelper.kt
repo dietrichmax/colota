@@ -270,7 +270,6 @@ class DatabaseHelper private constructor(context: Context) :
         if (!db.isReadOnly) {
             db.execSQL("PRAGMA synchronous = NORMAL") // faster writes, safe with WAL
             db.execSQL("PRAGMA foreign_keys = ON")
-            ColotaTables.repair(db)
         }
     }
 
@@ -386,8 +385,7 @@ class DatabaseHelper private constructor(context: Context) :
         bearing: Double? = null,
         battery: Int? = null,
         battery_status: Int? = null,
-        timestamp: Long,
-        endpoint: String? = null
+        timestamp: Long
     ): Long {
         requireNotRestoring()
         val values = ContentValues().apply {
@@ -400,7 +398,6 @@ class DatabaseHelper private constructor(context: Context) :
             put("battery", battery)
             put("battery_status", battery_status)
             put("timestamp", timestamp)
-            put("endpoint", endpoint)
             put("created_at", System.currentTimeMillis() / 1000)
             put("time_zone", ZoneId.systemDefault().id)
         }

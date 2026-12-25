@@ -1190,8 +1190,7 @@ class LocationForegroundService : Service() {
                 bearing = if (location.hasBearing()) location.bearing.toDouble() else 0.0,
                 battery = battery,
                 battery_status = batteryStatus,
-                timestamp = timestampSec,
-                endpoint = config.endpoint
+                timestamp = timestampSec
             )
 
             LocationServiceModule.sendLocationEvent(location, battery, batteryStatus)
@@ -1575,8 +1574,7 @@ class LocationForegroundService : Service() {
             bearing = 0.0,
             battery = battery,
             battery_status = batteryStatus,
-            timestamp = timestampSec,
-            endpoint = config.endpoint
+            timestamp = timestampSec
         )
 
         // Emit before queueAndSend: an instant-mode send blocks on the network, and the map
@@ -1639,8 +1637,7 @@ class LocationForegroundService : Service() {
                 bearing = null,
                 battery = battery,
                 battery_status = batteryStatus,
-                timestamp = anchorTimeSec,
-                endpoint = config.endpoint
+                timestamp = anchorTimeSec
             )
 
             val inRegions = if (config.reportsGeofences) geofenceTransitions.namesAt(geofence.lat, geofence.lon) else emptyList()

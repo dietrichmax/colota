@@ -6,9 +6,7 @@
 package com.Colota.data
 
 import android.database.sqlite.SQLiteDatabase
-import com.Colota.colotaserver.trash.TrashedPoints
 import com.Colota.data.DatabaseHelper.Companion.TABLE_LOCATIONS
-import com.Colota.util.AppLogger
 
 /**
  * What this phone keeps of its Colota Server sync: the account the state belongs to, per UTC day the series, the
@@ -166,11 +164,6 @@ internal object ColotaTables {
         "CREATE TABLE $PLACES (id INTEGER PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL, list TEXT, " +
             "behind INTEGER NOT NULL)"
 
-    private val TABLES = listOf(STATE, DAYS, BLOCKS, HISTORY, TRASH, PHONE_TRASH, PURGE, PURGE_DAYS, PLACES)
-
-    // Tables of earlier development builds.
-    private val GONE = listOf("colota_key_copies")
-
     fun create(db: SQLiteDatabase) {
         val tables = listOf(
             CREATE_STATE, CREATE_DAYS, CREATE_BLOCKS, CREATE_HISTORY, CREATE_TRASH, CREATE_PHONE_TRASH, CREATE_PURGE,
@@ -182,34 +175,4 @@ internal object ColotaTables {
         db.execSQL("CREATE INDEX idx_colota_blocks_day ON $BLOCKS(day, series)")
         db.execSQL("CREATE INDEX idx_colota_trash_entry ON $TRASH(entry)")
     }
-
-    /**
-     * Builds the tables again when one is missing, has other columns or is gone from the schema, as in the database
-     * of a development build, whose schema 12 changed several times. Trashed points go back to `locations` first; the
-     * sync state goes, so a paired phone creates or takes over its account again.
-     */
-    fun repair(db: SQLiteDatabase) {
-        val expected = SQLiteDatabase.create(null).use { scratch ->
-            create(scratch)
-            TABLES.associateWith { columns(scratch, it) }
-        }
-        val current = (TABLES + GONE).associateWith { columns(db, it) }
-        if (GONE.all { current[it].isNullOrEmpty() } && TABLES.all { current[it] == expected[it] }) return
-        AppLogger.w("LocationDB", "Rebuilding the Colota Server tables of an earlier schema")
-        db.inTransaction {
-            if (current[TRASH] == expected[TRASH]) {
-                db.execSQL(
-                    "INSERT OR IGNORE INTO $TABLE_LOCATIONS (${TrashedPoints.COLUMNS}) " +
-                        "SELECT ${TrashedPoints.COLUMNS} FROM $TRASH"
-                )
-            }
-            for (table in TABLES + GONE) db.execSQL("DROP TABLE IF EXISTS $table")
-            create(db)
-        }
-    }
-
-    private fun columns(db: SQLiteDatabase, table: String): List<String> =
-        db.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
-            buildList { while (cursor.moveToNext()) add(cursor.getString(1)) }
-        }
 }

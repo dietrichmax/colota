@@ -21,7 +21,7 @@ import java.time.ZoneId
  */
 internal object TrashedPoints {
 
-    const val COLUMNS = "id, latitude, longitude, accuracy, altitude, speed, bearing, battery, " +
+    private const val COLUMNS = "id, latitude, longitude, accuracy, altitude, speed, bearing, battery, " +
         "battery_status, timestamp, endpoint, sent, note, created_at, time_zone"
     // Below SQLite's 999 bound variables.
     private const val IDS_PER_STATEMENT = 500
