@@ -1,5 +1,5 @@
-{{- /* {{< beside "Name|Label" >}}steps{{< /beside >}}: the steps in Markdown beside one screenshot, cropped to its top, which opens whole in the lightbox; stacked on phones. */ -}}
+{{- /* {{< beside "Name|Label" "2|975|201" >}}steps{{< /beside >}}: the steps in Markdown beside one screenshot, cropped to its top, which opens whole in the lightbox; stacked on phones. The optional second part repeats a step's number on its control: the step, then the control's centre in pixels of the PNG. */ -}}
 <div class="beside">
   <div class="beside-text">{{ .Inner | .Page.RenderString (dict "display" "block") }}</div>
-  {{ partial "gallery.html" (dict "page" .Page "items" (slice (.Get 0)) "where" .Position "class" "gallery cropped" "zoom" "View full screenshot") }}
+  {{ partial "gallery.html" (dict "page" .Page "items" (slice (.Get 0)) "where" .Position "class" "gallery cropped" "zoom" "View full screenshot" "mark" (.Get 1)) }}
 </div>
