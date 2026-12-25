@@ -64,7 +64,6 @@ object DatabaseMigrations {
                     db.endTransaction()
                 }
             }
-            ColotaTables.repair(db)
         } finally {
             db.close()
         }

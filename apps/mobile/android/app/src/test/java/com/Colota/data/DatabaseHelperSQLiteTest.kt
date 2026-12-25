@@ -18,7 +18,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.util.ReflectionHelpers
-import com.Colota.colotaserver.trash.TrashedPoints
 import com.Colota.util.AppLogger
 import io.mockk.*
 import java.io.File
@@ -456,8 +455,7 @@ class DatabaseHelperSQLiteTest {
             bearing = 90.0,
             battery = 85,
             battery_status = 2,
-            timestamp = 1700000000L,
-            endpoint = "https://example.com"
+            timestamp = 1700000000L
         )
 
         val rawDb = db.readableDatabase
@@ -471,7 +469,6 @@ class DatabaseHelperSQLiteTest {
             assertEquals(85, cursor.getInt(cursor.getColumnIndexOrThrow("battery")))
             assertEquals(2, cursor.getInt(cursor.getColumnIndexOrThrow("battery_status")))
             assertEquals(1700000000L, cursor.getLong(cursor.getColumnIndexOrThrow("timestamp")))
-            assertEquals("https://example.com", cursor.getString(cursor.getColumnIndexOrThrow("endpoint")))
         }
     }
 
@@ -798,16 +795,13 @@ class DatabaseHelperSQLiteTest {
         candidate.delete()
     }
 
+    // schema/v12.sql is the schema 1.23.0 created, so a changed table without a migration step fails here.
     @Test
-    fun `migration from v12 adds the phone's own trash entries and keeps the sync state`() {
+    fun `migration from v12 gives an updated phone the schema of a new install and keeps the sync state`() {
         val candidate = File.createTempFile("candidate-v12", ".db").also { it.delete() }
-        val sql = db.readableDatabase.rawQuery(
-            "SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite%' AND " +
-                "name NOT IN ('colota_phone_trash', 'android_metadata') ORDER BY type DESC", null
-        ).use { buildList { while (it.moveToNext()) add(it.getString(0)) } }
         SQLiteDatabase.openOrCreateDatabase(candidate, null).use { old ->
-            sql.forEach(old::execSQL)
-            old.execSQL("CREATE INDEX idx_locations_created ON locations(created_at DESC)")
+            javaClass.getResource("/schema/v12.sql")!!.readText().split(";").filter { it.isNotBlank() }
+                .forEach(old::execSQL)
             old.execSQL(
                 "INSERT INTO colota_state (id, account, device, key_check, registered, takeover, seen_id, base_id) " +
                     "VALUES (1, 'account', 'device', 'check', 1, 0, 0, 0)"
@@ -817,12 +811,12 @@ class DatabaseHelperSQLiteTest {
 
         DatabaseMigrations.migrateCandidate(candidate)
 
+        fun schema(database: SQLiteDatabase) = database.rawQuery(
+            "SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name != 'android_metadata' ORDER BY name", null
+        ).use { buildList { while (it.moveToNext()) add(it.getString(0).replace(Regex("\\s"), "")) } }
         SQLiteDatabase.openDatabase(candidate.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { migrated ->
-            assertEquals(colotaSchema(), colotaSchema(migrated))
+            assertEquals(schema(db.readableDatabase), schema(migrated))
             assertEquals(1L, DatabaseUtils.queryNumEntries(migrated, ColotaTables.STATE))
-            assertEquals(
-                0L, DatabaseUtils.queryNumEntries(migrated, "sqlite_master", "name = 'idx_locations_created'")
-            )
         }
 
         candidate.delete()
@@ -848,65 +842,6 @@ class DatabaseHelperSQLiteTest {
         }
 
         candidate.delete()
-    }
-
-    @Test
-    fun `an earlier development build's Colota Server tables are built again, with its trashed points back`() {
-        val expected = colotaSchema()
-        val trashed = db.saveLocation(latitude = 52.0, longitude = 13.0, timestamp = 1_796_000_000L)
-        val columns = TrashedPoints.COLUMNS
-        db.writableDatabase.run {
-            execSQL(
-                "INSERT INTO colota_trash (entry, $columns) SELECT 'e', $columns FROM locations WHERE id = $trashed"
-            )
-            execSQL("DELETE FROM locations WHERE id = $trashed")
-            execSQL("DROP TABLE colota_state")
-            execSQL("CREATE TABLE colota_state (id INTEGER PRIMARY KEY, account TEXT, generation INTEGER)")
-            execSQL("INSERT INTO colota_state (id, account, generation) VALUES (1, 'old', 1)")
-            execSQL("CREATE TABLE colota_key_copies (key_id TEXT)")
-            execSQL("DROP TABLE colota_purge_days")
-        }
-
-        reopen()
-
-        assertEquals(expected, colotaSchema())
-        assertEquals(listOf(trashed), db.getLocationsPage(10, null).map { it["id"] })
-        assertEquals(0L, DatabaseUtils.queryNumEntries(db.readableDatabase, ColotaTables.STATE))
-    }
-
-    @Test
-    fun `a version 12 database from before the synced places list gets it, so its phone takes the account again`() {
-        val expected = colotaSchema()
-        db.writableDatabase.run {
-            execSQL(
-                "INSERT INTO colota_state (id, account, device, key_check, registered, takeover, seen_id, base_id) " +
-                    "VALUES (1, 'account', 'device', 'check', 1, 0, 0, 0)"
-            )
-            execSQL("DROP TABLE colota_places")
-        }
-
-        reopen()
-
-        assertEquals(expected, colotaSchema())
-        assertEquals(0L, DatabaseUtils.queryNumEntries(db.readableDatabase, ColotaTables.STATE))
-    }
-
-    @Test
-    fun `today's Colota Server tables are left alone, so opening the database never drops a sync state`() {
-        db.writableDatabase.execSQL(
-            "INSERT INTO colota_state (id, account, device, key_check, registered, takeover, seen_id, base_id) " +
-                "VALUES (1, 'account', 'device', 'check', 1, 0, 0, 0)"
-        )
-
-        reopen()
-
-        assertEquals(1L, DatabaseUtils.queryNumEntries(db.readableDatabase, ColotaTables.STATE))
-    }
-
-    private fun reopen() {
-        db.close()
-        resetSingleton()
-        db = DatabaseHelper.getInstance(ApplicationProvider.getApplicationContext())
     }
 
     private fun colotaSchema(database: SQLiteDatabase = db.readableDatabase) = database.rawQuery(
@@ -1099,8 +1034,7 @@ class DatabaseHelperSQLiteTest {
             longitude = 13.405,
             accuracy = 10.0,
             altitude = 34,
-            timestamp = 1700000000L,
-            endpoint = "https://example.com"
+            timestamp = 1700000000L
         )
 
         val data = db.getLocationsPage(1, null)
@@ -1111,7 +1045,7 @@ class DatabaseHelperSQLiteTest {
         // INTEGER columns
         assertTrue(row["timestamp"] is Long)
         // TEXT columns
-        assertTrue(row["endpoint"] is String)
+        assertTrue(row["time_zone"] is String)
     }
 
     // ========================================================================
@@ -1181,10 +1115,11 @@ class DatabaseHelperSQLiteTest {
         }
     }
 
-    // The server URL is stored on every row and no screen reads it.
+    // Points saved up to 1.23 hold the server URL and no screen reads it.
     @Test
     fun `forEachLocationInRange carries what a screen shows and leaves the endpoint behind`() {
-        db.saveLocation(latitude = 52.0, longitude = 13.0, timestamp = 1000L, endpoint = "https://example.com/api")
+        db.saveLocation(latitude = 52.0, longitude = 13.0, timestamp = 1000L)
+        db.writableDatabase.execSQL("UPDATE locations SET endpoint = 'https://example.com/api'")
 
         val row = screenRows(0L, 9999L).single()
 
