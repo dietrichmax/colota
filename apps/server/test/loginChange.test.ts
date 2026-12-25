@@ -142,6 +142,8 @@ test("the form names what to fix before any key is derived, and each refusal in 
   assert.equal(loginChangeMessage({ kind: "wrong" }, "email"), "Wrong password.")
   assert.equal(loginChangeMessage({ kind: "emailTaken" }, "email"), "Another account on this server uses this email.")
   assert.equal(loginChangeMessage({ kind: "failed" }, "password"), "Changing the password didn't work. Try again.")
+  assert.match(loginChangeMessage({ kind: "unanswered" }, "password"), /old password no longer works, use the new one/)
+  assert.match(loginChangeMessage({ kind: "unanswered" }, "email"), /old email no longer works, use the new one/)
   assert.match(loginChangeMessage({ kind: "stale" }, "password"), /doesn't open your history/)
 })
 

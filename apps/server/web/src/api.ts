@@ -43,7 +43,7 @@ const fetched = (url: string, init?: RequestInit): Promise<Response | null> => f
 async function send(url: string, init?: RequestInit): Promise<Response | null> {
   const res = await fetched(url, init)
   // A 401 can also answer a request sent before the email or password changed, which replaced the session.
-  if (res?.status === 401 && (await readMe().catch(() => undefined)) === null) sessionEnded()
+  if (res?.status === 401 && (await readMe(init?.signal).catch(() => undefined)) === null) sessionEnded()
   return res
 }
 
@@ -54,6 +54,9 @@ const jsonInit = (body: object, method = "POST"): RequestInit => ({
 })
 
 const sendJson = (url: string, body: object, method?: string) => send(url, jsonInit(body, method))
+
+/** For what a dialog waits for, since it can't be closed meanwhile. Uploads, backups and restores have no limit. */
+const sendForDialog = (url: string, init?: RequestInit) => send(url, { ...init, signal: AbortSignal.timeout(30_000) })
 
 /** The problem details of an error response, if the server sent them and not a proxy's page. */
 async function refusal(request: string, res: Response): Promise<RequestError> {
@@ -123,9 +126,9 @@ const WRONG_PASSWORD = { 403: "wrong" } as const
 export type LoginResult = { kind: "ok" } | { kind: "wrong" } | Limited | { kind: "failed" }
 
 /** The signed-in user, or null without a session. */
-export async function readMe(): Promise<Me | null> {
+export async function readMe(signal?: AbortSignal | null): Promise<Me | null> {
   // Not `send`, which asks here on a 401.
-  const res = await fetched("/api/me")
+  const res = await fetched("/api/me", { signal })
   return res?.status === 401 ? null : bodyOf<Me>("GET /api/me", res, isObject)
 }
 
@@ -204,7 +207,7 @@ export type WrappedKeyResult =
 
 /** The recovery key wrapped with the password. Takes the login key, never the password itself. */
 export async function fetchWrappedKey(loginKey: string): Promise<WrappedKeyResult> {
-  const res = await sendJson("/api/account/wrapped-key", { password: loginKey })
+  const res = await sendForDialog("/api/account/wrapped-key", jsonInit({ password: loginKey }))
   if (res?.ok) return { kind: "ok", ...(await res.json()) }
   return kindOf(res, { ...WRONG_PASSWORD, 404: "none" })
 }
@@ -219,7 +222,7 @@ export type Account = {
 
 /** Null while the account has no keys, before the phone set it up. */
 export async function readAccount(): Promise<Account | null> {
-  const res = await send("/api/account")
+  const res = await sendForDialog("/api/account")
   return res?.status === 404 ? null : bodyOf<Account>("GET /api/account", res, isObject)
 }
 
@@ -316,7 +319,7 @@ export async function startSetupRestore(
 
 /** Keeps the sealed recovery key with this session, so the browser opens the history without the password. */
 export async function storeKeptKey(keptKey: string): Promise<boolean> {
-  const res = await sendJson("/api/session/kept-key", { keptKey }, "PUT")
+  const res = await sendForDialog("/api/session/kept-key", jsonInit({ keptKey }, "PUT"))
   return res?.ok ?? false
 }
 
@@ -333,7 +336,8 @@ export async function readKeptKey(): Promise<string | null> {
 }
 
 export async function forgetKeptKey(): Promise<void> {
-  await accepted("DELETE /api/session/kept-key", await send("/api/session/kept-key", { method: "DELETE" }))
+  const res = await sendForDialog("/api/session/kept-key", { method: "DELETE" })
+  await accepted("DELETE /api/session/kept-key", res)
 }
 
 /** Opens this session's QR code for a phone, replacing the one it had. */
@@ -538,7 +542,7 @@ async function storeMap(method: "PUT" | "POST", url: string, body: object): Prom
 }
 
 export async function deleteMapLayer(id: string): Promise<void> {
-  await accepted("DELETE /api/map/layers/:id", await send(`/api/map/layers/${id}`, { method: "DELETE" }))
+  await accepted("DELETE /api/map/layers/:id", await sendForDialog(`/api/map/layers/${id}`, { method: "DELETE" }))
 }
 
 /** False when it didn't reach the server or was refused, 404 for a phone removed meanwhile included. */
@@ -575,7 +579,7 @@ export const readTrash = () => getJson<TrashEntry[]>("/api/trash", Array.isArray
 
 /** The new entry, or null when it didn't work. */
 export async function moveToTrash(from: string, to: string, points: number): Promise<TrashEntry | null> {
-  const res = await sendJson("/api/trash", { from, to, points })
+  const res = await sendForDialog("/api/trash", jsonInit({ from, to, points }))
   return res?.ok ? ((await res.json().catch(() => null)) as TrashEntry | null) : null
 }
 
@@ -592,8 +596,9 @@ export type ListAddress = { path: "places" | "trip-edits"; field: "places" | "ed
 export type StoredList = { version: number; sealed: string | null }
 
 export async function readList({ path, field }: ListAddress): Promise<StoredList> {
-  const body = await getJson<Record<string, unknown>>(
-    `/api/${path}`,
+  const body = await bodyOf<Record<string, unknown>>(
+    `GET /api/${path}`,
+    await sendForDialog(`/api/${path}`),
     (body) => Number.isSafeInteger(body?.version) && (body[field] === null || typeof body[field] === "string")
   )
   return { version: body.version as number, sealed: body[field] as string | null }
@@ -605,7 +610,7 @@ export async function writeList(
   version: number,
   sealed: string
 ): Promise<number | "changed"> {
-  const res = await sendJson(`/api/${path}`, { version, [field]: sealed }, "PUT")
+  const res = await sendForDialog(`/api/${path}`, jsonInit({ version, [field]: sealed }, "PUT"))
   if (res?.status === 409) return "changed"
   const { version: stored } = await bodyOf<{ version: number }>(`PUT /api/${path}`, res, (body) =>
     Number.isSafeInteger(body?.version)
@@ -694,17 +699,19 @@ export async function requestReset(email: string): Promise<{ kind: "ok" } | Limi
 }
 
 export async function rename(name: string): Promise<{ kind: "ok" } | Limited | { kind: "failed" }> {
-  return resultOf(await sendJson("/api/me", { name }, "PATCH"))
+  return resultOf(await sendForDialog("/api/me", jsonInit({ name }, "PATCH")))
 }
 
 export type LoginChange = { password: string; email: string; newPassword: string; wrappedKey: string | null }
 
-export type LoginChangeResult = { kind: "ok" } | { kind: "emailTaken" } | PasswordRefusal
+/** `unanswered`: the server may have made the change all the same. */
+export type LoginChangeResult = { kind: "ok" } | { kind: "emailTaken" } | { kind: "unanswered" } | PasswordRefusal
 
 /**
  * Sets the email and the password with the seed wrapped again for both, and signs this browser in again. Takes login
  * keys, never the passwords themselves.
  */
 export async function changeLogin(change: LoginChange): Promise<LoginChangeResult> {
-  return resultOf(await sendJson("/api/me/login", change), { ...WRONG_PASSWORD, 409: "emailTaken" })
+  const res = await sendForDialog("/api/me/login", jsonInit(change))
+  return res ? resultOf(res, { ...WRONG_PASSWORD, 409: "emailTaken" }) : { kind: "unanswered" }
 }
