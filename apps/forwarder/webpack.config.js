@@ -12,7 +12,9 @@ export default {
     clean: true
   },
   resolve: {
-    extensions: [".ts", ".js"]
+    extensions: [".ts", ".js"],
+    // debug would take it from the dev packages
+    alias: { "supports-color": false }
   },
   module: {
     rules: [

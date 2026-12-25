@@ -4,6 +4,7 @@ COPY package*.json ./
 RUN npm ci --ignore-scripts
 COPY . .
 RUN npm run build
+RUN npm prune --omit=dev --ignore-scripts && find node_modules -type f -iname 'licen[cs]e*' | sort | xargs tail -n +1 > licenses.txt
 
 FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661
 LABEL org.opencontainers.image.title="colota-forwarder" \
@@ -15,6 +16,6 @@ LABEL org.opencontainers.image.title="colota-forwarder" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later"
 WORKDIR /app
 ENV NODE_ENV=production
-COPY --from=builder /app/dist/server.cjs ./
+COPY --from=builder /app/dist /app/licenses.txt /app/LICENSE ./
 EXPOSE 3000
 CMD ["server.cjs"]
