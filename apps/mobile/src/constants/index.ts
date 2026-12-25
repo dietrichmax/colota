@@ -109,8 +109,7 @@ export const SYNC_INTERVAL_SUB_KEYS: Record<number, TranslationKey> = {
 export { OVERLAND_BATCH_MIN, OVERLAND_BATCH_MAX } from "@colota/shared"
 
 // Map style
-export const MAP_STYLE_URL_LIGHT = "https://maps.mxd.codes/styles/bright/style.json"
-export const MAP_STYLE_URL_DARK = "https://maps.mxd.codes/styles/dark/style.json"
+export { MAP_CREDITS, MAP_STYLE_URL_DARK, MAP_STYLE_URL_LIGHT } from "@colota/shared"
 
 // URLs
 export { REPO_URL, ISSUES_URL, PRIVACY_POLICY_URL, RELEASES_URL, SUPPORT_URL, PLAY_STORE_WEB_URL } from "@colota/shared"

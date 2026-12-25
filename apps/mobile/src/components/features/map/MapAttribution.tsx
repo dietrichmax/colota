@@ -8,7 +8,7 @@ import { Linking, StyleSheet, View } from "react-native"
 import type { StyleProp, ViewStyle } from "react-native"
 import { ExternalLink, Info } from "lucide-react-native"
 import { useTheme } from "../../../hooks/useTheme"
-import { MAP_STYLE_URL_DARK, MAP_STYLE_URL_LIGHT, size, space } from "../../../constants"
+import { MAP_CREDITS, MAP_STYLE_URL_DARK, MAP_STYLE_URL_LIGHT, size, space } from "../../../constants"
 import { MapActionButton } from "./MapActionButton"
 import { DialogShell } from "../../ui/DialogShell"
 import { Divider } from "../../ui/Divider"
@@ -22,16 +22,6 @@ interface AttributionLink {
   url: string
   label: string
 }
-
-// Used for the default server when its style fetch fails or returns no attribution. Must cover
-// anything legally required for the default tile sources (OSM ODbL,
-// OpenMapTiles CC-BY) so attribution is never silently hidden.
-const FALLBACK_ATTRIBUTION_LINKS: AttributionLink[] = [
-  { url: "https://www.openstreetmap.org/copyright", label: "© OpenStreetMap contributors" },
-  { url: "https://openmaptiles.org", label: "© OpenMapTiles" },
-  { url: "https://openfreemap.org", label: "OpenFreeMap" },
-  { url: "https://maps.mxd.codes", label: "maps.mxd.codes" }
-]
 
 /** What each known source contributes; a custom tile server's own credits show without a role. */
 const ATTRIBUTION_ROLES: Record<string, TranslationKey> = {
@@ -97,7 +87,7 @@ async function sourceAttributions(sources: unknown, signal: AbortSignal): Promis
 
 /** The default list names the default server's sources, so a custom server is credited by its own host. */
 function fallbackAttribution(styleUrl: string): AttributionLink[] {
-  if (styleUrl === MAP_STYLE_URL_LIGHT || styleUrl === MAP_STYLE_URL_DARK) return FALLBACK_ATTRIBUTION_LINKS
+  if (styleUrl === MAP_STYLE_URL_LIGHT || styleUrl === MAP_STYLE_URL_DARK) return MAP_CREDITS
   const scheme = styleUrl.match(/^https?:\/\//i)?.[0]
   if (!scheme) return []
   const authority = styleUrl.slice(scheme.length).split(/[/?#]/)[0]
