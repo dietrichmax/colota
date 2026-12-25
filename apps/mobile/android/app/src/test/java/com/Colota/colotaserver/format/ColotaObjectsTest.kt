@@ -14,6 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import java.time.LocalDate
 import java.util.Base64
 import javax.crypto.AEADBadTagException
 import kotlin.random.Random
@@ -211,6 +212,23 @@ class ColotaObjectsTest {
             ListEdit(entry.getLong("before"), entry.getLong("after"), entry.getInt("action"), entry.getLong("at"))
         }
         assertEquals(expected, TripEditList.of(json)!!.edits)
+    }
+
+    @Test
+    fun `the trash entries seal to the fixtures' bytes and open under their own ID only, as the browser reads them`() {
+        val entries = fixture.getJSONArray("trash").objects()
+        for (entry in entries) {
+            val id = entry.getString("id")
+            val json = String(bytes(entry, "plaintext"), Charsets.UTF_8).trimEnd(' ')
+            val sealed = bytes(entry, "bytes")
+            assertArrayEquals(sealed, ColotaObjects.sealTrash(id, json, blockKey, sealed.copyOf(12)))
+            assertEquals(json, ColotaObjects.openTrash(id, sealed, blockKey))
+            assertNull(ColotaObjects.openTrash(entries.first { it !== entry }.getString("id"), sealed, blockKey))
+        }
+        val (point, days) = entries.map { TrashContent.of(it.getJSONObject("fields").toString()) }
+        assertEquals(listOf(1_796_025_660L..1_796_025_660L), (point as TrashContent.Times).ranges)
+        val date = LocalDate.of(2026, 11, 30)
+        assertEquals(date to date, (days as TrashContent.Days).let { it.from to it.to })
     }
 
     @Test

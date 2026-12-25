@@ -5,11 +5,15 @@ import android.database.sqlite.SQLiteException
 import androidx.test.core.app.ApplicationProvider
 import com.Colota.colotaserver.Answer
 import com.Colota.colotaserver.RuleServer
+import com.Colota.colotaserver.StoredTrash
 import com.Colota.colotaserver.TestAccount
-import com.Colota.colotaserver.TrashEntry
+import com.Colota.colotaserver.format.BlockPoints
 import com.Colota.colotaserver.keys.ColotaKeys
+import com.Colota.colotaserver.storedTrash
 import com.Colota.colotaserver.sync.ColotaSync
 import com.Colota.colotaserver.sync.ColotaUploads
+import com.Colota.colotaserver.trashedDays
+import com.Colota.colotaserver.trashedTimes
 import com.Colota.data.ColotaTables
 import com.Colota.data.DatabaseHelper
 import com.Colota.data.inTransaction
@@ -49,11 +53,11 @@ class ColotaPurgeTest {
     private val morning = at(day, 7 * 3600)
     private val nextDay = at(day + 1, 9 * 3600)
     private val recorded = (day + 3) * 86_400L
-    private val entry = TrashEntry("6f1c2b8e-0d4a-4c43-9a51-2f7e8d3b1a90", date, date, recorded, due = true)
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val phoneZone = TimeZone.getDefault()
     private val account = TestAccount()
+    private val entry = trash("6f1c2b8e-0d4a-4c43-9a51-2f7e8d3b1a90", trashedDays(date), due = true)
     private val phone = account.Phone()
     private val colotaKeys =
         ColotaKeys(context.getSharedPreferences("colota_purge_test", Context.MODE_PRIVATE), FakeKeystore())
@@ -83,6 +87,97 @@ class ColotaPurgeTest {
         assertServerHolds(kept)
         assertEquals(kept, timestamps())
         assertTrue(gone.none { it in serverTimes() })
+        assertCleanedUp()
+    }
+
+    @Test
+    fun `a single point leaves the server and the phone for good, and no other day is deleted for it`() {
+        val times = record()
+        server.trash(listOf(trash(entry.id, trashedTimes(justAfterMidnight..justAfterMidnight), true)))
+
+        settle()
+
+        assertServerHolds(times - justAfterMidnight)
+        assertEquals(times - justAfterMidnight, timestamps())
+        assertEquals(setOf(day - 1), server.state().deletions.keys)
+        assertCleanedUp()
+    }
+
+    @Test
+    fun `a trip over UTC midnight leaves both its days, and a range without points deletes nothing`() {
+        val times = record()
+        server.trash(listOf(trash(entry.id, trashedTimes(0L..5L, justAfterMidnight..morning), true)))
+
+        settle()
+
+        assertServerHolds(listOf(dayBeforeNoon, nextDay))
+        assertEquals(listOf(dayBeforeNoon, nextDay), timestamps())
+        assertEquals(setOf(day - 1, day), server.state().deletions.keys)
+        assertCleanedUp()
+    }
+
+    @Test
+    fun `a due entry whose day still has a block to send doesn't hold up the ones after it`() {
+        val times = record()
+        server.uploadsLimited = true
+        val early = at(day - 20, 12 * 3600)
+        db.saveLocation(latitude = 48.2, longitude = 11.7, timestamp = early)
+        val blocked = trash("0b6d1f7a-3c2e-4e8b-8f1d-5a9c7e2b4d61", trashedTimes(early..early), due = true)
+        server.trash(listOf(blocked, trash(entry.id, trashedTimes(morning..morning), due = true)))
+
+        settle(passes = 1)
+        assertEquals(listOf(blocked.id), server.trash().map { it.id })
+        assertTrue(morning !in serverTimes())
+
+        server.uploadsLimited = false
+        settle()
+        assertServerHolds(times - morning)
+        assertTrue(early !in timestamps())
+        assertEquals("the blocked one's point went up and then for good", 0, server.points(day - 20).size)
+        assertEquals(emptyList<StoredTrash>(), server.trash())
+        assertCleanedUp()
+    }
+
+    @Test
+    fun `a day kept by a purge that unpairing cut short isn't deleted with the next entry`() {
+        val times = record()
+        val nothing = BlockPoints.encode(emptyList())
+        db.writableDatabase.execSQL("INSERT INTO colota_purge_days VALUES (?, ?)", arrayOf<Any>(day + 1, nothing))
+        server.trash(listOf(trash(entry.id, trashedTimes(morning..morning), due = true)))
+
+        settle()
+
+        assertServerHolds(times - morning)
+        assertEquals(setOf(day), server.state().deletions.keys)
+        assertCleanedUp()
+    }
+
+    @Test
+    fun `a point recorded after its time span was trashed stays on the server when the span goes for good`() {
+        record()
+        db.writableDatabase.execSQL("DELETE FROM locations WHERE timestamp = $morning")
+        val span = trashedTimes(dayBeforeNoon..nextDay)
+        server.trash(listOf(storedTrash(account.blockKey, entry.id, span, trashedAt = morning - 1, due = true)))
+
+        settle()
+
+        assertServerHolds(listOf(morning, nextDay))
+        assertEquals("the phone deleted the other one before", listOf(nextDay), timestamps())
+        assertCleanedUp()
+    }
+
+    @Test
+    fun `a due entry that doesn't open ends without deleting a point, and the next one still goes`() {
+        val times = record()
+        val broken = trash("0b6d1f7a-3c2e-4e8b-8f1d-5a9c7e2b4d61", "{}", due = true)
+        server.trash(listOf(broken, trash(entry.id, trashedTimes(morning..morning), true)))
+
+        settle(passes = 1)
+        assertEquals(listOf(entry.id), server.trash().map { it.id })
+        assertServerHolds(times)
+
+        settle()
+        assertServerHolds(times - morning)
         assertCleanedUp()
     }
 
@@ -124,7 +219,7 @@ class ColotaPurgeTest {
     @Test
     fun `a point of an entry not due yet goes up again and stays hidden, so restoring it later still works`() {
         val (kept, _) = recordAndTrash(
-            TrashEntry("0b6d1f7a-3c2e-4e8b-8f1d-5a9c7e2b4d61", date.minusDays(1), date.minusDays(1), recorded, false)
+            trash("0b6d1f7a-3c2e-4e8b-8f1d-5a9c7e2b4d61", trashedDays(date.minusDays(1)))
         )
 
         settle()
@@ -286,15 +381,22 @@ class ColotaPurgeTest {
         assertCleanedUp()
     }
 
+    private fun trash(id: String, content: String, due: Boolean = false) =
+        storedTrash(account.blockKey, id, content, recorded, due)
+
     /** Records the points of three dates, uploads them, then trashes [entry] and [also]. */
-    private fun recordAndTrash(also: TrashEntry? = null, skew: Long = 0): Pair<List<Long>, List<Long>> = runBlocking {
-        for (time in listOf(dayBeforeNoon, justAfterMidnight, morning, nextDay)) {
-            db.saveLocation(latitude = 48.0, longitude = 11.5, timestamp = time)
-        }
+    private fun recordAndTrash(also: StoredTrash? = null, skew: Long = 0): Pair<List<Long>, List<Long>> {
+        record(skew)
+        server.trash(listOfNotNull(entry, also))
+        return listOf(dayBeforeNoon, nextDay) to listOf(justAfterMidnight, morning)
+    }
+
+    private fun record(skew: Long = 0): List<Long> = runBlocking {
+        val times = listOf(dayBeforeNoon, justAfterMidnight, morning, nextDay)
+        for (time in times) db.saveLocation(latitude = 48.0, longitude = 11.5, timestamp = time)
         server.now = recorded + skew
         assertEquals(Answer.Ok(Unit), sync().sync(server.api) { recorded })
-        server.trash(listOfNotNull(entry, also))
-        listOf(dayBeforeNoon, nextDay) to listOf(justAfterMidnight, morning)
+        times
     }
 
     /** A few passes a minute apart, as [ColotaUploads] runs them, enough to delete, upload again and end. */
@@ -342,7 +444,7 @@ class ColotaPurgeTest {
     private suspend fun pass(now: Long) = withTimeout(30_000) {
         val sync = sync()
         sync.sync(server.api) { now }
-        val trash = (server.api.trash() as Answer.Ok).value
+        val trash = (server.api.trash() as Answer.Ok).value!!.entries
         sync.applyTrash(trash)
         sync.purge(server.api, trash) { now }
     }
@@ -356,7 +458,7 @@ class ColotaPurgeTest {
     }
 
     private fun assertCleanedUp() {
-        assertEquals("the entry ended", emptyList<TrashEntry>(), server.trash().filter { it.id == entry.id })
+        assertEquals("the entry ended", emptyList<StoredTrash>(), server.trash().filter { it.id == entry.id })
         assertEquals(0, count("colota_purge"))
         assertEquals(0, count("colota_purge_days"))
         assertEquals(0, count("colota_trash WHERE entry = '${entry.id}'"))

@@ -8,7 +8,6 @@ package com.Colota.colotaserver.format
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
-import kotlin.math.abs
 
 /** One entry of the account's trip edits, in Unix seconds; [action] is 0 merge, 1 split or [TripEditList.RULE]. */
 data class ListEdit(val before: Long, val after: Long, val action: Int, val at: Long)
@@ -46,7 +45,6 @@ class TripEditList private constructor(private val fields: JSONObject, private v
         const val RULE = 2
 
         const val YEAR_2000 = 946_684_800L
-        private const val MAX_SAFE = (1L shl 53) - 1
 
         /** The list in [text], empty for none, or null when it isn't one, which nothing may then write over. */
         fun of(text: String?): TripEditList? {
@@ -59,22 +57,12 @@ class TripEditList private constructor(private val fields: JSONObject, private v
             }
         }
 
-        /** A whole number as JavaScript holds one exactly, from [min] on; JSON may write it as 1.0 or 1e3. */
-        private fun whole(value: Any?, min: Long): Long? {
-            val number = when (value) {
-                is Int, is Long -> (value as Number).toLong()
-                is Number -> value.toDouble().takeIf { it % 1.0 == 0.0 && abs(it) <= MAX_SAFE }?.toLong() ?: return null
-                else -> return null
-            }
-            return number.takeIf { it in min..MAX_SAFE }
-        }
-
         private fun editOf(entry: Any?): ListEdit? {
             if (entry !is JSONObject) return null
-            val before = whole(entry.opt("before"), YEAR_2000) ?: return null
-            val after = whole(entry.opt("after"), before + 1) ?: return null
-            val action = whole(entry.opt("action"), 0)?.takeIf { it <= RULE } ?: return null
-            val at = whole(entry.opt("at"), YEAR_2000) ?: return null
+            val before = wholeNumber(entry.opt("before"), YEAR_2000) ?: return null
+            val after = wholeNumber(entry.opt("after"), before + 1) ?: return null
+            val action = wholeNumber(entry.opt("action"), 0)?.takeIf { it <= RULE } ?: return null
+            val at = wholeNumber(entry.opt("at"), YEAR_2000) ?: return null
             return ListEdit(before, after, action.toInt(), at)
         }
 

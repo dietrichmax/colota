@@ -2,7 +2,8 @@ package com.Colota.colotaserver.sync
 
 import com.Colota.colotaserver.Answer
 import com.Colota.colotaserver.ColotaApi
-import com.Colota.colotaserver.TrashEntry
+import com.Colota.colotaserver.StoredTrash
+import com.Colota.colotaserver.TrashList
 import com.Colota.colotaserver.places.AccountPlaces
 import com.Colota.colotaserver.tripedits.AccountTripEdits
 import com.Colota.colotaserver.status.StatusSender
@@ -30,7 +31,6 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.time.LocalDate
 
 class ColotaUploadsTest {
 
@@ -54,7 +54,7 @@ class ColotaUploadsTest {
         every { AppLogger.w(any(), any()) } just Runs
         every { AppLogger.e(any(), any(), any()) } just Runs
         coEvery { sync.sync(any(), any()) } returns Answer.Ok(Unit)
-        coEvery { api.trash() } returns Answer.Ok(emptyList())
+        coEvery { api.trash(any()) } returns Answer.Ok(TrashList("\"empty\"", emptyList()))
         coEvery { sync.purge(any(), any(), any()) } returns Answer.Ok(Unit)
     }
 
@@ -119,7 +119,7 @@ class ColotaUploadsTest {
             coVerifyOrder {
                 status.newestId()
                 sync.sync(api, any())
-                api.trash()
+                api.trash(any())
                 places.push(api)
                 tripEdits.sync(api)
                 status.send(api, 41)
@@ -365,26 +365,42 @@ class ColotaUploadsTest {
     @Test
     fun `each pass applies the trash after sealing, so points sealed in it hide too, then purges`() = runBlocking {
         pair()
-        val trash = listOf(TrashEntry("t", LocalDate.of(2026, 11, 30), LocalDate.of(2026, 11, 30), 1, due = false))
-        coEvery { api.trash() } returns Answer.Ok(trash)
+        val trash = listOf(StoredTrash("t", byteArrayOf(1), 1, due = false))
+        coEvery { api.trash(any()) } returns Answer.Ok(TrashList("\"t\"", trash))
 
         uploads.run(userAsked = false)
 
         coVerifyOrder {
             sync.sync(api, any())
-            api.trash()
+            api.trash(any())
             sync.applyTrash(trash)
             sync.purge(api, trash, any())
         }
     }
 
     @Test
+    fun `an unchanged trash is applied and purged again from the last list, so a purge that failed goes on`() =
+        runBlocking {
+            pair()
+            val trash = listOf(StoredTrash("t", byteArrayOf(1), 1, due = true))
+            coEvery { api.trash(null) } returns Answer.Ok(TrashList("\"t\"", trash))
+            coEvery { api.trash("\"t\"") } returns Answer.Ok(null)
+            coEvery { sync.purge(any(), any(), any()) } returns Answer.Retry(503)
+
+            repeat(3) { uploads.run(userAsked = false) }
+
+            coVerify(exactly = 1) { api.trash(null) }
+            verify(exactly = 3) { sync.applyTrash(trash) }
+            coVerify(exactly = 3) { sync.purge(api, trash, any()) }
+        }
+
+    @Test
     fun `a trash that can't be read or applied leaves the pass's answer alone, so uploads don't back off for it`() =
         runBlocking {
             pair()
-            coEvery { api.trash() } returns Answer.RateLimited(60)
+            coEvery { api.trash(any()) } returns Answer.RateLimited(60)
             uploads.run(userAsked = false)
-            coEvery { api.trash() } returns Answer.Ok(emptyList())
+            coEvery { api.trash(any()) } returns Answer.Ok(TrashList("\"empty\"", emptyList()))
             every { sync.applyTrash(any()) } throws IllegalStateException("The database is being restored")
             uploads.run(userAsked = false)
 

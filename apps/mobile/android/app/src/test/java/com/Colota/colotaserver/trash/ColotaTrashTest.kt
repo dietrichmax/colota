@@ -2,10 +2,13 @@ package com.Colota.colotaserver.trash
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.Colota.colotaserver.StoredTrash
 import com.Colota.colotaserver.TestAccount
-import com.Colota.colotaserver.TrashEntry
 import com.Colota.colotaserver.keys.ColotaKeys
+import com.Colota.colotaserver.storedTrash
 import com.Colota.colotaserver.sync.ColotaSync
+import com.Colota.colotaserver.trashedDays
+import com.Colota.colotaserver.trashedTimes
 import com.Colota.data.DatabaseHelper
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -104,6 +107,64 @@ class ColotaTrashTest {
     }
 
     @Test
+    fun `a trashed trip hides its first and last second and what lies between, and the rest of the day stays`() {
+        val trip = 8 * 3600L..9 * 3600L
+        val before = save(trip.first - 1)
+        // A zone counts for dates only.
+        val hidden = listOf(save(trip.first, zone = "Pacific/Auckland"), save(trip.first + 600), save(trip.last))
+        val after = save(trip.last + 1)
+        val single = save(20 * 3600)
+        sync.seal(nowSeconds())
+
+        assertEquals(4, sync.applyTrash(listOf(times(20 * 3600L..20 * 3600L, trip))))
+        assertEquals(listOf(before, after), ids())
+
+        sync.applyTrash(emptyList())
+        assertEquals((hidden + before + after + single).sorted(), ids())
+    }
+
+    @Test
+    fun `points recorded after the trashing stay in a trashed time span too`() {
+        save(8 * 3600)
+        val after = save(8 * 3600 + 1)
+        sync.seal(nowSeconds())
+
+        sync.applyTrash(listOf(times(0L..86_399L, trashedAt = at(8 * 3600))))
+
+        assertEquals(listOf(after), ids())
+    }
+
+    @Test
+    fun `an entry that doesn't open hides nothing, and what it hid stays hidden while the server lists it`() {
+        val morning = save(8 * 3600)
+        val evening = save(20 * 3600)
+        sync.seal(nowSeconds())
+        val whole = entry(date, date)
+        val broken = StoredTrash(whole.id, whole.sealed.copyOf().also { it[20]++ }, whole.trashedAt, due = false)
+
+        assertEquals(0, sync.applyTrash(listOf(broken)))
+        assertEquals(listOf(morning, evening), ids())
+
+        sync.applyTrash(listOf(times(8 * 3600L..8 * 3600L)))
+        assertEquals(0, sync.applyTrash(listOf(broken)))
+        assertEquals(listOf(evening), ids())
+    }
+
+    @Test
+    fun `a phone that holds another account's key moves no point, neither away nor back`() {
+        save(8 * 3600)
+        val evening = save(20 * 3600)
+        sync.seal(nowSeconds())
+        sync.applyTrash(listOf(times(8 * 3600L..8 * 3600L)))
+        colotaKeys.saveSeed(TestAccount(Random(9).nextBytes(32)).seed)
+
+        assertEquals(0, sync.applyTrash(emptyList()))
+        assertEquals(0, sync.applyTrash(listOf(entry(date, date))))
+
+        assertEquals(listOf(evening), ids())
+    }
+
+    @Test
     fun `a point no block holds yet waits for its block, or it would come back with a number that is never sent`() {
         save(8 * 3600)
         sync.seal(nowSeconds())
@@ -158,7 +219,14 @@ class ColotaTrashTest {
     }
 
     private fun entry(from: LocalDate, to: LocalDate, trashedAt: Long = nowSeconds(), id: String = "entry") =
-        TrashEntry(id, from, to, trashedAt, due = false)
+        storedTrash(account.blockKey, id, trashedDays(from, to), trashedAt)
+
+    private fun times(vararg offsets: LongRange, trashedAt: Long = nowSeconds()) = storedTrash(
+        account.blockKey, "entry",
+        trashedTimes(*offsets.map { at(it.first)..at(it.last) }.toTypedArray()), trashedAt
+    )
+
+    private fun at(offset: Long) = day * 86_400L + offset
 
     /** What the upload pass does once the server holds a block. */
     private fun storeAll() = db.writableDatabase.run {

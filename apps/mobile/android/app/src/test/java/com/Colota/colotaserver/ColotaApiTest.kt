@@ -23,7 +23,6 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
 import java.security.MessageDigest
-import java.time.LocalDate
 import java.util.Base64
 import java.util.Collections
 import javax.net.ssl.SSLHandshakeException
@@ -280,21 +279,24 @@ class ColotaApiTest {
     }
 
     @Test
-    fun `the trash is read with its dates, and dates that aren't real or in order are not taken`() = runBlocking {
-        val id = "6f1c2b8e-0d4a-4c43-9a51-2f7e8d3b1a90"
-        reply = Reply(
-            200,
-            """{"trash":[{"id":"$id","from":"2026-11-30","to":"2026-12-01","trashedAt":1764500000,"due":false}]}"""
-        )
-        val entry = (api.trash() as Answer.Ok).value.single()
-        assertEquals("GET /v1/trash", requests.last().let { "${it.method} ${it.path}" })
-        assertEquals(TrashEntry(id, LocalDate.of(2026, 11, 30), LocalDate.of(2026, 12, 1), 1764500000, false), entry)
-        // Hiding by a misread range would hide the wrong points, so such an answer is not taken.
-        for ((from, to) in listOf("2026-02-30" to "2026-03-01", "2026-12-02" to "2026-12-01")) {
-            reply = Reply(200, """{"trash":[{"id":"$id","from":"$from","to":"$to","trashedAt":1,"due":false}]}""")
-            assertEquals(Answer.Retry(200), api.trash())
+    fun `the trash is read as sealed entries, and named by its tag an unchanged one comes back as no list`() =
+        runBlocking {
+            val id = "6f1c2b8e-0d4a-4c43-9a51-2f7e8d3b1a90"
+            val body = """{"trash":[{"id":"$id","sealed":"AQID","trashedAt":1764500000,"due":true}]}"""
+            reply = Reply(200, body, mapOf("ETag" to "\"tag\""))
+            val trash = (api.trash() as Answer.Ok).value!!
+            assertEquals("GET /v1/trash", requests.last().let { "${it.method} ${it.path}" })
+            assertNull(requests.last().ifNoneMatch)
+            assertEquals("\"tag\"", trash.tag)
+            val entry = trash.entries.single()
+            assertEquals(id, entry.id)
+            assertArrayEquals(byteArrayOf(1, 2, 3), entry.sealed)
+            assertEquals(1764500000L to true, entry.trashedAt to entry.due)
+
+            reply = Reply(304)
+            assertEquals(Answer.Ok(null), api.trash(trash.tag))
+            assertEquals("\"tag\"", requests.last().ifNoneMatch)
         }
-    }
 
     @Test
     fun `an entry is ended by its ID, and an ID that would change the path is never sent`() = runBlocking {
@@ -302,7 +304,7 @@ class ColotaApiTest {
         reply = Reply(204)
         assertEquals(Answer.Ok(Unit), api.endTrash(id))
         assertEquals("DELETE /v1/trash/$id", requests.last().let { "${it.method} ${it.path}" })
-        val escaping = """{"id":"../device","from":"2026-11-30","to":"2026-11-30","trashedAt":1,"due":true}"""
+        val escaping = """{"id":"../device","sealed":"AQID","trashedAt":1,"due":true}"""
         reply = Reply(200, """{"trash":[$escaping]}""")
         assertEquals(Answer.Retry(200), api.trash())
         val sent = requests.size

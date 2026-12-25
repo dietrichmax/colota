@@ -23,7 +23,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.time.DateTimeException
 import java.time.Instant
-import java.time.LocalDate
 import java.util.Base64
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLSocketFactory
@@ -98,10 +97,13 @@ class StoredDay(val day: Int, val inventory: List<StoredBlock>)
 class DaysPage(val days: List<StoredDay>, val next: Int?)
 
 /**
- * Local dates the user moved to the trash, [from] to [to], hiding the points recorded until [trashedAt] (Unix seconds).
- * [due] says the recording phone may delete them for good.
+ * A trash entry as the server holds it, hiding points recorded until [trashedAt] (Unix seconds). [due] says the
+ * recording phone may delete them for good.
  */
-data class TrashEntry(val id: String, val from: LocalDate, val to: LocalDate, val trashedAt: Long, val due: Boolean)
+class StoredTrash(val id: String, val sealed: ByteArray, val trashedAt: Long, val due: Boolean)
+
+/** The account's trash; [tag] is the answer's `ETag`. */
+class TrashList(val tag: String?, val entries: List<StoredTrash>)
 
 /** A live link the server created: [id] in base64url, [endsAt] in Unix seconds. */
 class CreatedLiveLink(val id: String, val endsAt: Long)
@@ -211,21 +213,24 @@ class ColotaApi(
         }
     }
 
-    suspend fun trash(): Answer<List<TrashEntry>> = call("/v1/trash", null, 200) { json ->
-        val list = json.getJSONArray("trash")
-        List(list.length()) { i ->
-            val entry = list.getJSONObject(i)
-            val from = date(entry.getString("from"))
-            val to = date(entry.getString("to"))
-            require(from <= to) { "Trash dates out of order" }
-            val id = entry.getString("id")
-            // It goes into a path.
-            require(id.matches(SERVER_ID)) { "Not a trash ID" }
-            TrashEntry(id, from, to, entry.getLong("trashedAt"), entry.getBoolean("due"))
+    /** The trash, or null while it is still the list whose [TrashList.tag] is [known]. */
+    suspend fun trash(known: String? = null): Answer<TrashList?> {
+        val headers = known?.let { mapOf("If-None-Match" to it) } ?: emptyMap()
+        var tag: String? = null
+        return call("/v1/trash", null, 200, headers = headers, unchanged = { null }, tagged = { tag = it }) { json ->
+            val list = json.getJSONArray("trash")
+            TrashList(tag, List(list.length()) { i ->
+                val entry = list.getJSONObject(i)
+                val id = entry.getString("id")
+                // It goes into a path.
+                require(id.matches(SERVER_ID)) { "Not a trash ID" }
+                val sealed = bytes(entry.getString("sealed"))
+                StoredTrash(id, sealed, entry.getLong("trashedAt"), entry.getBoolean("due"))
+            })
         }
     }
 
-    /** Ends a due trash entry once its points are deleted for good. */
+    /** Ends a due trash entry. */
     suspend fun endTrash(id: String): Answer<Unit> {
         require(id.matches(SERVER_ID)) { "Not a trash ID" }
         return call("/v1/trash/$id", null, 204, method = "DELETE", route = "DELETE /v1/trash/:id") { }
@@ -311,6 +316,7 @@ class ColotaApi(
         route: String = "$method ${path.substringBefore('?')}",
         headers: Map<String, String> = emptyMap(),
         unchanged: (() -> T)? = null,
+        tagged: (String?) -> Unit = {},
         read: (JSONObject) -> T
     ): Answer<T> =
         withContext(Dispatchers.IO) {
@@ -332,6 +338,7 @@ class ColotaApi(
                     if (status == 304 && unchanged != null) {
                         Answer.Ok(unchanged())
                     } else {
+                        tagged(connection.getHeaderField("ETag"))
                         answer(connection, status, success, read)
                     }
                 } finally {
@@ -396,12 +403,6 @@ class ColotaApi(
         Instant.parse(text).epochSecond
     } catch (e: DateTimeException) {
         throw IllegalArgumentException("Not a time")
-    }
-
-    private fun date(text: String): LocalDate = try {
-        LocalDate.parse(text)
-    } catch (e: DateTimeException) {
-        throw IllegalArgumentException("Not a date")
     }
 
     private fun dayOf(json: JSONObject): StoredDay {

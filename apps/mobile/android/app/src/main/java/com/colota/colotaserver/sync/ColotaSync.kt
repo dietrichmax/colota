@@ -8,7 +8,7 @@ package com.Colota.colotaserver.sync
 import com.Colota.colotaserver.Answer
 import com.Colota.colotaserver.ColotaApi
 import com.Colota.colotaserver.StoredDay
-import com.Colota.colotaserver.TrashEntry
+import com.Colota.colotaserver.StoredTrash
 import com.Colota.colotaserver.UploadResult
 import com.Colota.colotaserver.blocks.DaySealer
 import com.Colota.colotaserver.blocks.NewPointDays
@@ -18,6 +18,7 @@ import com.Colota.colotaserver.keys.ColotaKeys
 import com.Colota.colotaserver.takeover.HistoryCheck
 import com.Colota.colotaserver.takeover.HistoryMismatch
 import com.Colota.colotaserver.takeover.HistoryRows
+import com.Colota.colotaserver.trash.TrashEntry
 import com.Colota.colotaserver.trash.TrashPurge
 import com.Colota.colotaserver.trash.TrashedPoints
 import com.Colota.data.ColotaTables.BLOCKS
@@ -280,13 +281,14 @@ class ColotaSync(
 
     /**
      * Hides the points of the account's [trash] on this phone and brings back those of entries it no longer lists.
-     * Returns how many points moved. Does nothing without a sync state.
+     * Returns how many points moved. Does nothing without a sync state or its block key.
      */
-    fun applyTrash(trash: List<TrashEntry>): Int = PASS.withLock {
+    fun applyTrash(trash: List<StoredTrash>): Int = PASS.withLock {
         dbHelper.requireNotRestoring()
+        val blockKey = account()?.let(::blockKey) ?: return@withLock 0
         val db = dbHelper.writableDatabase
-        if (!ColotaState.started(db)) return@withLock 0
-        db.inTransaction { TrashedPoints.apply(db, trash) }
+        val entries = trash.mapNotNull { TrashEntry.open(it, blockKey) }
+        db.inTransaction { TrashedPoints.apply(db, trash.map { it.id }.toSet(), entries) }
     }
 
     /**
@@ -295,7 +297,7 @@ class ColotaSync(
      */
     suspend fun purge(
         api: ColotaApi,
-        trash: List<TrashEntry>,
+        trash: List<StoredTrash>,
         now: () -> Long = { System.currentTimeMillis() / 1000 }
     ): Answer<Unit> = SENDING.withLock {
         withContext(Dispatchers.IO) {
