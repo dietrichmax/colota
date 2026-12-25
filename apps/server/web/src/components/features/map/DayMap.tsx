@@ -35,16 +35,16 @@ const SELECTED_PADDING = { ...PADDING, top: 112 }
 // A click picks the nearest point this many pixels around it, since the dots are small.
 const DOT_REACH = 8
 
-function boundsOf(entries: Entry[], position: LngLat | null = null): LngLatBounds | null {
+function boundsOf(entries: Entry[], position: LngLat | null): LngLatBounds | null {
   const all = [...entries.flatMap(coordinatesOf), ...(position ? [position] : [])]
   if (!all.length) return null
   return all.reduce((bounds, point) => bounds.extend(point), new LngLatBounds(all[0], all[0]))
 }
 
-/** Fits the map to the picked entries, or else to all of them. */
-function fitTo(map: MapLibre, entries: Entry[], selected: number[], animate: boolean) {
+/** Fits the map to the picked entries, or else to all of them and the position. */
+function fitTo(map: MapLibre, entries: Entry[], selected: number[], position: LngLat | null, animate: boolean) {
   const picked = selected.flatMap((index) => entries[index] ?? [])
-  const bounds = boundsOf(picked.length ? picked : entries)
+  const bounds = picked.length ? boundsOf(picked, null) : boundsOf(entries, position)
   if (bounds) {
     const padding = picked.length ? SELECTED_PADDING : PADDING
     map.fitBounds(bounds, { padding, maxZoom: 16, animate, duration: MAP_FLY_DURATION_MS })
@@ -155,11 +155,9 @@ export function DayMap({
   useEffect(() => {
     const current = map.current!
     ;(current.getSource("day") as GeoJSONSource | undefined)?.setData(featuresOf(entries, oneColor))
-    const bounds = boundsOf(entries, position)
-    if (!bounds || (fitOnce && fitted.current)) return
+    if ((!entries.length && !position) || (fitOnce && fitted.current)) return
     // A named place changes the entries but not the pick, so the map stays on it.
-    if (selected.length) fitTo(current, entries, selected, false)
-    else current.fitBounds(bounds, { padding: PADDING, maxZoom: 16, animate: false })
+    fitTo(current, entries, selected, position, false)
     fitted.current = true
   }, [entries, oneColor])
 
@@ -175,15 +173,15 @@ export function DayMap({
   useEffect(() => {
     const current = map.current!
     if (current.getLayer("stay")) highlight(current, selected)
-    fitTo(current, entries, selected, true)
+    fitTo(current, entries, selected, position, true)
   }, [selectedKey])
 
   const refit = useCallback(() => {
     const current = map.current
     if (!current) return
-    const { entries, selected } = latest.current
+    const { entries, selected, position } = latest.current
     current.resize()
-    fitTo(current, entries, selected, false)
+    fitTo(current, entries, selected, position, false)
   }, [])
 
   function pickLayer(picked: MapLayer | null) {
@@ -198,7 +196,7 @@ export function DayMap({
       <div ref={container} className="day-map-canvas" />
       <div className="day-map-controls">
         <MapLayersMenu layer={layer} onPick={pickLayer} onManage={onManageLayers} />
-        {entries.length > 0 && <FullScreenButton target={frame} onChange={refit} />}
+        {(entries.length > 0 || position) && <FullScreenButton target={frame} onChange={refit} />}
         <div className="day-map-zoom">
           <IconButton label="Zoom in" onClick={() => map.current!.zoomIn()}>
             <PlusIcon />

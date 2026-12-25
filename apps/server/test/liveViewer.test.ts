@@ -2,10 +2,11 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { fromBase64, toBase64Url } from "../web/src/history/bytes.ts"
-import { openBlock } from "../web/src/history/points.ts"
+import { openBlock, type Point } from "../web/src/history/points.ts"
 import { hideAfterEnd, type LiveView } from "../web/src/hooks/useLiveView.ts"
 import { LIVE_LABEL, liveKeyOf, liveLinkFrom } from "../web/src/live/liveLink.ts"
 import { endTime, updatedText } from "../web/src/live/liveText.ts"
+import { liveTrack } from "../web/src/live/liveTrack.ts"
 
 const fixture = JSON.parse(readFileSync(new URL("../../../fixtures/server/v2.json", import.meta.url), "utf8"))
 const { live } = fixture
@@ -57,6 +58,25 @@ test("a viewer who can't reach the server stops seeing the location at the link'
   assert.equal(after.ended, true)
   assert.deepEqual(after.points, [])
   assert.equal(hideAfterEnd({ ...after, failed: true }, end + 30_000).ended, true, "a later failure keeps it hidden")
+})
+
+test("a viewer sees no line where the phone recorded nothing, since nobody knows the way it took", () => {
+  // Every minute about 111 m further north; `from` is the minute of the first point.
+  const drive = (from: number, count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      at: (from + i) * 60,
+      lat: 520000000 + (from + i) * 10000,
+      lon: 130000000
+    }))
+  const minutes = (points: object[]) =>
+    liveTrack(points as Point[]).map(({ trip }) => trip.locations.map(({ timestamp }) => timestamp / 60))
+
+  assert.deepEqual(minutes([...drive(0, 3), ...drive(17, 3)]), [
+    [0, 1, 2],
+    [17, 18, 19]
+  ])
+  const standing = drive(0, 3).map((point) => ({ ...point, lat: 520000000 }))
+  assert.deepEqual(minutes(standing), [], "standing still draws no scribble")
 })
 
 test("the age of the last point shows when the phone stopped sending", () => {
