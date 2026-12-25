@@ -21,19 +21,22 @@ export function PairingCode({ link, until }: { link: string; until: number }) {
           <a className="button primary" href={link}>
             Open in Colota
           </a>
+          <p className="card-text">Nothing happens? Install or update Colota.</p>
           <h2>Or pair another phone</h2>
         </>
       )}
       <QrCode text={link} label="Pairing code for Colota" />
       <p className="card-text">
         {touch
-          ? "Scan the code with its camera, or open the link there."
+          ? "Scan the code with its camera, or copy the link and open it there."
           : `Scan the code with the phone's camera to open Colota, or open the link on the phone. ${once}`}
       </p>
-      <code className="link-text">
-        <a href={link}>{link}</a>
-      </code>
-      <CopyButton text={link} variant="plain" />
+      {!touch && (
+        <code className="link-text">
+          <a href={link}>{link}</a>
+        </code>
+      )}
+      <CopyButton text={link} variant="plain" showOnFail={touch} />
     </>
   )
 }

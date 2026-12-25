@@ -13,7 +13,7 @@
   gap: var(--space-sm);
 }
 
-.card.tight > .button + h2 {
+.card.tight > .button ~ h2 {
   margin-top: var(--space-md);
 }
 
