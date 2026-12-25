@@ -276,6 +276,41 @@ describe("ensurePermissions", () => {
     expect(permissions).not.toContain(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION)
     expect(permissions).toContain(PermissionsAndroid.PERMISSIONS.ACCESS_BACKGROUND_LOCATION)
   })
+
+  it("asks once for two calls at the same time and gives both the answer", async () => {
+    setPlatform("android", 33)
+    const disclosure = jest.fn().mockResolvedValue(true)
+    registerDisclosureCallback(disclosure)
+
+    expect(await Promise.all([ensurePermissions(), ensurePermissions()])).toEqual([true, true])
+
+    expect(disclosure).toHaveBeenCalledTimes(1)
+    const permissions = requestSpy.mock.calls.map((c: any[]) => c[0])
+    expect(permissions).toHaveLength(new Set(permissions).size)
+  })
+
+  it("asks again after an answer, so a refusal is not the answer forever", async () => {
+    setPlatform("android", 33)
+    registerDisclosureCallback(jest.fn().mockResolvedValueOnce(false).mockResolvedValue(true))
+
+    expect(await ensurePermissions()).toBe(false)
+    expect(await ensurePermissions()).toBe(true)
+  })
+
+  it("asks again in a new screen when the old one was closed with the question open", async () => {
+    setPlatform("android", 33)
+    await new Promise<void>((asked) => {
+      registerDisclosureCallback(() => {
+        asked()
+        return new Promise(() => {})
+      })
+      ensurePermissions()
+    })
+
+    registerDisclosureCallback(() => Promise.resolve(true))
+
+    expect(await ensurePermissions()).toBe(true)
+  })
 })
 
 describe("checkPermissions", () => {

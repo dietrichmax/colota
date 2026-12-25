@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import React, { useEffect, useLayoutEffect, useState, useCallback, useMemo } from "react"
+import React, { useEffect, useLayoutEffect, useState, useCallback, useMemo, useRef } from "react"
 import { StyleSheet, View, DeviceEventEmitter, AppState, StatusBar, useWindowDimensions } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useFocusEffect, useIsFocused } from "@react-navigation/native"
@@ -60,23 +60,32 @@ export function DashboardScreen({ navigation }: ScreenProps) {
   const [stackHeight, setStackHeight] = useState(0)
   const [bannerHeight, setBannerHeight] = useState(0)
   const [recentreSignal, setRecentreSignal] = useState(0)
+  const startingRef = useRef(false)
 
   const handleStart = async () => {
-    const locationOn = await NativeLocationService.isLocationEnabled()
-    if (!locationOn) {
-      const openSettings = await showConfirm({
-        title: t("dashboard.locationOff.title"),
-        message: t("dashboard.locationOff.message"),
-        confirmText: t("dashboard.locationOff.confirm"),
-        cancelText: t("dashboard.locationOff.cancel")
-      })
-      if (openSettings) {
-        await NativeLocationService.openLocationSettings()
-        return
+    if (startingRef.current) return
+    startingRef.current = true
+    try {
+      const locationOn = await NativeLocationService.isLocationEnabled()
+      if (!locationOn) {
+        const openSettings = await showConfirm({
+          title: t("dashboard.locationOff.title"),
+          message: t("dashboard.locationOff.message"),
+          confirmText: t("dashboard.locationOff.confirm"),
+          cancelText: t("dashboard.locationOff.cancel")
+        })
+        if (openSettings) {
+          await NativeLocationService.openLocationSettings()
+          return
+        }
       }
+      setRecentreSignal((n) => n + 1)
+      await startTracking()
+    } catch (err) {
+      logger.error("[Dashboard] Failed to start:", err)
+    } finally {
+      startingRef.current = false
     }
-    setRecentreSignal((n) => n + 1)
-    await startTracking()
   }
 
   const handleStop = async () => {

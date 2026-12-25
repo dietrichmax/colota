@@ -41,6 +41,7 @@ export type BluetoothPermissionResult = "granted" | "denied" | "blocked"
 type DisclosureCallback = () => Promise<boolean>
 let _disclosureCallback: DisclosureCallback | null = null
 let _localNetworkDisclosureCallback: DisclosureCallback | null = null
+let _runningRequest: Promise<boolean> | null = null
 
 /**
  * Registers the disclosure modal callback.
@@ -48,6 +49,8 @@ let _localNetworkDisclosureCallback: DisclosureCallback | null = null
  */
 export function registerDisclosureCallback(cb: DisclosureCallback) {
   _disclosureCallback = cb
+  // A new modal means the old screen is gone, and a question it had open is never answered.
+  _runningRequest = null
 }
 
 /**
@@ -63,10 +66,18 @@ export function registerLocalNetworkDisclosureCallback(cb: DisclosureCallback) {
  *
  * Shows a prominent disclosure first (required by Google Play),
  * then requests permissions. Skips if all permissions are already granted.
+ * Android takes one request at a time, so a call made while one runs gets the same answer.
  *
  * @returns True if all required permissions granted
  */
-export async function ensurePermissions(): Promise<boolean> {
+export function ensurePermissions(): Promise<boolean> {
+  _runningRequest ??= requestPermissions().finally(() => {
+    _runningRequest = null
+  })
+  return _runningRequest
+}
+
+async function requestPermissions(): Promise<boolean> {
   if (Platform.OS !== "android") return true
 
   try {

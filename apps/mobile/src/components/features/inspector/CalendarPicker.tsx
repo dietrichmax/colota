@@ -398,10 +398,13 @@ const styles = StyleSheet.create({
     width: size.iconButton
   },
   monthLabel: {
+    flexShrink: 1,
+    textAlign: "center",
     fontSize: fontSizes.label,
     ...fonts.semiBold
   },
   monthLabelBtn: {
+    flexShrink: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

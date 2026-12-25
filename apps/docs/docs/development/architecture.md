@@ -379,7 +379,7 @@ For backups, two `internal` methods support the export/import flow without expos
 | --- | --- |
 | `NativeLocationService` | TypeScript bridge to the native `LocationServiceModule` with typed methods for all native operations |
 | `MtlsService` | Thin TypeScript wrapper over the native `MtlsBridgeModule`: client certificate and server CA import, pick, clear and info, plus `testEndpoint` for Test connection |
-| `LocationServicePermission` | Sequential Android permission requests (fine location → background location → notifications → battery exemption) |
+| `LocationServicePermission` | Sequential Android permission requests (fine location → background location → notifications → battery exemption). Calls made while one runs share its answer |
 | `ProfileService` | Thin wrapper over `NativeLocationService` for tracking profile CRUD and trip event queries |
 | `SettingsService` | Bridges UI state to native SQLite with type conversion (seconds↔ms, objects↔JSON) |
 | `BackupService` | Thin TypeScript wrapper over the native `BackupServiceModule` exposing `pickBackupDestination`, `pickBackupSource`, `createBackup`, `restoreBackup`, `applyRestore`. Surfaces typed `BackupErrorCode` strings for screen-side messaging |
@@ -435,6 +435,7 @@ Supporting utilities in `mapUtils.ts`:
 | --- | --- |
 | `logger` | Environment-aware logging - suppresses debug/info console output in production via `__DEV__`, always logs warn/error to console. All levels are always captured in a ring buffer (`MAX_BUFFER_SIZE`, 2000 entries) which the Logging screen previews and `logExport.buildAppLog` formats into `AppFileLogger`'s own line shape for the exported file |
 | `logExport` | Parses native log lines into `MergedLogEntry` and builds the two halves of an export. A line matching neither the file nor the logcat shape is a continuation and inherits the time and level of the line above it, so a stack trace filters and sorts with the throw it belongs to. `buildExportHeader` writes the version, flavor, device and capture window; `buildAppLog` writes the ring buffer with an `APP_LOG_COVERAGE` marker at its first line, because the buffer spans one process while the recorded file spans restarts |
+| `unhandledRejections` | In a release build, logs a promise rejection nothing caught: the error's name, its message without URLs and the first five stack frames. A native error logs its code or Java class instead of the message, which can name the server |
 | `LogExportMerger` (Kotlin, `util/`) | Interleaves the app log into the recorded segments by timestamp while streaming them to the SAF document, so an export is one timeline and never holds a multi-megabyte file in memory. The merge is native because the segments are copied natively and the bridge only hands JS a capped tail of them, so a JS-side merge would truncate the file it completes |
 | `geo` | Haversine distance, speed/distance/duration/time formatting with configurable unit system (metric/imperial) and time format (12h/24h), auto-detected from locale on first use |
 | `exportConverters` | Export-format metadata (labels, icons, extensions, MIME types) for the export UI. Serialization itself is native - see `ExportConverters.kt` |
