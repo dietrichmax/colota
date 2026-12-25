@@ -7,12 +7,16 @@ package com.Colota.bridge
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.security.KeyChain
 import com.Colota.util.AppLogger
 import com.Colota.util.SecureStorageHelper
+import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.JavaOnlyMap
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import io.mockk.*
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 
@@ -35,6 +39,7 @@ class MtlsBridgeModuleTest {
     fun tearDown() {
         unmockkObject(SecureStorageHelper.Companion)
         unmockkObject(AppLogger)
+        unmockkStatic(Arguments::class, KeyChain::class)
     }
 
     /** A React reload builds a new module, so the old one's callback would stay registered until the app process ends. */
@@ -46,6 +51,24 @@ class MtlsBridgeModuleTest {
         MtlsBridgeModule(context).invalidate()
 
         verify(exactly = 1) { connectivity.unregisterNetworkCallback(registered.captured) }
+    }
+
+    /** Sync still looks for the picked certificate and has none to send, so None would hide why the server refuses it. */
+    @Test
+    fun `a device certificate deleted in the Android settings is reported as set but unreadable`() {
+        val storage = mockk<SecureStorageHelper>(relaxed = true) { every { getKeyChainAlias() } returns "phone" }
+        every { SecureStorageHelper.getInstance(any()) } returns storage
+        mockkStatic(Arguments::class)
+        every { Arguments.createMap() } answers { JavaOnlyMap() }
+        mockkStatic(KeyChain::class)
+        every { KeyChain.getCertificateChain(any(), "phone") } returns null
+        val promise = mockk<Promise>(relaxed = true)
+
+        MtlsBridgeModule(context).getClientCertInfo(promise)
+
+        val answer = slot<Any>()
+        verify(timeout = 5000) { promise.resolve(capture(answer)) }
+        assertEquals(mapOf("configured" to true, "source" to "keychain"), (answer.captured as JavaOnlyMap).toHashMap())
     }
 
     /** The JVM has no AndroidKeyStore, so the delete fails here the way a broken keystore does on a phone. */

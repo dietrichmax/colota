@@ -28,6 +28,7 @@ import type { TranslationKey } from "../../../i18n/options"
 
 const CLIENT_CERT_ERR: Record<string, TranslationKey> = {
   E_PICKER_LAUNCH: "transfer.picker.message",
+  E_P12_READ: "mtls.err.caRead",
   E_CERT_PASSWORD: "mtls.err.password",
   E_CERT_INVALID: "mtls.err.invalid"
 }
@@ -38,8 +39,7 @@ const SERVER_CA_ERR: Record<string, TranslationKey> = {
 }
 
 function errMsg(map: Record<string, TranslationKey>, err: any, fallback: TranslationKey): string {
-  const key = map[err?.code]
-  return key ? t(key) : (err?.message ?? t(fallback))
+  return t(map[err?.code] ?? fallback)
 }
 
 type ImportState =
@@ -57,15 +57,17 @@ export function MtlsSection() {
   const [caError, setCaError] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
-    try {
-      const [client, ca] = await Promise.all([MtlsService.getClientCertInfo(), MtlsService.getServerCaInfo()])
-      setCertInfo(client)
-      setCaInfo(ca)
-    } catch (err) {
-      logger.error("[MtlsSection] getClientCertInfo/getServerCaInfo failed:", err)
-      setCertInfo({ configured: false })
-      setCaInfo({ configured: false })
+    // Without the other fields a certificate reads as unreadable, where None would claim there is none.
+    const unreadable = (err: unknown): ClientCertInfoResult => {
+      logger.error("[MtlsSection] Reading a certificate failed:", err)
+      return { configured: true }
     }
+    const [client, ca] = await Promise.all([
+      MtlsService.getClientCertInfo().catch(unreadable),
+      MtlsService.getServerCaInfo().catch(unreadable)
+    ])
+    setCertInfo(client)
+    setCaInfo(ca)
   }, [])
 
   useEffect(() => {
@@ -114,9 +116,9 @@ export function MtlsSection() {
         return
       }
       await refresh()
-    } catch (err: any) {
+    } catch (err) {
       logger.error("[MtlsSection] pickKeyChainCert failed:", err)
-      setClientError(err?.message || t("mtls.err.readCert"))
+      setClientError(t("mtls.err.readCert"))
     }
   }, [refresh])
 

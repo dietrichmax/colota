@@ -228,6 +228,7 @@
   "cert.expiresIn_other": "Vence en {{n}} días",
   "cert.failure.ca": "las verificaciones del certificado del servidor fallarán",
   "cert.failure.client": "el servidor lo rechazará",
+  "cert.keychainGone": "Puede que se haya eliminado en la configuración de Android. Vuelve a elegirlo o quítalo aquí.",
   "cert.missingFields": "Faltan campos del certificado",
   "cert.notSet": "Sin configurar",
   "cert.source.keychain": "almacén de credenciales del dispositivo",

@@ -157,7 +157,7 @@ beforeEach(() => {
   mockGetStats.mockResolvedValue({ total: 12481, databaseSizeMB: 8.42 })
   mockGetSetting.mockResolvedValue(String(Date.parse(MADE_AT)))
   mockSaveSetting.mockResolvedValue(undefined)
-  mockGetClientCertInfo.mockResolvedValue(null)
+  mockGetClientCertInfo.mockResolvedValue({ configured: false })
   mockGetServer.mockResolvedValue(null)
   mockPasswordStrength.mockResolvedValue(strong)
   mockPickDestination.mockResolvedValue("content://dest")
@@ -196,7 +196,7 @@ describe("BackupRestoreScreen", () => {
     })
 
     it("says what a backup holds inside the form, once", async () => {
-      mockGetClientCertInfo.mockResolvedValue({ subject: "phone" })
+      mockGetClientCertInfo.mockResolvedValue({ configured: true, subject: "phone" })
       const api = renderScreen()
       await api.findByText(/^Writes 12,481 locations, your geofences/)
 
@@ -258,6 +258,21 @@ describe("BackupRestoreScreen", () => {
       fireEvent.changeText(api.getByTestId("backup-password"), "correct horse battery staple")
 
       expect(await api.findByText("Could not check this password. Try again.")).toBeTruthy()
+    })
+
+    it("writes one backup for two presses inside one render", async () => {
+      const api = renderScreen()
+      await api.findByText(/^You last backed up /)
+      typeGoodPassword(api)
+      await waitFor(() => expect(api.getByTestId("create-backup-btn").props.accessibilityState.disabled).toBe(false))
+
+      act(() => {
+        fireEvent.press(api.getByTestId("create-backup-btn"))
+        fireEvent.press(api.getByTestId("create-backup-btn"))
+      })
+
+      expect(await api.findByText(/^Backup written\./)).toBeTruthy()
+      expect(mockCreateBackup).toHaveBeenCalledTimes(1)
     })
 
     it("acknowledges the missing recovery path, then writes and records when", async () => {
@@ -374,9 +389,18 @@ describe("BackupRestoreScreen", () => {
       expect(api.getByTestId("restore-btn").props.accessibilityValue.text).toBe("danger")
     })
 
+    it("says nothing about a client certificate to someone who has none", async () => {
+      const api = renderScreen()
+      await api.findByText(/^You last backed up /)
+
+      await openArchive(api)
+
+      expect(api.queryByText(/client certificate/)).toBeNull()
+    })
+
     // The restore never touches the keystore, so the caveat says the certificate stays, not that it goes.
     it("says once that the certificate is untouched by a restore", async () => {
-      mockGetClientCertInfo.mockResolvedValue({ subject: "phone" })
+      mockGetClientCertInfo.mockResolvedValue({ configured: true, subject: "phone" })
       const api = renderScreen()
       await api.findByText(/^You last backed up /)
 
@@ -488,6 +512,18 @@ describe("BackupRestoreScreen", () => {
       fireEvent.press(api.getByTestId("restore-btn"))
 
       await waitFor(() => expect(mockSaveSetting).toHaveBeenCalledWith("last_backup_at", String(Date.parse(MADE_AT))))
+    })
+
+    it("doesn't claim to restore while it still asks", async () => {
+      mockShowConfirm.mockReturnValue(new Promise(() => {}))
+      const api = renderScreen()
+      await api.findByText(/^You last backed up /)
+      await openArchive(api)
+
+      fireEvent.press(api.getByTestId("restore-btn"))
+
+      await waitFor(() => expect(mockShowConfirm).toHaveBeenCalled())
+      expect(api.queryByText("Restoring")).toBeNull()
     })
 
     it("cannot arm two confirmations from two presses inside one render", async () => {

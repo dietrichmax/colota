@@ -229,6 +229,7 @@
   "cert.expiresIn_other": "{{n}} nap múlva lejár",
   "cert.failure.ca": "a szervertanúsítvány ellenőrzése sikertelen lesz",
   "cert.failure.client": "a szerver elutasítja",
+  "cert.keychainGone": "Lehet, hogy törölted az Android beállításaiban. Válaszd ki újra, vagy távolítsd el itt.",
   "cert.missingFields": "Hiányzó tanúsítványmezők",
   "cert.notSet": "Nincs megadva",
   "cert.source.keychain": "az eszköz hitelesítőadat-tárolója",

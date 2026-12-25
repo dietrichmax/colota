@@ -77,16 +77,16 @@ export function AutoExportScreen(_props: ScreenProps) {
   const [nextExport, setNextExport] = useState<number>(0)
   const [fileCount, setFileCount] = useState<number>(0)
   const [retentionCount, setRetentionCount] = useState<number>(10)
-  const [retentionInput, setRetentionInput] = useState<string>("10")
+  const [retentionDraft, setRetentionDraft] = useState<string | null>(null)
   const [lastFileName, setLastFileName] = useState<string | null>(null)
   const [lastRowCount, setLastRowCount] = useState<number>(0)
   const [lastError, setLastError] = useState<string | null>(null)
   const [timeOfDay, setTimeOfDay] = useState<string>("00:00")
   const [weeklyDow, setWeeklyDow] = useState<number>(1)
   const [monthlyDom, setMonthlyDom] = useState<number>(1)
-  const [monthlyDomInput, setMonthlyDomInput] = useState<string>("1")
+  const [monthlyDomDraft, setMonthlyDomDraft] = useState<string | null>(null)
   const [filenameTemplate, setFilenameTemplate] = useState<string>(DEFAULT_FILENAME_TEMPLATE)
-  const [filenameTemplateInput, setFilenameTemplateInput] = useState<string>(DEFAULT_FILENAME_TEMPLATE)
+  const [filenameTemplateDraft, setFilenameTemplateDraft] = useState<string | null>(null)
   const [deviceModel, setDeviceModel] = useState<string>("")
   const [exportFiles, setExportFiles] = useState<ExportFile[]>([])
   const [loading, setLoading] = useState(true)
@@ -109,16 +109,13 @@ export function AutoExportScreen(_props: ScreenProps) {
       setNextExport(status.nextExportTimestamp)
       setFileCount(status.fileCount)
       setRetentionCount(status.retentionCount ?? 10)
-      setRetentionInput((status.retentionCount ?? 10).toString())
       setLastFileName(status.lastFileName || null)
       setLastRowCount(status.lastRowCount ?? 0)
       setLastError(status.lastError || null)
       setTimeOfDay(status.timeOfDay || "00:00")
       setWeeklyDow(status.weeklyDow || 1)
       setMonthlyDom(status.monthlyDom || 1)
-      setMonthlyDomInput((status.monthlyDom || 1).toString())
       setFilenameTemplate(status.filenameTemplate || DEFAULT_FILENAME_TEMPLATE)
-      setFilenameTemplateInput(status.filenameTemplate || DEFAULT_FILENAME_TEMPLATE)
       setDeviceModel(status.deviceModel || "")
 
       const permissionLost = await NativeLocationService.getSetting("autoExportPermissionLost")
@@ -241,6 +238,8 @@ export function AutoExportScreen(_props: ScreenProps) {
   const handleIntervalChange = useCallback(
     async (newInterval: ExportInterval) => {
       setInterval(newInterval)
+      // The day field goes away with Monthly and may never get its blur.
+      setMonthlyDomDraft(null)
       await saveSetting("autoExportInterval", newInterval)
       await reschedule()
       await loadStatus()
@@ -278,28 +277,26 @@ export function AutoExportScreen(_props: ScreenProps) {
   )
 
   const handleMonthlyDomChange = useCallback((text: string) => {
-    setMonthlyDomInput(text.replace(/\D/g, ""))
+    setMonthlyDomDraft(text.replace(/\D/g, ""))
   }, [])
 
   const handleMonthlyDomBlur = useCallback(async () => {
-    const parsed = parseInt(monthlyDomInput, 10)
+    if (monthlyDomDraft === null) return
+    const parsed = parseInt(monthlyDomDraft, 10)
     const dom = isNaN(parsed) ? monthlyDom : Math.max(1, Math.min(31, parsed))
     setMonthlyDom(dom)
-    setMonthlyDomInput(dom.toString())
+    setMonthlyDomDraft(null)
     await saveSetting("autoExportMonthlyDom", dom.toString())
     await reschedule()
     await loadStatus()
-  }, [monthlyDomInput, monthlyDom, saveSetting, loadStatus, reschedule])
-
-  const handleFilenameTemplateChange = useCallback((text: string) => {
-    setFilenameTemplateInput(text)
-  }, [])
+  }, [monthlyDomDraft, monthlyDom, saveSetting, loadStatus, reschedule])
 
   const handleFilenameTemplateBlur = useCallback(async () => {
-    const next = filenameTemplateInput.trim()
+    if (filenameTemplateDraft === null) return
+    const next = filenameTemplateDraft.trim()
+    setFilenameTemplateDraft(null)
     if (next === filenameTemplate) return
     if (!isValidFilenameTemplate(next)) {
-      setFilenameTemplateInput(filenameTemplate)
       showAlert(
         translate("autoExport.invalidTemplate.title"),
         translate("autoExport.invalidTemplate.message"),
@@ -308,24 +305,24 @@ export function AutoExportScreen(_props: ScreenProps) {
       return
     }
     setFilenameTemplate(next)
-    setFilenameTemplateInput(next)
     await saveSetting("autoExportFilenameTemplate", next)
     // The file list and count are matched against the template natively, so both go stale here.
     await loadStatus()
     await loadExportFiles()
-  }, [filenameTemplateInput, filenameTemplate, saveSetting, loadStatus, loadExportFiles])
+  }, [filenameTemplateDraft, filenameTemplate, saveSetting, loadStatus, loadExportFiles])
 
   const handleRetentionChange = useCallback((text: string) => {
-    setRetentionInput(text.replace(/\D/g, ""))
+    setRetentionDraft(text.replace(/\D/g, ""))
   }, [])
 
   const handleRetentionBlur = useCallback(async () => {
-    const parsed = parseInt(retentionInput, 10)
+    if (retentionDraft === null) return
+    const parsed = parseInt(retentionDraft, 10)
     const count = isNaN(parsed) ? retentionCount : Math.max(0, parsed)
     setRetentionCount(count)
-    setRetentionInput(count.toString())
+    setRetentionDraft(null)
     await saveSetting("autoExportRetentionCount", count.toString())
-  }, [retentionInput, retentionCount, saveSetting])
+  }, [retentionDraft, retentionCount, saveSetting])
 
   const handlePickDirectory = useCallback(async () => {
     try {
@@ -382,6 +379,7 @@ export function AutoExportScreen(_props: ScreenProps) {
       </Container>
     )
 
+  const templateText = filenameTemplateDraft ?? filenameTemplate
   const tokenValues = filenameTokenValues(deviceModel)
 
   return (
@@ -449,8 +447,8 @@ export function AutoExportScreen(_props: ScreenProps) {
               testID="filename-template-input"
               accessibilityLabel={t("autoExport.template.a11y")}
               mono
-              value={filenameTemplateInput}
-              onChangeText={handleFilenameTemplateChange}
+              value={templateText}
+              onChangeText={setFilenameTemplateDraft}
               onBlur={handleFilenameTemplateBlur}
               placeholder={DEFAULT_FILENAME_TEMPLATE}
               autoCapitalize="none"
@@ -466,7 +464,7 @@ export function AutoExportScreen(_props: ScreenProps) {
             <Text style={[styles.templatePreview, { color: colors.textSecondary }]}>
               {t("autoExport.preview")}{" "}
               {renderFilenamePreview(
-                isValidFilenameTemplate(filenameTemplateInput) ? filenameTemplateInput : filenameTemplate,
+                isValidFilenameTemplate(templateText) ? templateText : filenameTemplate,
                 format,
                 deviceModel
               )}
@@ -496,7 +494,7 @@ export function AutoExportScreen(_props: ScreenProps) {
                 <Divider />
                 <NumericInput
                   label={t("autoExport.dayOfMonth")}
-                  value={monthlyDomInput}
+                  value={monthlyDomDraft ?? monthlyDom.toString()}
                   onChange={handleMonthlyDomChange}
                   onBlur={handleMonthlyDomBlur}
                   unit={t("unit.day")}
@@ -535,7 +533,7 @@ export function AutoExportScreen(_props: ScreenProps) {
           <Card>
             <NumericInput
               label={t("autoExport.filesToKeep")}
-              value={retentionInput}
+              value={retentionDraft ?? retentionCount.toString()}
               onChange={handleRetentionChange}
               onBlur={handleRetentionBlur}
               unit={t("unit.files")}

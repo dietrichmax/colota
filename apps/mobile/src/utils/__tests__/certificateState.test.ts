@@ -62,8 +62,16 @@ describe("describeCertificate", () => {
     )
   })
 
-  it("names an unreadable store with the bridge's sentence rather than a date it does not have", () => {
-    const s = describeCertificate({ configured: true, error: "Keystore entry missing" }, NOW)
-    expect(s).toMatchObject({ state: "unreadable", word: "Cannot be read", caption: "Keystore entry missing" })
+  it("says what can have happened to a device certificate that no longer reads, since sync still asks for it", () => {
+    expect(describeCertificate({ configured: true, source: "keychain" }, NOW)).toMatchObject({
+      state: "unreadable",
+      word: "Cannot be read",
+      caption: "It may have been removed in Android settings. Pick it again or remove it here."
+    })
+  })
+
+  it("calls a certificate without its fields unreadable rather than naming a date it does not have", () => {
+    const s = describeCertificate({ configured: true }, NOW)
+    expect(s).toMatchObject({ state: "unreadable", word: "Cannot be read", caption: "Missing certificate fields" })
   })
 })

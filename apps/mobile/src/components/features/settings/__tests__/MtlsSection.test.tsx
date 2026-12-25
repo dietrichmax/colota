@@ -181,11 +181,10 @@ describe("MtlsSection", () => {
         "Not a valid PKCS12 file"
       ],
       [
-        "the bridge's sentence for an unknown code",
+        "the app's sentence instead of the bridge's English one",
         { code: "E_OTHER", message: "Keystore is locked" },
-        "Keystore is locked"
-      ],
-      ["the fallback when the bridge says nothing", {}, "Import failed"]
+        "Import failed"
+      ]
     ])("words a failed import with %s", async (_, error, shown) => {
       mockPickClientCertFile.mockResolvedValueOnce("BASE64")
       mockImportClientCert.mockRejectedValueOnce(error)
@@ -271,17 +270,28 @@ describe("MtlsSection", () => {
       expect(await findByText("File password")).toBeTruthy()
     })
 
+    it("shows a certificate that failed to read as unreadable, not as none, and keeps the other card", async () => {
+      mockGetClientCertInfo.mockRejectedValue(new Error("keystore"))
+      const { findByText, getByText, getAllByText } = render(<MtlsSection />)
+
+      expect(await findByText("Cannot be read")).toBeTruthy()
+      expect(getByText("Replace")).toBeTruthy()
+      expect(getAllByText("None")).toHaveLength(1)
+    })
+
     it("says why Replace changed nothing, since the card looks the same either way", async () => {
       mockGetClientCertInfo.mockResolvedValue(loaded(320))
       mockShowChoice.mockResolvedValue(0)
-      mockPickKeyChainCert.mockResolvedValueOnce(null).mockRejectedValueOnce({ message: "Key is gone" })
+      mockPickKeyChainCert
+        .mockResolvedValueOnce(null)
+        .mockRejectedValueOnce({ code: "E_KEYCHAIN_ACCESS", message: "Key is gone" })
       const { findByText, queryByText } = render(<MtlsSection />)
 
       fireEvent.press(await findByText("Replace"))
       expect(await findByText(/^No certificate was picked/)).toBeTruthy()
 
       fireEvent.press(await findByText("Replace"))
-      expect(await findByText("Key is gone")).toBeTruthy()
+      expect(await findByText("Could not read the selected certificate")).toBeTruthy()
       expect(queryByText(/^No certificate was picked/)).toBeNull()
     })
 
@@ -329,8 +339,11 @@ describe("MtlsSection", () => {
 
     it.each([
       ["a known code", { code: "E_CA_READ" }, "Could not read the selected file. Try a smaller file or pick again."],
-      ["the bridge's sentence for an unknown code", { code: "E_OTHER", message: "Disk full" }, "Disk full"],
-      ["the fallback when the bridge says nothing", {}, "Could not import the CA"]
+      [
+        "the app's sentence instead of the bridge's English one",
+        { code: "E_OTHER", message: "Disk full" },
+        "Could not import the CA"
+      ]
     ])("words a failed CA import with %s", async (_, error, shown) => {
       mockPickServerCaFile.mockResolvedValueOnce("BASE64")
       mockImportServerCa.mockRejectedValueOnce(error)

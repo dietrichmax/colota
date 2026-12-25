@@ -229,6 +229,7 @@
   "cert.expiresIn_other": "あと{{n}}日で期限切れ",
   "cert.failure.ca": "サーバー証明書の検証が失敗します",
   "cert.failure.client": "サーバーに拒否されます",
+  "cert.keychainGone": "Android の設定で削除された可能性があります。もう一度選択するか、ここで削除してください。",
   "cert.missingFields": "証明書のフィールドが不足しています",
   "cert.notSet": "未設定",
   "cert.source.keychain": "端末の認証情報ストア",

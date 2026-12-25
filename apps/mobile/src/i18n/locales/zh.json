@@ -228,6 +228,7 @@
   "cert.expiresIn_other": "将在 {{n}} 天后过期",
   "cert.failure.ca": "服务器证书检查将失败",
   "cert.failure.client": "服务器将拒绝它",
+  "cert.keychainGone": "可能已在 Android 设置中删除，请重新选择或在此处移除。",
   "cert.missingFields": "缺少证书字段",
   "cert.notSet": "未设置",
   "cert.source.keychain": "设备凭据存储",

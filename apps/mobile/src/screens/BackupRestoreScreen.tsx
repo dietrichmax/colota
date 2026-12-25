@@ -94,7 +94,7 @@ export function BackupRestoreScreen({}: ScreenProps) {
       setLoaded(true)
     }
     if (lastResult.status === "fulfilled") setLastBackupAt(Number(lastResult.value ?? 0) || null)
-    if (certResult.status === "fulfilled") setHasClientCert(certResult.value !== null)
+    if (certResult.status === "fulfilled") setHasClientCert(certResult.value.configured)
   }, [])
 
   useFocusEffect(
@@ -118,24 +118,21 @@ export function BackupRestoreScreen({}: ScreenProps) {
 
   const onCreateBackup = useCallback(async () => {
     if (busyRef.current || blocked) return
-    if (
-      !(await showConfirm({
+    busyRef.current = true
+    try {
+      const confirmed = await showConfirm({
         title: translate("backup.noReset.title"),
         message: `${noRecoveryLine()} ${translate("backup.noReset.store")}`,
         confirmText: translate("backup.noReset.confirm"),
         destructive: false
-      }))
-    ) {
-      return
-    }
+      })
+      if (!confirmed) return
 
-    const uri = await pickOrAlert("BackupRestoreScreen", () => BackupService.pickBackupDestination())
-    if (!uri) return
+      const uri = await pickOrAlert("BackupRestoreScreen", () => BackupService.pickBackupDestination())
+      if (!uri) return
 
-    busyRef.current = true
-    setBusy("backup")
-    setBackupMessage(null)
-    try {
+      setBusy("backup")
+      setBackupMessage(null)
       await BackupService.createBackup(uri, password)
       const now = Date.now()
       await NativeLocationService.saveSetting("last_backup_at", String(now)).catch(() => {})
@@ -184,7 +181,6 @@ export function BackupRestoreScreen({}: ScreenProps) {
   const onRestore = useCallback(async () => {
     if (busyRef.current || !picked || !manifest) return
     busyRef.current = true
-    setBusy("restore")
     let outcome
     try {
       const [fresh, paired] = await Promise.all([
@@ -196,6 +192,7 @@ export function BackupRestoreScreen({}: ScreenProps) {
         )
       ])
       if (!(await showConfirm({ ...restoreConfirm(fresh.total, manifest, paired), destructive: true }))) return
+      setBusy("restore")
       await BackupService.restoreBackup(picked.uri, restorePassword)
       outcome = restoreOutcome(undefined)
     } catch (e) {

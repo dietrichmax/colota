@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import React, { useCallback, useEffect, useState } from "react"
+import React, { useCallback, useEffect, useRef, useState } from "react"
 import { Button, Card, Intro, SectionTitle, TextField } from "../../index"
 import { ServerAddress } from "./ServerAddress"
 import ColotaServerService from "../../../services/ColotaServerService"
@@ -32,6 +32,8 @@ export function PairingForm({ params, onPaired }: Props) {
   const [draftError, setDraftError] = useState<TranslationKey | null>(null)
   const [link, setLink] = useState<PairingLink | null>(null)
   const [pairing, setPairing] = useState(false)
+  // A ref beside the state, since two presses inside one render both read the same state.
+  const pairingRef = useRef(false)
 
   // Checked before the host is offered, so nobody confirms an address the app will never send to.
   const offer = useCallback((candidate: PairingLink | null) => {
@@ -49,7 +51,8 @@ export function PairingForm({ params, onPaired }: Props) {
   }, [params, offer])
 
   const handlePair = async () => {
-    if (!link || pairing) return
+    if (!link || pairingRef.current) return
+    pairingRef.current = true
     setPairing(true)
     try {
       await ColotaServerService.pair(link.server, link.code)
@@ -60,6 +63,7 @@ export function PairingForm({ params, onPaired }: Props) {
       logger.error("[ColotaServer] Failed to pair:", code)
       showAlert(translate("common.error"), translate(pairingError(code, message ?? "")), "error")
     } finally {
+      pairingRef.current = false
       setPairing(false)
     }
   }

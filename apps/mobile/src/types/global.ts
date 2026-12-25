@@ -488,7 +488,7 @@ export type ClientCertInfo = {
 export type ClientCertSource = "keychain" | "p12"
 
 export type ClientCertInfoResult =
-  { configured: false } | ({ configured: true; error?: string; source?: ClientCertSource } & Partial<ClientCertInfo>)
+  { configured: false } | ({ configured: true; source?: ClientCertSource } & Partial<ClientCertInfo>)
 
 export type KeyChainPickResult = Extract<ClientCertInfoResult, { configured: true }>
 
