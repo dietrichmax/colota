@@ -26,7 +26,7 @@ export function useNewPhone(waiting: Waiting | null): Device | "expired" | null 
       const devices = await listDevices().catch(() => null)
       if (stopped) return
       const phone = devices?.find((device) => !waiting.known.has(device.id))
-      if (!phone && !last) return
+      if (!phone && !(last && devices)) return
       stopped = true
       clearInterval(timer)
       setResult(phone ?? "expired")

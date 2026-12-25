@@ -8,6 +8,7 @@ import { type Account, cancelPairing, createPairing, type Device, readAccount } 
 import { Button } from "../components/ui/Button.tsx"
 import { Card } from "../components/ui/Card.tsx"
 import { CheckRows } from "../components/features/setup/CheckRows.tsx"
+import { InstallLinks } from "../components/features/devices/InstallLinks.tsx"
 import { LoopbackNote } from "../components/features/devices/LoopbackNote.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"
 import { PairingCard } from "../components/features/devices/PairingCard.tsx"
@@ -79,6 +80,11 @@ export function SetupPhoneStep({ email, takeKey, steps, onDone }: Props) {
         <LoopbackNote />
       ) : (
         <>
+          {!paired && (
+            <p className="card-text">
+              You need the Colota app on your phone. Install it from <InstallLinks />.
+            </p>
+          )}
           {!paired && asking !== false && (
             <Card tight>
               <p className="card-text">{asking || "Enter your password to show a new code."}</p>

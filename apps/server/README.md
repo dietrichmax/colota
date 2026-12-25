@@ -115,7 +115,7 @@ Not released yet. Until the first release an update can still mean starting with
 
 7. Open `https://<your domain>` and enter the setup token (`grep SETUP_TOKEN .env`). Create the admin account. Moving from another server? Put its backup into `backups` and give it to the server's user (see [Backup](#backup)), then choose **Restore from a backup** instead. That finishes the setup.
 8. The check step tests HTTPS, the proxy, the upload limit, the database, the clocks and, with `COLOTA_SMTP_HOST` set, the login at the mail server. If the proxy row fails, put the `TRUST_PROXY` value it shows into `compose.yml` and run `docker compose up -d`.
-9. Scan the QR code of the phone step with the Colota app. Later phones are added under **Settings** › **Add a phone**.
+9. Install Colota on the phone and scan the QR code of the phone step with the phone's camera. If the setup is open on that phone, tap **Open in Colota** instead. Later phones are added under **Settings** › **Devices & access** › **Add a phone**.
 10. In the last step, choose **Another app** to import a Dawarich export next. The import is also under **Settings** › **Export & import**.
 
 Only Caddy is reachable from outside. Don't add `ports` to `colota` or `db`: Docker opens published ports past firewalls such as ufw, and the server speaks plain HTTP.

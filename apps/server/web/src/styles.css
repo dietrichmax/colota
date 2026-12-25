@@ -124,6 +124,10 @@ code {
   font-size: var(--fs-body);
 }
 
+.link-text a {
+  color: var(--color-link);
+}
+
 [tabindex="-1"]:focus {
   outline: none;
 }

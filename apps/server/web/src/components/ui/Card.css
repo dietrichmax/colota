@@ -13,10 +13,18 @@
   gap: var(--space-sm);
 }
 
+.card.tight > .button + h2 {
+  margin-top: var(--space-md);
+}
+
 .card.well {
   background-color: var(--color-well);
 }
 
 .card-text {
   color: var(--color-text-secondary);
+}
+
+.card-text a {
+  color: var(--color-link);
 }
