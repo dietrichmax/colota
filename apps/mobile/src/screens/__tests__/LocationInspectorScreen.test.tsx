@@ -30,6 +30,14 @@ jest.mock("../../services/NativeLocationService", () => ({
   }
 }))
 
+jest.mock("../../services/ColotaServerService", () => ({
+  __esModule: true,
+  default: {
+    getStatus: jest.fn().mockResolvedValue(null),
+    moveToTrash: jest.fn().mockResolvedValue(1)
+  }
+}))
+
 // boundarySplits stays real - the split guard's correctness is what the split tests check
 jest.mock("../../utils/trips", () => ({
   ...jest.requireActual("../../utils/trips"),
@@ -279,6 +287,7 @@ jest.mock("../../components/features/inspector/LocationTable", () => {
 })
 
 import { LocationHistoryScreen } from "../LocationInspectorScreen"
+import ColotaServerService from "../../services/ColotaServerService"
 import NativeLocationService from "../../services/NativeLocationService"
 import { showAlert, showChoice, showConfirm } from "../../services/modalService"
 import { gapsBetweenTrips, segmentTrips } from "../../utils/trips"
@@ -286,6 +295,8 @@ import { lightColors } from "@colota/shared"
 import { loadDisplayPreferences } from "../../utils/geo"
 
 beforeAll(() => loadDisplayPreferences())
+
+const recording = { uploadedAt: 1, failure: null, httpStatus: null, held: {} }
 
 const TODAY = new Date()
 const daysAgo = (n: number) => new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate() - n)
@@ -911,6 +922,46 @@ describe("selection", () => {
     await waitFor(() => expect(lastOptions(props).headerTitle).toBe("Location history"))
   })
 
+  it("moves the selected trips to the trash on the phone that records for a Colota Server account", async () => {
+    withDay()
+    ;(ColotaServerService.getStatus as jest.Mock).mockResolvedValueOnce(recording)
+    ;(showConfirm as jest.Mock).mockResolvedValueOnce(true)
+    const props = createProps()
+    await selectTrips(props, [2, 3])
+
+    fireEvent.press(headerRight(props).getByLabelText("Delete trips"))
+
+    await waitFor(() =>
+      expect(ColotaServerService.moveToTrash).toHaveBeenCalledWith("trip", [
+        { start: 1200, end: 1300 },
+        { start: 1400, end: 1400 }
+      ])
+    )
+    expect(NativeLocationService.deleteLocationsInRanges).not.toHaveBeenCalled()
+    expect(showConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Move 2 trips to the trash?",
+        message: expect.stringContaining("You can restore them for 30 days"),
+        confirmText: "Move to trash"
+      })
+    )
+    await waitFor(() => expect(lastOptions(props).headerTitle).toBe("Location history"))
+  })
+
+  it("names the one trip that goes to the trash and moves nothing when dismissed", async () => {
+    withDay()
+    ;(ColotaServerService.getStatus as jest.Mock).mockResolvedValueOnce(recording)
+    const props = createProps()
+    await selectTrips(props, [3])
+
+    fireEvent.press(headerRight(props).getByLabelText("Delete trips"))
+
+    await waitFor(() =>
+      expect(showConfirm).toHaveBeenCalledWith(expect.objectContaining({ title: "Move Trip 3 to the trash?" }))
+    )
+    expect(ColotaServerService.moveToTrash).not.toHaveBeenCalled()
+  })
+
   it("counts the points a trip delete removes, in the singular for one", async () => {
     withDay()
     ;(showConfirm as jest.Mock).mockResolvedValueOnce(false)
@@ -1250,6 +1301,40 @@ describe("point card", () => {
 
     await waitFor(() => expect(NativeLocationService.deleteLocationsByIds).toHaveBeenCalledWith([3]))
     await waitFor(() => expect(getByTestId("dock-kind").props.children).toBe("legend"))
+  })
+
+  it("moves a point to the trash by its second on the phone that records for a Colota Server account", async () => {
+    withDay()
+    ;(ColotaServerService.getStatus as jest.Mock).mockResolvedValueOnce(recording)
+    ;(showConfirm as jest.Mock).mockResolvedValueOnce(true)
+    const { getByTestId } = render(<LocationHistoryScreen {...createProps()} />)
+    await settled(getByTestId)
+
+    fireEvent.press(getByTestId("map-select-point"))
+    fireEvent.press(getByTestId("point-delete"))
+
+    await waitFor(() =>
+      expect(ColotaServerService.moveToTrash).toHaveBeenCalledWith("point", [{ start: 1200, end: 1200 }])
+    )
+    expect(NativeLocationService.deleteLocationsByIds).not.toHaveBeenCalled()
+    expect(showConfirm).toHaveBeenCalledWith(expect.objectContaining({ confirmText: "Move to trash" }))
+    await waitFor(() => expect(getByTestId("dock-kind").props.children).toBe("legend"))
+  })
+
+  it("asks once when Delete is tapped twice on a point", async () => {
+    withDay()
+    let resolveConfirm: (confirmed: boolean) => void = () => {}
+    ;(showConfirm as jest.Mock).mockReturnValueOnce(new Promise<boolean>((resolve) => (resolveConfirm = resolve)))
+    const { getByTestId } = render(<LocationHistoryScreen {...createProps()} />)
+    await settled(getByTestId)
+    fireEvent.press(getByTestId("map-select-point"))
+
+    fireEvent.press(getByTestId("point-delete"))
+    fireEvent.press(getByTestId("point-delete"))
+    await waitFor(() => expect(showConfirm).toHaveBeenCalled())
+    await act(async () => resolveConfirm(false))
+
+    expect(showConfirm).toHaveBeenCalledTimes(1)
   })
 
   it("stays on the day picked while a delete is being saved, instead of drawing the old day under its date", async () => {

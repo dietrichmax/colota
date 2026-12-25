@@ -124,5 +124,10 @@ object DatabaseMigrations {
             db.execSQL(CREATE_PLACES_TABLE)
             ColotaTables.create(db)
         }
+        if (oldVersion < 13) {
+            db.execSQL(ColotaTables.CREATE_PHONE_TRASH)
+            // No query sorts or filters by created_at.
+            db.execSQL("DROP INDEX IF EXISTS idx_locations_created")
+        }
     }
 }

@@ -229,6 +229,13 @@ class ColotaApi(
         }
     }
 
+    /**
+     * Stores trash entry [id], sealed by `ColotaObjects.sealTrash`; the same ID again changes nothing. 409 while the
+     * trash is full.
+     */
+    suspend fun moveToTrash(id: String, sealed: ByteArray): Answer<Unit> =
+        call("/v1/trash", JSONObject().put("id", id).put("sealed", base64(sealed)), 204) { }
+
     /** Ends a due trash entry. */
     suspend fun endTrash(id: String): Answer<Unit> {
         require(id.matches(SERVER_ID)) { "Not a trash ID" }

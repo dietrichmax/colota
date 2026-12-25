@@ -86,7 +86,6 @@ class DatabaseHelperSQLiteTest {
         assertTrue(indexes.contains("idx_queue_created"))
         assertTrue(indexes.contains("idx_queue_location"))
         assertTrue(indexes.contains("idx_locations_timestamp"))
-        assertTrue(indexes.contains("idx_locations_created"))
         assertTrue(indexes.contains("idx_geofences_enabled"))
         assertTrue(indexes.contains("idx_profiles_enabled"))
         assertTrue(indexes.contains("idx_queue_retry"))
@@ -791,9 +790,39 @@ class DatabaseHelperSQLiteTest {
             buildList { while (it.moveToNext()) add(it.getString(1)) }
         }
         SQLiteDatabase.openDatabase(candidate.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { migrated ->
-            assertEquals(10, colotaSchema().size)
+            assertEquals(11, colotaSchema().size)
             assertEquals(colotaSchema(), colotaSchema(migrated))
             assertEquals(columns(db.readableDatabase), columns(migrated))
+        }
+
+        candidate.delete()
+    }
+
+    @Test
+    fun `migration from v12 adds the phone's own trash entries and keeps the sync state`() {
+        val candidate = File.createTempFile("candidate-v12", ".db").also { it.delete() }
+        val sql = db.readableDatabase.rawQuery(
+            "SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite%' AND " +
+                "name NOT IN ('colota_phone_trash', 'android_metadata') ORDER BY type DESC", null
+        ).use { buildList { while (it.moveToNext()) add(it.getString(0)) } }
+        SQLiteDatabase.openOrCreateDatabase(candidate, null).use { old ->
+            sql.forEach(old::execSQL)
+            old.execSQL("CREATE INDEX idx_locations_created ON locations(created_at DESC)")
+            old.execSQL(
+                "INSERT INTO colota_state (id, account, device, key_check, registered, takeover, seen_id, base_id) " +
+                    "VALUES (1, 'account', 'device', 'check', 1, 0, 0, 0)"
+            )
+            old.version = 12
+        }
+
+        DatabaseMigrations.migrateCandidate(candidate)
+
+        SQLiteDatabase.openDatabase(candidate.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { migrated ->
+            assertEquals(colotaSchema(), colotaSchema(migrated))
+            assertEquals(1L, DatabaseUtils.queryNumEntries(migrated, ColotaTables.STATE))
+            assertEquals(
+                0L, DatabaseUtils.queryNumEntries(migrated, "sqlite_master", "name = 'idx_locations_created'")
+            )
         }
 
         candidate.delete()

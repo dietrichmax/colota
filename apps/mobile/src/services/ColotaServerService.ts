@@ -111,6 +111,15 @@ class ColotaServerService {
   }
 
   /**
+   * Moves the points of each range (Unix seconds, both ends included) to the account's trash as an entry of its own,
+   * offline too; the next sync tells the server. Resolves with how many points moved or rejects with `E_TRASH`.
+   */
+  static async moveToTrash(kind: "trip" | "point", ranges: { start: number; end: number }[]): Promise<number> {
+    this.ensureModule()
+    return ColotaServerModule.moveToTrash(kind, ranges)
+  }
+
+  /**
    * Whether the server holds the seed wrapped with the password, false until this phone stores it and again after a
    * password reset; null before the account has keys, which this phone registers with its first sync. Rejects like
    * `accountKeys`.

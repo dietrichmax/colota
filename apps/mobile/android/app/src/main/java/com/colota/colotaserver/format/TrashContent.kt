@@ -44,6 +44,11 @@ internal sealed class TrashContent {
         // The last second a browser can show.
         private const val MAX_SECONDS = 8_640_000_000_000L
 
+        /** The JSON of an entry that hides [range]; [kind] is `trip` or `point`, [zone] an IANA name. */
+        fun json(kind: String, zone: String, range: LongRange, points: Int): String =
+            JSONObject().put("kind", kind).put("zone", zone).put("points", points)
+                .put("ranges", JSONArray().put(JSONArray().put(range.first).put(range.last))).toString()
+
         /** The content in [json], or null when it breaks a rule of FORMATS.md. */
         fun of(json: String): TrashContent? = try {
             val fields = JSONObject(json)

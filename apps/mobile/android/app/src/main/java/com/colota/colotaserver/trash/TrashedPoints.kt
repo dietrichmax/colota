@@ -32,9 +32,9 @@ internal object TrashedPoints {
         "ON d.day = b.day AND d.series = b.series WHERE b.day = $TABLE_LOCATIONS.timestamp / 86400 " +
         "AND $TABLE_LOCATIONS.id - d.upload_base BETWEEN b.first AND b.last))"
 
-    /** Moves back the points of entries not in [listed], the IDs the server lists, then hides those of [entries]. */
-    fun apply(db: SQLiteDatabase, listed: Set<String>, entries: List<TrashEntry>): Int {
-        val restored = entryIds(db).filter { it !in listed }.sumOf { restore(db, it) }
+    /** Moves back the points of entries not in [standing], then hides those of [entries]. */
+    fun apply(db: SQLiteDatabase, standing: Set<String>, entries: List<TrashEntry>): Int {
+        val restored = entryIds(db).filter { it !in standing }.sumOf { restore(db, it) }
         return restored + entries.sumOf { hide(db, it) }
     }
 
@@ -68,15 +68,18 @@ internal object TrashedPoints {
 
     fun zoneOf(name: String?): ZoneId = ZoneId.of(PointRows.ianaZone(name))
 
-    private fun hide(db: SQLiteDatabase, entry: TrashEntry): Int {
-        val ids = matching(db, entry, movable = true)
+    private fun hide(db: SQLiteDatabase, entry: TrashEntry): Int =
+        move(db, entry.id, matching(db, entry, movable = true))
+
+    /** Moves the `locations` rows [ids] out of sight under [entry]; the caller has the transaction. */
+    fun move(db: SQLiteDatabase, entry: String, ids: List<Long>): Int {
         for (chunk in ids.chunked(IDS_PER_STATEMENT)) {
             val marks = chunk.joinToString { "?" }
             val args = chunk.map { it.toString() }.toTypedArray()
             db.execSQL(
                 "INSERT OR REPLACE INTO $TRASH (entry, $COLUMNS) " +
                     "SELECT ?, $COLUMNS FROM $TABLE_LOCATIONS WHERE id IN ($marks)",
-                arrayOf<Any>(entry.id, *args)
+                arrayOf<Any>(entry, *args)
             )
             db.delete(TABLE_LOCATIONS, "id IN ($marks)", args)
         }

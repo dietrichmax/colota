@@ -7,7 +7,6 @@ package com.Colota.colotaserver.sync
 
 import com.Colota.colotaserver.Answer
 import com.Colota.colotaserver.ColotaApi
-import com.Colota.colotaserver.TrashList
 import com.Colota.colotaserver.pairedClient
 import com.Colota.colotaserver.places.AccountPlaces
 import com.Colota.colotaserver.status.StatusSender
@@ -23,7 +22,7 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Runs [ColotaSync] on a paired phone, beside any endpoint, keeps how each pass ended and holds the next periodic pass
- * after a failed one, then applies the account's trash, sends a change of the [places] list, syncs the [tripEdits] and
+ * after a failed one, then syncs the account's trash, sends a change of the [places] list, syncs the [tripEdits] and
  * sends the phone's [status]. [onPass] runs after each pass.
  */
 class ColotaUploads(
@@ -49,9 +48,6 @@ class ColotaUploads(
     /** True when the next pass after the hold can send the rest. After a refusal only the user asking can. */
     @Volatile var willRetry = false
         private set
-
-    /** The trash as last read, which a 304 stands for. */
-    @Volatile private var trash: TrashList? = null
 
     fun holdMs(): Long = (holdUntilMs - clock()).coerceIn(0, MAX_RATE_LIMIT_SECONDS * 1000)
 
@@ -91,7 +87,7 @@ class ColotaUploads(
                 Answer.Retry(0)
             }
             synced.also {
-                applyTrash(client)
+                syncTrash(client)
                 if (it !is Answer.RateLimited) {
                     places.push(client)
                     tripEdits.sync(client)
@@ -124,28 +120,15 @@ class ColotaUploads(
         willRetry = backingOff || answer is Answer.RateLimited
     }
 
-    /**
-     * After sealing, so points sealed in this pass can be hidden, then deletes what is due for good; a failure here
-     * leaves the pass's answer alone.
-     */
-    private suspend fun applyTrash(client: ColotaApi) {
+    /** After sealing, so points sealed in this pass can be hidden; a failure here leaves the pass's answer alone. */
+    private suspend fun syncTrash(client: ColotaApi) {
         try {
-            val held = trash
-            when (val answer = client.trash(held?.tag)) {
-                is Answer.Ok -> {
-                    val list = answer.value ?: held ?: return
-                    trash = list
-                    val moved = sync.applyTrash(list.entries)
-                    if (moved > 0) AppLogger.i(TAG, "Trash: $moved points moved")
-                    val purged = sync.purge(client, list.entries)
-                    if (purged !is Answer.Ok) AppLogger.w(TAG, "Deleting the trash for good stopped: $purged")
-                }
-                else -> AppLogger.w(TAG, "Reading the trash stopped: $answer")
-            }
+            val answer = sync.syncTrash(client)
+            if (answer !is Answer.Ok) AppLogger.w(TAG, "Syncing the trash stopped: $answer")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            AppLogger.e(TAG, "Applying the trash failed", e)
+            AppLogger.e(TAG, "Syncing the trash failed", e)
         }
     }
 }

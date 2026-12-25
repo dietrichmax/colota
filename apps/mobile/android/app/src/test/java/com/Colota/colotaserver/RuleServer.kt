@@ -15,7 +15,7 @@ import java.util.UUID
  * `apps/server/src/history/blocks.ts` that a phone can break by itself, copied by hand. It opens every block with the
  * account's block key, so it notices a replace that would drop a point the server held. For the trash and a restore it
  * also reads back (`GET /v1/account` with its restore ID, `GET /v1/days` in pages of [daysPerPage] days), deletes days
- * as `deleteDays` does and keeps [trash]; [restoreBackup] puts a [state] back as a restore of a backup does.
+ * as `deleteDays` does and keeps [trash], which the phone can add to; [restoreBackup] puts a [state] back as a restore of a backup does.
  */
 internal class RuleServer(
     private val account: String,
@@ -59,6 +59,12 @@ internal class RuleServer(
     /** Answers every upload with 429, as when the phone used up its uploads but may still read. */
     @Volatile var uploadsLimited = false
 
+    /** Answers `POST /v1/trash` with 409, as when the trash holds 1000 entries. */
+    @Volatile var trashFull = false
+
+    /** Stores the next entry of `POST /v1/trash` but answers 503, as when the answer is lost. */
+    @Volatile var loseTrashAnswer = false
+
     /** The server's clock, in Unix seconds. */
     @Volatile var now = 0L
 
@@ -79,6 +85,7 @@ internal class RuleServer(
             it.method == "GET" && path == "/v1/trash" -> listTrash()
             path.startsWith("/v1/trash/") -> endTrash(path.substringAfterLast('/'))
             uploadsLimited -> LocalServer.reply(429, "{}", "Retry-After: 60\r\n")
+            path == "/v1/trash" -> storeTrash(JSONObject(String(it.body)))
             else -> upload(JSONObject(String(it.body)))
         }
     }
@@ -208,6 +215,17 @@ internal class RuleServer(
 
     @Synchronized private fun listTrash() =
         LocalServer.reply(200, JSONObject().put("trash", JSONArray(trash.map(::trashJson))).toString())
+
+    /** `storeEntry`: an ID stored before keeps its entry. */
+    @Synchronized private fun storeTrash(json: JSONObject): String {
+        val id = json.getString("id")
+        if (trash.none { it.id == id }) {
+            if (trashFull) return LocalServer.reply(409, "{}", LocalServer.PROBLEM)
+            trash += StoredTrash(id, b64(json.getString("sealed")), now, due = false)
+        }
+        if (loseTrashAnswer) return LocalServer.reply(503).also { loseTrashAnswer = false }
+        return LocalServer.reply(204)
+    }
 
     @Synchronized private fun endTrash(id: String): String {
         val entry = trash.firstOrNull { it.id == id } ?: return LocalServer.reply(404, "{}", LocalServer.PROBLEM)
