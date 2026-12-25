@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { Pool } from "pg"
+import type { Pool, PoolClient } from "pg"
 import { lockRecording } from "./blocks.ts"
 import { inHousehold } from "../db/database.ts"
 import type { Device } from "../devices/devices.ts"
@@ -33,27 +33,36 @@ export async function listTrash(pool: Pool, user: Owner): Promise<TrashEntry[]> 
 }
 
 /**
- * Stores an entry, which hides points recorded until now everywhere. The browser draws the ID, so a second try after a
+ * Stores an entry, which hides points recorded until now everywhere. The writer draws the ID, so a second try after a
  * lost answer gets the entry the first one stored.
  */
-export function moveToTrash(pool: Pool, user: Owner, id: string, sealed: Buffer): Promise<TrashEntry> {
-  return inHousehold(pool, user.householdId, async (client) => {
-    const stored = () =>
-      client.query<Stored<TrashEntry>>(`select ${COLUMNS} from trash where id = $1 and user_id = $2`, [id, user.id])
-    const { rows: earlier } = await stored()
-    if (earlier.length) return answerOf(earlier[0])
-    const { rows: count } = await client.query<{ n: string }>("select count(*) as n from trash where user_id = $1", [
-      user.id
-    ])
-    if (Number(count[0].n) >= MAX_ENTRIES) throw failure(409, "The trash is full. Empty it first")
-    await client.query(
-      `insert into trash (id, user_id, household_id, sealed, purge_at)
-       values ($1, $2, $3, $4, now() + make_interval(days => $5)) on conflict (id) do nothing`,
-      [id, user.id, user.householdId, sealed, TRASH_DAYS]
-    )
-    const { rows } = await stored()
-    if (!rows.length) throw failure(409, "This ID is taken")
-    return answerOf(rows[0])
+async function storeEntry(client: PoolClient, user: Owner, id: string, sealed: Buffer): Promise<TrashEntry> {
+  const stored = () =>
+    client.query<Stored<TrashEntry>>(`select ${COLUMNS} from trash where id = $1 and user_id = $2`, [id, user.id])
+  const { rows: earlier } = await stored()
+  if (earlier.length) return answerOf(earlier[0])
+  const { rows: count } = await client.query<{ n: string }>("select count(*) as n from trash where user_id = $1", [
+    user.id
+  ])
+  if (Number(count[0].n) >= MAX_ENTRIES) throw failure(409, "The trash is full. Empty it first")
+  await client.query(
+    `insert into trash (id, user_id, household_id, sealed, purge_at)
+     values ($1, $2, $3, $4, now() + make_interval(days => $5)) on conflict (id) do nothing`,
+    [id, user.id, user.householdId, sealed, TRASH_DAYS]
+  )
+  const { rows } = await stored()
+  if (!rows.length) throw failure(409, "This ID is taken")
+  return answerOf(rows[0])
+}
+
+export const moveToTrash = (pool: Pool, user: Owner, id: string, sealed: Buffer): Promise<TrashEntry> =>
+  inHousehold(pool, user.householdId, (client) => storeEntry(client, user, id, sealed))
+
+/** Stores an entry for what the user deleted on the recording phone; any other device gets 403. */
+export async function trashFromPhone(pool: Pool, device: Device, id: string, sealed: Buffer): Promise<void> {
+  await inHousehold(pool, device.householdId, async (client) => {
+    await lockRecording(client, device)
+    await storeEntry(client, { householdId: device.householdId, id: device.userId }, id, sealed)
   })
 }
 

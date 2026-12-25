@@ -236,7 +236,7 @@ A reader takes for each boundary the entry with the latest `at`, and of two with
 
 ## Trash
 
-A trash entry says which points every reader hides until the user restores them or the recording phone removes them for good (API.md, Trash). Each entry is an object of its own, which the browser seals. The server sees when it was moved and roughly how large it is, but not which points it hides.
+A trash entry says which points every reader hides until the user restores them or the recording phone removes them for good (API.md, Trash). Each entry is an object of its own, which the browser or the recording phone seals. The server sees when it was moved and roughly how large it is, but not which points it hides.
 
 An entry is sealed like the device status, with the additional data `frame(["colota/trash/v1", id])`, where `id` is the entry's ID: a random UUID in lowercase that the writer draws, so an entry doesn't open under another one's ID. The plaintext is UTF-8 JSON padded with spaces to a power of two from 1 KiB to 16 KiB. It hides either whole dates or times:
 
