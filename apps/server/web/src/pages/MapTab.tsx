@@ -5,6 +5,7 @@
 
 import { useCallback, useLayoutEffect, useState } from "react"
 import { flushSync } from "react-dom"
+import { MAP_STYLE_URL_LIGHT } from "../../../../../packages/shared/src/map.ts"
 import { type Basemap, type MapLayer, readMap } from "../api.ts"
 import { BasemapForm } from "../components/features/map/BasemapForm.tsx"
 import { LayerIcon } from "../components/features/map/LayerIcon.tsx"
@@ -20,7 +21,7 @@ import { useLoad } from "../hooks/useLoad.ts"
 const ADD_ID = "map-layer-add"
 const editId = (id: string) => `map-edit-${id}`
 
-const basemapStatus = (map: Basemap | null) => `${map ? new URL(map.style).host : "maps.mxd.codes"} · Shown by default`
+const basemapStatus = (map: Basemap | null) => `${new URL(map?.style ?? MAP_STYLE_URL_LIGHT).host} · Shown by default`
 
 const layerStatus = ({ type, url, minZoom, maxZoom }: MapLayer) =>
   `${new URL(url).host} · ${type === "style" ? "Map style" : `Raster tiles · Zoom ${minZoom}–${maxZoom}`}`

@@ -6,6 +6,7 @@
 import { type RequestParameters, setTrustedTypesPolicy, setWorkerUrl, type StyleSpecification } from "maplibre-gl"
 import "maplibre-gl/dist/maplibre-gl.css"
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"
+import { MAP_CREDITS, MAP_STYLE_URL_DARK, MAP_STYLE_URL_LIGHT } from "../../../../../../../packages/shared/src/map.ts"
 import { type MapLayer, type MapSource, readMap } from "../../../api.ts"
 import { mapPolicy } from "../../../utils/trustedTypes.ts"
 import type { Credit } from "./credits.ts"
@@ -23,22 +24,15 @@ const { map: basemap, layers }: MapSource = tag
     ? await readMap().catch(() => NO_MAPS)
     : NO_MAPS
 
-// The tiles load from here in the browser, so the Colota server never learns which areas are looked at. Without an
-// admin's map, copies of the app's MAP_STYLE_URL_* and FALLBACK_ATTRIBUTION_LINKS.
+// The tiles load from here in the browser, so the Colota server never learns which areas are looked at.
 const STYLES = basemap
   ? { light: basemap.style, dark: basemap.dark ?? basemap.style }
-  : { light: "https://maps.mxd.codes/styles/bright/style.json", dark: "https://maps.mxd.codes/styles/dark/style.json" }
-const DEFAULT_CREDITS: Credit[] = [
-  { url: "https://www.openstreetmap.org/copyright", label: "© OpenStreetMap contributors" },
-  { url: "https://openmaptiles.org", label: "© OpenMapTiles" },
-  { url: "https://openfreemap.org", label: "OpenFreeMap" },
-  { url: "https://maps.mxd.codes", label: "maps.mxd.codes" }
-]
+  : { light: MAP_STYLE_URL_LIGHT, dark: MAP_STYLE_URL_DARK }
 
 /** The fixed credits of the map that shows, null where an admin left them to its style. */
 export function typedCredits(layer: MapLayer | null): Credit[] | null {
   const shown = layer ?? basemap
-  if (!shown) return DEFAULT_CREDITS
+  if (!shown) return MAP_CREDITS
   return shown.attribution ? [{ label: shown.attribution }] : null
 }
 
