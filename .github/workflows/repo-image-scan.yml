@@ -1,4 +1,4 @@
-name: Forwarder Image Scan
+name: Image Scan
 
 on:
   schedule:
@@ -10,8 +10,16 @@ permissions:
 
 jobs:
   scan:
-    name: Scan published image
+    name: Scan ${{ matrix.image }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: colota-forwarder:latest
+            category: forwarder-image
+          - image: colota-server:beta
+            category: server-image
     permissions:
       contents: read
       security-events: write
@@ -23,7 +31,7 @@ jobs:
       - name: Run Trivy on published image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ secrets.DOCKER_HUB_USERNAME }}/colota-forwarder:latest
+          image-ref: ${{ secrets.DOCKER_HUB_USERNAME }}/${{ matrix.image }}
           format: sarif
           output: trivy-results.sarif
           severity: CRITICAL,HIGH
@@ -33,4 +41,4 @@ jobs:
         uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           sarif_file: trivy-results.sarif
-          category: forwarder-image
+          category: ${{ matrix.category }}
