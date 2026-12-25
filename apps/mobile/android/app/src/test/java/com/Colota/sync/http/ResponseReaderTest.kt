@@ -56,6 +56,18 @@ class ResponseReaderTest {
     }
 
     @Test
+    fun `an endless error page is not read to its end`() {
+        var read = 0L
+        val endless = object : java.io.InputStream() {
+            override fun read(): Int = 'x'.code.also { check(++read < 1_000_000) { "read too far" } }
+        }
+        val connection = mockk<java.net.HttpURLConnection>(relaxed = true)
+        every { connection.errorStream } returns endless
+
+        assertEquals("x".repeat(200), ResponseReader.readErrorBody(connection))
+    }
+
+    @Test
     fun `a missing body reports that rather than throwing`() {
         assertEquals("No error body", readErrorBody(null))
     }

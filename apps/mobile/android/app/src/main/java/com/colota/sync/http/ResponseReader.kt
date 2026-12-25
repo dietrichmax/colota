@@ -13,6 +13,7 @@ internal object ResponseReader {
 
     private const val TAG = "NetworkManager"
     private const val ERROR_BODY_MAX_CHARS = 200
+    private const val ERROR_BODY_READ_CHARS = 4096
     private val WHITESPACE = Regex("\\s+")
 
     fun readResponse(connection: HttpURLConnection): TestEndpointResult {
@@ -83,7 +84,9 @@ internal object ResponseReader {
      * nginx error page is 7 lines each - enough to push real events out of the rolling log file.
      */
     fun readErrorBody(connection: HttpURLConnection): String = try {
-        connection.errorStream?.bufferedReader()?.use { it.readText() }
+        connection.errorStream?.bufferedReader()?.use { reader ->
+            generateSequence { reader.read().takeIf { it >= 0 }?.toChar() }.take(ERROR_BODY_READ_CHARS).joinToString("")
+        }
             ?.replace(WHITESPACE, " ")?.trim()?.take(ERROR_BODY_MAX_CHARS) ?: "No error body"
     } catch (_: Exception) { "Could not read error body" }
 }

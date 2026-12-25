@@ -41,8 +41,8 @@ class AutoExportWorkerTest {
                 "altitude" to 34, "speed" to 1.2, "battery" to 85, "timestamp" to 1700000000L
             )
         )
-        every { db.getLocationsChronological(any(), eq(0)) } returns sampleRows
-        every { db.getLocationsChronological(any(), eq(10000)) } returns emptyList()
+        every { db.getLocationsPage(any(), null) } returns sampleRows
+        every { db.getLocationsPage(any(), sampleRows.last()) } returns emptyList()
 
         val rows = ExportConverters.exportToFile(db, "csv", tempFile)
 
@@ -56,7 +56,7 @@ class AutoExportWorkerTest {
     fun `exportToFile returns 0 when no locations`() {
         val tempFile = tempFolder.newFile("test_empty.csv")
         val db = mockk<com.Colota.data.DatabaseHelper>(relaxed = true)
-        every { db.getLocationsChronological(any(), any()) } returns emptyList()
+        every { db.getLocationsPage(any(), any()) } returns emptyList()
 
         val rows = ExportConverters.exportToFile(db, "csv", tempFile)
         assertEquals(0, rows)
@@ -72,8 +72,8 @@ class AutoExportWorkerTest {
                 "altitude" to 34, "speed" to 1.2, "battery" to 85, "timestamp" to 1700000000L
             )
         )
-        every { db.getLocationsChronological(any(), eq(0)) } returns sampleRows
-        every { db.getLocationsChronological(any(), eq(10000)) } returns emptyList()
+        every { db.getLocationsPage(any(), null) } returns sampleRows
+        every { db.getLocationsPage(any(), sampleRows.last()) } returns emptyList()
 
         ExportConverters.exportToFile(db, "geojson", tempFile)
 
@@ -93,8 +93,8 @@ class AutoExportWorkerTest {
                 "altitude" to 34, "speed" to 1.2, "battery" to 85, "timestamp" to 1700000000L
             )
         )
-        every { db.getLocationsChronological(any(), eq(0)) } returns sampleRows
-        every { db.getLocationsChronological(any(), eq(10000)) } returns emptyList()
+        every { db.getLocationsPage(any(), null) } returns sampleRows
+        every { db.getLocationsPage(any(), sampleRows.last()) } returns emptyList()
 
         ExportConverters.exportToFile(db, "kml", tempFile)
 
@@ -117,14 +117,14 @@ class AutoExportWorkerTest {
             )
         }
 
-        every { db.getLocationsChronological(100, 0) } returns page
-        every { db.getLocationsChronological(100, 100) } returns emptyList()
+        every { db.getLocationsPage(100, null) } returns page
+        every { db.getLocationsPage(100, page.last()) } returns emptyList()
 
         val rows = ExportConverters.exportToFile(db, "csv", tempFile, pageSize = 100)
 
         assertEquals(100, rows)
-        verify(exactly = 1) { db.getLocationsChronological(100, 0) }
-        verify(exactly = 1) { db.getLocationsChronological(100, 100) }
+        verify(exactly = 1) { db.getLocationsPage(100, null) }
+        verify(exactly = 1) { db.getLocationsPage(100, page.last()) }
     }
 
     // --- JSON escaping ---

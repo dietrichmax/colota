@@ -27,6 +27,7 @@ import com.Colota.util.AppLogger
 import java.io.File
 import java.io.IOException
 import java.util.Date
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Performs the actual export. Triggered by AutoExportAlarmReceiver when the
@@ -47,11 +48,11 @@ class AutoExportWorker(
         // OneTimeWorkRequest has no default retry cap - bound transient IO retries here.
         private const val MAX_RETRIES = 3
 
+        // An Export now can run beside a scheduled export.
+        private val runs = AtomicInteger()
+
         // BackupServiceModule.pauseAllDbWriters polls this before the restore swap.
-        @Volatile
-        @JvmStatic
-        var isRunning: Boolean = false
-            private set
+        val isRunning: Boolean get() = runs.get() > 0
     }
 
     private val strings: Context get() = AppLanguage.context(appContext)
@@ -73,11 +74,11 @@ class AutoExportWorker(
 
     override suspend fun doWork(): Result {
         val isManualRun = tags.contains(AutoExportScheduler.IMMEDIATE_WORK_TAG)
-        isRunning = true
+        runs.incrementAndGet()
         return try {
             executeWork(isManualRun)
         } finally {
-            isRunning = false
+            runs.decrementAndGet()
             if (!isManualRun) {
                 try {
                     AutoExportScheduler.scheduleNext(appContext)
@@ -144,13 +145,11 @@ class AutoExportWorker(
         val tempFile = File.createTempFile("auto_export_", ext, appContext.cacheDir)
 
         return try {
-            val rowCount = if (config.mode == "incremental" && config.lastExportTimestamp > 0) {
-                ExportConverters.exportToFile(config.format, tempFile, shouldCancel = { isStopped }) { limit, offset ->
-                    db.getLocationsByDateRange(config.lastExportTimestamp, exportStartSec, limit, offset)
-                }
-            } else {
-                ExportConverters.exportToFile(config.format, tempFile, shouldCancel = { isStopped }) { limit, offset ->
-                    db.getLocationsChronological(limit, offset)
+            val rowCount = ExportConverters.exportToFile(config.format, tempFile, shouldCancel = { isStopped }) { limit, last ->
+                if (config.mode == "incremental" && config.lastExportTimestamp > 0) {
+                    db.getLocationsPage(limit, last, config.lastExportTimestamp, exportStartSec)
+                } else {
+                    db.getLocationsPage(limit, last)
                 }
             }
 

@@ -151,6 +151,8 @@ class LocationForegroundService : Service() {
     @Volatile private var isMotionlessPaused = false
 
     @Volatile private lateinit var config: ServiceConfig
+    /** Read together with [config]: a setup import stores new credentials while the service still runs on the old endpoint. */
+    @Volatile private var authHeaders: Map<String, String> = emptyMap()
     // The active profile's accuracy threshold; kept out of config so deactivation restores the global filter.
     @Volatile private var profileAccuracyThreshold: Float? = null
 
@@ -1880,7 +1882,7 @@ class LocationForegroundService : Service() {
             isOfflineMode = config.isOfflineMode,
             syncCondition = config.syncCondition,
             syncSsid = config.syncSsid,
-            authHeaders = secureStorage.getAuthHeaders(),
+            authHeaders = authHeaders,
             httpMethod = config.httpMethod,
             apiFormat = effectiveFormat,
             overlandBatchSize = config.overlandBatchSize,
@@ -1906,6 +1908,7 @@ class LocationForegroundService : Service() {
         config = profileManager.activeConfig()
             ?.let { loaded.withProfile(it.interval, it.distance, it.syncInterval, it.conditionType) }
             ?: loaded
+        authHeaders = secureStorage.getAuthHeaders()
 
         pushConfigToSyncManager()
 

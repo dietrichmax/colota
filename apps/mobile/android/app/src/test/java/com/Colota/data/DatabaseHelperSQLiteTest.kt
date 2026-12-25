@@ -841,7 +841,7 @@ class DatabaseHelperSQLiteTest {
         reopen()
 
         assertEquals(expected, colotaSchema())
-        assertEquals(listOf(trashed), db.getLocationsChronological(10, 0).map { it["id"] })
+        assertEquals(listOf(trashed), db.getLocationsPage(10, null).map { it["id"] })
         assertEquals(0L, DatabaseUtils.queryNumEntries(db.readableDatabase, ColotaTables.STATE))
     }
 
@@ -1215,14 +1215,37 @@ class DatabaseHelperSQLiteTest {
     fun `getLocationsByDateRange throws when the read fails`() {
         db.writableDatabase.execSQL("DROP TABLE locations")
 
-        assertThrows(SQLiteException::class.java) { db.getLocationsByDateRange(0L, 9999L, 100, 0) }
+        assertThrows(SQLiteException::class.java) { db.getLocationsByDateRange(0L, 9999L) }
     }
 
     @Test
-    fun `getLocationsChronological throws when the read fails`() {
+    fun `getLocationsPage throws when the read fails`() {
         db.writableDatabase.execSQL("DROP TABLE locations")
 
-        assertThrows(SQLiteException::class.java) { db.getLocationsChronological(100, 0) }
+        assertThrows(SQLiteException::class.java) { db.getLocationsPage(100, null) }
+    }
+
+    @Test
+    fun `rows deleted during an export make the next page skip none`() {
+        // Imported points can share a second, and a later import can be older
+        val ids = listOf(2000L, 3000L, 3000L, 3000L, 1000L).map { db.saveLocation(latitude = 52.0, longitude = 13.0, timestamp = it) }
+
+        val first = db.getLocationsPage(3, null)
+        db.deleteLocations(first.map { it["id"] as Long })
+        val second = db.getLocationsPage(3, first.last())
+
+        assertEquals(listOf(ids[4], ids[0], ids[1], ids[2], ids[3]), (first + second).map { it["id"] })
+        assertTrue(db.getLocationsPage(3, second.last()).isEmpty())
+    }
+
+    @Test
+    fun `getLocationsPage keeps every page inside the range, boundaries included`() {
+        listOf(500L, 1000L, 1500L, 2000L, 2500L).forEach { db.saveLocation(latitude = 52.0, longitude = 13.0, timestamp = it) }
+
+        val first = db.getLocationsPage(2, null, 1000L, 2000L)
+        val second = db.getLocationsPage(2, first.last(), 1000L, 2000L)
+
+        assertEquals(listOf(1000L, 1500L, 2000L), (first + second).map { it["timestamp"] })
     }
 
     // ========================================================================

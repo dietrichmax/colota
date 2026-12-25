@@ -1287,7 +1287,7 @@ class LocationServiceModuleTest {
                     rows.getMap(1)?.getString("note") == "Coffee stop"
             })
         }
-        verify(exactly = 0) { db.getLocationsByDateRange(any(), any(), any(), any()) }
+        verify(exactly = 0) { db.getLocationsByDateRange(any(), any()) }
     }
 
     @Test

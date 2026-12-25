@@ -2535,7 +2535,7 @@ class LocationForegroundServiceTest {
 
     @Test
     fun `applyProfileConfig updates sync manager with new config`() {
-        every { secureStorage.getAuthHeaders() } returns mapOf("Authorization" to "Bearer token")
+        setField("authHeaders", mapOf("Authorization" to "Bearer token"))
         setField("config", ServiceConfig(
             endpoint = "https://example.com",
             retryIntervalSeconds = 60,
@@ -2557,6 +2557,26 @@ class LocationForegroundServiceTest {
             authHeaders = mapOf("Authorization" to "Bearer token"),
             httpMethod = "GET"
         ) }
+    }
+
+    // A setup import saves the new server's token and its profiles before it restarts tracking.
+    @Test
+    fun `a profile switch keeps the credentials of the endpoint in use until the next start`() {
+        mockkObject(ServiceConfig.Companion)
+        try {
+            every { ServiceConfig.fromDatabase(any()) } returns ServiceConfig(endpoint = "https://old.example")
+            every { secureStorage.getAuthHeaders() } returns mapOf("Authorization" to "old")
+            invokeLoadConfigFromIntent(null)
+            every { secureStorage.getAuthHeaders() } returns mapOf("Authorization" to "new")
+
+            invokeApplyProfileConfig(interval = 2000L, distance = 5f, syncInterval = 30)
+
+            verify { syncManager.updateConfig(
+                "https://old.example", 30, any(), any(), any(), any(), mapOf("Authorization" to "old"), any(), any(), any(), any()
+            ) }
+        } finally {
+            unmockkObject(ServiceConfig.Companion)
+        }
     }
 
     @Test
