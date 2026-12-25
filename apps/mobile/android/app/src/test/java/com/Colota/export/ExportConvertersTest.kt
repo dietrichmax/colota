@@ -27,8 +27,8 @@ class ExportConvertersTest {
         val outputFile = tempFolder.newFile("export.geojson")
 
         assertThrows(IllegalStateException::class.java) {
-            ExportConverters.exportToFile("geojson", outputFile, pageSize = 1) { _, offset ->
-                if (offset == 0) sampleRows.take(1) else throw IllegalStateException("disk I/O error")
+            ExportConverters.exportToFile("geojson", outputFile, pageSize = 1) { _, last ->
+                if (last == null) sampleRows.take(1) else throw IllegalStateException("disk I/O error")
             }
         }
         assertFalse(outputFile.exists())
@@ -394,14 +394,12 @@ class ExportConvertersTest {
         val first = File(tempFolder.root, "first.kml")
         val second = File(tempFolder.root, "second.kml")
 
-        ExportConverters.exportToFile("kml", first) { _, offset ->
-            when (offset) {
-                0 -> row(52.0)
-                ExportConverters.PAGE_SIZE -> {
-                    ExportConverters.exportToFile("kml", second) { _, inner -> if (inner == 0) row(48.0) else emptyList() }
-                    emptyList()
-                }
-                else -> emptyList()
+        ExportConverters.exportToFile("kml", first) { _, last ->
+            if (last == null) {
+                row(52.0)
+            } else {
+                ExportConverters.exportToFile("kml", second) { _, inner -> if (inner == null) row(48.0) else emptyList() }
+                emptyList()
             }
         }
 

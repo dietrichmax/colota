@@ -22,6 +22,7 @@ import io.mockk.unmockkObject
 import io.mockk.verify
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -30,6 +31,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.OutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 @RunWith(RobolectricTestRunner::class)
 class BackupRestorerTest {
@@ -39,6 +44,7 @@ class BackupRestorerTest {
     private lateinit var builder: BackupBuilder
     private lateinit var restorer: BackupRestorer
 
+    private val context get() = ApplicationProvider.getApplicationContext<android.content.Context>()
     private val password = "correct horse battery staple".toCharArray()
 
     @Before
@@ -251,6 +257,61 @@ class BackupRestorerTest {
         }
 
         assertEquals(before, countLocations())
+    }
+
+    @Test
+    fun `describe reports the decryptor's error even when the archive ends before the error is known`() {
+        val crypto = mockk<BackupCrypto>()
+        every { crypto.decrypt(any(), any(), any()) } answers {
+            secondArg<OutputStream>().close()
+            Thread.sleep(200)
+            throw BackupException(BackupError.WRONG_PASSWORD, "Wrong password")
+        }
+
+        val e = assertThrows(BackupException::class.java) {
+            BackupRestorer(context, secureStorage, crypto).describe(ByteArrayInputStream(ByteArray(0)), password)
+        }
+
+        assertEquals(BackupError.WRONG_PASSWORD, e.error)
+    }
+
+    // Once the manifest is read the pipe closes, so the decryptor always fails on a longer archive.
+    @Test
+    fun `describe returns the manifest although the decryptor fails behind it`() {
+        val archive = ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out).use {
+                it.putNextEntry(ZipEntry("manifest.json"))
+                it.write("""{"createdAt":"today"}""".toByteArray())
+            }
+        }.toByteArray()
+        val crypto = mockk<BackupCrypto>()
+        every { crypto.decrypt(any(), any(), any()) } answers {
+            secondArg<OutputStream>().write(archive)
+            throw IOException("Pipe closed")
+        }
+
+        val manifest = BackupRestorer(context, secureStorage, crypto).describe(ByteArrayInputStream(ByteArray(0)), password)
+
+        assertEquals("today", manifest.getString("createdAt"))
+    }
+
+    // The reader has every entry before the archive ends; closing the pipe there would fail the decryptor.
+    @Test
+    fun `restore waits for the end of the archive when its last bytes come late`() {
+        seedDatabase(latPrefix = 51.0)
+        val zip = ByteArrayOutputStream().also { BackupCrypto().decrypt(ByteArrayInputStream(backupBytes()), it, password) }.toByteArray()
+        val crypto = mockk<BackupCrypto>()
+        every { crypto.decrypt(any(), any(), any()) } answers {
+            val out = secondArg<OutputStream>()
+            out.write(zip, 0, zip.size - 10)
+            out.flush()
+            Thread.sleep(300)
+            out.write(zip, zip.size - 10, 10)
+        }
+
+        BackupRestorer(context, secureStorage, crypto).restore(ByteArrayInputStream(ByteArray(0)), password)
+
+        assertEquals(10, countLocations())
     }
 
     @Test

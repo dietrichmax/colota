@@ -479,19 +479,29 @@ class DatabaseHelper private constructor(context: Context) :
     }
 
     /**
-     * Returns all locations ordered chronologically (ASC) with pagination.
-     * Used for export operations where chronological order is required.
+     * One page of an export in chronological order: the rows after [last], or the first ones without it.
      * Throws on a read failure so an export never ends as complete with rows missing.
      */
-    fun getLocationsChronological(limit: Int, offset: Int): List<Map<String, Any?>> =
-        readableDatabase.query(
-            TABLE_LOCATIONS, null, null, null, null, null,
-            "timestamp ASC, id ASC", "$limit OFFSET $offset"
+    fun getLocationsPage(
+        limit: Int,
+        last: Map<String, Any?>?,
+        startTimestamp: Long = Long.MIN_VALUE,
+        endTimestamp: Long = Long.MAX_VALUE
+    ): List<Map<String, Any?>> {
+        val lastTimestamp = last?.get("timestamp") as Long? ?: startTimestamp
+        val lastId = last?.get("id") as Long? ?: Long.MIN_VALUE
+        return readableDatabase.query(
+            TABLE_LOCATIONS, null,
+            "timestamp >= ? AND timestamp <= ? AND (timestamp > ? OR id > ?)",
+            arrayOf("$lastTimestamp", "$endTimestamp", "$lastTimestamp", "$lastId"),
+            null, null,
+            "timestamp ASC, id ASC", "$limit"
         ).use { it.toMapList() }
+    }
 
     /**
      * Retrieves locations within a date range, ordered chronologically.
-     * Used for the trip export and the incremental auto-export. Throws on a read failure.
+     * Used for the trip export. Throws on a read failure.
      *
      * @param startTimestamp Start of range (Unix seconds, inclusive)
      * @param endTimestamp End of range (Unix seconds, inclusive)
@@ -499,17 +509,14 @@ class DatabaseHelper private constructor(context: Context) :
      */
     fun getLocationsByDateRange(
         startTimestamp: Long,
-        endTimestamp: Long,
-        limit: Int = 0,
-        offset: Int = 0
+        endTimestamp: Long
     ): List<Map<String, Any?>> =
         readableDatabase.query(
             TABLE_LOCATIONS, null,
             "timestamp >= ? AND timestamp <= ?",
             arrayOf(startTimestamp.toString(), endTimestamp.toString()),
             null, null,
-            "timestamp ASC, id ASC",
-            if (limit > 0) "$limit OFFSET $offset" else null
+            "timestamp ASC, id ASC"
         ).use { it.toMapList() }
 
     private val SCREEN_LOCATION_COLUMNS = arrayOf(

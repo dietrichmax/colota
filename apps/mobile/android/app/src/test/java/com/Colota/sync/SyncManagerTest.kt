@@ -19,6 +19,8 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
 import com.Colota.sync.http.NetworkManager
 import com.Colota.sync.http.BatchResult
 import com.Colota.network.NetworkMonitor
@@ -417,6 +419,32 @@ class SyncManagerTest {
         syncManager.queueAndSend(1L, JSONObject().put("lat", 52.0))
 
         coVerify { networkManager.sendToEndpoint(any(), any(), headers, "GET") }
+    }
+
+    @Test
+    fun `a send during a server change never carries the old server's credentials to the new one`() = scope.runTest {
+        fun switchTo(host: String) = syncManager.updateConfig(
+            "https://$host", 0, 30, isOfflineMode = false, syncCondition = "any", syncSsid = "", authHeaders = mapOf("host" to host)
+        )
+        every { networkMonitor.isNetworkAvailable() } returns true
+        var sends = 0
+        val mixed = mutableListOf<String>()
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } answers {
+            sends++
+            val host = thirdArg<Map<String, String>>()["host"]
+            if (secondArg<String>() != "https://$host") mixed += "$host to ${secondArg<String>()}"
+            BatchResult.Success
+        }
+        switchTo("a.example")
+        val done = AtomicBoolean()
+        val switching = thread(isDaemon = true) { while (!done.get()) { switchTo("b.example"); switchTo("a.example") } }
+
+        repeat(1000) { syncManager.queueAndSend(1L, JSONObject()) }
+        done.set(true)
+        switching.join()
+
+        assertEquals(1000, sends)
+        assertEquals(emptyList<String>(), mixed)
     }
 
     // --- queueAndSend: successful sync updates lastSuccessfulSyncTime ---

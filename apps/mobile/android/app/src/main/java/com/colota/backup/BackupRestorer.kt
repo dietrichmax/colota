@@ -109,7 +109,10 @@ class BackupRestorer @JvmOverloads constructor(
                     }
                     if (found == null) entry = zip.nextEntry
                 }
-                found
+                found ?: run {
+                    pipedIn.readToEnd()
+                    throw BackupException(BackupError.MISSING_ENTRY, MANIFEST_ENTRY)
+                }
             }
         } catch (e: Exception) {
             // Closing the pipe early makes the decryptor throw, so its error only counts if it came first.
@@ -118,12 +121,8 @@ class BackupRestorer @JvmOverloads constructor(
             throw e
         }
 
-        // Not joined on the happy path: the reader stops at the first entry and the writer is a
-        // daemon blocked on a closed pipe, which a join would wait out for the rest of the archive.
-        decryptError?.let { throw it }
-        val manifestBytes = bytes ?: throw BackupException(BackupError.MISSING_ENTRY, MANIFEST_ENTRY)
-
-        val manifest = JSONObject(String(manifestBytes, Charsets.UTF_8))
+        // Neither joined nor asked for its error: closing the pipe at the manifest makes the decryptor throw.
+        val manifest = JSONObject(String(bytes, Charsets.UTF_8))
         val backupSchema = manifest.optJSONObject("schema")?.optInt("db", -1) ?: -1
         if (backupSchema > DatabaseHelper.DATABASE_VERSION) {
             throw BackupException(
@@ -133,6 +132,11 @@ class BackupRestorer @JvmOverloads constructor(
             )
         }
         return manifest
+    }
+
+    /** The zip reader stops before the archive's last bytes, and closing the pipe there fails the decryptor. */
+    private fun InputStream.readToEnd() {
+        skip(Long.MAX_VALUE)
     }
 
     private fun decryptAndExtract(
@@ -158,7 +162,9 @@ class BackupRestorer @JvmOverloads constructor(
         decryptThread.start()
 
         val extracted = try {
-            ZipInputStream(pipedIn).use { zip -> readEntriesFromStream(zip, destDir) }
+            ZipInputStream(pipedIn).use { zip ->
+                readEntriesFromStream(zip, destDir).also { pipedIn.readToEnd() }
+            }
         } catch (e: Exception) {
             decryptThread.join()
             decryptError?.let { throw it }

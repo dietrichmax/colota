@@ -126,6 +126,29 @@ class AutoExportWorkerRunTest {
         verify { createdDoc.delete() }
     }
 
+    // A restore waits for this flag before it swaps the database.
+    @Test
+    fun `an export still counts as running after another one beside it ended`() {
+        var runningAfterOther: Boolean? = null
+        val copying = object : OutputStream() {
+            override fun write(b: Int) = written.write(b)
+            override fun write(b: ByteArray, off: Int, len: Int) {
+                if (runningAfterOther == null) {
+                    runningAfterOther = false
+                    runWorker()
+                    runningAfterOther = AutoExportWorker.isRunning
+                }
+                written.write(b, off, len)
+            }
+        }
+        shadowOf(context.contentResolver).registerOutputStream(docUri, copying)
+
+        runWorker()
+
+        assertEquals(true, runningAfterOther)
+        assertFalse(AutoExportWorker.isRunning)
+    }
+
     @Test
     fun `Export now exports while auto-export is switched off`() {
         // The screen offers Export now whenever a directory is set, and the enabled flag is the
