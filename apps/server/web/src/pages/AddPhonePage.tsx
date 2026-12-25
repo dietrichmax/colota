@@ -45,7 +45,10 @@ export function AddPhonePage({ email, accountMenu, onBack }: Props) {
                 <a href={IZZYONDROID_URL}>IzzyOnDroid</a> or <a href={GITHUB_RELEASES_URL}>GitHub</a>.
               </li>
               <li>Scan the code with the phone's camera. Colota opens and asks to pair with this server.</li>
-              <li>Create the account, or move it from another phone with its 24 recovery words.</li>
+              <li>
+                Create the account, or move it from another phone with your password. Without Password unlock, Colota
+                also asks for its 24 recovery words.
+              </li>
               <li>Set up Password unlock when Colota asks, so your password opens the history here.</li>
             </ol>
           </Card>

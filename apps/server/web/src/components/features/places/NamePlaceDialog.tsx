@@ -80,6 +80,7 @@ export function NamePlaceDialog({ at, place, onSave, onClose }: Props) {
           ? elsewhereText(at.name)
           : "Every stay within the distance below gets this name, on every day."
       }
+      busy={saving}
       onClose={onClose}
     >
       <form className="form-stack" onSubmit={save}>
@@ -114,7 +115,7 @@ export function NamePlaceDialog({ at, place, onSave, onClose }: Props) {
         <Note>Your browser encrypts the name before it leaves. The server can't read it.</Note>
         {error && <ErrorMessage>{error}</ErrorMessage>}
         <div className="actions">
-          <Button variant="plain" onClick={() => ref.current?.close()}>
+          <Button variant="plain" onClick={() => ref.current?.close()} disabled={saving}>
             Cancel
           </Button>
           <Button type="submit" disabled={saving}>

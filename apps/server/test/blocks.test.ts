@@ -234,6 +234,14 @@ test("an admin's storage limit counts the user's blocks, and a wrong setting sto
 
   assert.deepEqual(await results([makeBlock(phone, { size: 900 * 1024 })]), ["stored"])
   assert.deepEqual(await results([makeBlock(phone, { first: 2, size: 200 * 1024 })]), ["over_quota"])
+  assert.deepEqual(
+    await results([
+      makeBlock(phone, { day: TODAY - 1, size: 70 * 1024 }),
+      makeBlock(phone, { day: TODAY - 2, size: 70 * 1024 })
+    ]),
+    ["stored", "over_quota"],
+    "blocks of one upload count together"
+  )
   for (const value of ["0", "-1", "1.5", "lots", "99999999"]) {
     assert.throws(() => buildApp(pool, { COLOTA_USER_STORAGE_MB: value }), /COLOTA_USER_STORAGE_MB/)
   }

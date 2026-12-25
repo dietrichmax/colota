@@ -41,7 +41,7 @@ class ColotaPairing(
      */
     suspend fun pair(serverUrl: String, code: String, name: String): Answer<Unit> {
         check(storage.getString(KEY_COLOTA_DEVICE_TOKEN) == null) { "Already paired" }
-        require(UrlSafety.isValidProtocol(serverUrl)) { "Not a server address this app may send to" }
+        require(UrlSafety.isHttpsOrLoopback(serverUrl)) { "Not a server address this app may send to" }
         return when (val answer = api(serverUrl, null).pair(code, name)) {
             is Answer.Ok -> {
                 storage.commitStrings(

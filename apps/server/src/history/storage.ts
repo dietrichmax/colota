@@ -13,13 +13,13 @@ type Usage = { id: string; name: string; email: string; used: number; days: numb
 type Storage = {
   used: number
   days: number
-  limit: number | null
+  limit: number
   /** Admins only: every user of the household and the whole database, which holds the other households too. */
   household: { users: Usage[]; database: number } | null
 }
 
 /** The space the user's history takes, counted as the upload limit counts it. */
-export function readStorage(pool: Pool, user: User, limit: number | undefined): Promise<Storage> {
+export function readStorage(pool: Pool, user: User, limit: number): Promise<Storage> {
   const admin = user.role === "admin"
   return inHouseholdSnapshot(pool, user.householdId, async (client) => {
     const { rows } = await client.query<{ id: string; name: string; email: string; days: string }>(
@@ -35,6 +35,6 @@ export function readStorage(pool: Pool, user: User, limit: number | undefined): 
       const { rows } = await client.query<{ size: string }>("select pg_database_size(current_database()) as size")
       household = { users, database: Number(rows[0].size) }
     }
-    return { used: own.used, days: own.days, limit: limit ?? null, household }
+    return { used: own.used, days: own.days, limit, household }
   })
 }

@@ -1,6 +1,6 @@
 # Colota Server API for Phones
 
-The routes a phone uses, under `/v1`. Bodies are JSON. A DELETE has no body and may still say `Content-Type: application/x-www-form-urlencoded`, which Android adds. Blocks, keys and other bytes travel as base64 text and are described in `FORMATS.md`.
+The routes a phone uses, under `/v1`. The app sends only over HTTPS, or over plain HTTP to `localhost` and `127.0.0.1` on the phone itself. Bodies are JSON. A DELETE has no body and may still say `Content-Type: application/x-www-form-urlencoded`, which Android adds. Blocks, keys and other bytes travel as base64 text and are described in `FORMATS.md`.
 
 Two IDs name a phone. The **server device ID** is a UUID from `/v1/pair` and `GET /v1/device`. The **phone ID** is 16 random bytes the phone draws when it registers or takes over; its blocks carry it as `device`.
 

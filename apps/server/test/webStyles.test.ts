@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { readdirSync, readFileSync } from "node:fs"
 import { join, relative } from "node:path"
 import { test } from "node:test"
+import { darkColors, lightColors } from "../../../packages/shared/src/colors.ts"
 
 const webSrc = join(import.meta.dirname, "../web/src")
 const sharedCss = join(import.meta.dirname, "../../../packages/shared/src/css")
@@ -82,5 +83,35 @@ test("link actions remain identifiable without hover or an accent colour", () =>
   for (const file of ["components/ui/LinkButton.css", "components/ui/Snackbar.css"]) {
     const css = readFileSync(join(webSrc, file), "utf8")
     assert.match(css.split("@media")[0], /text-decoration:\s*underline/, file)
+  }
+})
+
+function channels(hex: string): number[] {
+  return [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16))
+}
+
+function luminance(rgb: number[]): number {
+  const [r, g, b] = rgb.map((value) => {
+    const c = value / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+test("a danger button's label keeps 4.5:1 at rest, on hover and while pressed, in both themes", () => {
+  const css = readFileSync(join(sharedCss, "controls.css"), "utf8")
+  const layers = [...css.matchAll(/--(?:hover|press)-layer: .*var\(--color-text\) (\d+)%/g)].map(([, share]) =>
+    Number(share)
+  )
+  assert.equal(layers.length, 2, "both layers of the danger button were found")
+
+  for (const colors of [lightColors, darkColors]) {
+    const [fill, text, label] = [colors.error, colors.text, colors.textOnPrimary].map(channels)
+    for (const share of [0, ...layers]) {
+      const shown = fill.map((value, i) => value + ((text[i] - value) * share) / 100)
+      const [low, high] = [luminance(shown), luminance(label)].sort((a, b) => a - b)
+      const contrast = (high + 0.05) / (low + 0.05)
+      assert.ok(contrast >= 4.5, `${colors.error} under ${share} % text: ${contrast.toFixed(2)}`)
+    }
   }
 })

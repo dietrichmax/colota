@@ -254,6 +254,7 @@ internal class RuleServer(
                 it.header.first <= header.last && it.header.last >= header.first
         }
         val result = when {
+            header.sealed > now + 86_400 -> "out_of_range"
             hash in live || hash in replaced -> "already_stored"
             deletions[header.day]?.let { it > header.sealed } == true -> "deleted"
             overlapping.values.any { it.header.first < header.first || it.header.last > header.last } ||

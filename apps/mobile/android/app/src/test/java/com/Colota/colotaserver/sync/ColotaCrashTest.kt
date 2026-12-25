@@ -199,7 +199,10 @@ class ColotaCrashTest {
     }
 
     /** A new [ColotaSync] each time, as after a restart, so nothing but the database carries over. */
-    private suspend fun sync(now: Long) = withTimeout(30_000) { ColotaSync(db, colotaKeys).sync(server.api) { now } }
+    private suspend fun sync(now: Long) = withTimeout(30_000) {
+        server.now = now
+        ColotaSync(db, colotaKeys).sync(server.api) { now }
+    }
 
     private fun assertWhole(case: String) {
         assertEquals(case, emptyList<String>(), server.refusals())

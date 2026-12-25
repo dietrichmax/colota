@@ -99,7 +99,7 @@ export function PhoneDetail(props: Props) {
           <p className="card-text">
             After removal, {device.name} can't send or read. Its history stays.{" "}
             {device.recording &&
-              "This phone records your history. Removing it stops recording until you set up a phone with your recovery words. "}
+              "This phone records your history. Removing it stops recording until you set up a phone with your password. Without Password unlock, you also need your 24 recovery words. "}
             Enter your password to remove it.
           </p>
           <PasswordForm email={email} submit="Remove" busy="Removing…" onSubmit={remove} onCancel={cancel} danger />

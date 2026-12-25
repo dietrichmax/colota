@@ -38,7 +38,7 @@ export function ChangeNameDialog({ name, onSaved, onClose }: Props) {
   }
 
   return (
-    <Dialog ref={ref} title="Edit name" onClose={onClose}>
+    <Dialog ref={ref} title="Edit name" busy={saving} onClose={onClose}>
       <form className="form-stack" onSubmit={save}>
         <TextField
           label="Name"

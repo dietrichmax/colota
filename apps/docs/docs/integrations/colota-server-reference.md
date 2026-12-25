@@ -14,7 +14,7 @@ Every setting is an environment variable of the server's container. [Colota Serv
 | `PORT` | `3000` | Port to listen on |
 | `TRUST_PROXY` | - | Reverse proxies whose `X-Forwarded-For` the server believes, separated by commas: addresses, ranges such as `172.18.0.0/16`, `loopback`, `linklocal` or `uniquelocal` |
 | `COLOTA_SETUP_TOKEN` | - | Token the setup form asks for. At most 256 characters |
-| `COLOTA_USER_STORAGE_MB` | - | Storage per user in whole MiB, encrypted history and its keys together. No limit when unset |
+| `COLOTA_USER_STORAGE_MB` | `10240` | Storage per user for the encrypted history, in whole MiB. The default is 10 GB |
 | `COLOTA_URL` | - | The address you open the server at, such as `https://colota.example.com`, without a path. HTTP only for `localhost`, `127.0.0.1` or `[::1]`. The reset command and Forgot password? make their links with it, and the emails name it |
 | `COLOTA_BACKUP_DIR` | `/backups` | Folder in the container that backups are written to and restored from. Mount a folder there that user 65532 may write to |
 | `TZ` | `UTC` | Time zone of the scheduled backup, such as `Europe/Berlin` |

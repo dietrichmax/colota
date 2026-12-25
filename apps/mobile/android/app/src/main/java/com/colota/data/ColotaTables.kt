@@ -104,7 +104,7 @@ internal object ColotaTables {
         )
     """
 
-    // `replaces` holds the replaced hashes separated by spaces; `bytes` are sent again until the server holds them.
+    // `replaces` holds the replaced hashes separated by spaces; `bytes` are kept until the server holds them.
     private const val CREATE_BLOCKS = """
         CREATE TABLE $BLOCKS (
             hash TEXT PRIMARY KEY,

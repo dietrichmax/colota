@@ -426,10 +426,12 @@ class ColotaApiTest {
     }
 
     @Test
-    fun `a public server without HTTPS gets no request and no token`() = runBlocking {
-        assertEquals(Answer.Retry(0), ColotaApi("http://8.8.8.8", "device-token").device())
-        assertTrue(requests.isEmpty())
-    }
+    fun `a server without HTTPS gets no token, on a private network too, where the address can be another device`() =
+        runBlocking {
+            // Another way to write 127.0.0.1, so a request that went out would arrive here.
+            assertEquals(Answer.Retry(0), ColotaApi("http://127.1:${server.localPort}", "device-token").device())
+            assertTrue(requests.isEmpty())
+        }
 
     private fun refusal(status: Int) =
         Reply(status, """{"title":"x","status":$status}""", mapOf("Content-Type" to "application/problem+json; charset=utf-8"))

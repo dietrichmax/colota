@@ -58,6 +58,9 @@ import {
 import { BottomTabBar, TAB_ROUTES } from "./src/components"
 import { loadDisplayPreferences } from "./src/utils/geo"
 import { registerTileServerUserAgent } from "./src/utils/tileHeaders"
+import { logUnhandledRejections } from "./src/utils/unhandledRejections"
+
+logUnhandledRejections()
 
 // Load display preferences early
 loadDisplayPreferences()

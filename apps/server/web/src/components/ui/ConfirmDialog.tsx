@@ -42,11 +42,11 @@ export function ConfirmDialog({ title, children, confirm, busy, danger, onConfir
   }
 
   return (
-    <Dialog ref={ref} title={title} onClose={onClose}>
+    <Dialog ref={ref} title={title} busy={running} onClose={onClose}>
       {children}
       {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="actions">
-        <Button variant="plain" onClick={() => ref.current?.close()}>
+        <Button variant="plain" onClick={() => ref.current?.close()} disabled={running}>
           Cancel
         </Button>
         <Button variant={danger ? "danger" : "primary"} disabled={running} onClick={run}>
