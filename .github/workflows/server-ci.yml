@@ -12,6 +12,7 @@ on:
       - "packages/shared/logo/logo.svg"
       - "apps/mobile/android/app/src/test/resources/golden/export/**"
       - ".github/workflows/server-ci.yml"
+  workflow_call:
 
 permissions:
   contents: read
