@@ -6,6 +6,7 @@
 package com.Colota.bridge
 
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import com.Colota.data.DatabaseHelper
 import com.Colota.service.LocationForegroundService
@@ -340,6 +341,24 @@ class ColotaServerModule internal constructor(
                 AppLogger.e(TAG, "Reading the device failed", e)
                 promise.reject("E_ACCOUNT", e.message ?: "Could not read the device", e)
             }
+        }
+    }
+
+    /**
+     * Hands a pass to the service and resolves before it ran. It ignores the sync condition, because the user asked for
+     * it, and leaves the queue of the user's own endpoint alone. Rejects with `E_SYNC`.
+     */
+    @ReactMethod
+    fun syncNow(promise: Promise) {
+        try {
+            reactApplicationContext.startForegroundService(
+                Intent(reactApplicationContext, LocationForegroundService::class.java)
+                    .setAction(LocationForegroundService.ACTION_SYNC_COLOTA)
+            )
+            promise.resolve(null)
+        } catch (e: Exception) {
+            AppLogger.e(TAG, "Starting the sync failed", e)
+            promise.reject("E_SYNC", e.message ?: "Could not start the sync", e)
         }
     }
 

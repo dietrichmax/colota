@@ -102,6 +102,15 @@ class ColotaServerService {
   }
 
   /**
+   * Starts a sync over any connection and resolves before it ran. The queue of the user's own endpoint stays where it
+   * is. Rejects with `E_SYNC`.
+   */
+  static async syncNow(): Promise<void> {
+    this.ensureModule()
+    return ColotaServerModule.syncNow()
+  }
+
+  /**
    * Whether the server holds the seed wrapped with the password, false until this phone stores it and again after a
    * password reset; null before the account has keys, which this phone registers with its first sync. Rejects like
    * `accountKeys`.

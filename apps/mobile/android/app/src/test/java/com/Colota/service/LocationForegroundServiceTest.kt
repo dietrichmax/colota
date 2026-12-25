@@ -4659,6 +4659,40 @@ class LocationForegroundServiceTest {
         }
     }
 
+    /** The queue of the user's own endpoint waits for its sync condition; only its own Sync now may skip that. */
+    @Test
+    fun `a Colota Server sync with tracking off leaves the endpoint's queue alone and then stops`() = runServiceTest {
+        makeCold()
+        trackingOff()
+
+        service.onStartCommand(intentFor(LocationForegroundService.ACTION_SYNC_COLOTA), 0, 7)
+        advanceUntilIdle()
+
+        coVerifyOrder {
+            syncManager.syncColotaNow()
+            service.stopSelf(7)
+        }
+        coVerify(exactly = 0) { syncManager.manualFlush(any()) }
+        verify(exactly = 0) { dbHelper.saveSetting(SettingsKeys.TRACKING_ENABLED, any()) }
+    }
+
+    @Test
+    fun `a Colota Server sync that ends first doesn't stop the service under a running flush`() = runServiceTest {
+        makeCold()
+        trackingOff()
+        val flushing = CompletableDeferred<Unit>()
+        coEvery { syncManager.manualFlush(any()) } coAnswers { flushing.await() }
+
+        service.onStartCommand(intentFor(LocationForegroundService.ACTION_MANUAL_FLUSH), 0, 7)
+        service.onStartCommand(intentFor(LocationForegroundService.ACTION_SYNC_COLOTA), 0, 8)
+        advanceUntilIdle()
+        verify(exactly = 0) { service.stopSelf(any()) }
+
+        flushing.complete(Unit)
+        advanceUntilIdle()
+        verify(exactly = 1) { service.stopSelf(8) }
+    }
+
     /** Android refuses the location type to a boot start while Location is off; without this the user sees nothing. */
     @Test
     fun `a start refused while location services are off posts the resume notification and retries sooner`() = runServiceTest {

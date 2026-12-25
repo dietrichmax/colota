@@ -30,6 +30,7 @@ const mockRestore = jest.fn()
 const mockPairingState = jest.fn()
 const mockUnpair = jest.fn()
 const mockGetStatus = jest.fn()
+const mockSyncNow = jest.fn()
 const mockTurnOnBrowserReading = jest.fn()
 const mockHasWrappedKey = jest.fn()
 const mockCreateLiveLink = jest.fn()
@@ -49,19 +50,12 @@ jest.mock("../../services/ColotaServerService", () => ({
     pairingState: () => mockPairingState(),
     unpair: () => mockUnpair(),
     getStatus: () => mockGetStatus(),
+    syncNow: () => mockSyncNow(),
     turnOnBrowserReading: (password: string, title: string) => mockTurnOnBrowserReading(password, title),
     hasWrappedKey: () => mockHasWrappedKey(),
     createLiveLink: (hours: number) => mockCreateLiveLink(hours),
     getLiveLinks: () => mockGetLiveLinks(),
     endLiveLink: (id: string) => mockEndLiveLink(id)
-  }
-}))
-
-const mockManualFlush = jest.fn()
-jest.mock("../../services/NativeLocationService", () => ({
-  __esModule: true,
-  default: {
-    manualFlush: () => mockManualFlush()
   }
 }))
 
@@ -197,7 +191,7 @@ beforeEach(() => {
   mockUnpair.mockResolvedValue(true)
   mockGetStatus.mockResolvedValue(null)
   mockHasWrappedKey.mockResolvedValue(true)
-  mockManualFlush.mockResolvedValue(true)
+  mockSyncNow.mockResolvedValue(null)
   mockRestartTracking.mockResolvedValue(false)
   mockStartTracking.mockResolvedValue(undefined)
   mockTracking = false
@@ -346,7 +340,7 @@ describe("on a paired phone", () => {
 
     expect(mockCreateAccount).toHaveBeenCalledWith(en["colotaServer.unlock"])
     expect(mockRestartTracking).toHaveBeenCalled()
-    expect(mockManualFlush).toHaveBeenCalled()
+    expect(mockSyncNow).toHaveBeenCalled()
   })
 
   it("keeps the words hidden until asked, so they don't show over someone's shoulder", async () => {
@@ -527,7 +521,7 @@ describe("on a paired phone", () => {
 
       expect(mockRestore).toHaveBeenCalledWith(words.join(" "), "sign-in password", en["colotaServer.unlock"])
       expect(mockRestartTracking).toHaveBeenCalled()
-      expect(mockManualFlush).toHaveBeenCalled()
+      expect(mockSyncNow).toHaveBeenCalled()
       expect(screen.getByTestId("show-words-row")).toBeTruthy()
     })
 
@@ -690,7 +684,7 @@ describe("on a paired phone", () => {
     mockCreateAccount.mockRejectedValueOnce(Object.assign(new Error("Not confirmed"), { code: "E_CANCELLED" }))
     const screen = await createAccount()
     expect(mockShowAlert).not.toHaveBeenCalled()
-    expect(mockManualFlush).not.toHaveBeenCalled()
+    expect(mockSyncNow).not.toHaveBeenCalled()
 
     mockCreateAccount.mockRejectedValueOnce(Object.assign(new Error("No screen lock"), { code: "E_NO_LOCK" }))
     await act(async () => fireEvent.press(screen.getByTestId("create-btn")))
@@ -724,7 +718,7 @@ describe("on a paired phone", () => {
     await waitFor(() => expect(screen.getByTestId("sync-now-row")).toBeTruthy())
 
     await act(async () => fireEvent.press(screen.getByTestId("sync-now-row")))
-    expect(mockManualFlush).toHaveBeenCalled()
+    expect(mockSyncNow).toHaveBeenCalled()
     expect(within(screen.getByTestId("server-section")).getByText(en["colotaServer.syncStarted"])).toBeTruthy()
     expect(within(screen.getByTestId("live-section")).queryByText(en["colotaServer.syncStarted"])).toBeNull()
   })
