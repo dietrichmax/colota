@@ -8,129 +8,57 @@ Not released yet. Until the first release an update can still mean starting with
 
 ## Requirements
 
-- A server with Docker and Docker Compose
+- A server with Docker and Docker Compose 2.23.1 or newer
 - A domain with an A or AAAA record for that server
 - Ports 80 and 443 open
 
 ## Installation
 
-1. Clone the repository and create a folder for the deployment next to it, with a folder for backups that the server's user (65532) may write to:
+1. Create a folder with [`compose.yml`](compose.yml) and a folder for backups that the server's user (65532) may write to:
 
    ```sh
-   git clone https://github.com/dietrichmax/colota.git
    mkdir -p colota-server/backups && cd colota-server
    sudo chown 65532:65532 backups
+   curl -fsSLO https://raw.githubusercontent.com/dietrichmax/colota/main/apps/server/compose.yml
    ```
 
-2. Create `.env` with your domain and three random secrets:
+2. Create `.env` with your domain, the version and three random secrets. `beta` is the newest build. Until the first release it is the only version.
 
    ```sh
    cat > .env <<EOF
    DOMAIN=colota.example.com
+   COLOTA_VERSION=beta
    POSTGRES_PASSWORD=$(openssl rand -hex 32)
    DB_PASSWORD=$(openssl rand -hex 32)
-   SETUP_TOKEN=$(openssl rand -hex 32)
+   COLOTA_SETUP_TOKEN=$(openssl rand -hex 32)
    EOF
+   chmod 600 .env
    ```
 
-3. Create `compose.yml`:
-
-   ```yaml
-   services:
-     colota:
-       build:
-         context: ../colota
-         dockerfile: apps/server/Dockerfile
-       restart: unless-stopped
-       environment:
-         DATABASE_URL: postgres://colota:${DB_PASSWORD}@db:5432/colota
-         TRUST_PROXY: 172.16.0.0/12
-         COLOTA_SETUP_TOKEN: ${SETUP_TOKEN}
-         COLOTA_URL: https://${DOMAIN}
-       depends_on:
-         db:
-           condition: service_healthy
-       volumes:
-         - ./backups:/backups
-       read_only: true
-       cap_drop:
-         - ALL
-       security_opt:
-         - no-new-privileges:true
-
-     db:
-       image: postgres:19
-       restart: unless-stopped
-       environment:
-         POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-       volumes:
-         - db:/var/lib/postgresql
-       healthcheck:
-         test: pg_isready -U postgres
-         interval: 5s
-         retries: 10
-
-     caddy:
-       image: caddy:2
-       restart: unless-stopped
-       ports:
-         - "80:80"
-         - "443:443"
-         - "443:443/udp"
-       environment:
-         DOMAIN: ${DOMAIN}
-       volumes:
-         - ./Caddyfile:/etc/caddy/Caddyfile:ro
-         - caddy:/data
-
-   volumes:
-     db:
-     caddy:
-   ```
-
-4. Create `Caddyfile`. Caddy gets the certificate and forwards to the server:
-
-   ```
-   {$DOMAIN} {
-   	header Strict-Transport-Security "max-age=31536000"
-   	reverse_proxy colota:3000
-   }
-   ```
-
-5. Start the database and create the server's role. The server refuses to start as a superuser, because row-level security keeps households apart and a superuser skips it.
+3. Start everything. The database gets its role and password on this first start, and Caddy gets the certificate for your domain.
 
    ```sh
-   docker compose up -d --wait db
-   . ./.env
-   docker compose exec db psql -U postgres \
-     -c "create role colota login password '$DB_PASSWORD'" \
-     -c "create database colota owner colota"
+   docker compose up -d
    ```
 
-6. Build and start everything. The first build takes a few minutes.
-
-   ```sh
-   docker compose up -d --build
-   ```
-
-7. Open `https://<your domain>` and enter the setup token (`grep SETUP_TOKEN .env`). Create the admin account. Moving from another server? Put its backup into `backups` and give it to the server's user (see [Backup](#backup)), then choose **Restore from a backup** instead. That finishes the setup.
-8. The check step tests HTTPS, the proxy, the upload limit, the database, the clocks and, with `COLOTA_SMTP_HOST` set, the login at the mail server. If the proxy row fails, put the `TRUST_PROXY` value it shows into `compose.yml` and run `docker compose up -d`.
-9. Install Colota on the phone and scan the QR code of the phone step with the phone's camera. If the setup is open on that phone, tap **Open in Colota** instead. Later phones are added under **Settings** › **Devices & access** › **Add a phone**.
-10. In the last step, choose **Another app** to import a Dawarich export next. The import is also under **Settings** › **Export & import**.
+4. Open `https://<your domain>` and enter the setup token (`grep SETUP_TOKEN .env`). Create the admin account. Moving from another server? Put its backup into `backups` and give it to the server's user (see [Backup](#backup)), then choose **Restore from a backup** instead. That finishes the setup.
+5. The check step tests HTTPS, the proxy, the upload limit, the database, the clocks and, with `COLOTA_SMTP_HOST` set, the login at the mail server. If the proxy row fails, put the `TRUST_PROXY` line it shows into `.env` and run `docker compose up -d`.
+6. Install Colota on the phone and scan the QR code of the phone step with the phone's camera. If the setup is open on that phone, tap **Open in Colota** instead. Later phones are added under **Settings** › **Devices & access** › **Add a phone**.
+7. In the last step, choose **Another app** to import a Dawarich export next. The import is also under **Settings** › **Export & import**.
 
 Only Caddy is reachable from outside. Don't add `ports` to `colota` or `db`: Docker opens published ports past firewalls such as ufw, and the server speaks plain HTTP.
 
 ## Settings
 
+Put `TRUST_PROXY`, `TZ`, `COLOTA_USER_STORAGE_MB` and the `COLOTA_SMTP_` settings into `.env` and run `docker compose up -d`. Put a value with a `$` or `#` in single quotes. `compose.yml` sets the others.
+
 | Variable | Default | Description |
 | --- | --- | --- |
 | `DATABASE_URL` | required | PostgreSQL 16 or newer. The role must not be a superuser or have `BYPASSRLS` |
-| `PORT` | `3000` | Port the server listens on |
 | `TRUST_PROXY` | none | Addresses or ranges of the reverse proxies, separated by commas, or one of `loopback`, `linklocal` and `uniquelocal`. Without it, everyone behind the proxy shares one login limit |
 | `COLOTA_SETUP_TOKEN` | none | Asked for at the first setup. Without it, whoever opens the server first creates the admin account |
 | `COLOTA_USER_STORAGE_MB` | `10240` | Most a user may store. `10240` is 10 GB |
 | `COLOTA_URL` | none | The server's `https://` address. The reset command prints whole links with it, and Forgot password? needs it to mail one |
-| `COLOTA_BACKUP_DIR` | `/backups` | Folder in the container that backups are written to and restored from |
 | `TZ` | `UTC` | Time zone of the scheduled backup, such as `Europe/Berlin` |
 | `COLOTA_SMTP_HOST` | none | Mail server for the email each account gets when a phone is paired with it, when its email changes or when a phone ticked in Devices & access sends nothing for 24 hours, and for reset links from Forgot password?, which also need `COLOTA_URL`. Without it no mail is sent |
 | `COLOTA_SMTP_PORT` | by security | `587` for `starttls`, `465` for `tls`, `25` for `off` |
@@ -152,12 +80,18 @@ The link works for one hour. Phones stay paired. The browser can only unlock the
 
 ## Updating
 
-Note the commit you run, which is the version to go back to, then pull, build and start:
+Note the commit your version was built from, in case you want to go back to it:
 
 ```sh
-git -C ../colota rev-parse --short HEAD
-git -C ../colota pull
-docker compose up -d --build
+docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' colota-server
+```
+
+Then download the new version and start it. The first line also replaces `compose.yml`, so skip it if you changed the file:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/dietrichmax/colota/main/apps/server/compose.yml
+docker compose pull
+docker compose up -d
 ```
 
 When an update changes the database, the server first saves it as a backup in `backups` and changes it only then. If it can't write that backup, it changes nothing and doesn't start, and `docker compose logs colota` says why. **Settings**, **Backups and updates** then shows when the update to the running version changed the database and the backup before it.
@@ -165,13 +99,7 @@ When an update changes the database, the server first saves it as a backup in `b
 The version before doesn't start on a database the update changed. To go back to it:
 
 1. Note the backup's name: the newest file the list calls "before the update to", or the `Saved ... before the update` line in `docker compose logs colota`.
-2. Build the version before with the commit you noted:
-
-   ```sh
-   git -C ../colota checkout <commit>
-   docker compose build colota
-   ```
-
+2. Set `COLOTA_VERSION` in `.env` to the commit you noted. Every build is published under its commit.
 3. Stop the server and empty the database:
 
    ```sh
@@ -186,7 +114,7 @@ The version before doesn't start on a database the update changed. To go back to
    docker compose up -d
    ```
 
-Whatever came after the update is gone then, as after any restore. To update again later, run `git -C ../colota switch main` before the pull.
+Whatever came after the update is gone then, as after any restore. To update again later, set `COLOTA_VERSION` back to `beta`.
 
 ## Backup
 
@@ -208,7 +136,7 @@ To restore a backup on this server, pick it under **Backups and updates** and en
 sudo chown 65532:65532 backups/colota-2026-12-13-030000-000.backup
 ```
 
-On a new server installed up to step 6, then choose **Restore from a backup** on the first page. On one that doesn't start, run the restore instead:
+On a new server installed up to step 3, then choose **Restore from a backup** on the first page. On one that doesn't start, run the restore instead:
 
 ```sh
 docker compose run --rm colota admin.cjs restore colota-2026-12-13-030000-000.backup

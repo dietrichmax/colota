@@ -23,10 +23,10 @@ Colota Server can use a PostgreSQL you already run instead of the bundled one. I
 
 3. Allow the server's address for the `colota` database in `pg_hba.conf`. Inside a container, `localhost` is the container, not the host.
 
-4. Set the server's connection URL:
+4. In `compose.yml`, remove the `db` service, `depends_on`, the `database` config and the `db` volume. Then set the server's connection URL there:
 
-   ```bash
-   DATABASE_URL=postgres://colota:choose-a-password@db.example.org:5432/colota?sslmode=verify-full
+   ```yaml
+   DATABASE_URL: postgres://colota:choose-a-password@db.example.org:5432/colota?sslmode=verify-full
    ```
 
 5. Start the server. It creates its tables on the first start.
