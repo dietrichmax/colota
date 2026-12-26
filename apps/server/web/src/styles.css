@@ -119,6 +119,73 @@ code {
   white-space: nowrap;
 }
 
+/* Pages with a map: a panel and the map up to the window's edges. On a phone their parts stack on the page. */
+.workspace {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+}
+
+.workspace-panel {
+  display: contents;
+}
+
+.workspace-map {
+  position: relative;
+}
+
+@media (min-width: 701px) {
+  .shell > .page:has(.workspace) {
+    max-width: none;
+    padding: 0;
+  }
+
+  .content:has(> .workspace) {
+    height: 100dvh;
+    gap: 0;
+  }
+
+  .content:has(> .workspace) > .error-message {
+    padding: var(--space-md) var(--space-xl);
+  }
+
+  .workspace {
+    flex: 1;
+    min-height: 0;
+    flex-direction: row;
+    gap: 0;
+  }
+
+  .workspace-panel {
+    --chip-color: var(--color-well);
+    position: relative;
+    flex: none;
+    width: clamp(380px, 30vw, 420px);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-lg);
+    overflow-y: auto;
+    padding: var(--space-xl) var(--space-20);
+    border-right: 1px solid var(--color-divider);
+    background: var(--color-card);
+  }
+
+  .workspace-panel .card {
+    padding: 0;
+  }
+
+  .workspace-map {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .workspace-map :is(.day-map, .place-map-canvas) {
+    height: 100%;
+    border-radius: 0;
+  }
+}
+
 .link-text {
   overflow-wrap: anywhere;
   font-size: var(--fs-body);
@@ -195,7 +262,7 @@ code {
 
 .shell {
   display: flex;
-  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 /* Off screen until a keyboard reaches it, then over the rail's top corner. */

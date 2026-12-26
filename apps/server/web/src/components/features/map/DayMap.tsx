@@ -21,16 +21,16 @@ import {
 import { FullScreenButton } from "./FullScreenButton.tsx"
 import { MapCredits } from "./MapCredits.tsx"
 import { MapLayersMenu } from "./MapLayersMenu.tsx"
-import { DARK, LAYERS, styleOf, transformRequest } from "./mapSetup.ts"
+import { DARK, LAYERS, MAP_PADDING, styleOf, transformRequest } from "./mapSetup.ts"
 import { keepPicked, pickedLayer } from "./pickedLayer.ts"
 import { useMapCredits } from "../../../hooks/useMapCredits.ts"
 import { IconButton } from "../../ui/IconButton.tsx"
-import { InfoIcon, MinusIcon, PlusIcon } from "../../ui/icons.tsx"
+import { InfoIcon } from "../../ui/icons.tsx"
+import { ZoomButtons } from "./ZoomButtons.tsx"
 import "./DayMap.css"
 
-const PADDING = { top: 48, right: 72, bottom: 48, left: 48 }
 // Keeps the selected entry clear of the card that names it.
-const SELECTED_PADDING = { ...PADDING, top: 112 }
+const SELECTED_PADDING = { ...MAP_PADDING, top: 112 }
 
 // A click picks the nearest point this many pixels around it, since the dots are small.
 const DOT_REACH = 8
@@ -46,7 +46,7 @@ function fitTo(map: MapLibre, entries: Entry[], selected: number[], position: Ln
   const picked = selected.flatMap((index) => entries[index] ?? [])
   const bounds = picked.length ? boundsOf(picked, null) : boundsOf(entries, position)
   if (bounds) {
-    const padding = picked.length ? SELECTED_PADDING : PADDING
+    const padding = picked.length ? SELECTED_PADDING : MAP_PADDING
     map.fitBounds(bounds, { padding, maxZoom: 16, animate, duration: MAP_FLY_DURATION_MS })
   }
 }
@@ -197,14 +197,7 @@ export function DayMap({
       <div className="day-map-controls">
         <MapLayersMenu layer={layer} onPick={pickLayer} onManage={onManageLayers} />
         {(entries.length > 0 || position) && <FullScreenButton target={frame} onChange={refit} />}
-        <div className="day-map-zoom">
-          <IconButton label="Zoom in" onClick={() => map.current!.zoomIn()}>
-            <PlusIcon />
-          </IconButton>
-          <IconButton label="Zoom out" onClick={() => map.current!.zoomOut()}>
-            <MinusIcon />
-          </IconButton>
-        </div>
+        <ZoomButtons map={map} />
       </div>
       {credits.length > 0 && (
         <div className={creditsOpen ? "day-map-credits open" : "day-map-credits"}>

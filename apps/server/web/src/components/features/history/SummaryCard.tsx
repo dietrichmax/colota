@@ -10,21 +10,17 @@ import "./DaySummary.css"
 type Props = {
   id: string
   label: string
-  title: string
   subtitle: string | null
   /** Null while loading, which shows placeholder lines. */
   children: ReactNode | null
 }
 
-/** The list beside the map: a title, then the stats and entries, or placeholder lines while they load. */
-export function SummaryCard({ id, label, title, subtitle, children }: Props) {
+/** The list beside the map: the stats and entries of the dates above it, or placeholder lines while they load. */
+export function SummaryCard({ id, label, subtitle, children }: Props) {
   return (
     <aside className="day-summary" id={id} aria-label={label}>
       <Card>
-        <div>
-          <h2>{title}</h2>
-          {subtitle && <p className="day-subtitle">{subtitle}</p>}
-        </div>
+        {subtitle && <p className="day-subtitle">{subtitle}</p>}
         {children ?? (
           <div className="day-skeleton" aria-hidden="true">
             {Array.from({ length: 6 }, (_, i) => (
@@ -40,7 +36,7 @@ export function SummaryCard({ id, label, title, subtitle, children }: Props) {
 const withSmallUnits = (value: string) =>
   value.split(/(\p{L}+)/u).map((part, i) => (i % 2 ? <small key={i}>{part}</small> : part))
 
-/** Three numbers in wells, their units set smaller. */
+/** Three numbers side by side, their units set smaller. */
 export function Stats({ stats }: { stats: { value: string; label: string }[] }) {
   return (
     <dl className="day-stats">

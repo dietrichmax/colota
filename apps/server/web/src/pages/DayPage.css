@@ -1,89 +1,16 @@
-.day-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-md) var(--space-xl);
-}
-
-.day-range {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-md) var(--space-xl);
-}
-
-/* At the end of the row; on a phone beside the title, above the dates. */
-.day-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  margin-left: auto;
-}
-
-/* Bare, as the app's chevrons and app bar actions are. */
-.day-header .button.icon-button {
-  background-color: transparent;
-}
-
-.day {
-  --day-height: 720px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-lg);
-}
-
-.day-stage {
-  position: relative;
-  flex: 999 1 560px;
-  min-width: 0;
-  height: var(--day-height);
-}
-
-/* Too narrow for one row: the dates go under the title, so the account stays where the locked page has it. */
-@media (max-width: 1140px) {
-  .day-range {
-    order: 1;
-    flex: 1 1 100%;
-  }
-}
-
-/* The summary card says it beside the map; on a phone the map stands alone, so the date carries it. */
-.day-glance {
-  display: none;
-}
-
 @media (max-width: 700px) {
-  .day-glance {
-    display: block;
-    margin-top: calc(-1 * var(--space-sm));
-    text-align: center;
-    font-size: var(--fs-description);
-    color: var(--color-text-secondary);
+  .day-stage {
+    height: max(420px, calc(100dvh - 320px));
   }
 
-  .day-range {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-md);
-  }
-
-  .day {
-    --day-height: max(420px, calc(100dvh - 320px));
-  }
-
-  .day[data-view="map"] .day-summary {
+  .workspace[data-view="map"] .day-summary {
     display: none;
   }
 
   /* Hidden but laid out, so the map keeps its size and can still fit a day or an entry picked in the list. */
-  .day[data-view="trips"] {
-    position: relative;
-    overflow: hidden;
-  }
-
-  .day[data-view="trips"] .day-stage {
-    position: absolute;
-    inset: 0 0 auto;
+  .workspace[data-view="trips"] .day-stage {
+    position: fixed;
+    inset: 0 var(--space-xl) auto;
     visibility: hidden;
   }
 }

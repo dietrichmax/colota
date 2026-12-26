@@ -13,6 +13,7 @@ import {
   presetRange,
   PRESETS,
   rangeName,
+  spanOf,
   stepLabel,
   stepRange
 } from "../../../history/range.ts"
@@ -38,7 +39,8 @@ export function DayPicker({ range, today, onChange }: Props) {
   const [custom, setCustom] = useState<CustomRange | null>(null)
   // The month the calendar shows: the shown range's end, then a date typed into a field.
   const [shown, setShown] = useState(today)
-  const name = range.from === range.to ? shortDate(range.from) : rangeName(range, today)
+  const single = range.from === range.to
+  const name = single ? shortDate(range.from) : rangeName(range, today)
   const current = presetOf(range, today)
   const ready = custom && appliable(custom, today)
   const error = custom && rangeError(custom, today)
@@ -83,7 +85,7 @@ export function DayPicker({ range, today, onChange }: Props) {
         aria-label={`Choose dates, ${name}`}
         onClick={show}
       >
-        <span>{name}</span>
+        <span>{single ? name : spanOf(range, today)}</span>
         <ChevronDownIcon size={16} />
       </button>
       <IconButton

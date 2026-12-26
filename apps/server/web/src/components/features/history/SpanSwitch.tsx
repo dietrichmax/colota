@@ -5,7 +5,6 @@
 
 import { type DateRange, type Span, unitOf } from "../../../history/range.ts"
 import { ChipGroup } from "../../ui/ChipGroup.tsx"
-import "./SpanSwitch.css"
 
 const SPANS: { value: Span; label: string }[] = [
   { value: "day", label: "Day" },

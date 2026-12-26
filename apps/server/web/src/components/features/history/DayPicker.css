@@ -1,24 +1,26 @@
+/* The date takes the room between the arrows, so stepping doesn't move them; a range across two years takes two lines. */
 .day-picker {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: var(--space-xs);
 }
 
-/* Wide enough for every name but a week across New Year, so stepping doesn't move the arrows. */
 .day-picker-date {
+  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-xs);
-  min-width: 256px;
+  min-width: 0;
   height: 40px;
-  padding: 0 var(--space-sm);
+  padding: 0 var(--space-xs);
   border: 0;
   border-radius: var(--radius-sm);
   background-color: transparent;
   color: var(--color-text);
-  font: 600 var(--fs-label) var(--font);
-  white-space: nowrap;
+  font: 600 var(--fs-label) / 1.2 var(--font);
+  text-wrap: balance;
   cursor: pointer;
   outline-offset: 2px;
 }
@@ -99,23 +101,8 @@
   justify-content: flex-end;
 }
 
-/* A bottom sheet on a phone: the presets become chips above the calendar, and a long range name is cut. */
+/* A bottom sheet on a phone: the presets become chips above the calendar. */
 @media (max-width: 700px) {
-  .day-picker {
-    flex: 1 1 100%;
-    min-width: 0;
-  }
-
-  .day-picker-date {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  .day-picker-date span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
   .day-picker-dialog {
     inset: auto 0 0;
     width: 100%;

@@ -12,31 +12,17 @@
   font-size: var(--fs-description);
 }
 
-.places {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-lg);
-}
-
-.places > .card {
-  flex: 1 1 560px;
-  gap: var(--space-md);
-}
-
-.places-map {
-  flex: 1 1 420px;
-  min-width: 0;
-}
-
-.places-map .place-map-canvas {
-  height: 640px;
-  border-radius: var(--radius-md);
+@media (min-width: 701px) {
+  .workspace-panel.places-panel {
+    container-type: inline-size;
+    width: clamp(400px, 46vw, 690px);
+  }
 }
 
 @media (max-width: 700px) {
   .places-map .place-map-canvas {
     height: 360px;
+    border-radius: var(--radius-md);
   }
 }
 
