@@ -161,3 +161,11 @@
     width: 72px;
   }
 }
+
+/* Beside the map in a narrow window. */
+@container (max-width: 540px) {
+  .place-table-radius,
+  .place-table-added {
+    display: none;
+  }
+}

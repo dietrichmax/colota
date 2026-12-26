@@ -4,7 +4,7 @@
  */
 
 import { lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { longDate, rangeText, today } from "../utils/dates.ts"
+import { rangeText, today } from "../utils/dates.ts"
 import { DayPicker } from "../components/features/history/DayPicker.tsx"
 import { daySub } from "../components/features/history/entryText.ts"
 import { DayStatus } from "../components/features/history/DayStatus.tsx"
@@ -36,6 +36,7 @@ import { rangeDaysOf } from "../history/rangeDays.ts"
 import { type Entry, indexAt, type Stay, startTime, timelineOf, type TripEntry } from "../history/timeline.ts"
 import { placeAt } from "../../../../../packages/shared/src/stays.ts"
 import { routeHash } from "../utils/route.ts"
+import "../components/features/history/DayHeader.css"
 import "../components/features/map/MapFrame.css"
 import "./DayPage.css"
 
@@ -187,47 +188,63 @@ export function DayPage({
 
   return (
     <>
-      <div className="day-header">
-        <h1 ref={heading} tabIndex={-1}>
-          History
-        </h1>
-        <div className="day-range">
-          <DayPicker range={named} today={now} onChange={pick} />
-          {single && (
-            // Held empty while a day loads or has no points, so stepping days doesn't move the page.
-            <p className="day-glance">{found ? daySub(timeline.distance, trips.length, timeline.moving) : "\u00a0"}</p>
+      <div className="workspace" data-view={listed ? view : "map"}>
+        <div className="workspace-panel">
+          <div className="day-header">
+            <h1 ref={heading} tabIndex={-1}>
+              History
+            </h1>
+            <DayPicker range={named} today={now} onChange={pick} />
+            {single && (
+              // Held empty while a day loads or has no points, so stepping days doesn't move the page.
+              <p className="day-glance">
+                {found ? daySub(timeline.distance, trips.length, timeline.moving) : "\u00a0"}
+              </p>
+            )}
+            <div className="day-actions">
+              <ExportButton trips={trips} range={range} today={now} />
+              <DayMenu
+                range={range}
+                today={now}
+                points={found ? countOf(found.points) : 0}
+                send={trash.send}
+                onMoved={(entry) => trash.moved(entry, single ? "Day moved to trash" : "Days moved to trash")}
+                onTimeSpan={() => setSpan(WHOLE_DAY)}
+              />
+              {accountMenu}
+            </div>
+            <SpanSwitch range={range} onPick={switchSpan} />
+          </div>
+          <p className="visually-hidden" role="status">
+            {state.kind === "loading" ? `Loading ${rangeText(range, now)}` : ""}
+          </p>
+          <UnreadableNote count={unreadable} single={single} />
+          {tripEdits.failed && (
+            <ErrorMessage>Your trip edits couldn't be read, so the trips show as they were recorded.</ErrorMessage>
           )}
-          <SpanSwitch range={range} onPick={switchSpan} />
+          {listed && (
+            <DayTabs
+              view={view}
+              listLabel={single ? "Trips" : unitOf(range) === "year" ? "Months" : "Days"}
+              onChange={setView}
+            />
+          )}
+          {listed &&
+            (single ? (
+              <DaySummary id="day-view-trips" timeline={found && timeline} selected={shown} onSelect={selectInList} />
+            ) : (
+              <RangeSummary
+                id="day-view-trips"
+                range={named}
+                today={now}
+                found={days}
+                selected={shownDay >= 0 ? place.day : null}
+                onSelect={selectDayInList}
+                onOpenMonth={(month) => pick(spanRange("month", month))}
+              />
+            ))}
         </div>
-        <div className="day-actions">
-          <ExportButton trips={trips} range={range} today={now} />
-          <DayMenu
-            range={range}
-            today={now}
-            points={found ? countOf(found.points) : 0}
-            send={trash.send}
-            onMoved={(entry) => trash.moved(entry, single ? "Day moved to trash" : "Days moved to trash")}
-            onTimeSpan={() => setSpan(WHOLE_DAY)}
-          />
-          {accountMenu}
-        </div>
-      </div>
-      <p className="visually-hidden" role="status">
-        {state.kind === "loading" ? `Loading ${rangeText(range, now)}` : ""}
-      </p>
-      <UnreadableNote count={unreadable} single={single} />
-      {tripEdits.failed && (
-        <ErrorMessage>Your trip edits couldn't be read, so the trips show as they were recorded.</ErrorMessage>
-      )}
-      {listed && (
-        <DayTabs
-          view={view}
-          listLabel={single ? "Trips" : unitOf(range) === "year" ? "Months" : "Days"}
-          onChange={setView}
-        />
-      )}
-      <div className="day" data-view={listed ? view : "map"}>
-        <div className="day-stage" id="day-view-map">
+        <div className="day-stage workspace-map" id="day-view-map">
           <ErrorBoundary
             fallback={
               <div className="day-map day-map-failed" role="alert">
@@ -312,26 +329,6 @@ export function DayPage({
             />
           )}
         </div>
-        {listed &&
-          (single ? (
-            <DaySummary
-              id="day-view-trips"
-              title={longDate(from)}
-              timeline={found && timeline}
-              selected={shown}
-              onSelect={selectInList}
-            />
-          ) : (
-            <RangeSummary
-              id="day-view-trips"
-              range={named}
-              today={now}
-              found={days}
-              selected={shownDay >= 0 ? place.day : null}
-              onSelect={selectDayInList}
-              onOpenMonth={(month) => pick(spanRange("month", month))}
-            />
-          ))}
       </div>
       {naming && (
         <NamePlaceDialog

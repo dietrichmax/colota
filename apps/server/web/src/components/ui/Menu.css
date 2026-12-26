@@ -1,4 +1,4 @@
-/* A popover under the button: modal for the focus and Esc, but without a scrim. */
+/* A popover at the button: modal for the focus and Esc, but without a scrim. */
 .menu {
   position: fixed;
   inset: var(--anchor-top, 72px) var(--anchor-right, 24px) auto auto;

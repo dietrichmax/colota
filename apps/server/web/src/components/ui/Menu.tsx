@@ -19,13 +19,13 @@ type MenuItem = {
 
 type Props = {
   label: string
-  /** The button that opens the menu, given the function that opens it under the button. */
+  /** The button that opens the menu, given the function that opens it at the button. */
   trigger: (open: (button: HTMLElement) => void) => ReactNode
   head?: ReactNode
   items: MenuItem[]
 }
 
-/** A popover of actions or choices under its button: modal for the focus and Esc, but without a scrim. */
+/** A popover of actions or choices at its button: modal for the focus and Esc, but without a scrim. */
 export function Menu({ label, trigger, head, items }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const closeBeside = useCloseBeside(dialog)
@@ -33,11 +33,14 @@ export function Menu({ label, trigger, head, items }: Props) {
 
   function open(button: HTMLElement) {
     const box = button.getBoundingClientRect()
-    dialog.current!.style.setProperty("--anchor-right", `${document.documentElement.clientWidth - box.right}px`)
+    const width = document.documentElement.clientWidth
     dialog.current!.showModal()
-    // Up from the button's edge where it would run off the screen.
-    const top = Math.max(8, Math.min(box.bottom + 8, window.innerHeight - dialog.current!.offsetHeight - 8))
+    // Above the button, and right of its edge, where it would run off the screen.
+    const { offsetWidth, offsetHeight } = dialog.current!
+    const below = box.bottom + 8
+    const top = below + offsetHeight + 8 <= window.innerHeight ? below : Math.max(8, box.top - offsetHeight - 8)
     dialog.current!.style.setProperty("--anchor-top", `${top}px`)
+    dialog.current!.style.setProperty("--anchor-right", `${Math.min(width - box.right, width - offsetWidth - 8)}px`)
   }
 
   return (

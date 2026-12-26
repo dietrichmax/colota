@@ -40,6 +40,9 @@ export const DARK = matchMedia("(prefers-color-scheme: dark)")
 export const BASEMAP_HOST = new URL(STYLES.light).host
 export const LAYERS = layers
 
+/** Keeps what a map is fitted to clear of its edges and of the buttons on its right. */
+export const MAP_PADDING = { top: 48, right: 72, bottom: 48, left: 48 }
+
 // Without `glyphs`, MapLibre draws the stays' numbers and names in the browser's own font.
 const rasterStyle = ({ url, minZoom, maxZoom }: MapLayer): StyleSpecification => ({
   version: 8,

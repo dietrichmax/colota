@@ -50,15 +50,21 @@ export function PlacesPage({ recoveryKey, stays, accountMenu, onRetry, onOpen, o
   )
   const rows = useMemo(() => places && placeRows(places, visits, query, sort), [places, visits, query, sort])
 
-  return (
+  const head = (
     <>
       <div className="places-title">
         <PageHeading title="Places" subtitle={places?.length ? subtitleOf(places.length, stays) : undefined} />
         {accountMenu}
       </div>
       <PlacesStatus failed={failed} stays={stays} onRetry={onRetry} />
-      {!failed && !places && <p className="place-note">Loading your places…</p>}
-      {places?.length === 0 && (
+    </>
+  )
+
+  if (failed) return head
+  if (places?.length === 0)
+    return (
+      <>
+        {head}
         <Card>
           <h2>No places yet</h2>
           <p className="card-text">To add a place, pick a stay in History and choose Name this place.</p>
@@ -66,9 +72,13 @@ export function PlacesPage({ recoveryKey, stays, accountMenu, onRetry, onOpen, o
             <Button onClick={onOpenHistory}>Open History</Button>
           </div>
         </Card>
-      )}
-      {rows && places?.length ? (
-        <div className="places">
+      </>
+    )
+  return (
+    <div className="workspace">
+      <div className="workspace-panel places-panel">
+        {head}
+        {rows ? (
           <Card aria-label="Your places">
             <input
               className="field-input"
@@ -95,15 +105,21 @@ export function PlacesPage({ recoveryKey, stays, accountMenu, onRetry, onOpen, o
               rename or delete it.
             </p>
           </Card>
-          <section className="places-map" aria-label="Map of your places">
-            <ErrorBoundary fallback={null}>
-              <Suspense fallback={<div className="place-map-canvas" />}>
-                <PlaceMap places={places} label="Map of your places" interactive />
-              </Suspense>
-            </ErrorBoundary>
-          </section>
-        </div>
-      ) : null}
-    </>
+        ) : (
+          <p className="place-note">Loading your places…</p>
+        )}
+      </div>
+      <section className="places-map workspace-map" aria-label="Map of your places">
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={<div className="place-map-canvas" />}>
+            {places ? (
+              <PlaceMap places={places} label="Map of your places" interactive />
+            ) : (
+              <div className="place-map-canvas" />
+            )}
+          </Suspense>
+        </ErrorBoundary>
+      </section>
+    </div>
   )
 }

@@ -10,7 +10,6 @@ import { Stats, SummaryCard } from "./SummaryCard.tsx"
 
 type Props = {
   id: string
-  title: string
   timeline: Timeline | null
   selected: number | null
   onSelect: (entry: number | null) => void
@@ -18,22 +17,18 @@ type Props = {
 
 function recorded({ entries }: Timeline): string | null {
   const [first, last] = [entries[0], entries.at(-1)]
-  return first && last ? `First point ${startOf(first)} · last point ${endOf(last)}` : null
+  return first && last ? `Recorded from ${startOf(first)} to ${endOf(last)}` : null
 }
 
-export function DaySummary({ id, title, timeline, selected, onSelect }: Props) {
+export function DaySummary({ id, timeline, selected, onSelect }: Props) {
   return (
-    <SummaryCard id={id} label="Day summary" title={title} subtitle={timeline && recorded(timeline)}>
+    <SummaryCard id={id} label="Day summary" subtitle={timeline && recorded(timeline)}>
       {timeline && <DayEntries timeline={timeline} selected={selected} onSelect={onSelect} />}
     </SummaryCard>
   )
 }
 
-function DayEntries({
-  timeline,
-  selected,
-  onSelect
-}: Omit<Props, "id" | "title" | "timeline"> & { timeline: Timeline }) {
+function DayEntries({ timeline, selected, onSelect }: Omit<Props, "id" | "timeline"> & { timeline: Timeline }) {
   const stats = [
     { value: distance(timeline.distance), label: "distance" },
     { value: duration(timeline.moving), label: "on trips" },
@@ -42,7 +37,7 @@ function DayEntries({
   return (
     <>
       <Stats stats={stats} />
-      <h3>Stays and trips</h3>
+      <h2>Stays and trips</h2>
       <ol className="day-entries">
         {timeline.entries.map((entry, i) => {
           const { time, title, sub } = describe(entry)

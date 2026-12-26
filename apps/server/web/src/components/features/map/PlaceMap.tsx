@@ -11,7 +11,9 @@ import { circleOf } from "../../../places/circle.ts"
 import { mapName } from "../history/entryText.ts"
 import { MapCredits } from "./MapCredits.tsx"
 import { useMapCredits } from "../../../hooks/useMapCredits.ts"
-import { DARK, styleOf, token, transformRequest } from "./mapSetup.ts"
+import { DARK, MAP_PADDING, styleOf, token, transformRequest } from "./mapSetup.ts"
+import { ZoomButtons } from "./ZoomButtons.tsx"
+import "./DayMap.css"
 import "./PlaceMap.css"
 import "./PlaceMapFrame.css"
 
@@ -21,7 +23,7 @@ type MapPlace = { latitude: number; longitude: number; radius: number; name?: st
 type Props = {
   places: MapPlace[]
   label: string
-  /** Lets the map be moved and zoomed; without it the map only shows. */
+  /** Lets the map be moved and zoomed, with its buttons and credits on it; without it the map only shows. */
   interactive?: boolean
 }
 
@@ -84,10 +86,15 @@ function addLayers(map: MapLibre, places: MapPlace[]) {
   })
 }
 
-function fit(map: MapLibre, places: MapPlace[], animate: boolean) {
+function fit(map: MapLibre, places: MapPlace[], interactive: boolean, animate: boolean) {
   const ring = places.flatMap(({ latitude, longitude, radius }) => circleOf(latitude, longitude, radius))
   const bounds = ring.reduce((box, point) => box.extend(point), new LngLatBounds(ring[0], ring[0]))
-  map.fitBounds(bounds, { padding: 32, maxZoom: 17, animate, duration: MAP_ANIMATION_DURATION_MS })
+  map.fitBounds(bounds, {
+    padding: interactive ? MAP_PADDING : 32,
+    maxZoom: 17,
+    animate,
+    duration: MAP_ANIMATION_DURATION_MS
+  })
 }
 
 /** Places with the circles within which a stay takes their names, fitted to show them all. */
@@ -110,7 +117,7 @@ export function PlaceMap({ places, label, interactive = false }: Props) {
     })
     map.current = created
     watch(created)
-    fit(created, latest.current, false)
+    fit(created, latest.current, interactive, false)
     created.on("style.load", () => addLayers(created, latest.current))
     const theme = () => created.setStyle(styleOf(null))
     DARK.addEventListener("change", theme)
@@ -125,12 +132,17 @@ export function PlaceMap({ places, label, interactive = false }: Props) {
   useEffect(() => {
     const current = map.current!
     ;(current.getSource("place") as GeoJSONSource | undefined)?.setData(featuresOf(latest.current))
-    fit(current, latest.current, true)
+    fit(current, latest.current, interactive, true)
   }, [shape])
 
   return (
-    <figure className="place-map">
+    <figure className={interactive ? "place-map interactive" : "place-map"}>
       <div ref={container} className="place-map-canvas" role={interactive ? "region" : "img"} aria-label={label} />
+      {interactive && (
+        <div className="day-map-controls">
+          <ZoomButtons map={map} />
+        </div>
+      )}
       {credits.length > 0 && (
         <figcaption>
           <MapCredits credits={credits} />

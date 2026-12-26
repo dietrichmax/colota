@@ -1,6 +1,0 @@
-/* A phone gives the chips their own row. */
-@media (max-width: 700px) {
-  .span-switch {
-    flex: 1 1 100%;
-  }
-}

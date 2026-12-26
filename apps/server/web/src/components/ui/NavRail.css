@@ -4,13 +4,15 @@
   top: 0;
   flex: 0 0 88px;
   box-sizing: border-box;
-  height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-lg);
   overflow-y: auto;
   padding: var(--space-xl) 0;
+  border-right: 1px solid var(--color-divider);
+  background: var(--color-card);
 }
 
 .rail-logo {
@@ -43,6 +45,10 @@
   stroke-width: 2.25;
 }
 
+.rail .account-button {
+  margin-top: auto;
+}
+
 /* Forced colours paint every item alike, so the current one takes the highlight. */
 @media (forced-colors: active) {
   .rail-item[aria-current="page"] {
@@ -61,6 +67,7 @@
     gap: 0;
     padding: 0;
     border-top: 1px solid var(--color-divider);
+    border-right: 0;
     background: var(--color-background);
   }
 

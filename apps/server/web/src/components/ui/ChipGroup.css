@@ -14,7 +14,7 @@
   padding: 0 var(--space-md);
   border: 0;
   border-radius: var(--radius-sm);
-  background-color: var(--color-card);
+  background-color: var(--chip-color, var(--color-card));
   color: var(--color-text);
   font: inherit;
   font-size: var(--fs-caption);
@@ -24,8 +24,8 @@
 }
 
 /* On a card or a dialog the chips take the well, as the app's do on a sheet. */
-.chip-group.on-card button {
-  background-color: var(--color-well);
+.chip-group.on-card {
+  --chip-color: var(--color-well);
 }
 
 .chip-group button[aria-pressed="true"] {

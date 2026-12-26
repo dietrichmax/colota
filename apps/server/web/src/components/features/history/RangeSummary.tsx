@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type DateRange, daysSoFar, presetLabel, spanOf, unitOf } from "../../../history/range.ts"
+import { type DateRange, daysSoFar, presetLabel, unitOf } from "../../../history/range.ts"
 import type { RangeDays } from "../../../history/rangeDays.ts"
 import { DayBars } from "./DayBars.tsx"
 import { MonthBars } from "./MonthBars.tsx"
@@ -22,10 +22,8 @@ type Props = {
 
 /** The totals of a range, as the app's summary shows a period, over its days as bars, or a year's months. */
 export function RangeSummary({ id, range, today, found, selected, onSelect, onOpenMonth }: Props) {
-  const label = presetLabel(range, today)
-  const span = spanOf(range, today)
   return (
-    <SummaryCard id={id} label="Summary" title={label ?? span} subtitle={label && span}>
+    <SummaryCard id={id} label="Summary" subtitle={presetLabel(range, today)}>
       {found && (
         <>
           <Stats
@@ -41,12 +39,12 @@ export function RangeSummary({ id, range, today, found, selected, onSelect, onOp
           />
           {unitOf(range) === "year" ? (
             <>
-              <h3>Months</h3>
+              <h2>Months</h2>
               <MonthBars range={range} found={found} onOpen={onOpenMonth} />
             </>
           ) : (
             <>
-              <h3>Days</h3>
+              <h2>Days</h2>
               <DayBars range={range} found={found} selected={selected} onSelect={onSelect} />
             </>
           )}

@@ -30,6 +30,7 @@ import { type Page, placeBackOf, type Route, routeFrom, routeHash, type Settings
 import { takeToken, type TokenLink } from "./utils/tokenLink.ts"
 import { useHistoryStays } from "./hooks/useHistoryStays.ts"
 import { useIdleLock } from "./hooks/useIdleLock.ts"
+import { useMediaQuery } from "./hooks/useMediaQuery.ts"
 import { useSessionCheck } from "./hooks/useSessionCheck.ts"
 
 type State =
@@ -70,6 +71,7 @@ export function App() {
   const [place, setPlace] = useState<DayPlace | null>(null)
   const [signOutFailed, setSignOutFailed] = useState(false)
   const signingOut = useRef(false)
+  const phone = useMediaQuery("(max-width: 700px)")
   // The settings section that sent the user to unlock, to return to once unlocked.
   const unlockFor = useRef<SettingsTab | null>(null)
 
@@ -223,21 +225,22 @@ export function App() {
         onSignOut={signOut}
       />
     )
+    const pageAccount = phone && account
     return (
       <div className="shell">
         <a className="skip-link" href="#main" onClick={skipToMain}>
           Skip to content
         </a>
-        <NavRail page={page} />
+        <NavRail page={page} accountMenu={!phone && account} />
         <div className="page wide">
           <main className="content" id="main" tabIndex={-1}>
-            {!recoveryKey && lockedHere && <div className="account-row">{account}</div>}
+            {phone && !recoveryKey && lockedHere && <div className="account-row">{account}</div>}
             {signOutFailed && <ErrorMessage>Signing out didn't work. Try again.</ErrorMessage>}
             {page === "settings" && (
               <SettingsPage
                 me={me}
                 tab={tab}
-                accountMenu={account}
+                accountMenu={pageAccount}
                 recoveryKey={recoveryKey}
                 history={historyStays}
                 onTab={(tab) => open("settings", tab)}
@@ -256,20 +259,20 @@ export function App() {
             {page === "addPhone" && (
               <AddPhonePage
                 email={me.email}
-                accountMenu={account}
+                accountMenu={pageAccount}
                 onBack={() => back({ page: "settings", tab: "devices" })}
               />
             )}
             {page === "import" && (
               <ImportPage
                 email={me.email}
-                accountMenu={account}
+                accountMenu={pageAccount}
                 onAddPhone={addPhone}
                 onOpenHistory={() => open("history")}
               />
             )}
             {page === "history" && !recoveryKey && place && (
-              <LockedHistory accountMenu={account}>
+              <LockedHistory accountMenu={pageAccount}>
                 <UnlockPage email={me.email} returning onUnlocked={unlocked} onAddPhone={addPhone} />
               </LockedHistory>
             )}
@@ -282,7 +285,7 @@ export function App() {
               <PlacesPage
                 recoveryKey={recoveryKey}
                 stays={historyStays.stays}
-                accountMenu={account}
+                accountMenu={pageAccount}
                 onRetry={historyStays.retry}
                 onOpen={(placeId) => go({ page: "places", tab: null, placeId })}
                 onOpenHistory={() => open("history")}
@@ -294,7 +297,7 @@ export function App() {
                 placeId={route.placeId}
                 recoveryKey={recoveryKey}
                 stays={historyStays.stays}
-                accountMenu={account}
+                accountMenu={pageAccount}
                 onRetry={historyStays.retry}
                 backLabel={placeBack.page === "history" ? "History" : "Places"}
                 onBack={() => back(placeBack)}
@@ -309,7 +312,7 @@ export function App() {
                 recoveryKey={recoveryKey}
                 version={me.version}
                 place={place}
-                accountMenu={account}
+                accountMenu={pageAccount}
                 onPlace={setPlace}
                 onAddPhone={addPhone}
                 onImport={() => open("import")}
@@ -326,7 +329,7 @@ export function App() {
                 version={me.version}
                 date={date}
                 start={start}
-                accountMenu={account}
+                accountMenu={pageAccount}
                 onStart={(start) => {
                   const moved = { ...route, start }
                   history.replaceState(history.state, "", routeHash(moved))

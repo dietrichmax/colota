@@ -1,0 +1,71 @@
+.day-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.day-header > .span-switch {
+  flex: 1 1 100%;
+}
+
+.day-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-left: auto;
+}
+
+/* Bare, as the app's chevrons and app bar actions are. */
+.day-header .button.icon-button {
+  background-color: transparent;
+}
+
+/* The figures beside the map say it; on a phone the map stands alone, so the date carries it. */
+.day-glance {
+  display: none;
+}
+
+@media (min-width: 701px) {
+  .day-header h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* The dates stay while the list scrolls, unless the window is too low for both. */
+@media (min-width: 701px) and (min-height: 500px) {
+  /* A row reached by keyboard stops below the header. */
+  .day-header ~ * :is(a, button) {
+    scroll-margin-top: 132px;
+  }
+
+  .day-header {
+    position: sticky;
+    top: calc(-1 * var(--space-xl));
+    z-index: 1;
+    margin: calc(-1 * var(--space-xl)) calc(-1 * var(--space-20)) 0;
+    padding: var(--space-xl) var(--space-20) var(--space-sm);
+    background: var(--color-card);
+  }
+}
+
+/* The dates and the chips each take a row under the title. */
+@media (max-width: 700px) {
+  .day-header > :is(.day-picker, .day-glance, .span-switch) {
+    order: 1;
+    flex: 1 1 100%;
+  }
+
+  .day-glance {
+    display: block;
+    margin-top: calc(-1 * var(--space-sm));
+    text-align: center;
+    font-size: var(--fs-description);
+    color: var(--color-text-secondary);
+  }
+}

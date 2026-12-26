@@ -16,7 +16,7 @@ type Props = {
   onSignOut: () => void
 }
 
-/** The round button with the account's initial, opening the account, Lock and Sign out under it. */
+/** The round button with the account's initial, opening the account, Lock and Sign out. */
 export function AccountMenu({ me, onLock, onLostPhone, onSignOut }: Props) {
   return (
     <Menu

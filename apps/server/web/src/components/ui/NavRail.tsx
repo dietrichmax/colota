@@ -9,7 +9,11 @@ import { PlacesIcon, SettingsIcon, TrackMark } from "./icons.tsx"
 import { Logo } from "./Logo.tsx"
 import "./NavRail.css"
 
-type Props = { page: Page }
+type Props = {
+  page: Page
+  /** At the rail's end; false on a phone, where each page shows it beside its title. */
+  accountMenu: ReactNode
+}
 
 type ItemProps = { icon: ReactNode; label: string; current: boolean; to: Page }
 
@@ -27,7 +31,7 @@ function Item({ icon, label, current, to }: ItemProps) {
 }
 
 /** The signed-in navigation: a rail on the left, a bar at the bottom on a phone. */
-export function NavRail({ page }: Props) {
+export function NavRail({ page, accountMenu }: Props) {
   const history = page === "history" || page === "trip"
   return (
     <nav className="rail" aria-label="Main">
@@ -37,6 +41,7 @@ export function NavRail({ page }: Props) {
       <Item icon={<TrackMark />} label="History" current={history} to="history" />
       <Item icon={<PlacesIcon />} label="Places" current={page === "places"} to="places" />
       <Item icon={<SettingsIcon />} label="Settings" current={!history && page !== "places"} to="settings" />
+      {accountMenu}
     </nav>
   )
 }

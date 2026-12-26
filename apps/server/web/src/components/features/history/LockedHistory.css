@@ -1,42 +1,7 @@
-.locked-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-}
-
-.locked-header h1 {
-  flex: 1 1 auto;
-}
-
-.locked-history {
-  position: relative;
-  min-height: 720px;
-}
-
-.locked-placeholder {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  gap: var(--space-lg);
-  opacity: 0.4;
-}
-
-.locked-map {
-  flex: 999 1 560px;
-  border-radius: var(--radius-lg);
-  background: var(--color-well);
-}
-
 .locked-list {
-  flex: 1 1 320px;
-  max-width: 420px;
-  box-sizing: border-box;
-  padding: var(--space-lg);
   display: flex;
   flex-direction: column;
   gap: var(--space-xl);
-  border-radius: var(--radius-md);
-  background: var(--color-card);
 }
 
 .locked-row {
@@ -59,20 +24,20 @@
   background: var(--color-well);
 }
 
-.locked-overlay {
-  position: relative;
-  min-height: 720px;
+/* The auto margins centre the card and still let a short window scroll to its top. */
+.locked-map {
   box-sizing: border-box;
-  padding: var(--space-lg);
   display: flex;
-  align-items: center;
-  justify-content: center;
+  overflow: auto;
+  padding: var(--space-lg);
+  background: var(--color-well);
 }
 
 /* A dialog over the placeholders, so it keeps a dialog's corner. */
-.locked-overlay > .card {
+.locked-map > .card {
   width: 460px;
   max-width: 100%;
+  margin: auto;
   padding: var(--space-xl);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-floating);
@@ -95,8 +60,8 @@
     display: none;
   }
 
-  .locked-history,
-  .locked-overlay {
+  .locked-map {
     min-height: max(420px, calc(100dvh - 240px));
+    border-radius: var(--radius-lg);
   }
 }
