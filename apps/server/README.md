@@ -1,5 +1,7 @@
 # Colota Server
 
+[![Shield: Docker Pulls](https://img.shields.io/docker/pulls/mxdcodes/colota-server?label=Docker%20Pull)](https://hub.docker.com/r/mxdcodes/colota-server) ![Shield: Docker Image Size](https://img.shields.io/docker/image-size/mxdcodes/colota-server?label=Image%20Size) [![Build](https://github.com/dietrichmax/colota/actions/workflows/server-publish.yml/badge.svg)](https://github.com/dietrichmax/colota/actions/workflows/server-publish.yml)
+
 Keeps the history of the [Colota](https://colota.app) app and shows it in the browser. The phone encrypts every point before it uploads it, so the server stores only ciphertext and can't read positions.
 
 Not released yet. Until the first release an update can still mean starting with an empty database. Keep the history on the phone as your main copy.
