@@ -61,7 +61,7 @@ export function checkRequests(app: FastifyInstance, pool: Pool) {
 
   let warned = false
   app.addHook("onRequest", async (request, reply) => {
-    reply.header("cache-control", "no-store")
+    reply.headers({ "cache-control": "no-store", "cross-origin-resource-policy": "same-origin" })
     // With a trusted proxy, Fastify lists the proxy and the client.
     if (!warned && request.headers["x-forwarded-for"] && (request.ips?.length ?? 1) === 1) {
       warned = true

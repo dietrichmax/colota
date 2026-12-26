@@ -76,6 +76,24 @@ test("a browser gets the web UI without a login, under a CSP that allows only th
   assert.equal(res.headers["x-content-type-options"], "nosniff")
   assert.equal(res.headers["referrer-policy"], "no-referrer")
   assert.equal(res.headers["cache-control"], "no-store")
+  assert.equal(res.headers["cross-origin-opener-policy"], "same-origin")
+  const permissions = String(res.headers["permissions-policy"])
+  assert.match(permissions, /geolocation=\(\)/)
+  // The copy buttons and the map's full screen button need these.
+  assert.doesNotMatch(permissions, /clipboard-write|fullscreen/)
+})
+
+test("no other site can embed a page or an API answer, a refused one included", async (t) => {
+  const app = await start(t, built)
+
+  for (const [url, status] of [
+    ["/", 200],
+    ["/api/me", 401]
+  ] as const) {
+    const res = await app.inject(url)
+    assert.equal(res.statusCode, status, url)
+    assert.equal(res.headers["cross-origin-resource-policy"], "same-origin", url)
+  }
 })
 
 const ownTiles = {
