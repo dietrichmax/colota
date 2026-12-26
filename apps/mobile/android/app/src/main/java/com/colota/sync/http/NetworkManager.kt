@@ -47,14 +47,10 @@ class NetworkManager(private val context: Context, private val networkMonitor: N
         httpMethod: String = "POST",
         apiFormat: ApiFormat = ApiFormat.FIELD_MAPPED
     ): BatchResult {
-        val customFields = PayloadBuilder.extractEnvelopeCustomFields(payload)
-        val result = runRequest(payload, endpoint, extraHeaders, httpMethod, apiFormat, customFields)
-        if (result.ok) {
-            AppLogger.d(TAG, "Location successfully sent")
-        } else if (result.errorMessage != null) {
-            AppLogger.e(TAG, result.errorMessage)
+        val result = runRequest(payload, endpoint, extraHeaders, httpMethod) {
+            bodyFor(payload, apiFormat, PayloadBuilder.extractEnvelopeCustomFields(payload))
         }
-        return if (result.httpStatus == 0) BatchResult.NetworkError else verdictFor(result.httpStatus, result.retryAfterSeconds)
+        return logVerdict(result, "Location successfully sent")
     }
 
     suspend fun sendBatchToEndpoint(
@@ -63,59 +59,12 @@ class NetworkManager(private val context: Context, private val networkMonitor: N
         endpoint: String,
         extraHeaders: Map<String, String> = emptyMap(),
         transitions: List<JSONObject> = emptyList(),
-    ): BatchResult = withContext(Dispatchers.IO) {
-        val first = items.firstOrNull() ?: transitions.firstOrNull() ?: return@withContext BatchResult.Success
-        if (endpoint.isBlank()) {
-            AppLogger.d(TAG, "Empty endpoint provided")
-            return@withContext BatchResult.NetworkError
+    ): BatchResult {
+        val first = items.firstOrNull() ?: transitions.firstOrNull() ?: return BatchResult.Success
+        val result = runRequest(first, endpoint, extraHeaders, "POST") {
+            PayloadBuilder.buildOverlandBatchPayload(items, customFields, transitions)
         }
-
-        val resolvedEndpoint = EndpointUrl.resolveUrlVariables(endpoint, first)
-
-        val url = try {
-            URL(resolvedEndpoint)
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "Invalid URL: ${AppLogger.maskSensitiveUrlValues(resolvedEndpoint)}")
-            return@withContext BatchResult.NetworkError
-        }
-
-        if (!UrlSafety.isValidProtocol(resolvedEndpoint)) {
-            AppLogger.e(TAG, "Protocol blocked or invalid: ${AppLogger.maskSensitiveUrlValues(endpoint)}")
-            return@withContext BatchResult.NetworkError
-        }
-
-        if (!networkMonitor.isNetworkAvailable()) {
-            AppLogger.d(TAG, "Sync skipped: No internet")
-            return@withContext BatchResult.NetworkError
-        }
-
-        val envelope = PayloadBuilder.buildOverlandBatchPayload(items, customFields, transitions)
-
-        var connection: HttpURLConnection? = null
-        try {
-            connection = RequestBuilder.open(url, isGet = false, extraHeaders) { clientCertProvider.get() }
-            RequestBuilder.logRequest(connection, isGet = false, resolvedEndpoint, url, envelope)
-            RequestBuilder.writeBody(connection, envelope)
-            return@withContext ResponseReader.readBatchResponse(connection, items.size)
-        } catch (e: java.net.SocketException) {
-            if (UrlSafety.isPrivateHost(url.host ?: "") && e.message?.contains("EPERM") == true) {
-                AppLogger.e(TAG, "Local network access denied - grant Local Network Access permission", e)
-            } else {
-                AppLogger.e(TAG, "Network error: ${e.message}", e)
-            }
-            BatchResult.NetworkError
-        } catch (e: SSLHandshakeException) {
-            AppLogger.e(TAG, tlsFailureMessage(e), e)
-            BatchResult.NetworkError
-        } catch (e: UnrecoverableKeyException) {
-            AppLogger.e(TAG, "Client certificate password is incorrect - re-import the .p12", e)
-            BatchResult.NetworkError
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "Network error: ${e.message}", e)
-            BatchResult.NetworkError
-        } finally {
-            connection?.disconnect()
-        }
+        return logVerdict(result, "Batch of ${items.size} sent successfully")
     }
 
     /** Same as [sendToEndpoint] but returns status + error text instead of a verdict. */
@@ -126,48 +75,53 @@ class NetworkManager(private val context: Context, private val networkMonitor: N
         httpMethod: String = "POST",
         apiFormat: ApiFormat = ApiFormat.FIELD_MAPPED,
         customFields: Map<String, String> = emptyMap(),
-    ): TestEndpointResult = runRequest(payload, endpoint, extraHeaders, httpMethod, apiFormat, customFields)
+    ): RequestResult = runRequest(payload, endpoint, extraHeaders, httpMethod) { bodyFor(payload, apiFormat, customFields) }
 
-    /**
-     * Shared request implementation. Returns a fully-populated [TestEndpointResult];
-     * production callers project this to a [BatchResult] via [sendToEndpoint], while the
-     * Test Connection path exposes it directly via [testEndpoint].
-     */
+    private fun bodyFor(payload: JSONObject, apiFormat: ApiFormat, customFields: Map<String, String>): JSONObject = when (apiFormat) {
+        ApiFormat.TRACCAR_JSON -> PayloadBuilder.buildTraccarJsonPayload(payload)
+        ApiFormat.OVERLAND_BATCH -> PayloadBuilder.buildOverlandBatchPayload(listOf(payload), customFields)
+        ApiFormat.FIELD_MAPPED -> payload
+    }
+
+    private fun logVerdict(result: RequestResult, sentMessage: String): BatchResult {
+        if (result.ok) {
+            AppLogger.d(TAG, sentMessage)
+        } else if (result.errorMessage != null) {
+            AppLogger.e(TAG, result.errorMessage, result.cause)
+        }
+        return if (result.httpStatus == 0) BatchResult.NetworkError else verdictFor(result.httpStatus, result.retryAfterSeconds)
+    }
+
+    /** The one request path. [urlSource] fills the variables in the endpoint; [buildBody] runs only once a request can go out. */
     private suspend fun runRequest(
-        payload: JSONObject,
+        urlSource: JSONObject,
         endpoint: String,
         extraHeaders: Map<String, String>,
         httpMethod: String,
-        apiFormat: ApiFormat,
-        customFields: Map<String, String>,
-    ): TestEndpointResult = withContext(Dispatchers.IO) {
+        buildBody: () -> JSONObject,
+    ): RequestResult = withContext(Dispatchers.IO) {
         if (endpoint.isBlank()) {
-            return@withContext TestEndpointResult(false, errorMessage = "Endpoint is empty")
+            return@withContext RequestResult(errorMessage = "Endpoint is empty")
         }
-        val resolvedEndpoint = EndpointUrl.resolveUrlVariables(endpoint, payload)
+        val resolvedEndpoint = EndpointUrl.resolveUrlVariables(endpoint, urlSource)
         val url = try {
             URL(resolvedEndpoint)
         } catch (_: Exception) {
-            return@withContext TestEndpointResult(false, errorMessage = "Invalid URL: ${AppLogger.maskSensitiveUrlValues(resolvedEndpoint)}")
+            return@withContext RequestResult(errorMessage = "Invalid URL: ${AppLogger.maskSensitiveUrlValues(resolvedEndpoint)}")
         }
         if (!UrlSafety.isValidProtocol(resolvedEndpoint)) {
-            return@withContext TestEndpointResult(
-                false,
+            return@withContext RequestResult(
                 errorMessage = "HTTPS is required for public endpoints. HTTP is only allowed for private/local addresses."
             )
         }
         if (!networkMonitor.isNetworkAvailable()) {
-            return@withContext TestEndpointResult(false, errorMessage = "No internet connection")
+            return@withContext RequestResult(errorMessage = "No internet connection")
         }
 
-        val transformedPayload = when (apiFormat) {
-            ApiFormat.TRACCAR_JSON -> PayloadBuilder.buildTraccarJsonPayload(payload)
-            ApiFormat.OVERLAND_BATCH -> PayloadBuilder.buildOverlandBatchPayload(listOf(payload), customFields)
-            ApiFormat.FIELD_MAPPED -> payload
-        }
+        val body = buildBody()
         val isGet = httpMethod.equals("GET", ignoreCase = true)
         val targetUrl = if (isGet) {
-            val query = PayloadBuilder.buildQueryString(transformedPayload)
+            val query = PayloadBuilder.buildQueryString(body)
             val separator = if (url.query != null) "&" else "?"
             URL("$resolvedEndpoint$separator$query")
         } else url
@@ -175,22 +129,22 @@ class NetworkManager(private val context: Context, private val networkMonitor: N
         var connection: HttpURLConnection? = null
         try {
             connection = RequestBuilder.open(targetUrl, isGet, extraHeaders) { clientCertProvider.get() }
-            RequestBuilder.logRequest(connection, isGet, resolvedEndpoint, targetUrl, transformedPayload)
-            if (!isGet) RequestBuilder.writeBody(connection, transformedPayload)
+            RequestBuilder.logRequest(connection, isGet, resolvedEndpoint, targetUrl, body)
+            if (!isGet) RequestBuilder.writeBody(connection, body)
             ResponseReader.readResponse(connection)
         } catch (e: SSLHandshakeException) {
-            TestEndpointResult(false, errorMessage = tlsFailureMessage(e))
+            RequestResult(errorMessage = tlsFailureMessage(e), cause = e)
         } catch (e: UnrecoverableKeyException) {
-            TestEndpointResult(false, errorMessage = "Client certificate password is incorrect - re-import the .p12")
+            RequestResult(errorMessage = "Client certificate password is incorrect - re-import the .p12", cause = e)
         } catch (e: java.net.SocketException) {
             val msg = if (UrlSafety.isPrivateHost(url.host ?: "") && e.message?.contains("EPERM") == true) {
                 "Local network access denied - grant Local Network Access permission"
             } else "Network error: ${e.message}"
-            TestEndpointResult(false, errorMessage = msg)
+            RequestResult(errorMessage = msg, cause = e)
         } catch (e: java.net.SocketTimeoutException) {
-            TestEndpointResult(false, errorMessage = "Connection timed out")
+            RequestResult(errorMessage = "Connection timed out", cause = e)
         } catch (e: Exception) {
-            TestEndpointResult(false, errorMessage = "Connection failed: ${e.message ?: e.javaClass.simpleName}")
+            RequestResult(errorMessage = "Connection failed: ${e.message ?: e.javaClass.simpleName}", cause = e)
         } finally {
             connection?.disconnect()
         }

@@ -43,13 +43,12 @@ internal fun parseRetryAfter(value: String?, nowMs: Long): Long? {
     }
 }
 
-/**
- * Returned by [NetworkManager.testEndpoint]. Carries enough detail for the
- * Test Connection UI to show a precise error.
- */
-data class TestEndpointResult(
-    val ok: Boolean,
+/** What one request came to. [httpStatus] is 0 when no reply arrived. */
+data class RequestResult(
     val httpStatus: Int = 0,
     val errorMessage: String? = null,
     val retryAfterSeconds: Long? = null,
-)
+    val cause: Throwable? = null,
+) {
+    val ok: Boolean get() = httpStatus in 200..299
+}
