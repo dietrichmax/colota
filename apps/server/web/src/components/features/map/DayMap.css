@@ -73,7 +73,7 @@
   right: var(--space-lg);
   display: flex;
   flex-direction: column;
-  gap: var(--space-lg);
+  gap: var(--space-sm);
 }
 
 .day-map-zoom {
@@ -85,4 +85,55 @@
 .day-map-canvas canvas:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
+}
+
+/* The label at a clicked spot, in MapLibre's popup, whose tip has the colour of its fill. */
+.day-map-label {
+  z-index: 1;
+  filter: drop-shadow(var(--shadow-floating));
+}
+
+.day-map-label .maplibregl-popup-content {
+  max-width: 240px;
+  padding: var(--space-md) var(--space-lg) var(--space-lg);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  box-shadow: none;
+  color: var(--color-text);
+  font: var(--fs-body) / 1.4 var(--font);
+}
+
+.day-map-label .button {
+  max-width: 100%;
+  height: 32px;
+  margin-top: var(--space-md);
+  padding: 0 var(--space-md);
+}
+
+.day-map-label.maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: var(--color-surface-raised);
+}
+
+.day-map-label.maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: var(--color-surface-raised);
+}
+
+.day-map-label:is(.maplibregl-popup-anchor-top, .maplibregl-popup-anchor-top-left, .maplibregl-popup-anchor-top-right)
+  .maplibregl-popup-tip {
+  border-bottom-color: var(--color-surface-raised);
+}
+
+.day-map-label:is(
+    .maplibregl-popup-anchor-bottom,
+    .maplibregl-popup-anchor-bottom-left,
+    .maplibregl-popup-anchor-bottom-right
+  )
+  .maplibregl-popup-tip {
+  border-top-color: var(--color-surface-raised);
+}
+
+@media (pointer: coarse) {
+  .day-map-label .button {
+    height: 48px;
+  }
 }

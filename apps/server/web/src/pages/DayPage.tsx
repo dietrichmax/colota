@@ -17,12 +17,15 @@ import { ExportButton } from "../components/features/history/ExportButton.tsx"
 import { Snackbar } from "../components/ui/Snackbar.tsx"
 import { SpanSwitch } from "../components/features/history/SpanSwitch.tsx"
 import { RangeSummary } from "../components/features/history/RangeSummary.tsx"
+import { EntryActions, type EntryActionProps } from "../components/features/history/EntryActions.tsx"
+import { DayLabel, EntryLabel } from "../components/features/history/MapLabel.tsx"
 import { SelectedDay } from "../components/features/history/SelectedDay.tsx"
 import { SelectedEntry } from "../components/features/history/SelectedEntry.tsx"
 import { TimeSpanDialog } from "../components/features/history/TimeSpanDialog.tsx"
 import { UnreadableNote } from "../components/features/history/UnreadableNote.tsx"
 import { NamePlaceDialog } from "../components/features/places/NamePlaceDialog.tsx"
 import { useDay } from "../hooks/useDay.ts"
+import { useMediaQuery } from "../hooks/useMediaQuery.ts"
 import { usePlaces } from "../hooks/usePlaces.ts"
 import { useTrash } from "../hooks/useTrash.ts"
 import { type EditNote, storeWithUndo, useTripEdits } from "../hooks/useTripEdits.ts"
@@ -49,6 +52,12 @@ const DayMap = lazy(() => import("../components/features/map/DayMap.tsx").then((
 export type DayPlace = DateRange & { selected: number | null; day: string | null }
 
 const NO_ENTRIES: Entry[] = []
+
+/** The picked entry's or day's row, or a phone's card where the map hides the list; the hidden one takes no focus. */
+function focusPicked() {
+  document.getElementById("picked-row")?.focus()
+  document.getElementById("selected-entry")?.focus()
+}
 const NO_PLACES: NamedPlace[] = []
 
 type Props = {
@@ -87,7 +96,8 @@ export function DayPage({
   const now = today()
   const { state, retry, hide, show, unreadable } = useDay(recoveryKey, range)
   const [view, setView] = useState<DayView>("map")
-  const focusPicked = useRef(false)
+  const phone = useMediaQuery("(max-width: 700px)")
+  const movedToMap = useRef(false)
   const heading = useRef<HTMLHeadingElement>(null)
   const savedPlace = useRef(false)
   const [note, setNote] = useState<EditNote | null>(null)
@@ -105,13 +115,13 @@ export function DayPage({
     if (naming || !savedPlace.current) return
     savedPlace.current = false
     // The button that opened the dialog can give way to another once the place is saved.
-    if (document.activeElement === document.body) document.getElementById("selected-entry")?.focus()
+    if (document.activeElement === document.body) focusPicked()
   }, [naming])
 
   useEffect(() => {
-    if (view !== "map" || !focusPicked.current) return
-    focusPicked.current = false
-    document.getElementById("selected-entry")?.focus()
+    if (view !== "map" || !movedToMap.current) return
+    movedToMap.current = false
+    focusPicked()
   }, [view])
 
   const found = state.kind === "points" ? state.day : null
@@ -157,11 +167,12 @@ export function DayPage({
     if (date === null) return
     showOnMap()
   }
-  // The card that held the focus goes, so the focus stays on the map it was over.
   const focusMap = () => (document.querySelector<HTMLElement>(".day-map canvas") ?? heading.current)?.focus()
+  /** The actions that held the focus went with what they moved: a phone's card from the map, else the row from the list. */
+  const focusAfterMove = () => (phone && view === "map" ? focusMap() : heading.current?.focus({ preventScroll: true }))
   function showOnMap() {
     // Under 700px the list hides the map; the move tells a screen reader where the entry went.
-    focusPicked.current = view === "trips"
+    movedToMap.current = view === "trips"
     setView("map")
   }
   /** Moves the picked trip to the trash, or asks for the time span of the picked stay. */
@@ -172,7 +183,7 @@ export function DayPage({
       if (!(await trash.move(content!, "Trip moved to trash")) || shownPlace.current !== place || !heading.current)
         return
       select(null)
-      return focusMap()
+      return focusAfterMove()
     }
     setSpan(visitSpan(picked!, before, after))
   }
@@ -182,8 +193,50 @@ export function DayPage({
     const change = mergeTrips(timeline.track, earlier.trip, later.trip, timeline.edits)
     if (!(await storeWithUndo(tripEdits.store, change, "Trips merged", setNote)) || shownPlace.current !== place) return
     onPlace({ ...place, selected: earlier.trip.startTime })
-    // The button goes with the stop, so the focus moves to the card, which now names the trip.
-    requestAnimationFrame(() => document.getElementById("selected-entry")?.focus())
+    // The button goes with the stop, so the focus moves to the trip that took its place.
+    requestAnimationFrame(focusPicked)
+  }
+  function openPickedDay() {
+    openDay(place.day!)
+    // The button leaves with the range, so the focus moves to the dates, which now name the day.
+    document.getElementById("day-picker-date")?.focus()
+  }
+  const letGo = () => onPlace({ ...place, selected: null, day: null })
+  function closeCard() {
+    focusMap()
+    letGo()
+  }
+  useEffect(() => {
+    if (!picked && shownDay < 0) return
+    function letGoOnEscape(event: KeyboardEvent) {
+      const target = event.target as Element
+      // A dialog's button that is disabled while it saves leaves the focus on the page behind it.
+      if (event.key !== "Escape" || target.closest("dialog") || document.querySelector("dialog[open]")) return
+      // What holds the focus can go with the pick.
+      if (target.closest(".history-row")) document.getElementById("picked-row")?.focus()
+      else if (target.closest(".day-stage")) focusMap()
+      letGo()
+    }
+    document.addEventListener("keydown", letGoOnEscape)
+    return () => document.removeEventListener("keydown", letGoOnEscape)
+  })
+  const actions: EntryActionProps | null = picked && {
+    entry: picked,
+    onName: places && pickedStay && newPlaceTakes(pickedStay, pickedPlace) ? setNaming : undefined,
+    onMerge: around && tripEdits.ready ? () => merge(around) : undefined,
+    details:
+      picked.kind === "trip"
+        ? {
+            href: routeHash({ page: "trip", tab: null, date: from, start: picked.trip.startTime }),
+            onOpen: () => onOpenTrip(from, picked.trip.startTime)
+          }
+        : pickedPlace
+          ? {
+              href: routeHash({ page: "places", tab: null, placeId: pickedPlace.id }),
+              onOpen: () => onOpenPlace(pickedPlace.id)
+            }
+          : undefined,
+    onTrash: trashEntry
   }
 
   return (
@@ -231,7 +284,13 @@ export function DayPage({
           )}
           {listed &&
             (single ? (
-              <DaySummary id="day-view-trips" timeline={found && timeline} selected={shown} onSelect={selectInList} />
+              <DaySummary
+                id="day-view-trips"
+                timeline={found && timeline}
+                selected={shown}
+                onSelect={selectInList}
+                actions={actions && <EntryActions {...actions} />}
+              />
             ) : (
               <RangeSummary
                 id="day-view-trips"
@@ -240,6 +299,7 @@ export function DayPage({
                 found={days}
                 selected={shownDay >= 0 ? place.day : null}
                 onSelect={selectDayInList}
+                onOpenDay={openPickedDay}
                 onOpenMonth={(month) => pick(spanRange("month", month))}
               />
             ))}
@@ -260,32 +320,9 @@ export function DayPage({
                   label="Map of the day"
                   onSelect={select}
                   onManageLayers={onManageLayers}
+                  spotLabel={!phone && actions && <EntryLabel {...actions} />}
                 >
-                  {picked && (
-                    <SelectedEntry
-                      entry={picked}
-                      onName={places && pickedStay && newPlaceTakes(pickedStay, pickedPlace) ? setNaming : undefined}
-                      onMerge={around && tripEdits.ready ? () => merge(around) : undefined}
-                      details={
-                        picked.kind === "trip"
-                          ? {
-                              href: routeHash({ page: "trip", tab: null, date: from, start: picked.trip.startTime }),
-                              onOpen: () => onOpenTrip(from, picked.trip.startTime)
-                            }
-                          : pickedPlace
-                            ? {
-                                href: routeHash({ page: "places", tab: null, placeId: pickedPlace.id }),
-                                onOpen: () => onOpenPlace(pickedPlace.id)
-                              }
-                            : undefined
-                      }
-                      onTrash={trashEntry}
-                      onClose={() => {
-                        select(null)
-                        focusMap()
-                      }}
-                    />
-                  )}
+                  {phone && actions && <SelectedEntry {...actions} onClose={closeCard} />}
                 </DayMap>
               ) : (
                 <DayMap
@@ -295,20 +332,10 @@ export function DayPage({
                   label="Map of these days"
                   onSelect={selectOnMap}
                   onManageLayers={onManageLayers}
+                  spotLabel={!phone && shownDay >= 0 && <DayLabel day={days!.days[shownDay]} onOpen={openPickedDay} />}
                 >
-                  {shownDay >= 0 && (
-                    <SelectedDay
-                      day={days!.days[shownDay]}
-                      onOpen={() => {
-                        openDay(place.day!)
-                        // The card leaves with the range, so the focus moves to the dates, which now name the day.
-                        document.getElementById("day-picker-date")?.focus()
-                      }}
-                      onClose={() => {
-                        selectDay(null)
-                        focusMap()
-                      }}
-                    />
+                  {phone && shownDay >= 0 && (
+                    <SelectedDay day={days!.days[shownDay]} onOpen={openPickedDay} onClose={closeCard} />
                   )}
                 </DayMap>
               )}
@@ -351,7 +378,7 @@ export function DayPage({
           onMoved={(entry) => {
             if (picked) {
               select(null)
-              focusMap()
+              focusAfterMove()
             }
             trash.moved(entry, span.visit ? "Visit moved to trash" : "Time span moved to trash")
           }}

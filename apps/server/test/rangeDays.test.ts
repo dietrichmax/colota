@@ -10,15 +10,15 @@ const OFFICE = [52.545, 13.36]
 const point = (at: number, [lat, lon]: number[]) =>
   ({ at, lat: Math.round(lat * 1e7), lon: Math.round(lon * 1e7), zoneName: "Europe/Berlin" }) as Point
 
-/** A commute from home to the office that starts at `hour` UTC on a day in Berlin. */
-function commute(date: string, hour: number): Point[] {
+/** A commute from home to the office, or between others, that starts at `hour` UTC on a day in Berlin. */
+function commute(date: string, hour: number, from = HOME, to = OFFICE): Point[] {
   const start = Date.parse(`${date}T00:00:00Z`) / 1000 + hour * 3600
-  const points = [0, 20, 40].map((minute) => point(start + minute * 60, HOME))
+  const points = [0, 20, 40].map((minute) => point(start + minute * 60, from))
   for (let minute = 60; minute <= 90; minute++) {
     const f = (minute - 60) / 30
-    points.push(point(start + minute * 60, [HOME[0] + (OFFICE[0] - HOME[0]) * f, HOME[1] + (OFFICE[1] - HOME[1]) * f]))
+    points.push(point(start + minute * 60, [from[0] + (to[0] - from[0]) * f, from[1] + (to[1] - from[1]) * f]))
   }
-  points.push(...[110, 130].map((minute) => point(start + minute * 60, OFFICE)))
+  points.push(...[110, 130].map((minute) => point(start + minute * 60, to)))
   return points
 }
 
@@ -75,5 +75,16 @@ test("a trip over local midnight counts in part on each day, as the app's summar
       ["2026-12-01", 1],
       ["2026-11-30", 1]
     ]
+  )
+})
+
+test("places count across the range from its oldest day, so a number on the map is the same place on every day", () => {
+  // Wednesday goes the other way, so the day view would number the office 1 there and home 2.
+  const { entries } = rangeDaysOf([...commute("2026-11-30", 6), ...commute("2026-12-02", 6, OFFICE, HOME)])
+
+  // The newest day comes first.
+  assert.deepEqual(
+    entries.flatMap((entry) => (entry.kind === "stay" ? [entry.place] : [])),
+    [2, 1, 1, 2]
   )
 })

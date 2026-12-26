@@ -37,6 +37,7 @@ export function typedCredits(layer: MapLayer | null): Credit[] | null {
 }
 
 export const DARK = matchMedia("(prefers-color-scheme: dark)")
+export const PHONE = matchMedia("(max-width: 700px)")
 export const BASEMAP_HOST = new URL(STYLES.light).host
 export const LAYERS = layers
 

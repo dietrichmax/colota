@@ -13,7 +13,7 @@ import { useMediaQuery } from "../../../hooks/useMediaQuery.ts"
 import { Button } from "../../ui/Button.tsx"
 import { IconButton } from "../../ui/IconButton.tsx"
 import { rangeText } from "../../../utils/dates.ts"
-import { distance } from "./entryText.ts"
+import { distance, tripsText } from "./entryText.ts"
 import { FormatDialog } from "./FormatDialog.tsx"
 import { UploadIcon } from "../../ui/icons.tsx"
 
@@ -58,7 +58,7 @@ export function ExportButton({ trips, range, today, alone = false }: Props) {
       <FormatDialog
         ref={dialog}
         title={alone ? "Export trip" : `Export ${kindOf(range)}`}
-        subtitle={`${rangeText(range, today)} · ${trips.length === 1 ? "1 trip" : `${trips.length} trips`} · ${distance(meters)}`}
+        subtitle={`${rangeText(range, today)} · ${tripsText(trips.length)} · ${distance(meters)}`}
         onPick={save}
       />
     </>

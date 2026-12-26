@@ -4,7 +4,7 @@
  */
 
 import type { FeatureCollection } from "geojson"
-import { type GeoJSONSource, LngLatBounds, Map as MapLibre } from "maplibre-gl"
+import { type FilterSpecification, type GeoJSONSource, LngLatBounds, Map as MapLibre } from "maplibre-gl"
 import { useEffect, useRef } from "react"
 import { MAP_ANIMATION_DURATION_MS } from "../../../../../../../packages/shared/src/map.ts"
 import { circleOf } from "../../../places/circle.ts"
@@ -18,31 +18,45 @@ import "./PlaceMap.css"
 import "./PlaceMapFrame.css"
 
 /** A place to draw: its circle, its centre and, given a name, a label under it. */
-type MapPlace = { latitude: number; longitude: number; radius: number; name?: string }
+type MapPlace = { id?: string; latitude: number; longitude: number; radius: number; name?: string }
 
 type Props = {
   places: MapPlace[]
   label: string
   /** Lets the map be moved and zoomed, with its buttons and credits on it; without it the map only shows. */
   interactive?: boolean
+  /** The place whose circle an interactive map draws; the others show their pin alone. */
+  marked?: string | null
+  onMark?: (id: string | null) => void
+  onOpen?: (id: string) => void
 }
 
 function featuresOf(places: MapPlace[]): FeatureCollection {
   return {
     type: "FeatureCollection",
-    features: places.flatMap(({ latitude, longitude, radius, name }) => [
+    features: places.flatMap(({ id, latitude, longitude, radius, name }) => [
       {
         type: "Feature" as const,
-        properties: {},
+        properties: { id },
         geometry: { type: "Polygon" as const, coordinates: [circleOf(latitude, longitude, radius)] }
       },
       {
         type: "Feature" as const,
-        properties: { name: name === undefined ? "" : mapName(name) },
+        properties: { id, name: name === undefined ? "" : mapName(name) },
         geometry: { type: "Point" as const, coordinates: [longitude, latitude] }
       }
     ])
   }
+}
+
+const PINS = ["place-centre", "place-name"]
+
+/** Shows the circle of the marked place alone and fills its ring. */
+function mark(map: MapLibre, marked: string | null) {
+  const area: FilterSpecification = ["all", ["==", ["geometry-type"], "Polygon"], ["==", ["get", "id"], marked]]
+  for (const layer of ["place-area", "place-edge"]) map.setFilter(layer, area)
+  const [card, primary] = [token("--color-card"), token("--color-primary")]
+  map.setPaintProperty("place-centre", "circle-color", ["case", ["==", ["get", "id"], marked], primary, card])
 }
 
 function addLayers(map: MapLibre, places: MapPlace[]) {
@@ -98,12 +112,12 @@ function fit(map: MapLibre, places: MapPlace[], interactive: boolean, animate: b
 }
 
 /** Places with the circles within which a stay takes their names, fitted to show them all. */
-export function PlaceMap({ places, label, interactive = false }: Props) {
+export function PlaceMap({ places, label, interactive = false, marked = null, onMark, onOpen }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibre | null>(null)
   const { credits, watch } = useMapCredits(null)
-  const latest = useRef(places)
-  latest.current = places
+  const latest = useRef({ places, marked, onMark, onOpen })
+  latest.current = { places, marked, onMark, onOpen }
 
   useEffect(() => {
     const created = new MapLibre({
@@ -112,13 +126,28 @@ export function PlaceMap({ places, label, interactive = false }: Props) {
       transformRequest,
       attributionControl: false,
       interactive,
-      center: [latest.current[0].longitude, latest.current[0].latitude],
+      center: [places[0].longitude, places[0].latitude],
       zoom: 16
     })
     map.current = created
     watch(created)
-    fit(created, latest.current, interactive, false)
-    created.on("style.load", () => addLayers(created, latest.current))
+    fit(created, places, interactive, false)
+    created.on("style.load", () => {
+      const { places, marked } = latest.current
+      addLayers(created, places)
+      if (interactive) mark(created, marked)
+    })
+    if (interactive) {
+      created.on("mousemove", PINS, ({ features }) => {
+        created.getCanvas().style.cursor = "pointer"
+        latest.current.onMark?.(features![0].properties.id)
+      })
+      created.on("mouseleave", PINS, () => {
+        created.getCanvas().style.cursor = ""
+        latest.current.onMark?.(null)
+      })
+      created.on("click", PINS, ({ features }) => latest.current.onOpen?.(features![0].properties.id))
+    }
     const theme = () => created.setStyle(styleOf(null))
     DARK.addEventListener("change", theme)
     return () => {
@@ -131,9 +160,13 @@ export function PlaceMap({ places, label, interactive = false }: Props) {
   const shape = JSON.stringify(places)
   useEffect(() => {
     const current = map.current!
-    ;(current.getSource("place") as GeoJSONSource | undefined)?.setData(featuresOf(latest.current))
-    fit(current, latest.current, interactive, true)
+    ;(current.getSource("place") as GeoJSONSource | undefined)?.setData(featuresOf(places))
+    fit(current, places, interactive, true)
   }, [shape])
+
+  useEffect(() => {
+    if (interactive && map.current!.getLayer("place-centre")) mark(map.current!, marked)
+  }, [marked])
 
   return (
     <figure className={interactive ? "place-map interactive" : "place-map"}>

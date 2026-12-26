@@ -12,8 +12,8 @@ import {
   presetOf,
   presetRange,
   PRESETS,
+  datesOf,
   rangeName,
-  spanOf,
   stepLabel,
   stepRange
 } from "../../../history/range.ts"
@@ -85,7 +85,7 @@ export function DayPicker({ range, today, onChange }: Props) {
         aria-label={`Choose dates, ${name}`}
         onClick={show}
       >
-        <span>{single ? name : spanOf(range, today)}</span>
+        <span>{single ? name : datesOf(range)}</span>
         <ChevronDownIcon size={16} />
       </button>
       <IconButton

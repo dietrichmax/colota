@@ -43,6 +43,7 @@ export function PlacesPage({ recoveryKey, stays, accountMenu, onRetry, onOpen, o
   const { places, failed } = usePlaces(recoveryKey)
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState(BY_NAME)
+  const [marked, setMarked] = useState<string | null>(null)
 
   const visits = useMemo(
     () => (places && stays.kind === "read" ? visitsOf(stays.stays, places) : null),
@@ -96,13 +97,14 @@ export function PlacesPage({ recoveryKey, stays, accountMenu, onRetry, onOpen, o
                 today={today()}
                 onSort={(key) => setSort((sort) => nextSort(sort, key))}
                 onOpen={onOpen}
+                marked={marked}
+                onMark={setMarked}
               />
             ) : (
               <p className="card-text">No place matches “{query.trim()}”.</p>
             )}
             <p className="place-note places-hint">
-              To add a place, pick a stay in <a href="#history">History</a> and choose Name this place. Open a place to
-              rename or delete it.
+              To add a place, pick a stay in <a href="#history">History</a> and choose Name this place.
             </p>
           </Card>
         ) : (
@@ -113,7 +115,14 @@ export function PlacesPage({ recoveryKey, stays, accountMenu, onRetry, onOpen, o
         <ErrorBoundary fallback={null}>
           <Suspense fallback={<div className="place-map-canvas" />}>
             {places ? (
-              <PlaceMap places={places} label="Map of your places" interactive />
+              <PlaceMap
+                places={places}
+                label="Map of your places"
+                interactive
+                marked={marked}
+                onMark={setMarked}
+                onOpen={onOpen}
+              />
             ) : (
               <div className="place-map-canvas" />
             )}

@@ -25,71 +25,14 @@
 .day-stats dd {
   margin: 0;
   white-space: nowrap;
-  font-size: var(--fs-stat-value);
+  font-size: var(--fs-card-title);
   line-height: 1.2;
   font-weight: 600;
-}
-
-.day-stats small {
-  font-size: var(--fs-label);
-  font-weight: 500;
-}
-
-@media (max-width: 700px) {
-  .day-stats dd {
-    font-size: var(--fs-card-title);
-  }
-
-  .day-stats small {
-    font-size: var(--fs-body);
-  }
 }
 
 .day-subtitle {
   font-size: var(--fs-description);
   color: var(--color-text-secondary);
-}
-
-.day-entries {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.day-entries button {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  padding: var(--space-md) var(--space-sm);
-  border: 0;
-  border-top: 1px solid var(--color-divider);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.day-entries button[aria-pressed="true"] {
-  --color-text-secondary: var(--color-on-primary-container);
-  background-color: var(--color-primary-container);
-  color: var(--color-on-primary-container);
-}
-
-@media (hover: hover) {
-  .day-entries button:hover {
-    background-image: var(--hover-layer);
-  }
-}
-
-.day-entries button:active {
-  background-image: var(--press-layer);
-}
-
-.day-entries button:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
 }
 
 .day-entry-time {
@@ -100,7 +43,13 @@
   color: var(--color-text-secondary);
 }
 
+/* From where the title starts: after the time, the mark and their gaps. */
+.day-entries .history-row-actions {
+  width: calc(100% - 48px - 28px - 2 * var(--space-md));
+}
+
 .day-entry-text {
+  flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;

@@ -1,0 +1,93 @@
+.history-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-row {
+  border-top: 1px solid var(--color-divider);
+}
+
+.history-row > button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-lg) 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.history-row > button:disabled {
+  color: var(--color-text-secondary);
+  cursor: default;
+}
+
+/* The fill reaches past the rows' lines, and takes the place of the two beside it. */
+.history-row[data-picked="true"] {
+  --color-text-secondary: var(--color-on-primary-container);
+  margin: 0 calc(-1 * var(--space-md));
+  border-color: transparent;
+  border-radius: var(--radius-md);
+  background-color: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+}
+
+.history-row[data-picked="true"] > button {
+  padding-inline: var(--space-md);
+}
+
+.history-row[data-picked="true"] > button.pressable:not(:disabled) {
+  background-image: none;
+}
+
+/* The whole open row answers the pointer, not its line alone. */
+@media (hover: hover) {
+  .history-row[data-picked="true"]:has(> button:hover) {
+    background-image: var(--hover-layer);
+  }
+}
+
+.history-row[data-picked="true"]:has(> button:active) {
+  background-image: var(--press-layer);
+}
+
+.history-row[data-picked="true"] + .history-row {
+  border-color: transparent;
+}
+
+.history-row-actions {
+  box-sizing: border-box;
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  padding: 0 var(--space-md) var(--space-lg);
+}
+
+.history-row-actions .button {
+  max-width: 100%;
+  height: 32px;
+  padding: 0 var(--space-md);
+  white-space: nowrap;
+}
+
+.history-row-actions .button.plain {
+  background-color: var(--color-card);
+}
+
+.history-row-actions .button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (pointer: coarse) {
+  .history-row-actions .button {
+    height: 48px;
+  }
+}

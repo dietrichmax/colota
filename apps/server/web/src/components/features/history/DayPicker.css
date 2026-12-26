@@ -1,4 +1,4 @@
-/* The date takes the room between the arrows, so stepping doesn't move them; a range across two years takes two lines. */
+/* A range across two years takes two lines. */
 .day-picker {
   flex: 1;
   min-width: 0;
@@ -6,13 +6,13 @@
   align-items: center;
 }
 
+/* Wide enough for any day, so stepping through days doesn't move the arrow after it. */
 .day-picker-date {
-  flex: 1;
+  min-width: 176px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-xs);
-  min-width: 0;
   height: 40px;
   padding: 0 var(--space-xs);
   border: 0;
@@ -33,6 +33,13 @@
 @media (pointer: coarse) {
   .day-picker-date {
     height: 48px;
+  }
+}
+
+/* Under the title on a phone the arrows sit at the edges. */
+@media (max-width: 700px) {
+  .day-picker-date {
+    flex: 1;
   }
 }
 

@@ -39,8 +39,8 @@
 
 /* The dates stay while the list scrolls, unless the window is too low for both. */
 @media (min-width: 701px) and (min-height: 500px) {
-  /* A row reached by keyboard stops below the header. */
-  .day-header ~ * :is(a, button) {
+  /* A row reached by keyboard or picked on the map stops below the header. */
+  .day-header ~ * :is(li, a, button) {
     scroll-margin-top: 132px;
   }
 

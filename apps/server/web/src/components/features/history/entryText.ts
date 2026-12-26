@@ -5,6 +5,7 @@
 
 import { zoneOf } from "../../../history/points.ts"
 import type { Entry } from "../../../history/timeline.ts"
+import type { VisitedPlaces } from "../../../history/visitedPlaces.ts"
 
 /** A clock time as the day view shows it, in the zone the phone was in. */
 export const clock = (at: number, zone: string) =>
@@ -65,6 +66,21 @@ export function describe(entry: Entry) {
   }
 }
 
-/** A day in a range's list: "34 km · 5 trips · 2 h 10 min on trips". */
+export const tripsText = (trips: number) => (trips === 1 ? "1 trip" : `${trips} trips`)
+
+/** A day in a line: "34 km · 5 trips · 2 h 10 min on trips". */
 export const daySub = (meters: number, trips: number, moving: number) =>
-  `${distance(meters)} · ${trips === 1 ? "1 trip" : `${trips} trips`} · ${duration(moving)} on trips`
+  `${distance(meters)} · ${tripsText(trips)} · ${duration(moving)} on trips`
+
+/** "2 unnamed places", nothing for none. */
+export const unnamedText = (count: number) =>
+  count === 0 ? "" : count === 1 ? "1 unnamed place" : `${count} unnamed places`
+
+/** "Café Isar 3 h 1 min, Home 52 min, +2 unnamed": where a day was spent and how long. */
+export const placesText = ({ named, unnamed }: VisitedPlaces) =>
+  named.length
+    ? [
+        ...named.map(({ name, seconds }) => `${name}\u00a0${duration(seconds).replaceAll(" ", "\u00a0")}`),
+        ...(unnamed ? [`+${unnamed}\u00a0unnamed`] : [])
+      ].join(", ")
+    : unnamedText(unnamed)

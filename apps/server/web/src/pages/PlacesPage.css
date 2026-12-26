@@ -13,6 +13,19 @@
 }
 
 @media (min-width: 701px) {
+  /* The count beside the title where there is room for both. */
+  .places-title > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-xl);
+  }
+
+  .places-title .subtitle {
+    margin: 0;
+    font-size: var(--fs-body);
+  }
+
   .workspace-panel.places-panel {
     container-type: inline-size;
     width: clamp(400px, 46vw, 690px);

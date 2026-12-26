@@ -3,9 +3,12 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
+import type { ReactNode } from "react"
 import type { Timeline } from "../../../history/timeline.ts"
+import { CheckIcon } from "../../ui/icons.tsx"
 import { EntryMark } from "./EntryMark.tsx"
 import { describe, distance, duration, endOf, line, startOf } from "./entryText.ts"
+import { HistoryRow } from "./HistoryRow.tsx"
 import { Stats, SummaryCard } from "./SummaryCard.tsx"
 
 type Props = {
@@ -13,6 +16,8 @@ type Props = {
   timeline: Timeline | null
   selected: number | null
   onSelect: (entry: number | null) => void
+  /** What the selected entry's row holds. */
+  actions: ReactNode
 }
 
 function recorded({ entries }: Timeline): string | null {
@@ -20,15 +25,20 @@ function recorded({ entries }: Timeline): string | null {
   return first && last ? `Recorded from ${startOf(first)} to ${endOf(last)}` : null
 }
 
-export function DaySummary({ id, timeline, selected, onSelect }: Props) {
+export function DaySummary({ id, timeline, ...list }: Props) {
   return (
     <SummaryCard id={id} label="Day summary" subtitle={timeline && recorded(timeline)}>
-      {timeline && <DayEntries timeline={timeline} selected={selected} onSelect={onSelect} />}
+      {timeline && <DayEntries timeline={timeline} {...list} />}
     </SummaryCard>
   )
 }
 
-function DayEntries({ timeline, selected, onSelect }: Omit<Props, "id" | "timeline"> & { timeline: Timeline }) {
+function DayEntries({
+  timeline,
+  selected,
+  onSelect,
+  actions
+}: Omit<Props, "id" | "timeline"> & { timeline: Timeline }) {
   const stats = [
     { value: distance(timeline.distance), label: "distance" },
     { value: duration(timeline.moving), label: "on trips" },
@@ -38,20 +48,20 @@ function DayEntries({ timeline, selected, onSelect }: Omit<Props, "id" | "timeli
     <>
       <Stats stats={stats} />
       <h2>Stays and trips</h2>
-      <ol className="day-entries">
+      <ol className="history-rows day-entries">
         {timeline.entries.map((entry, i) => {
           const { time, title, sub } = describe(entry)
+          const picked = i === selected
           return (
-            <li key={i}>
-              <button type="button" aria-pressed={i === selected} onClick={() => onSelect(i === selected ? null : i)}>
-                <span className="day-entry-time">{time}</span>
-                <EntryMark entry={entry} />
-                <span className="day-entry-text">
-                  <span>{title}</span>
-                  <span>{line(...sub)}</span>
-                </span>
-              </button>
-            </li>
+            <HistoryRow key={i} picked={picked} onPress={() => onSelect(picked ? null : i)} actions={actions}>
+              <span className="day-entry-time">{time}</span>
+              <EntryMark entry={entry} />
+              <span className="day-entry-text">
+                <span>{title}</span>
+                <span>{line(...sub)}</span>
+              </span>
+              {picked && <CheckIcon />}
+            </HistoryRow>
           )
         })}
       </ol>
