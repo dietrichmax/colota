@@ -24,9 +24,6 @@
 .place-table-radius {
   flex: none;
   box-sizing: border-box;
-  display: flex;
-  justify-content: flex-end;
-  padding-right: var(--space-sm);
   font-variant-numeric: tabular-nums;
 }
 
@@ -44,7 +41,7 @@
   width: 96px;
 }
 
-.place-table-row .place-table-added {
+.place-table-row :is(.place-table-visits, .place-table-radius, .place-table-added) {
   padding-left: var(--space-sm);
 }
 
@@ -101,7 +98,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-md);
-  padding: var(--space-md) var(--space-sm);
+  padding: var(--space-20) var(--space-sm);
 }
 
 .place-table-mark {
@@ -141,10 +138,22 @@
 }
 
 @media (hover: hover) {
-  .place-table-head button:hover,
-  .place-table-row:hover {
+  .place-table-head button:hover {
     background-image: var(--hover-layer);
   }
+}
+
+/* As under the pointer, also while it is on the place's pin; the fill reaches past the lines. */
+.place-table-row::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(-1 * var(--space-sm));
+  border-radius: var(--radius-md);
+  pointer-events: none;
+}
+
+.place-table-row[data-marked="true"]::before {
+  background-image: var(--hover-layer);
 }
 
 @media (max-width: 700px) {

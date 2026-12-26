@@ -33,17 +33,14 @@ export function SummaryCard({ id, label, subtitle, children }: Props) {
   )
 }
 
-const withSmallUnits = (value: string) =>
-  value.split(/(\p{L}+)/u).map((part, i) => (i % 2 ? <small key={i}>{part}</small> : part))
-
-/** Three numbers side by side, their units set smaller. */
+/** Three numbers side by side. */
 export function Stats({ stats }: { stats: { value: string; label: string }[] }) {
   return (
     <dl className="day-stats">
       {stats.map(({ value, label }) => (
         <div key={label}>
           <dt>{label}</dt>
-          <dd>{withSmallUnits(value)}</dd>
+          <dd>{value}</dd>
         </div>
       ))}
     </dl>

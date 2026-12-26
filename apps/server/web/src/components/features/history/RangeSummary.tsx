@@ -3,11 +3,12 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type DateRange, daysSoFar, presetLabel, unitOf } from "../../../history/range.ts"
+import { daysBetween, type DateRange, daysSoFar, presetLabel, unitOf, weekNumber } from "../../../history/range.ts"
 import type { RangeDays } from "../../../history/rangeDays.ts"
-import { DayBars } from "./DayBars.tsx"
-import { MonthBars } from "./MonthBars.tsx"
+import { Button } from "../../ui/Button.tsx"
 import { distance, duration } from "./entryText.ts"
+import { RangeRows } from "./RangeRows.tsx"
+import { dayRows, monthRows } from "./rangeRowsOf.ts"
 import { Stats, SummaryCard } from "./SummaryCard.tsx"
 
 type Props = {
@@ -17,13 +18,20 @@ type Props = {
   found: RangeDays | null
   selected: string | null
   onSelect: (date: string | null) => void
+  onOpenDay: (date: string) => void
   onOpenMonth: (month: string) => void
 }
 
-/** The totals of a range, as the app's summary shows a period, over its days as bars, or a year's months. */
-export function RangeSummary({ id, range, today, found, selected, onSelect, onOpenMonth }: Props) {
+/** The totals of a range, as the app's summary shows a period, over its days, or a year's months. */
+export function RangeSummary({ id, range, today, found, selected, onSelect, onOpenDay, onOpenMonth }: Props) {
+  const unit = unitOf(range)
+  const oneLine = daysBetween(range.from, range.to) >= 7
   return (
-    <SummaryCard id={id} label="Summary" subtitle={presetLabel(range, today)}>
+    <SummaryCard
+      id={id}
+      label="Summary"
+      subtitle={unit === "week" ? `Week ${weekNumber(range.from)}` : presetLabel(range, today)}
+    >
       {found && (
         <>
           <Stats
@@ -37,15 +45,25 @@ export function RangeSummary({ id, range, today, found, selected, onSelect, onOp
               }
             ]}
           />
-          {unitOf(range) === "year" ? (
+          {unit === "year" ? (
             <>
               <h2>Months</h2>
-              <MonthBars range={range} found={found} onOpen={onOpenMonth} />
+              <RangeRows rows={monthRows(range, found)} onPress={onOpenMonth} />
             </>
           ) : (
             <>
               <h2>Days</h2>
-              <DayBars range={range} found={found} selected={selected} onSelect={onSelect} />
+              <RangeRows
+                rows={dayRows(range, found, oneLine)}
+                oneLine={oneLine}
+                picked={selected}
+                onPress={(date) => onSelect(date === selected ? null : date)}
+                actions={
+                  <Button variant="plain" onClick={() => onOpenDay(selected!)}>
+                    Open day
+                  </Button>
+                }
+              />
             </>
           )}
         </>

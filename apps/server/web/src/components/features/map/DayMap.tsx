@@ -3,8 +3,9 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type GeoJSONSource, LngLatBounds, Map as MapLibre } from "maplibre-gl"
+import { type GeoJSONSource, LngLatBounds, type MapMouseEvent, Map as MapLibre, type Offset, Popup } from "maplibre-gl"
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import type { MapLayer } from "../../../api.ts"
 import { MAP_FLY_DURATION_MS } from "../../../../../../../packages/shared/src/map.ts"
 import type { Entry, TripEntry } from "../../../history/timeline.ts"
@@ -21,7 +22,7 @@ import {
 import { FullScreenButton } from "./FullScreenButton.tsx"
 import { MapCredits } from "./MapCredits.tsx"
 import { MapLayersMenu } from "./MapLayersMenu.tsx"
-import { DARK, LAYERS, MAP_PADDING, styleOf, transformRequest } from "./mapSetup.ts"
+import { DARK, LAYERS, MAP_PADDING, PHONE, styleOf, transformRequest } from "./mapSetup.ts"
 import { keepPicked, pickedLayer } from "./pickedLayer.ts"
 import { useMapCredits } from "../../../hooks/useMapCredits.ts"
 import { IconButton } from "../../ui/IconButton.tsx"
@@ -29,11 +30,30 @@ import { InfoIcon } from "../../ui/icons.tsx"
 import { ZoomButtons } from "./ZoomButtons.tsx"
 import "./DayMap.css"
 
-// Keeps the selected entry clear of the card that names it.
-const SELECTED_PADDING = { ...MAP_PADDING, top: 112 }
+// Keeps the selected entry clear of the card at the bottom that names it on a phone.
+const CARD_PADDING = { ...MAP_PADDING, bottom: 200 }
 
-// A click picks the nearest point this many pixels around it, since the dots are small.
-const DOT_REACH = 8
+// A click picks what is this many pixels around it, since the dots and lines are thin.
+const REACH = 8
+
+// Beside a trip its label leaves the line in sight; this near an edge MapLibre finds the side with room.
+const LABEL_ROOM = { width: 240, height: 80 }
+
+// Clear of a stay's ring, and under it also of its name.
+const STAY_OFFSET: Offset = {
+  center: [0, 0],
+  bottom: [0, -16],
+  "bottom-left": [0, -16],
+  "bottom-right": [0, -16],
+  top: [0, 40],
+  "top-left": [0, 40],
+  "top-right": [0, 40],
+  left: [16, 0],
+  right: [-16, 0]
+}
+
+/** Where the map was clicked to pick an entry. */
+type Spot = { at: LngLat; anchor?: "right" }
 
 function boundsOf(entries: Entry[], position: LngLat | null): LngLatBounds | null {
   const all = [...entries.flatMap(coordinatesOf), ...(position ? [position] : [])]
@@ -46,16 +66,24 @@ function fitTo(map: MapLibre, entries: Entry[], selected: number[], position: Ln
   const picked = selected.flatMap((index) => entries[index] ?? [])
   const bounds = picked.length ? boundsOf(picked, null) : boundsOf(entries, position)
   if (bounds) {
-    const padding = picked.length ? SELECTED_PADDING : MAP_PADDING
+    const padding = picked.length && PHONE.matches ? CARD_PADDING : MAP_PADDING
     map.fitBounds(bounds, { padding, maxZoom: 16, animate, duration: MAP_FLY_DURATION_MS })
   }
 }
 
+function spotOf(map: MapLibre, entry: Entry, { point, lngLat }: MapMouseEvent): Spot {
+  if (entry.kind === "stay") return { at: coordinatesOf(entry)[0] }
+  const { width, height } = LABEL_ROOM
+  const room = point.x > width && point.y > height && point.y < map.getContainer().clientHeight - height
+  return { at: [lngLat.lng, lngLat.lat], anchor: room ? "right" : undefined }
+}
+
 type Props = {
   entries: Entry[]
-  /** The entries to bring forward and zoom to; the rest dim. */
+  /** The entries to bring forward; the rest dim. The map zooms to them unless a click on it picked them. */
   selected: number[]
-  /** Names the selection over the map's top left corner. */
+  /** Names the selection at the spot that was clicked, except on a phone, where a card in `children` does. */
+  spotLabel?: ReactNode
   children?: ReactNode
   /** Draws every trip in one colour, for a range whose entries come from many days. */
   oneColor?: boolean
@@ -75,6 +103,7 @@ type Props = {
 export function DayMap({
   entries,
   selected,
+  spotLabel,
   children,
   oneColor = false,
   label,
@@ -92,6 +121,10 @@ export function DayMap({
   const [layer, setLayer] = useState(() => pickedLayer(LAYERS))
   const { credits, watch } = useMapCredits(layer)
   const fitted = useRef(false)
+  const [spot, setSpot] = useState<Spot | null>(null)
+  const [spotBox] = useState(() => document.createElement("div"))
+  // The entry the last click on the map picked, null for an empty spot, until the selection follows.
+  const clicked = useRef<number | null>(undefined)
   const latest = useRef({ entries, selected, oneColor, onSelect, position, dots, onDot, layer })
   latest.current = { entries, selected, oneColor, onSelect, position, dots, onDot, layer }
 
@@ -106,40 +139,46 @@ export function DayMap({
     })
     map.current = created
     watch(created)
+    const pickable = ["stay", "stay-name", "trip-line"]
     created.on("style.load", () => {
       addLayers(created)
       const { entries, selected, oneColor, position, dots } = latest.current
       ;(created.getSource("day") as GeoJSONSource).setData(featuresOf(entries, oneColor))
       ;(created.getSource("position") as GeoJSONSource).setData(positionOf(position))
       ;(created.getSource("dots") as GeoJSONSource).setData(dotsOf(dots))
-      highlight(created, selected)
+      highlight(created, entries, selected, !oneColor)
     })
     created.on("idle", () => nameDrawnRings(created))
     created.on("click", (event) => {
-      const { dots, onDot } = latest.current
+      const { entries, dots, onDot, onSelect } = latest.current
+      const { x, y } = event.point
+      const around: [LngLat, LngLat] = [
+        [x - REACH, y - REACH],
+        [x + REACH, y + REACH]
+      ]
       if (onDot && dots) {
-        const { x, y } = event.point
-        const near = created.queryRenderedFeatures(
-          [
-            [x - DOT_REACH, y - DOT_REACH],
-            [x + DOT_REACH, y + DOT_REACH]
-          ],
-          { layers: ["dots", "trip-line"] }
-        )
-        if (near.length) {
+        if (created.queryRenderedFeatures(around, { layers: ["dots", "trip-line"] }).length) {
           const points = coordinatesOf(dots)
           const away = (i: number) => created.project(points[i]).dist(event.point)
           onDot(points.reduce((best, _, i) => (away(i) < away(best) ? i : best), 0))
           return
         }
       }
-      const [hit] = created.queryRenderedFeatures(event.point, { layers: ["stay", "stay-name", "trip-line"] })
-      const entry = hit?.properties.entry as number | undefined
+      const [hit] = [
+        ...created.queryRenderedFeatures(event.point, { layers: pickable }),
+        ...created.queryRenderedFeatures(around, { layers: ["trip-line"] })
+      ]
       // Right after a day change the map can still show the old day's features.
-      latest.current.onSelect(entry !== undefined && entry < latest.current.entries.length ? entry : null)
+      const index = hit?.properties.entry as number
+      const picked = entries[index]
+      const entry = picked ? index : null
+      if (!PHONE.matches) {
+        clicked.current = entry
+        setSpot(picked ? spotOf(created, picked, event) : null)
+      }
+      onSelect(entry)
     })
     // One pair for all three, or moving from a name onto its ring would leave the ring with the default cursor.
-    const pickable = ["stay", "stay-name", "trip-line"]
     created.on("mouseenter", pickable, () => (created.getCanvas().style.cursor = "pointer"))
     created.on("mouseleave", pickable, () => (created.getCanvas().style.cursor = ""))
     const theme = () => created.setStyle(styleOf(latest.current.layer), { diff: false })
@@ -155,7 +194,7 @@ export function DayMap({
   useEffect(() => {
     const current = map.current!
     ;(current.getSource("day") as GeoJSONSource | undefined)?.setData(featuresOf(entries, oneColor))
-    if ((!entries.length && !position) || (fitOnce && fitted.current)) return
+    if ((!entries.length && !position) || (fitOnce && fitted.current) || (spot && selected.length)) return
     // A named place changes the entries but not the pick, so the map stays on it.
     fitTo(current, entries, selected, position, false)
     fitted.current = true
@@ -172,9 +211,29 @@ export function DayMap({
   const selectedKey = selected.join()
   useEffect(() => {
     const current = map.current!
-    if (current.getLayer("stay")) highlight(current, selected)
+    if (current.getLayer("stay")) highlight(current, entries, selected, !oneColor)
+    const entry = clicked.current
+    clicked.current = undefined
+    if (entry === null ? !selected.length : entry !== undefined && selected.includes(entry)) return
+    setSpot(null)
     fitTo(current, entries, selected, position, true)
   }, [selectedKey])
+
+  const labelled = spot !== null && Boolean(spotLabel)
+  useEffect(() => {
+    if (!labelled) return
+    const popup = new Popup({
+      anchor: spot.anchor,
+      className: "day-map-label",
+      closeButton: false,
+      closeOnClick: false,
+      focusAfterOpen: false,
+      maxWidth: "none",
+      offset: spot.anchor ? 6 : STAY_OFFSET
+    })
+    popup.setLngLat(spot.at).setDOMContent(spotBox).addTo(map.current!)
+    return () => void popup.remove()
+  }, [spot, labelled])
 
   const refit = useCallback(() => {
     const current = map.current
@@ -214,6 +273,7 @@ export function DayMap({
           </IconButton>
         </div>
       )}
+      {createPortal(spotLabel, spotBox)}
       {children}
     </section>
   )

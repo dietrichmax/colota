@@ -16,6 +16,8 @@ const PLACE_FIRST: ExpressionSpecification = ["get", "place"]
 // Street level: further out a trip's points would cover its line.
 const DOTS_MIN_ZOOM = 14
 
+const NOTHING: FilterSpecification = ["literal", false]
+
 // By the stay's start and not its index, so a filter left from the day before names nothing on the next.
 const namesOf = (starts: number[]): FilterSpecification => ["in", ["get", "start"], ["literal", starts]]
 
@@ -95,6 +97,13 @@ export function addLayers(map: MapLibre) {
       "circle-stroke-width": 1.5
     }
   })
+  map.addLayer({
+    id: "stay-halo",
+    type: "circle",
+    source: "day",
+    filter: NOTHING,
+    paint: { "circle-radius": 24, "circle-color": primary, "circle-opacity": 0.2 }
+  })
   // Under the rings, so a ring is placed first and a name that would cover one hides.
   map.addLayer({
     id: "stay-name",
@@ -159,16 +168,28 @@ export function nameDrawnRings(map: MapLibre) {
   if (JSON.stringify(map.getFilter("stay-name")) !== JSON.stringify(names)) map.setFilter("stay-name", names)
 }
 
-export function highlight(map: MapLibre, selected: number[]) {
+const isOneOf = (entries: number[]): ExpressionSpecification => ["in", ["get", "entry"], ["literal", entries]]
+
+/** The stays a single picked trip joins, which stay in sight with it. */
+const endsOf = (entries: Entry[], selected: number[]) =>
+  selected.length === 1 && entries[selected[0]]?.kind === "trip"
+    ? [selected[0] - 1, selected[0] + 1].filter((i) => entries[i]?.kind === "stay")
+    : []
+
+/** Brings the picked entries forward and dims the rest; `joined` keeps the stays at a picked trip's ends with it. */
+export function highlight(map: MapLibre, entries: Entry[], selected: number[], joined: boolean) {
   const none = selected.length === 0
-  const picked: ExpressionSpecification = ["in", ["get", "entry"], ["literal", selected]]
-  const opacity: ExpressionSpecification | number = none ? 1 : ["case", picked, 1, 0.3]
+  const picked = isOneOf(selected)
+  const shown = isOneOf(joined ? [...selected, ...endsOf(entries, selected)] : selected)
+  const opacity: ExpressionSpecification | number = none ? 1 : ["case", shown, 1, 0.3]
+  const stay = selected.length === 1 && entries[selected[0]]?.kind === "stay"
+  map.setFilter("stay-halo", stay ? ["all", ["==", ["geometry-type"], "Point"], picked] : NOTHING)
   for (const layer of ["trip-casing", "trip-line"]) map.setPaintProperty(layer, "line-opacity", opacity)
   map.setPaintProperty("stay", "icon-opacity", opacity)
   map.setPaintProperty("stay", "text-opacity", opacity)
   map.setPaintProperty("stay-name", "text-opacity", opacity)
   for (const layer of ["stay", "stay-name"])
-    map.setLayoutProperty(layer, "symbol-sort-key", none ? PLACE_FIRST : ["case", picked, 0, PLACE_FIRST])
+    map.setLayoutProperty(layer, "symbol-sort-key", none ? PLACE_FIRST : ["case", shown, 0, PLACE_FIRST])
   map.setPaintProperty("trip-line", "line-width", none ? 5 : ["case", picked, 8, 5])
   map.setPaintProperty("trip-casing", "line-width", none ? 8 : ["case", picked, 11, 8])
 }

@@ -24,7 +24,7 @@ export type RangeDays = {
 /**
  * Cuts each day into trips on its own, so the totals add up the days as the app's summary does and a trip over
  * midnight counts in part on each day. Places count across the whole range from its oldest day, so a number means
- * the same spot on every day, on the map and beside the bars. Points must be sorted by time.
+ * the same spot on the map on every day. Points must be sorted by time.
  */
 export function rangeDaysOf(
   points: Point[],

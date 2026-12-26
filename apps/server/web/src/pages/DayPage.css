@@ -1,6 +1,20 @@
 @media (max-width: 700px) {
   .day-stage {
-    height: max(420px, calc(100dvh - 320px));
+    height: max(420px, calc(100dvh - 400px));
+  }
+
+  /* At the thumb; the map credits move to the top for it. */
+  .day-stage .map-card {
+    inset: auto var(--space-sm) var(--space-sm);
+    max-width: none;
+    /* Clear of the menu at the bottom. */
+    scroll-margin-bottom: 88px;
+  }
+
+  .day-stage .day-map:has(> .map-card) .day-map-credits {
+    inset: var(--space-sm) auto auto var(--space-sm);
+    align-items: flex-start;
+    flex-direction: row-reverse;
   }
 
   .workspace[data-view="map"] .day-summary {
