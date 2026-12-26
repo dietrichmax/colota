@@ -86,3 +86,13 @@ export function TrackMark({ size = 24, strokeWidth = 1.5 }: Props) {
     </svg>
   )
 }
+
+/** A compass needle whose north half is filled, since Lucide's points north-east and looks the same from both ends. */
+export function NeedleIcon({ size = 20, strokeWidth = 1.5 }: Props) {
+  return (
+    <svg {...svgProps} width={size} height={size} strokeWidth={strokeWidth}>
+      <path d="M12 3 7.5 12h9z" fill="currentColor" vectorEffect="non-scaling-stroke" />
+      <path d="M7.5 12 12 21l4.5-9" vectorEffect="non-scaling-stroke" />
+    </svg>
+  )
+}
