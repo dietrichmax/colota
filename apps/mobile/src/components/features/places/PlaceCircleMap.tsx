@@ -49,6 +49,7 @@ export function PlaceCircleMap({ latitude, longitude, radius, name, accessibilit
         initialCenter={[longitude, latitude]}
         initialZoom={DEFAULT_MAP_ZOOM}
         onMapReady={() => setReady(true)}
+        northUp
       >
         <GeofenceLayers fills={layers.fills} labels={layers.labels} haloColor={colors.card} />
       </ColotaMapView>

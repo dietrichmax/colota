@@ -14,12 +14,12 @@ import type {
   ViewPadding
 } from "@maplibre/maplibre-react-native"
 import type { NativeSyntheticEvent } from "react-native"
-import { Compass } from "lucide-react-native"
 import { useIsFocused } from "@react-navigation/native"
 import { useTheme } from "../../../hooks/useTheme"
 import { useTimeout } from "../../../hooks/useTimeout"
 import {
   DEFAULT_MAP_ZOOM,
+  MAP_ANIMATION_DURATION_MS,
   MAP_SETTLE_MS,
   MAP_STYLE_URL_DARK,
   MAP_STYLE_URL_LIGHT,
@@ -28,11 +28,15 @@ import {
   space
 } from "../../../constants"
 import NativeLocationService from "../../../services/NativeLocationService"
+import { CompassNeedle } from "./CompassNeedle"
 import { MapActionButton, mapActionStyles } from "./MapActionButton"
 import { MapAttribution } from "./MapAttribution"
 import { logger } from "../../../utils/logger"
 import { t } from "../../../i18n/t"
 import { useTranslation } from "../../../i18n/useTranslation"
+
+/** Degrees the map may be off north or tilted before the compass shows. */
+const COMPASS_MIN_DEGREES = 3
 
 export interface ColotaMapRef {
   camera: CameraRef | null
@@ -49,6 +53,8 @@ interface Props {
   initialCenter: [number, number] // [lon, lat]
   initialZoom?: number
   onPress?: (coords: { latitude: number; longitude: number }) => void
+  /** The compass starts turning the camera, for MAP_ANIMATION_DURATION_MS. */
+  onCompassPress?: () => void
   onRegionDidChange?: (payload: RegionChangePayload) => void
   onMapReady?: () => void
   /** Once the map has settled after drawing, so a caller can read which symbols it placed. */
@@ -56,6 +62,8 @@ interface Props {
   cameraPadding?: ViewPadding
   controlsBottom?: number
   controlsEnd?: number
+  /** Keeps north up and the map flat, so it needs no compass. */
+  northUp?: boolean
   style?: StyleProp<ViewStyle>
   children?: React.ReactNode
 }
@@ -65,12 +73,14 @@ export const ColotaMapView = forwardRef<ColotaMapRef, Props>(function ColotaMapV
     initialCenter,
     initialZoom = DEFAULT_MAP_ZOOM,
     onPress,
+    onCompassPress,
     onRegionDidChange,
     onMapReady,
     onIdle,
     cameraPadding,
     controlsBottom,
     controlsEnd,
+    northUp,
     style,
     children
   },
@@ -85,6 +95,7 @@ export const ColotaMapView = forwardRef<ColotaMapRef, Props>(function ColotaMapV
   // Null until the setting is read: a default here would ask the default server on a phone set to its own.
   const [mapStyles, setMapStyles] = useState<{ light: string; dark: string } | null>(null)
   const [heading, setHeading] = useState(0)
+  const [pitch, setPitch] = useState(0)
 
   const isFocused = useIsFocused()
 
@@ -122,8 +133,9 @@ export const ColotaMapView = forwardRef<ColotaMapRef, Props>(function ColotaMapV
 
   const handleRegionDidChange = useCallback(
     (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
-      const { bearing, userInteraction, bounds } = event.nativeEvent
+      const { bearing, pitch: tilt, userInteraction, bounds } = event.nativeEvent
       setHeading(bearing ?? 0)
+      setPitch(tilt ?? 0)
       if (onRegionDidChange) {
         onRegionDidChange({ heading: bearing ?? 0, isUserInteraction: userInteraction, bounds })
       }
@@ -137,14 +149,16 @@ export const ColotaMapView = forwardRef<ColotaMapRef, Props>(function ColotaMapV
   }, [onIdle, settle])
 
   const handleCompassPress = useCallback(() => {
+    onCompassPress?.()
     if (cameraRef.current) {
       cameraRef.current.setStop({
         bearing: 0,
-        duration: 300,
+        pitch: 0,
+        duration: MAP_ANIMATION_DURATION_MS,
         easing: "ease"
       })
     }
-  }, [])
+  }, [onCompassPress])
 
   const handlePress = useCallback(
     (event: NativeSyntheticEvent<{ lngLat: [number, number] }>) => {
@@ -156,7 +170,9 @@ export const ColotaMapView = forwardRef<ColotaMapRef, Props>(function ColotaMapV
     [onPress]
   )
 
-  const showCompass = Math.abs(heading) > 3
+  // Android reports a bearing from 0 to 360.
+  const offNorth = Math.min(heading, 360 - heading)
+  const showCompass = offNorth > COMPASS_MIN_DEGREES || pitch > COMPASS_MIN_DEGREES
   const columnEnd = controlsEnd !== undefined && { right: controlsEnd }
   const attributionStyle = [
     mapActionStyles.right,
@@ -182,6 +198,8 @@ export const ColotaMapView = forwardRef<ColotaMapRef, Props>(function ColotaMapV
           attribution={false}
           logo={false}
           compass={false}
+          touchRotate={!northUp}
+          touchPitch={!northUp}
           onDidFinishLoadingMap={onMapReady}
           onDidFailLoadingMap={() => logger.error("[ColotaMapView] Map style failed to load")}
           onPress={onPress ? handlePress : undefined}
@@ -210,9 +228,7 @@ export const ColotaMapView = forwardRef<ColotaMapRef, Props>(function ColotaMapV
           accessibilityRole="button"
           accessibilityLabel={t("map.north")}
         >
-          <View style={{ transform: [{ rotate: `${-heading}deg` }] }}>
-            <Compass size={size.icon.md} color={colors.textLight} />
-          </View>
+          <CompassNeedle heading={heading} pitch={pitch} color={colors.textLight} />
         </MapActionButton>
       )}
 

@@ -635,7 +635,7 @@
   "map.centre": "Centrar el mapa en mi posición",
   "map.credits": "Créditos del mapa",
   "map.hideTrack": "Ocultar el recorrido de hoy",
-  "map.north": "Orientar el mapa al norte",
+  "map.north": "Restablecer la rotación y la inclinación del mapa",
   "map.role.mxd": "Alojamiento de teselas y los estilos de Colota",
   "map.role.ofm": "Teselas del planeta, reconstruidas semanalmente",
   "map.role.omt": "Esquema de teselas y estilos base",

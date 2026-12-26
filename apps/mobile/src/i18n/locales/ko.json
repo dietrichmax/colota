@@ -740,7 +740,7 @@
   "map.centre": "내 위치를 지도 가운데로",
   "map.credits": "지도 출처",
   "map.hideTrack": "오늘 경로 숨기기",
-  "map.north": "지도를 북쪽으로 맞추기",
+  "map.north": "지도 회전 및 기울기 초기화",
   "map.role.mxd": "타일 호스팅과 Colota 스타일",
   "map.role.ofm": "전 세계 타일, 매주 새로 생성",
   "map.role.omt": "타일 스키마와 기본 스타일",

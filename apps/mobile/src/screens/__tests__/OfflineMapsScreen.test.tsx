@@ -265,6 +265,13 @@ describe("the map", () => {
     expect(mockMapProps.mock.calls.at(-1)![0]).toMatchObject({ initialCenter: [0, 20] })
   })
 
+  // The download takes the view's bounding box, which covers more than a turned or tilted map shows.
+  it("keeps north up and the map flat", async () => {
+    const api = renderScreen()
+    await waitFor(() => expect(api.getByTestId("colota-map")).toBeTruthy())
+    expect(mockMapProps.mock.calls.at(-1)![0]).toMatchObject({ northUp: true })
+  })
+
   it("takes half the viewport, with a border that is always drawn and only recoloured", async () => {
     const api = await renderReady()
     expect(mapBox(api)).toMatchObject({

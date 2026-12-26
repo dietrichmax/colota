@@ -740,7 +740,7 @@
   "map.centre": "Centre map on my position",
   "map.credits": "Map credits",
   "map.hideTrack": "Hide today's track",
-  "map.north": "Reset map to north",
+  "map.north": "Reset map rotation and tilt",
   "map.role.mxd": "Tile hosting and the Colota styles",
   "map.role.ofm": "Planet tiles, rebuilt weekly",
   "map.role.omt": "Tile schema and base styles",

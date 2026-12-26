@@ -698,7 +698,7 @@
   "map.centre": "現在地を地図の中心にする",
   "map.credits": "地図のクレジット",
   "map.hideTrack": "今日の軌跡を隠す",
-  "map.north": "地図を北向きに戻す",
+  "map.north": "地図の回転と傾きをリセット",
   "map.role.mxd": "タイルのホスティングと Colota のスタイル",
   "map.role.ofm": "毎週再構築される全世界のタイル",
   "map.role.omt": "タイルスキーマと基本スタイル",
