@@ -740,7 +740,7 @@
   "map.centre": "Térkép középre a helyzetemre",
   "map.credits": "A térkép forrásai",
   "map.hideTrack": "A mai nyomvonal elrejtése",
-  "map.north": "Térkép északra fordítása",
+  "map.north": "Térkép forgatásának és dőlésének visszaállítása",
   "map.role.mxd": "Csempetárhely és a Colota-stílusok",
   "map.role.ofm": "Az egész Föld csempéi, hetente újraépítve",
   "map.role.omt": "Csempeséma és alapstílusok",

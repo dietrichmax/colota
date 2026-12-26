@@ -635,7 +635,7 @@
   "map.centre": "将地图居中到我的位置",
   "map.credits": "地图署名",
   "map.hideTrack": "隐藏今天的轨迹",
-  "map.north": "将地图重置为朝北",
+  "map.north": "重置地图旋转和倾斜",
   "map.role.mxd": "瓦片托管和 Colota 样式",
   "map.role.ofm": "每周重建的行星瓦片",
   "map.role.omt": "瓦片架构和基础样式",

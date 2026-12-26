@@ -42,9 +42,9 @@ import NativeLocationService from "../../../../services/NativeLocationService"
 const padding = { top: 40, right: 64, bottom: 200, left: 16 }
 const center: [number, number] = [11.5, 48.1]
 
-function rotateMap(getByTestId: (id: string) => any) {
+function rotateMap(getByTestId: (id: string) => any, bearing = 90, pitch = 0) {
   fireEvent(getByTestId("mapview"), "regionDidChange", {
-    nativeEvent: { bearing: 90, userInteraction: true, bounds: [0, 0, 1, 1] }
+    nativeEvent: { bearing, pitch, userInteraction: true, bounds: [0, 0, 1, 1] }
   })
 }
 
@@ -179,7 +179,7 @@ describe("ColotaMapView control slots", () => {
     rotateMap(getByTestId)
 
     expect(bottomOf(getByRole("button", { name: "Show map attribution" }))).toBe(controlsBottom)
-    expect(bottomOf(getByRole("button", { name: "Reset map to north" }))).toBe(
+    expect(bottomOf(getByRole("button", { name: "Reset map rotation and tilt" }))).toBe(
       controlsBottom + 2 * (size.iconColumn + space.lg)
     )
   })
@@ -191,7 +191,7 @@ describe("ColotaMapView control slots", () => {
     rotateMap(getByTestId)
 
     expect(rightOf(getByRole("button", { name: "Show map attribution" }))).toBe(64)
-    expect(rightOf(getByRole("button", { name: "Reset map to north" }))).toBe(64)
+    expect(rightOf(getByRole("button", { name: "Reset map rotation and tilt" }))).toBe(64)
   })
 
   it("gives the attribution disc the same touch slop as every other disc in the column", async () => {
@@ -219,18 +219,44 @@ describe("ColotaMapView control slots", () => {
 
     expect(bottomOf(getByRole("button", { name: "Show map attribution" }))).toBe(defaultBottom)
     expect(rightOf(getByRole("button", { name: "Show map attribution" }))).toBe(space.lg)
-    expect(bottomOf(getByRole("button", { name: "Reset map to north" }))).toBe(
+    expect(bottomOf(getByRole("button", { name: "Reset map rotation and tilt" }))).toBe(
       space.xxl + 2 * (size.iconColumn + space.lg)
     )
   })
 
-  it("names the compass for a screen reader and hides it while the map points north", async () => {
-    const { queryByRole, getByRole, getByTestId } = await renderLoaded(<ColotaMapView initialCenter={center} />)
+  it("shows the compass while the map is turned or tilted and resets both with one press", async () => {
+    const onCompassPress = jest.fn()
+    const { queryByRole, getByRole, getByTestId } = await renderLoaded(
+      <ColotaMapView initialCenter={center} onCompassPress={onCompassPress} />
+    )
+    const compass = { name: "Reset map rotation and tilt" }
 
-    expect(queryByRole("button", { name: "Reset map to north" })).toBeNull()
-    rotateMap(getByTestId)
+    expect(queryByRole("button", compass)).toBeNull()
+    rotateMap(getByTestId, 0, 40)
+    fireEvent.press(getByRole("button", compass))
+    expect(mockSetStop).toHaveBeenCalledWith(expect.objectContaining({ bearing: 0, pitch: 0 }))
+    expect(onCompassPress).toHaveBeenCalledTimes(1)
 
-    fireEvent.press(getByRole("button", { name: "Reset map to north" }))
-    expect(mockSetStop).toHaveBeenCalledWith(expect.objectContaining({ bearing: 0 }))
+    rotateMap(getByTestId, 0, 2)
+    expect(queryByRole("button", compass)).toBeNull()
+  })
+
+  it("treats a bearing just below 360 as north", async () => {
+    const { queryByRole, getByTestId } = await renderLoaded(<ColotaMapView initialCenter={center} />)
+    const compass = { name: "Reset map rotation and tilt" }
+
+    rotateMap(getByTestId, 359)
+    expect(queryByRole("button", compass)).toBeNull()
+    rotateMap(getByTestId, 350)
+    expect(queryByRole("button", compass)).toBeTruthy()
+  })
+
+  it("lets the map turn and tilt unless a screen keeps north up", async () => {
+    const free = await renderLoaded(<ColotaMapView initialCenter={center} />)
+    expect(free.getByTestId("mapview").props).toMatchObject({ touchRotate: true, touchPitch: true })
+    free.unmount()
+
+    const fixed = await renderLoaded(<ColotaMapView initialCenter={center} northUp />)
+    expect(fixed.getByTestId("mapview").props).toMatchObject({ touchRotate: false, touchPitch: false })
   })
 })
