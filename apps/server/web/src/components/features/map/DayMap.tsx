@@ -19,6 +19,7 @@ import {
   nameDrawnRings,
   positionOf
 } from "./dayLayers.ts"
+import { CompassButton } from "./CompassButton.tsx"
 import { FullScreenButton } from "./FullScreenButton.tsx"
 import { MapCredits } from "./MapCredits.tsx"
 import { MapLayersMenu } from "./MapLayersMenu.tsx"
@@ -117,6 +118,7 @@ export function DayMap({
   const frame = useRef<HTMLElement>(null)
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibre | null>(null)
+  const [shownMap, setShownMap] = useState<MapLibre | null>(null)
   const [creditsOpen, setCreditsOpen] = useState(false)
   const [layer, setLayer] = useState(() => pickedLayer(LAYERS))
   const { credits, watch } = useMapCredits(layer)
@@ -138,6 +140,7 @@ export function DayMap({
       zoom: 1
     })
     map.current = created
+    setShownMap(created)
     watch(created)
     const pickable = ["stay", "stay-name", "trip-line"]
     created.on("style.load", () => {
@@ -257,6 +260,7 @@ export function DayMap({
         <MapLayersMenu layer={layer} onPick={pickLayer} onManage={onManageLayers} />
         {(entries.length > 0 || position) && <FullScreenButton target={frame} onChange={refit} />}
         <ZoomButtons map={map} />
+        {shownMap && <CompassButton map={shownMap} />}
       </div>
       {credits.length > 0 && (
         <div className={creditsOpen ? "day-map-credits open" : "day-map-credits"}>

@@ -5,10 +5,11 @@
 
 import type { FeatureCollection } from "geojson"
 import { type FilterSpecification, type GeoJSONSource, LngLatBounds, Map as MapLibre } from "maplibre-gl"
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { MAP_ANIMATION_DURATION_MS } from "../../../../../../../packages/shared/src/map.ts"
 import { circleOf } from "../../../places/circle.ts"
 import { mapName } from "../history/entryText.ts"
+import { CompassButton } from "./CompassButton.tsx"
 import { MapCredits } from "./MapCredits.tsx"
 import { useMapCredits } from "../../../hooks/useMapCredits.ts"
 import { DARK, MAP_PADDING, styleOf, token, transformRequest } from "./mapSetup.ts"
@@ -115,6 +116,7 @@ function fit(map: MapLibre, places: MapPlace[], interactive: boolean, animate: b
 export function PlaceMap({ places, label, interactive = false, marked = null, onMark, onOpen }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibre | null>(null)
+  const [shownMap, setShownMap] = useState<MapLibre | null>(null)
   const { credits, watch } = useMapCredits(null)
   const latest = useRef({ places, marked, onMark, onOpen })
   latest.current = { places, marked, onMark, onOpen }
@@ -130,6 +132,7 @@ export function PlaceMap({ places, label, interactive = false, marked = null, on
       zoom: 16
     })
     map.current = created
+    setShownMap(created)
     watch(created)
     fit(created, places, interactive, false)
     created.on("style.load", () => {
@@ -174,6 +177,7 @@ export function PlaceMap({ places, label, interactive = false, marked = null, on
       {interactive && (
         <div className="day-map-controls">
           <ZoomButtons map={map} />
+          {shownMap && <CompassButton map={shownMap} />}
         </div>
       )}
       {credits.length > 0 && (
