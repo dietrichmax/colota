@@ -962,8 +962,8 @@ class LocationForegroundServiceTest {
     @Test
     fun `the second fix outside ends the pause and saves the anchor, the first and itself`() = runServiceTest {
         val saved = savedTimes()
-        // A slow server must not change the order
-        coEvery { syncManager.queueAndSend(any(), any()) } coAnswers { delay(1_000) }
+        // Nobody at home answers on mobile data, and an app killed meanwhile must not lose the start of the trip
+        coEvery { syncManager.queueAndSendAll(any()) } coAnswers { delay(60_000) }
         pauseAt(homeGeofence)
 
         invokeHandleLocationUpdate(mockLocation(time = 1_000_000L))
@@ -974,9 +974,29 @@ class LocationForegroundServiceTest {
         assertFalse(getField("insidePauseZone"))
         assertNull(getField<String?>("currentZoneName"))
         verify { LocationServiceModule.sendPauseZoneEvent(false, "Home") }
-        advanceTimeBy(60_001)
         assertEquals(listOf(999L, 1_000L, 1_005L), saved)
+        advanceTimeBy(60_001)
+        assertEquals(3, saved.size)
         verify(exactly = 0) { locationProvider.getCurrentLocation(any(), any()) }
+    }
+
+    @Test
+    fun `the leave of a pause zone goes out after the points of the departure`() = runServiceTest {
+        savedTimes()
+        coEvery { syncManager.queueAndSendAll(any()) } coAnswers { delay(1_000) }
+        setField("config", getField<ServiceConfig>("config").copy(sendTransitions = true))
+        every { geofenceHelper.getEnabledRegions() } returns listOf(homeRegion)
+        every { dbHelper.getSetting(SettingsKeys.GEOFENCE_STATE) } returns "{\"1\":true}"
+        getField<GeofenceTransitions>("geofenceTransitions").restore()
+        pauseAt(homeGeofence)
+
+        invokeHandleLocationUpdate(mockLocation(time = 1_000_000L))
+        invokeHandleLocationUpdate(mockLocation(time = 1_005_000L))
+
+        // A server that hears of the leave first reports a phone away from home at its home position
+        coVerify(exactly = 0) { syncManager.queueTransitions(any()) }
+        advanceTimeBy(1_001)
+        coVerify(exactly = 1) { syncManager.queueTransitions(match { it.single().getString("event") == "leave" }) }
     }
 
     @Test
@@ -2225,6 +2245,32 @@ class LocationForegroundServiceTest {
         invokeRecheckZoneWithLocation(location)
 
         verify { LocationServiceModule.sendPauseZoneEvent(true, "Home", "wifi") }
+    }
+
+    @Test
+    fun `standing still during a wifi pause keeps wifi as the reason`() {
+        setField("insidePauseZone", true)
+        setField("currentZoneName", "Home")
+        setField("currentZoneGeofence", geofence("Home", pauseOnWifi = true, pauseOnMotionless = true))
+        setField("isWifiPaused", true)
+
+        invokeOnMotionStateChange(MotionState.STATIONARY)
+
+        // The bridge and the notification answer wifi while both hold
+        verify { LocationServiceModule.sendPauseZoneEvent(true, "Home", "wifi") }
+    }
+
+    @Test
+    fun `a service stopped for a restore stops watching the wifi although it cannot write`() {
+        val connectivity = mockk<android.net.ConnectivityManager>(relaxed = true)
+        every { service.getSystemService(Context.CONNECTIVITY_SERVICE) } returns connectivity
+        val callback = mockk<android.net.ConnectivityManager.NetworkCallback>(relaxed = true)
+        setField("wifiCallback", callback)
+        every { dbHelper.saveSetting(any(), any()) } throws IllegalStateException("restore in progress")
+
+        invokeOnDestroy()
+
+        verify { connectivity.unregisterNetworkCallback(callback) }
     }
 
     @Test
@@ -3489,9 +3535,9 @@ class LocationForegroundServiceTest {
     }
 
     private fun invokeExitPauseZone() {
-        val method = LocationForegroundService::class.java.getDeclaredMethod("exitPauseZone")
+        val method = LocationForegroundService::class.java.getDeclaredMethod("exitPauseZone", Location::class.java)
         method.isAccessible = true
-        method.invoke(service)
+        method.invoke(service, null)
     }
 
     private fun invokePushConfigToSyncManager() {
@@ -3606,10 +3652,10 @@ class LocationForegroundServiceTest {
 
     private fun invokeSaveAnchorPoint(geofence: GeofenceHelper.Geofence) {
         val method = LocationForegroundService::class.java.getDeclaredMethod(
-            "saveAnchorPoint", GeofenceHelper.Geofence::class.java, Location::class.java
+            "saveAnchorPoint", GeofenceHelper.Geofence::class.java, Location::class.java, Location::class.java
         )
         method.isAccessible = true
-        method.invoke(service, geofence, null)
+        method.invoke(service, geofence, null, null)
     }
 
     // =========================================================================

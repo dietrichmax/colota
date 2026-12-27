@@ -64,6 +64,12 @@ class FixRecorderTest {
         return payload.captured
     }
 
+    private fun sentDeparture(): List<JSONObject> {
+        val points = slot<List<Pair<Long, JSONObject>>>()
+        coVerify(exactly = 1) { sync.queueAndSendAll(capture(points)) }
+        return points.captured.map { it.second }
+    }
+
     private fun JSONObject.inRegions(): List<String>? =
         optJSONArray("inregions")?.let { names -> List(names.length()) { names.getString(it) } }
 
@@ -71,7 +77,7 @@ class FixRecorderTest {
     fun `a fix is saved and sent with what the phone reported`() = runTest {
         config = config.copy(fieldMap = """{"vel":"speed"}""", customFields = """[{"key":"device","value":"phone"}]""")
 
-        recorder.saveFix(fix().apply { altitude = 50.7; speed = 5f; bearing = 90f }, 80, 2, inRegions = null)
+        recorder.saveFix(fix().apply { altitude = 50.7; speed = 5f; bearing = 90f }, 80, 2, emptyList())
 
         verify { db.saveLocation(52.52, 13.405, 10.0, 50, 5.0, 90.0, 80, 2, 1_000) }
         val payload = sentPayload()
@@ -82,7 +88,7 @@ class FixRecorderTest {
 
     @Test
     fun `altitude and speed the phone did not report stay empty, a missing bearing is north`() = runTest {
-        recorder.saveFix(fix(), 80, 2, inRegions = null)
+        recorder.saveFix(fix(), 80, 2, emptyList())
 
         verify { db.saveLocation(52.52, 13.405, 10.0, null, null, 0.0, 80, 2, 1_000) }
     }
@@ -103,7 +109,7 @@ class FixRecorderTest {
 
     @Test
     fun `an unreachable server does not delay a fix on the map`() = runTest {
-        recorder.saveFix(fix(), 80, 2, inRegions = null)
+        recorder.saveFix(fix(), 80, 2, emptyList())
 
         coVerifyOrder {
             db.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any())
@@ -125,17 +131,35 @@ class FixRecorderTest {
     }
 
     @Test
-    fun `an anchor claims no movement, moves no dot on the map and waits for the sync interval`() = runTest {
-        recorder.saveAnchor(home, 999_000, 80, 2)
+    fun `the anchor of a departure claims no movement and moves no dot on the map`() = runTest {
+        recorder.saveDeparture(home, 999_000, emptyList(), 80, 2)
 
         verify { db.saveLocation(52.52, 13.405, 0.0, null, null, null, 80, 2, 999) }
         verify(exactly = 0) { LocationServiceModule.sendLocationEvent(any(), any(), any()) }
-        val payload = sentPayload()
-        assertEquals(52.52, payload.getDouble("lat"), 0.0)
-        assertEquals(999L, payload.getLong("tst"))
-        assertFalse(payload.has("vel"))
+        val anchor = sentDeparture().single()
+        assertEquals(52.52, anchor.getDouble("lat"), 0.0)
+        assertEquals(999L, anchor.getLong("tst"))
+        assertFalse(anchor.has("vel"))
         // Only a heartbeat moves the heartbeat clock
         verify(exactly = 0) { db.saveSetting(any(), any()) }
+    }
+
+    @Test
+    fun `a departure is saved and on the map before its first send, and goes out in order`() = runTest {
+        val first = fix(lat = 52.6, atSec = 1_000)
+        val second = fix(lat = 52.61, atSec = 1_005)
+
+        recorder.saveDeparture(home, 999_000, listOf(first, second), 80, 2)
+
+        coVerifyOrder {
+            db.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), 999)
+            db.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), 1_000)
+            LocationServiceModule.sendLocationEvent(first, 80, 2)
+            db.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), 1_005)
+            LocationServiceModule.sendLocationEvent(second, 80, 2)
+            sync.queueAndSendAll(any())
+        }
+        assertEquals(listOf(999L, 1_000L, 1_005L), sentDeparture().map { it.getLong("tst") })
     }
 
     @Test
@@ -148,39 +172,41 @@ class FixRecorderTest {
     }
 
     @Test
-    fun `the departure anchor names the zone it leaves`() = runTest {
+    fun `a departure names the zone on its anchor and not on the fixes outside`() = runTest {
         config = config.copy(sendInRegions = true)
 
-        recorder.saveAnchor(home, 999_000, 80, 2)
+        recorder.saveDeparture(home, 999_000, listOf(fix(lat = 52.6)), 80, 2)
 
-        assertEquals(listOf("Home"), sentPayload().inRegions())
+        assertEquals(listOf(listOf("Home"), null), sentDeparture().map { it.inRegions() })
     }
 
     @Test
-    fun `a fix the report did not place gets the names at its position`() = runTest {
+    fun `a fix that leaves one zone inside another geofence names that one`() = runTest {
         config = config.copy(sendInRegions = true)
+        every { geofences.getEnabledRegions() } returns
+            listOf(homeRegion, GeofenceHelper.Region(2, "Town", 52.52, 13.405, 20_000.0))
 
-        recorder.saveFix(fix(), 80, 2, inRegions = null)
+        recorder.saveDeparture(home, 999_000, listOf(fix(lat = 52.6)), 80, 2)
 
-        assertEquals(listOf("Home"), sentPayload().inRegions())
+        assertEquals(listOf(listOf("Home", "Town"), listOf("Town")), sentDeparture().map { it.inRegions() })
     }
 
     @Test
-    fun `a fix the report placed keeps the names of the report`() = runTest {
+    fun `a fix keeps the names of the report, whatever its position says`() = runTest {
         config = config.copy(sendInRegions = true)
 
-        recorder.saveFix(fix(), 80, 2, inRegions = emptyList())
+        recorder.saveFix(fix(), 80, 2, inRegions = listOf("Work"))
 
-        assertFalse(sentPayload().has("inregions"))
+        assertEquals(listOf("Work"), sentPayload().inRegions())
     }
 
     @Test
     fun `points the service places itself carry no geofences while the switch is off`() = runTest {
         recorder.saveHeartbeat(home, 80, 2)
-        recorder.saveAnchor(home, 999_000, 80, 2)
+        recorder.saveDeparture(home, 999_000, emptyList(), 80, 2)
 
         assertFalse(sentPayload(bypassInterval = true).has("inregions"))
-        assertFalse(sentPayload().has("inregions"))
+        assertFalse(sentDeparture().single().has("inregions"))
     }
 
     @Test

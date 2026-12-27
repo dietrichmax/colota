@@ -2446,6 +2446,95 @@ class SyncManagerTest {
     }
 
     @Test
+    fun `points sent together are all queued before the first send and go out in order`() = scope.runTest {
+        configurePerItem()
+        coEvery { networkMonitor.isNetworkAvailable() } returns true
+        fakeQueue(0)
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } coAnswers { delay(10_000); BatchResult.Success }
+
+        launch { syncManager.queueAndSendAll(listOf(500L to JSONObject().put("lat", 1.0), 501L to JSONObject().put("lat", 2.0))) }
+        advanceTimeBy(100)
+        // The first send still waits, and a point outside the queue would never reach the server if the app is killed now
+        verify { dbHelper.addToQueue(500L, any()); dbHelper.addToQueue(501L, any()) }
+        coVerify(exactly = 1) { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) }
+
+        advanceUntilIdle()
+        coVerifyOrder {
+            networkManager.sendToEndpoint(match { it.optDouble("lat") == 1.0 }, any(), any(), any(), any())
+            networkManager.sendToEndpoint(match { it.optDouble("lat") == 2.0 }, any(), any(), any(), any())
+        }
+    }
+
+    @Test
+    fun `a flush does not post a point that waits for the send before it`() = scope.runTest {
+        configurePerItem()
+        coEvery { networkMonitor.isNetworkAvailable() } returns true
+        fakeQueue(0)
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } coAnswers { delay(1_000); BatchResult.Success }
+
+        launch { syncManager.queueAndSendAll(listOf(500L to JSONObject().put("lat", 1.0), 501L to JSONObject().put("lat", 2.0))) }
+        launch { syncManager.manualFlush() }
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { networkManager.sendToEndpoint(match { it.optDouble("lat") == 1.0 }, any(), any(), any(), any()) }
+        coVerify(exactly = 1) { networkManager.sendToEndpoint(match { it.optDouble("lat") == 2.0 }, any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a rate limit on one point leaves it and the ones after it queued`() = scope.runTest {
+        configurePerItem()
+        fakeQueue(0)
+        coEvery { networkMonitor.isNetworkAvailable() } returns true
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } returns BatchResult.RateLimited(30)
+
+        syncManager.queueAndSendAll(listOf(500L to JSONObject().put("lat", 1.0), 501L to JSONObject().put("lat", 2.0)))
+
+        assertEquals(2, dbHelper.getQueuedCount())
+        coVerify(exactly = 1) { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a point that waited is not sent once the wifi is gone`() = scope.runTest {
+        syncManager.updateConfig(
+            endpoint = "https://example.com",
+            syncIntervalSeconds = 0,
+            retryIntervalSeconds = 30,
+            isOfflineMode = false,
+            syncCondition = "wifi_any",
+            syncSsid = "",
+            authHeaders = emptyMap()
+        )
+        every { networkMonitor.isNetworkAvailable() } returns true
+        var onWifi = true
+        every { networkMonitor.isUnmeteredConnection() } answers { onWifi }
+        // Leaving home drops the wifi while the first send still waits
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } coAnswers { onWifi = false; BatchResult.Success }
+
+        syncManager.queueAndSendAll(listOf(500L to JSONObject().put("lat", 1.0), 501L to JSONObject().put("lat", 2.0)))
+
+        coVerify(exactly = 1) { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a flush between two queued points does not post the first one a second time`() = scope.runTest {
+        configurePerItem()
+        coEvery { networkMonitor.isNetworkAvailable() } returns true
+        fakeQueue(0)
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } returns BatchResult.Success
+        every { dbHelper.addToQueue(501L, any()) } answers {
+            launch(Dispatchers.Unconfined) { syncManager.manualFlush() }
+            99L
+        }
+
+        syncManager.queueAndSendAll(
+            listOf(500L to JSONObject().put("lat", 1.0).put("lon", 1.0), 501L to JSONObject().put("lat", 2.0).put("lon", 2.0))
+        )
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { networkManager.sendToEndpoint(match { it.optDouble("lat") == 1.0 }, any(), any(), any(), any()) }
+    }
+
+    @Test
     fun `a manual flush cancelled while it waits still sends its ending event`() = scope.runTest {
         mockkObject(LocationServiceModule.Companion)
         every { LocationServiceModule.sendSyncProgressEvent(any(), any(), any(), any()) } returns true
