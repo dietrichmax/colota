@@ -95,7 +95,7 @@ class SyncManager(
     /** Set while a manual flush waits on [syncMutex]; the running pass reports to its screen, which gives up on silence. */
     @Volatile private var waitingFlushTotal: Int? = null
 
-    /** Queue rows an instant send is posting; a pass skips them instead of posting them a second time. */
+    /** Queue rows an instant send is posting or about to post; a pass skips them instead of posting them a second time. */
     private val instantInFlight: MutableSet<Long> = ConcurrentHashMap.newKeySet()
 
     /** A new interval or a flush that was cut off. */
@@ -333,51 +333,62 @@ class SyncManager(
         }
     }
 
-    suspend fun queueAndSend(locationId: Long, payload: JSONObject, bypassInterval: Boolean = false) {
+    suspend fun queueAndSend(locationId: Long, payload: JSONObject, bypassInterval: Boolean = false) =
+        queueAndSendAll(listOf(locationId to payload), bypassInterval)
+
+    /** Queues all [points] (location id to payload) before the first send, which can wait out a network timeout. */
+    suspend fun queueAndSendAll(points: List<Pair<Long, JSONObject>>, bypassInterval: Boolean = false) {
         if (config.isOfflineMode) {
-            AppLogger.d(TAG, "Skipping queue for location $locationId - offline mode")
+            AppLogger.d(TAG, "Skipping queue for ${points.size} location(s) - offline mode")
             return
         }
 
-        val queueId = dbHelper.addToQueue(locationId, payload.toString())
-
-        invalidateQueueCache()
-
-        val current = config
-        if (current.endpoint.isBlank()) {
-            AppLogger.d(TAG, "Queued location $locationId - no endpoint configured")
-            return
-        }
-
-        if ((current.syncIntervalSeconds == 0 || bypassInterval) && isSyncAllowed(current)) {
-            // Registered before the lock check: a later pass skips this row, a running one may already hold it
-            instantInFlight.add(queueId)
-            try {
-                if (syncMutex.isLocked) {
-                    AppLogger.d(TAG, "Instant send deferred: a sync is running")
-                    return
-                }
-                if (rateLimitWaitSeconds() > 0) {
-                    AppLogger.d(TAG, "Instant send deferred: rate limited")
-                    return
-                }
-                AppLogger.d(TAG, "Instant send")
-                val result = networkManager.sendToEndpoint(
-                    payload, current.endpoint, current.authHeaders, current.httpMethod, current.apiFormat
-                )
-
-                if (result == BatchResult.Success) {
-                    dbHelper.markLocationsSent(listOf(locationId))
-                    dbHelper.removeFromQueueByLocationId(locationId)
-                    invalidateQueueCache()
-                    markSuccess()
-                } else {
-                    if (result is BatchResult.RateLimited) noteRateLimit(result.retryAfterSeconds)
-                    retryReason(result)?.let { dbHelper.incrementRetryCount(queueId, it) }
-                }
-            } finally {
-                instantInFlight.remove(queueId)
+        val queueIds = mutableListOf<Long>()
+        try {
+            points.forEach { (locationId, payload) ->
+                val queueId = dbHelper.addToQueue(locationId, payload.toString())
+                queueIds.add(queueId)
+                // Registered at once: a later pass skips this row, a running one may already hold it
+                instantInFlight.add(queueId)
             }
+            invalidateQueueCache()
+
+            val current = config
+            if (current.endpoint.isBlank()) {
+                AppLogger.d(TAG, "Queued ${points.size} location(s) - no endpoint configured")
+                return
+            }
+            if (current.syncIntervalSeconds != 0 && !bypassInterval) return
+            if (syncMutex.isLocked) {
+                AppLogger.d(TAG, "Instant send deferred: a sync is running")
+                return
+            }
+            points.forEachIndexed { i, (locationId, payload) -> sendInstantly(queueIds[i], locationId, payload) }
+        } finally {
+            instantInFlight.removeAll(queueIds)
+        }
+    }
+
+    private suspend fun sendInstantly(queueId: Long, locationId: Long, payload: JSONObject) {
+        val current = config
+        if (!isSyncAllowed(current)) return
+        if (rateLimitWaitSeconds() > 0) {
+            AppLogger.d(TAG, "Instant send deferred: rate limited")
+            return
+        }
+        AppLogger.d(TAG, "Instant send")
+        val result = networkManager.sendToEndpoint(
+            payload, current.endpoint, current.authHeaders, current.httpMethod, current.apiFormat
+        )
+
+        if (result == BatchResult.Success) {
+            dbHelper.markLocationsSent(listOf(locationId))
+            dbHelper.removeFromQueueByLocationId(locationId)
+            invalidateQueueCache()
+            markSuccess()
+        } else {
+            if (result is BatchResult.RateLimited) noteRateLimit(result.retryAfterSeconds)
+            retryReason(result)?.let { dbHelper.incrementRetryCount(queueId, it) }
         }
     }
 

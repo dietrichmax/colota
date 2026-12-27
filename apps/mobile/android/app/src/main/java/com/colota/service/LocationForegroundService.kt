@@ -1021,16 +1021,16 @@ class LocationForegroundService : Service() {
      * Applies zone entry/exit state transitions common to both live location updates
      * and manual zone rechecks. Returns the job of [exitPauseZone] if a zone exit was triggered.
      */
-    private fun applyZoneTransition(zone: GeofenceHelper.Geofence?): Job? {
+    private fun applyZoneTransition(zone: GeofenceHelper.Geofence?, streamed: Location? = null): Job? {
         return when {
             zone != null && (!insidePauseZone || zone.id != currentZoneGeofence?.id) -> {
                 // The fix before this one was already outside both zones
-                val exitJob = if (pauseDeparture.firstOutside != null) exitPauseZone() else null
+                val exitJob = if (pauseDeparture.firstOutside != null) exitPauseZone(streamed) else null
                 startEntryDelay(zone)
                 exitJob
             }
             zone == null && pendingPauseZone != null -> { cancelEntryDelay(); null }
-            zone == null && insidePauseZone -> exitPauseZone()
+            zone == null && insidePauseZone -> exitPauseZone(streamed)
             else -> null
         }
     }
@@ -1132,14 +1132,13 @@ class LocationForegroundService : Service() {
             if (transitions.isNotEmpty()) serviceScope?.launch { fixRecorder.sendTransitions(transitions, location, inRegions, bat, batStatus) }
             return
         }
-        val exitJob = applyZoneTransition(zone)
+        val exitJob = applyZoneTransition(zone, location)
 
         val (battery, batteryStatus) = deviceInfoHelper.getCachedBatteryStatus()
 
         serviceScope?.launch {
-            exitJob?.join()
-            // After a hold the report has yet to see the fix that came before this one
-            fixRecorder.saveFix(location, battery, batteryStatus, if (exitJob == null) inRegions else null)
+            // The exit saves the fix that ended the pause; a leave event must not overtake it
+            if (exitJob != null) exitJob.join() else fixRecorder.saveFix(location, battery, batteryStatus, inRegions)
             fixRecorder.sendTransitions(transitions, location, inRegions, battery, batteryStatus)
 
             withContext(Dispatchers.Main) { updateNotification() }
@@ -1224,8 +1223,8 @@ class LocationForegroundService : Service() {
     }
 
 
-    /** Returns the job that saves the anchor point and the first fix outside, which the next fix waits for. */
-    private fun exitPauseZone(): Job? {
+    /** Returns the job that saves the anchor point, the first fix outside and [streamed], the fix that ended the pause. */
+    private fun exitPauseZone(streamed: Location? = null): Job? {
         val exitedGeofence = currentZoneGeofence
         val exitedName = currentZoneName
         val wasWifiPaused = isWifiPaused
@@ -1238,7 +1237,7 @@ class LocationForegroundService : Service() {
 
         stopZoneHolds()
 
-        val exitJob = exitedGeofence?.let { saveAnchorPoint(it, firstOutside) }
+        val exitJob = exitedGeofence?.let { saveAnchorPoint(it, firstOutside, streamed) }
 
         // Resume GPS if it was stopped by any zone pause hold
         if (wasWifiPaused || wasMotionlessPaused) setupLocationUpdates()
@@ -1281,7 +1280,7 @@ class LocationForegroundService : Service() {
         dbHelper.saveSetting(SettingsKeys.PAUSE_ZONE_WIFI_ACTIVE, "true")
         stopLocationUpdates()
         refreshNotificationForCurrentState()
-        LocationServiceModule.sendPauseZoneEvent(true, currentZoneName, "wifi")
+        LocationServiceModule.sendPauseZoneEvent(true, currentZoneName, pauseReason())
         AppLogger.i(TAG, "Unmetered network available - WiFi pause active")
     }
 
@@ -1327,7 +1326,7 @@ class LocationForegroundService : Service() {
                             isWifiPaused = false
                             dbHelper.saveSetting(SettingsKeys.PAUSE_ZONE_WIFI_ACTIVE, "false")
                             maybeResumeGps()
-                            LocationServiceModule.sendPauseZoneEvent(true, currentZoneName, if (isMotionlessPaused) "motionless" else null)
+                            LocationServiceModule.sendPauseZoneEvent(true, currentZoneName, pauseReason())
                             AppLogger.i(TAG, "GPS resumed after unmetered network lost")
                         }
                     }
@@ -1348,13 +1347,15 @@ class LocationForegroundService : Service() {
         wifiResumeJob = null
         unmeteredNetworkCount = 0
         isWifiPaused = false
+        wifiCallback?.let { cb ->
+            wifiCallback = null
+            try {
+                val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+                cm.unregisterNetworkCallback(cb)
+            } catch (_: Exception) {}
+        }
+        // Last: during a restore this write throws, and the callback would outlive the service
         dbHelper.saveSetting(SettingsKeys.PAUSE_ZONE_WIFI_ACTIVE, "false")
-        val cb = wifiCallback ?: return
-        wifiCallback = null
-        try {
-            val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
-            cm.unregisterNetworkCallback(cb)
-        } catch (_: Exception) {}
     }
 
     // ── Motionless pause ──────────────────────────────────────────────────
@@ -1506,9 +1507,9 @@ class LocationForegroundService : Service() {
 
     /**
      * Logs a synthetic location at the geofence center on zone exit to give the departing trip a clean start point,
-     * then [firstOutside], which waited for the fix that ended the pause.
+     * then the fixes that ended the pause. A requested one only confirms, so it is never passed as [streamed].
      */
-    private fun saveAnchorPoint(geofence: GeofenceHelper.Geofence, firstOutside: Location?): Job? {
+    private fun saveAnchorPoint(geofence: GeofenceHelper.Geofence, firstOutside: Location?, streamed: Location?): Job? {
         if (!::config.isInitialized) {
             AppLogger.w(TAG, "Config not yet initialized, skipping anchor point for '${geofence.name}'")
             return null
@@ -1522,11 +1523,7 @@ class LocationForegroundService : Service() {
         val firstToSave = firstOutside?.takeIf { it.accuracy <= recordThreshold() }
 
         return serviceScope?.launch {
-            fixRecorder.saveAnchor(geofence, anchorTimeMs, battery, batteryStatus)
-
-            AppLogger.d(TAG, "Anchor point saved at geofence '${geofence.name}' center")
-
-            firstToSave?.let { fixRecorder.saveFix(it, battery, batteryStatus, inRegions = null) }
+            fixRecorder.saveDeparture(geofence, anchorTimeMs, listOfNotNull(firstToSave, streamed), battery, batteryStatus)
         }
     }
 
@@ -1610,7 +1607,7 @@ class LocationForegroundService : Service() {
                     dbHelper.saveSetting(SettingsKeys.PAUSE_ZONE_MOTIONLESS_ACTIVE, "true")
                     stopLocationUpdates()
                     refreshNotificationForCurrentState()
-                    LocationServiceModule.sendPauseZoneEvent(true, currentZoneName, "motionless")
+                    LocationServiceModule.sendPauseZoneEvent(true, currentZoneName, pauseReason())
                     AppLogger.i(TAG, "Motion detector reports STATIONARY in pause zone - GPS paused")
                 }
             }
@@ -1618,7 +1615,7 @@ class LocationForegroundService : Service() {
                 if (isMotionlessPaused) {
                     clearMotionlessPauseState()
                     maybeResumeGps()
-                    LocationServiceModule.sendPauseZoneEvent(true, currentZoneName, if (isWifiPaused) "wifi" else null)
+                    LocationServiceModule.sendPauseZoneEvent(true, currentZoneName, pauseReason())
                     AppLogger.i(TAG, "Motion detector reports MOVING in pause zone - motionless hold cleared")
                 }
                 profileManager.onMotionDetected()

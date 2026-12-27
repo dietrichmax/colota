@@ -12,6 +12,7 @@ import com.Colota.data.GeofenceHelper
 import com.Colota.data.SettingsKeys
 import com.Colota.sync.PayloadBuilder
 import com.Colota.sync.SyncManager
+import org.json.JSONObject
 
 /** Saves the points the tracking service records and hands them to [SyncManager]. */
 class FixRecorder(
@@ -20,23 +21,9 @@ class FixRecorder(
     private val geofenceTransitions: GeofenceTransitions,
     private val config: () -> ServiceConfig,
 ) {
-    /** A null [inRegions] is a fix the geofence report did not place: it gets the names at its position. */
-    suspend fun saveFix(fix: Location, battery: Int, batteryStatus: Int, inRegions: List<String>?) {
-        val locationId = dbHelper.saveLocation(
-            latitude = fix.latitude,
-            longitude = fix.longitude,
-            accuracy = fix.accuracy.toDouble(),
-            altitude = if (fix.hasAltitude()) fix.altitude.toInt() else null,
-            speed = if (fix.hasSpeed()) fix.speed.toDouble() else null,
-            bearing = if (fix.hasBearing()) fix.bearing.toDouble() else 0.0,
-            battery = battery,
-            battery_status = batteryStatus,
-            timestamp = fix.time / 1000
-        )
-
-        LocationServiceModule.sendLocationEvent(fix, battery, batteryStatus)
-
-        send(locationId, fix, battery, batteryStatus, inRegions ?: namesAt(fix.latitude, fix.longitude))
+    suspend fun saveFix(fix: Location, battery: Int, batteryStatus: Int, inRegions: List<String>) {
+        val locationId = store(fix, battery, batteryStatus)
+        syncManager.queueAndSend(locationId, payloadOf(fix, battery, batteryStatus, inRegions))
     }
 
     /**
@@ -54,13 +41,20 @@ class FixRecorder(
 
         dbHelper.saveSetting(SettingsKeys.HEARTBEAT_LAST_AT, timeMs.toString())
 
-        send(locationId, centre, battery, batteryStatus, namesAt(zone.lat, zone.lon), bypassInterval = true)
+        syncManager.queueAndSend(locationId, payloadAt(centre, battery, batteryStatus), bypassInterval = true)
     }
 
-    /** The centre of [zone] as the start of the trip that leaves it. Not a position of the phone, so the map gets no event. */
-    suspend fun saveAnchor(zone: GeofenceHelper.Geofence, timeMs: Long, battery: Int, batteryStatus: Int) {
-        val locationId = saveCentre(zone, timeMs, speedAndBearing = null, battery, batteryStatus)
-        send(locationId, centreOf(zone, timeMs), battery, batteryStatus, namesAt(zone.lat, zone.lon))
+    /**
+     * The centre of [zone] as the start of the trip that leaves it, then the [fixes] that ended the pause. The centre
+     * is not a position of the phone, so the map gets no event for it. All are saved before the first send: an
+     * unreachable server would hold up the rest, and they would be lost if the app is killed meanwhile.
+     */
+    suspend fun saveDeparture(
+        zone: GeofenceHelper.Geofence, anchorTimeMs: Long, fixes: List<Location>, battery: Int, batteryStatus: Int
+    ) {
+        val anchorId = saveCentre(zone, anchorTimeMs, speedAndBearing = null, battery, batteryStatus)
+        val saved = listOf(anchorId to centreOf(zone, anchorTimeMs)) + fixes.map { store(it, battery, batteryStatus) to it }
+        syncManager.queueAndSendAll(saved.map { (id, point) -> id to payloadAt(point, battery, batteryStatus) })
     }
 
     /** A leave is dated by the first fix outside, so it carries no inregions. */
@@ -80,6 +74,23 @@ class FixRecorder(
         syncManager.queueTransitions(payloads)
     }
 
+    private fun store(fix: Location, battery: Int, batteryStatus: Int): Long {
+        val locationId = dbHelper.saveLocation(
+            latitude = fix.latitude,
+            longitude = fix.longitude,
+            accuracy = fix.accuracy.toDouble(),
+            altitude = if (fix.hasAltitude()) fix.altitude.toInt() else null,
+            speed = if (fix.hasSpeed()) fix.speed.toDouble() else null,
+            bearing = if (fix.hasBearing()) fix.bearing.toDouble() else 0.0,
+            battery = battery,
+            battery_status = batteryStatus,
+            timestamp = fix.time / 1000
+        )
+
+        LocationServiceModule.sendLocationEvent(fix, battery, batteryStatus)
+        return locationId
+    }
+
     private fun saveCentre(
         zone: GeofenceHelper.Geofence, timeMs: Long, speedAndBearing: Double?, battery: Int, batteryStatus: Int
     ): Long = dbHelper.saveLocation(
@@ -94,18 +105,17 @@ class FixRecorder(
         timestamp = timeMs / 1000
     )
 
-    private suspend fun send(
-        locationId: Long, location: Location, battery: Int, batteryStatus: Int, inRegions: List<String>, bypassInterval: Boolean = false
-    ) = syncManager.queueAndSend(locationId, payloadOf(location, battery, batteryStatus, inRegions), bypassInterval)
+    /** The payload of a point the geofence report did not place, with the names at its position. */
+    private fun payloadAt(point: Location, battery: Int, batteryStatus: Int): JSONObject {
+        val names = if (config().reportsGeofences) geofenceTransitions.namesAt(point.latitude, point.longitude) else emptyList()
+        return payloadOf(point, battery, batteryStatus, names)
+    }
 
     private fun payloadOf(location: Location, battery: Int, batteryStatus: Int, inRegions: List<String>) = config().let {
         PayloadBuilder.buildLocationPayload(
             location, location.time / 1000, battery, batteryStatus, it.payloadFieldMap, it.payloadCustomFields, it.apiFormat, inRegions
         )
     }
-
-    private fun namesAt(lat: Double, lon: Double): List<String> =
-        if (config().reportsGeofences) geofenceTransitions.namesAt(lat, lon) else emptyList()
 
     private fun centreOf(zone: GeofenceHelper.Geofence, timeMs: Long) = Location("geofence").apply {
         latitude = zone.lat
