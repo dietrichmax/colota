@@ -41,10 +41,14 @@ class GeofenceTransitionsTest {
         unmockkObject(AppLogger)
     }
 
+    private var fixes = 0L
+
     private fun fix(latOffset: Double, accuracy: Float = 20f): Location = mockk {
         every { latitude } returns 52.52 + latOffset
         every { longitude } returns 13.405
         every { this@mockk.accuracy } returns accuracy
+        every { time } returns ++fixes
+        every { elapsedRealtimeNanos } returns 0L
     }
 
     private val atCentre get() = fix(0.0)
@@ -79,20 +83,12 @@ class GeofenceTransitionsTest {
     }
 
     @Test
-    fun `one fix past the margin does not report a leave, so one wild fix cannot`() {
-        val subject = transitions()
-        subject.evaluate(atCentre)
-
-        assertTrue(subject.evaluate(farOut).isEmpty())
-        assertEquals(listOf("Home"), subject.insideNames)
-    }
-
-    @Test
-    fun `a second fix past the margin reports the leave dated by the first`() {
+    fun `the second fix past the margin reports the leave dated by the first, so one wild fix cannot`() {
         val subject = transitions()
         subject.evaluate(atCentre)
         val departure = farOut
-        subject.evaluate(departure)
+        assertTrue(subject.evaluate(departure).isEmpty())
+        assertEquals(listOf("Home"), subject.insideNames)
 
         val result = subject.evaluate(farOut)
 
@@ -113,6 +109,14 @@ class GeofenceTransitionsTest {
         assertEquals(listOf("Home"), subject.insideNames)
 
         assertEquals(Event.LEAVE, subject.evaluate(farOut).single().event)
+    }
+
+    @Test
+    fun `the next stay in a geofence starts its own count`() {
+        val subject = transitions()
+        for (fix in listOf(atCentre, farOut, farOut, atCentre)) subject.evaluate(fix)
+
+        assertTrue(subject.evaluate(farOut).isEmpty())
     }
 
     @Test

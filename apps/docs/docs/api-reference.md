@@ -98,7 +98,7 @@ With **Send current geofences** on, every point carries `inregions`, the key Own
 - The field is left out while the point is in no geofence
 - It keeps its name whatever the field mapping says
 - In an Overland batch it sits in each feature's `properties`
-- A geofence counts as left once two fixes in a row lie further out than its radius plus their accuracy, so the point that first leaves still names it
+- A geofence counts as left once two fixes in a row lie further out than its radius plus their accuracy, so the first point outside still names it. The points that end a pause in it leave the name out
 - Anchor and heartbeat points name the geofences whose radius holds the zone centre
 - Turning the switch on, or creating a zone where you stand, names the zone from the next point on
 
