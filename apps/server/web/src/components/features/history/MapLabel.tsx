@@ -37,7 +37,7 @@ export function DayLabel({ day, onOpen }: { day: RangeDay; onOpen: () => void })
       title={formatDate(day.date, { weekday: "short", day: "numeric", month: "short" })}
       sub={line(distance(day.timeline.distance), tripsText(day.trips))}
     >
-      <Button variant="secondary" onClick={onOpen}>
+      <Button variant="plain" onClick={onOpen}>
         Open day
       </Button>
     </MapLabel>

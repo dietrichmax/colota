@@ -35,7 +35,6 @@ export function PhoneList({ devices, statuses, selected, onSelect, onRefresh }: 
     <Rows
       label="Devices"
       titled
-      bare
       action={
         <Button variant="plain" onClick={onRefresh}>
           <RefreshIcon />

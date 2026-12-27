@@ -31,7 +31,6 @@ import { useTrash } from "../hooks/useTrash.ts"
 import { type EditNote, storeWithUndo, useTripEdits } from "../hooks/useTripEdits.ts"
 import { countOf } from "../history/points.ts"
 import { type TimeSpan, visitSpan, WHOLE_DAY } from "../history/timeSpan.ts"
-import { timesOf } from "../history/trash.ts"
 import { mergeTrips } from "../history/tripEditing.ts"
 import { type NamedPlace, newPlaceTakes, withPlace } from "../../../../../packages/shared/src/places.ts"
 import { anchorOf, type DateRange, type Span, spanRange, unitOf } from "../history/range.ts"
@@ -175,18 +174,6 @@ export function DayPage({
     movedToMap.current = view === "trips"
     setView("map")
   }
-  /** Moves the picked trip to the trash, or asks for the time span of the picked stay. */
-  async function trashEntry() {
-    if (picked!.kind === "trip") {
-      const { startTime: first, endTime: last } = picked!.trip
-      const content = timesOf("trip", found!.points, ({ at }) => at >= first && at <= last)
-      if (!(await trash.move(content!, "Trip moved to trash")) || shownPlace.current !== place || !heading.current)
-        return
-      select(null)
-      return focusAfterMove()
-    }
-    setSpan(visitSpan(picked!, before, after))
-  }
   /** Joins the trips on both sides of the picked stop and picks the trip they make. */
   async function merge([earlier, later]: readonly [TripEntry, TripEntry]) {
     if (tripEdits.storing) return
@@ -236,7 +223,7 @@ export function DayPage({
               onOpen: () => onOpenPlace(pickedPlace.id)
             }
           : undefined,
-    onTrash: trashEntry
+    onTrash: pickedStay ? () => setSpan(visitSpan(pickedStay, before, after)) : undefined
   }
 
   return (

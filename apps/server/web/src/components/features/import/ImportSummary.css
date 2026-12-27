@@ -7,20 +7,6 @@
   gap: var(--space-lg);
 }
 
-.import-what {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  padding: var(--space-lg);
-  border-radius: var(--radius-md);
-  background: var(--color-well);
-}
-
-.import-what p {
-  margin: 0;
-  line-height: 1.45;
-}
-
 .import-aside .row-label {
   color: var(--color-text);
 }

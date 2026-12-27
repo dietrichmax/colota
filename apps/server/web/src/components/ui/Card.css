@@ -4,9 +4,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-lg);
-  padding: var(--space-lg);
-  border-radius: var(--radius-md);
-  background: var(--color-card);
+}
+
+/* An underlined word starts where the text does. */
+.card > .button.plain {
+  align-self: flex-start;
 }
 
 .card.tight {
@@ -15,10 +17,6 @@
 
 .card.tight > .button ~ h2 {
   margin-top: var(--space-md);
-}
-
-.card.well {
-  background-color: var(--color-well);
 }
 
 .card-text {

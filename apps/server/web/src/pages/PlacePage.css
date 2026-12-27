@@ -33,7 +33,6 @@
 
 .place-visits-title {
   margin: var(--space-xs) 0 calc(-1 * var(--space-xs));
-  color: var(--color-text-secondary);
   font-size: var(--fs-label);
   font-weight: 600;
 }
@@ -41,10 +40,6 @@
 .place-main > .card {
   gap: var(--space-md);
   padding-top: var(--space-sm);
-}
-
-.place-main > .card > .button {
-  align-self: flex-start;
 }
 
 .place-visits {
@@ -111,22 +106,12 @@
 }
 
 .place-side > .card:first-child {
-  gap: 0;
-  padding: 0;
-  overflow: hidden;
+  gap: var(--space-sm);
 }
 
 .place-side > .card:first-child .place-map-canvas {
   height: 220px;
-  border-radius: 0;
-}
-
-.place-side > .card:first-child figcaption {
-  padding: var(--space-sm) var(--space-lg) 0;
-}
-
-.place-radius {
-  padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-lg);
 }
 
 @media (max-width: 700px) {

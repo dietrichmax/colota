@@ -9,6 +9,7 @@ import { BackupList } from "../components/features/backups/BackupList.tsx"
 import { BackupSchedule } from "../components/features/backups/BackupSchedule.tsx"
 import { restoreText, whenText } from "../components/features/backups/backupText.ts"
 import { Button } from "../components/ui/Button.tsx"
+import { Card } from "../components/ui/Card.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
 import { CheckIcon } from "../components/ui/icons.tsx"
 import { Row, Rows } from "../components/ui/Rows.tsx"
@@ -115,14 +116,14 @@ function AdminBackups({ me }: Props) {
             <Row label="Database">{sizeText(server.database)}</Row>
             <Row label="Users">{server.users.toLocaleString()}</Row>
           </Rows>
-          <section className="backups-move">
+          <Card tight>
             <h2>Moving to a new computer</h2>
             <p className="card-text">
               Install Colota Server there, copy a backup into its backups folder, give it to the server's user with{" "}
               <code>sudo chown 65532:65532 &lt;file&gt;</code> and choose Restore from a backup on its first page.
               Everyone unlocks their history as before.
             </p>
-          </section>
+          </Card>
         </div>
       </div>
     </div>

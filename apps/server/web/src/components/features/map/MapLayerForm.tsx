@@ -7,7 +7,7 @@ import { useState } from "react"
 import { deleteMapLayer, type MapLayer, storeMapLayer } from "../../../api.ts"
 import { useMounted } from "../../../hooks/useMounted.ts"
 import { Button } from "../../ui/Button.tsx"
-import { ChipGroup } from "../../ui/ChipGroup.tsx"
+import { Choices } from "../../ui/Choices.tsx"
 import { ConfirmDialog } from "../../ui/ConfirmDialog.tsx"
 import { TextField } from "../../ui/TextField.tsx"
 import { MapForm, type MapFormProps, MapFormSection } from "./MapForm.tsx"
@@ -73,13 +73,7 @@ export function MapLayerForm({ layer, onDeleted, ...form }: Props) {
               <span id="map-layer-type" className="field-label">
                 Layer type
               </span>
-              <ChipGroup
-                className="on-card map-layer-types"
-                labelledBy="map-layer-type"
-                options={TYPES}
-                value={type}
-                onPick={setType}
-              />
+              <Choices labelledBy="map-layer-type" options={TYPES} value={type} onPick={setType} />
             </div>
           </div>
           <div className="map-form-pair">

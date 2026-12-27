@@ -16,11 +16,6 @@
   margin-left: auto;
 }
 
-/* Bare, as the app's chevrons and app bar actions are. */
-.day-header .button.icon-button {
-  background-color: transparent;
-}
-
 /* The figures beside the map say it; on a phone the map stands alone, so the date carries it. */
 .day-glance {
   display: none;
@@ -37,7 +32,7 @@
   }
 }
 
-/* The dates stay while the list scrolls, unless the window is too low for both. */
+/* The dates stay while the list scrolls, as wide as a picked row, unless the window is too low for both. */
 @media (min-width: 701px) and (min-height: 500px) {
   /* A row reached by keyboard or picked on the map stops below the header. */
   .day-header ~ * :is(li, a, button) {
@@ -48,13 +43,13 @@
     position: sticky;
     top: calc(-1 * var(--space-xl));
     z-index: 1;
-    margin: calc(-1 * var(--space-xl)) calc(-1 * var(--space-20)) 0;
-    padding: var(--space-xl) var(--space-20) var(--space-sm);
-    background: var(--color-card);
+    margin: calc(-1 * var(--space-xl)) calc(-1 * var(--space-md)) 0;
+    padding: var(--space-xl) var(--space-md) var(--space-sm);
+    background: var(--color-background);
   }
 }
 
-/* The dates and the chips each take a row under the title. */
+/* The dates and the spans each take a row under the title. */
 @media (max-width: 700px) {
   .day-header > :is(.day-picker, .day-glance, .span-switch) {
     order: 1;

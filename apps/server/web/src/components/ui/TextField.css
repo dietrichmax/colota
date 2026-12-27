@@ -24,6 +24,7 @@
 
 .field-input {
   height: 40px;
+  background-color: transparent;
 }
 
 @media (pointer: coarse) {

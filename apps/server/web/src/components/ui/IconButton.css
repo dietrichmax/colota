@@ -3,6 +3,11 @@
   position: relative;
   width: 40px;
   height: 40px;
+  background-color: transparent;
+}
+
+.button.icon-button:not(:disabled) {
+  color: var(--color-text);
 }
 
 @media (pointer: coarse) {

@@ -27,17 +27,6 @@
   flex: 1.75 1 320px;
 }
 
-/* As tall as the field beside it. */
-.chip-group.map-layer-types button {
-  height: 40px;
-}
-
-@media (pointer: coarse) {
-  .chip-group.map-layer-types button {
-    height: 48px;
-  }
-}
-
 .map-form-actions {
   justify-content: flex-end;
   padding-top: var(--space-xl);

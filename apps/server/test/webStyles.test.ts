@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { readdirSync, readFileSync } from "node:fs"
 import { join, relative } from "node:path"
 import { test } from "node:test"
-import { darkColors, lightColors } from "../../../packages/shared/src/colors.ts"
+import { serverDark, serverLight } from "../web/scripts/tokens.ts"
 
 const webSrc = join(import.meta.dirname, "../web/src")
 const sharedCss = join(import.meta.dirname, "../../../packages/shared/src/css")
@@ -98,6 +98,30 @@ function luminance(rgb: number[]): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
+function contrast(...colors: [number[], number[]]): number {
+  const [low, high] = colors.map(luminance).sort((a, b) => a - b)
+  return (high + 0.05) / (low + 0.05)
+}
+
+test("text keeps 4.5:1 and a field's outline 3:1 on the grays of the web UI, in both themes", () => {
+  for (const colors of [serverLight, serverDark]) {
+    const { background, surfaceRaised, well, primaryContainer } = colors
+    const pairs: [number, string, string[]][] = [
+      [4.5, colors.text, [background, surfaceRaised, well, primaryContainer]],
+      [4.5, colors.textSecondary, [background, surfaceRaised, well, primaryContainer]],
+      [4.5, colors.error, [background, surfaceRaised, well]],
+      [4.5, colors.warning, [background, surfaceRaised, well]],
+      [4.5, colors.success, [background, surfaceRaised, well]],
+      [3, colors.border, [background, surfaceRaised]]
+    ]
+    for (const [least, ink, grounds] of pairs)
+      for (const ground of grounds) {
+        const found = contrast(channels(ink), channels(ground))
+        assert.ok(found >= least, `${ink} on ${ground}: ${found.toFixed(2)}`)
+      }
+  }
+})
+
 test("a danger button's label keeps 4.5:1 at rest, on hover and while pressed, in both themes", () => {
   const css = readFileSync(join(sharedCss, "controls.css"), "utf8")
   const layers = [...css.matchAll(/--(?:hover|press)-layer: .*var\(--color-text\) (\d+)%/g)].map(([, share]) =>
@@ -105,13 +129,12 @@ test("a danger button's label keeps 4.5:1 at rest, on hover and while pressed, i
   )
   assert.equal(layers.length, 2, "both layers of the danger button were found")
 
-  for (const colors of [lightColors, darkColors]) {
+  for (const colors of [serverLight, serverDark]) {
     const [fill, text, label] = [colors.error, colors.text, colors.textOnPrimary].map(channels)
     for (const share of [0, ...layers]) {
       const shown = fill.map((value, i) => value + ((text[i] - value) * share) / 100)
-      const [low, high] = [luminance(shown), luminance(label)].sort((a, b) => a - b)
-      const contrast = (high + 0.05) / (low + 0.05)
-      assert.ok(contrast >= 4.5, `${colors.error} under ${share} % text: ${contrast.toFixed(2)}`)
+      const found = contrast(shown, label)
+      assert.ok(found >= 4.5, `${colors.error} under ${share} % text: ${found.toFixed(2)}`)
     }
   }
 })

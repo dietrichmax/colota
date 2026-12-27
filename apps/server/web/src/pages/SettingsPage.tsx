@@ -121,7 +121,7 @@ export function SettingsPage({
       </div>
       <nav className="settings-nav" aria-label="Settings">
         {groups.map(({ label: group, titled, tabs }) => (
-          <Rows key={group} label={group} titled={titled} bare>
+          <Rows key={group} label={group} titled={titled}>
             <ul className="pick-list settings-list">
               {tabs.map((id) => {
                 const { label, sub, icon } = sectionOf(id)
