@@ -52,7 +52,7 @@ test("without COLOTA_USER_STORAGE_MB a user still has a limit", async (t) => {
   assert.equal((await storage(server)).json().limit, 10 * 1024 ** 3)
 })
 
-test("an admin sees every user of the household and the database, a user only their own space", async (t) => {
+test("an admin sees what every user of the household takes, a user only their own space", async (t) => {
   const server = await start(t)
   const stored = await fillDay(server, TODAY, 400)
   const ben = await inviteBen(server)
@@ -61,14 +61,14 @@ test("an admin sees every user of the household and the database, a user only th
   const { household } = (await storage(server)).json()
 
   assert.deepEqual(own, { used: 0, days: 0, limit: 10 * 1024 ** 3, household: null, disks: null })
+  const listed = await server.app.inject({ url: "/api/users", cookies: { "__Host-session": server.session } })
+  const users: { id: string; email: string }[] = listed.json()
+  const idOf = (email: string) => users.find((user) => user.email === email)!.id
+  const expected = { [idOf("anna@example.com")]: stored, [idOf("ben@example.com")]: 0 }
   assert.deepEqual(
-    household.users.map(({ email, used, days }: { email: string; used: number; days: number }) => [email, used, days]),
-    [
-      ["anna@example.com", stored, 1],
-      ["ben@example.com", 0, 0]
-    ]
+    Object.fromEntries(household.map(({ id, used }: { id: string; used: number }) => [id, used])),
+    expected
   )
-  assert.ok(household.database > stored)
 })
 
 test("only an admin sees how full the server's disk is", async (t) => {

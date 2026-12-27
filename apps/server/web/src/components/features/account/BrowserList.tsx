@@ -6,10 +6,9 @@
 import { useState } from "react"
 import { listSessions, signOutSession } from "../../../api.ts"
 import { useLoad } from "../../../hooks/useLoad.ts"
-import { browserName, browserStatus } from "./accessText.ts"
+import { browserName, browserStatus } from "./browserText.ts"
 import { Button } from "../../ui/Button.tsx"
 import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
-import { BrowserIcon } from "../../ui/icons.tsx"
 import { ListRow } from "../../ui/ListRow.tsx"
 import { Rows } from "../../ui/Rows.tsx"
 
@@ -42,18 +41,10 @@ export function BrowserList({ onLockHere }: Props) {
   if (!sessions) return null
   return (
     <>
-      <Rows
-        label="Browsers that can unlock your history"
-        titled
-        footer={
-          sessions.length > 1 &&
-          "Sign out ends that browser's session. A tab of it with the history open locks within a minute."
-        }
-      >
+      <Rows label="Signed-in browsers" titled text="They can unlock your history. Sign out the ones you no longer use.">
         {sessions.map((session) => (
           <ListRow
             key={session.id}
-            icon={<BrowserIcon />}
             title={browserName(session)}
             status={browserStatus(session)}
             actions={

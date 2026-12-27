@@ -11,5 +11,5 @@ test("an admin finds every section in the list once, so none is reachable only b
 
 test("a user without the admin role sees no section that only an admin can use", () => {
   const admins = tabsOf(true).filter((tab) => !tabsOf(false).includes(tab))
-  assert.deepEqual(admins, ["users", "map"])
+  assert.deepEqual(admins, ["users", "map", "backups", "updates"])
 })

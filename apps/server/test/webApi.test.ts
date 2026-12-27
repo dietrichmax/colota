@@ -540,7 +540,12 @@ test("a request a dialog waits for gives up after 30 seconds, since the dialog c
     () => moveToTrash("id", "sealed"),
     () => readList(list),
     () => writeList(list, 1, "sealed"),
-    () => deleteMapLayer("layer-1")
+    () => deleteMapLayer("layer-1"),
+    () => removeDevice("id", "key"),
+    () => emptyTrash("key"),
+    () => createPasswordReset("id", "key"),
+    () => saveSchedule({ every: "day", weekday: 1, hour: 3, kept: 14 }, "key"),
+    () => startRestore("backup", "key")
   ]
   const limit = new AbortController().signal
   for (const request of requests) {
@@ -584,13 +589,12 @@ test("the limit also ends the check after a 401, and signs nobody out when that 
   assert.deepEqual(ended, [])
 })
 
-test("an upload, a backup and a restore take as long as they need", async (t) => {
+test("an upload, a backup and the setup's restore take as long as they need", async (t) => {
   const calls = answer(t, new Response(null, { status: 503 }))
   const requests = [
     () => uploadImportBatch("token", ["block"]),
     () => checkUpload(1),
     startBackup,
-    () => startRestore("backup", "key"),
     () => startSetupRestore("backup", "")
   ]
   for (const request of requests) await request().catch(() => {})

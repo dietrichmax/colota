@@ -3,45 +3,35 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { useCallback, useLayoutEffect, useState } from "react"
+import { useCallback, useState } from "react"
 import { flushSync } from "react-dom"
-import { MAP_STYLE_URL_LIGHT } from "../../../../../packages/shared/src/map.ts"
-import { type Basemap, type MapLayer, readMap } from "../api.ts"
+import type { MapLayer, MapSource } from "../api.ts"
+import { basemapHost } from "../components/features/map/basemapHost.ts"
 import { BasemapForm } from "../components/features/map/BasemapForm.tsx"
-import { LayerIcon } from "../components/features/map/LayerIcon.tsx"
 import { MapLayerForm } from "../components/features/map/MapLayerForm.tsx"
+import type { SectionHead } from "../components/features/settings/SettingsHead.tsx"
 import { Button } from "../components/ui/Button.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
-import { MapIcon, PlusIcon } from "../components/ui/icons.tsx"
 import { ListRow } from "../components/ui/ListRow.tsx"
 import { Rows } from "../components/ui/Rows.tsx"
 import { Snackbar } from "../components/ui/Snackbar.tsx"
-import { useLoad } from "../hooks/useLoad.ts"
+import { type Load, useFresh } from "../hooks/useLoad.ts"
 
 const ADD_ID = "map-layer-add"
 const editId = (id: string) => `map-edit-${id}`
 
-const basemapStatus = (map: Basemap | null) => `${new URL(map?.style ?? MAP_STYLE_URL_LIGHT).host} · Shown by default`
-
 const layerStatus = ({ type, url, minZoom, maxZoom }: MapLayer) =>
-  `${new URL(url).host} · ${type === "style" ? "Map style" : `Raster tiles · Zoom ${minZoom}–${maxZoom}`}`
+  `${new URL(url).host}, ${type === "style" ? "map style" : `zoom ${minZoom}–${maxZoom}`}`
 
-type Props = {
-  /** Titles the page while an editor is open, null once the list is back. */
-  onTitle: (title: string | null) => void
-}
+type Props = { head: SectionHead; map: Load<MapSource | null> }
 
 /** The maps everyone on the server can show. Only admins open this section. */
-export function MapTab({ onTitle }: Props) {
-  const { data, failed, reload } = useLoad(readMap)
+export function MapTab({ head, map }: Props) {
+  const { data, failed, reload } = map
+  useFresh(map)
   // The layer and not its id, so a late delete can't turn its open editor into one for a new layer.
   const [editing, setEditing] = useState<"basemap" | "new" | MapLayer | null>(null)
   const [changed, setChanged] = useState(false)
-  const title = editing === null ? null : editing === "basemap" ? "Basemap" : "Map layer"
-  useLayoutEffect(() => {
-    onTitle(title)
-    return () => onTitle(null)
-  }, [title, onTitle])
   const closeNote = useCallback(() => setChanged(false), [])
 
   function open(map: "basemap" | "new" | MapLayer) {
@@ -60,22 +50,29 @@ export function MapTab({ onTitle }: Props) {
     document.getElementById(focusId)?.focus()
   }
 
-  if (failed && !editing) {
-    return <ErrorMessage onRetry={reload}>Loading the map settings didn't work.</ErrorMessage>
-  }
-  if (data === undefined) return null
-  if (editing === "basemap") {
-    return <BasemapForm map={data.map} onStored={stored} onClose={() => close(editId(editing))} />
+  if (!data || (failed && !editing)) {
+    return (
+      <>
+        {head()}
+        {failed && <ErrorMessage onRetry={reload}>Loading the map settings didn't work.</ErrorMessage>}
+      </>
+    )
   }
   if (editing) {
-    const layer = editing === "new" ? null : editing
+    const layer = typeof editing === "string" ? null : editing
+    const leave = () => close(editing === "new" ? ADD_ID : editId(layer?.id ?? "basemap"))
     return (
-      <MapLayerForm
-        layer={layer}
-        onStored={stored}
-        onDeleted={() => close(ADD_ID)}
-        onClose={() => close(layer ? editId(layer.id) : ADD_ID)}
-      />
+      <>
+        {head({
+          title: editing === "basemap" ? "Basemap" : (layer?.name ?? "Add a layer"),
+          back: { label: "Map", onClick: leave }
+        })}
+        {editing === "basemap" ? (
+          <BasemapForm map={data.map} onStored={stored} onClose={leave} />
+        ) : (
+          <MapLayerForm layer={layer} onStored={stored} onDeleted={() => close(ADD_ID)} onClose={leave} />
+        )}
+      </>
     )
   }
 
@@ -89,26 +86,17 @@ export function MapTab({ onTitle }: Props) {
   }
   return (
     <>
-      <Rows
-        label="Everyone on this server"
-        titled
-        action={
-          <Button id={ADD_ID} onClick={() => open("new")}>
-            <PlusIcon />
-            Add layer
+      {head({
+        action: (
+          <Button variant="plain" id={ADD_ID} onClick={() => open("new")}>
+            Add a layer
           </Button>
-        }
-        footer="Saving leaves the maps already open as they are. They change once the page loads again."
-      >
-        <ListRow icon={<MapIcon />} title="Basemap" status={basemapStatus(data.map)} actions={edit("basemap")} />
+        )
+      })}
+      <Rows label="Maps" text="The maps everyone on this server can choose from.">
+        <ListRow title="Basemap" status={`${basemapHost(data.map)}, shown by default`} actions={edit("basemap")} />
         {data.layers.map((layer) => (
-          <ListRow
-            key={layer.id}
-            icon={<LayerIcon type={layer.type} />}
-            title={layer.name}
-            status={layerStatus(layer)}
-            actions={edit(layer)}
-          />
+          <ListRow key={layer.id} title={layer.name} status={layerStatus(layer)} actions={edit(layer)} />
         ))}
       </Rows>
       {changed && (

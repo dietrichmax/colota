@@ -5,19 +5,14 @@
 
 import type { SettingsTab } from "./route.ts"
 
-/** `titled` shows the label over the group; without it only a screen reader reads it. */
-type Group = { label: string; titled: boolean; tabs: SettingsTab[] }
+type Group = { label: string; tabs: SettingsTab[] }
 
 const PERSONAL: Group = {
   label: "Personal",
-  titled: true,
-  tabs: ["account", "devices", "storage", "transfer", "trash"]
+  tabs: ["account", "phones", "live-links", "storage", "transfer", "trash"]
 }
 
-/** The sections a role sees, as the settings list groups them. Without the admin role, backups holds only the version. */
-export const settingsGroups = (admin: boolean): Group[] => [
-  PERSONAL,
-  admin
-    ? { label: "Server administration", titled: true, tabs: ["users", "map", "backups"] }
-    : { label: "This server", titled: false, tabs: ["backups"] }
-]
+const ADMINISTRATION: Group = { label: "Administration", tabs: ["users", "map", "backups", "updates"] }
+
+/** The sections a role sees, as the settings menu groups them. */
+export const settingsGroups = (admin: boolean): Group[] => (admin ? [PERSONAL, ADMINISTRATION] : [PERSONAL])

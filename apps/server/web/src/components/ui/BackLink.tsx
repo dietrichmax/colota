@@ -7,7 +7,7 @@ import { ChevronLeftIcon } from "./icons.tsx"
 import { LinkButton } from "./LinkButton.tsx"
 import "./BackLink.css"
 
-/** "‹ Devices & access" over a page heading: back to the page it was opened from. */
+/** "‹ Places" over a page heading: back to the page it was opened from. */
 export function BackLink({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <LinkButton className="back-link" onClick={onClick}>

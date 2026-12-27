@@ -6,7 +6,18 @@
 import { isPlaceId } from "../../../../../packages/shared/src/places.ts"
 import { dateOf, dayNumber } from "../history/range.ts"
 
-export const SETTINGS_TABS = ["account", "devices", "users", "backups", "storage", "map", "transfer", "trash"] as const
+export const SETTINGS_TABS = [
+  "account",
+  "phones",
+  "live-links",
+  "storage",
+  "transfer",
+  "trash",
+  "users",
+  "map",
+  "backups",
+  "updates"
+] as const
 
 export type SettingsTab = (typeof SETTINGS_TABS)[number]
 

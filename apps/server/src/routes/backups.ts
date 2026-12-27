@@ -33,13 +33,11 @@ export function backupRoutes(app: FastifyInstance, pool: Pool, jobs: BackupJobs)
       readFolder(dir),
       inHousehold(pool, user.householdId, async (client) => {
         const schedule = await readSchedule(client)
-        const { rows } = await client.query<{ users: number; database: string }>(
-          "select (select count(*)::int from users) as users, pg_database_size(current_database()) as database"
-        )
-        return { ...schedule!, users: rows[0].users, database: Number(rows[0].database) }
+        const { rows } = await client.query<{ size: string }>("select pg_database_size(current_database()) as size")
+        return { ...schedule!, database: Number(rows[0].size) }
       })
     ])
-    const { every, weekday, hour, kept, users, database } = server
+    const { every, weekday, hour, kept, database } = server
     return {
       dir,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -51,7 +49,7 @@ export function backupRoutes(app: FastifyInstance, pool: Pool, jobs: BackupJobs)
       lastFailure,
       backup,
       restore,
-      server: { users, database, startedAt, memory: process.memoryUsage().rss }
+      server: { database, startedAt, memory: process.memoryUsage().rss }
     }
   })
 

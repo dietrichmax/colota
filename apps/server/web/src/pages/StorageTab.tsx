@@ -3,70 +3,59 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type DiskSpace, readStorage } from "../api.ts"
+import type { Storage } from "../api.ts"
 import { pointCountingText, unreadablePointsText } from "../components/features/history/pointText.ts"
+import type { SectionHead } from "../components/features/settings/SettingsHead.tsx"
 import { Bar } from "../components/ui/Bar.tsx"
 import { Button } from "../components/ui/Button.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
 import { Row, Rows } from "../components/ui/Rows.tsx"
-import { diskNote, isNearlyFull } from "../utils/diskSpace.ts"
-import { sizeText } from "../utils/sizeText.ts"
+import { Warning } from "../components/ui/Warning.tsx"
 import type { HistoryStays } from "../hooks/useHistoryStays.ts"
-import { useLoad } from "../hooks/useLoad.ts"
-import "./StorageTab.css"
-
-function UsageBar({ space }: { space: DiskSpace }) {
-  return (
-    <div className="usage-bar">
-      <Bar share={space.used / space.total} full={isNearlyFull(space)} />
-    </div>
-  )
-}
-
-function DiskRow({ label, space }: { label: string; space: DiskSpace }) {
-  return (
-    <>
-      <Row label={label}>
-        {sizeText(space.used)} used of {sizeText(space.total)}
-      </Row>
-      <UsageBar space={space} />
-    </>
-  )
-}
+import { type Load, useFresh } from "../hooks/useLoad.ts"
+import { isNearlyFull } from "../utils/diskSpace.ts"
+import { sizeText } from "../utils/sizeText.ts"
 
 type Props = {
+  head: SectionHead
+  storage: Load<Storage>
   locked: boolean
-  /** The whole history's read, whose points the tab counts. */
+  /** The whole history's read, whose points this counts. */
   history: HistoryStays
   onRetry: () => void
   onUnlock: () => void
 }
 
-export function StorageTab({ locked, history, onRetry, onUnlock }: Props) {
-  const { data, failed, reload } = useLoad(readStorage)
+export function StorageTab({ head, storage, locked, history, onRetry, onUnlock }: Props) {
+  const { data, failed, reload } = storage
+  useFresh(storage)
 
-  if (failed) {
-    return <ErrorMessage onRetry={reload}>Loading the storage didn't work.</ErrorMessage>
+  if (failed || !data) {
+    return (
+      <>
+        {head()}
+        {failed && <ErrorMessage onRetry={reload}>Loading the storage didn't work.</ErrorMessage>}
+      </>
+    )
   }
-  if (!data) return null
-  const { used, days, limit, household, disks } = data
-  const server = disks?.server ?? null
-  const backups = disks?.backups ?? null
+  const { used, days, limit } = data
+  const full = isNearlyFull({ used, total: limit })
 
   return (
     <>
-      <Rows
-        label="Your history"
-        titled
-        footer={
-          isNearlyFull({ used, total: limit }) &&
-          "When it's full, your phone keeps new points and tries again once a day until there is room."
-        }
-      >
-        <Row label="Used">
+      {head()}
+      <div className="form-stack">
+        <h2 className="settings-lead">
           {sizeText(used)} of {sizeText(limit)}
-        </Row>
-        <UsageBar space={{ used, total: limit }} />
+        </h2>
+        <Bar share={used / limit} full={full} />
+      </div>
+      {full && (
+        <Warning title="Storage almost full">
+          When it's full, your phone keeps new points and tries again once a day until there is room.
+        </Warning>
+      )}
+      <Rows label="Your history">
         <Row label="Days with history">{days.toLocaleString()}</Row>
         {days === 0 ? (
           <Row label="Points">0</Row>
@@ -95,26 +84,6 @@ export function StorageTab({ locked, history, onRetry, onUnlock }: Props) {
           <Row label={unreadablePointsText(history.unreadable)} warning />
         )}
       </Rows>
-      {household && (
-        <Rows
-          label="Household"
-          titled
-          footer="The database also holds accounts and sessions, and PostgreSQL's own files."
-        >
-          {household.users.map((user) => (
-            <Row key={user.id} label={user.name}>
-              {sizeText(user.used)}
-            </Row>
-          ))}
-          <Row label="Database">{sizeText(household.database)}</Row>
-        </Rows>
-      )}
-      {(server || backups) && (
-        <Rows label="Disk space" titled footer={diskNote(server, backups)}>
-          {server && <DiskRow label="Server disk" space={server} />}
-          {backups && <DiskRow label="Backup disk" space={backups} />}
-        </Rows>
-      )}
     </>
   )
 }

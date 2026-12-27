@@ -15,7 +15,7 @@ description: "Background tracking, sync, accuracy, logs and adb"
 
 ## Tracking is off
 
-Colota Server shows this warning in **Devices & access** when the phone reports that tracking is off. Colota records nothing until you open it on the phone and start tracking again.
+Colota Server shows this warning in **Settings › Phones** when the phone reports that tracking is off. Colota records nothing until you open it on the phone and start tracking again.
 
 Below 5% battery Colota stops by itself and resumes once a charger is connected. If it doesn't, see [Tracking stopped on low battery and didn't resume](#tracking-stopped-on-low-battery-and-didnt-resume).
 

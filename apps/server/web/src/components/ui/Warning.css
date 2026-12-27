@@ -1,0 +1,31 @@
+/* The button goes under the text where both don't fit beside each other. */
+.warning-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md) var(--space-lg);
+  padding: var(--space-lg) var(--space-20);
+  border-radius: var(--radius-md);
+  background-color: var(--color-well);
+}
+
+.warning-box > svg {
+  flex: none;
+  color: var(--color-warning);
+}
+
+.warning-box-text {
+  flex: 1 1 0;
+  min-width: 200px;
+}
+
+.warning-box h3 {
+  margin: 0;
+  font-size: var(--fs-input);
+  font-weight: 600;
+}
+
+.warning-box p {
+  margin-top: var(--space-xxs);
+  color: var(--color-text-secondary);
+}

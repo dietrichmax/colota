@@ -24,16 +24,14 @@ export function fileWhenText(at: string, now = Date.now()): string {
   const today = new Date(now)
   const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)
   const day = [today, yesterday].findIndex((date) => date.toDateString() === when.toDateString())
-  return `${["Today", "Yesterday"][day] ?? dayOf(at)} ${when.toLocaleTimeString(undefined, { timeStyle: "short" })}`
+  return `${["Today", "Yesterday"][day] ?? dayOf(at)}, ${when.toLocaleTimeString(undefined, { timeStyle: "short" })}`
 }
 
 export const hourText = (hour: number) => `${String(hour).padStart(2, "0")}:00`
 
-const spanDays = ({ every, kept }: Pick<BackupSchedule, "every" | "kept">) => kept * (every === "week" ? 7 : 1)
-
 /** How far back `kept` scheduled backups reach, like "2 weeks" or "about 4 months". */
-export function spanText(schedule: Pick<BackupSchedule, "every" | "kept">): string {
-  const days = spanDays(schedule)
+export function spanText({ every, kept }: Pick<BackupSchedule, "every" | "kept">): string {
+  const days = kept * (every === "week" ? 7 : 1)
   const [count, unit] =
     days < 14
       ? [days, "day"]
@@ -46,16 +44,16 @@ export function spanText(schedule: Pick<BackupSchedule, "every" | "kept">): stri
   return `${whole === count ? "" : "about "}${whole} ${unit}${whole === 1 ? "" : "s"}`
 }
 
-/**
- * Like "Every Sunday at 03:00 Europe/Berlin · last 8 kept (about 2 months) · in /backups", in the server's time zone;
- * the span only once it says more than the count, from two weeks of daily and four of weekly backups.
- */
-export function scheduleText(backups: Backups): string {
+/** When the scheduled backup runs, with the server's time zone only where the browser is in another one, and what stays. */
+export function scheduleText(backups: Backups, browserZone: string): { label: string; value: string } {
   const { every, weekday, hour, timeZone, kept, dir } = backups
-  if (every === "off") return `Scheduled backups are off · in ${dir}`
+  if (every === "off") return { label: "Scheduled backups are off", value: `Folder ${dir}` }
   const day = every === "week" ? WEEKDAYS[weekday] : "day"
-  const span = spanDays(backups) >= (every === "week" ? 28 : 14) ? ` (${spanText(backups)})` : ""
-  return `Every ${day} at ${hourText(hour)} ${timeZone} · last ${kept} kept${span} · in ${dir}`
+  const zone = timeZone === browserZone ? "" : ` ${timeZone}`
+  return {
+    label: `Every ${day} at ${hourText(hour)}${zone}`,
+    value: `the last ${kept === 1 ? "one is" : `${kept} are`} kept, in ${dir}`
+  }
 }
 
 /** The kind with the version of an update, one a later version made as it is or why the server can't read it. */

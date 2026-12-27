@@ -45,18 +45,14 @@ test("each entry says what it is, when it was where the phone was, and when it g
 
   const date = spanOf({ from: "2026-12-24", to: "2026-12-24" }, TODAY)
   const time = (at: number) => clock(at, ZONE)
-  const goes = `Deleted for good on ${dayOf(PURGE)}`
+  const goes = `deleted for good on ${dayOf(PURGE)}`
   assert.deepEqual(
-    rows.map(({ kind, title, status }) => [kind, title, status]),
+    rows.map(({ title, status }) => [title, status]),
     [
-      [
-        "trip",
-        `Trip · ${date}, ${time(MORNING)}–${time(MORNING + 1680)}`,
-        `${(1234).toLocaleString()} points · ${goes}`
-      ],
-      ["span", `Time span · ${date}, ${time(MORNING)}–${time(MORNING + 900)}`, `9 points · ${goes}`],
-      ["days", longDate("2026-12-24"), `1 point · ${goes}`],
-      ["point", `Point · ${date}, ${time(MORNING)}`, goes]
+      [`Trip · ${date}, ${time(MORNING)}–${time(MORNING + 1680)}`, `${(1234).toLocaleString()} points, ${goes}`],
+      [`Time span · ${date}, ${time(MORNING)}–${time(MORNING + 900)}`, `9 points, ${goes}`],
+      [longDate("2026-12-24"), `1 point, ${goes}`],
+      [`Point · ${date}, ${time(MORNING)}`, `Deleted for good on ${dayOf(PURGE)}`]
     ]
   )
 })
@@ -89,7 +85,7 @@ test("an entry that doesn't open still shows and can be restored, and one from a
 
   const [first, second] = trashRows([unreadable, elsewhere], NOW, TODAY)
 
-  assert.deepEqual([first.kind, first.ids, first.due], [null, [unreadable.id], false])
+  assert.deepEqual([first.ids, first.due], [[unreadable.id], false])
   assert.equal(first.status, "Its points still show", "no phone deletes them, so no date")
   assert.ok(second.title.includes(clock(MORNING, "UTC")))
 })

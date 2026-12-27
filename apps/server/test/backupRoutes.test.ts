@@ -61,7 +61,6 @@ test("an admin sees the backups with their kind, the schedule and this server", 
       { name: scheduled, kind: "scheduled", problem: undefined }
     ]
   )
-  assert.equal(body.server.users, 1)
   assert.ok(body.server.database > 0 && body.server.memory > 0)
   assert.ok(Date.parse(body.server.startedAt) <= Date.now())
   assert.deepEqual([body.lastFailure, body.backup, body.restore], [null, null, null])

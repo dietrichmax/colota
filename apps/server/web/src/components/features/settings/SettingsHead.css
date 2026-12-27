@@ -1,0 +1,29 @@
+.settings-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 40px;
+}
+
+/* As high as a button there, so the title stays in place on a page without one. */
+@media (pointer: coarse) {
+  .settings-head {
+    min-height: 48px;
+  }
+}
+
+/* The chevron itself lines up with the text below. */
+.settings-head > .icon-button {
+  margin-left: calc(-1 * var(--space-sm));
+}
+
+.settings-head > h1 {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* As in a row. */
+.settings-head > .button.plain {
+  text-decoration-color: transparent;
+}

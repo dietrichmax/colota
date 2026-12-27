@@ -13,8 +13,6 @@ import { pointsText } from "./pointText.ts"
 /** A line of the trash: one entry, or the single points of one local date that go for good on the same day. */
 export type TrashRow = {
   ids: string[]
-  /** Null for an entry this account's key doesn't open. */
-  kind: TrashContent["kind"] | null
   title: string
   status: string
   due: boolean
@@ -22,10 +20,12 @@ export type TrashRow = {
 
 const NAMES = { trip: "Trip", span: "Time span", point: "Point" }
 
+export const entriesText = (count: number) => (count === 1 ? "1 entry" : `${count.toLocaleString()} entries`)
+
 /** The rows of the trash in the order of its entries. */
 export function trashRows(entries: TrashEntry[], now: number, today: string): TrashRow[] {
   const goes = ({ purgeAt }: TrashEntry) =>
-    Date.parse(purgeAt) <= now ? "Waiting for your phone to delete it" : `Deleted for good on ${dayOf(purgeAt)}`
+    Date.parse(purgeAt) <= now ? "waiting for your phone to delete it" : `deleted for good on ${dayOf(purgeAt)}`
   const groups = new Map<string, TrashEntry[]>()
   for (const entry of entries) {
     const key = entry.content?.kind === "point" ? `${dateText(entry.content, today)}/${goes(entry)}` : entry.id
@@ -36,14 +36,14 @@ export function trashRows(entries: TrashEntry[], now: number, today: string): Tr
   return [...groups.values()].map((group) => {
     const [first] = group
     const { content } = first
-    const row = { ids: group.map(({ id }) => id), kind: content?.kind ?? null, due: Date.parse(first.purgeAt) <= now }
+    const row = { ids: group.map(({ id }) => id), due: Date.parse(first.purgeAt) <= now }
     if (!content) return { ...row, title: "Entry couldn't be opened", status: "Its points still show" }
     if (content.kind !== "point") {
-      return { ...row, title: titleOf(content, today), status: `${pointsText(content.points)} · ${goes(first)}` }
+      return { ...row, title: titleOf(content, today), status: `${pointsText(content.points)}, ${goes(first)}` }
     }
     const title =
       group.length > 1 ? `${pointsText(group.length)} · ${dateText(content, today)}` : titleOf(content, today)
-    return { ...row, title, status: goes(first) }
+    return { ...row, title, status: goes(first).replace(/^./, (letter) => letter.toUpperCase()) }
   })
 }
 

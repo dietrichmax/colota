@@ -1,20 +1,5 @@
-.backup-schedule-line {
-  display: flex;
-  align-items: center;
+.backup-schedule-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: var(--space-md);
-}
-
-.backup-schedule-line > div {
-  flex: 1;
-  min-width: 0;
-}
-
-.backup-schedule-title {
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.backup-schedule-note {
-  font-size: var(--fs-description);
-  color: var(--color-text-secondary);
 }

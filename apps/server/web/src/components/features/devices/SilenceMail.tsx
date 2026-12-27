@@ -3,9 +3,9 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { type Device, setMailWhenSilent } from "../../../api.ts"
-import { Checkbox } from "../../ui/Checkbox.tsx"
+import { Switch } from "../../ui/Switch.tsx"
 import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
 
 type Props = { device: Device; sendsMail: boolean; onSaved: () => void }
@@ -15,8 +15,9 @@ export function SilenceMail({ device, sendsMail, onSaved }: Props) {
   const [on, setOn] = useState(device.mailWhenSilent)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
+  useEffect(() => setOn(device.mailWhenSilent), [device.mailWhenSilent])
 
-  // Clicks while saving are ignored rather than disabling the box, which would drop the keyboard focus.
+  // Clicks while saving are ignored rather than disabling the switch, which would drop the keyboard focus.
   async function change(next: boolean) {
     if (busy) return
     setBusy(true)
@@ -31,7 +32,7 @@ export function SilenceMail({ device, sendsMail, onSaved }: Props) {
 
   return (
     <>
-      <Checkbox
+      <Switch
         label="Email me if this phone sends nothing for 24 hours"
         hint={sendsMail ? undefined : "This server has no email set up."}
         checked={on}

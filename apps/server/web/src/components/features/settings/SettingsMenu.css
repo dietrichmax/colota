@@ -1,0 +1,101 @@
+.settings-menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+}
+
+.settings-menu-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding-inline: var(--space-md);
+}
+
+.settings-menu-group {
+  margin: 0;
+  padding: 0 var(--space-md) var(--space-sm);
+  font-size: var(--fs-description);
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+
+.settings-menu-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-menu-item {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 40px;
+  padding: var(--space-xs) var(--space-md);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: var(--fs-input);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.settings-menu-label {
+  flex: 1 0 auto;
+}
+
+.settings-menu-warning {
+  display: flex;
+  color: var(--color-warning);
+}
+
+.settings-menu-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-description);
+  font-weight: 400;
+}
+
+.settings-menu-value,
+.settings-menu-item > svg,
+.settings-menu-version {
+  color: var(--color-text-secondary);
+}
+
+/* No layers: under one the secondary text would fall below 4.5:1. */
+.settings-menu-item[aria-current] {
+  --hover-layer: none;
+  --press-layer: none;
+  background-color: var(--color-primary-container);
+  font-weight: 600;
+}
+
+.settings-menu-version {
+  padding-inline: var(--space-md);
+  font-size: var(--fs-description);
+}
+
+/* The menu is the page there: its text lines up with the title, and a finger gets 48px. */
+@media (max-width: 1000px) {
+  .settings-menu-title,
+  .settings-menu-version {
+    padding-inline: 0;
+  }
+
+  .settings-menu-group {
+    padding-inline: 0;
+  }
+
+  .settings-menu-item {
+    min-height: 48px;
+    margin-inline: calc(-1 * var(--space-sm));
+    padding-inline: var(--space-sm);
+    font-size: var(--fs-label);
+  }
+
+  .settings-menu-value {
+    font-size: var(--fs-body);
+  }
+}

@@ -20,7 +20,7 @@ test("every page and settings section reads back from its own address, so a relo
 test("the addresses stay as they were given out, so bookmarks keep working", () => {
   assert.equal(routeHash({ page: "history", tab: null }), "#history")
   assert.equal(routeHash({ page: "settings", tab: null }), "#settings")
-  assert.equal(routeHash({ page: "settings", tab: "devices" }), "#settings/devices")
+  assert.equal(routeHash({ page: "settings", tab: "phones" }), "#settings/phones")
   assert.equal(routeHash({ page: "addPhone", tab: null }), "#add-phone")
   assert.equal(routeHash({ page: "import", tab: null }), "#import")
   assert.equal(routeHash({ page: "places", tab: null }), "#places")
@@ -39,7 +39,7 @@ test("an address that names no page opens the history, and an unknown section th
     assert.deepEqual(routeFrom(hash), { page: "history", tab: null }, hash)
   }
   assert.deepEqual(routeFrom("#settings/billing"), { page: "settings", tab: null })
-  assert.deepEqual(routeFrom("#settings/Devices"), { page: "settings", tab: null })
+  assert.deepEqual(routeFrom("#settings/Phones"), { page: "settings", tab: null })
   assert.deepEqual(routeFrom("#settings/"), { page: "settings", tab: null })
 })
 

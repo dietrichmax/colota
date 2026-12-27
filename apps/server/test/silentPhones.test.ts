@@ -145,7 +145,7 @@ test("the mail names the phone and its last contact and says where to turn it of
     silentPhoneMail(anna.email, "Pixel 7", at, URL).text,
     '"Pixel 7" last reached your Colota Server on 11 Dec 2026, 14:05 UTC and has sent nothing since.\n\n' +
       "If it should be recording, open Colota on it and check that tracking is on and that it is online. " +
-      `To stop these emails, turn them off in ${URL}, Settings › Devices & access.\n`
+      `To stop these emails, turn them off in ${URL}, Settings › Phones.\n`
   )
 })
 

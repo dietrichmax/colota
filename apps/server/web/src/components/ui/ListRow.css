@@ -1,23 +1,10 @@
-.list-row-main {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-lg);
-  min-height: 40px;
-}
-
-.list-row-icon {
-  flex: none;
-  display: flex;
-  color: var(--color-text-secondary);
-}
-
 .list-row-text {
-  flex: 1 1 120px;
+  flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-xxs);
+  overflow-wrap: anywhere;
 }
 
 .list-row-title {
@@ -25,14 +12,12 @@
   font-weight: 600;
 }
 
-.list-row-status {
-  font-size: var(--fs-description);
+.list-row-status,
+.list-row-side {
   color: var(--color-text-secondary);
 }
 
-.list-row-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-20);
-  margin-left: auto;
+.list-row-side {
+  flex: none;
+  font-variant-numeric: tabular-nums;
 }
