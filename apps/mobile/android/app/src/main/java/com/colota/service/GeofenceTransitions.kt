@@ -17,8 +17,7 @@ import org.json.JSONObject
  * Which enabled geofences the device is in, for reporting only: pausing is decided by
  * [GeofenceHelper.getPauseZone] and never reads this.
  *
- * Enter is the first fix within the radius. Leave takes two fixes in a row further out than
- * radius + accuracy and is dated by the first, so one wild fix cannot report a departure.
+ * Enter is the first fix within the radius. Leave is a [GeofenceDeparture], dated by its first fix.
  * A geofence with no known state is seeded silently, so turning the report on or adding a zone
  * where the device already is sends no enter.
  */
@@ -35,7 +34,7 @@ class GeofenceTransitions(
         private set
 
     private var state: Map<Int, Boolean> = emptyMap()
-    private val firstOutside = mutableMapOf<Int, Location>()
+    private val departures = mutableMapOf<Int, GeofenceDeparture>()
 
     /** Loads the saved state, so points recorded before the next fix carry the right names. */
     fun restore() {
@@ -46,7 +45,7 @@ class GeofenceTransitions(
 
     /** Forgets every geofence, so the next evaluation seeds without events. */
     fun clear() {
-        firstOutside.clear()
+        departures.clear()
         state = emptyMap()
         insideNames = emptyList()
         if (!dbHelper.getSetting(SettingsKeys.GEOFENCE_STATE).isNullOrEmpty()) {
@@ -67,8 +66,7 @@ class GeofenceTransitions(
         val transitions = mutableListOf<Transition>()
 
         for (region in regions) {
-            val distance = haversineDistance(location.latitude, location.longitude, region.lat, region.lon)
-            val within = distance <= region.radius
+            val within = haversineDistance(location.latitude, location.longitude, region.lat, region.lon) <= region.radius
             when (state[region.id]) {
                 null -> next[region.id] = within
                 false -> {
@@ -76,26 +74,17 @@ class GeofenceTransitions(
                     if (within) transitions.add(Transition(region, Event.ENTER, location))
                 }
                 true -> {
-                    val pending = firstOutside[region.id]
-                    when {
-                        distance <= region.radius + location.accuracy -> {
-                            firstOutside.remove(region.id)
-                            next[region.id] = true
-                        }
-                        pending == null -> {
-                            firstOutside[region.id] = location
-                            next[region.id] = true
-                        }
-                        else -> {
-                            firstOutside.remove(region.id)
-                            next[region.id] = false
-                            transitions.add(Transition(region, Event.LEAVE, pending))
-                        }
+                    val leftAt = departures.getOrPut(region.id) { GeofenceDeparture() }
+                        .evaluate(location, region.lat, region.lon, region.radius)
+                    next[region.id] = leftAt == null
+                    if (leftAt != null) {
+                        departures.remove(region.id)
+                        transitions.add(Transition(region, Event.LEAVE, leftAt))
                     }
                 }
             }
         }
-        firstOutside.keys.retainAll(next.keys)
+        departures.keys.retainAll(next.keys)
 
         if (next != state) saveState(next)
         state = next

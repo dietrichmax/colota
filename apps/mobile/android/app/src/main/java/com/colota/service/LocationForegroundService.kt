@@ -39,6 +39,7 @@ import com.Colota.colotaserver.status.StatusWorker
 import com.Colota.sync.http.tls.ClientCertSslContextProvider
 import com.Colota.util.DeviceInfoHelper
 import com.Colota.util.SecureStorageHelper
+import com.Colota.util.geo.fixGapMs
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.*
@@ -138,6 +139,8 @@ class LocationForegroundService : Service() {
     @Volatile private var currentZoneName: String? = null
     @Volatile private var currentZoneGeofence: GeofenceHelper.Geofence? = null
     @Volatile private var pendingPauseZone: GeofenceHelper.Geofence? = null
+    private val pauseDeparture = GeofenceDeparture()
+    @Volatile private var departureProbeJob: Job? = null
     @Volatile private var entryDelayJob: Job? = null
     @Volatile private var heartbeatArmed = false
     @Volatile private var stationaryHeartbeatArmed = false
@@ -653,18 +656,13 @@ class LocationForegroundService : Service() {
             lastRequestedBypassOsFilter = bypassOsFilter
 
             // A restored pause must be re-checked against a fresh fix: a cached fix can only re-enter,
-            // never exit, so a departed user would stay latched. A usable fix resumes only if it places
-            // us outside the zone (via recheck); with no usable fix, hold the pause - the watchdog resumes
-            // once a real fix confirms a departure. Only a full start latches a pause from a fresh last-known fix;
+            // never exit, so a departed user would stay latched. A usable fix outside the zone is the first
+            // of the two a departure takes; with no usable fix, hold the pause - the watchdog resumes
+            // once real fixes confirm a departure. Only a full start latches a pause from a fresh last-known fix;
             // any other restart goes through the entry delay, so the arrival points are still recorded.
             val restoredPause = insidePauseZone
             if (restoredPause) {
-                requestFreshOrLastLocation { location, _ ->
-                    if (location != null && isPlausibleAnchor(location)) {
-                        lastKnownLocation = location
-                        recheckZoneWithLocation(location)
-                    }
-                }
+                probePauseZone()
             } else {
                 locationProvider.getLastLocation(
                     onSuccess = { location ->
@@ -869,23 +867,24 @@ class LocationForegroundService : Service() {
     private fun runPauseWatchdogTick() {
         // Wifi/motionless holds stop GPS and own their own resume - don't probe over them.
         if (!insidePauseZone || isWifiPaused || isMotionlessPaused) return
-        // Only probe once the stream has been quiet longer than the interval would explain (a real stall).
+        // Only probe once the stream has been quiet longer than the interval would explain (a real stall), or while
+        // a first fix outside waits: the accuracy filter can drop every streamed fix that would be the second.
         val sinceLastFix = SystemClock.elapsedRealtime() - lastFixAtMs
         val quietThresholdMs = maxOf(PAUSE_WATCHDOG_INTERVAL_MS, config.interval * PAUSE_WATCHDOG_STALL_INTERVALS)
-        if (sinceLastFix < quietThresholdMs) return
-        AppLogger.i(TAG, "Pause watchdog: stream quiet ${sinceLastFix / 1000}s - re-evaluating zone")
-        requestFreshOrLastLocation { location, _ ->
-            // Act only on a usable fix - a stale/absent one leaves the pause untouched (no home false-exits).
-            location?.takeIf { isPlausibleAnchor(it) }?.let {
-                lastKnownLocation = it
-                recheckZoneWithLocation(it)
-            }
-        }
+        if (pauseDeparture.firstOutside == null && sinceLastFix < quietThresholdMs) return
+        AppLogger.i(TAG, "Pause watchdog: last fix ${sinceLastFix / 1000}s ago - re-evaluating zone")
+        probePauseZone()
     }
+
+    /** Acts only on a usable fix - a stale/absent one leaves the pause untouched (no home false-exits). */
+    private fun probePauseZone() =
+        requestFreshOrLastLocation { location, _ -> location?.let { recheckZoneWithProbe(it) } }
 
     private fun handleZoneRecheckAction() {
         // A cached fix while paused is usually the stale home fix - force a fresh one so a departure exits.
         if (insidePauseZone) {
+            // An edit can end the pause without a second fix, and a stray first one must not be saved then
+            pauseDeparture.reset()
             // Holds own their resume: re-evaluate on the last fix so a zone edit applies, without probing.
             if (isWifiPaused || isMotionlessPaused) {
                 val cached = lastKnownLocation
@@ -900,10 +899,7 @@ class LocationForegroundService : Service() {
             }
             requestFreshOrLastLocation { location, probed ->
                 if (location != null) {
-                    if (isPlausibleAnchor(location)) {
-                        lastKnownLocation = location
-                        recheckZoneWithLocation(location)
-                    }
+                    recheckZoneWithProbe(location)
                 } else if (probed) {
                     // Only a genuine probe that found nothing exits. A throttled stale fallback must
                     // not fabricate a departure while genuinely at home (eg an edit right after a watchdog probe).
@@ -921,12 +917,7 @@ class LocationForegroundService : Service() {
             recheckZoneWithLocation(cachedLoc)
         } else {
             locationProvider.getLastLocation(
-                onSuccess = { location ->
-                    if (location != null && isPlausibleAnchor(location)) {
-                        lastKnownLocation = location
-                        recheckZoneWithLocation(location)
-                    }
-                },
+                onSuccess = { location -> location?.let { recheckZoneWithProbe(it) } },
                 onFailure = { e ->
                     AppLogger.e(TAG, "Recheck error", e)
                 }
@@ -934,9 +925,13 @@ class LocationForegroundService : Service() {
         }
     }
 
+    private fun recheckZoneWithProbe(location: Location) {
+        // A probe can still answer after onDestroy
+        if (serviceScope != null && isPlausibleAnchor(location)) recheckZoneWithLocation(location)
+    }
 
     private fun recheckZoneWithLocation(location: Location) {
-        val zone = geofenceHelper.getPauseZone(location)
+        val zone = pauseZoneAt(location)
 
         // Already inside this zone - refresh settings in case they changed via editor
         if (zone != null && insidePauseZone && zone.id == currentZoneGeofence?.id) {
@@ -944,10 +939,47 @@ class LocationForegroundService : Service() {
             return
         }
 
+        val firstOutside = pauseDeparture.firstOutside
         applyZoneTransition(zone)
+        // The probe that confirms a departure is not saved, so the distance filter must not measure from it
+        if (firstOutside != null) lastKnownLocation = firstOutside
 
         if (zone == null && !insidePauseZone && pendingPauseZone == null) {
             updateNotification(forceUpdate = true)
+        }
+    }
+
+    /**
+     * The pause zone [location] counts for. The zone the service is paused in keeps the first fix outside, since only
+     * the second one confirms a departure. Until then [lastKnownLocation] stays at the fix before it, or the filters
+     * would judge the next fix at home by a stray one. An edit to the zone's circle applies with one fix.
+     */
+    private fun pauseZoneAt(location: Location): GeofenceHelper.Geofence? {
+        val match = geofenceHelper.getPauseZone(location)
+        val current = currentZoneGeofence
+        if (match != null && match.id == current?.id) pauseDeparture.reset()
+        if (match == null && current != null) {
+            val zone = geofenceHelper.getGeofenceById(current.id)
+                ?.takeIf { it.lat == current.lat && it.lon == current.lon && it.radius == current.radius }
+            if (zone != null && pauseDeparture.evaluate(location, zone.lat, zone.lon, zone.radius) == null) {
+                if (pauseDeparture.firstOutside == null) lastKnownLocation = location else awaitSecondFix(location)
+                return zone
+            }
+        }
+        lastKnownLocation = location
+        return match
+    }
+
+    /** Asks for the second fix itself: on a long interval or once a hold starts, the stream's could come too late. */
+    private fun awaitSecondFix(location: Location) {
+        AppLogger.d(TAG, "Outside the pause zone (acc=${location.accuracy}m), waiting for a second fix")
+        if (pauseDeparture.firstOutside !== location) return
+        departureProbeJob?.cancel()
+        departureProbeJob = serviceScope?.launch {
+            // A foreground service does not hold the CPU, and the delay stands still while it sleeps
+            acquireWakeLock("departure", FRESH_PROBE_MIN_INTERVAL_MS + FRESH_FIX_TIMEOUT_MS)
+            delay(FRESH_PROBE_MIN_INTERVAL_MS)
+            withContext(Dispatchers.Main) { if (pauseDeparture.firstOutside === location) probePauseZone() }
         }
     }
 
@@ -1008,13 +1040,15 @@ class LocationForegroundService : Service() {
 
     /**
      * Applies zone entry/exit state transitions common to both live location updates
-     * and manual zone rechecks. Returns the anchor [Job] if a zone exit was triggered.
+     * and manual zone rechecks. Returns the job of [exitPauseZone] if a zone exit was triggered.
      */
     private fun applyZoneTransition(zone: GeofenceHelper.Geofence?): Job? {
         return when {
             zone != null && (!insidePauseZone || zone.id != currentZoneGeofence?.id) -> {
+                // The fix before this one was already outside both zones
+                val exitJob = if (pauseDeparture.firstOutside != null) exitPauseZone() else null
                 startEntryDelay(zone)
-                null
+                exitJob
             }
             zone == null && pendingPauseZone != null -> { cancelEntryDelay(); null }
             zone == null && insidePauseZone -> exitPauseZone()
@@ -1038,15 +1072,6 @@ class LocationForegroundService : Service() {
 
         location.speed = calculatedSpeed
     }
-
-    /**
-     * Time between two fixes by the monotonic clock when both carry it, else by fix time. The fix
-     * time comes from the GNSS signal, which a spoofer can shift; the monotonic stamp is the phone's own.
-     */
-    private fun fixGapMs(from: Location, to: Location): Long =
-        if (from.elapsedRealtimeNanos > 0L && to.elapsedRealtimeNanos > 0L)
-            (to.elapsedRealtimeNanos - from.elapsedRealtimeNanos) / 1_000_000L
-        else to.time - from.time
 
     /**
      * True when reaching [location] from [prev] takes more than [MAX_PLAUSIBLE_GROUND_SPEED_MPS], widened by both
@@ -1083,14 +1108,18 @@ class LocationForegroundService : Service() {
         return !isImpossibleTravel(prev, location)
     }
 
+    /** The accuracy filter for saved fixes: the active profile's, else the global one while it is on. */
+    private fun recordThreshold(): Float =
+        profileAccuracyThreshold ?: config.accuracyThreshold.takeIf { config.filterInaccurateLocations } ?: Float.MAX_VALUE
+
     private fun handleLocationUpdate(location: Location) {
         // Stamped before the filters: the header time is the last fix received, saved or not.
         lastFixEpochMs = location.time
         updateNotification()
         val globalThreshold = config.accuracyThreshold.takeIf { config.filterInaccurateLocations }
-        val recordThreshold = profileAccuracyThreshold ?: globalThreshold
+        val recordThreshold = recordThreshold()
         val passesGlobal = globalThreshold == null || location.accuracy <= globalThreshold
-        val recordable = recordThreshold == null || location.accuracy <= recordThreshold
+        val recordable = location.accuracy <= recordThreshold
 
         // Deduplicate: FLP can redeliver the same fix to a newly registered listener
         val prev = lastKnownLocation
@@ -1105,7 +1134,7 @@ class LocationForegroundService : Service() {
         if (location.hasSpeed() && !location.speed.isFinite()) location.removeSpeed()
 
         // Before the filters that judge the position, since only the speed counts here. Not in a pause zone, where a
-        // profile switched by a coarse fix would let the next coarse one end the pause.
+        // profile switched by a coarse fix would let the next coarse ones end the pause.
         if (!passesGlobal && !insidePauseZone && location.hasSpeed()) {
             profileManager.onLooserFix(location.accuracy, location.speed)
         }
@@ -1121,7 +1150,7 @@ class LocationForegroundService : Service() {
 
         // Position-jump filter: chip-reported and implied speed are independent signals; large disagreement means the chip hallucinated position.
         // Kept active while paused too: a real departure passes it anyway (implied speed agrees with
-        // chip, or is below the floor), but one hallucinated jump must not fake a departure.
+        // chip, or is below the floor), but a hallucinated jump must not count towards one.
         if (prev != null && location.hasSpeed() && prev.accuracy <= POSITION_JUMP_FILTER_MAX_REFERENCE_ACCURACY_M) {
             val dt = fixGapMs(prev, location)
             if (dt in 1000..POSITION_JUMP_FILTER_WINDOW_MS) {
@@ -1158,12 +1187,10 @@ class LocationForegroundService : Service() {
 
         AppLogger.d(TAG, "Location received: acc=${location.accuracy}m provider=${location.provider}")
 
-        lastKnownLocation = location
-
         val transitions = if (config.followsGeofences) geofenceTransitions.evaluate(location) else emptyList()
         val inRegions = if (config.reportsGeofences) geofenceTransitions.insideNames else emptyList()
 
-        val zone = geofenceHelper.getPauseZone(location)
+        val zone = pauseZoneAt(location)
         if (zone != null && insidePauseZone && zone.id == currentZoneGeofence?.id) {
             if (pendingPauseZone != null) cancelEntryDelay()
             AppLogger.d(TAG, "Location dropped: inside active pause zone '$currentZoneName'")
@@ -1173,35 +1200,44 @@ class LocationForegroundService : Service() {
             if (transitions.isNotEmpty()) serviceScope?.launch { sendTransitions(transitions, location, inRegions, bat, batStatus) }
             return
         }
-        val anchorJob = applyZoneTransition(zone)
+        val exitJob = applyZoneTransition(zone)
 
         val (battery, batteryStatus) = deviceInfoHelper.getCachedBatteryStatus()
 
-        val timestampSec = location.time / 1000
-
         serviceScope?.launch {
-            anchorJob?.join()
-            val locationId = dbHelper.saveLocation(
-                latitude = location.latitude,
-                longitude = location.longitude,
-                accuracy = location.accuracy.toDouble(),
-                altitude = if (location.hasAltitude()) location.altitude.toInt() else null,
-                speed = if (location.hasSpeed()) location.speed.toDouble() else null,
-                bearing = if (location.hasBearing()) location.bearing.toDouble() else 0.0,
-                battery = battery,
-                battery_status = batteryStatus,
-                timestamp = timestampSec
-            )
-
-            LocationServiceModule.sendLocationEvent(location, battery, batteryStatus)
-
-            val payload = PayloadBuilder.buildLocationPayload(location, timestampSec, battery, batteryStatus, payloadFieldMap, payloadCustomFields, config.apiFormat, inRegions)
-
-            syncManager.queueAndSend(locationId, payload)
+            exitJob?.join()
+            // After a hold the report has yet to see the fix that came before this one
+            val names = if (exitJob != null) namesAt(location.latitude, location.longitude) else inRegions
+            saveFix(location, names, battery, batteryStatus)
             sendTransitions(transitions, location, inRegions, battery, batteryStatus)
 
             withContext(Dispatchers.Main) { updateNotification() }
         }
+    }
+
+    /** The names for a point the geofence report did not place. */
+    private fun namesAt(lat: Double, lon: Double): List<String> =
+        if (config.reportsGeofences) geofenceTransitions.namesAt(lat, lon) else emptyList()
+
+    private suspend fun saveFix(location: Location, inRegions: List<String>, battery: Int, batteryStatus: Int) {
+        val timestampSec = location.time / 1000
+        val locationId = dbHelper.saveLocation(
+            latitude = location.latitude,
+            longitude = location.longitude,
+            accuracy = location.accuracy.toDouble(),
+            altitude = if (location.hasAltitude()) location.altitude.toInt() else null,
+            speed = if (location.hasSpeed()) location.speed.toDouble() else null,
+            bearing = if (location.hasBearing()) location.bearing.toDouble() else 0.0,
+            battery = battery,
+            battery_status = batteryStatus,
+            timestamp = timestampSec
+        )
+
+        LocationServiceModule.sendLocationEvent(location, battery, batteryStatus)
+
+        val payload = PayloadBuilder.buildLocationPayload(location, timestampSec, battery, batteryStatus, payloadFieldMap, payloadCustomFields, config.apiFormat, inRegions)
+
+        syncManager.queueAndSend(locationId, payload)
     }
 
     /** A leave is dated by the first fix outside, so it carries no inregions. */
@@ -1288,7 +1324,7 @@ class LocationForegroundService : Service() {
         refreshNotificationForCurrentState()
         LocationServiceModule.sendPauseZoneEvent(true, geofence.name, pauseReason())
 
-        // Last: a fix that is already there can end the pause inside this call
+        // Last: a fix that is already there can start the delay of another zone inside this call
         if (wasHeld) maybeResumeGps()
 
         profileManager.clearSpeedBuffer()
@@ -1302,18 +1338,21 @@ class LocationForegroundService : Service() {
     }
 
 
+    /** Returns the job that saves the anchor point and the first fix outside, which the next fix waits for. */
     private fun exitPauseZone(): Job? {
         val exitedGeofence = currentZoneGeofence
         val exitedName = currentZoneName
         val wasWifiPaused = isWifiPaused
         val wasMotionlessPaused = isMotionlessPaused
+        val firstOutside = pauseDeparture.firstOutside
+        pauseDeparture.reset()
 
         insidePauseZone = false
         setCurrentZone(null)
 
         stopZoneHolds()
 
-        val anchorJob = exitedGeofence?.let { saveAnchorPoint(it) }
+        val exitJob = exitedGeofence?.let { saveAnchorPoint(it, firstOutside) }
 
         // Resume GPS if it was stopped by any zone pause hold
         if (wasWifiPaused || wasMotionlessPaused) setupLocationUpdates()
@@ -1322,7 +1361,7 @@ class LocationForegroundService : Service() {
         LocationServiceModule.sendPauseZoneEvent(false, exitedName)
         AppLogger.d(TAG, "Exited pause zone: $exitedName")
 
-        return anchorJob
+        return exitJob
     }
 
     /**
@@ -1515,7 +1554,7 @@ class LocationForegroundService : Service() {
 
         // The alarm's wake window ends when onReceive returns, and a foreground service does not
         // hold the CPU, so the DB write and send need their own wakelock.
-        val wakeLock = acquireHeartbeatWakeLock()
+        val wakeLock = acquireWakeLock("heartbeat", HEARTBEAT_WAKELOCK_TIMEOUT_MS)
         val scope = serviceScope
         if (scope == null) {
             if (wakeLock?.isHeld == true) wakeLock.release()
@@ -1555,6 +1594,12 @@ class LocationForegroundService : Service() {
             AppLogger.d(TAG, "Heartbeat skipped: no current zone")
             return
         }
+        // A point at the centre would land between the fixes of a departure. Only until the probe has asked for the
+        // second one, or a stray fix without a second would silence the heartbeat for a whole hold.
+        if (pauseDeparture.firstOutside != null && departureProbeJob?.isActive == true) {
+            AppLogger.d(TAG, "Heartbeat skipped: waiting for a second fix outside")
+            return
+        }
 
         val location = Location("geofence").apply {
             latitude = zone.lat
@@ -1583,7 +1628,7 @@ class LocationForegroundService : Service() {
 
         dbHelper.saveSetting(SettingsKeys.HEARTBEAT_LAST_AT, location.time.toString())
 
-        val inRegions = if (config.reportsGeofences) geofenceTransitions.namesAt(zone.lat, zone.lon) else emptyList()
+        val inRegions = namesAt(zone.lat, zone.lon)
         val payload = PayloadBuilder.buildLocationPayload(location, timestampSec, battery, batteryStatus, payloadFieldMap, payloadCustomFields, config.apiFormat, inRegions)
         syncManager.queueAndSend(locationId, payload, bypassInterval = true)
 
@@ -1600,6 +1645,8 @@ class LocationForegroundService : Service() {
         val motionHold = geofence.pauseOnMotionless && isMotionlessPaused
         if (!wifiHold && !motionHold) {
             AppLogger.i(TAG, "GPS resumed - all pause holds cleared")
+            // Two fixes with a hold between them are not in a row
+            pauseDeparture.reset()
             setupLocationUpdates()
             refreshNotificationForCurrentState()
         } else {
@@ -1607,15 +1654,18 @@ class LocationForegroundService : Service() {
         }
     }
 
-    /** Logs a synthetic location at the geofence center on zone exit to give the departing trip a clean start point. */
-    private fun saveAnchorPoint(geofence: GeofenceHelper.Geofence): Job? {
+    /**
+     * Logs a synthetic location at the geofence center on zone exit to give the departing trip a clean start point,
+     * then [firstOutside], which waited for the fix that ended the pause.
+     */
+    private fun saveAnchorPoint(geofence: GeofenceHelper.Geofence, firstOutside: Location?): Job? {
         if (!::config.isInitialized) {
             AppLogger.w(TAG, "Config not yet initialized, skipping anchor point for '${geofence.name}'")
             return null
         }
 
-        val lastFix = lastKnownLocation
-        val anchorTimeMs = if (lastFix != null) lastFix.time - 1000 else System.currentTimeMillis()
+        val nextFix = firstOutside ?: lastKnownLocation
+        val anchorTimeMs = if (nextFix != null) nextFix.time - 1000 else System.currentTimeMillis()
         val anchorTimeSec = anchorTimeMs / 1000
 
         val (battery, batteryStatus) = deviceInfoHelper.getCachedBatteryStatus()
@@ -1626,6 +1676,8 @@ class LocationForegroundService : Service() {
             accuracy = 0f
             time = anchorTimeMs
         }
+        // A probe skips the accuracy filter
+        val firstToSave = firstOutside?.takeIf { it.accuracy <= recordThreshold() }
 
         return serviceScope?.launch {
             val locationId = dbHelper.saveLocation(
@@ -1640,12 +1692,14 @@ class LocationForegroundService : Service() {
                 timestamp = anchorTimeSec
             )
 
-            val inRegions = if (config.reportsGeofences) geofenceTransitions.namesAt(geofence.lat, geofence.lon) else emptyList()
+            val inRegions = namesAt(geofence.lat, geofence.lon)
             val payload = PayloadBuilder.buildLocationPayload(syntheticLocation, anchorTimeSec, battery, batteryStatus, payloadFieldMap, payloadCustomFields, config.apiFormat, inRegions)
 
             syncManager.queueAndSend(locationId, payload)
 
             AppLogger.d(TAG, "Anchor point saved at geofence '${geofence.name}' center")
+
+            firstToSave?.let { saveFix(it, namesAt(it.latitude, it.longitude), battery, batteryStatus) }
         }
     }
 
@@ -1814,7 +1868,7 @@ class LocationForegroundService : Service() {
         // A pause hold (WiFi / motionless / zone) owns its own recording - don't double-log over it.
         if (!isWifiPaused && !isMotionlessPaused && !insidePauseZone) {
             // Wakelock holds the CPU across the async fix - the alarm's wake window ends here, and a foreground service won't.
-            val wakeLock = acquireHeartbeatWakeLock()
+            val wakeLock = acquireWakeLock("heartbeat", HEARTBEAT_WAKELOCK_TIMEOUT_MS)
             requestFreshOrLastLocation { location, _ ->
                 if (location != null) {
                     // Bypasses the provider callback, so stamp here or a stationary profile, which
@@ -1829,10 +1883,10 @@ class LocationForegroundService : Service() {
         scheduleStationaryHeartbeat()
     }
 
-    private fun acquireHeartbeatWakeLock(): PowerManager.WakeLock? {
+    private fun acquireWakeLock(name: String, timeoutMs: Long): PowerManager.WakeLock? {
         val pm = getSystemService(POWER_SERVICE) as? PowerManager ?: return null
-        return pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "colota:heartbeat").apply {
-            acquire(HEARTBEAT_WAKELOCK_TIMEOUT_MS)
+        return pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "colota:$name").apply {
+            acquire(timeoutMs)
         }
     }
 

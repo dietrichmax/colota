@@ -26,6 +26,7 @@ import com.Colota.sync.SyncManager
 import com.Colota.util.AppLogger
 import com.Colota.util.DeviceInfoHelper
 import com.Colota.util.SecureStorageHelper
+import com.Colota.util.geo.haversineDistance
 import io.mockk.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
@@ -94,6 +95,8 @@ class LocationForegroundServiceTest {
         every { deviceInfoHelper.isBatteryCritical() } returns false
         every { deviceInfoHelper.isLocationEnabled() } returns true
         every { geofenceHelper.getPauseZone(any()) } returns null
+        // A row with another circle, as the relaxed mock hands out, is an edited zone.
+        every { geofenceHelper.getGeofenceById(homeGeofence.id) } returns homeGeofence
         // Default the fresh-fix probe to a timeout (null) so requestFreshOrLastLocation falls
         // back to getLastLocation, preserving prior recheck-test behavior. Fresh-path tests override.
         every { locationProvider.getCurrentLocation(any(), any()) } answers {
@@ -224,7 +227,8 @@ class LocationForegroundServiceTest {
         hasBearing: Boolean = true,
         time: Long = System.currentTimeMillis(),
         elapsedNanos: Long = 0L,
-        distanceTo: Float = 0f
+        // null measures it from the coordinates
+        distanceTo: Float? = 0f
     ): Location = mockk {
         every { latitude } returns lat
         every { longitude } returns lon
@@ -238,7 +242,9 @@ class LocationForegroundServiceTest {
         every { this@mockk.time } returns time
         every { elapsedRealtimeNanos } returns elapsedNanos
         every { provider } returns "gps"
-        every { distanceTo(any()) } returns distanceTo
+        every { distanceTo(any()) } answers {
+            distanceTo ?: firstArg<Location>().let { haversineDistance(lat, lon, it.latitude, it.longitude).toFloat() }
+        }
         every { setSpeed(any()) } just Runs
     }
 
@@ -963,11 +969,22 @@ class LocationForegroundServiceTest {
     // A spoofed probe or last-known fix must not become the anchor, or the spoofed stream after it reads as plausible.
     private fun homeAnchor() = mockLocation(lat = 52.50, lon = 13.40, time = System.currentTimeMillis() - 120_000, distanceTo = 12_000_000f)
 
-    private fun pausedAtHomeWithAnchor(): Location {
+    /** A plain zone pause, which keeps the stream running. */
+    private fun pauseAt(zone: GeofenceHelper.Geofence) {
         setField("insidePauseZone", true)
-        setField("currentZoneName", "Home")
-        setField("currentZoneGeofence", homeGeofence)
+        setField("currentZoneName", zone.name)
+        setField("currentZoneGeofence", zone)
+        setField("locationUpdateCallback", mockk<LocationUpdateCallback>(relaxed = true))
+    }
+
+    private fun pausedAtHomeWithAnchor(): Location {
+        pauseAt(homeGeofence)
         return homeAnchor().also { setField("lastKnownLocation", it) }
+    }
+
+    /** The timestamps of the saved points, in the order they are saved. */
+    private fun savedTimes(): List<Long> = mutableListOf<Long>().also { times ->
+        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), capture(times)) } returns 1L
     }
 
     private fun probeReturns(fix: Location) {
@@ -1186,21 +1203,196 @@ class LocationForegroundServiceTest {
     }
 
     @Test
-    fun `handleLocationUpdate exits pause zone and resumes saving`() = testScope.runTest {
-        setField("insidePauseZone", true)
-        setField("currentZoneName", "Home")
-        setField("currentZoneGeofence", homeGeofence)
-        every { geofenceHelper.getPauseZone(any()) } returns null
-        val location = mockLocation()
-        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
+    fun `the second fix outside ends the pause and saves the anchor, the first and itself`() = runServiceTest {
+        val saved = savedTimes()
+        // A slow server must not change the order
+        coEvery { syncManager.queueAndSend(any(), any()) } coAnswers { delay(1_000) }
+        pauseAt(homeGeofence)
 
-        invokeHandleLocationUpdate(location)
+        invokeHandleLocationUpdate(mockLocation(time = 1_000_000L))
+        assertTrue(getField("insidePauseZone"))
+        assertTrue(saved.isEmpty())
+        invokeHandleLocationUpdate(mockLocation(time = 1_005_000L))
 
         assertFalse(getField("insidePauseZone"))
         assertNull(getField<String?>("currentZoneName"))
         verify { LocationServiceModule.sendPauseZoneEvent(false, "Home") }
-        // Anchor point + regular GPS location = 2 saves
-        verify(atLeast = 2) { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+        advanceTimeBy(60_001)
+        assertEquals(listOf(999L, 1_000L, 1_005L), saved)
+        verify(exactly = 0) { locationProvider.getCurrentLocation(any(), any()) }
+    }
+
+    @Test
+    fun `the second fix is requested after a minute and only confirms, so the stay at the destination is saved`() = runServiceTest {
+        val saved = savedTimes()
+        setField("config", getField<ServiceConfig>("config").copy(interval = 300_000L, minUpdateDistance = 50f))
+        pauseAt(homeGeofence)
+        probeReturns(mockLocation(lat = 52.53, time = 1_060_000L, distanceTo = null))
+
+        invokeHandleLocationUpdate(mockLocation(time = 1_000_000L, distanceTo = null))
+        assertTrue(getField("insidePauseZone"))
+        advanceTimeBy(60_001)
+        assertFalse(getField("insidePauseZone"))
+        // 11 m from the probe, a kilometre from the first fix outside
+        invokeHandleLocationUpdate(mockLocation(lat = 52.5301, time = 1_300_000L, distanceTo = null))
+
+        assertEquals(listOf(999L, 1_000L, 1_300L), saved)
+    }
+
+    @Test
+    fun `the waiting fix delivered again is no second one and leaves the request for it in place`() = runServiceTest {
+        pauseAt(homeGeofence)
+        probeReturns(mockLocation(time = 1_000_000L))
+
+        repeat(2) { invokeHandleLocationUpdate(mockLocation(time = 1_000_000L)) }
+        advanceTimeBy(60_001)
+
+        assertTrue(getField("insidePauseZone"))
+        verify(exactly = 1) { locationProvider.getCurrentLocation(any(), any()) }
+    }
+
+    @Test
+    fun `the zone heartbeat records nothing until the second fix was asked for, then goes on`() = runServiceTest {
+        val saved = savedTimes()
+        pauseAt(homeGeofence)
+        invokeHandleLocationUpdate(mockLocation(time = 1_000_000L))
+
+        invokeRecordHeartbeatLocation()
+        assertTrue(saved.isEmpty())
+        advanceTimeBy(60_001)
+        invokeRecordHeartbeatLocation()
+
+        assertEquals(1, saved.size)
+    }
+
+    @Test
+    fun `a probe that answers after the service was destroyed changes nothing`() = testScope.runTest {
+        val answer = slot<(Location?) -> Unit>()
+        every { locationProvider.getCurrentLocation(any(), capture(answer)) } just Runs
+        every { geofenceHelper.getPauseZone(any()) } returns homeGeofence
+        pauseAt(homeGeofence)
+        invokeHandleZoneRecheckAction()
+        setField("serviceScope", null)
+
+        answer.captured(mockLocation())
+
+        verify(exactly = 0) { LocationServiceModule.sendPauseZoneEvent(any(), any(), any()) }
+    }
+
+    @Test
+    fun `a hold that starts after the first fix outside does not hide the departure`() = runServiceTest {
+        val zone = homeGeofence.copy(pauseOnMotionless = true)
+        every { geofenceHelper.getGeofenceById(zone.id) } returns zone
+        pauseAt(zone)
+        probeReturns(mockLocation(time = 1_060_000L))
+
+        invokeHandleLocationUpdate(mockLocation(time = 1_000_000L))
+        invokeOnMotionStateChange(MotionState.STATIONARY)
+        advanceTimeBy(60_001)
+
+        assertFalse(getField("insidePauseZone"))
+    }
+
+    @Test
+    fun `stray fixes between fixes at home neither end the pause nor are saved`() = testScope.runTest {
+        pauseAt(homeGeofence)
+        every { geofenceHelper.getPauseZone(match { it.latitude == homeGeofence.lat }) } returns homeGeofence
+        fun atHome(time: Long) =
+            mockLocation(lat = homeGeofence.lat, lon = homeGeofence.lon, speed = 0f, time = time, distanceTo = null)
+        invokeHandleLocationUpdate(atHome(990_000L))
+
+        // 2 km away without a chip speed, as a network fix is: the filters let it in, and would drop the next fix at
+        // home if they judged that one by it.
+        for (time in listOf(1_000_000L, 1_020_000L)) {
+            invokeHandleLocationUpdate(mockLocation(hasSpeed = false, time = time, distanceTo = null))
+            invokeHandleLocationUpdate(atHome(time + 10_000))
+        }
+
+        assertTrue(getField("insidePauseZone"))
+        verify(exactly = 0) { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `the first fix outside starts the departure however late the second comes`() = testScope.runTest {
+        val saved = savedTimes()
+        pauseAt(homeGeofence)
+
+        invokeHandleLocationUpdate(mockLocation(time = 1_000_000L))
+        invokeHandleLocationUpdate(mockLocation(time = 9_000_000L))
+
+        assertFalse(getField("insidePauseZone"))
+        assertEquals(listOf(999L, 1_000L, 9_000L), saved)
+    }
+
+    @Test
+    fun `the next stay in the zone starts its own count`() = testScope.runTest {
+        pauseAt(homeGeofence)
+        invokeHandleLocationUpdate(mockLocation(time = 1_000_000L))
+        invokeHandleLocationUpdate(mockLocation(time = 1_005_000L))
+        assertFalse(getField("insidePauseZone"))
+
+        pauseAt(homeGeofence)
+        invokeHandleLocationUpdate(mockLocation(time = 2_000_000L))
+
+        assertTrue(getField("insidePauseZone"))
+    }
+
+    @Test
+    fun `a fix from before a hold does not count towards the departure after it`() = runServiceTest {
+        val zone = homeGeofence.copy(pauseOnMotionless = true)
+        every { geofenceHelper.getGeofenceById(zone.id) } returns zone
+        pauseAt(zone)
+        invokeHandleLocationUpdate(mockLocation(time = 1_000_000L))
+
+        invokeOnMotionStateChange(MotionState.STATIONARY)
+        invokeOnMotionStateChange(MotionState.MOVING)
+        invokeHandleLocationUpdate(mockLocation(time = 2_000_000L))
+
+        assertTrue(getField("insidePauseZone"))
+    }
+
+    @Test
+    fun `a probe the accuracy filter would drop counts as the first fix outside but is not saved`() = testScope.runTest {
+        val saved = savedTimes()
+        pauseAt(homeGeofence)
+
+        invokeRecheckZoneWithLocation(mockLocation(lat = 52.60, accuracy = 3_000f, time = 1_000_000L))
+        invokeHandleLocationUpdate(mockLocation(time = 1_005_000L))
+
+        assertFalse(getField("insidePauseZone"))
+        assertEquals(listOf(999L, 1_005L), saved)
+    }
+
+    @Test
+    fun `neither fix of a departure carries the name of the zone it left`() = testScope.runTest {
+        setField("config", ServiceConfig(endpoint = "https://example.com", sendInRegions = true))
+        every { geofenceHelper.getEnabledRegions() } returns listOf(homeRegion)
+        every { dbHelper.getSetting(SettingsKeys.GEOFENCE_STATE) } returns "{\"1\":true}"
+        getField<GeofenceTransitions>("geofenceTransitions").restore()
+        pauseAt(homeGeofence)
+        val probed = mockLocation(time = 1_000_000L)
+        val streamed = mockLocation(time = 1_005_000L)
+
+        // The report sees streamed fixes only, so for it the second one is the first
+        invokeRecheckZoneWithLocation(probed)
+        invokeHandleLocationUpdate(streamed)
+
+        verify { PayloadBuilder.buildLocationPayload(probed, any(), any(), any(), any(), any(), any(), emptyList()) }
+        verify { PayloadBuilder.buildLocationPayload(streamed, any(), any(), any(), any(), any(), any(), emptyList()) }
+    }
+
+    @Test
+    fun `a single fix between two pause zones leaves the first and starts the delay of the second`() = testScope.runTest {
+        val saved = savedTimes()
+        pauseAt(homeGeofence)
+        invokeHandleLocationUpdate(mockLocation(time = 1_000_000L))
+        every { geofenceHelper.getPauseZone(any()) } returns officeGeofence
+
+        invokeHandleLocationUpdate(mockLocation(time = 1_060_000L))
+
+        assertFalse(getField("insidePauseZone"))
+        assertEquals(officeGeofence, getField<GeofenceHelper.Geofence?>("pendingPauseZone"))
+        assertEquals(listOf(999L, 1_000L, 1_060L), saved)
     }
 
     @Test
@@ -1377,20 +1569,20 @@ class LocationForegroundServiceTest {
     }
 
     @Test
-    fun `ACTION_RECHECK_ZONE during a hold still applies a zone edit`() {
+    fun `ACTION_RECHECK_ZONE during a hold still applies a zone edit, without saving a stray fix from before it`() {
         // A zone edit must take effect during a hold, or GPS stays dead until the user leaves the wifi.
-        val cached = mockLocation(lat = 48.0, lon = 11.0)
-        setField("lastKnownLocation", cached)
-        setField("insidePauseZone", true)
-        setField("currentZoneName", "Home")
-        setField("currentZoneGeofence", homeGeofence)
+        val saved = savedTimes()
+        pauseAt(homeGeofence)
+        setField("lastKnownLocation", mockLocation(lat = 48.0, lon = 11.0, time = 990_000L))
+        invokeHandleLocationUpdate(mockLocation(time = 1_000_000L))
         setField("isWifiPaused", true)
-        every { geofenceHelper.getPauseZone(cached) } returns null
+        every { geofenceHelper.getGeofenceById(homeGeofence.id) } returns homeGeofence.copy(radius = 50.0)
 
         invokeHandleZoneRecheckAction()
 
         verify(exactly = 0) { locationProvider.getCurrentLocation(any(), any()) }
         assertFalse(getField("insidePauseZone"))
+        assertEquals(listOf(989L), saved)
     }
 
     @Test
@@ -1416,19 +1608,19 @@ class LocationForegroundServiceTest {
     // =========================================================================
 
     @Test
-    fun `recheck while paused forces a fresh fix and exits when it lands outside`() {
-        setField("insidePauseZone", true)
-        setField("currentZoneName", "Home")
-        setField("currentZoneGeofence", homeGeofence)
-        val fresh = mockLocation(lat = 48.0, lon = 11.0)
-        every { geofenceHelper.getPauseZone(fresh) } returns null
-        every { locationProvider.getCurrentLocation(any(), any()) } answers {
-            secondArg<(Location?) -> Unit>()(fresh)
-        }
+    fun `recheck while paused forces a fresh fix, which is the first of the two a departure takes`() {
+        pauseAt(homeGeofence)
+        probeReturns(mockLocation(time = 1_000_000L))
+        every { geofenceHelper.getGeofenceById(homeGeofence.id) } returns homeGeofence.copy(name = "House")
 
         invokeHandleZoneRecheckAction()
 
         verify { locationProvider.getCurrentLocation(any(), any()) }
+        assertTrue(getField("insidePauseZone"))
+        assertEquals("the edit applies all the same", "House", getField<String?>("currentZoneName"))
+
+        invokeHandleLocationUpdate(mockLocation(time = 1_005_000L))
+
         assertFalse(getField("insidePauseZone"))
     }
 
@@ -1457,14 +1649,12 @@ class LocationForegroundServiceTest {
         val lastKnown = mockLocation(lat = 48.0, lon = 11.0)
         every { geofenceHelper.getPauseZone(lastKnown) } returns null
         // getCurrentLocation defaults to null (timeout) from setUp.
-        every { locationProvider.getLastLocation(any(), any()) } answers {
-            firstArg<(Location?) -> Unit>()(lastKnown)
-        }
+        lastKnownReturns(lastKnown)
 
         invokeHandleZoneRecheckAction()
 
-        verify { locationProvider.getLastLocation(any(), any()) }
-        assertFalse(getField("insidePauseZone"))
+        assertSame(lastKnown, getField<GeofenceDeparture>("pauseDeparture").firstOutside)
+        assertTrue(getField("insidePauseZone"))
     }
 
     @Test
@@ -1576,28 +1766,25 @@ class LocationForegroundServiceTest {
     }
 
     @Test
-    fun `pause watchdog probes and exits when the stream is quiet and the fresh fix is outside`() {
-        setField("insidePauseZone", true)
-        setField("currentZoneName", "Home")
-        setField("currentZoneGeofence", homeGeofence)
+    fun `pause watchdog probes a quiet stream, then again for the second fix while the stream delivers`() {
+        pauseAt(homeGeofence)
         setField("lastFixAtMs", -700_000L)   // sinceLastFix > 10min interval -> stream quiet
-        val fresh = mockLocation(lat = 48.0, lon = 11.0)
-        every { geofenceHelper.getPauseZone(fresh) } returns null
-        every { locationProvider.getCurrentLocation(any(), any()) } answers {
-            secondArg<(Location?) -> Unit>()(fresh)
-        }
+        probeReturns(mockLocation(time = 1_000_000L))
+        invokeRunPauseWatchdogTick()
+        assertTrue(getField("insidePauseZone"))
 
+        // Streamed fixes the accuracy filter drops stamp lastFixAtMs, but none of them can be the second
+        setField("lastFixAtMs", 0L)
+        setField("lastFreshProbeAtMs", null)
+        probeReturns(mockLocation(time = 1_600_000L))
         invokeRunPauseWatchdogTick()
 
-        verify { locationProvider.getCurrentLocation(any(), any()) }
         assertFalse(getField("insidePauseZone"))
     }
 
     @Test
     fun `pause watchdog stays paused when the quiet-stream probe is still inside`() {
-        setField("insidePauseZone", true)
-        setField("currentZoneName", "Home")
-        setField("currentZoneGeofence", homeGeofence)
+        pauseAt(homeGeofence)
         setField("lastFixAtMs", -700_000L)
         val fresh = mockLocation(lat = 52.50, lon = 13.40)
         every { geofenceHelper.getPauseZone(fresh) } returns homeGeofence
@@ -1608,6 +1795,7 @@ class LocationForegroundServiceTest {
         invokeRunPauseWatchdogTick()
 
         assertTrue(getField("insidePauseZone"))
+        verify(exactly = 0) { locationProvider.requestLocationUpdates(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -1792,29 +1980,28 @@ class LocationForegroundServiceTest {
     }
 
     @Test
-    fun `handleLocationUpdate while paused rejects a hallucinated outlier instead of fabricating an exit`() = testScope.runTest {
-        // A teleport-signature fix (huge implied speed, ~0 chip speed) lands outside the radius but
+    fun `handleLocationUpdate while paused rejects hallucinated outliers instead of fabricating an exit`() = testScope.runTest {
+        // Teleport-signature fixes (huge implied speed, ~0 chip speed) land outside the radius but
         // must not fake a departure - the jump filter stays active while paused.
-        // 500m in 2s stays under the impossible-travel limit, so only the jump filter can drop it.
+        // 500m in 2s stays under the impossible-travel limit, so only the jump filter can drop them.
         val prev = mockLocation(lat = 52.50, lon = 13.40, time = 1_000_000L, distanceTo = 500f)
         setField("lastKnownLocation", prev)
         setField("insidePauseZone", true)
         setField("currentZoneName", "Home")
         setField("currentZoneGeofence", homeGeofence)
 
-        val outlier = mockLocation(lat = 48.0, lon = 11.0, speed = 1f, hasSpeed = true, time = 1_002_000L)
-        every { geofenceHelper.getPauseZone(outlier) } returns null
+        for (time in listOf(1_002_000L, 1_004_000L)) {
+            invokeHandleLocationUpdate(mockLocation(lat = 48.0, lon = 11.0, speed = 1f, hasSpeed = true, time = time))
+        }
 
-        invokeHandleLocationUpdate(outlier)
-
-        assertTrue("paused zone must not exit on a single hallucinated outlier", getField("insidePauseZone"))
+        assertTrue("paused zone must not exit on hallucinated outliers", getField("insidePauseZone"))
         verify(exactly = 0) { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
     fun `handleLocationUpdate while paused exits on a genuine departure the min-distance filter would drop`() = testScope.runTest {
-        // While paused the min-distance filter is bypassed so a small step across the radius still
-        // reaches the zone-exit check; getPauseZone enforces the actual radius (#444).
+        // While paused the min-distance filter is bypassed so small steps out of the zone still
+        // reach the zone-exit check, which enforces the actual radius (#444).
         setField("config", ServiceConfig(
             endpoint = "https://example.com",
             interval = 5000L,
@@ -1829,12 +2016,10 @@ class LocationForegroundServiceTest {
         setField("currentZoneName", "Home")
         setField("currentZoneGeofence", homeGeofence)
 
-        // 30m step (< 50m min-distance) just outside the radius, no chip speed -> jump filter N/A.
-        val departing = mockLocation(lat = 52.49, lon = 13.39, hasSpeed = false, time = 1_020_000L)
-        every { geofenceHelper.getPauseZone(departing) } returns null
-        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
-
-        invokeHandleLocationUpdate(departing)
+        // 30m steps (< 50m min-distance) outside the radius, no chip speed -> jump filter N/A.
+        for (time in listOf(1_020_000L, 1_040_000L)) {
+            invokeHandleLocationUpdate(mockLocation(lat = 52.49, lon = 13.39, hasSpeed = false, time = time, distanceTo = 30f))
+        }
 
         assertFalse("a sub-min-distance departure must still exit while paused", getField("insidePauseZone"))
     }
@@ -2073,14 +2258,11 @@ class LocationForegroundServiceTest {
     }
 
     @Test
-    fun `recheckZone exits zone when location leaves geofence`() {
-        setField("insidePauseZone", true)
-        setField("currentZoneName", "Home")
-        setField("currentZoneGeofence", homeGeofence)
-        val location = mockLocation()
-        every { geofenceHelper.getPauseZone(location) } returns null
+    fun `recheckZone ends the pause with one fix once the zone no longer pauses, even at its centre`() {
+        pauseAt(homeGeofence)
+        every { geofenceHelper.getGeofenceById(homeGeofence.id) } returns null
 
-        invokeRecheckZoneWithLocation(location)
+        invokeRecheckZoneWithLocation(mockLocation(lat = homeGeofence.lat, lon = homeGeofence.lon))
 
         assertFalse(getField("insidePauseZone"))
     }
@@ -3667,10 +3849,10 @@ class LocationForegroundServiceTest {
 
     private fun invokeSaveAnchorPoint(geofence: GeofenceHelper.Geofence) {
         val method = LocationForegroundService::class.java.getDeclaredMethod(
-            "saveAnchorPoint", GeofenceHelper.Geofence::class.java
+            "saveAnchorPoint", GeofenceHelper.Geofence::class.java, Location::class.java
         )
         method.isAccessible = true
-        method.invoke(service, geofence)
+        method.invoke(service, geofence, null)
     }
 
     // =========================================================================

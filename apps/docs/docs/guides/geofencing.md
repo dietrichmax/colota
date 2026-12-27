@@ -87,7 +87,7 @@ Current geofences put `inregions` with the zone names on every point. Enter and 
 - If you leave before the entry delay completes, the delay is cancelled and tracking continues uninterrupted
 - Switching tracking profiles during the entry delay does not skip or restart it
 - A stationary profile stays active inside a zone, but records nothing while the zone has GPS off
-- When exiting the zone, tracking automatically resumes
+- Tracking resumes once two positions in a row are farther from the center than the radius plus their accuracy, so a single wrong position doesn't end the pause. The first of the two is saved once the second confirms it. If no second position arrives within a minute, Colota requests one just to check, without saving it
 - If GPS goes quiet while paused (for example, indoors for a long stretch), Colota periodically requests a fresh position to check whether you have left
 - Zone checks happen every location update with minimal overhead
 - You can create unlimited geofence zones
