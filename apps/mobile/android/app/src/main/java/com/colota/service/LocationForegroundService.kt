@@ -25,7 +25,6 @@ import com.Colota.data.SettingsKeys
 import com.Colota.sync.ApiFormat
 import com.Colota.sync.http.NetworkManager
 import com.Colota.network.NetworkMonitor
-import com.Colota.sync.PayloadBuilder
 import com.Colota.sync.SyncManager
 import com.Colota.colotaserver.ColotaApi
 import com.Colota.colotaserver.places.AccountPlaces
@@ -58,8 +57,6 @@ class LocationForegroundService : Service() {
     private lateinit var notificationManager: NotificationManager
     private lateinit var notificationHelper: NotificationHelper
     private lateinit var dbHelper: DatabaseHelper
-    @Volatile private var payloadFieldMap: Map<String, String> = emptyMap()
-    @Volatile private var payloadCustomFields: Map<String, String> = emptyMap()
     private lateinit var deviceInfoHelper: DeviceInfoHelper
     private lateinit var networkManager: NetworkManager
     private lateinit var networkMonitor: NetworkMonitor
@@ -67,6 +64,7 @@ class LocationForegroundService : Service() {
     private lateinit var geofenceTransitions: GeofenceTransitions
     private lateinit var secureStorage: SecureStorageHelper
     private lateinit var syncManager: SyncManager
+    private lateinit var fixRecorder: FixRecorder
     private lateinit var colotaUploads: ColotaUploads
     private lateinit var liveSharing: LiveSharing
     private lateinit var profileHelper: ProfileHelper
@@ -289,6 +287,7 @@ class LocationForegroundService : Service() {
             serviceScope?.launch(Dispatchers.Main) { updateNotification(forceUpdate = true) }
         }
         syncManager = SyncManager(dbHelper, networkManager, networkMonitor, serviceScope!!, colota, live = liveSharing)
+        fixRecorder = FixRecorder(dbHelper, syncManager, geofenceTransitions) { config }
         profileHelper = ProfileHelper(this)
         profileManager = ProfileManager(
             profileHelper, serviceScope!!,
@@ -1130,7 +1129,7 @@ class LocationForegroundService : Service() {
             // Send position to UI so the map stays current while paused
             val (bat, batStatus) = deviceInfoHelper.getCachedBatteryStatus()
             LocationServiceModule.sendLocationEvent(location, bat, batStatus)
-            if (transitions.isNotEmpty()) serviceScope?.launch { sendTransitions(transitions, location, inRegions, bat, batStatus) }
+            if (transitions.isNotEmpty()) serviceScope?.launch { fixRecorder.sendTransitions(transitions, location, inRegions, bat, batStatus) }
             return
         }
         val exitJob = applyZoneTransition(zone)
@@ -1140,57 +1139,11 @@ class LocationForegroundService : Service() {
         serviceScope?.launch {
             exitJob?.join()
             // After a hold the report has yet to see the fix that came before this one
-            val names = if (exitJob != null) namesAt(location.latitude, location.longitude) else inRegions
-            saveFix(location, names, battery, batteryStatus)
-            sendTransitions(transitions, location, inRegions, battery, batteryStatus)
+            fixRecorder.saveFix(location, battery, batteryStatus, if (exitJob == null) inRegions else null)
+            fixRecorder.sendTransitions(transitions, location, inRegions, battery, batteryStatus)
 
             withContext(Dispatchers.Main) { updateNotification() }
         }
-    }
-
-    /** The names for a point the geofence report did not place. */
-    private fun namesAt(lat: Double, lon: Double): List<String> =
-        if (config.reportsGeofences) geofenceTransitions.namesAt(lat, lon) else emptyList()
-
-    private suspend fun saveFix(location: Location, inRegions: List<String>, battery: Int, batteryStatus: Int) {
-        val timestampSec = location.time / 1000
-        val locationId = dbHelper.saveLocation(
-            latitude = location.latitude,
-            longitude = location.longitude,
-            accuracy = location.accuracy.toDouble(),
-            altitude = if (location.hasAltitude()) location.altitude.toInt() else null,
-            speed = if (location.hasSpeed()) location.speed.toDouble() else null,
-            bearing = if (location.hasBearing()) location.bearing.toDouble() else 0.0,
-            battery = battery,
-            battery_status = batteryStatus,
-            timestamp = timestampSec
-        )
-
-        LocationServiceModule.sendLocationEvent(location, battery, batteryStatus)
-
-        val payload = PayloadBuilder.buildLocationPayload(location, timestampSec, battery, batteryStatus, payloadFieldMap, payloadCustomFields, config.apiFormat, inRegions)
-
-        syncManager.queueAndSend(locationId, payload)
-    }
-
-    /** A leave is dated by the first fix outside, so it carries no inregions. */
-    private suspend fun sendTransitions(
-        transitions: List<GeofenceTransitions.Transition>,
-        fix: Location,
-        inRegions: List<String>,
-        battery: Int,
-        batteryStatus: Int,
-    ) {
-        if (transitions.isEmpty() || !config.reportsTransitions) return
-        val payloads = transitions.map { transition ->
-            val point = PayloadBuilder.buildLocationPayload(
-                transition.location, transition.location.time / 1000, battery, batteryStatus,
-                payloadFieldMap, payloadCustomFields, config.apiFormat,
-                if (transition.location === fix) inRegions else emptyList()
-            )
-            PayloadBuilder.buildTransitionPayload(point, transition.event.wireName, transition.region.name, transition.region.createdAt)
-        }
-        syncManager.queueTransitions(payloads)
     }
 
     /**
@@ -1507,15 +1460,7 @@ class LocationForegroundService : Service() {
         if (!isLocationUpdatesRegistered()) maybeResumeGps()
     }
 
-    /**
-     * Records a point at the current zone center. Mirrors [saveAnchorPoint]: the point is
-     * saved unconditionally and handed to [SyncManager], which owns whether it goes out now,
-     * waits in the queue or stays local in offline mode. Recording and sending are separate
-     * concerns here - gating the save on a successful send loses the stay entirely whenever
-     * the server is unreachable or sync is not allowed. The send skips the sync interval: on
-     * Power Saver a queued stay reaches the endpoint 15 minutes after the user got home.
-     * While a sync pass runs, the point waits in the queue for that pass or the next.
-     */
+    /** Whether sync is allowed plays no part here, or a stay without a reachable server would be lost. */
     private suspend fun recordHeartbeatLocation() {
         if (!::config.isInitialized) {
             AppLogger.w(TAG, "Config not yet initialized, skipping heartbeat")
@@ -1534,36 +1479,8 @@ class LocationForegroundService : Service() {
             return
         }
 
-        val location = Location("geofence").apply {
-            latitude = zone.lat
-            longitude = zone.lon
-            accuracy = 0f
-            time = System.currentTimeMillis()
-        }
         val (battery, batteryStatus) = deviceInfoHelper.getCachedBatteryStatus()
-        val timestampSec = location.time / 1000
-
-        val locationId = dbHelper.saveLocation(
-            latitude = location.latitude,
-            longitude = location.longitude,
-            accuracy = location.accuracy.toDouble(),
-            altitude = if (location.hasAltitude()) location.altitude.toInt() else null,
-            speed = 0.0,
-            bearing = 0.0,
-            battery = battery,
-            battery_status = batteryStatus,
-            timestamp = timestampSec
-        )
-
-        // Emit before queueAndSend: an instant-mode send blocks on the network, and the map
-        // should not wait out a timeout to show a point that is already saved.
-        LocationServiceModule.sendLocationEvent(location, battery, batteryStatus)
-
-        dbHelper.saveSetting(SettingsKeys.HEARTBEAT_LAST_AT, location.time.toString())
-
-        val inRegions = namesAt(zone.lat, zone.lon)
-        val payload = PayloadBuilder.buildLocationPayload(location, timestampSec, battery, batteryStatus, payloadFieldMap, payloadCustomFields, config.apiFormat, inRegions)
-        syncManager.queueAndSend(locationId, payload, bypassInterval = true)
+        fixRecorder.saveHeartbeat(zone, battery, batteryStatus)
 
         AppLogger.i(TAG, "Heartbeat recorded for zone '${zone.name}'")
     }
@@ -1599,40 +1516,17 @@ class LocationForegroundService : Service() {
 
         val nextFix = firstOutside ?: lastKnownLocation
         val anchorTimeMs = if (nextFix != null) nextFix.time - 1000 else System.currentTimeMillis()
-        val anchorTimeSec = anchorTimeMs / 1000
-
         val (battery, batteryStatus) = deviceInfoHelper.getCachedBatteryStatus()
 
-        val syntheticLocation = Location("geofence").apply {
-            latitude = geofence.lat
-            longitude = geofence.lon
-            accuracy = 0f
-            time = anchorTimeMs
-        }
         // A probe skips the accuracy filter
         val firstToSave = firstOutside?.takeIf { it.accuracy <= recordThreshold() }
 
         return serviceScope?.launch {
-            val locationId = dbHelper.saveLocation(
-                latitude = geofence.lat,
-                longitude = geofence.lon,
-                accuracy = 0.0,
-                altitude = null,
-                speed = null,
-                bearing = null,
-                battery = battery,
-                battery_status = batteryStatus,
-                timestamp = anchorTimeSec
-            )
-
-            val inRegions = namesAt(geofence.lat, geofence.lon)
-            val payload = PayloadBuilder.buildLocationPayload(syntheticLocation, anchorTimeSec, battery, batteryStatus, payloadFieldMap, payloadCustomFields, config.apiFormat, inRegions)
-
-            syncManager.queueAndSend(locationId, payload)
+            fixRecorder.saveAnchor(geofence, anchorTimeMs, battery, batteryStatus)
 
             AppLogger.d(TAG, "Anchor point saved at geofence '${geofence.name}' center")
 
-            firstToSave?.let { saveFix(it, namesAt(it.latitude, it.longitude), battery, batteryStatus) }
+            firstToSave?.let { fixRecorder.saveFix(it, battery, batteryStatus, inRegions = null) }
         }
     }
 
@@ -1873,18 +1767,13 @@ class LocationForegroundService : Service() {
 
         pushConfigToSyncManager()
 
-        val parsedFieldMap = PayloadBuilder.parseFieldMap(config.fieldMap) ?: emptyMap()
-        val parsedCustomFields = PayloadBuilder.parseCustomFields(config.customFields) ?: emptyMap()
-        payloadFieldMap = parsedFieldMap
-        payloadCustomFields = parsedCustomFields
-
         if (config.followsGeofences) geofenceTransitions.restore() else geofenceTransitions.clear()
 
         AppLogger.d(TAG, buildString {
             append("Config loaded: interval=${config.interval}ms, distance=${config.minUpdateDistance}m, accuracy=${config.accuracyThreshold}m, accuracyMode=${config.accuracyMode.wireName}")
             append(", endpoint=${if (config.endpoint.isBlank()) "NOT CONFIGURED" else AppLogger.maskSensitiveUrlValues(config.endpoint)}")
             append(", offline=${config.isOfflineMode}, sync=${if (config.syncIntervalSeconds == 0) "instant" else "${config.syncIntervalSeconds}s"}")
-            if (parsedFieldMap.isNotEmpty()) append(", fieldMap=${parsedFieldMap.size} mappings")
+            if (config.payloadFieldMap.isNotEmpty()) append(", fieldMap=${config.payloadFieldMap.size} mappings")
         })
     }
 }

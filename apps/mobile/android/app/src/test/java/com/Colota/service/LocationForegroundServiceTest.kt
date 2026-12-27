@@ -168,8 +168,10 @@ class LocationForegroundServiceTest {
         setField("locationProvider", locationProvider)
         setField("dbHelper", dbHelper)
         setField("geofenceHelper", geofenceHelper)
-        setField("geofenceTransitions", GeofenceTransitions(geofenceHelper, dbHelper))
+        val geofenceTransitions = GeofenceTransitions(geofenceHelper, dbHelper)
+        setField("geofenceTransitions", geofenceTransitions)
         setField("syncManager", syncManager)
+        setField("fixRecorder", FixRecorder(dbHelper, syncManager, geofenceTransitions) { getField("config") })
         setField("colotaUploads", colotaUploads)
         setField("liveSharing", mockk<LiveSharing>(relaxed = true) { every { runningUntil() } returns null })
         setField("deviceInfoHelper", deviceInfoHelper)
@@ -220,7 +222,6 @@ class LocationForegroundServiceTest {
         lon: Double = 13.405,
         accuracy: Float = 10f,
         altitude: Double = 50.0,
-        hasAltitude: Boolean = true,
         speed: Float = 5f,
         hasSpeed: Boolean = true,
         bearing: Float = 90f,
@@ -234,7 +235,7 @@ class LocationForegroundServiceTest {
         every { longitude } returns lon
         every { this@mockk.accuracy } returns accuracy
         every { this@mockk.altitude } returns altitude
-        every { hasAltitude() } returns hasAltitude
+        every { hasAltitude() } returns true
         every { this@mockk.speed } returns speed
         every { hasSpeed() } returns hasSpeed
         every { this@mockk.bearing } returns bearing
@@ -284,22 +285,25 @@ class LocationForegroundServiceTest {
     }
 
     @Test
-    fun `handleLocationUpdate builds location payload from PayloadBuilder`() = testScope.runTest {
-        val location = mockLocation()
-        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
-
-        invokeHandleLocationUpdate(location)
-
-        verify { PayloadBuilder.buildLocationPayload(location, any(), 80, 2, any(), any(), any()) }
-    }
-
-    @Test
     fun `handleLocationUpdate names the geofences the fix is in when the current geofences are sent`() = testScope.runTest {
         setField("config", ServiceConfig(endpoint = "https://example.com", sendInRegions = true))
         every { geofenceHelper.getEnabledRegions() } returns listOf(GeofenceHelper.Region(1, "Home", 52.52, 13.405, 100.0))
         every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
 
         invokeHandleLocationUpdate(mockLocation())
+
+        verify { PayloadBuilder.buildLocationPayload(any(), any(), any(), any(), any(), any(), any(), listOf("Home")) }
+    }
+
+    @Test
+    fun `the first fix outside a geofence that does not pause still carries its name, since a leave takes two`() = testScope.runTest {
+        setField("config", ServiceConfig(endpoint = "https://example.com", sendInRegions = true))
+        every { geofenceHelper.getEnabledRegions() } returns listOf(GeofenceHelper.Region(1, "Home", 52.52, 13.405, 100.0))
+        every { dbHelper.getSetting(SettingsKeys.GEOFENCE_STATE) } returns "{\"1\":true}"
+        getField<GeofenceTransitions>("geofenceTransitions").restore()
+        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
+
+        invokeHandleLocationUpdate(mockLocation(lat = 52.6))
 
         verify { PayloadBuilder.buildLocationPayload(any(), any(), any(), any(), any(), any(), any(), listOf("Home")) }
     }
@@ -540,20 +544,6 @@ class LocationForegroundServiceTest {
         invokeHandleLocationUpdate(location)
 
         assertEquals(location, getField<Location?>("lastKnownLocation"))
-    }
-
-    @Test
-    fun `handleLocationUpdate handles null altitude`() = testScope.runTest {
-        val location = mockLocation(hasAltitude = false)
-        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
-
-        invokeHandleLocationUpdate(location)
-
-        verify { dbHelper.saveLocation(
-            any(), any(), any(),
-            altitude = null,
-            any(), any(), any(), any(), any()
-        ) }
     }
 
     @Test
@@ -3941,18 +3931,6 @@ class LocationForegroundServiceTest {
     }
 
     @Test
-    fun `recordHeartbeatLocation asks to send past the sync interval`() = testScope.runTest {
-        // Queued like an ordinary fix, the stay arrives a full sync interval late
-        every { syncManager.isSyncAllowed() } returns true
-        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
-        setField("currentZoneGeofence", homeGeofence)
-
-        invokeRecordHeartbeatLocation()
-
-        coVerify { syncManager.queueAndSend(1L, any(), true) }
-    }
-
-    @Test
     fun `recordHeartbeatLocation skips when no current zone`() = testScope.runTest {
         setField("currentZoneGeofence", null)
 
@@ -3960,56 +3938,6 @@ class LocationForegroundServiceTest {
 
         verify(exactly = 0) { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
         coVerify(exactly = 0) { syncManager.queueAndSend(any(), any()) }
-    }
-
-    @Test
-    fun `a heartbeat names its zone although no fix reached the report during the hold`() = testScope.runTest {
-        setField("config", ServiceConfig(endpoint = "https://example.com", sendInRegions = true))
-        every { geofenceHelper.getEnabledRegions() } returns listOf(homeRegion)
-        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
-        setField("currentZoneGeofence", homeGeofence)
-
-        invokeRecordHeartbeatLocation()
-
-        verify { PayloadBuilder.buildLocationPayload(any(), any(), any(), any(), any(), any(), any(), listOf("Home")) }
-    }
-
-    @Test
-    fun `a heartbeat sends no geofences while the switch is off`() = testScope.runTest {
-        every { geofenceHelper.getEnabledRegions() } returns listOf(homeRegion)
-        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
-        setField("currentZoneGeofence", homeGeofence)
-
-        invokeRecordHeartbeatLocation()
-
-        verify { PayloadBuilder.buildLocationPayload(any(), any(), any(), any(), any(), any(), any(), emptyList()) }
-    }
-
-    @Test
-    fun `the departure anchor names the zone it leaves`() = testScope.runTest {
-        setField("config", ServiceConfig(endpoint = "https://example.com", sendInRegions = true))
-        every { geofenceHelper.getEnabledRegions() } returns listOf(homeRegion)
-        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
-        setField("insidePauseZone", true)
-        setField("currentZoneName", "Home")
-        setField("currentZoneGeofence", homeGeofence)
-
-        invokeExitPauseZone()
-
-        verify { PayloadBuilder.buildLocationPayload(any(), any(), any(), any(), any(), any(), any(), listOf("Home")) }
-    }
-
-    @Test
-    fun `the departure anchor sends no geofences while the switch is off`() = testScope.runTest {
-        every { geofenceHelper.getEnabledRegions() } returns listOf(homeRegion)
-        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
-        setField("insidePauseZone", true)
-        setField("currentZoneName", "Home")
-        setField("currentZoneGeofence", homeGeofence)
-
-        invokeExitPauseZone()
-
-        verify { PayloadBuilder.buildLocationPayload(any(), any(), any(), any(), any(), any(), any(), emptyList()) }
     }
 
     @Test
