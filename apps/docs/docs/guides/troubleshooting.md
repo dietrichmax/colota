@@ -124,7 +124,7 @@ The file grows the whole time recording is on. **Delete the log file** clears it
 Filter logs to see what Colota is doing:
 
 ```bash
-adb logcat | grep -E "LocationDB|NetworkManager|SyncManager|LocationService|GeofenceHelper"
+adb logcat | grep -E "LocationDB|NetworkManager|SyncManager|LocationService|JumpFilter|GeofenceHelper"
 ```
 
 Key log tags:
@@ -132,6 +132,7 @@ Key log tags:
 | Tag                | What it shows                      |
 | ------------------ | ---------------------------------- |
 | `LocationService`  | GPS fixes, service lifecycle       |
+| `JumpFilter`       | Fixes dropped as impossible jumps  |
 | `SyncManager`      | Queue processing, retry attempts   |
 | `NetworkManager`   | HTTP requests, endpoint validation |
 | `LocationDB`       | Database operations                |

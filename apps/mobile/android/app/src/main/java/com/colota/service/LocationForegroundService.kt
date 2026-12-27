@@ -84,15 +84,13 @@ class LocationForegroundService : Service() {
     @Volatile private var lastFixEpochMs: Long = 0L
     private val startedAtMs: Long = System.currentTimeMillis()
     @Volatile private var motionDetector: MotionStateDetector? = null
+    private val jumpFilter = JumpFilter()
     /** A new anchor starts a new impossible-travel run, since a run counts rejections against one anchor. */
     @Volatile private var lastKnownLocation: Location? = null
         set(value) {
             field = value
-            clearImpossibleJumpRun()
+            jumpFilter.reset()
         }
-    /** First fix of the current run of impossible-travel rejections; null while fixes are plausible. */
-    private var impossibleJumpRunStart: Location? = null
-    private var impossibleJumpRejections = 0
 
     // Rate-limit the fresh-fix probe so repeated rechecks/resumes don't spin up GNSS. Main-thread only.
     @Volatile private var lastFreshProbeAtMs: Long? = null
@@ -182,24 +180,6 @@ class LocationForegroundService : Service() {
         private const val WIFI_RESUME_DEBOUNCE_MS = 2_000L
         /** Cadence at which the tracking heartbeat logs time-since-last-fix for diagnostics. */
         private const val TRACKING_HEARTBEAT_INTERVAL_MS = 5 * 60_000L
-
-        /** Stationary-jitter floor for the position-jump filter. */
-        private const val POSITION_JUMP_FILTER_MIN_IMPLIED_MPS = 20f
-        /** Implied speed must exceed chip-Doppler by this factor to count as a jump. */
-        private const val POSITION_JUMP_FILTER_RATIO = 5f
-        /** A reference coarser than this, like a cell-based probe fix after a Wi-Fi drop, cannot prove a jump. */
-        private const val POSITION_JUMP_FILTER_MAX_REFERENCE_ACCURACY_M = 200f
-        /** Gaps above this bypass the filter so post-resume fixes aren't dropped. */
-        private const val POSITION_JUMP_FILTER_WINDOW_MS = 300_000L
-        /**
-         * Fastest ground speed a phone really travels: a subsonic airliner with a record jet-stream
-         * tailwind reaches ~1300 km/h, so 400 m/s (1440 km/h) leaves a margin over any real trip.
-         */
-        private const val MAX_PLAUSIBLE_GROUND_SPEED_MPS = 400f
-        /** A run of impossible fixes this long means the anchor itself is wrong, so the newest fix replaces it. */
-        private const val IMPOSSIBLE_JUMP_REANCHOR_MS = 15 * 60_000L
-        /** Fewest rejections before a re-anchor, so one far fix after a long gap cannot replace the anchor. */
-        private const val IMPOSSIBLE_JUMP_REANCHOR_MIN_REJECTIONS = 3
 
         /** Timeout for the active fresh-fix probe (ms). */
         private const val FRESH_FIX_TIMEOUT_MS = 30_000L
@@ -703,7 +683,7 @@ class LocationForegroundService : Service() {
         stopPauseWatchdog()
         locationUpdateCallback?.let { locationProvider.removeLocationUpdates(it) }
         locationUpdateCallback = null
-        clearImpossibleJumpRun()
+        jumpFilter.reset()
     }
 
     /**
@@ -1068,44 +1048,15 @@ class LocationForegroundService : Service() {
         val distanceMeters = prev.distanceTo(location)
         val calculatedSpeed = distanceMeters / (timeDeltaMs / 1000.0f)
 
-        if (calculatedSpeed > MAX_PLAUSIBLE_GROUND_SPEED_MPS) return  // GPS jitter, not travel
+        if (calculatedSpeed > JumpFilter.MAX_PLAUSIBLE_GROUND_SPEED_MPS) return  // GPS jitter, not travel
 
         location.speed = calculatedSpeed
-    }
-
-    /**
-     * True when reaching [location] from [prev] takes more than [MAX_PLAUSIBLE_GROUND_SPEED_MPS], widened by both
-     * accuracy radii. Rejections leave [prev] as the anchor; [IMPOSSIBLE_JUMP_REANCHOR_MIN_REJECTIONS] of them over
-     * [IMPOSSIBLE_JUMP_REANCHOR_MS] mean the anchor is the bad fix, so the newest one passes.
-     */
-    private fun isImpossibleTravel(prev: Location, location: Location): Boolean {
-        val gapSec = maxOf(fixGapMs(prev, location), 0L) / 1000f
-        val allowance = MAX_PLAUSIBLE_GROUND_SPEED_MPS * gapSec + prev.accuracy + location.accuracy
-        val distance = prev.distanceTo(location)
-        if (distance <= allowance) {
-            clearImpossibleJumpRun()
-            return false
-        }
-        val runStart = impossibleJumpRunStart ?: location.also { impossibleJumpRunStart = it }
-        val runMs = fixGapMs(runStart, location)
-        if (runMs >= IMPOSSIBLE_JUMP_REANCHOR_MS && impossibleJumpRejections >= IMPOSSIBLE_JUMP_REANCHOR_MIN_REJECTIONS) {
-            AppLogger.w(TAG, "Impossible travel for ${runMs / 1000}s - re-anchoring on the newest fix")
-            return false
-        }
-        impossibleJumpRejections++
-        AppLogger.w(TAG, "Location filtered: impossible travel ${String.format(Locale.US, "%.0f", distance)}m in ${String.format(Locale.US, "%.0f", gapSec)}s")
-        return true
-    }
-
-    private fun clearImpossibleJumpRun() {
-        impossibleJumpRunStart = null
-        impossibleJumpRejections = 0
     }
 
     /** A probe or last-known fix may become the anchor only where a streamed fix would. */
     private fun isPlausibleAnchor(location: Location): Boolean {
         val prev = lastKnownLocation ?: return true
-        return !isImpossibleTravel(prev, location)
+        return !jumpFilter.isImpossibleTravel(prev, location)
     }
 
     /** The accuracy filter for saved fixes: the active profile's, else the global one while it is on. */
@@ -1143,26 +1094,8 @@ class LocationForegroundService : Service() {
             return
         }
 
-        // Impossible-travel filter: no gap is long enough to excuse outrunning an airliner. Covers what the
-        // position-jump filter below can't judge - a fix after a long gap or without chip speed, such as
-        // a GNSS spoofer moving the phone to another continent while it lies at home.
-        if (prev != null && isImpossibleTravel(prev, location)) return
-
-        // Position-jump filter: chip-reported and implied speed are independent signals; large disagreement means the chip hallucinated position.
-        // Kept active while paused too: a real departure passes it anyway (implied speed agrees with
-        // chip, or is below the floor), but a hallucinated jump must not count towards one.
-        if (prev != null && location.hasSpeed() && prev.accuracy <= POSITION_JUMP_FILTER_MAX_REFERENCE_ACCURACY_M) {
-            val dt = fixGapMs(prev, location)
-            if (dt in 1000..POSITION_JUMP_FILTER_WINDOW_MS) {
-                val distance = prev.distanceTo(location)
-                val implied = distance / (dt / 1000f)
-                if (implied > POSITION_JUMP_FILTER_MIN_IMPLIED_MPS
-                    && implied > location.speed * POSITION_JUMP_FILTER_RATIO) {
-                    AppLogger.w(TAG, "Location filtered: implied ${String.format(Locale.US, "%.1f", implied)}m/s vs chip ${String.format(Locale.US, "%.1f", location.speed)}m/s (dist ${String.format(Locale.US, "%.1f", distance)}m, dt ${dt}ms)")
-                    return
-                }
-            }
-        }
+        // Active while paused too: a real departure passes both, but a hallucinated jump must not count towards one.
+        if (prev != null && (jumpFilter.isImpossibleTravel(prev, location) || jumpFilter.isPositionJump(prev, location))) return
 
         applySpeedFallback(location)
 
