@@ -57,21 +57,25 @@ class FixRecorder(
         syncManager.queueAndSendAll(saved.map { (id, point) -> id to payloadAt(point, battery, batteryStatus) })
     }
 
-    /** A leave is dated by the first fix outside, so it carries no inregions. */
+    /**
+     * Runs [savePoints], with or without events, and sends the events after it. A leave is dated by the first fix
+     * outside, so it carries no inregions.
+     */
     suspend fun sendTransitions(
         transitions: List<GeofenceTransitions.Transition>,
         fix: Location,
         inRegions: List<String>,
         battery: Int,
         batteryStatus: Int,
+        savePoints: suspend () -> Unit = {},
     ) {
-        if (transitions.isEmpty() || !config().reportsTransitions) return
+        if (transitions.isEmpty() || !config().reportsTransitions) return savePoints()
         val payloads = transitions.map { transition ->
             val names = if (transition.location === fix) inRegions else emptyList()
             val point = payloadOf(transition.location, battery, batteryStatus, names)
             PayloadBuilder.buildTransitionPayload(point, transition.event.wireName, transition.region.name, transition.region.createdAt)
         }
-        syncManager.queueTransitions(payloads)
+        syncManager.queueTransitions(payloads, savePoints)
     }
 
     private fun store(fix: Location, battery: Int, batteryStatus: Int): Long {
