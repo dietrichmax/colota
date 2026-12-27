@@ -40,7 +40,13 @@
 
 /* In line with the rows' glyphs. */
 .settings-nav .rows-head {
-  padding-inline: var(--space-lg);
+  padding-inline: var(--space-sm);
+}
+
+.settings-nav .rows-head h2 {
+  color: var(--color-text-secondary);
+  font-size: var(--fs-body);
+  font-weight: 400;
 }
 
 /* Centred on the title row beside it, which is as tall as the account button. */

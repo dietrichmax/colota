@@ -13,7 +13,7 @@ import {
   RADII
 } from "../../../../../../../packages/shared/src/places.ts"
 import { Button } from "../../ui/Button.tsx"
-import { ChipGroup } from "../../ui/ChipGroup.tsx"
+import { Choices } from "../../ui/Choices.tsx"
 import { Dialog } from "../../ui/Dialog.tsx"
 import { ErrorBoundary } from "../../ui/ErrorBoundary.tsx"
 import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
@@ -98,8 +98,7 @@ export function NamePlaceDialog({ at, place, onSave, onClose }: Props) {
           <span id="name-place-radius" className="field-label">
             Counts as this place within
           </span>
-          <ChipGroup
-            className="on-card"
+          <Choices
             labelledBy="name-place-radius"
             options={radii.map((value) => ({ value, label: `${value} m` }))}
             value={radius}

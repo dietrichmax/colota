@@ -157,22 +157,16 @@ code {
   }
 
   .workspace-panel {
-    --chip-color: var(--color-well);
     position: relative;
     flex: none;
-    width: clamp(380px, 30vw, 420px);
+    width: 396px;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
     gap: var(--space-lg);
     overflow-y: auto;
-    padding: var(--space-xl) var(--space-20);
+    padding: var(--space-xl) calc(var(--space-lg) + var(--space-md)) var(--space-xl) var(--space-lg);
     border-right: 1px solid var(--color-divider);
-    background: var(--color-card);
-  }
-
-  .workspace-panel .card {
-    padding: 0;
   }
 
   .workspace-map {
@@ -230,10 +224,6 @@ code {
   grid-row: 1 / span 2;
 }
 
-.unlock > .card {
-  padding: var(--space-xl);
-}
-
 .brand {
   display: flex;
   align-items: center;
@@ -277,7 +267,7 @@ code {
   z-index: 3;
   padding: var(--space-sm) var(--space-md);
   border-radius: var(--radius-sm);
-  background-color: var(--color-card);
+  background-color: var(--color-surface-raised);
   color: var(--color-text);
   box-shadow: var(--shadow-floating);
 }

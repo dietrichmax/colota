@@ -28,11 +28,6 @@
   white-space: nowrap;
 }
 
-.map-card .button > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .map-card-text {
   flex: 1 1 0;
   min-width: 0;
@@ -49,6 +44,5 @@
   flex-wrap: wrap;
   flex-basis: 100%;
   min-width: 0;
-  justify-content: flex-end;
-  gap: var(--space-sm);
+  gap: 0 var(--space-20);
 }

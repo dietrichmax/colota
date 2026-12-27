@@ -81,7 +81,7 @@
 .speed-chart-dot {
   width: 6px;
   height: 6px;
-  border: 2px solid var(--color-card);
+  border: 2px solid var(--color-background);
   border-radius: var(--radius-pill);
   background: var(--color-primary);
   translate: -50% -50%;

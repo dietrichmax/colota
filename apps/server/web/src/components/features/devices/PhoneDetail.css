@@ -9,19 +9,7 @@
 }
 
 .phone-detail-state {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm);
   font-size: var(--fs-description);
-}
-
-/* The phone that records the history, whether or not it is well, so it takes no status colour. */
-.phone-detail-chip {
-  padding: var(--space-xs) var(--space-md);
-  border-radius: var(--radius-sm);
-  background-color: var(--color-well);
-  font-weight: 500;
 }
 
 /* Name and value on one line, each under a divider, as the Devices mockup lists them. */

@@ -71,13 +71,12 @@
   color: var(--color-text-secondary);
 }
 
+/* No layers: under one the secondary text would fall below 4.5:1. */
 .menu li button[aria-pressed="true"] {
+  --hover-layer: none;
+  --press-layer: none;
   background-color: var(--color-primary-container);
   color: var(--color-on-primary-container);
-}
-
-.menu li button[aria-pressed="true"] :is(svg, .menu-sub) {
-  color: inherit;
 }
 
 @media (pointer: coarse) {

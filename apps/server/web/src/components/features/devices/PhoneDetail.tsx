@@ -69,7 +69,7 @@ export function PhoneDetail(props: Props) {
         <p className="phone-detail-sub">{phoneLine(device, open)}</p>
       </div>
       <p className="phone-detail-state">
-        {device.recording && <span className="phone-detail-chip">Recording</span>}
+        {device.recording && "Recording · "}
         {contactText(device)}
       </p>
       {!recoveryKey && (device.status !== null || (device.recording && device.lastDay !== null)) && (

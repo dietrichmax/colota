@@ -13,17 +13,15 @@ export type EntryActionProps = {
   details?: { href: string; onOpen: () => void }
   onName?: (stay: Stay) => void
   onMerge?: () => void
-  /** Moves a trip to the trash at once, for a stay opens the time span to move. */
-  onTrash: () => void
+  /** Opens the time span of a stay to move to the trash. A trip goes there from its own page. */
+  onTrash?: () => void
 }
 
-type Variant = "plain" | "secondary"
-
-function DetailsLink({ entry, details, variant }: Pick<EntryActionProps, "entry" | "details"> & { variant: Variant }) {
+function DetailsLink({ entry, details }: Pick<EntryActionProps, "entry" | "details">) {
   if (!details) return null
   return (
     <a
-      className={`button ${variant}`}
+      className="button plain"
       href={details.href}
       onClick={(event) => {
         if (event.ctrlKey || event.metaKey || event.shiftKey) return
@@ -36,10 +34,10 @@ function DetailsLink({ entry, details, variant }: Pick<EntryActionProps, "entry"
   )
 }
 
-function NameButton({ entry, onName, variant }: Pick<EntryActionProps, "entry" | "onName"> & { variant: Variant }) {
+function NameButton({ entry, onName }: Pick<EntryActionProps, "entry" | "onName">) {
   if (entry.kind === "trip" || !onName) return null
   return (
-    <Button variant={variant} aria-haspopup="dialog" onClick={() => onName(entry)}>
+    <Button variant="plain" aria-haspopup="dialog" onClick={() => onName(entry)}>
       {entry.name ? <span>This wasn't {entry.name}</span> : "Name this place"}
     </Button>
   )
@@ -47,28 +45,25 @@ function NameButton({ entry, onName, variant }: Pick<EntryActionProps, "entry" |
 
 /** Every action, for the entry's row and a phone's card. */
 export function EntryActions({ entry, details, onName, onMerge, onTrash }: EntryActionProps) {
-  const stay = entry.kind === "stay"
   return (
     <>
-      <DetailsLink entry={entry} details={details} variant="plain" />
-      <NameButton entry={entry} onName={onName} variant="plain" />
+      <DetailsLink entry={entry} details={details} />
+      <NameButton entry={entry} onName={onName} />
       {onMerge && (
         <Button variant="plain" onClick={onMerge}>
           Merge trips
         </Button>
       )}
-      <Button variant="plain" aria-haspopup={stay ? "dialog" : undefined} onClick={onTrash}>
-        {stay ? "Move visit to trash…" : "Move trip to trash"}
-      </Button>
+      {onTrash && (
+        <Button variant="plain" aria-haspopup="dialog" onClick={onTrash}>
+          Move visit to trash…
+        </Button>
+      )}
     </>
   )
 }
 
 /** The one action the label on the map has room for: the entry's page, or a name for a stay without one. */
 export function MainAction({ entry, details, onName }: EntryActionProps) {
-  return details ? (
-    <DetailsLink entry={entry} details={details} variant="secondary" />
-  ) : (
-    <NameButton entry={entry} onName={onName} variant="secondary" />
-  )
+  return details ? <DetailsLink entry={entry} details={details} /> : <NameButton entry={entry} onName={onName} />
 }

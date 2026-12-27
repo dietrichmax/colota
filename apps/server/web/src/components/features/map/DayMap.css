@@ -18,7 +18,7 @@
   gap: var(--space-sm);
   padding: var(--space-xxs) var(--space-xs);
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-card) 85%, transparent);
+  background: color-mix(in srgb, var(--color-background) 85%, transparent);
   color: var(--color-text-secondary);
   font-size: var(--fs-caption);
 }
@@ -53,13 +53,13 @@
   .day-map-credits p {
     flex-direction: column;
     padding: var(--space-sm) var(--space-md);
-    background: var(--color-surface-raised);
+    background: var(--color-background);
   }
 }
 
 .day-map-controls .button.icon-button,
 .day-map-credits .button.icon-button {
-  background-color: var(--color-surface-raised);
+  background-color: var(--color-background);
   box-shadow: var(--shadow-floating);
 }
 
@@ -101,7 +101,7 @@
   max-width: 240px;
   padding: var(--space-md) var(--space-lg) var(--space-lg);
   border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
+  background: var(--color-background);
   box-shadow: none;
   color: var(--color-text);
   font: var(--fs-body) / 1.4 var(--font);
@@ -109,22 +109,21 @@
 
 .day-map-label .button {
   max-width: 100%;
-  height: 32px;
-  margin-top: var(--space-md);
-  padding: 0 var(--space-md);
+  height: 24px;
+  margin-top: var(--space-sm);
 }
 
 .day-map-label.maplibregl-popup-anchor-right .maplibregl-popup-tip {
-  border-left-color: var(--color-surface-raised);
+  border-left-color: var(--color-background);
 }
 
 .day-map-label.maplibregl-popup-anchor-left .maplibregl-popup-tip {
-  border-right-color: var(--color-surface-raised);
+  border-right-color: var(--color-background);
 }
 
 .day-map-label:is(.maplibregl-popup-anchor-top, .maplibregl-popup-anchor-top-left, .maplibregl-popup-anchor-top-right)
   .maplibregl-popup-tip {
-  border-bottom-color: var(--color-surface-raised);
+  border-bottom-color: var(--color-background);
 }
 
 .day-map-label:is(
@@ -133,7 +132,7 @@
     .maplibregl-popup-anchor-bottom-right
   )
   .maplibregl-popup-tip {
-  border-top-color: var(--color-surface-raised);
+  border-top-color: var(--color-background);
 }
 
 @media (pointer: coarse) {

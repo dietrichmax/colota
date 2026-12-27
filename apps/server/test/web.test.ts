@@ -258,7 +258,7 @@ test("without a built web UI the server still answers the API", async (t) => {
   assert.equal((await app.inject("/health")).statusCode, 200)
 })
 
-test("the web UI's colours and sizes are the ones in packages/shared", () => {
+test("the web UI's tokens.css is what its token script writes", () => {
   assert.equal(readFileSync(TOKENS_FILE, "utf8"), tokensCss(), "run npm run tokens")
 })
 

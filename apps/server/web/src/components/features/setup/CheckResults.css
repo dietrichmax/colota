@@ -1,8 +1,6 @@
 .check-results {
   margin: 0;
-  padding: var(--space-sm) var(--space-lg);
-  border-radius: var(--radius-md);
-  background: var(--color-card);
+  padding: 0;
   list-style: none;
 }
 

@@ -28,6 +28,6 @@
   bottom: var(--space-sm);
   padding: var(--space-xxs) var(--space-xs);
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-card) 85%, transparent);
+  background: color-mix(in srgb, var(--color-background) 85%, transparent);
   font-size: var(--fs-caption);
 }

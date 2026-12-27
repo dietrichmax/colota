@@ -43,9 +43,13 @@
   color: var(--color-text-secondary);
 }
 
-/* From where the title starts: after the time, the mark and their gaps. */
+/* After the time, the mark and their gaps. */
+.day-entries {
+  --text-start: calc(48px + 28px + 2 * var(--space-md));
+}
+
 .day-entries .history-row-actions {
-  width: calc(100% - 48px - 28px - 2 * var(--space-md));
+  width: calc(100% - var(--text-start));
 }
 
 .day-entry-text {
@@ -73,7 +77,7 @@
 .day-skeleton span {
   height: 12px;
   border-radius: var(--radius-pill);
-  background: var(--color-well);
+  background: var(--color-divider);
 }
 
 .day-skeleton span:nth-child(odd) {

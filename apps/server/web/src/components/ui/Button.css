@@ -11,9 +11,53 @@
   }
 }
 
-/* On a card, a row list or a floating card the card fill would vanish, so the button takes the well's. */
-.card .button.plain,
-.rows .button.plain,
-.floating .button.plain {
-  background-color: var(--color-well);
+.button.secondary:not(:disabled) {
+  background-color: transparent;
+  color: var(--color-text);
+  box-shadow: inset 0 0 0 1.5px var(--color-border);
+}
+
+/* An underlined word; its line answers the pointer. */
+.button.plain {
+  --hover-layer: none;
+  padding: 0;
+  background-color: transparent;
+  text-decoration: underline;
+  text-decoration-color: var(--color-border);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+@media (hover: hover) {
+  .button.plain:not(:disabled):hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+/* Beside a filled button its place says that it is one. */
+.button.plain:has(~ .button:is(.primary, .danger)),
+.button:is(.primary, .danger) ~ .button.plain {
+  --hover-layer: inherit;
+  padding: 0 var(--space-md);
+  text-decoration: none;
+}
+
+/* A short word is narrow for a finger. */
+@media (pointer: coarse) {
+  .button.plain {
+    position: relative;
+  }
+
+  .button.plain::after {
+    content: "";
+    position: absolute;
+    inset: 0 calc(var(--space-20) / -2);
+  }
+}
+
+/* A name too long for the row; the padding keeps the underline inside the cut. */
+.button > span {
+  padding: var(--space-xs) 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

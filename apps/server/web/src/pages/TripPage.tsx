@@ -89,6 +89,7 @@ export function TripPage({
   const speeds = useMemo(() => (shown ? speedProfile(shown.entry.trip.locations, SAMPLES) : null), [shown])
   const [sample, setSample] = useState<number | null>(null)
   const [pinnedAt, setPinnedAt] = useState<number | null>(null)
+  const [trashed, setTrashed] = useState<number | null>(null)
   const [note, setNote] = useState<EditNote | null>(null)
   const closeNote = useCallback(() => setNote(null), [])
   const trash = useTrash(recoveryKey, { hide, show }, setNote)
@@ -144,6 +145,14 @@ export function TripPage({
     if (trip) onStart(trip.startTime)
     else heading.current?.focus()
     setPinnedAt((picked) => (picked !== at ? picked : trip ? next.timestamp : null))
+  }
+
+  async function trashTrip() {
+    const { startTime: first, endTime: last } = shown!.entry.trip
+    const content = timesOf("trip", found!.points, ({ at }) => at >= first && at <= last)!
+    if (!(await trash.move(content, "Trip moved to trash", () => setTrashed(null)))) return
+    setTrashed(start)
+    heading.current?.focus()
   }
 
   // The card goes, so the focus stays on the map it was over, which may be on the whole screen.
@@ -220,8 +229,12 @@ export function TripPage({
             {state.kind !== "loading" && state.kind !== "failed" && !shown && (tripEdits.ready || tripEdits.failed) && (
               <StatusCard
                 icon={<CalendarIcon size={24} />}
-                title="Trip not found"
-                text="No trip starts at this time on this day."
+                title={trashed === start ? "This trip is in the trash" : "Trip not found"}
+                text={
+                  trashed === start
+                    ? "You can restore it under Settings › Trash for 30 days."
+                    : "No trip starts at this time on this day."
+                }
               >
                 <div className="actions">
                   <Button onClick={onBack}>Open day</Button>
@@ -279,13 +292,18 @@ export function TripPage({
             </Rows>
           )}
           {shown && (
-            <Card tight well aria-labelledby="trip-edit-title">
+            <Card tight aria-labelledby="trip-edit-title">
               <h2 id="trip-edit-title">Not right?</h2>
               <p>
                 {tripEdits.failed
                   ? "Your trip edits couldn't be read, so this trip can't be split here."
                   : `Pick a point on the route${hasChart ? " or the speed chart" : ""} to split the trip there or to move a wrong point to the trash. If the trip belongs with the one before or after, open the stay between them under From or To and merge there.`}
               </p>
+              {(tripEdits.ready || tripEdits.failed) && (
+                <Button variant="plain" onClick={trashTrip}>
+                  Move trip to trash
+                </Button>
+              )}
             </Card>
           )}
         </div>

@@ -15,13 +15,13 @@
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: var(--color-well);
+  background: var(--color-divider);
 }
 
 .locked-bar {
   height: 12px;
   border-radius: var(--radius-pill);
-  background: var(--color-well);
+  background: var(--color-divider);
 }
 
 /* The auto margins centre the card and still let a short window scroll to its top. */
@@ -40,6 +40,7 @@
   margin: auto;
   padding: var(--space-xl);
   border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
   box-shadow: var(--shadow-floating);
 }
 

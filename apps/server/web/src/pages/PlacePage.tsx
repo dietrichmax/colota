@@ -177,7 +177,7 @@ export function PlacePage({
                   />
                 </Suspense>
               </ErrorBoundary>
-              <p className="place-note place-radius">Counts as a visit within {place.radius} m</p>
+              <p className="place-note">Counts as a visit within {place.radius} m</p>
             </Card>
             {same && list && (
               <SamePlaceCard
