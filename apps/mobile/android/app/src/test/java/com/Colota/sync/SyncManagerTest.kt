@@ -2955,6 +2955,21 @@ class SyncManagerTest {
 
     private fun isEvent(json: JSONObject) = json.optString("_type") == "transition"
 
+    /** Backs the events table with a list and returns the geofence names of the events the server took, in order. */
+    private fun postedEvents(): List<String> {
+        val table = mutableListOf<QueuedTransition>()
+        val posted = mutableListOf<String>()
+        every { dbHelper.getQueuedLocations(any()) } returns emptyList()
+        every { dbHelper.addTransition(any()) } answers { (table.size + 1L).also { table.add(QueuedTransition(it, firstArg())) } }
+        every { dbHelper.getQueuedTransitions(any()) } answers { table.toList() }
+        every { dbHelper.removeTransitions(any()) } answers { table.removeAll { it.id in firstArg<List<Long>>() } }
+        coEvery { networkManager.sendToEndpoint(match { isEvent(it) }, any(), any(), any(), any()) } answers {
+            posted.add(firstArg<JSONObject>().getString("desc"))
+            BatchResult.Success
+        }
+        return posted
+    }
+
     private fun pointRow(id: Long) = QueuedLocation(id, id + 10, JSONObject().put("lat", 52.0).put("tst", 1704067200L).toString(), 0)
 
     @Test
@@ -2964,19 +2979,61 @@ class SyncManagerTest {
         every { dbHelper.getQueuedTransitions(any()) } returns listOf(QueuedTransition(7L, leaveHome.toString()))
         coEvery { networkManager.sendToEndpoint(match { isEvent(it) }, any(), any(), any(), any()) } returns BatchResult.Success
 
-        syncManager.queueTransitions(listOf(leaveHome))
+        syncManager.queueTransitions(listOf(leaveHome)) {}
 
         verify { dbHelper.addTransition(leaveHome.toString()) }
         verify { dbHelper.removeTransitions(listOf(7L)) }
     }
 
     @Test
-    fun `offline mode keeps no events, as it keeps no queued points`() = scope.runTest {
+    fun `offline mode keeps no events, as it keeps no queued points, but still saves the points`() = scope.runTest {
         configureForEvents(isOfflineMode = true)
+        var pointsSaved = false
 
-        syncManager.queueTransitions(listOf(leaveHome))
+        syncManager.queueTransitions(listOf(leaveHome)) { pointsSaved = true }
 
+        assertTrue(pointsSaved)
         verify(exactly = 0) { dbHelper.addTransition(any()) }
+    }
+
+    /** An app killed during the send never gets to anything after it. */
+    @Test
+    fun `an event is stored before its points are sent, and a pass in the meantime leaves it alone`() = scope.runTest {
+        configureForEvents()
+        val posted = postedEvents()
+
+        syncManager.queueTransitions(listOf(leaveHome)) {
+            verify { dbHelper.addTransition(leaveHome.toString()) }
+            syncManager.manualFlush()
+            assertEquals(emptyList<String>(), posted)
+        }
+
+        assertEquals(listOf("Home"), posted)
+    }
+
+    @Test
+    fun `an enter whose points are through waits for the leave before it`() = scope.runTest {
+        configureForEvents()
+        val posted = postedEvents()
+
+        syncManager.queueTransitions(listOf(leaveHome)) {
+            syncManager.queueTransitions(listOf(enterWork)) {}
+            assertEquals(emptyList<String>(), posted)
+        }
+
+        assertEquals(listOf("Home", "Work"), posted)
+    }
+
+    @Test
+    fun `an event whose points could not be saved goes out with the next pass`() = scope.runTest {
+        configureForEvents()
+        val posted = postedEvents()
+
+        runCatching { syncManager.queueTransitions(listOf(leaveHome)) { throw IllegalStateException("restoring") } }
+        assertEquals(emptyList<String>(), posted)
+        syncManager.manualFlush()
+
+        assertEquals(listOf("Home"), posted)
     }
 
     @Test
@@ -3152,7 +3209,7 @@ class SyncManagerTest {
             syncManager.startPeriodicSync()
             advanceTimeBy(1_000)
 
-            syncManager.queueTransitions(listOf(leaveHome))
+            syncManager.queueTransitions(listOf(leaveHome)) {}
             assertEquals("$format", 1, posts())
             assertEquals("$format", 0, dbHelper.getQueuedCount())
             advanceTimeBy(31_000)
@@ -3172,7 +3229,7 @@ class SyncManagerTest {
             syncManager.startPeriodicSync()
             advanceTimeBy(1_000)
 
-            syncManager.queueTransitions(listOf(leaveHome))
+            syncManager.queueTransitions(listOf(leaveHome)) {}
             advanceTimeBy(800_000)
 
             assertEquals("$format", 1, posts())

@@ -1137,9 +1137,10 @@ class LocationForegroundService : Service() {
         val (battery, batteryStatus) = deviceInfoHelper.getCachedBatteryStatus()
 
         serviceScope?.launch {
-            // The exit saves the fix that ended the pause; a leave event must not overtake it
-            if (exitJob != null) exitJob.join() else fixRecorder.saveFix(location, battery, batteryStatus, inRegions)
-            fixRecorder.sendTransitions(transitions, location, inRegions, battery, batteryStatus)
+            fixRecorder.sendTransitions(transitions, location, inRegions, battery, batteryStatus) {
+                // The exit saves the fix that ended the pause
+                if (exitJob != null) exitJob.join() else fixRecorder.saveFix(location, battery, batteryStatus, inRegions)
+            }
 
             withContext(Dispatchers.Main) { updateNotification() }
         }

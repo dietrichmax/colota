@@ -19,6 +19,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import com.Colota.sync.http.NetworkManager
 import com.Colota.sync.http.BatchResult
 import com.Colota.network.NetworkMonitor
@@ -97,6 +98,9 @@ class SyncManager(
 
     /** Queue rows an instant send is posting or about to post; a pass skips them instead of posting them a second time. */
     private val instantInFlight: MutableSet<Long> = ConcurrentHashMap.newKeySet()
+
+    /** Above 0 while stored geofence events wait for their points to be sent; a pass then sends no events. */
+    private val eventsHeld = AtomicInteger()
 
     /** A new interval or a flush that was cut off. */
     private val waitChanged = Channel<Unit>(Channel.CONFLATED)
@@ -392,9 +396,16 @@ class SyncManager(
         }
     }
 
-    suspend fun queueTransitions(payloads: List<JSONObject>) {
-        if (payloads.isEmpty() || config.isOfflineMode) return
-        payloads.forEach { dbHelper.addTransition(it.toString()) }
+    /** Stores the events before [savePoints], which can wait out network timeouts, and sends them after it. */
+    suspend fun queueTransitions(payloads: List<JSONObject>, savePoints: suspend () -> Unit) {
+        if (config.isOfflineMode) return savePoints()
+        eventsHeld.incrementAndGet()
+        try {
+            payloads.forEach { dbHelper.addTransition(it.toString()) }
+            savePoints()
+        } finally {
+            eventsHeld.decrementAndGet()
+        }
         if (config.endpoint.isNotBlank() && isSyncAllowed()) manualFlush(userAsked = false)
     }
 
@@ -549,7 +560,7 @@ class SyncManager(
             // Unsendable events would count as pending forever and fail every pass
             val dropped = dbHelper.clearTransitions()
             if (dropped > 0) AppLogger.d(TAG, "Dropped $dropped geofence events that are no longer sent")
-        } else if (!passStopped && batchNumber <= maxBatches && isActive) {
+        } else if (!passStopped && batchNumber <= maxBatches && eventsHeld.get() == 0 && isActive) {
             // A capped pass leaves points queued, and an event must not overtake its point
             val events = if (current.apiFormat == ApiFormat.OVERLAND_BATCH) {
                 transitionSender.sendAlone(current.endpoint, current.authHeaders)

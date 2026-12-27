@@ -224,7 +224,7 @@ class FixRecorderTest {
         )
 
         val sent = slot<List<JSONObject>>()
-        coVerify { sync.queueTransitions(capture(sent)) }
+        coVerify { sync.queueTransitions(capture(sent), any()) }
         val (leave, enter) = sent.captured
         assertEquals("leave", leave.getString("event"))
         assertEquals(940L, leave.getLong("tst"))

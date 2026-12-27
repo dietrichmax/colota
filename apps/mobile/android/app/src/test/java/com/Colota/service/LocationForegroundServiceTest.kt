@@ -108,6 +108,7 @@ class LocationForegroundServiceTest {
         every { PayloadBuilder.parseCustomFields(any()) } returns null
         every { syncManager.getCachedQueuedCount() } returns 0
         every { syncManager.lastSuccessfulSyncTime } returns 0L
+        coEvery { syncManager.queueTransitions(any(), any()) } coAnswers { secondArg<suspend () -> Unit>()() }
         every { profileManager.getActiveProfileName() } returns null
         every { profileManager.defaultInterval } returns 5000L
         every { secureStorage.getAuthHeaders() } returns emptyMap()
@@ -308,6 +309,16 @@ class LocationForegroundServiceTest {
         verify { PayloadBuilder.buildLocationPayload(any(), any(), any(), any(), any(), any(), any(), listOf("Home")) }
     }
 
+    /** What [SyncManager.queueTransitions] does with an event, before and after the points it is given to send. */
+    private fun eventSteps(): MutableList<String> = mutableListOf<String>().also { steps ->
+        coEvery { syncManager.queueTransitions(any(), any()) } coAnswers {
+            val event = firstArg<List<JSONObject>>().single().let { "${it.getString("event")} ${it.getString("desc")}" }
+            steps.add("$event stored")
+            secondArg<suspend () -> Unit>()()
+            steps.add("$event due")
+        }
+    }
+
     /** The report knew the device was outside Home, so the next fix inside it is an enter. */
     private fun outsideHomeBefore(config: ServiceConfig) {
         setField("config", config)
@@ -320,13 +331,12 @@ class LocationForegroundServiceTest {
     @Test
     fun `an enter goes out after the point it happened at, when enter and leave events are sent`() = testScope.runTest {
         outsideHomeBefore(ServiceConfig(endpoint = "https://example.com", sendTransitions = true))
+        val steps = eventSteps()
+        coEvery { syncManager.queueAndSend(1L, any()) } coAnswers { steps.add("point sent") }
 
         invokeHandleLocationUpdate(mockLocation())
 
-        coVerifyOrder {
-            syncManager.queueAndSend(1L, any())
-            syncManager.queueTransitions(match { it.single().getString("event") == "enter" && it.single().getString("desc") == "Home" })
-        }
+        assertEquals(listOf("enter Home stored", "point sent", "enter Home due"), steps)
     }
 
     @Test
@@ -344,7 +354,8 @@ class LocationForegroundServiceTest {
 
         invokeHandleLocationUpdate(mockLocation())
 
-        coVerify(exactly = 0) { syncManager.queueTransitions(any()) }
+        coVerify(exactly = 0) { syncManager.queueTransitions(any(), any()) }
+        coVerify(exactly = 1) { syncManager.queueAndSend(1L, any()) }
     }
 
     @Test
@@ -358,7 +369,7 @@ class LocationForegroundServiceTest {
         invokeHandleLocationUpdate(mockLocation())
 
         verify(exactly = 0) { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
-        coVerify { syncManager.queueTransitions(match { it.single().getString("event") == "enter" }) }
+        coVerify { syncManager.queueTransitions(match { it.single().getString("event") == "enter" }, any()) }
     }
 
     @Test
@@ -374,7 +385,7 @@ class LocationForegroundServiceTest {
         invokeHandleLocationUpdate(firstOutside)
         invokeHandleLocationUpdate(mockLocation(lat = 52.61, time = now))
 
-        coVerify(exactly = 1) { syncManager.queueTransitions(match { it.single().getString("event") == "leave" }) }
+        coVerify(exactly = 1) { syncManager.queueTransitions(match { it.single().getString("event") == "leave" }, any()) }
         // Once for its own point, once for the leave it dates
         verify(exactly = 2) { PayloadBuilder.buildLocationPayload(firstOutside, (now - 30_000) / 1000, any(), any(), any(), any(), any(), any()) }
     }
@@ -981,8 +992,9 @@ class LocationForegroundServiceTest {
     }
 
     @Test
-    fun `the leave of a pause zone goes out after the points of the departure`() = runServiceTest {
+    fun `the leave of a pause zone is stored at once and goes out after the points of the departure`() = runServiceTest {
         savedTimes()
+        val steps = eventSteps()
         coEvery { syncManager.queueAndSendAll(any()) } coAnswers { delay(1_000) }
         setField("config", getField<ServiceConfig>("config").copy(sendTransitions = true))
         every { geofenceHelper.getEnabledRegions() } returns listOf(homeRegion)
@@ -994,9 +1006,9 @@ class LocationForegroundServiceTest {
         invokeHandleLocationUpdate(mockLocation(time = 1_005_000L))
 
         // A server that hears of the leave first reports a phone away from home at its home position
-        coVerify(exactly = 0) { syncManager.queueTransitions(any()) }
+        assertEquals(listOf("leave Home stored"), steps)
         advanceTimeBy(1_001)
-        coVerify(exactly = 1) { syncManager.queueTransitions(match { it.single().getString("event") == "leave" }) }
+        assertEquals(listOf("leave Home stored", "leave Home due"), steps)
     }
 
     @Test
