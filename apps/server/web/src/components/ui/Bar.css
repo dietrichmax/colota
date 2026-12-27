@@ -2,7 +2,7 @@
   height: var(--space-sm);
   overflow: hidden;
   border-radius: var(--radius-pill);
-  background: var(--color-well);
+  background: var(--color-divider);
 }
 
 .bar span {

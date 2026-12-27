@@ -38,6 +38,7 @@ jest.mock("../../hooks/useTheme", () => ({
 }))
 
 const mockDebouncedSaveAndRestart = jest.fn()
+const mockCancelDebouncedSave = jest.fn()
 const mockImmediateSaveAndRestart = jest.fn()
 
 jest.mock("../../hooks/useAutoSave", () => ({
@@ -45,6 +46,7 @@ jest.mock("../../hooks/useAutoSave", () => ({
     saving: false,
     saveSuccess: false,
     debouncedSaveAndRestart: mockDebouncedSaveAndRestart,
+    cancelDebouncedSave: mockCancelDebouncedSave,
     immediateSaveAndRestart: mockImmediateSaveAndRestart
   })
 }))
@@ -322,6 +324,31 @@ describe("ApiSettingsScreen", () => {
       const { queryByText } = renderScreen()
 
       expect(queryByText(/Duplicate field names:/)).toBeNull()
+    })
+  })
+
+  describe("empty field warning", () => {
+    it("says on the field why nothing is saved and drops the save of its last letters", () => {
+      const { getByTestId, getByText } = renderScreen()
+
+      fireEvent.changeText(getByTestId("field-lat"), "l")
+      expect(mockCancelDebouncedSave).not.toHaveBeenCalled()
+      mockDebouncedSaveAndRestart.mockClear()
+      fireEvent.changeText(getByTestId("field-lat"), "")
+
+      expect(getByText("Enter a name to save changes.")).toBeTruthy()
+      expect(mockDebouncedSaveAndRestart).not.toHaveBeenCalled()
+      expect(mockCancelDebouncedSave).toHaveBeenCalledTimes(1)
+    })
+
+    it("goes away once the field has a name again", () => {
+      const { getByTestId, queryByText } = renderScreen()
+
+      fireEvent.changeText(getByTestId("field-lat"), "")
+      fireEvent.changeText(getByTestId("field-lat"), "latitude")
+
+      expect(queryByText("Enter a name to save changes.")).toBeNull()
+      expect(mockDebouncedSaveAndRestart).toHaveBeenCalledTimes(1)
     })
   })
 

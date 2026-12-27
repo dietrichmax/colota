@@ -11,6 +11,7 @@ import com.Colota.colotaserver.pairedClient
 import com.Colota.colotaserver.places.AccountPlaces
 import com.Colota.colotaserver.status.StatusSender
 import com.Colota.colotaserver.takeover.HistoryMismatch
+import com.Colota.colotaserver.tripedits.AccountTripEdits
 import com.Colota.sync.SyncSchedule
 import com.Colota.util.AppLogger
 import com.Colota.util.SecureStorageHelper
@@ -21,8 +22,8 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Runs [ColotaSync] on a paired phone, beside any endpoint, keeps how each pass ended and holds the next periodic pass
- * after a failed one, then applies the account's trash, sends a change of the [places] list and the phone's [status].
- * [onPass] runs after each pass.
+ * after a failed one, then syncs the account's trash, sends a change of the [places] list, syncs the [tripEdits] and
+ * sends the phone's [status]. [onPass] runs after each pass.
  */
 class ColotaUploads(
     private val sync: ColotaSync,
@@ -30,6 +31,7 @@ class ColotaUploads(
     private val api: (baseUrl: String, token: String?) -> ColotaApi,
     private val status: StatusSender,
     private val places: AccountPlaces,
+    private val tripEdits: AccountTripEdits,
     private val onPass: () -> Unit = {},
     private val clock: () -> Long = System::currentTimeMillis
 ) {
@@ -41,6 +43,13 @@ class ColotaUploads(
 
     @Volatile private var holdUntilMs = 0L
     @Volatile private var failures = 0
+    /** True while the hold comes from a pass that failed, not from a rate limit or a refusal. */
+    @Volatile private var backingOff = false
+    /** True when the next pass after the hold can send the rest. After a refusal only the user asking can. */
+    @Volatile var willRetry = false
+        private set
+
+    fun holdMs(): Long = (holdUntilMs - clock()).coerceIn(0, MAX_RATE_LIMIT_SECONDS * 1000)
 
     fun paired(): Boolean = runCatching { storage.getString(KEY_COLOTA_DEVICE_TOKEN) != null }.getOrDefault(false)
 
@@ -56,9 +65,15 @@ class ColotaUploads(
         }
     }
 
-    /** One pass. [userAsked] ignores the hold and lets the days the server refused send again. Never throws. */
-    suspend fun run(userAsked: Boolean) {
-        if (!userAsked && clock() < holdUntilMs) return
+    /**
+     * One pass. [userAsked] ignores the hold and lets the days the server refused send again; [reconnected] ignores
+     * only the hold after a failed pass and starts the backoff again. Never throws.
+     */
+    suspend fun run(userAsked: Boolean, reconnected: Boolean = false) {
+        if (!userAsked && clock() < holdUntilMs && !(reconnected && backingOff)) return
+        backingOff = false
+        willRetry = false
+        if (reconnected) failures = 0
         var historyMismatch = false
         val answer = try {
             val client = storage.pairedClient(api) ?: return
@@ -72,9 +87,10 @@ class ColotaUploads(
                 Answer.Retry(0)
             }
             synced.also {
-                applyTrash(client)
+                syncTrash(client)
                 if (it !is Answer.RateLimited) {
                     places.push(client)
+                    tripEdits.sync(client)
                     status.send(client, upTo)
                 }
             }
@@ -91,36 +107,28 @@ class ColotaUploads(
             AppLogger.e(TAG, "Recording how the sync stopped failed", e)
         }
         onPass()
+        backingOff = answer is Answer.Retry
         val now = clock()
         holdUntilMs = when (answer) {
             is Answer.Ok -> 0L
             is Answer.RateLimited ->
-                now + (answer.retryAfterSeconds ?: MAX_RATE_LIMIT_SECONDS).coerceIn(0, MAX_RATE_LIMIT_SECONDS) * 1000
+                now + (answer.retryAfterSeconds ?: MAX_RATE_LIMIT_SECONDS).coerceIn(1, MAX_RATE_LIMIT_SECONDS) * 1000
             is Answer.Retry -> now + SyncSchedule.backoffSeconds(++failures) * 1000
             // The same request gets the same answer, so only the user asking sends it again.
             is Answer.Refused -> Long.MAX_VALUE
         }
+        willRetry = backingOff || answer is Answer.RateLimited
     }
 
-    /**
-     * After sealing, so points sealed in this pass can be hidden, then deletes what is due for good; a failure here
-     * leaves the pass's answer alone.
-     */
-    private suspend fun applyTrash(client: ColotaApi) {
+    /** After sealing, so points sealed in this pass can be hidden; a failure here leaves the pass's answer alone. */
+    private suspend fun syncTrash(client: ColotaApi) {
         try {
-            when (val trash = client.trash()) {
-                is Answer.Ok -> {
-                    val moved = sync.applyTrash(trash.value)
-                    if (moved > 0) AppLogger.i(TAG, "Trash: $moved points moved")
-                    val purged = sync.purge(client, trash.value)
-                    if (purged !is Answer.Ok) AppLogger.w(TAG, "Deleting the trash for good stopped: $purged")
-                }
-                else -> AppLogger.w(TAG, "Reading the trash stopped: $trash")
-            }
+            val answer = sync.syncTrash(client)
+            if (answer !is Answer.Ok) AppLogger.w(TAG, "Syncing the trash stopped: $answer")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            AppLogger.e(TAG, "Applying the trash failed", e)
+            AppLogger.e(TAG, "Syncing the trash failed", e)
         }
     }
 }

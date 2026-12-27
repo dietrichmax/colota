@@ -41,9 +41,9 @@ export type Owner = Pick<Device, "userId" | "householdId">
 
 /**
  * Locks the account for the whole upload, and the device, so neither a phone switch nor a removal slips past. A key
- * share still lets the device's last use be updated.
+ * share still lets the device's last use be updated. Any other device than the recording phone gets 403.
  */
-export async function lockRecording(client: PoolClient, device: Device): Promise<Uploader | undefined> {
+export async function lockRecording(client: PoolClient, device: Device): Promise<Uploader> {
   const { rows } = await client.query<{ account_id: Buffer; device_identity: Buffer }>(
     `select a.account_id, a.device_identity
      from account_keys a
@@ -52,7 +52,8 @@ export async function lockRecording(client: PoolClient, device: Device): Promise
      for update of a for key share of d`,
     [device.userId, device.id]
   )
-  return rows[0] && { accountId: rows[0].account_id, identity: rows[0].device_identity }
+  if (!rows[0]) throw failure(403, "This device is not the account's recording phone")
+  return { accountId: rows[0].account_id, identity: rows[0].device_identity }
 }
 
 export const today = () => Math.floor(Date.now() / 86_400_000)
@@ -67,7 +68,7 @@ const isKey = (value: unknown, length: number) =>
 type Block = { bytes: Buffer; hash: Buffer; header: BlockHeader }
 
 /** The server can't open a block, but its header is the additional data of its encryption, so it reads that. */
-function readBlock(bytes: Buffer, uploader: Uploader): Block | Result {
+function readHeader(bytes: Buffer, uploader: Uploader): BlockHeader | Result {
   if (bytes.length > MAX_BLOCK_BYTES) return "too_big"
   const parts = unframe(bytes, 3)
   if (!parts) return "invalid"
@@ -95,10 +96,10 @@ function readBlock(bytes: Buffer, uploader: Uploader): Block | Result {
     header.first >= 1 &&
     header.first <= header.last &&
     header.last <= MAX_UPLOAD_NUMBER
-  return inRange ? { bytes, hash: createHash("sha256").update(bytes).digest(), header } : "out_of_range"
+  return inRange ? header : "out_of_range"
 }
 
-/** The user's blocks, against the limit the admin may set. */
+/** The user's blocks, as the storage limit counts them. */
 export async function storedBytes(client: PoolClient, user: string): Promise<number> {
   const { rows } = await client.query<{ size: string }>(
     "select coalesce(sum(octet_length(block)), 0) as size from blocks where user_id = $1",
@@ -107,8 +108,11 @@ export async function storedBytes(client: PoolClient, user: string): Promise<num
   return Number(rows[0].size)
 }
 
-/** Stores a block and replaces exactly the blocks it names. */
-async function storeBlock(client: PoolClient, owner: Owner, block: Block, userLimit?: number): Promise<Result> {
+/** What the user's blocks take and may take, in bytes. */
+type Space = { used: number; limit: number }
+
+/** Stores a block, counted into `space`, and replaces exactly the blocks it names. */
+async function storeBlock(client: PoolClient, owner: Owner, block: Block, space: Space): Promise<Result> {
   const { header, hash, bytes } = block
   const user = owner.userId
   const seen = await client.query(
@@ -141,16 +145,15 @@ async function storeBlock(client: PoolClient, owner: Owner, block: Block, userLi
     [user, header.day]
   )
   if (Number(day[0].size) - replaced + bytes.length > MAX_DAY_BYTES) return "over_quota"
-  if (userLimit !== undefined && (await storedBytes(client, user)) - replaced + bytes.length > userLimit) {
-    return "over_quota"
-  }
+  if (space.used - replaced + bytes.length > space.limit) return "over_quota"
 
   const old = overlapping.map((row) => row.hash)
   await client.query("delete from blocks where user_id = $1 and hash = any($2::bytea[])", [user, old])
-  await client.query(
-    "insert into replaced_hashes (user_id, household_id, hash, day) select $1, $2, unnest($3::bytea[]), $4",
-    [user, owner.householdId, old, header.day]
-  )
+  await client.query("insert into replaced_hashes (user_id, household_id, hash) select $1, $2, unnest($3::bytea[])", [
+    user,
+    owner.householdId,
+    old
+  ])
   await client.query(
     `insert into blocks (user_id, household_id, day, device_identity, series, first, last, summary, hash, block)
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
@@ -167,6 +170,7 @@ async function storeBlock(client: PoolClient, owner: Owner, block: Block, userLi
       bytes
     ]
   )
+  space.used += bytes.length - replaced
   return "stored"
 }
 
@@ -178,13 +182,16 @@ export async function storeBlocks(
   owner: Owner,
   uploader: Uploader,
   blocks: Buffer[],
-  userLimit?: number
+  userLimit: number
 ): Promise<{ blocks: Answer[] }> {
   const answers: Answer[] = []
+  // Read once: a user can hold millions of tiny blocks, and a sum per block would keep the connection busy for long.
+  const space = { used: await storedBytes(client, owner.userId), limit: userLimit }
   for (const bytes of blocks) {
-    const block = readBlock(bytes, uploader)
-    const result = typeof block === "string" ? block : await storeBlock(client, owner, block, userLimit)
-    answers.push({ hash: createHash("sha256").update(bytes).digest("base64"), result })
+    const hash = createHash("sha256").update(bytes).digest()
+    const header = readHeader(bytes, uploader)
+    const result = typeof header === "string" ? header : await storeBlock(client, owner, { bytes, hash, header }, space)
+    answers.push({ hash: hash.toString("base64"), result })
   }
   await client.query("delete from replaced_hashes where user_id = $1 and replaced_at < now() - interval '30 days'", [
     owner.userId
@@ -197,11 +204,10 @@ export function storeBatch(
   pool: Pool,
   device: Device,
   blocks: Buffer[],
-  userLimit?: number
+  userLimit: number
 ): Promise<{ blocks: Answer[] }> {
   return inHousehold(pool, device.householdId, async (client) => {
     const recording = await lockRecording(client, device)
-    if (!recording) throw failure(403, "This device is not the account's recording phone")
     return storeBlocks(client, device, recording, blocks, userLimit)
   })
 }
@@ -214,7 +220,7 @@ export function storeBatch(
 export function deleteDays(pool: Pool, device: Device, from: number, to: number): Promise<{ deletedAt: number }> {
   if (from > to) throw failure(400, "This range of days is not valid")
   return inHousehold(pool, device.householdId, async (client) => {
-    if (!(await lockRecording(client, device))) throw failure(403, "This device is not the account's recording phone")
+    await lockRecording(client, device)
     const first = Math.max(from, FIRST_DAY)
     const last = Math.min(to, today() + 1)
     const user = device.userId
@@ -230,9 +236,9 @@ export function deleteDays(pool: Pool, device: Device, from: number, to: number)
       )
       await client.query(
         `with gone as (delete from blocks where user_id = $1 and day between $2 and $3
-           returning user_id, household_id, hash, day)
-         insert into replaced_hashes (user_id, household_id, hash, day)
-           select user_id, household_id, hash, day from gone`,
+           returning user_id, household_id, hash)
+         insert into replaced_hashes (user_id, household_id, hash)
+           select user_id, household_id, hash from gone`,
         [user, first, last]
       )
     }

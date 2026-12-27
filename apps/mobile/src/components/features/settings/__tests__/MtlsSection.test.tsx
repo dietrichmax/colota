@@ -79,7 +79,6 @@ const loaded = (daysLeft: number, extra: Record<string, unknown> = {}) => ({
   configured: true,
   subject: "CN=colota-test-client,O=Colota",
   issuer: "CN=Test CA",
-  notBefore: Date.now() - ONE_DAY_MS,
   notAfter: Date.now() + daysLeft * ONE_DAY_MS + 60_000,
   ...extra
 })
@@ -181,11 +180,10 @@ describe("MtlsSection", () => {
         "Not a valid PKCS12 file"
       ],
       [
-        "the bridge's sentence for an unknown code",
+        "the app's sentence instead of the bridge's English one",
         { code: "E_OTHER", message: "Keystore is locked" },
-        "Keystore is locked"
-      ],
-      ["the fallback when the bridge says nothing", {}, "Import failed"]
+        "Import failed"
+      ]
     ])("words a failed import with %s", async (_, error, shown) => {
       mockPickClientCertFile.mockResolvedValueOnce("BASE64")
       mockImportClientCert.mockRejectedValueOnce(error)
@@ -270,6 +268,61 @@ describe("MtlsSection", () => {
       )
       expect(await findByText("File password")).toBeTruthy()
     })
+
+    it("shows a certificate that failed to read as unreadable, not as none, and keeps the other card", async () => {
+      mockGetClientCertInfo.mockRejectedValue(new Error("keystore"))
+      const { findByText, getByText, getAllByText } = render(<MtlsSection />)
+
+      expect(await findByText("Cannot be read")).toBeTruthy()
+      expect(getByText("Replace")).toBeTruthy()
+      expect(getAllByText("None")).toHaveLength(1)
+    })
+
+    it("says why Replace changed nothing, since the card looks the same either way", async () => {
+      mockGetClientCertInfo.mockResolvedValue(loaded(320))
+      mockShowChoice.mockResolvedValue(0)
+      mockPickKeyChainCert
+        .mockResolvedValueOnce(null)
+        .mockRejectedValueOnce({ code: "E_KEYCHAIN_ACCESS", message: "Key is gone" })
+      const { findByText, queryByText } = render(<MtlsSection />)
+
+      fireEvent.press(await findByText("Replace"))
+      expect(await findByText(/^No certificate was picked/)).toBeTruthy()
+
+      fireEvent.press(await findByText("Replace"))
+      expect(await findByText("Could not read the selected certificate")).toBeTruthy()
+      expect(queryByText(/^No certificate was picked/)).toBeNull()
+    })
+
+    it("shows no certificate after a failed import that lost the old one, instead of a Valid that is no longer true", async () => {
+      mockGetClientCertInfo.mockResolvedValueOnce(loaded(320)).mockResolvedValue({ configured: false })
+      mockShowChoice.mockResolvedValueOnce(1)
+      mockPickClientCertFile.mockResolvedValueOnce("BASE64")
+      mockImportClientCert.mockRejectedValueOnce({ code: "E_CERT_INVALID" })
+      const { findByText, getByText, queryByText } = render(<MtlsSection />)
+
+      fireEvent.press(await findByText("Replace"))
+      fireEvent.press(await findByText("Import"))
+      expect(await findByText("Not a valid PKCS12 file")).toBeTruthy()
+      await waitFor(() => expect(mockGetClientCertInfo).toHaveBeenCalledTimes(2))
+      fireEvent.press(getByText("Cancel"))
+
+      expect(await findByText("Pick from device certificates")).toBeTruthy()
+      expect(queryByText("Valid")).toBeNull()
+    })
+
+    it("says when the certificate could not be removed, and drops the line once it is", async () => {
+      mockGetClientCertInfo.mockResolvedValueOnce(loaded(320)).mockResolvedValue({ configured: false })
+      mockClearClientCert.mockRejectedValueOnce(new Error("keystore"))
+      const { findByTestId, findByText, queryByText } = render(<MtlsSection />)
+
+      fireEvent.press(await findByTestId("remove-cert-btn"))
+      expect(await findByText("Could not remove the certificate")).toBeTruthy()
+
+      fireEvent.press(await findByTestId("remove-cert-btn"))
+      expect(await findByText("Pick from device certificates")).toBeTruthy()
+      expect(queryByText("Could not remove the certificate")).toBeNull()
+    })
   })
 
   describe("trusted server CA", () => {
@@ -285,8 +338,11 @@ describe("MtlsSection", () => {
 
     it.each([
       ["a known code", { code: "E_CA_READ" }, "Could not read the selected file. Try a smaller file or pick again."],
-      ["the bridge's sentence for an unknown code", { code: "E_OTHER", message: "Disk full" }, "Disk full"],
-      ["the fallback when the bridge says nothing", {}, "Could not import the CA"]
+      [
+        "the app's sentence instead of the bridge's English one",
+        { code: "E_OTHER", message: "Disk full" },
+        "Could not import the CA"
+      ]
     ])("words a failed CA import with %s", async (_, error, shown) => {
       mockPickServerCaFile.mockResolvedValueOnce("BASE64")
       mockImportServerCa.mockRejectedValueOnce(error)
@@ -295,6 +351,18 @@ describe("MtlsSection", () => {
       fireEvent.press(await findByText("Import CA (.crt / .pem)"))
 
       expect(await findByText(shown)).toBeTruthy()
+    })
+
+    it("says in the app's own words that the picker did not open, for both files", async () => {
+      const failed = { code: "E_PICKER_LAUNCH", message: "No Activity found to handle Intent" }
+      mockPickServerCaFile.mockRejectedValueOnce(failed)
+      mockPickClientCertFile.mockRejectedValueOnce(failed)
+      const { findByText, getAllByText } = render(<MtlsSection />)
+
+      fireEvent.press(await findByText("Import CA (.crt / .pem)"))
+      fireEvent.press(await findByText("Import .p12 / .pfx"))
+
+      await waitFor(() => expect(getAllByText("The system file picker did not open.")).toHaveLength(2))
     })
 
     it("reads Valid when loaded and removes only after the confirm", async () => {
@@ -309,6 +377,30 @@ describe("MtlsSection", () => {
       await waitFor(() => expect(mockClearServerCa).toHaveBeenCalled())
       expect(getByText("Valid")).toBeTruthy()
       expect(getByText("Encrypted on this device and included in encrypted backups.")).toBeTruthy()
+    })
+
+    it("says why a loaded CA could not be replaced, and drops the line once the CA is removed", async () => {
+      mockGetServerCaInfo.mockResolvedValueOnce(loaded(900)).mockResolvedValue({ configured: false })
+      mockPickServerCaFile.mockResolvedValueOnce("BASE64")
+      mockImportServerCa.mockRejectedValueOnce({ code: "E_CA_INVALID" })
+      const { findByTestId, findByText, queryByText } = render(<MtlsSection />)
+
+      fireEvent.press(await findByText("Replace"))
+      expect(await findByText(/^Not a valid X\.509 certificate/)).toBeTruthy()
+
+      fireEvent.press(await findByTestId("remove-ca-btn"))
+      expect(await findByText("Import CA (.crt / .pem)")).toBeTruthy()
+      expect(queryByText(/^Not a valid X\.509 certificate/)).toBeNull()
+    })
+
+    it("says when a loaded CA could not be removed", async () => {
+      mockGetServerCaInfo.mockResolvedValue(loaded(900))
+      mockClearServerCa.mockRejectedValueOnce(new Error("disk"))
+      const { findByTestId, findByText } = render(<MtlsSection />)
+
+      fireEvent.press(await findByTestId("remove-ca-btn"))
+
+      expect(await findByText("Could not remove the certificate")).toBeTruthy()
     })
 
     it("names the consequence of an expired CA", async () => {

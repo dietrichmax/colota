@@ -9,7 +9,7 @@ import { browserLabel } from "../accounts/browserLabel.ts"
 import { setLoginCookies } from "../http/cookies.ts"
 import { failure } from "../errors.ts"
 import { inPasswordQueue } from "../http/loginLimits.ts"
-import { email, loginKey } from "../http/schemas.ts"
+import { email, loginKey, object } from "../http/schemas.ts"
 import { countNetworkAttempt, countResetMail, giveBackNetworkAttempt } from "../http/limits.ts"
 import { createResetByEmail, resetEmail, resetPassword } from "../accounts/passwordResets.ts"
 import { type Mailer, resetMail, sendLater } from "../mail/mail.ts"
@@ -26,10 +26,7 @@ export function passwordResetRoutes(
   // The same answer, at the same time, whether an account uses the email or not.
   app.post<{ Body: { email: string } }>(
     "/api/password-reset/request",
-    {
-      config: { public: true },
-      schema: { body: { type: "object", required: ["email"], additionalProperties: false, properties: { email } } }
-    },
+    { config: { public: true }, schema: { body: object({ email }) } },
     async ({ body, ip }, reply) => {
       await countNetworkAttempt(pool, ip)
       // The link needs COLOTA_URL: one made from the Host header could send the token to another site.
@@ -44,12 +41,7 @@ export function passwordResetRoutes(
 
   app.post<{ Body: { token: string } }>(
     "/api/password-reset/email",
-    {
-      config: { public: true },
-      schema: {
-        body: { type: "object", required: ["token"], additionalProperties: false, properties: { token } }
-      }
-    },
+    { config: { public: true }, schema: { body: object({ token }) } },
     async ({ body, ip }) => {
       await countNetworkAttempt(pool, ip)
       const email = await resetEmail(pool, body.token)
@@ -60,17 +52,7 @@ export function passwordResetRoutes(
 
   app.post<{ Body: { token: string; password: string } }>(
     "/api/password-reset",
-    {
-      config: { public: true },
-      schema: {
-        body: {
-          type: "object",
-          required: ["token", "password"],
-          additionalProperties: false,
-          properties: { token, password: loginKey }
-        }
-      }
-    },
+    { config: { public: true }, schema: { body: object({ token, password: loginKey }) } },
     async ({ body, ip, headers }, reply) => {
       await countNetworkAttempt(pool, ip)
       const email = await resetEmail(pool, body.token)

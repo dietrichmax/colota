@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { changeLogin, type LoginChangeResult, SignedOut } from "../api.ts"
+import { changeLogin, type LoginChangeResult } from "../api.ts"
 import { fromBase64, toBase64 } from "../history/bytes.ts"
 import { wrapSeed } from "../history/keys.ts"
 import { unlockWith } from "../history/unlock.ts"
@@ -16,7 +16,6 @@ export type ChangeResult = LoginChangeResult | { kind: "stale" }
 /**
  * Changes the email or the password, which both make the keys: opens the wrapped seed with the old ones and wraps it for
  * the new ones, so the history stays readable. Without a wrapped seed it sends none, and the phone wraps it again.
- * Throws `SignedOut` when the session ended.
  */
 export async function changeLoginKeys(
   from: Login,
@@ -35,8 +34,7 @@ export async function changeLoginKeys(
         ? toBase64(await wrapSeed(fromBase64(next.unlockKey), opened.recoveryKey, fromBase64(opened.account)))
         : null
     return await changeLogin({ password: old.loginKey, email: to.email, newPassword: next.loginKey, wrappedKey })
-  } catch (error) {
-    if (error instanceof SignedOut) throw error
+  } catch {
     return { kind: "failed" }
   } finally {
     seed?.fill(0)

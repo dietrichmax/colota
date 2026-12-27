@@ -4,8 +4,6 @@
  */
 
 import { type FormEvent, lazy, Suspense, useLayoutEffect, useRef, useState } from "react"
-import { SignedOut } from "../../../api.ts"
-import { ListTooLong, UnreadableList } from "../../../utils/sealedList.ts"
 import { newPlaceId } from "../../../places/placeList.ts"
 import {
   DEFAULT_RADIUS,
@@ -15,41 +13,37 @@ import {
   RADII
 } from "../../../../../../../packages/shared/src/places.ts"
 import { Button } from "../../ui/Button.tsx"
-import { ChipGroup } from "../../ui/ChipGroup.tsx"
+import { Choices } from "../../ui/Choices.tsx"
 import { Dialog } from "../../ui/Dialog.tsx"
 import { ErrorBoundary } from "../../ui/ErrorBoundary.tsx"
 import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
 import { Note } from "../../ui/Note.tsx"
 import { TextField } from "../../ui/TextField.tsx"
+import { elsewhereText, saveProblem } from "./placeText.ts"
 import "../map/PlaceMapFrame.css"
 
 const PlaceMap = lazy(() => import("../map/PlaceMap.tsx").then(({ PlaceMap }) => ({ default: PlaceMap })))
 
-function failureText(error: unknown) {
-  if (error instanceof UnreadableList) return "Your places couldn't be opened, so nothing was saved."
-  if (error instanceof ListTooLong) return "There are too many places to save another one."
-  return "Saving didn't work. Try again."
-}
-
 type Props = {
-  /** Where a new place goes: the stay it is named from. */
-  at: { latitude: number; longitude: number }
+  /** Where a new place goes: the stay it is named from, with the name a place already gives it. */
+  at: { latitude: number; longitude: number; name?: string | null }
   /** The named place to rename; null names a new place `at`. */
   place: NamedPlace | null
   /** Stores the place; throws when that fails. */
   onSave: (place: NamedPlace) => Promise<void>
   onClose: () => void
-  onSignedOut: () => void
 }
 
 /**
  * Names the place a stay is at, or renames a place, with the distance within which a stay counts as there. Open while
  * mounted: it shows before the map inside it starts, so the map fits the circle on a dialog that has a size.
  */
-export function NamePlaceDialog({ at, place, onSave, onClose, onSignedOut }: Props) {
+export function NamePlaceDialog({ at, place, onSave, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const [name, setName] = useState(place?.name ?? "")
   const [radius, setRadius] = useState(place?.radius ?? DEFAULT_RADIUS)
+  // One ID for every try: a save whose answer got lost may have stored the place
+  const [id] = useState(() => place?.id ?? newPlaceId())
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const { latitude, longitude } = place ?? at
@@ -65,7 +59,7 @@ export function NamePlaceDialog({ at, place, onSave, onClose, onSignedOut }: Pro
     setError(null)
     try {
       await onSave({
-        id: place?.id ?? newPlaceId(),
+        id,
         name: trimmed,
         latitude,
         longitude,
@@ -74,8 +68,7 @@ export function NamePlaceDialog({ at, place, onSave, onClose, onSignedOut }: Pro
       })
       ref.current?.close()
     } catch (failure) {
-      if (failure instanceof SignedOut) return onSignedOut()
-      setError(failureText(failure))
+      setError(saveProblem(failure))
       setSaving(false)
     }
   }
@@ -84,10 +77,15 @@ export function NamePlaceDialog({ at, place, onSave, onClose, onSignedOut }: Pro
     <Dialog
       ref={ref}
       title={place ? "Rename place" : "Name this place"}
-      subtitle="Every stay within the distance below gets this name, on every day."
+      subtitle={
+        !place && at.name
+          ? elsewhereText(at.name)
+          : "Every stay within the distance below gets this name, on every day."
+      }
+      busy={saving}
       onClose={onClose}
     >
-      <form className="dialog-form" onSubmit={save}>
+      <form className="form-stack" onSubmit={save}>
         <TextField
           label="Name"
           value={name}
@@ -100,8 +98,7 @@ export function NamePlaceDialog({ at, place, onSave, onClose, onSignedOut }: Pro
           <span id="name-place-radius" className="field-label">
             Counts as this place within
           </span>
-          <ChipGroup
-            className="on-card"
+          <Choices
             labelledBy="name-place-radius"
             options={radii.map((value) => ({ value, label: `${value} m` }))}
             value={radius}
@@ -119,7 +116,7 @@ export function NamePlaceDialog({ at, place, onSave, onClose, onSignedOut }: Pro
         <Note>Your browser encrypts the name before it leaves. The server can't read it.</Note>
         {error && <ErrorMessage>{error}</ErrorMessage>}
         <div className="actions">
-          <Button variant="plain" onClick={() => ref.current?.close()}>
+          <Button variant="plain" onClick={() => ref.current?.close()} disabled={saving}>
             Cancel
           </Button>
           <Button type="submit" disabled={saving}>

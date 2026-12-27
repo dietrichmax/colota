@@ -30,6 +30,14 @@ export function isValidTid(value: unknown): value is string {
   return true
 }
 
+/**
+ * fetch() throws on characters outside Latin-1, so such a value goes out as its UTF-8 bytes, as Home Assistant reads it.
+ * Latin-1 values keep their bytes, because Home Assistant names the tracker after them.
+ */
+export function headerValue(value: string): string {
+  return /[^\x00-\xff]/.test(value) ? Buffer.from(value, "utf8").toString("latin1") : value
+}
+
 /** Host and port of a target URL, for identifying it */
 export function targetHost(url: string): string {
   try {
@@ -54,6 +62,14 @@ export function maskUrl(url: string): string {
   } catch {
     return url
   }
+}
+
+/** Method and path of a request for the log, without the API key. Takes paths like "//", which new URL() refuses. */
+export function requestLine(method: string, originalUrl: string): string {
+  const [path, ...query] = originalUrl.split("?")
+  const params = new URLSearchParams(query.join("?"))
+  params.delete("api_key")
+  return sanitizeLogValue(`${method} ${path}${params.size > 0 ? `?${params}` : ""}`)
 }
 
 export function sanitizeLogValue(value: string): string {

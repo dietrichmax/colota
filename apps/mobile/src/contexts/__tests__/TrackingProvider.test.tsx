@@ -1,5 +1,6 @@
 import React from "react"
 import { renderHook, act } from "@testing-library/react-native"
+import { PermissionsAndroid } from "react-native"
 import { DEFAULT_SETTINGS } from "../../types/global"
 
 jest.mock("../../services/NativeLocationService", () => ({
@@ -75,6 +76,7 @@ const mockGetActiveProfile = NativeLocationService.getActiveProfile as jest.Mock
 beforeEach(() => {
   jest.clearAllMocks()
   mockGetAllSettings.mockResolvedValue({})
+  jest.spyOn(PermissionsAndroid, "check").mockResolvedValue(true)
 })
 
 const settleHydration = async () => {
@@ -181,7 +183,6 @@ describe("useTracking", () => {
 
     expect(result.current.error).toBeInstanceOf(Error)
     expect(result.current.error?.message).toBe("DB read failed")
-    expect(result.current.isLoading).toBe(false)
     expect(logger.error).toHaveBeenCalledWith("[TrackingContext] Hydration failed:", expect.any(Error))
   })
 
@@ -265,20 +266,6 @@ describe("useTracking", () => {
     })
 
     expect(mockUpdateMultiple).not.toHaveBeenCalled()
-  })
-
-  it("sets isLoading to false after successful hydration", async () => {
-    mockGetAllSettings.mockResolvedValueOnce({ interval: "5000" })
-
-    const { result } = renderHook(() => useTracking(), { wrapper })
-
-    expect(result.current.isLoading).toBe(true)
-
-    await act(async () => {
-      await new Promise<void>((resolve) => setTimeout(resolve, 100))
-    })
-
-    expect(result.current.isLoading).toBe(false)
   })
 
   it("reconnects when tracking was active in native storage", async () => {

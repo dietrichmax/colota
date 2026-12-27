@@ -79,7 +79,7 @@ export function SpeedChart({
   }
   const label = `average ${speed(averageSpeed(entry))}, maximum ${speed(max)}`
   return (
-    <Rows titled label="Speed" action={<span className="speed-chart-max">max {speed(max)}</span>} bare>
+    <Rows titled label="Speed" action={<span className="speed-chart-max">max {speed(max)}</span>}>
       <Card>
         <div className="speed-chart">
           <div className="speed-chart-axis" aria-hidden="true">

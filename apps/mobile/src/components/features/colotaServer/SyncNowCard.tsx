@@ -8,7 +8,7 @@ import { DeviceEventEmitter } from "react-native"
 import { Clock, CloudUpload } from "lucide-react-native"
 import { Card, Divider, FieldMessage, ListItem } from "../../index"
 import { useTheme } from "../../../hooks/useTheme"
-import NativeLocationService from "../../../services/NativeLocationService"
+import ColotaServerService from "../../../services/ColotaServerService"
 import { showAlert } from "../../../services/modalService"
 import { syncTint, type SyncStatusLine } from "../../../utils/colotaSyncStatus"
 import { logger } from "../../../utils/logger"
@@ -35,7 +35,7 @@ export function SyncNowCard({ children, status }: Props) {
 
   const handleSyncNow = async () => {
     try {
-      await NativeLocationService.manualFlush()
+      await ColotaServerService.syncNow()
       setSynced(true)
     } catch (err) {
       logger.error("[ColotaServer] Sync now failed:", err)

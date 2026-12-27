@@ -86,6 +86,18 @@ test("days, upload numbers and sizes stay within their bounds", async (t) => {
   assert.deepEqual(await results([makeBlock(phone, { day: TODAY + 1 })]), ["stored"])
 })
 
+test("a refused block is answered with its hash, so the phone knows which one it was", async (t) => {
+  const { phone, send } = await start(t)
+  const blocks = [makeBlock(phone, { size: 2 * 1024 * 1024 }), randomBytes(64), makeBlock(phone, { day: TODAY + 2 })]
+
+  const answer = await send(blocks)
+
+  assert.deepEqual(
+    answer.blocks,
+    ["too_big", "invalid", "out_of_range"].map((result, i) => ({ hash: hashOf(blocks[i]).toString("base64"), result }))
+  )
+})
+
 test("a block replaces exactly the blocks inside its range that it names, and their retries stay safe", async (t) => {
   const { phone, results, superuser } = await start(t)
   const one = makeBlock(phone, { first: 1 })
@@ -222,6 +234,14 @@ test("an admin's storage limit counts the user's blocks, and a wrong setting sto
 
   assert.deepEqual(await results([makeBlock(phone, { size: 900 * 1024 })]), ["stored"])
   assert.deepEqual(await results([makeBlock(phone, { first: 2, size: 200 * 1024 })]), ["over_quota"])
+  assert.deepEqual(
+    await results([
+      makeBlock(phone, { day: TODAY - 1, size: 70 * 1024 }),
+      makeBlock(phone, { day: TODAY - 2, size: 70 * 1024 })
+    ]),
+    ["stored", "over_quota"],
+    "blocks of one upload count together"
+  )
   for (const value of ["0", "-1", "1.5", "lots", "99999999"]) {
     assert.throws(() => buildApp(pool, { COLOTA_USER_STORAGE_MB: value }), /COLOTA_USER_STORAGE_MB/)
   }
@@ -287,7 +307,7 @@ test("replaced hashes older than 30 days are removed during the user's uploads",
   await results([makeBlock(phone, { first: 1, last: 2, replaces: [hashOf(one)] })])
   await superuser.query("update replaced_hashes set replaced_at = now() - interval '31 days'")
   await superuser.query(
-    "insert into replaced_hashes select user_id, household_id, '\\x02', day, now() - interval '29 days' from blocks"
+    "insert into replaced_hashes select user_id, household_id, '\\x02', now() - interval '29 days' from blocks"
   )
 
   await results([makeBlock(phone, { first: 3 })])

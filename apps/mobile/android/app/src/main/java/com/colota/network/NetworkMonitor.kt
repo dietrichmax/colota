@@ -13,6 +13,9 @@ import android.net.NetworkRequest
 import android.os.Build
 import com.Colota.util.AppLogger
 import com.Colota.util.TimedCache
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -23,13 +26,31 @@ class NetworkMonitor(context: Context) {
     companion object {
         private const val TAG = "NetworkMonitor"
         private const val NETWORK_CHECK_CACHE_MS = 5000L
+        private val TRANSPORTS = listOf(
+            NetworkCapabilities.TRANSPORT_CELLULAR,
+            NetworkCapabilities.TRANSPORT_WIFI,
+            NetworkCapabilities.TRANSPORT_ETHERNET,
+            NetworkCapabilities.TRANSPORT_VPN
+        )
     }
 
     private val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
+    /**
+     * Everything about the default network that a sync condition reads. A VPN also carries the [transports] of the
+     * network under it, the only sign that a tunnel left up without one is back online.
+     */
+    data class Connection(val validated: Boolean, val unmetered: Boolean, val ssid: String, val transports: Set<Int>) {
+        val vpn: Boolean get() = NetworkCapabilities.TRANSPORT_VPN in transports
+    }
+
+    private val _connection = MutableStateFlow<Connection?>(null)
+    /** Null while offline. Bandwidth changes emit nothing. */
+    val connection: StateFlow<Connection?> = _connection.asStateFlow()
+
     @Volatile var currentSsid: String = ""
         private set
-    @Volatile private var isVpn: Boolean = false
+    private val isVpn: Boolean get() = _connection.value?.vpn == true
     @Volatile private var isWifi: Boolean = false
     @Volatile private var ssidTracking: Boolean = false
     /** Notified on the callback thread when the transport, VPN or SSID state actually changes. */
@@ -122,12 +143,18 @@ class NetworkMonitor(context: Context) {
     private fun createNetworkCallback(withSsid: Boolean): ConnectivityManager.NetworkCallback {
         fun update(caps: NetworkCapabilities) {
             if (withSsid) currentSsid = wifiNames.read(caps)
-            isVpn = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+            _connection.value = Connection(
+                validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+                unmetered = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
+                ssid = currentSsid,
+                transports = TRANSPORTS.filterTo(mutableSetOf()) { caps.hasTransport(it) }
+            )
             notifyWifiStateIfChanged()
         }
         fun clear() {
             currentSsid = ""
-            isVpn = false
+            _connection.value = null
             notifyWifiStateIfChanged()
         }
 

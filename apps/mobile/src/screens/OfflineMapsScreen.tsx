@@ -505,6 +505,7 @@ export function OfflineMapsScreen({}: ScreenProps) {
             initialZoom={lastFix ? DEFAULT_MAP_ZOOM : WORLD_MAP_ZOOM}
             onRegionDidChange={handleRegionChange}
             onMapReady={handleMapReady}
+            northUp
           >
             {savedAreasGeoJSON.features.length > 0 && (
               <GeoJSONSource id="saved-areas" data={savedAreasGeoJSON} onPress={handleAreaPress}>

@@ -702,8 +702,8 @@ describe("DataManagementScreen", () => {
       expect(await api.findByText("Sent 500 of 620. 120 still queued; press again.")).toBeTruthy()
     })
 
-    // A pass caps at a fixed number of batches, so its running count never reaches the queue it
-    // started with. Waiting for that is what made a good upload report a failure 30 seconds later.
+    // A pass that stops early never counts up to the queue it started with, and waiting for that would report a
+    // failure 30 seconds after a good upload.
     it("finishes on the pass-end event rather than waiting for the running count to reach the queue", async () => {
       mockGetStats.mockResolvedValue(stats({ queued: 5000 }))
       const api = renderScreen()

@@ -27,9 +27,10 @@ const mockCreateAccount = jest.fn()
 const mockShowWords = jest.fn()
 const mockCheckWords = jest.fn()
 const mockRestore = jest.fn()
-const mockIsRemoved = jest.fn()
+const mockPairingState = jest.fn()
 const mockUnpair = jest.fn()
 const mockGetStatus = jest.fn()
+const mockSyncNow = jest.fn()
 const mockTurnOnBrowserReading = jest.fn()
 const mockHasWrappedKey = jest.fn()
 const mockCreateLiveLink = jest.fn()
@@ -46,24 +47,15 @@ jest.mock("../../services/ColotaServerService", () => ({
     showWords: (title: string) => mockShowWords(title),
     checkWords: (text: string) => mockCheckWords(text),
     restore: (text: string, password: string, title: string) => mockRestore(text, password, title),
-    isRemoved: () => mockIsRemoved(),
+    pairingState: () => mockPairingState(),
     unpair: () => mockUnpair(),
     getStatus: () => mockGetStatus(),
+    syncNow: () => mockSyncNow(),
     turnOnBrowserReading: (password: string, title: string) => mockTurnOnBrowserReading(password, title),
     hasWrappedKey: () => mockHasWrappedKey(),
     createLiveLink: (hours: number) => mockCreateLiveLink(hours),
     getLiveLinks: () => mockGetLiveLinks(),
     endLiveLink: (id: string) => mockEndLiveLink(id)
-  }
-}))
-
-const mockIsValidEndpointProtocol = jest.fn()
-const mockManualFlush = jest.fn()
-jest.mock("../../services/NativeLocationService", () => ({
-  __esModule: true,
-  default: {
-    isValidEndpointProtocol: (url: string) => mockIsValidEndpointProtocol(url),
-    manualFlush: () => mockManualFlush()
   }
 }))
 
@@ -185,7 +177,6 @@ beforeEach(() => {
   mockFontScale = 1
   mockGetServer.mockResolvedValue(null)
   mockPair.mockResolvedValue(undefined)
-  mockIsValidEndpointProtocol.mockResolvedValue(true)
   mockHasAccount.mockResolvedValue(false)
   mockAccountKeys.mockResolvedValue(null)
   mockCreateAccount.mockResolvedValue(words)
@@ -196,11 +187,11 @@ beforeEach(() => {
     return { count: typed.length, unknown, valid: typed.length === 24 && unknown.length === 0 }
   })
   mockRestore.mockResolvedValue(undefined)
-  mockIsRemoved.mockResolvedValue(false)
+  mockPairingState.mockResolvedValue("paired")
   mockUnpair.mockResolvedValue(true)
   mockGetStatus.mockResolvedValue(null)
   mockHasWrappedKey.mockResolvedValue(true)
-  mockManualFlush.mockResolvedValue(true)
+  mockSyncNow.mockResolvedValue(null)
   mockRestartTracking.mockResolvedValue(false)
   mockStartTracking.mockResolvedValue(undefined)
   mockTracking = false
@@ -228,11 +219,22 @@ it("pairs with a pasted link only after the user saw the host and pressed Pair",
   expect(screen.queryByTestId("pair-btn")).toBeNull()
 })
 
-it("asks for the same confirmation when a website or app opens the link", async () => {
-  const screen = await renderScreen({ server: "http://192.168.1.10:8080", code: "token_123" })
+it("pairs once on two presses inside one render, since the code works only once", async () => {
+  const screen = await renderScreen({ server, code: "token_123" })
+  const pair = await screen.findByTestId("pair-btn")
 
-  await waitFor(() => expect(screen.getByText("192.168.1.10:8080")).toBeTruthy())
-  expect(screen.getByText(en["connection.endpoint.privateHttp"])).toBeTruthy()
+  await act(async () => {
+    fireEvent.press(pair)
+    fireEvent.press(pair)
+  })
+
+  expect(mockPair).toHaveBeenCalledTimes(1)
+})
+
+it("asks for the same confirmation when a website or app opens the link", async () => {
+  const screen = await renderScreen({ server, code: "token_123" })
+
+  await waitFor(() => expect(screen.getByText("colota.example.org")).toBeTruthy())
   expect(mockPair).not.toHaveBeenCalled()
 
   fireEvent.press(screen.getByTestId("cancel-btn"))
@@ -251,13 +253,20 @@ it("offers nothing to pair from a link whose host can't be trusted", async () =>
   expect(mockPair).not.toHaveBeenCalled()
 })
 
-it("refuses an address the app will never send to before anyone confirms it", async () => {
-  mockIsValidEndpointProtocol.mockResolvedValue(false)
-  const screen = await renderScreen({ server: "http://colota.example.org", code: "token_123" })
+it.each(["http://colota.example.org", "http://192.168.1.10:8080", "http://localhost.example.org"])(
+  "refuses plain http to %s before anyone confirms it, since the app would never send there",
+  async (address) => {
+    const screen = await renderScreen({ server: address, code: "token_123" })
 
-  await waitFor(() => expect(screen.getByText(en["connection.endpoint.publicHttp"])).toBeTruthy())
-  expect(mockIsValidEndpointProtocol).toHaveBeenCalledWith("http://colota.example.org")
-  expect(screen.queryByTestId("pair-btn")).toBeNull()
+    await waitFor(() => expect(screen.getByText(en["colotaServer.link.https"])).toBeTruthy())
+    expect(screen.queryByTestId("pair-btn")).toBeNull()
+  }
+)
+
+it("offers a server on this device over plain http, as adb reverse gives a development server", async () => {
+  const screen = await renderScreen({ server: "http://localhost:3300", code: "token_123" })
+
+  await waitFor(() => expect(screen.getByTestId("pair-btn")).toBeTruthy())
 })
 
 // Android hands the same link to the app again when it comes back from recents.
@@ -268,7 +277,6 @@ it("keeps a paired phone paired when the link arrives again", async () => {
   await waitFor(() => expect(screen.getByTestId("server-line")).toBeTruthy())
   expect(screen.getByText("colota.example.org")).toBeTruthy()
   expect(screen.queryByTestId("pair-btn")).toBeNull()
-  expect(mockIsValidEndpointProtocol).not.toHaveBeenCalled()
 })
 
 it.each([
@@ -316,7 +324,7 @@ it.each([
     () => {
       mockGetServer.mockResolvedValue(server)
       mockHasAccount.mockResolvedValue(true)
-      mockIsRemoved.mockResolvedValue(true)
+      mockPairingState.mockResolvedValue("removed")
     },
     undefined,
     "removed-line"
@@ -344,7 +352,7 @@ describe("on a paired phone", () => {
 
     expect(mockCreateAccount).toHaveBeenCalledWith(en["colotaServer.unlock"])
     expect(mockRestartTracking).toHaveBeenCalled()
-    expect(mockManualFlush).toHaveBeenCalled()
+    expect(mockSyncNow).toHaveBeenCalled()
   })
 
   it("keeps the words hidden until asked, so they don't show over someone's shoulder", async () => {
@@ -525,7 +533,7 @@ describe("on a paired phone", () => {
 
       expect(mockRestore).toHaveBeenCalledWith(words.join(" "), "sign-in password", en["colotaServer.unlock"])
       expect(mockRestartTracking).toHaveBeenCalled()
-      expect(mockManualFlush).toHaveBeenCalled()
+      expect(mockSyncNow).toHaveBeenCalled()
       expect(screen.getByTestId("show-words-row")).toBeTruthy()
     })
 
@@ -688,7 +696,7 @@ describe("on a paired phone", () => {
     mockCreateAccount.mockRejectedValueOnce(Object.assign(new Error("Not confirmed"), { code: "E_CANCELLED" }))
     const screen = await createAccount()
     expect(mockShowAlert).not.toHaveBeenCalled()
-    expect(mockManualFlush).not.toHaveBeenCalled()
+    expect(mockSyncNow).not.toHaveBeenCalled()
 
     mockCreateAccount.mockRejectedValueOnce(Object.assign(new Error("No screen lock"), { code: "E_NO_LOCK" }))
     await act(async () => fireEvent.press(screen.getByTestId("create-btn")))
@@ -722,7 +730,7 @@ describe("on a paired phone", () => {
     await waitFor(() => expect(screen.getByTestId("sync-now-row")).toBeTruthy())
 
     await act(async () => fireEvent.press(screen.getByTestId("sync-now-row")))
-    expect(mockManualFlush).toHaveBeenCalled()
+    expect(mockSyncNow).toHaveBeenCalled()
     expect(within(screen.getByTestId("server-section")).getByText(en["colotaServer.syncStarted"])).toBeTruthy()
     expect(within(screen.getByTestId("live-section")).queryByText(en["colotaServer.syncStarted"])).toBeNull()
   })
@@ -930,6 +938,18 @@ describe("on a paired phone", () => {
       expect(screen.queryByTestId("browser-password")).toBeNull()
     })
 
+    it("keeps asking for the password when the connection drops while the first upload runs", async () => {
+      mockHasWrappedKey.mockResolvedValue(false)
+      const screen = await passWordCheck()
+      fireEvent.changeText(screen.getByTestId("browser-password"), "correct horse")
+
+      mockHasWrappedKey.mockRejectedValue(refused("0"))
+      await act(async () => DeviceEventEmitter.emit("onColotaSync", {}))
+
+      expect(screen.queryByTestId("browser-waiting")).toBeNull()
+      expect(screen.getByTestId("browser-password").props.value).toBe("correct horse")
+    })
+
     it("lets the owner skip it after the word check, then asks on the card once the server has none", async () => {
       mockHasWrappedKey.mockResolvedValue(null)
       const screen = await passWordCheck()
@@ -1058,7 +1078,7 @@ describe("on a paired phone", () => {
     }
 
     it("shows a phone the server no longer accepts why, and offers to unpair instead of syncing", async () => {
-      mockIsRemoved.mockResolvedValue(true)
+      mockPairingState.mockResolvedValue("removed")
       mockHasAccount.mockResolvedValue(true)
       const screen = await renderScreen()
       await waitFor(() => expect(screen.getByText(en["colotaServer.removed"])).toBeTruthy())
@@ -1072,7 +1092,7 @@ describe("on a paired phone", () => {
     })
 
     it("offers a removed phone without an account no way to create or take one over", async () => {
-      mockIsRemoved.mockResolvedValue(true)
+      mockPairingState.mockResolvedValue("removed")
       const screen = await renderScreen()
       await waitFor(() => expect(screen.getByText(en["colotaServer.removed"])).toBeTruthy())
 
@@ -1082,7 +1102,7 @@ describe("on a paired phone", () => {
 
     it("shows the account without waiting for the server, so an offline phone opens at once", async () => {
       mockHasAccount.mockResolvedValue(true)
-      mockIsRemoved.mockReturnValue(new Promise(() => {}))
+      mockPairingState.mockReturnValue(new Promise(() => {}))
       const screen = await renderScreen()
       await waitFor(() => expect(screen.getByTestId("sync-now-row")).toBeTruthy())
     })
@@ -1114,7 +1134,7 @@ describe("on a paired phone", () => {
     })
 
     it("tells a removed phone only why it was removed, not a second stop line", async () => {
-      mockIsRemoved.mockResolvedValue(true)
+      mockPairingState.mockResolvedValue("removed")
       mockHasAccount.mockResolvedValue(true)
       mockGetStatus.mockResolvedValue({
         uploadedAt: null,
@@ -1128,8 +1148,31 @@ describe("on a paired phone", () => {
       expect(screen.queryByText("Removed from the server. Nothing uploaded yet")).toBeNull()
     })
 
+    it("asks an app the server finds too old to update, and still lets it sync, show its words and unpair", async () => {
+      mockPairingState.mockResolvedValue("outdated")
+      const screen = await renderOwn()
+      await waitFor(() => expect(screen.getByText(en["colotaServer.outdated"])).toBeTruthy())
+
+      expect(screen.getByTestId("outdated-line").props.iconColor).toBe(lightColors.warning)
+      expect(screen.getByTestId("sync-now-row")).toBeTruthy()
+      expect(screen.getByTestId("show-words-row")).toBeTruthy()
+      expect(screen.getByTestId("unpair-btn")).toBeTruthy()
+    })
+
+    it("keeps the update card off the recovery words, which need the whole screen", async () => {
+      mockPairingState.mockResolvedValue("outdated")
+      const screen = await renderOwn()
+      await waitFor(() => expect(screen.getByTestId("outdated-line")).toBeTruthy())
+
+      await act(async () => {
+        fireEvent.press(screen.getByTestId("show-words-row"))
+      })
+
+      expect(screen.queryByTestId("outdated-line")).toBeNull()
+    })
+
     it("treats no answer as still paired, so an offline phone is never told it was removed", async () => {
-      mockIsRemoved.mockRejectedValue(Object.assign(new Error("0"), { code: "E_RETRY" }))
+      mockPairingState.mockRejectedValue(Object.assign(new Error("0"), { code: "E_RETRY" }))
       const screen = await renderOwn()
       expect(screen.queryByText(en["colotaServer.removed"])).toBeNull()
       expect(screen.getByTestId("sync-now-row")).toBeTruthy()

@@ -4,12 +4,15 @@ import {
   addedText,
   countingText,
   deleteText,
+  elsewhereText,
   mergeText,
   placeStats,
   sameText,
+  saveProblem,
   visitText
 } from "../web/src/components/features/places/placeText.ts"
 import type { NamedPlace } from "../../../packages/shared/src/places.ts"
+import { ListTooLong, UnreadableList } from "../web/src/utils/sealedList.ts"
 import type { HistoryStay } from "../web/src/places/visits.ts"
 
 const START = Date.UTC(2026, 10, 24, 11, 18) / 1000
@@ -66,7 +69,7 @@ test("the count of visits says how far it got", () => {
   assert.equal(countingText({ done: 31, total: 77, waitSeconds: null }), "Counting visits in your history, 40%")
 })
 
-test("a place's numbers count from its oldest visit, show the newest as the last one and average the time spent", () => {
+test("a place's numbers count from its oldest visit, show the newest as the last one and call the times estimated", () => {
   const older = { ...visit(null), start: START - 86400 * 30, end: START - 86400 * 30 + 3600, date: "2026-10-25" }
   const stats = placeStats([visit(null), older], "2026-12-12")!
   assert.deepEqual(
@@ -74,8 +77,8 @@ test("a place's numbers count from its oldest visit, show the newest as the last
     [
       `2 visits since ${dateIn("2026-10-25", { day: "numeric", month: "short" })}`,
       `${dateIn("2026-11-24", { day: "numeric", month: "short" })} last visit, ${clockAt(START)}–${clockAt(START + 34 * 60)}`,
-      "1 h 34 min time spent here",
-      "47 min average visit"
+      "1 h 34 min estimated time here",
+      "47 min estimated average visit"
     ]
   )
   assert.equal(placeStats([], "2026-12-12"), null)
@@ -109,4 +112,24 @@ test("merging says how the kept circle grows and what it does to the visits once
     "Office keeps its name and its 75 m, and Cafe Markt goes."
   )
   assert.equal(mergeText(office, markt, 75, null), "Office keeps its name and its 75 m, and Cafe Markt goes.")
+})
+
+test("a new place at a named stay says it takes every nearer stay, on every day, so This wasn't doesn't read as fixing one visit", () => {
+  assert.equal(
+    elsewhereText("Office"),
+    "Every stay within the distance below gets this name, on every day. Office keeps the stays nearer to it."
+  )
+})
+
+test("a full list says to delete a place, because trying again can't help", () => {
+  assert.equal(saveProblem(new ListTooLong()), "Your list of places is full. Delete a place and try again.")
+  assert.equal(saveProblem(new UnreadableList()), "Your places couldn't be opened, so nothing was saved.")
+  assert.equal(saveProblem(new Error("offline")), "Saving didn't work. Try again.")
+
+  assert.equal(saveProblem(new ListTooLong(), "Merging", "merged"), saveProblem(new ListTooLong()))
+  assert.equal(
+    saveProblem(new UnreadableList(), "Merging", "merged"),
+    "Your places couldn't be opened, so nothing was merged."
+  )
+  assert.equal(saveProblem(new Error("offline"), "Merging", "merged"), "Merging didn't work. Try again.")
 })

@@ -50,7 +50,7 @@ internal object HistoryRows {
                 }
             }
         }
-        TripEdits.take(db, day, points, nowSeconds)
+        TripEdits.take(db, day, points)
     }
 
     /** The newest UTC day a takeover took points of, trashed ones included, or null before it took any. */

@@ -4,7 +4,7 @@
  */
 
 import type { Pool } from "pg"
-import { hashToken, SESSION_DAYS, type User } from "./accounts.ts"
+import { hashToken, type User } from "./accounts.ts"
 import { inHousehold } from "../db/database.ts"
 
 type Session = {
@@ -16,18 +16,17 @@ type Session = {
 }
 
 /**
- * The user's own sessions, this one first. The id names a session but can't stand in for its cookie. The last use is
- * the day of the last renewal, which moves at most once a day.
+ * The user's own sessions, this one first. The id names a session but can't stand in for its cookie. The last use
+ * moves at most once a day.
  */
 export async function listSessions(pool: Pool, user: User, token: string): Promise<Session[]> {
   const { rows } = await inHousehold(pool, user.householdId, (client) =>
     client.query<Session>(
-      `select id, label, token_hash = decode($2, 'hex') as current,
-         expires_at - make_interval(days => $3) as "lastUsedAt",
-         case when kept_until > now() then kept_until end as "keptUntil"
+      `select id, label, token_hash = decode($2, 'hex') as current, last_used_at as "lastUsedAt",
+         case when kept_until > now() then least(kept_until, expires_at) end as "keptUntil"
        from sessions where user_id = $1 and expires_at > now()
-       order by current desc, expires_at desc`,
-      [user.id, hashToken(token), SESSION_DAYS]
+       order by current desc, last_used_at desc`,
+      [user.id, hashToken(token)]
     )
   )
   return rows

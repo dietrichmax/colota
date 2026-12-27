@@ -55,7 +55,7 @@ object BlockPoints {
     private const val COLUMNS = 12
     private const val SMALLEST = 128
     private const val MAX_PLAINTEXT = 1024 * 1024
-    // A day of one point a second encodes to about 5 MiB at worst.
+    // The browser stops at the same size. A day of one point a second encodes to about 5 MiB at worst.
     private const val MAX_ENCODED = 8 * 1024 * 1024
 
     /** [extra] are a summary's columns after `upload`, one value per point. */
@@ -180,6 +180,7 @@ object BlockPoints {
 
     /** The deflated points with their length in front, padded with zeros to a power of two. */
     fun pack(encoded: ByteArray): ByteArray {
+        require(encoded.size <= MAX_ENCODED) { "Too many points for one block" }
         val deflater = Deflater(Deflater.DEFAULT_COMPRESSION, true)
         val compressed = ByteArrayOutputStream()
         try {
@@ -213,7 +214,7 @@ object BlockPoints {
                 } catch (e: DataFormatException) {
                     throw IllegalArgumentException("Not a deflate stream", e)
                 }
-                require(read > 0 || !inflater.needsInput()) { "Deflate stream cut off" }
+                require(read > 0 || inflater.finished()) { "Deflate stream cut off" }
                 out.write(buffer, 0, read)
                 require(out.size() <= MAX_ENCODED) { "Points too large" }
             }

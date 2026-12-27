@@ -1,6 +1,7 @@
 *
 !apps/server
 !packages/shared/src
+!LICENSE
 apps/server/node_modules
 apps/server/dist
 apps/server/test

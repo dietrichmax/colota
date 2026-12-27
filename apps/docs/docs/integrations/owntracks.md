@@ -1,6 +1,8 @@
 ---
 title: "OwnTracks"
 description: "Setup and the OwnTracks HTTP format"
+metaTitle: "Send Android location to OwnTracks Recorder"
+metaDescription: "Send your location from Android to an OwnTracks Recorder over HTTP with Colota. Endpoint, login and payload format."
 ---
 
 [OwnTracks](https://owntracks.org/) is an open-source location tracking platform.
@@ -8,13 +10,17 @@ description: "Setup and the OwnTracks HTTP format"
 ## Setup
 
 1. **Install OwnTracks Recorder** - follow the [OwnTracks documentation](https://owntracks.org/booklet/)
-2. **Configure Colota**:
-   - Go to **Settings > Connection > Request format**
-   - Select the **OwnTracks** template
-   - Set your endpoint URL, e.g. `https://owntracks.yourdomain.com/pub`
-   - If your Recorder uses HTTP Basic Auth, configure it in **Settings > Connection > Authentication**
+2. **Fill in the card**. Username and password are only for a Recorder behind HTTP Basic Auth:
 
-## Payload Format
+{{< setup-card "owntracks" "password, if you entered one" >}}
+
+### Set it up by hand
+
+1. Go to **Settings › Connection › Request format** and select the **OwnTracks** template
+2. Set the endpoint in **Settings › Connection**, e.g. `https://owntracks.yourdomain.com/pub`
+3. If your Recorder uses HTTP Basic Auth, configure it in **Settings › Connection › Authentication**
+
+## Payload format
 
 The OwnTracks template auto-configures the following payload:
 

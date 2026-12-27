@@ -24,6 +24,7 @@
 
 .map-card .button {
   flex: none;
+  max-width: 100%;
   white-space: nowrap;
 }
 
@@ -42,6 +43,6 @@
   display: flex;
   flex-wrap: wrap;
   flex-basis: 100%;
-  justify-content: flex-end;
-  gap: var(--space-sm);
+  min-width: 0;
+  gap: 0 var(--space-20);
 }

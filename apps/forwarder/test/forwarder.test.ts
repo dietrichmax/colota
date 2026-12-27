@@ -1,7 +1,7 @@
 import { test, beforeEach, afterEach, mock } from "node:test"
 import assert from "node:assert/strict"
 import { forwardBatch, forwardToAll, getDeliveryStats, targetsFor, type OverlandEnvelope } from "../src/forwarder"
-import type { Target } from "../src/targets"
+import type { LoadedTarget, Target } from "../src/targets"
 import { overlandFeatureToColota, type ColotaPayload } from "../src/transform"
 
 // Capture outbound requests instead of hitting the network.
@@ -86,6 +86,22 @@ test("owntracks target receives OwnTracks-shaped body + X-Limit headers", async 
   assert.equal(c.headers?.["X-Limit-D"], "phone9") // payload tid wins over target.device
 })
 
+test("owntracks headers carry names in any script, so each phone stays its own tracker", async () => {
+  // Home Assistant names the tracker after these two headers and reads them as UTF-8
+  const target: Target = { url: "http://ot", type: "owntracks", user: "Макс" }
+  for (const tid of ["Мой телефон", "我的手机"]) await forwardToAll([target], { ...pt(100), tid })
+  // Headers throws on characters outside Latin-1, as fetch does
+  const sent = (name: string) =>
+    calls.map((c) => Buffer.from(new Headers(c.headers).get(name)!, "latin1").toString("utf8"))
+  assert.deepEqual(sent("X-Limit-U"), ["Макс", "Макс"])
+  assert.deepEqual(sent("X-Limit-D"), ["Мой телефон", "我的手机"])
+})
+
+test("a Latin-1 name keeps its bytes, because other bytes would be a new tracker in Home Assistant", async () => {
+  await forwardToAll([{ url: "http://ot", type: "owntracks" }], { ...pt(100), tid: "Zoë" })
+  assert.equal(new Headers(calls[0].headers).get("X-Limit-D"), "Zoë")
+})
+
 test("traccar target sends a GET with OsmAnd query params and no body", async () => {
   const targets: Target[] = [{ url: "http://trc", type: "traccar", tid: "dev1" }]
   await forwardToAll(targets, pt(100))
@@ -146,9 +162,8 @@ test("forwards the Authorization header when target.auth is set", async () => {
   assert.equal(calls[0].headers?.["Authorization"], "Bearer xyz")
 })
 
-// Unique URLs per test: the counters are module state, keyed by target URL.
 test("delivery stats count a successful forward", async () => {
-  const target: Target = { url: "http://stats-ok", type: "raw" }
+  const target: LoadedTarget = { n: 1, url: "http://stats-ok", type: "raw" }
   await forwardToAll([target], pt(1))
   const s = getDeliveryStats([target])[0]
   assert.equal(s.ok, 1)
@@ -159,7 +174,7 @@ test("delivery stats count a successful forward", async () => {
 test("a target that rejects the point is counted as failed", async () => {
   // the client was already told "Accepted" — this counter is the only place the failure surfaces
   globalThis.fetch = (async () => ({ ok: false, status: 401, text: async () => "denied" })) as unknown as typeof fetch
-  const target: Target = { url: "http://stats-401", type: "raw" }
+  const target: LoadedTarget = { n: 1, url: "http://stats-401", type: "raw" }
   await forwardToAll([target], pt(1))
   const s = getDeliveryStats([target])[0]
   assert.equal(s.failed, 1)
@@ -190,7 +205,7 @@ test("a network failure is recorded without exposing the target URL", async () =
   globalThis.fetch = (async () => {
     throw new TypeError("fetch failed")
   }) as unknown as typeof fetch
-  const target: Target = { url: "http://stats-down/api?api_key=SECRET", type: "raw" }
+  const target: LoadedTarget = { n: 1, url: "http://stats-down/api?api_key=SECRET", type: "raw" }
   await forwardToAll([target], pt(1))
   const s = getDeliveryStats([target])[0]
   assert.equal(s.failed, 1)
@@ -205,28 +220,47 @@ test('a TLS failure records the certificate error code, not "fetch failed"', asy
       cause: Object.assign(new Error("self-signed certificate"), { code: "DEPTH_ZERO_SELF_SIGNED_CERT" })
     })
   }) as unknown as typeof fetch
-  const target: Target = { url: "https://stats-tls/api?api_key=SECRET", type: "raw" }
+  const target: LoadedTarget = { n: 1, url: "https://stats-tls/api?api_key=SECRET", type: "raw" }
   await forwardToAll([target], pt(1))
   const s = getDeliveryStats([target])[0]
   assert.equal(s.lastError, "DEPTH_ZERO_SELF_SIGNED_CERT")
 })
 
-test("delivery stats number targets by config position", () => {
+test("delivery stats number targets by their n in TARGET_n", () => {
   // two targets can share a host, so the number is what identifies them
-  const a: Target = { url: "https://dawarich.example.com/api/v1/owntracks/points?api_key=user1", type: "raw" }
-  const b: Target = { url: "https://dawarich.example.com/api/v1/owntracks/points?api_key=user2", type: "raw" }
+  const a: LoadedTarget = {
+    n: 1,
+    url: "https://dawarich.example.com/api/v1/owntracks/points?api_key=user1",
+    type: "raw"
+  }
+  const b: LoadedTarget = {
+    n: 3,
+    url: "https://dawarich.example.com/api/v1/owntracks/points?api_key=user2",
+    type: "raw"
+  }
   const s = getDeliveryStats([a, b])
   assert.deepEqual(
     s.map((x) => [x.target, x.host]),
     [
       [1, "dawarich.example.com"],
-      [2, "dawarich.example.com"]
+      [3, "dawarich.example.com"]
     ]
   )
 })
 
+test("two targets with the same URL keep separate delivery counts", async () => {
+  // same server, one entry per phone: a failure for one phone must not show up under the other
+  const a: LoadedTarget = { n: 1, url: "http://same", type: "raw", filter_tid: "a" }
+  const b: LoadedTarget = { n: 2, url: "http://same", type: "raw", filter_tid: "b" }
+  await forwardToAll([a, b], { ...pt(1), tid: "a" })
+  assert.deepEqual(
+    getDeliveryStats([a, b]).map((s) => s.ok),
+    [1, 0]
+  )
+})
+
 test("a target that has never been reached still appears, with zeros", () => {
-  const s = getDeliveryStats([{ url: "http://stats-unused", type: "raw" }])[0]
+  const s = getDeliveryStats([{ n: 1, url: "http://stats-unused", type: "raw" }])[0]
   assert.equal(s.ok, 0)
   assert.equal(s.failed, 0)
   assert.equal(s.lastError, undefined)

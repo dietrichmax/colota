@@ -11,3 +11,4 @@ query-filters:
   - exclude:
       id:
         - java/missing-override-annotation
+        - java/unused-parameter

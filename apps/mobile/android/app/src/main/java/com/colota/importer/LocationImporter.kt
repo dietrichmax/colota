@@ -42,6 +42,7 @@ object LocationImporter {
         val parseStart = System.currentTimeMillis()
         var parsed = 0
         var invalid = 0
+        var truncated = false
         val format = openStream(contentResolver, uri).use { stream ->
             val (sniffBytes, sniffString) = readSniff(stream)
             val detected = archiveFormat(sniffBytes) ?: detectFormat(sniffString)
@@ -52,8 +53,8 @@ object LocationImporter {
                     ImportFormat.GEOJSON -> GeoJsonParser.read(combined, cancelled, nowSec, out)
                     ImportFormat.GOOGLE_TIMELINE_LEGACY,
                     ImportFormat.GOOGLE_TIMELINE_NEW -> GoogleTimelineParser.read(combined, cancelled, nowSec, out)
-                    ImportFormat.GPX -> GpxParser.read(combined, cancelled, nowSec, out)
-                    ImportFormat.KML -> KmlParser.read(combined, cancelled, nowSec, out)
+                    ImportFormat.GPX -> GpxParser.read(combined, cancelled, nowSec, out).also { truncated = it.truncated }.invalid
+                    ImportFormat.KML -> KmlParser.read(combined, cancelled, nowSec, out).also { truncated = it.truncated }.invalid
                     ImportFormat.CSV -> CsvParser.read(combined, cancelled, nowSec, out)
                     ImportFormat.DAWARICH -> DawarichArchiveParser.read(combined, cancelled, nowSec, out)
                     ImportFormat.GEOPULSE -> GeoPulseArchiveParser.read(combined, cancelled, nowSec, out)
@@ -63,7 +64,7 @@ object LocationImporter {
         }
         val parseMs = System.currentTimeMillis() - parseStart
         val rate = if (parseMs > 0) parsed * 1000L / parseMs else parsed.toLong()
-        AppLogger.i(TAG, "Parsed $parsed rows ($invalid invalid) in ${parseMs}ms (~$rate rows/s) format=$format")
+        AppLogger.i(TAG, "Parsed $parsed rows ($invalid invalid, truncated=$truncated) in ${parseMs}ms (~$rate rows/s) format=$format")
 
         if (cancelled.get()) throw InterruptedException("Import cancelled")
         val range = staging.range()
@@ -75,6 +76,7 @@ object LocationImporter {
                 dateRangeStartSec = null,
                 dateRangeEndSec = null,
                 newRows = 0,
+                truncated = truncated,
             )
 
         val dedupStart = System.currentTimeMillis()
@@ -97,6 +99,7 @@ object LocationImporter {
             dateRangeStartSec = range.first,
             dateRangeEndSec = range.last,
             newRows = newRows,
+            truncated = truncated,
         )
     }
 
@@ -237,6 +240,7 @@ data class PreviewResult(
     val dateRangeStartSec: Long?,
     val dateRangeEndSec: Long?,
     val newRows: Int,
+    val truncated: Boolean,
 )
 
 data class CommitOptions(

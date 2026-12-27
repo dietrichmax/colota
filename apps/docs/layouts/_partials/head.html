@@ -1,7 +1,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-{{- $title := cond .IsHome (printf "%s | %s" site.Title .Title) (printf "%s | %s" .Title site.Title) }}
-{{- $description := or .Description .Summary site.Params.description | plainify | truncate 160 }}
+{{- $title := cond .IsHome (printf "%s | %s" site.Title .Title) (printf "%s | %s" (or .Params.metaTitle .Title) site.Title) }}
+{{- $description := or .Params.metaDescription .Description .Summary site.Params.description | plainify | truncate 160 }}
 {{- $card := imageConfig "static/img/social-card.png" }}
 <title>{{ $title }}</title>
 <meta name="description" content="{{ $description }}" />

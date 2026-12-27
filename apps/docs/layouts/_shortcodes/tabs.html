@@ -1,0 +1,9 @@
+{{- /* {{< tabs "First" "Second" >}}{{< tab >}}…{{< /tab >}}{{< tab >}}…{{< /tab >}}{{< /tabs >}}: one panel per label; without script every panel shows. */ -}}
+{{- $panels := len (findRE `role="tabpanel"` .Inner) }}
+{{- if ne $panels (len .Params) }}{{ errorf "%s: %d tab labels, %d tab panels" .Position (len .Params) $panels }}{{ end }}
+<div class="tabs" data-tabs>
+  <div class="tab-list" role="tablist" hidden data-pagefind-ignore>
+    {{- range $n, $label := .Params }}<button type="button" role="tab" aria-selected="{{ eq $n 0 }}">{{ $label }}</button>{{ end }}
+  </div>
+  {{ .Inner }}
+</div>

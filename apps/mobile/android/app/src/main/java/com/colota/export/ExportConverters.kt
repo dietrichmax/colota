@@ -17,7 +17,7 @@ import java.util.Locale
 
 /** Spools KML LineString coords to a temp file to avoid OOM on large exports. */
 class KmlCoordsCollector(cacheDir: File) : AutoCloseable {
-    private val tempFile = File(cacheDir, "kml_coords_temp.txt")
+    private val tempFile = File.createTempFile("kml_coords_", ".txt", cacheDir)
     private val writer = BufferedWriter(FileWriter(tempFile))
 
     fun add(coord: String) {
@@ -247,19 +247,20 @@ object ExportConverters {
      * Streams a paginated export to file. On cancellation mid-write the footer
      * is skipped and the partial row count is returned; file cleanup is the
      * caller's job. A page read that throws deletes the file and propagates, so
-     * a failed export never looks complete.
+     * a failed export never looks complete. Each page starts after the [last] row
+     * of the one before, so rows deleted meanwhile shift nothing.
      */
     fun exportToFile(
         format: String,
         outputFile: File,
         pageSize: Int = PAGE_SIZE,
         shouldCancel: () -> Boolean = { false },
-        fetchPage: (limit: Int, offset: Int) -> List<Map<String, Any?>>
+        fetchPage: (limit: Int, last: Map<String, Any?>?) -> List<Map<String, Any?>>
     ): Int {
         val writer = forFormat(format)
         val sink = writer.newSideChannel(outputFile.parentFile!!)
         var totalRows = 0
-        var offset = 0
+        var last: Map<String, Any?>? = null
         var cancelled = false
 
         try {
@@ -269,11 +270,11 @@ object ExportConverters {
 
                     while (true) {
                         if (shouldCancel()) { cancelled = true; break }
-                        val page = fetchPage(pageSize, offset)
+                        val page = fetchPage(pageSize, last)
                         if (page.isEmpty()) break
-                        writer.writeRows(w, page.map(ExportRow::from), offset, sink)
+                        writer.writeRows(w, page.map(ExportRow::from), totalRows, sink)
                         totalRows += page.size
-                        offset += pageSize
+                        last = page.last()
                     }
 
                     if (!cancelled) writer.writeFooter(w, sink)
@@ -287,45 +288,9 @@ object ExportConverters {
     }
 
     fun exportToFile(db: DatabaseHelper, format: String, outputFile: File, pageSize: Int = PAGE_SIZE): Int =
-        exportToFile(format, outputFile, pageSize) { limit, offset ->
-            db.getLocationsChronological(limit, offset)
+        exportToFile(format, outputFile, pageSize) { limit, last ->
+            db.getLocationsPage(limit, last)
         }
-
-    fun writeHeader(writer: Writer, format: String) {
-        forFormat(format).writeHeader(writer)
-    }
-
-    /** Opens the disk side channel for [format]; null for formats that don't spool. */
-    fun newSideChannel(format: String, cacheDir: File): AutoCloseable? =
-        forFormat(format).newSideChannel(cacheDir)
-
-    /** `sink` comes from [newSideChannel]; null for formats that don't spool. */
-    fun writeRows(
-        writer: Writer,
-        format: String,
-        rows: List<Map<String, Any?>>,
-        globalOffset: Int,
-        sink: AutoCloseable?
-    ) {
-        forFormat(format).writeRows(writer, rows.map(ExportRow::from), globalOffset, sink)
-    }
-
-    fun writeFooter(writer: Writer, format: String, sink: AutoCloseable?) {
-        forFormat(format).writeFooter(writer, sink)
-    }
-
-    fun convert(format: String, rows: List<Map<String, Any?>>): String {
-        val writer = forFormat(format)
-        val sw = java.io.StringWriter()
-        val sink = writer.newSideChannel(java.io.File(System.getProperty("java.io.tmpdir")!!))
-
-        sink.use {
-            writer.writeHeader(sw)
-            writer.writeRows(sw, rows.map(ExportRow::from), 0, sink)
-            writer.writeFooter(sw, sink)
-        }
-        return sw.toString()
-    }
 
     fun extensionFor(format: String): String = when (format) {
         "csv", "geojson", "gpx", "kml" -> forFormat(format).extension

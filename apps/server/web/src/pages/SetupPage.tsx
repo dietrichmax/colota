@@ -10,6 +10,7 @@ import { Button } from "../components/ui/Button.tsx"
 import { Card } from "../components/ui/Card.tsx"
 import { CheckRows } from "../components/features/setup/CheckRows.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
+import { LinkButton } from "../components/ui/LinkButton.tsx"
 import { Note } from "../components/ui/Note.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"
 import { Steps } from "../components/ui/Steps.tsx"
@@ -172,9 +173,9 @@ export function SetupPage({ needsToken, version, restoring, onDone }: Props) {
           <Button type="submit" disabled={!secure}>
             Continue
           </Button>
-          <button type="button" className="setup-restore-link" disabled={!secure} onClick={openRestore}>
+          <LinkButton className="setup-restore-link" disabled={!secure} onClick={openRestore}>
             Restore from a backup
-          </button>
+          </LinkButton>
         </div>
       </form>
       <form className="content" onSubmit={submit} hidden={step !== 1}>

@@ -3,13 +3,15 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import React, { useState, useRef, useEffect, useCallback } from "react"
-import { Modal, View, Text, Pressable, StyleSheet, BackHandler } from "react-native"
+import React, { useState, useRef, useEffect } from "react"
+import { View, Text, StyleSheet } from "react-native"
 import { useTheme } from "../../hooks/useTheme"
 import { fontSizes, fonts, lineHeights, type } from "../../styles/typography"
 import { radius } from "@colota/shared"
-import { size, space, STATE_LAYER_ALPHA, elevation } from "../../constants"
+import { size, space } from "../../constants"
 import { useTranslation } from "../../i18n/useTranslation"
+import { Button } from "./Button"
+import { DialogShell } from "./DialogShell"
 
 interface DisclosureModalProps {
   icon: React.ReactNode
@@ -30,91 +32,54 @@ export function DisclosureModal({ icon, title, paragraphs, confirmLabel, registe
   const { colors } = useTheme()
   const { t } = useTranslation()
   const [visible, setVisible] = useState(false)
-  const resolveRef = useRef<((value: boolean) => void) | null>(null)
+  const resolveRef = useRef<((agreed: boolean) => void) | null>(null)
 
   useEffect(() => {
-    registerCallback(() => {
-      return new Promise<boolean>((resolve) => {
-        resolveRef.current = resolve
-        setVisible(true)
-      })
-    })
+    registerCallback(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveRef.current = resolve
+          setVisible(true)
+        })
+    )
   }, [registerCallback])
 
-  // Block hardware back button while visible
-  useEffect(() => {
-    if (!visible) return
-    const handler = BackHandler.addEventListener("hardwareBackPress", () => true)
-    return () => handler.remove()
-  }, [visible])
-
-  const handleConfirm = useCallback(() => {
+  const answer = (agreed: boolean) => {
     setVisible(false)
-    resolveRef.current?.(true)
+    resolveRef.current?.(agreed)
     resolveRef.current = null
-  }, [])
-
-  const handleNotNow = useCallback(() => {
-    setVisible(false)
-    resolveRef.current?.(false)
-    resolveRef.current = null
-  }, [])
+  }
 
   return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent>
-      <View style={[styles.overlay, { backgroundColor: colors.overlay }]}>
-        <View style={[styles.card, { backgroundColor: colors.card, borderRadius: radius.lg }]}>
-          {/* Icon */}
-          <View style={[styles.iconContainer, { backgroundColor: colors.primary + "15" }]}>{icon}</View>
-
-          {/* Title */}
-          <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
-
-          {/* Body */}
-          {paragraphs.map((text, i) => (
-            <Text key={i} style={[styles.body, i > 0 && styles.bodySpaced, { color: colors.textSecondary }]}>
-              {text}
-            </Text>
-          ))}
-
-          {/* Buttons */}
-          <View style={styles.buttons}>
-            <Pressable
-              accessibilityRole="button"
-              android_ripple={{ color: colors.textSecondary + STATE_LAYER_ALPHA }}
-              style={styles.button}
-              onPress={handleNotNow}
-            >
-              <Text style={[styles.buttonText, { color: colors.textSecondary }]}>{t("disclosure.notNow")}</Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              android_ripple={{ color: colors.textOnPrimary + STATE_LAYER_ALPHA }}
-              style={[styles.button, { backgroundColor: colors.primary }]}
-              onPress={handleConfirm}
-            >
-              <Text style={[styles.buttonText, { color: colors.textOnPrimary }]}>{confirmLabel}</Text>
-            </Pressable>
-          </View>
+    <DialogShell
+      visible={visible}
+      dismissible={false}
+      onRequestClose={() => {}}
+      footer={
+        <View style={styles.buttons}>
+          <Button
+            variant="ghost"
+            color={colors.textSecondary}
+            title={t("disclosure.notNow")}
+            onPress={() => answer(false)}
+            style={styles.button}
+          />
+          <Button title={confirmLabel} onPress={() => answer(true)} style={styles.button} />
         </View>
-      </View>
-    </Modal>
+      }
+    >
+      <View style={[styles.iconContainer, { backgroundColor: colors.primary + "15" }]}>{icon}</View>
+      <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+      {paragraphs.map((text, i) => (
+        <Text key={i} style={[styles.body, i > 0 && styles.bodySpaced, { color: colors.textSecondary }]}>
+          {text}
+        </Text>
+      ))}
+    </DialogShell>
   )
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: space.xxl
-  },
-  card: {
-    width: "100%",
-    padding: space.xl,
-    elevation: elevation.overlay
-  },
   iconContainer: {
     width: size.emptyIcon,
     height: size.emptyIcon,
@@ -137,23 +102,16 @@ const styles = StyleSheet.create({
   bodySpaced: {
     marginTop: space.sm
   },
+  // Side by side where both labels fit, else stacked with the confirming button on top.
   buttons: {
+    flex: 1,
     flexDirection: "row",
-    gap: space.md,
-    marginTop: space.xl
+    flexWrap: "wrap-reverse",
+    columnGap: space.md
   },
   button: {
-    flex: 1,
-    // 14 was holding the 48 target by itself: on the scale that only works with the minimum stated
-    minHeight: size.touch,
-    paddingVertical: space.md,
-    borderRadius: radius.sm,
-    overflow: "hidden",
-    alignItems: "center",
-    justifyContent: "center"
-  },
-  buttonText: {
-    fontSize: fontSizes.label,
-    ...fonts.semiBold
+    flexGrow: 1,
+    minWidth: "45%",
+    maxWidth: "100%"
   }
 })

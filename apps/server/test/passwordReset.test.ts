@@ -184,6 +184,11 @@ test("a used, replaced, expired or made-up link is refused before any password i
   assert.equal((await reset(used.token)).statusCode, 204)
   // Anna's, so no newer link of Ben's replaces the used one.
   const expired = (await linkFor(anna.email)).json()
+  const { rows } = await superuser.query(
+    "select extract(epoch from expires_at - now())::float / 60 as minutes from password_resets"
+  )
+  assert.equal(rows.length, 1)
+  assert.ok(rows[0].minutes > 59.9 && rows[0].minutes <= 60, `${rows[0].minutes} minutes`)
   await superuser.query("update password_resets set expires_at = now() where token_hash = sha256($1::bytea)", [
     expired.token
   ])
@@ -195,8 +200,6 @@ test("a used, replaced, expired or made-up link is refused before any password i
   }
 
   assert.equal(hashes.count(), 0)
-  const minutes = (Date.parse(expired.expiresAt) - Date.now()) / 60_000
-  assert.ok(minutes > 59.9 && minutes <= 60, `${minutes} minutes`)
 })
 
 test("a link that is replaced or expires while its reset waits for the password hash changes nothing", async (t) => {
@@ -247,7 +250,7 @@ test("only an admin creates a link, with their password again, for a user of the
   const { app, asAnna, benSession, linkFor, superuser, reset, login } = await resetting(t)
   const household = randomUUID()
   const stranger = randomUUID()
-  await superuser.query("insert into households (id, name) values ($1, 'Other')", [household])
+  await superuser.query("insert into households (id) values ($1)", [household])
   await superuser.query("insert into users values ($1, $2, 'Carl', 'carl@example.com', 'x', 'admin')", [
     stranger,
     household

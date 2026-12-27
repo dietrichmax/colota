@@ -6,14 +6,12 @@
 package com.Colota.data
 
 import android.database.sqlite.SQLiteDatabase
-import com.Colota.colotaserver.trash.TrashedPoints
 import com.Colota.data.DatabaseHelper.Companion.TABLE_LOCATIONS
-import com.Colota.util.AppLogger
 
 /**
  * What this phone keeps of its Colota Server sync: the account the state belongs to, per UTC day the series, the
- * sealed blocks, the points in the account's trash, the trash entry being deleted for good and the places list as
- * last synced.
+ * sealed blocks, the points in the account's trash, the trash entries made here, the trash entry being deleted for good
+ * and the places list as last synced.
  */
 internal object ColotaTables {
 
@@ -22,6 +20,7 @@ internal object ColotaTables {
     const val BLOCKS = "colota_blocks"
     const val HISTORY = "colota_history"
     const val TRASH = "colota_trash"
+    const val PHONE_TRASH = "colota_phone_trash"
     const val PURGE = "colota_purge"
     const val PURGE_DAYS = "colota_purge_days"
     const val PLACES = "colota_places"
@@ -104,7 +103,7 @@ internal object ColotaTables {
         )
     """
 
-    // `replaces` holds the replaced hashes separated by spaces; `bytes` are sent again until the server holds them.
+    // `replaces` holds the replaced hashes separated by spaces; `bytes` are kept until the server holds them.
     private const val CREATE_BLOCKS = """
         CREATE TABLE $BLOCKS (
             hash TEXT PRIMARY KEY,
@@ -124,7 +123,7 @@ internal object ColotaTables {
     private const val CREATE_HISTORY =
         "CREATE TABLE $HISTORY (id INTEGER PRIMARY KEY, edited INTEGER NOT NULL DEFAULT 0)"
 
-    // The locations rows the user moved to the trash, by the server's `entry`, with every column, so they go back as
+    // The locations rows the user moved to the trash, by trash `entry`, with every column, so they go back as
     // they were when the entry is restored.
     private const val CREATE_TRASH = """
         CREATE TABLE $TRASH (
@@ -147,6 +146,11 @@ internal object ColotaTables {
         )
     """
 
+    // The trash entries this phone made of what the user deleted here, with their JSON `content`, until the server no
+    // longer lists them. While `sent` is 0 the server may not know the entry, so its absence there means nothing.
+    const val CREATE_PHONE_TRASH = "CREATE TABLE IF NOT EXISTS $PHONE_TRASH (" +
+        "entry TEXT PRIMARY KEY, content TEXT NOT NULL, sent INTEGER NOT NULL DEFAULT 0)"
+
     // The due trash entry this phone deletes for good, one at a time; `read` once every day of it was read back.
     private const val CREATE_PURGE = "CREATE TABLE $PURGE (entry TEXT PRIMARY KEY, read INTEGER NOT NULL)"
 
@@ -160,15 +164,10 @@ internal object ColotaTables {
         "CREATE TABLE $PLACES (id INTEGER PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL, list TEXT, " +
             "behind INTEGER NOT NULL)"
 
-    private val TABLES = listOf(STATE, DAYS, BLOCKS, HISTORY, TRASH, PURGE, PURGE_DAYS, PLACES)
-
-    // Tables of earlier development builds.
-    private val GONE = listOf("colota_key_copies")
-
     fun create(db: SQLiteDatabase) {
         val tables = listOf(
-            CREATE_STATE, CREATE_DAYS, CREATE_BLOCKS, CREATE_HISTORY, CREATE_TRASH, CREATE_PURGE, CREATE_PURGE_DAYS,
-            CREATE_PLACES
+            CREATE_STATE, CREATE_DAYS, CREATE_BLOCKS, CREATE_HISTORY, CREATE_TRASH, CREATE_PHONE_TRASH, CREATE_PURGE,
+            CREATE_PURGE_DAYS, CREATE_PLACES
         )
         for (statement in tables) {
             db.execSQL(statement)
@@ -176,34 +175,4 @@ internal object ColotaTables {
         db.execSQL("CREATE INDEX idx_colota_blocks_day ON $BLOCKS(day, series)")
         db.execSQL("CREATE INDEX idx_colota_trash_entry ON $TRASH(entry)")
     }
-
-    /**
-     * Builds the tables again when one is missing, has other columns or is gone from the schema, as in the database
-     * of a development build, whose schema 12 changed several times. Trashed points go back to `locations` first; the
-     * sync state goes, so a paired phone creates or takes over its account again.
-     */
-    fun repair(db: SQLiteDatabase) {
-        val expected = SQLiteDatabase.create(null).use { scratch ->
-            create(scratch)
-            TABLES.associateWith { columns(scratch, it) }
-        }
-        val current = (TABLES + GONE).associateWith { columns(db, it) }
-        if (GONE.all { current[it].isNullOrEmpty() } && TABLES.all { current[it] == expected[it] }) return
-        AppLogger.w("LocationDB", "Rebuilding the Colota Server tables of an earlier schema")
-        db.inTransaction {
-            if (current[TRASH] == expected[TRASH]) {
-                db.execSQL(
-                    "INSERT OR IGNORE INTO $TABLE_LOCATIONS (${TrashedPoints.COLUMNS}) " +
-                        "SELECT ${TrashedPoints.COLUMNS} FROM $TRASH"
-                )
-            }
-            for (table in TABLES + GONE) db.execSQL("DROP TABLE IF EXISTS $table")
-            create(db)
-        }
-    }
-
-    private fun columns(db: SQLiteDatabase, table: String): List<String> =
-        db.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
-            buildList { while (cursor.moveToNext()) add(cursor.getString(1)) }
-        }
 }

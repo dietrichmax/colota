@@ -175,4 +175,23 @@ class ImportServiceModuleTest {
         val commit = commit()
         verify(timeout = 5_000) { commit.reject("E_IMPORT_NO_PENDING", any<String>()) }
     }
+
+    @Test
+    fun `a GPX or KML file that ends too early is staged with a warning, also when nothing in it is new`() {
+        val gpx = "<gpx><trk><trkseg><trkpt lat=\"1\" lon=\"1\"><time>2024-01-01T00:00:00Z</time></trkpt>"
+        val kml = "<kml><Document><Placemark><TimeStamp><when>2024-01-02T00:00:00Z</when></TimeStamp>" +
+            "<Point><coordinates>1,2</coordinates></Point></Placemark>"
+
+        assertFalse(stage("whole.gpx", "$gpx</trkseg></trk></gpx>".toByteArray()).getBoolean("truncated"))
+        assertTrue(stage("cut.kml", kml.toByteArray()).getBoolean("truncated"))
+        val cut = stage("cut.gpx", gpx.toByteArray())
+        assertTrue(cut.getBoolean("truncated"))
+        assertEquals(1, cut.getInt("newRows"))
+        val committed = commit()
+        verify(timeout = 5_000) { committed.resolve(1) }
+        val again = stage("cut.gpx", gpx.toByteArray())
+        assertEquals(0, again.getInt("newRows"))
+        assertTrue(again.getBoolean("truncated"))
+        assertTrue(stage("no-points.gpx", "<gpx><trk><trkseg>".toByteArray()).getBoolean("truncated"))
+    }
 }

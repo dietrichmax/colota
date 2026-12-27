@@ -1,5 +1,5 @@
 ---
-title: "Local Development Setup"
+title: "Local development setup"
 description: "Prerequisites, running the app and docs, tests and conventions"
 ---
 
@@ -13,7 +13,7 @@ description: "Prerequisites, running the app and docs, tests and conventions"
   - Android SDK Platform 36
 - **Android Studio** (recommended for emulator and SDK management)
 
-## Clone and Install
+## Clone and install
 
 ```bash
 git clone https://github.com/dietrichmax/colota.git
@@ -23,7 +23,7 @@ npm ci
 
 This installs dependencies for all workspace packages (`apps/mobile`, `apps/docs`, `packages/shared`).
 
-## Build the Shared Package
+## Build the shared package
 
 The shared package must be compiled before other packages can use it:
 
@@ -33,16 +33,16 @@ npm run build -w @colota/shared
 
 This runs `tsc` and outputs compiled JavaScript to `packages/shared/dist/`.
 
-## Run the Mobile App
+## Run the mobile app
 
-### Start Metro Bundler
+### Start Metro bundler
 
 ```bash
 cd apps/mobile
 npx react-native start
 ```
 
-### Build and Run on Android
+### Build and run on Android
 
 In a separate terminal:
 
@@ -53,7 +53,7 @@ npx react-native run-android
 
 Or open `apps/mobile/android/` in Android Studio and run from there.
 
-### Build Flavors
+### Build flavors
 
 The app has two product flavors:
 
@@ -72,7 +72,7 @@ npm run android:release:foss   # FOSS release
 npm run android:release:all    # Both release APKs
 ```
 
-### Environment Variables
+### Environment variables
 
 The app reads build configuration from `apps/mobile/android/app/build.gradle`. Key settings:
 
@@ -83,7 +83,7 @@ The app reads build configuration from `apps/mobile/android/app/build.gradle`. K
 | `targetSdkVersion`  | 36           | Target Android 16          |
 | `compileSdkVersion` | 36           | Compile against Android 16 |
 
-## Run the Docs Site
+## Run the docs site
 
 ```bash
 cd apps/docs
@@ -99,9 +99,9 @@ cd apps/docs
 npm run build
 ```
 
-## Project Structure
+## Project structure
 
-```
+```text {title="Repository"}
 colota/
 ├── apps/
 │   ├── mobile/
@@ -154,9 +154,9 @@ colota/
     └── store.json                   # Store screenshot order and captions
 ```
 
-## Running Tests
+## Running tests
 
-### JavaScript Tests
+### JavaScript tests
 
 Run the React Native test suite (Jest):
 
@@ -164,7 +164,7 @@ Run the React Native test suite (Jest):
 npm test -w @colota/mobile
 ```
 
-### Kotlin Unit Tests
+### Kotlin unit tests
 
 Run native Android unit tests for both build flavors:
 
@@ -189,14 +189,14 @@ Test files are located in `apps/mobile/android/app/src/test/java/com/Colota/`. T
 - **GeofenceHelper** - Haversine distance calculations and radius checks
 - **TimedCache** - TTL cache logic
 
-### Linting and Type Checking
+### Linting and type checking
 
 ```bash
 npm run lint -w @colota/mobile        # ESLint
 npx -w @colota/mobile tsc --noEmit    # TypeScript type check
 ```
 
-## Code Conventions
+## Code conventions
 
 - TypeScript and React Native for the UI layer, Kotlin for the native modules
 - Follow the patterns the surrounding code already uses
@@ -204,22 +204,22 @@ npx -w @colota/mobile tsc --noEmit    # TypeScript type check
 - Cover every changed function, hook and component with a test
 - Run both flavors' unit tests and both debug builds when a change touches native code
 
-## Common Tasks
+## Common tasks
 
-### Adding a New Screen
+### Adding a new screen
 
 1. Create the screen component in `apps/mobile/src/screens/`
 2. Add the route to the navigator stack in `apps/mobile/App.tsx`
 3. Import and use hooks from `src/hooks/` for tracking state and theme
 
-### Modifying Native Modules
+### Modifying native modules
 
 1. Edit the Kotlin file in `apps/mobile/android/app/src/main/java/com/colota/<subpackage>/`
 2. If adding a new method to `LocationServiceModule` (`bridge/`), expose it via `@ReactMethod`
 3. Add the corresponding TypeScript method in `apps/mobile/src/services/NativeLocationService.ts`
 4. Rebuild the Android app (`npx react-native run-android`)
 
-### Updating Theme Colors
+### Updating theme colors
 
 1. Edit `packages/shared/src/colors.ts`
 2. Run `npm run build` in `packages/shared/`
@@ -235,7 +235,7 @@ npm run capture:screenshots
 
 It walks the screens in `screenshots/capture.yaml` and renders the store images into Fastlane. Store captions are in `screenshots/store.json`; after changing only captions, run `npm run render:store-screenshots`. To add a screenshot, add a `takeScreenshot` step to the flow and reference the file from its guide.
 
-### Adding Documentation
+### Adding documentation
 
 1. Create a Markdown file in `apps/docs/docs/` with a `title` and a `description` in its front matter
 2. Add the page to `apps/docs/data/sidebar.yaml`

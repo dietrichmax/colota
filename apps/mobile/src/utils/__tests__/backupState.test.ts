@@ -21,8 +21,6 @@ const MADE_SECONDS = Math.floor(Date.parse(MADE_AT) / 1000)
 const manifest = (over: Partial<BackupManifest> = {}): BackupManifest => ({
   createdAt: MADE_AT,
   appVersion: "1.16.0",
-  appBuild: 48,
-  schemaDb: 7,
   ...over
 })
 

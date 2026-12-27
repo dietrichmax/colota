@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
+  datesOf,
+  weekNumber,
   anchorOf,
   daysSoFar,
   presetOf,
@@ -90,6 +92,23 @@ test("a span names the year only when it leaves this one, so dates of last year 
   assert.match(turn, /2026/)
   assert.match(spanOf({ from: "2025-03-01", to: "2025-03-31" }, SUNDAY), /2025/)
   assert.doesNotMatch(spanOf({ from: "2025-03-01", to: "2025-03-31" }, SUNDAY), / - /)
+})
+
+test("the picker's dates always carry the year, a month or year stands without days", () => {
+  assert.match(datesOf({ from: "2026-11-02", to: "2026-11-05" }), /2026/)
+  const turn = datesOf({ from: "2025-12-29", to: "2026-01-04" })
+  assert.match(turn, /2025/)
+  assert.match(turn, /2026/)
+  assert.doesNotMatch(datesOf({ from: "2026-11-01", to: "2026-11-30" }), /30/)
+  assert.equal(datesOf({ from: "2026-01-01", to: "2026-12-31" }), "2026")
+})
+
+test("a week is numbered as ISO calendars do, by the year that holds its Thursday", () => {
+  assert.equal(weekNumber("2026-12-07"), 50)
+  assert.equal(weekNumber("2025-12-29"), 1)
+  assert.equal(weekNumber("2026-12-28"), 53)
+  assert.equal(weekNumber("2027-01-03"), 53)
+  assert.equal(weekNumber("2027-01-04"), 1)
 })
 
 test("the span switch keeps the date in view: Week opens the week around it, Month the month, Day the day itself", () => {

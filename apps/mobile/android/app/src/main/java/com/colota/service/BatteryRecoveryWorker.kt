@@ -115,16 +115,14 @@ class BatteryRecoveryWorker(
     }
 
     private fun ensureNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                strings.getString(R.string.channel_battery_recovery),
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = strings.getString(R.string.channel_battery_recovery_description)
-            }
-            nm.createNotificationChannel(channel)
+        val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            strings.getString(R.string.channel_battery_recovery),
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = strings.getString(R.string.channel_battery_recovery_description)
         }
+        nm.createNotificationChannel(channel)
     }
 }

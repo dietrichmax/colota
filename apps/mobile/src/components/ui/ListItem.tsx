@@ -7,6 +7,7 @@ import React from "react"
 import { Text, StyleSheet, View, Pressable } from "react-native"
 import { ChevronRight } from "lucide-react-native"
 import { useTheme } from "../../hooks/useTheme"
+import { useTranslation } from "../../i18n/useTranslation"
 import { fontSizes, fonts } from "../../styles/typography"
 import { size, space, STATE_LAYER_ALPHA } from "../../constants"
 
@@ -31,11 +32,6 @@ type ListItemProps = {
   expanded?: boolean
 }
 
-/** A link row says it leaves the app, so About and the map credits dialog inherit the wording. */
-function defaultHint(label: string, role: "button" | "link"): string {
-  return role === "link" ? `Opens ${label} in the browser` : `Opens ${label}`
-}
-
 export function ListItem({
   label,
   sub,
@@ -52,12 +48,15 @@ export function ListItem({
   expanded
 }: ListItemProps) {
   const { colors } = useTheme()
+  const { t } = useTranslation()
+  // A link row says it leaves the app, so About and the map credits dialog inherit the wording.
+  const defaultHint = t(accessibilityRole === "link" ? "common.opensInBrowser" : "common.opens", { label })
   const body = (
     <Pressable
       testID={testID}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={sub ? `${label}, ${sub}` : label}
-      accessibilityHint={accessibilityHint ?? defaultHint(label, accessibilityRole)}
+      accessibilityHint={accessibilityHint ?? defaultHint}
       accessibilityState={{ disabled, expanded }}
       android_ripple={disabled ? undefined : { color: colors.text + STATE_LAYER_ALPHA }}
       disabled={disabled}

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import type { Point } from "../web/src/history/points.ts"
 import { timelineOf } from "../web/src/history/timeline.ts"
-import { mergeTrips, splitAt, TRIP_EDIT_LIST } from "../web/src/history/tripEditing.ts"
+import { mergeTrips, splitAt, stampEdits, TRIP_EDIT_LIST } from "../web/src/history/tripEditing.ts"
 import { type EditNote, storeWithUndo } from "../web/src/hooks/useTripEdits.ts"
 import { fromBase64 } from "../web/src/history/bytes.ts"
 import { blockKeyOf } from "../web/src/history/keys.ts"
@@ -68,6 +68,17 @@ test("the list's edit wins over the one a block carries, and rule leaves the bou
 })
 
 const stamped = (edits: Omit<TripEdit, "at">[]) => edits.map((edit) => ({ ...edit, at: EDITED }))
+
+test("an undo counts over the edit it replaces, also when the phone that stored that edit runs ahead", () => {
+  const phone = withEdits(EMPTY_EDITS, [edit(74, BOUNDARY_ACTION_SPLIT, EDITED + 600)])
+  const { at, ...undone } = edit(74, BOUNDARY_ACTION_RULE)
+
+  const undo = stampEdits(phone, [undone], EDITED)
+
+  assert.deepEqual(undo, [edit(74, BOUNDARY_ACTION_RULE, EDITED + 601)])
+  assert.deepEqual(withEdits(phone, undo).edits, undo)
+  assert.deepEqual(stampEdits(EMPTY_EDITS, [undone], at), [edit(74, BOUNDARY_ACTION_RULE)])
+})
 
 const tripEntries = (points: Point[], edits: TripEdit[]) =>
   timelineOf(points, [], edits).entries.flatMap((entry) => (entry.kind === "trip" ? [entry.trip] : []))

@@ -23,27 +23,32 @@ export function createImport(
   return inHousehold(pool, user.householdId, async (client) => {
     const keys = await client.query("select 1 from account_keys where user_id = $1", [user.id])
     if (!keys.rowCount) return undefined
+    // Before the session: an email change locks the user and then deletes the sessions.
+    await client.query("select 1 from users where id = $1 for key share", [user.id])
     const identity = randomBytes(16)
     const token = createToken()
     const { rowCount } = await client.query(
       `insert into imports (identity, token_hash, household_id, user_id, session_id)
-       select $1, decode($2, 'hex'), $3, $4, id from sessions where token_hash = decode($5, 'hex')`,
+       select $1, decode($2, 'hex'), $3, $4, id from sessions where token_hash = decode($5, 'hex') for key share`,
       [identity, hashToken(token), user.householdId, user.id, hashToken(session)]
     )
-    // A password reset during the check deleted the session.
+    // A sign-out, a password reset or an email change meanwhile deleted the session.
     if (!rowCount) throw failure(401, "Signed out")
     return { id: identity.toString("base64"), token }
   })
 }
 
-/** Stores an import's blocks under the account's row lock, as a phone's upload does. */
+/**
+ * Stores an import's blocks under the account's row lock, as a phone's upload does, but all of them or none: a summary
+ * stored without its day would count twice once the browser seals that day again.
+ */
 export function storeImportBatch(
   pool: Pool,
   user: User,
   session: string,
   token: string,
   blocks: Buffer[],
-  userLimit?: number
+  userLimit: number
 ) {
   return inHousehold(pool, user.householdId, async (client) => {
     const { rows } = await client.query<{ account_id: Buffer; identity: Buffer }>(
@@ -56,6 +61,12 @@ export function storeImportBatch(
     )
     if (!rows[0]) throw failure(404, "This import is not this browser's")
     const owner = { userId: user.id, householdId: user.householdId }
-    return storeBlocks(client, owner, { accountId: rows[0].account_id, identity: rows[0].identity }, blocks, userLimit)
+    const uploader = { accountId: rows[0].account_id, identity: rows[0].identity }
+    await client.query("savepoint batch")
+    const answer = await storeBlocks(client, owner, uploader, blocks, userLimit)
+    const refused = answer.blocks.find(({ result }) => result !== "stored" && result !== "already_stored")
+    if (!refused) return answer
+    await client.query("rollback to savepoint batch")
+    return { blocks: answer.blocks.map(({ hash }) => ({ hash, result: refused.result })) }
   })
 }

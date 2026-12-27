@@ -8,6 +8,7 @@ import com.Colota.colotaserver.DEVICE_ID
 import com.Colota.colotaserver.DeviceInfo
 import com.Colota.colotaserver.keys.ColotaKeys
 import com.Colota.colotaserver.keys.SeedKeys
+import com.Colota.colotaserver.pairing.ColotaUnpairing.State
 import com.Colota.colotaserver.sync.ColotaSync
 import com.Colota.colotaserver.takeover.ColotaRestore
 import com.Colota.util.SecureStorageHelper
@@ -82,18 +83,26 @@ class ColotaUnpairingTest {
     fun `only a 401 reads as removed, so no network, a rate limit or another refusal never offers to unpair`() =
         runBlocking {
             val outcomes = listOf(
-                Answer.Ok(DeviceInfo(DEVICE_ID, "anna@example.com", null)) to Answer.Ok(false),
-                Answer.Refused(401) to Answer.Ok(true),
+                Answer.Ok(DeviceInfo(DEVICE_ID, "anna@example.com", null, 1)) to Answer.Ok(State.PAIRED),
+                Answer.Refused(401) to Answer.Ok(State.REMOVED),
                 Answer.Refused(403) to Answer.Refused(403),
                 Answer.RateLimited(60) to Answer.RateLimited(60),
                 Answer.Retry(0) to Answer.Retry(0)
             )
-            for ((answer, removed) in outcomes) {
+            for ((answer, state) in outcomes) {
                 coEvery { api.device() } returns answer
-                assertEquals(removed, unpairing.removed())
+                assertEquals(state, unpairing.state())
             }
             assertTrue(clients.all { it == "https://colota.example" to "token" })
         }
+
+    @Test
+    fun `an app below the server's minimum reads as outdated, and one at it doesn't`() = runBlocking {
+        coEvery { api.device() } returns Answer.Ok(DeviceInfo(DEVICE_ID, "anna@example.com", null, 60))
+
+        assertEquals(Answer.Ok(State.OUTDATED), unpairing.state(59))
+        assertEquals(Answer.Ok(State.PAIRED), unpairing.state(60))
+    }
 
     @Test
     fun `unpairing removes the phone on the server, then its sync state, keys and words and last the token`() =

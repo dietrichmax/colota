@@ -1,5 +1,5 @@
 import React from "react"
-import { render, fireEvent, waitFor } from "@testing-library/react-native"
+import { act, render, fireEvent, waitFor } from "@testing-library/react-native"
 import { DEFAULT_AUTH_CONFIG, TRACKING_PRESETS } from "../../types/global"
 
 // --- Mocks ---
@@ -11,11 +11,15 @@ const mockGetAuthConfig = jest.fn().mockResolvedValue({ ...DEFAULT_AUTH_CONFIG }
 const mockSaveAuthConfig = jest.fn().mockResolvedValue(true)
 const mockCreateGeofence = jest.fn().mockResolvedValue(1)
 const mockGetGeofences = jest.fn().mockResolvedValue([])
+const mockUpdateGeofence = jest.fn().mockResolvedValue(true)
 const mockDeleteGeofence = jest.fn().mockResolvedValue(true)
 const mockCreateProfile = jest.fn().mockResolvedValue(1)
 const mockGetProfiles = jest.fn().mockResolvedValue([])
+const mockUpdateProfile = jest.fn().mockResolvedValue(true)
 const mockDeleteProfile = jest.fn().mockResolvedValue(true)
+const mockIsValidEndpointProtocol = jest.fn().mockResolvedValue(true)
 const mockPopTo = jest.fn()
+const mockIsFocused = jest.fn(() => true)
 const mockShowAlert = jest.fn()
 let mockCurrentEndpoint = ""
 let mockCurrentApi: Record<string, unknown> = {}
@@ -29,10 +33,13 @@ jest.mock("../../services/NativeLocationService", () => ({
     saveSetting: (...args: any[]) => mockSaveSetting(...args),
     createGeofence: (...args: any[]) => mockCreateGeofence(...args),
     getGeofences: (...args: any[]) => mockGetGeofences(...args),
+    updateGeofence: (...args: any[]) => mockUpdateGeofence(...args),
     deleteGeofence: (...args: any[]) => mockDeleteGeofence(...args),
     createProfile: (...args: any[]) => mockCreateProfile(...args),
     getProfiles: (...args: any[]) => mockGetProfiles(...args),
+    updateProfile: (...args: any[]) => mockUpdateProfile(...args),
     deleteProfile: (...args: any[]) => mockDeleteProfile(...args),
+    isValidEndpointProtocol: (...args: any[]) => mockIsValidEndpointProtocol(...args),
     getSetting: (key: string) => Promise.resolve(key === "unitSystem" ? mockUnitSystem : "")
   }
 }))
@@ -121,7 +128,7 @@ function renderScreen(configParam?: string) {
   return render(
     <SetupImportScreen
       route={{ params: configParam !== undefined ? { config: configParam } : {} }}
-      navigation={{ popTo: mockPopTo }}
+      navigation={{ popTo: mockPopTo, isFocused: mockIsFocused }}
     />
   )
 }
@@ -611,7 +618,7 @@ describe("SetupImportScreen", () => {
       expect(mockDeleteGeofence).not.toHaveBeenCalled()
     })
 
-    it("deletes matching zones before creating when toggle is on", async () => {
+    it("writes over the matching zone when toggle is on, so a pause running in it goes on", async () => {
       mockGetGeofences.mockResolvedValueOnce([
         { id: 7, name: "Home", lat: 0, lon: 0, radius: 50, enabled: true },
         { id: 8, name: "Other", lat: 0, lon: 0, radius: 50, enabled: true }
@@ -621,11 +628,43 @@ describe("SetupImportScreen", () => {
       fireEvent(getByTestId("replace-imports-switch"), "valueChange", true)
       fireEvent.press(getByText("Apply configuration"))
 
-      await waitFor(() => {
-        expect(mockCreateGeofence).toHaveBeenCalledTimes(1)
-      })
-      expect(mockDeleteGeofence).toHaveBeenCalledTimes(1)
-      expect(mockDeleteGeofence).toHaveBeenCalledWith(7)
+      await waitFor(() =>
+        expect(mockUpdateGeofence).toHaveBeenCalledWith(expect.objectContaining({ ...validGeofence, id: 7 }))
+      )
+      expect(mockUpdateGeofence).toHaveBeenCalledTimes(1)
+      expect(mockCreateGeofence).not.toHaveBeenCalled()
+      expect(mockDeleteGeofence).not.toHaveBeenCalled()
+    })
+
+    it("keeps the lowest ID when several zones have the name, though the newest is listed first", async () => {
+      mockGetGeofences.mockResolvedValueOnce([
+        { id: 9, name: "Home", lat: 1, lon: 1, radius: 50, enabled: true },
+        { id: 8, name: "Other", lat: 0, lon: 0, radius: 50, enabled: true },
+        { id: 7, name: "Home", lat: 0, lon: 0, radius: 50, enabled: true }
+      ])
+      const { getByText, getByTestId } = renderScreen(encode({ geofences: [validGeofence] }))
+
+      fireEvent(getByTestId("replace-imports-switch"), "valueChange", true)
+      fireEvent.press(getByText("Apply configuration"))
+
+      await waitFor(() => expect(mockPopTo).toHaveBeenCalledWith("Dashboard"))
+      expect(mockUpdateGeofence).toHaveBeenCalledTimes(1)
+      expect(mockUpdateGeofence).toHaveBeenCalledWith(expect.objectContaining({ id: 7 }))
+      expect(mockDeleteGeofence.mock.calls).toEqual([[9]])
+      expect(mockCreateGeofence).not.toHaveBeenCalled()
+    })
+
+    it("keeps both zones of a link that carries a name twice", async () => {
+      mockGetGeofences.mockResolvedValueOnce([{ id: 7, name: "Home", lat: 0, lon: 0, radius: 50, enabled: true }])
+      const second = { ...validGeofence, lat: 48.1 }
+      const { getByText, getByTestId } = renderScreen(encode({ geofences: [validGeofence, second] }))
+
+      fireEvent(getByTestId("replace-imports-switch"), "valueChange", true)
+      fireEvent.press(getByText("Apply configuration"))
+
+      await waitFor(() => expect(mockCreateGeofence).toHaveBeenCalledWith(expect.objectContaining(second)))
+      expect(mockUpdateGeofence).toHaveBeenCalledTimes(1)
+      expect(mockUpdateGeofence).toHaveBeenCalledWith(expect.objectContaining({ ...validGeofence, id: 7 }))
     })
 
     it("creates without delete when toggle is on but no name match exists", async () => {
@@ -658,10 +697,9 @@ describe("SetupImportScreen", () => {
       fireEvent.press(getByText("Apply configuration"))
 
       await waitFor(() => {
-        expect(mockCreateGeofence).toHaveBeenCalledTimes(2)
+        expect(mockUpdateGeofence).toHaveBeenCalledTimes(2)
       })
       expect(mockGetGeofences).toHaveBeenCalledTimes(1)
-      expect(mockDeleteGeofence).toHaveBeenCalledTimes(2)
     })
   })
 
@@ -900,7 +938,7 @@ describe("SetupImportScreen", () => {
       expect(mockCreateProfile).not.toHaveBeenCalled()
     })
 
-    it("deletes matching profiles before creating when replace toggle is on", async () => {
+    it("writes over the matching profile and removes others of its name when replace toggle is on", async () => {
       mockGetProfiles.mockResolvedValueOnce([
         {
           id: 5,
@@ -923,18 +961,36 @@ describe("SetupImportScreen", () => {
           deactivationDelay: 0,
           enabled: true,
           condition: { type: "charging" }
+        },
+        {
+          id: 7,
+          name: "Driving",
+          interval: 1,
+          distance: 0,
+          syncInterval: 0,
+          priority: 0,
+          deactivationDelay: 0,
+          enabled: true,
+          condition: { type: "charging" }
         }
       ])
-      const { getByText, getByTestId } = renderScreen(encode({ profiles: [validProfile] }))
+      const { getByText, getByTestId } = renderScreen(encode({ profiles: [{ ...validProfile, enabled: false }] }))
 
       fireEvent(getByTestId("replace-imports-switch"), "valueChange", true)
       fireEvent.press(getByText("Apply configuration"))
 
-      await waitFor(() => {
-        expect(mockCreateProfile).toHaveBeenCalledTimes(1)
-      })
-      expect(mockDeleteProfile).toHaveBeenCalledTimes(1)
-      expect(mockDeleteProfile).toHaveBeenCalledWith(5)
+      await waitFor(() => expect(mockDeleteProfile.mock.calls).toEqual([[7]]))
+      expect(mockUpdateProfile).toHaveBeenCalledTimes(1)
+      expect(mockUpdateProfile).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 5,
+          interval: 3,
+          condition: validProfile.condition,
+          accuracyThreshold: null,
+          enabled: true
+        })
+      )
+      expect(mockCreateProfile).not.toHaveBeenCalled()
     })
 
     it("defaults to appending without deleting when replace toggle is off", async () => {
@@ -969,9 +1025,62 @@ describe("SetupImportScreen", () => {
       const { getByText, queryByText } = renderScreen(encode({ endpoint: "notaurl", interval: 10 }))
 
       expect(getByText("Invalid configuration")).toBeTruthy()
-      expect(getByText(/HTTP not allowed for public hosts\. Nothing from this link will be applied\./)).toBeTruthy()
+      expect(
+        getByText(/must start with http:\/\/ or https:\/\/ and name a host\. Nothing from this link will be applied\./)
+      ).toBeTruthy()
       expect(queryByText("Apply configuration")).toBeNull()
       expect(queryByText("10s")).toBeNull()
+    })
+
+    it("applies nothing while the app would refuse to send to the address, and can be tried again", async () => {
+      mockIsValidEndpointProtocol.mockResolvedValueOnce(false)
+      const endpoint = "http://my-server.example/api"
+      const { getByText } = renderScreen(
+        encode({
+          endpoint,
+          auth: { type: "bearer", bearerToken: "t" },
+          geofences: [{ name: "Home", lat: 52.5, lon: 13.4, radius: 100 }],
+          interval: 10
+        })
+      )
+
+      fireEvent.press(getByText("Apply configuration"))
+
+      await waitFor(() =>
+        expect(mockShowAlert).toHaveBeenCalledWith(
+          "Invalid configuration",
+          expect.stringMatching(/^HTTP is only allowed for a server on your own network\./),
+          "warning"
+        )
+      )
+      expect(mockIsValidEndpointProtocol).toHaveBeenCalledWith(endpoint)
+      expect(mockSetSettings).not.toHaveBeenCalled()
+      expect(mockSaveAuthConfig).not.toHaveBeenCalled()
+      expect(mockCreateGeofence).not.toHaveBeenCalled()
+      expect(mockPopTo).not.toHaveBeenCalled()
+
+      fireEvent.press(getByText("Apply configuration"))
+      await waitFor(() => expect(mockSetSettings).toHaveBeenCalledWith(expect.objectContaining({ endpoint })))
+    })
+
+    it("applies nothing when the user cancels while the host is looked up", async () => {
+      let answer: (allowed: boolean) => void = () => {}
+      mockIsValidEndpointProtocol.mockReturnValueOnce(new Promise<boolean>((resolve) => (answer = resolve)))
+      const { getByText } = renderScreen(encode({ endpoint: "http://homelab.lan/api" }))
+
+      fireEvent.press(getByText("Apply configuration"))
+      mockIsFocused.mockReturnValueOnce(false)
+      await act(async () => answer(true))
+
+      expect(mockIsFocused).toHaveBeenCalledTimes(1)
+      expect(mockSetSettings).not.toHaveBeenCalled()
+      expect(mockShowAlert).not.toHaveBeenCalled()
+    })
+
+    it("looks up the host only once the user applies, since any page can open the link", () => {
+      renderScreen(encode({ endpoint: "http://tracker.example/api" }))
+
+      expect(mockIsValidEndpointProtocol).not.toHaveBeenCalled()
     })
 
     it("writes nothing when the user leaves a rejected link", () => {

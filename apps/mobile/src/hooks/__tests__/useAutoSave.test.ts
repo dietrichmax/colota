@@ -74,6 +74,21 @@ describe("useAutoSave", () => {
       expect(saveFn2).toHaveBeenCalledTimes(1)
     })
 
+    it("drops a typed change once its input is invalid", async () => {
+      const saveFn = jest.fn().mockResolvedValue(undefined)
+      const { result } = renderHook(() => useAutoSave())
+
+      act(() => {
+        result.current.debouncedSaveAndRestart(saveFn, jest.fn())
+        result.current.cancelDebouncedSave()
+      })
+      await act(async () => {
+        jest.advanceTimersByTime(AUTOSAVE_DEBOUNCE_MS)
+      })
+
+      expect(saveFn).not.toHaveBeenCalled()
+    })
+
     it("sets saving=true during save, then restarts immediately", async () => {
       const saveFn = jest.fn().mockResolvedValue(undefined)
       const restartFn = jest.fn().mockResolvedValue(true)
@@ -275,6 +290,39 @@ describe("useAutoSave", () => {
       expect(restartFn).toHaveBeenCalledTimes(1)
     })
 
+    it("does not save a typed change that was dropped", async () => {
+      const saveFn = jest.fn().mockResolvedValue(undefined)
+      const { result, unmount } = renderHook(() => useAutoSave())
+
+      act(() => {
+        result.current.debouncedSaveAndRestart(saveFn, jest.fn())
+        result.current.cancelDebouncedSave()
+      })
+      await act(async () => {
+        unmount()
+      })
+
+      expect(saveFn).not.toHaveBeenCalled()
+    })
+
+    it("still restarts for a saved toggle when a later typed change was dropped", async () => {
+      const restartFn = jest.fn().mockResolvedValue(true)
+      const { result, unmount } = renderHook(() => useAutoSave())
+
+      await act(async () => {
+        result.current.immediateSaveAndRestart(jest.fn().mockResolvedValue(undefined), restartFn)
+      })
+      act(() => {
+        result.current.debouncedSaveAndRestart(jest.fn(), jest.fn())
+        result.current.cancelDebouncedSave()
+      })
+      await act(async () => {
+        unmount()
+      })
+
+      expect(restartFn).toHaveBeenCalledTimes(1)
+    })
+
     it("restarts at once after a toggle, since the running service reads its config only at start", async () => {
       const saveFn = jest.fn().mockResolvedValue(undefined)
       const restartFn = jest.fn().mockResolvedValue(true)
@@ -367,6 +415,32 @@ describe("useAutoSave", () => {
   describe("leaving the screen after the debounce", () => {
     beforeEach(() => {
       Object.assign(AppState, { currentState: "active" })
+    })
+
+    it("does not restart with a toggle's older settings once a later typed change went out", async () => {
+      let toggleSaved = () => {}
+      const toggleSave = () => new Promise<void>((resolve) => (toggleSaved = resolve))
+      const toggleRestart = jest.fn().mockResolvedValue(true)
+      const typedRestart = jest.fn().mockResolvedValue(true)
+      const { result, unmount } = renderHook(() => useAutoSave())
+
+      act(() => {
+        result.current.immediateSaveAndRestart(toggleSave, toggleRestart)
+        result.current.debouncedSaveAndRestart(jest.fn().mockResolvedValue(undefined), typedRestart)
+      })
+      await act(async () => {
+        jest.advanceTimersByTime(1)
+        toggleSaved()
+      })
+      await act(async () => {
+        jest.advanceTimersByTime(AUTOSAVE_DEBOUNCE_MS - 1)
+      })
+      await act(async () => {
+        unmount()
+      })
+
+      expect(typedRestart).toHaveBeenCalledTimes(1)
+      expect(toggleRestart).not.toHaveBeenCalled()
     })
 
     it("does not restart again, since each restart cycles the service", async () => {

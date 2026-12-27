@@ -1,25 +1,28 @@
+/* A range across two years takes two lines. */
 .day-picker {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: var(--space-xs);
 }
 
-/* Wide enough for every name but a week across New Year, so stepping doesn't move the arrows. */
+/* Wide enough for any day, so stepping through days doesn't move the arrow after it. */
 .day-picker-date {
+  min-width: 176px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-xs);
-  min-width: 256px;
   height: 40px;
-  padding: 0 var(--space-sm);
+  padding: 0 var(--space-xs);
   border: 0;
   border-radius: var(--radius-sm);
   background-color: transparent;
   color: var(--color-text);
-  font: 600 var(--fs-label) var(--font);
-  white-space: nowrap;
+  font: 600 var(--fs-label) / 1.2 var(--font);
+  text-wrap: balance;
   cursor: pointer;
+  outline-offset: 2px;
 }
 
 .day-picker-date svg {
@@ -27,24 +30,16 @@
   color: var(--color-text-secondary);
 }
 
-@media (hover: hover) {
-  .day-picker-date:hover {
-    background-image: var(--hover-layer);
-  }
-}
-
-.day-picker-date:active {
-  background-image: var(--press-layer);
-}
-
-.day-picker-date:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
 @media (pointer: coarse) {
   .day-picker-date {
     height: 48px;
+  }
+}
+
+/* Under the title on a phone the arrows sit at the edges. */
+@media (max-width: 700px) {
+  .day-picker-date {
+    flex: 1;
   }
 }
 
@@ -98,21 +93,6 @@
   color: var(--color-on-primary-container);
 }
 
-@media (hover: hover) {
-  .day-picker-presets button:hover {
-    background-image: var(--hover-layer);
-  }
-}
-
-.day-picker-presets button:active {
-  background-image: var(--press-layer);
-}
-
-.day-picker-presets button:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
-}
-
 .day-picker-calendar {
   display: flex;
   flex-direction: column;
@@ -128,23 +108,8 @@
   justify-content: flex-end;
 }
 
-/* A bottom sheet on a phone: the presets become chips above the calendar, and a long range name is cut. */
+/* A bottom sheet on a phone: the presets become words above the calendar. */
 @media (max-width: 700px) {
-  .day-picker {
-    flex: 1 1 100%;
-    min-width: 0;
-  }
-
-  .day-picker-date {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  .day-picker-date span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
   .day-picker-dialog {
     inset: auto 0 0;
     width: 100%;
@@ -164,15 +129,23 @@
 
   .day-picker-presets {
     flex-flow: row wrap;
-    gap: var(--space-sm);
+    gap: var(--space-xs) var(--space-20);
     min-width: 0;
   }
 
   .day-picker-presets button {
     position: relative;
     flex: none;
-    height: var(--size-chip);
-    background-color: var(--color-well);
+    height: 32px;
+    padding: 0;
+    border-radius: 0;
+    color: var(--color-text-secondary);
+  }
+
+  .day-picker-presets button:is([aria-current="true"], [aria-pressed="true"]) {
+    background-color: transparent;
+    box-shadow: inset 0 -2px var(--color-text);
+    color: var(--color-text);
   }
 
   .day-picker-calendar {
@@ -184,7 +157,7 @@
   }
 }
 
-/* Chips keep their 32px and reach 48 for a finger, so the rows sit 16 apart. */
+/* The words keep their 32px and reach 48 for a finger, so the rows sit 16 apart. */
 @media (max-width: 700px) and (pointer: coarse) {
   .day-picker-presets {
     row-gap: var(--space-lg);
@@ -193,7 +166,7 @@
   .day-picker-presets button::after {
     content: "";
     position: absolute;
-    inset: calc(-1 * var(--space-sm)) 0;
+    inset: calc(-1 * var(--space-sm)) calc(var(--space-20) / -2);
   }
 }
 

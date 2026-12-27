@@ -27,18 +27,3 @@
   color: var(--color-text);
   font-weight: 700;
 }
-
-@media (hover: hover) {
-  .day-tabs button:hover {
-    background-image: var(--hover-layer);
-  }
-}
-
-.day-tabs button:active {
-  background-image: var(--press-layer);
-}
-
-.day-tabs button:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
-}

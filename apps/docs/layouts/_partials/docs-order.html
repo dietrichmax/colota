@@ -1,4 +1,4 @@
-{{- /* Returns (dict "docs" groups "integrations" groups), each group (dict "label" "id" "pages"), failing the build on a missing or unlisted page. */ -}}
+{{- /* Returns (dict "docs" groups "integrations" groups), each group (dict "label" "id" "icon" "pages"), failing the build on a missing or unlisted page. */ -}}
 {{- $result := dict }}
 {{- $listed := slice }}
 {{- range $name := slice "docs" "integrations" }}
@@ -13,7 +13,7 @@
       {{- $pages = $pages | append $p }}
       {{- $listed = $listed | append $p.RelPermalink }}
     {{- end }}
-    {{- $groups = $groups | append (dict "label" .label "id" (anchorize .label) "pages" $pages) }}
+    {{- $groups = $groups | append (dict "label" .label "id" (anchorize .label) "icon" .icon "pages" $pages) }}
   {{- end }}
   {{- $result = merge $result (dict $name $groups) }}
 {{- end }}

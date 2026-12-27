@@ -133,7 +133,7 @@ export function DashboardMap({
     }
   }, [mapLoads, position, lastKnown, geofences, cameraPadding])
 
-  // The event fires again on every style load (a theme flip, the saved style URL resolving), which must not snap the viewport.
+  // The event fires again on every style load (a theme flip, a new style URL), which must not snap the viewport.
   const handleMapReady = useCallback(() => {
     if (!firstLoadRef.current) return
     firstLoadRef.current = false
@@ -182,6 +182,11 @@ export function DashboardMap({
     }
   }, [position, cameraPadding])
 
+  // A follow would stop the turn halfway, and the next fix catches up.
+  const handleCompassPress = useCallback(() => {
+    flyUntilRef.current = Date.now() + MAP_ANIMATION_DURATION_MS
+  }, [])
+
   const handleRegionChange = useCallback((payload: { isUserInteraction: boolean }) => {
     if (payload.isUserInteraction) {
       isCenteredRef.current = false
@@ -211,6 +216,7 @@ export function DashboardMap({
         cameraPadding={cameraPadding}
         controlsBottom={controlsBottom}
         controlsEnd={controlsEnd}
+        onCompassPress={handleCompassPress}
         onRegionDidChange={handleRegionChange}
         onMapReady={handleMapReady}
       >

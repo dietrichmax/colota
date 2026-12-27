@@ -11,7 +11,7 @@ import { useTheme } from "../../../hooks/useTheme"
 import { useTranslation } from "../../../i18n/useTranslation"
 import { fontSizes, fonts } from "../../../styles/typography"
 import { formatBytes, formatExportDateTime } from "../../../utils/format"
-import { size, space, STATE_LAYER_ALPHA } from "../../../constants"
+import { HIT_SLOP_MD, size, space, STATE_LAYER_ALPHA } from "../../../constants"
 
 export type ExportFile = {
   name: string
@@ -50,6 +50,7 @@ export function AutoExportHistory({ files, onShare }: Props) {
                 accessibilityLabel={t("autoExport.share", { name: file.name })}
                 android_ripple={{ color: colors.primary + STATE_LAYER_ALPHA, borderless: true }}
                 style={styles.shareButton}
+                hitSlop={HIT_SLOP_MD}
                 onPress={() => onShare(file)}
               >
                 <Share2 size={size.icon.md} color={colors.primary} />

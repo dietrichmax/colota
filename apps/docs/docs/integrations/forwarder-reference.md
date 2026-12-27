@@ -1,5 +1,5 @@
 ---
-title: "Forwarder Reference"
+title: "Forwarder reference"
 description: "Endpoints, target types and settings of colota-forwarder"
 ---
 
@@ -16,7 +16,7 @@ Every setting goes into the forwarder's `.env`. [Forwarder](forwarder.md) covers
 
 The API key is accepted as an `Authorization: Bearer` header, an `x-api-key` header or an `?api_key=` query parameter. `/health` reads it from a header only.
 
-## Target Types
+## Target types
 
 | Type | Use for | What the target gets |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ The API key is accepted as an `Authorization: Bearer` header, an `x-api-key` hea
 | `overland` | Dawarich's batch endpoint, any Overland server | The whole Overland batch, unchanged. Point the URL at the batch endpoint |
 | `geopulse` / `colota` / `raw` | GeoPulse, the [Colota integration](home-assistant.md) for Home Assistant, custom servers | The Colota payload, unchanged |
 
-## Environment Variables
+## Environment variables
 
 | Variable | Default | Description |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ The API key is accepted as an `Authorization: Bearer` header, an `x-api-key` hea
 | `TARGET_n_SPLIT_CONCURRENCY` | global | Per-target `SPLIT_CONCURRENCY` |
 | `TARGET_n_SPLIT_DELAY_MS` | global | Per-target `SPLIT_DELAY_MS` |
 
-## Delivery Status
+## Delivery status
 
 A `200` from the forwarder means it accepted the point, not that a target stored it. Send the API key to `/health` to see how each target is doing:
 
@@ -77,7 +77,7 @@ curl -H "x-api-key: $API_KEY" http://localhost:3000/health
 
 `target` is the `n` in `TARGET_n`, so it matches your `.env` even when two targets share a host. A rising `failed` count means the target rejects your points, and `lastError` says why. Counts start at the last restart.
 
-## Batch Handling
+## Batch handling
 
 With the Overland template, or Dawarich with the Batch chip, Colota uploads several points in one request to `/overland`. Each target handles the batch by its type and `TARGET_n_BATCH_MODE`:
 
@@ -103,7 +103,7 @@ TARGET_3_SPLIT_DELAY_MS=200
 
 A phone that was offline uploads its whole backlog at once, and a split target turns that into one request per point. `MAX_BATCH_POINTS` and `MAX_QUEUED_POINTS` cap it. No points are lost: Colota keeps what it could not send and retries later.
 
-## Geofence Events
+## Geofence events
 
 With **Send enter and leave events**, Colota also sends an event each time the phone enters or leaves a geofence. With **Send current geofences**, every point carries the geofences it is in as `inregions`. The forwarder sends each event where Colota would if it posted to that backend directly:
 
@@ -116,11 +116,11 @@ With **Send enter and leave events**, Colota also sends an event each time the p
 
 An Overland event carries no `wtst`, which OwnTracks requires, so `owntracks` targets get events only from `/locations`. `inregions` reaches every type except `traccar`. See [Request format](../configuration/request-format.md) for both settings.
 
-## Several Phones
+## Several phones
 
 `TARGET_n_FILTER_TID` sends each phone's points to its own targets:
 
-1. Give each phone a `tid` custom field in **Settings → Connection → Request format → Custom fields**, such as `phone1`
+1. Give each phone a `tid` custom field in **Settings › Connection › Request format › Custom fields**, such as `phone1`
 2. Set `TARGET_n_FILTER_TID` to the same value on the targets for that phone
 
 ```env

@@ -268,6 +268,7 @@ export function LocationTable({ locations, colors, hasEndpoint, selectedPointId,
           initialNumToRender={30}
           maxToRenderPerBatch={20}
           windowSize={11}
+          removeClippedSubviews={false}
         />
       </View>
       <ScrollView horizontal style={styles.container} testID="table-data-pane">
@@ -322,6 +323,7 @@ export function LocationTable({ locations, colors, hasEndpoint, selectedPointId,
             initialNumToRender={30}
             maxToRenderPerBatch={20}
             windowSize={11}
+            removeClippedSubviews={false}
           />
         </View>
       </ScrollView>

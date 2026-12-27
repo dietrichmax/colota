@@ -7,7 +7,8 @@ import {
   maskWebhookId,
   sanitizeLogValue,
   targetHost,
-  isValidTid
+  isValidTid,
+  requestLine
 } from "../src/utils"
 
 test("isFiniteNumber rejects NaN, Infinity and non-numbers", () => {
@@ -99,4 +100,11 @@ test("sanitizeLogValue removes CR/LF so user input can't forge log lines", () =>
   assert.equal(sanitizeLogValue("GET /path"), "GET /path")
   // a forged second line is flattened back onto one line
   assert.equal(sanitizeLogValue("GET /a\r\n[INFO] User: Admin"), "GET /a[INFO] User: Admin")
+})
+
+test("requestLine never logs the API key and keeps the rest of the query", () => {
+  assert.equal(requestLine("POST", "/locations?a=1&api_key=secret&b=2"), "POST /locations?a=1&b=2")
+  assert.equal(requestLine("POST", "/locations?a=1?x&api_key=secret"), "POST /locations?a=1%3Fx")
+  assert.equal(requestLine("POST", "/locations?%61pi_key=secret"), "POST /locations") // express decodes this name too
+  assert.equal(requestLine("POST", "//?api_key=secret"), "POST //") // new URL("//") would throw
 })

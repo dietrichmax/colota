@@ -13,11 +13,12 @@ type Props = {
   sub: string | null
   /** Missing where a split can't go, while the trip edits load or when they can't be read. */
   onSplit?: () => void
+  onTrash: () => void
   onClose: () => void
 }
 
 /** The trip's point picked on the map or the chart, named over the map with the way to start a new trip there. */
-export function PointCard({ time, sub, onSplit, onClose }: Props) {
+export function PointCard({ time, sub, onSplit, onTrash, onClose }: Props) {
   const id = useId()
   return (
     <MapCard
@@ -26,11 +27,16 @@ export function PointCard({ time, sub, onSplit, onClose }: Props) {
       aria-describedby={`${id}-sub`}
       onClose={onClose}
       actions={
-        onSplit && (
-          <Button variant="plain" onClick={onSplit}>
-            Start a new trip here
+        <>
+          {onSplit && (
+            <Button variant="plain" onClick={onSplit}>
+              Start a new trip here
+            </Button>
+          )}
+          <Button variant="plain" onClick={onTrash}>
+            Move point to trash
           </Button>
-        )
+        </>
       }
     >
       <div className="map-card-text">

@@ -14,3 +14,5 @@ export function pointCountingText(progress: StepProgress | null): string {
 
 export const unreadablePointsText = (count: number) =>
   `${count === 1 ? "1 part" : `${count.toLocaleString()} parts`} of your history couldn't be opened, so points are missing from the count.`
+
+export const pointsText = (points: number) => (points === 1 ? "1 point" : `${points.toLocaleString()} points`)

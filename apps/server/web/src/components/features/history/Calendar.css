@@ -29,6 +29,7 @@
   font-size: var(--fs-label);
   font-weight: 600;
   cursor: pointer;
+  outline-offset: 2px;
 }
 
 .calendar-title svg {
@@ -70,6 +71,7 @@
   font-size: var(--fs-body);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
+  outline-offset: 2px;
 }
 
 .calendar-pane button[aria-current="true"] {
@@ -80,24 +82,6 @@
 .calendar-pane button:disabled {
   color: var(--color-text-disabled);
   cursor: default;
-}
-
-@media (hover: hover) {
-  .calendar-title:hover,
-  .calendar-pane button:not(:disabled):hover {
-    background-image: var(--hover-layer);
-  }
-}
-
-.calendar-title:active,
-.calendar-pane button:not(:disabled):active {
-  background-image: var(--press-layer);
-}
-
-.calendar-title:focus-visible,
-.calendar-pane button:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
 }
 
 .calendar-head .button.plain {
@@ -145,6 +129,7 @@
   font-size: var(--fs-body);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
+  outline-offset: 2px;
 }
 
 .calendar td.in-range button {
@@ -167,19 +152,4 @@
 .calendar td button[aria-disabled="true"] {
   color: var(--color-text-disabled);
   cursor: default;
-}
-
-@media (hover: hover) {
-  .calendar td button:not([aria-disabled="true"]):hover {
-    background-image: var(--hover-layer);
-  }
-}
-
-.calendar td button:not([aria-disabled="true"]):active {
-  background-image: var(--press-layer);
-}
-
-.calendar td button:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
 }

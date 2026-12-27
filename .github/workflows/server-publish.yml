@@ -1,0 +1,80 @@
+name: Server Publish
+
+on:
+  push:
+    branches: [main]
+    # Path filters are not evaluated for tag pushes, so every server tag builds.
+    tags: ["server-v*"]
+    paths:
+      - "apps/server/src/**"
+      - "apps/server/web/**"
+      - "apps/server/package*.json"
+      - "apps/server/.npmrc"
+      - "apps/server/tsconfig.json"
+      - "apps/server/Dockerfile*"
+      - "packages/shared/src/**"
+      - ".github/workflows/server-publish.yml"
+
+permissions:
+  contents: read
+
+# One run at a time, so a slow older run doesn't push its beta over a newer one.
+concurrency: server-publish-${{ github.ref }}
+
+jobs:
+  check:
+    uses: ./.github/workflows/server-ci.yml
+
+  push_to_registry:
+    name: Push image to Docker Hub
+    runs-on: ubuntu-latest
+    needs: check
+
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Choose the image tags and labels
+        id: image
+        env:
+          IMAGE: ${{ secrets.DOCKER_HUB_USERNAME }}/colota-server
+        run: |
+          version="$(jq -r .version apps/server/package.json)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            echo "tags=$IMAGE:beta,$IMAGE:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+            exit
+          fi
+          tag="${GITHUB_REF_NAME#server-}"
+          if [ "$tag" != "v$version" ]; then
+            echo "::error::The git tag says $tag, but the server calls itself v$version"
+            exit 1
+          fi
+          echo "tags=$IMAGE:$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          username: ${{ secrets.DOCKER_HUB_USERNAME }}
+          password: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: apps/server/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: ${{ steps.image.outputs.tags }}
+          labels: |
+            org.opencontainers.image.version=${{ steps.image.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.created=${{ steps.image.outputs.created }}

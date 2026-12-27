@@ -4,7 +4,7 @@
  */
 
 import React from "react"
-import { View, StyleSheet, ViewStyle, StyleProp } from "react-native"
+import { View, StyleSheet } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useRoute } from "@react-navigation/native"
 import { useTheme } from "../../hooks/useTheme"
@@ -12,12 +12,11 @@ import { TAB_ROUTES } from "./BottomTabBar"
 
 type ContainerProps = {
   children: React.ReactNode
-  style?: StyleProp<ViewStyle>
 }
 
 // Requires NavigationContainer: uses useRoute to skip the bottom inset on tab
 // routes, where BottomTabBar already consumes the safe area.
-export function Container({ children, style }: ContainerProps) {
+export function Container({ children }: ContainerProps) {
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
   const route = useRoute()
@@ -26,7 +25,7 @@ export function Container({ children, style }: ContainerProps) {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <View style={[styles.container, { paddingBottom }, style]}>{children}</View>
+      <View style={[styles.container, { paddingBottom }]}>{children}</View>
     </View>
   )
 }

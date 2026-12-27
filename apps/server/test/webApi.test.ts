@@ -1,29 +1,55 @@
 import assert from "node:assert/strict"
 import { test, type TestContext } from "node:test"
+import { setImmediate } from "node:timers/promises"
 import {
   acceptInvite,
   cancelInvite,
   cancelPairing,
+  changeLogin,
+  checkMail,
+  checkUpload,
+  createImport,
+  createInvite,
   createPairing,
   createPasswordReset,
+  deleteMapLayer,
+  emptyTrash,
+  fetchWrappedKey,
+  forgetKeptKey,
+  listDevices,
+  listInvites,
+  listLiveLinks,
+  listSessions,
   listSetupBackups,
   listUsers,
   logIn,
   logOut,
+  moveToTrash,
+  onSessionEnd,
   readAccount,
   readDays,
   readKeptKey,
+  readList,
   readMe,
   readResetEmail,
   readSetupStatus,
   readUnlockAnswer,
   removeDevice,
+  rename,
+  restoreTrash,
   RequestError,
+  requestReset,
   resetPassword,
+  saveSchedule,
   setUp,
-  SignedOut,
   signOutSession,
-  startSetupRestore
+  startBackup,
+  startRestore,
+  startSetupRestore,
+  storeBasemap,
+  storeKeptKey,
+  uploadImportBatch,
+  writeList
 } from "../web/src/api.ts"
 
 function answer(t: TestContext, response: Response | Error) {
@@ -332,24 +358,13 @@ test("signing out a browser that is already gone counts as done, a server fault 
   await assert.rejects(signOutSession("x"))
 })
 
-test("a session ended elsewhere reads as signed out, so the open history locks; other faults don't", async (t) => {
-  answer(t, new Response(null, { status: 401 }))
-  await assert.rejects(readKeptKey(), SignedOut)
-  await assert.rejects(readDays(0, 1), SignedOut)
-
-  t.mock.restoreAll()
+test("a kept key the server no longer has reads as none, so the open history locks; a fault doesn't", async (t) => {
   answer(t, new Response(null, { status: 404 }))
   assert.equal(await readKeptKey(), null)
 
   t.mock.restoreAll()
   answer(t, new Response(null, { status: 500 }))
-  await assert.rejects(readKeptKey(), (error) => !(error instanceof SignedOut))
-  await assert.rejects(readDays(0, 1), (error) => !(error instanceof SignedOut))
-})
-
-test("a session ended while an empty day reads the account signs out too", async (t) => {
-  answer(t, new Response(null, { status: 401 }))
-  await assert.rejects(readAccount(), SignedOut)
+  await assert.rejects(readKeptKey(), RequestError)
 })
 
 test("a reset link sends the login key as the password, and a used link reads apart from a limit or a fault", async (t) => {
@@ -388,10 +403,7 @@ test("a reset link sends the login key as the password, and a used link reads ap
 })
 
 test("an admin creates a reset link for one account with their own login key, and a wrong password reads as one", async (t) => {
-  const calls = answer(
-    t,
-    Response.json({ token: "reset-token", expiresAt: "2026-12-05T13:00:00.000Z" }, { status: 201 })
-  )
+  const calls = answer(t, Response.json({ token: "reset-token" }, { status: 201 }))
   assert.deepEqual(await createPasswordReset("a/b", "key"), { kind: "ok", token: "reset-token" })
   assert.equal(calls[0].url, "/api/users/a%2Fb/password-reset")
   assert.deepEqual(JSON.parse(String(calls[0].init?.body)), { password: "key" })
@@ -419,7 +431,178 @@ test("the unlock poll tells waiting from an ended code and hands the answer on o
   t.mock.reset()
   answer(t, Response.json({ sealed: "AAAA" }))
   assert.deepEqual(await readUnlockAnswer("id-1"), { kind: "sealed", sealed: "AAAA" })
-  t.mock.reset()
-  answer(t, new Response(null, { status: 401 }))
-  await assert.rejects(readUnlockAnswer("id-1"), SignedOut)
+})
+
+test("each refused request says what the page can tell the user, and any other answer that it failed", async (t) => {
+  const change = { password: "key", email: "anna@example.com", newPassword: "new", wrappedKey: null }
+  const schedule = { every: "day", weekday: 0, hour: 3, kept: 7 } as const
+  const requests: [() => Promise<{ kind: string }>, Record<number, string>, unanswered?: string][] = [
+    [() => fetchWrappedKey("key"), { 403: "wrong", 404: "none" }],
+    [() => saveSchedule(schedule, "key"), { 204: "ok", 403: "wrong" }],
+    // A proxy's page with status 200 is no started restore.
+    [() => startRestore("a.backup", "key"), { 202: "ok", 200: "failed", 403: "wrong", 404: "gone", 409: "running" }],
+    [() => startSetupRestore("a.backup", ""), { 200: "failed" }],
+    [() => emptyTrash("key"), { 204: "ok", 403: "wrong" }],
+    [() => createImport("key"), { 403: "wrong" }],
+    [() => requestReset("anna@example.com"), { 204: "ok", 404: "failed" }],
+    [() => rename("Anna"), { 204: "ok", 400: "failed" }],
+    [() => changeLogin(change), { 204: "ok", 403: "wrong", 409: "emailTaken" }, "unanswered"]
+  ]
+  for (const [request, kinds, unanswered = "failed"] of requests) {
+    for (const [status, kind] of Object.entries({ ...kinds, 429: "limited", 500: "failed" })) {
+      t.mock.restoreAll()
+      answer(t, new Response(null, { status: Number(status) }))
+      assert.equal((await request()).kind, kind, `${request} on ${status}`)
+    }
+    t.mock.restoreAll()
+    answer(t, new TypeError("Failed to fetch"))
+    assert.deepEqual(await request(), { kind: unanswered })
+  }
+})
+
+test("a list reads as failed when the answer isn't one, so the page offers Try again instead of breaking", async (t) => {
+  for (const list of [listDevices, listInvites, listLiveLinks, listSessions, listUsers]) {
+    t.mock.restoreAll()
+    answer(t, Response.json([]))
+    assert.deepEqual(await list(), [])
+
+    t.mock.restoreAll()
+    answer(t, Response.json({ title: "Sign in to the proxy" }))
+    await assert.rejects(list(), RequestError)
+  }
+})
+
+/** Every request gets `response`, and `/api/me`, which tells whether the session ended, gets `me`. */
+function answerWithMe(t: TestContext, response: () => Response, me: () => Response) {
+  const ended: string[] = []
+  t.after(() => onSessionEnd(() => {}))
+  onSessionEnd(() => ended.push("ended"))
+  t.mock.method(globalThis, "fetch", async (url: string, init?: RequestInit) =>
+    url === "/api/me" && !init?.method ? me() : response()
+  )
+  return ended
+}
+
+const unauthorized = () => new Response(null, { status: 401 })
+
+test("every request that finds the session ended says so before its page could show an error", async (t) => {
+  const requests: (() => Promise<unknown>)[] = [
+    listUsers,
+    listDevices,
+    readAccount,
+    readKeptKey,
+    () => readDays(0, 1),
+    () => readUnlockAnswer("id-1"),
+    () => rename("Anna"),
+    () => createPairing("key"),
+    () => fetchWrappedKey("key"),
+    () => storeBasemap({ style: "", dark: "", attribution: "" }),
+    checkMail,
+    () => checkUpload(1)
+  ]
+  for (const request of requests) {
+    t.mock.restoreAll()
+    const steps = answerWithMe(t, unauthorized, unauthorized)
+    const settled = () => steps.push("answered")
+    await request().then(settled, settled)
+    assert.deepEqual(steps, ["ended", "answered"], String(request))
+  }
+})
+
+test("a 401 to a request older than the current session signs nobody out, nor does a check that fails", async (t) => {
+  for (const me of [() => Response.json(anna), () => new Response(null, { status: 503 }), () => Response.error()]) {
+    t.mock.restoreAll()
+    const ended = answerWithMe(t, unauthorized, me)
+    await assert.rejects(listUsers(), RequestError)
+    assert.deepEqual(ended, [])
+  }
+})
+
+test("a refused or failed request doesn't end the session", async (t) => {
+  for (const status of [403, 500]) {
+    t.mock.restoreAll()
+    const ended = answerWithMe(t, () => new Response(null, { status }), unauthorized)
+    await assert.rejects(listUsers(), RequestError)
+    assert.deepEqual(ended, [])
+  }
+})
+
+test("a request a dialog waits for gives up after 30 seconds, since the dialog can't be closed meanwhile", async (t) => {
+  const list = { path: "places", field: "places" } as const
+  const change = { password: "old", email: "anna@example.com", newPassword: "new", wrappedKey: null }
+  const requests: (() => Promise<unknown>)[] = [
+    () => rename("Anna"),
+    () => fetchWrappedKey("key"),
+    readAccount,
+    () => changeLogin(change),
+    forgetKeptKey,
+    () => storeKeptKey("key"),
+    () => moveToTrash("id", "sealed"),
+    () => readList(list),
+    () => writeList(list, 1, "sealed"),
+    () => deleteMapLayer("layer-1")
+  ]
+  const limit = new AbortController().signal
+  for (const request of requests) {
+    t.mock.restoreAll()
+    const timeout = t.mock.method(AbortSignal, "timeout", () => limit)
+    const calls = answer(t, new Response(null, { status: 503 }))
+    await request().catch(() => {})
+    assert.equal(calls[0].init?.signal, limit, String(request))
+    assert.deepEqual(timeout.mock.calls[0].arguments, [30_000])
+  }
+})
+
+test("restoring an entry that went already worked, while one whose points are being deleted for good can't be", async (t) => {
+  for (const [status, restored] of [
+    [204, true],
+    [404, true],
+    [409, false],
+    [429, false]
+  ] as const) {
+    t.mock.restoreAll()
+    answer(t, new Response(null, { status }))
+    assert.equal(await restoreTrash("id"), restored, String(status))
+  }
+})
+
+test("the limit also ends the check after a 401, and signs nobody out when that check gets no answer", async (t) => {
+  const limit = new AbortController()
+  t.mock.method(AbortSignal, "timeout", () => limit.signal)
+  const hanging = (signal?: AbortSignal | null) =>
+    new Promise<Response>((_, reject) => signal?.addEventListener("abort", () => reject(signal.reason)))
+  const ended: string[] = []
+  t.after(() => onSessionEnd(() => {}))
+  onSessionEnd(() => ended.push("ended"))
+  t.mock.method(globalThis, "fetch", async (_url: string, init?: RequestInit) =>
+    init?.method === "PATCH" ? unauthorized() : hanging(init?.signal)
+  )
+  const renamed = rename("Anna")
+  await setImmediate()
+  limit.abort()
+  assert.deepEqual(await Promise.race([renamed, setImmediate("still waiting")]), { kind: "failed" })
+  assert.deepEqual(ended, [])
+})
+
+test("an upload, a backup and a restore take as long as they need", async (t) => {
+  const calls = answer(t, new Response(null, { status: 503 }))
+  const requests = [
+    () => uploadImportBatch("token", ["block"]),
+    () => checkUpload(1),
+    startBackup,
+    () => startRestore("backup", "key"),
+    () => startSetupRestore("backup", "")
+  ]
+  for (const request of requests) await request().catch(() => {})
+  assert.deepEqual(
+    calls.map(({ init }) => init?.signal),
+    requests.map(() => undefined)
+  )
+})
+
+test("creating an invite posts and hands its token on, which no list shows again", async (t) => {
+  const invite = { id: "a", expiresAt: "2026-12-31T12:00:00.000Z", token: "invite-token" }
+  const calls = answer(t, Response.json(invite, { status: 201 }))
+  assert.deepEqual(await createInvite(), invite)
+  assert.equal(calls[0].init?.method, "POST")
 })

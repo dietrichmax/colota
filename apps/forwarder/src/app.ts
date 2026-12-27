@@ -3,7 +3,7 @@ import crypto from "crypto"
 import { loadTargets } from "./targets"
 import { forwardToAll, forwardBatch, getDeliveryStats, targetsFor } from "./forwarder"
 import { owntracksToColota, overlandFeatureToColota, type ColotaPayload } from "./transform"
-import { maskUrl, hasFiniteNumbers, sanitizeLogValue, isValidTid, isValidTransition } from "./utils"
+import { maskUrl, hasFiniteNumbers, requestLine, sanitizeLogValue, isValidTid, isValidTransition } from "./utils"
 
 export const app: Application = express()
 const API_KEY = process.env.API_KEY
@@ -16,7 +16,7 @@ if (API_KEY === "your-secret-key") {
 
 const targets = loadTargets()
 console.log(`Loaded ${targets.length} target(s):`)
-targets.forEach((t, i) => console.log(`  ${i + 1}. ${maskUrl(t.url)}${t.auth ? " (auth set)" : ""}`))
+targets.forEach((t) => console.log(`  ${t.n}. ${maskUrl(t.url)}${t.auth ? " (auth set)" : ""}`))
 
 if (!API_KEY) {
   console.warn("No API_KEY set - running without authentication")
@@ -36,10 +36,8 @@ let queuedPoints = 0
 app.use((req: Request, _res: Response, next: NextFunction): void => {
   if (req.path === "/health") return next()
   if (req.method === "GET") return next()
-  const url = new URL(req.originalUrl, "http://localhost")
-  url.searchParams.delete("api_key")
-  const reqLine = sanitizeLogValue(`${req.method} ${url.pathname}${url.search}`)
-  console.log(`[${new Date().toISOString()}] ${reqLine} from IP=${sanitizeLogValue(req.ip ?? "")}`)
+  const line = requestLine(req.method, req.originalUrl)
+  console.log(`[${new Date().toISOString()}] ${line} from IP=${sanitizeLogValue(req.ip ?? "")}`)
   next()
 })
 
@@ -92,10 +90,14 @@ function authenticate(req: Request, res: Response, next: NextFunction): void {
   next()
 }
 
-// OwnTracks HTTP receiver — accepts OwnTracks app payloads and forwards to all targets
-app.post("/owntracks", authenticate, jsonParser, async (req: Request, res: Response): Promise<void> => {
-  const body = req.body as Record<string, unknown>
+function requireJson(req: Request, res: Response, next: NextFunction): void {
+  if (req.is("application/json")) return next()
+  res.status(400).json({ error: "Invalid content type" })
+}
 
+// OwnTracks HTTP receiver — accepts OwnTracks app payloads and forwards to all targets
+app.post("/owntracks", authenticate, requireJson, jsonParser, async (req: Request, res: Response): Promise<void> => {
+  const body = req.body as Record<string, unknown>
   if (body._type !== "location") {
     res.status(200).json([])
     return
@@ -112,12 +114,7 @@ app.post("/owntracks", authenticate, jsonParser, async (req: Request, res: Respo
 })
 
 // Colota HTTP receiver — accepts any JSON payload and fans out to all targets
-app.post("/locations", authenticate, jsonParser, async (req: Request, res: Response): Promise<void> => {
-  if (!req.is("application/json")) {
-    res.status(400).json({ error: "Invalid content type" })
-    return
-  }
-
+app.post("/locations", authenticate, requireJson, jsonParser, async (req: Request, res: Response): Promise<void> => {
   const body = req.body as Record<string, unknown>
   if (!hasFiniteNumbers(body, ["lat", "lon", "tst", "acc", "batt", "bs"])) {
     res.status(400).json({ error: "Missing or invalid required fields: lat, lon, tst, acc, batt, bs" })
@@ -146,12 +143,7 @@ app.post("/locations", authenticate, jsonParser, async (req: Request, res: Respo
   forwardToAll(targets, payload)
 })
 
-app.post("/overland", authenticate, jsonParser, async (req: Request, res: Response): Promise<void> => {
-  if (!req.is("application/json")) {
-    res.status(400).json({ error: "Invalid content type" })
-    return
-  }
-
+app.post("/overland", authenticate, requireJson, jsonParser, async (req: Request, res: Response): Promise<void> => {
   const body = req.body as { locations?: unknown; transitions?: unknown; device_id?: unknown }
   if (!Array.isArray(body.locations)) {
     res.status(400).json({ error: "Missing or invalid 'locations' array" })
@@ -212,10 +204,8 @@ app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
   // Respect upstream status (express.json sets 400 on bad JSON).
   const status =
     (err as { status?: number; statusCode?: number }).status ?? (err as { statusCode?: number }).statusCode ?? 500
-  const errUrl = new URL(req.originalUrl, "http://localhost")
-  errUrl.searchParams.delete("api_key")
-  const reqLine = sanitizeLogValue(`${req.method} ${errUrl.pathname}${errUrl.search}`)
-  if (status >= 500) console.error("[ERROR] %s:", reqLine, err)
-  else console.warn(`[${status}] ${reqLine}: ${sanitizeLogValue(err.message)}`)
+  const line = requestLine(req.method, req.originalUrl)
+  if (status >= 500) console.error("[ERROR] %s:", line, err)
+  else console.warn(`[${status}] ${line}: ${sanitizeLogValue(err.message)}`)
   res.status(status).json({ error: status >= 500 ? "Internal Server Error" : "Bad Request" })
 })

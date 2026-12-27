@@ -11,10 +11,15 @@ import com.Colota.data.DatabaseHelper
 import com.Colota.util.TimedCache
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import com.Colota.sync.http.NetworkManager
 import com.Colota.sync.http.BatchResult
 import com.Colota.network.NetworkMonitor
@@ -37,7 +42,8 @@ class SyncManager(
 ) {
     companion object {
         private const val TAG = "SyncManager"
-        private const val MAX_BATCHES_PER_SYNC = 10
+        /** For points recorded during a pass; without a limit a slow server would keep it running for the whole drive. */
+        private const val EXTRA_BATCHES_PER_SYNC = 10
         // Instant sync ticks every 30 s; the server takes 180 uploads per device in 15 minutes.
         internal const val COLOTA_MIN_INTERVAL_SECONDS = 60L
         internal const val LIVE_INTERVAL_SECONDS = 60L
@@ -48,17 +54,26 @@ class SyncManager(
     private val transitionSender = TransitionSender(dbHelper, networkManager, ::noteRateLimit)
     private val schedule = SyncSchedule(clock)
 
-    @Volatile private var endpoint: String = ""
-    @Volatile private var syncIntervalSeconds: Int = 0
-    @Volatile private var retryIntervalSeconds: Int = 300
-    @Volatile private var isOfflineMode: Boolean = false
-    @Volatile private var syncCondition: String = "any"
-    @Volatile private var syncSsid: String = ""
-    @Volatile private var authHeaders: Map<String, String> = emptyMap()
-    @Volatile private var httpMethod: String = "POST"
-    @Volatile private var apiFormat: ApiFormat = ApiFormat.FIELD_MAPPED
-    @Volatile private var overlandBatchSize: Int = 50
-    @Volatile private var sendsTransitions: Boolean = false
+    /** Swapped as a whole, so no upload pairs a new endpoint with the credentials of the old one. */
+    private class Config(
+        val endpoint: String = "",
+        val syncIntervalSeconds: Int = 0,
+        val retryIntervalSeconds: Int = 300,
+        val isOfflineMode: Boolean = false,
+        val syncCondition: String = "any",
+        val syncSsid: String = "",
+        val authHeaders: Map<String, String> = emptyMap(),
+        val httpMethod: String = "POST",
+        val apiFormat: ApiFormat = ApiFormat.FIELD_MAPPED,
+        val overlandBatchSize: Int = 50,
+        val sendsTransitions: Boolean = false,
+    )
+
+    @Volatile private var config = Config()
+
+    // Kept across a restart: every settings save restarts the loops
+    private val due = DueUpload(networkMonitor, clock, ::isSyncAllowed)
+    private val colotaDue = DueUpload(networkMonitor, clock, ::isSyncAllowed)
 
     private var syncJob: Job? = null
     private var colotaJob: Job? = null
@@ -81,10 +96,17 @@ class SyncManager(
     /** Set while a manual flush waits on [syncMutex]; the running pass reports to its screen, which gives up on silence. */
     @Volatile private var waitingFlushTotal: Int? = null
 
-    /** Queue rows an instant send is posting; a pass skips them instead of posting them a second time. */
+    /** Queue rows an instant send is posting or about to post; a pass skips them instead of posting them a second time. */
     private val instantInFlight: MutableSet<Long> = ConcurrentHashMap.newKeySet()
 
-    private val intervalChanged = Channel<Unit>(Channel.CONFLATED)
+    /** Above 0 while stored geofence events wait for their points to be sent; a pass then sends no events. */
+    private val eventsHeld = AtomicInteger()
+
+    /** A new interval or a flush that was cut off. */
+    private val waitChanged = Channel<Unit>(Channel.CONFLATED)
+
+    /** A Sync now to Colota Server that was cut off. */
+    private val colotaCutOff = Channel<Unit>(Channel.CONFLATED)
 
     fun updateConfig(
         endpoint: String,
@@ -99,47 +121,67 @@ class SyncManager(
         overlandBatchSize: Int = 50,
         sendsTransitions: Boolean = false,
     ) {
-        this.endpoint = endpoint
-        val intervalDiffers = syncIntervalSeconds != this.syncIntervalSeconds
-        this.syncIntervalSeconds = syncIntervalSeconds
-        if (intervalDiffers) intervalChanged.trySend(Unit)
-        this.retryIntervalSeconds = retryIntervalSeconds
-        this.isOfflineMode = isOfflineMode
-        this.syncCondition = syncCondition
-        this.syncSsid = syncSsid
-        this.authHeaders = authHeaders
-        this.httpMethod = httpMethod
-        this.apiFormat = apiFormat
-        this.overlandBatchSize = overlandBatchSize.coerceIn(1, 500)
-        this.sendsTransitions = sendsTransitions
+        val intervalDiffers = syncIntervalSeconds != config.syncIntervalSeconds
+        config = Config(
+            endpoint = endpoint,
+            syncIntervalSeconds = syncIntervalSeconds,
+            retryIntervalSeconds = retryIntervalSeconds.coerceAtLeast(1),
+            isOfflineMode = isOfflineMode,
+            syncCondition = syncCondition,
+            syncSsid = syncSsid,
+            authHeaders = authHeaders,
+            httpMethod = httpMethod,
+            apiFormat = apiFormat,
+            overlandBatchSize = overlandBatchSize.coerceIn(1, 500),
+            sendsTransitions = sendsTransitions,
+        )
+        if (intervalDiffers) waitChanged.trySend(Unit)
     }
 
     fun startPeriodicSync() {
         consecutiveFailures = 0
-        AppLogger.d(TAG, "Starting periodic sync: interval=${syncIntervalSeconds}s, endpoint=${if (endpoint.isBlank()) "NONE" else AppLogger.maskSensitiveUrlValues(endpoint)}")
+        due.restarted()
+        colotaDue.restarted()
+        AppLogger.d(TAG, "Starting periodic sync: interval=${config.syncIntervalSeconds}s, endpoint=${if (config.endpoint.isBlank()) "NONE" else AppLogger.maskSensitiveUrlValues(config.endpoint)}")
         syncJob = scope.launch {
             var resumingWait = false
+            var backoffStep = 0
+            var backoffServed = false
             while (isActive) {
-                val baseDelay = calculateNextSyncDelay(resumingWait)
-                resumingWait = withTimeoutOrNull(baseDelay * 1000L) { intervalChanged.receive() } != null
+                val waitMs = calculateNextSyncDelay(resumingWait) * 1000L
+                val early = if (backoffServed) true else withTimeoutOrNull(waitMs) {
+                    merge(waitChanged.receiveAsFlow().map { false }, due.reconnects(waitMs).map { true }).first()
+                }
+                backoffServed = false
+                resumingWait = early == false
+                if (resumingWait && due.hasFailed && config.syncIntervalSeconds > 0) {
+                    val untilTick = calculateNextSyncDelay(resumingWait = true)
+                    backoffServed = waitForRetry(minOf(SyncSchedule.backoffSeconds(++backoffStep), untilTick))
+                }
                 if (resumingWait) continue
+                if (early == true) schedule.restart()
 
                 val queued = getCachedQueuedCount()
                 val allowed = isSyncAllowed()
                 // Instant mode idles every 30 s; only a periodic tick or a stuck queue is worth a line
-                if (syncIntervalSeconds > 0 || queued > 0) {
-                    AppLogger.d(TAG, "Sync tick: queue=$queued allowed=$allowed" + if (endpoint.isBlank()) " endpoint=NONE" else "")
+                if (config.syncIntervalSeconds > 0 || queued > 0) {
+                    AppLogger.d(TAG, "Sync tick: queue=$queued allowed=$allowed" + if (config.endpoint.isBlank()) " endpoint=NONE" else "")
                 }
                 if (!allowed) {
+                    due.refused()
                     continue
                 }
+                if (due.reconnectedSinceFailure()) backoffStep = 0
+                due.started()
                 val rateLimitWait = rateLimitWaitSeconds()
                 if (rateLimitWait > 0) {
                     AppLogger.d(TAG, "Sync skipped: rate limited for ${rateLimitWait}s")
+                    due.failed()
+                    backoffServed = waitForRetry(rateLimitWait)
                     continue
                 }
 
-                if (endpoint.isNotBlank() && (queued > 0 || dbHelper.getQueuedTransitionCount() > 0)) {
+                if (config.endpoint.isNotBlank() && (queued > 0 || dbHelper.getQueuedTransitionCount() > 0)) {
                     if (syncMutex.isLocked) AppLogger.d(TAG, "Sync tick waiting for the running sync")
                     val errorMessage: String? = syncMutex.withLock {
                         try {
@@ -150,10 +192,14 @@ class SyncManager(
                                     AppLogger.i(TAG, "Sync restored")
                                 }
                                 consecutiveFailures = 0
+                                // A rate limit names its own wait, so only other cut-offs climb
+                                if (!due.hasFailed || rateLimitWaitSeconds() > 0) backoffStep = 0
                                 null
                             } else {
                                 "Sync failed"
                             }
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             AppLogger.e(TAG, "Sync error", e)
                             e.message ?: "Sync error"
@@ -169,8 +215,20 @@ class SyncManager(
                                 getCachedQueuedCount()
                             )
                         }
-                        applyBackoffDelay()
+                        due.failed()
                     }
+                    // A pass cut off after some rows is retried like a failed one, but never later than the interval.
+                    // Instant mode retries it on its own interval.
+                    if (errorMessage != null || (due.hasFailed && config.syncIntervalSeconds > 0)) {
+                        val step = SyncSchedule.backoffSeconds(++backoffStep)
+                        val backoffSeconds = if (errorMessage != null) step else minOf(step, config.syncIntervalSeconds.toLong())
+                        AppLogger.w(TAG, "Backoff: ${backoffSeconds}s")
+                        // Instant mode adds its retry interval to the backoff
+                        backoffServed = waitForRetry(backoffSeconds) && config.syncIntervalSeconds > 0
+                    }
+                } else {
+                    backoffStep = 0
+                    due.done()
                 }
             }
         }
@@ -179,9 +237,30 @@ class SyncManager(
         colotaJob = colota?.takeIf { paired }?.let { uploads ->
             scope.launch {
                 if (isSyncAllowed()) uploads.started()
+                var retryInMs: Long? = null
                 while (isActive) {
-                    delay(maxOf(syncIntervalSeconds.toLong(), COLOTA_MIN_INTERVAL_SECONDS) * 1000L)
-                    if (isSyncAllowed()) uploads.run(userAsked = false)
+                    val waitMs = retryInMs ?: (maxOf(config.syncIntervalSeconds.toLong(), COLOTA_MIN_INTERVAL_SECONDS) * 1000L)
+                    retryInMs = null
+                    val cutOff = withTimeoutOrNull(waitMs) {
+                        merge(colotaCutOff.receiveAsFlow().map { true }, colotaDue.reconnects(waitMs).map { false }).first()
+                    }
+                    if (cutOff == true) {
+                        if (uploads.willRetry) retryInMs = uploads.holdMs()
+                        continue
+                    }
+                    if (!isSyncAllowed()) {
+                        colotaDue.refused()
+                        continue
+                    }
+                    val reconnected = colotaDue.reconnectedSinceFailure()
+                    colotaDue.started()
+                    uploads.run(userAsked = false, reconnected = reconnected)
+                    if (uploads.willRetry) {
+                        colotaDue.failed()
+                        retryInMs = uploads.holdMs()
+                    } else {
+                        colotaDue.done()
+                    }
                 }
             }
         }
@@ -190,7 +269,7 @@ class SyncManager(
             scope.launch {
                 while (isActive) {
                     delay(LIVE_INTERVAL_SECONDS * 1000L)
-                    sharing.run(online = networkMonitor.isNetworkAvailable(), offlineMode = isOfflineMode)
+                    sharing.run(online = !config.isOfflineMode && networkMonitor.isNetworkAvailable())
                 }
             }
         }
@@ -206,8 +285,9 @@ class SyncManager(
         AppLogger.d(TAG, "Periodic sync stopped")
     }
 
-    suspend fun manualFlush() {
-        if (endpoint.isBlank()) return
+    /** [userAsked] sends whatever the sync condition says; an automatic flush stops once it is no longer met. */
+    suspend fun manualFlush(userAsked: Boolean = true) {
+        if (config.endpoint.isBlank()) return
         if (syncMutex.isLocked) AppLogger.d(TAG, "Manual flush waiting for the running sync")
         waitingFlushTotal = dbHelper.getQueuedCount()
         var total = 0
@@ -216,12 +296,22 @@ class SyncManager(
             syncMutex.withLock {
                 waitingFlushTotal = null
                 total = dbHelper.getQueuedCount()
+                due.flushStarted()
+                val sentTo = config.endpoint
                 val rateLimitWait = rateLimitWaitSeconds()
                 if (rateLimitWait > 0) {
                     AppLogger.d(TAG, "Manual flush skipped: rate limited for ${rateLimitWait}s")
                 } else {
                     AppLogger.d(TAG, "Manual flush started: $total items in queue")
-                    pass = syncQueue { sent, failed -> LocationServiceModule.sendSyncProgressEvent(sent, failed, total) }
+                    pass = syncQueue(userAsked) { sent, failed -> LocationServiceModule.sendSyncProgressEvent(sent, failed, total) }
+                }
+                if (!pass.stopped && rateLimitWait <= 0) {
+                    due.done()
+                } else {
+                    // A new server hasn't failed yet
+                    if (config.endpoint != sentTo) due.refused() else due.failed()
+                    // In instant mode it would start the retry interval over
+                    if (config.syncIntervalSeconds > 0) waitChanged.trySend(Unit)
                 }
             }
         } finally {
@@ -236,65 +326,96 @@ class SyncManager(
     }
 
     suspend fun syncColotaNow() {
-        if (!isOfflineMode) colota?.run(userAsked = true)
+        val uploads = colota?.takeIf { !config.isOfflineMode } ?: return
+        colotaDue.flushStarted()
+        uploads.run(userAsked = true)
+        if (uploads.willRetry) {
+            colotaDue.failed()
+            colotaCutOff.trySend(Unit)
+        } else {
+            colotaDue.done()
+        }
     }
 
-    suspend fun queueAndSend(locationId: Long, payload: JSONObject, bypassInterval: Boolean = false) {
-        if (isOfflineMode) {
-            AppLogger.d(TAG, "Skipping queue for location $locationId - offline mode")
+    suspend fun queueAndSend(locationId: Long, payload: JSONObject, bypassInterval: Boolean = false) =
+        queueAndSendAll(listOf(locationId to payload), bypassInterval)
+
+    /** Queues all [points] (location id to payload) before the first send, which can wait out a network timeout. */
+    suspend fun queueAndSendAll(points: List<Pair<Long, JSONObject>>, bypassInterval: Boolean = false) {
+        if (config.isOfflineMode) {
+            AppLogger.d(TAG, "Skipping queue for ${points.size} location(s) - offline mode")
             return
         }
 
-        val queueId = dbHelper.addToQueue(locationId, payload.toString())
-
-        invalidateQueueCache()
-
-        if (endpoint.isBlank()) {
-            AppLogger.d(TAG, "Queued location $locationId - no endpoint configured")
-            return
-        }
-
-        if ((syncIntervalSeconds == 0 || bypassInterval) && isSyncAllowed()) {
-            // Registered before the lock check: a later pass skips this row, a running one may already hold it
-            instantInFlight.add(queueId)
-            try {
-                if (syncMutex.isLocked) {
-                    AppLogger.d(TAG, "Instant send deferred: a sync is running")
-                    return
-                }
-                if (rateLimitWaitSeconds() > 0) {
-                    AppLogger.d(TAG, "Instant send deferred: rate limited")
-                    return
-                }
-                AppLogger.d(TAG, "Instant send")
-                val result = networkManager.sendToEndpoint(payload, endpoint, authHeaders, httpMethod, apiFormat)
-
-                if (result == BatchResult.Success) {
-                    dbHelper.markLocationsSent(listOf(locationId))
-                    dbHelper.removeFromQueueByLocationId(locationId)
-                    invalidateQueueCache()
-                    markSuccess()
-                } else {
-                    if (result is BatchResult.RateLimited) noteRateLimit(result.retryAfterSeconds)
-                    retryReason(result)?.let { dbHelper.incrementRetryCount(queueId, it) }
-                }
-            } finally {
-                instantInFlight.remove(queueId)
+        val queueIds = mutableListOf<Long>()
+        try {
+            points.forEach { (locationId, payload) ->
+                val queueId = dbHelper.addToQueue(locationId, payload.toString())
+                queueIds.add(queueId)
+                // Registered at once: a later pass skips this row, a running one may already hold it
+                instantInFlight.add(queueId)
             }
+            invalidateQueueCache()
+
+            val current = config
+            if (current.endpoint.isBlank()) {
+                AppLogger.d(TAG, "Queued ${points.size} location(s) - no endpoint configured")
+                return
+            }
+            if (current.syncIntervalSeconds != 0 && !bypassInterval) return
+            if (syncMutex.isLocked) {
+                AppLogger.d(TAG, "Instant send deferred: a sync is running")
+                return
+            }
+            points.forEachIndexed { i, (locationId, payload) -> sendInstantly(queueIds[i], locationId, payload) }
+        } finally {
+            instantInFlight.removeAll(queueIds)
         }
     }
 
-    suspend fun queueTransitions(payloads: List<JSONObject>) {
-        if (payloads.isEmpty() || isOfflineMode) return
-        payloads.forEach { dbHelper.addTransition(it.toString()) }
-        if (endpoint.isNotBlank() && isSyncAllowed()) manualFlush()
+    private suspend fun sendInstantly(queueId: Long, locationId: Long, payload: JSONObject) {
+        val current = config
+        if (!isSyncAllowed(current)) return
+        if (rateLimitWaitSeconds() > 0) {
+            AppLogger.d(TAG, "Instant send deferred: rate limited")
+            return
+        }
+        AppLogger.d(TAG, "Instant send")
+        val result = networkManager.sendToEndpoint(
+            payload, current.endpoint, current.authHeaders, current.httpMethod, current.apiFormat
+        )
+
+        if (result == BatchResult.Success) {
+            dbHelper.markLocationsSent(listOf(locationId))
+            dbHelper.removeFromQueueByLocationId(locationId)
+            invalidateQueueCache()
+            markSuccess()
+        } else {
+            if (result is BatchResult.RateLimited) noteRateLimit(result.retryAfterSeconds)
+            retryReason(result)?.let { dbHelper.incrementRetryCount(queueId, it) }
+        }
     }
 
-    fun isSyncAllowed(): Boolean {
-        if (isOfflineMode || !networkMonitor.isNetworkAvailable()) return false
-        val allowed = SyncConditions.met(syncCondition, networkMonitor) { networkMonitor.isConnectedToSsid(syncSsid) }
-        if (!allowed && syncCondition != "any") {
-            AppLogger.d(TAG, "Sync skipped: condition=$syncCondition not met")
+    /** Stores the events before [savePoints], which can wait out network timeouts, and sends them after it. */
+    suspend fun queueTransitions(payloads: List<JSONObject>, savePoints: suspend () -> Unit) {
+        if (config.isOfflineMode) return savePoints()
+        eventsHeld.incrementAndGet()
+        try {
+            payloads.forEach { dbHelper.addTransition(it.toString()) }
+            savePoints()
+        } finally {
+            eventsHeld.decrementAndGet()
+        }
+        if (config.endpoint.isNotBlank() && isSyncAllowed()) manualFlush(userAsked = false)
+    }
+
+    fun isSyncAllowed(): Boolean = isSyncAllowed(config)
+
+    private fun isSyncAllowed(current: Config): Boolean {
+        if (current.isOfflineMode || !networkMonitor.isNetworkAvailable()) return false
+        val allowed = SyncConditions.met(current.syncCondition, networkMonitor) { networkMonitor.isConnectedToSsid(current.syncSsid) }
+        if (!allowed && current.syncCondition != "any") {
+            AppLogger.d(TAG, "Sync skipped: condition=${current.syncCondition} not met")
         }
         return allowed
     }
@@ -307,8 +428,10 @@ class SyncManager(
 
     private suspend fun performSyncAndCheckSuccess(): Boolean {
         val countBefore = pendingCount()
-        val pass = syncQueue(onProgress = null)
+        val pass = syncQueue(userAsked = false)
         val countAfter = pendingCount()
+        // Cut off after some rows it counts as a success, but the rest is still due
+        if (pass.stopped) due.failed() else due.done()
 
         invalidateQueueCache()
 
@@ -328,31 +451,28 @@ class SyncManager(
         AppLogger.w(TAG, "Rate limited: holding uploads for ${wait}s")
     }
 
-    private suspend fun applyBackoffDelay() {
-        val backoffSeconds = SyncSchedule.backoffSeconds(consecutiveFailures)
+    /** False when a changed connection ended it early. */
+    private suspend fun waitForRetry(seconds: Long): Boolean =
+        withTimeoutOrNull(seconds * 1000L) { due.awaitConnectionChange() } == null
 
-        AppLogger.w(TAG, "Backoff: ${backoffSeconds}s")
+    /** What one pass moved. Rows that failed or were recorded during it may still be queued. */
+    data class SyncPass(val sent: Int, val failed: Int, val skippedInFlight: Int = 0, val stopped: Boolean = false)
 
-        delay(backoffSeconds * 1000L)
-    }
-
-    /** What one pass moved. It caps at [MAX_BATCHES_PER_SYNC], so it need not empty the queue. */
-    data class SyncPass(val sent: Int, val failed: Int, val skippedInFlight: Int = 0)
-
-    private suspend fun syncQueue(onProgress: ((sent: Int, failed: Int) -> Unit)? = null): SyncPass = coroutineScope {
-        // Snapshot volatile config so it stays consistent for the entire sync pass
-        val currentEndpoint = endpoint
-        val currentAuthHeaders = authHeaders
-        val currentHttpMethod = httpMethod
-        val currentApiFormat = apiFormat
-        val currentBatchSize = overlandBatchSize
+    private suspend fun syncQueue(
+        userAsked: Boolean,
+        onProgress: ((sent: Int, failed: Int) -> Unit)? = null
+    ): SyncPass = coroutineScope {
+        // One server for the entire pass; maySend and sendsTransitions read the live settings
+        val current = config
+        val fetchSize = if (current.apiFormat == ApiFormat.OVERLAND_BATCH) current.overlandBatchSize else 50
+        val maxBatches = dbHelper.getQueuedCount() / fetchSize + EXTRA_BATCHES_PER_SYNC
         var totalProcessed = 0
         var totalSucceeded = 0
         var totalFailed = 0
         var skippedInFlight = 0
         var batchNumber = 1
-        // Rows that failed without a bump stay at the head of the queue, so a later fetch would post them again
-        val keptInPlace = mutableSetOf<Long>()
+        // A failed row stays queued, so a later fetch would post it again
+        val attempted = mutableSetOf<Long>()
         var passStopped = false
 
         // Every chunk reports, sent or not: silence reads as a dead service and frees Sync Now mid-pass
@@ -361,31 +481,40 @@ class SyncManager(
             else waitingFlushTotal?.let { LocationServiceModule.sendSyncProgressEvent(totalSucceeded, totalFailed, it) }
         }
 
-        while (isActive && batchNumber <= MAX_BATCHES_PER_SYNC) {
-            val fetchSize = if (currentApiFormat == ApiFormat.OVERLAND_BATCH) currentBatchSize else 50
-            val fetched = dbHelper.getQueuedLocations(fetchSize)
-            val queued = fetched.filterNot { it.queueId in instantInFlight || it.queueId in keptInPlace }
+        // A long pass can outlive its Wi-Fi or its server. "Sync first" turns offline mode on while its flush still runs.
+        fun maySend() = config.endpoint == current.endpoint && (userAsked || isSyncAllowed())
+
+        while (isActive && batchNumber <= maxBatches) {
+            if (!maySend()) {
+                AppLogger.d(TAG, "Sync pass stopped: the connection or the settings changed")
+                passStopped = true
+                break
+            }
+            // The failed rows may come first, so without the extra they would fill the fetch and end the pass
+            val fetched = dbHelper.getQueuedLocations(fetchSize + totalFailed)
+            val queued = fetched.filterNot { it.queueId in instantInFlight || it.queueId in attempted }.take(fetchSize)
+            attempted += queued.map { it.queueId }
             skippedInFlight += fetched.count { it.queueId in instantInFlight }
             if (queued.isEmpty()) {
                 if (totalProcessed > 0) {
-                    val kept = if (keptInPlace.isEmpty()) "" else ", ${keptInPlace.size} kept for the next sync"
+                    val kept = if (totalFailed == 0) "" else ", $totalFailed kept for the next sync"
                     AppLogger.d(TAG, "Sync complete: $totalProcessed items in ${batchNumber - 1} batches$kept")
                 }
                 break
             }
 
-            AppLogger.d(TAG, "Processing batch $batchNumber/$MAX_BATCHES_PER_SYNC: ${queued.size} items")
+            AppLogger.d(TAG, "Processing batch $batchNumber/$maxBatches: ${queued.size} items")
 
             val processedBefore = totalProcessed
 
-            if (currentApiFormat == ApiFormat.OVERLAND_BATCH) {
-                val result = batchSender.sendBatchRecursive(queued, currentEndpoint, currentAuthHeaders) { sent, failed ->
+            if (current.apiFormat == ApiFormat.OVERLAND_BATCH) {
+                val stop = batchSender.sendBatchRecursive(queued, current.endpoint, current.authHeaders) { sent, failed ->
                     totalProcessed += sent
                     totalSucceeded += sent
                     totalFailed += failed
                     reportProgress()
                 }
-                if (result.stop) {
+                if (stop) {
                     AppLogger.d(TAG, "Sync pass stopped: the server is unreachable, failing or rate limiting")
                     passStopped = true
                     break
@@ -394,7 +523,7 @@ class SyncManager(
                 var stopped: String? = null
                 for (chunk in queued.chunked(10)) {
                     val result = pointSender.sendChunk(
-                        chunk, currentEndpoint, currentAuthHeaders, currentHttpMethod, currentApiFormat, keptInPlace
+                        chunk, current.endpoint, current.authHeaders, current.httpMethod, current.apiFormat
                     )
                     totalProcessed += result.sent
                     totalSucceeded += result.sent
@@ -414,28 +543,32 @@ class SyncManager(
 
             if (totalProcessed == processedBefore) {
                 AppLogger.d(TAG, "No progress in batch $batchNumber, stopping sync pass")
+                // The least tried rows come first, so behind a full batch of new ones more may follow
+                if (queued.size == fetchSize && queued.last().retryCount == 0) passStopped = true
                 break
             }
 
             batchNumber++
         }
 
-        if (batchNumber > MAX_BATCHES_PER_SYNC) {
+        if (batchNumber > maxBatches) {
             AppLogger.w(TAG, "Sync paused: reached batch limit. Remaining items will sync next cycle.")
         }
 
         var eventsSent = 0
-        if (!sendsTransitions) {
+        if (!config.sendsTransitions) {
             // Unsendable events would count as pending forever and fail every pass
             val dropped = dbHelper.clearTransitions()
             if (dropped > 0) AppLogger.d(TAG, "Dropped $dropped geofence events that are no longer sent")
-        } else if (!passStopped && batchNumber <= MAX_BATCHES_PER_SYNC && isActive) {
+        } else if (!passStopped && batchNumber <= maxBatches && eventsHeld.get() == 0 && isActive) {
             // A capped pass leaves points queued, and an event must not overtake its point
-            eventsSent = if (currentApiFormat == ApiFormat.OVERLAND_BATCH) {
-                transitionSender.sendAlone(currentEndpoint, currentAuthHeaders)
+            val events = if (current.apiFormat == ApiFormat.OVERLAND_BATCH) {
+                transitionSender.sendAlone(current.endpoint, current.authHeaders)
             } else {
-                transitionSender.sendEach(currentEndpoint, currentAuthHeaders, currentHttpMethod)
+                transitionSender.sendEach(current.endpoint, current.authHeaders, current.httpMethod)
             }
+            eventsSent = events.sent
+            passStopped = events.stopped
         }
 
         invalidateQueueCache()
@@ -444,18 +577,18 @@ class SyncManager(
             markSuccess()
         }
 
-        SyncPass(totalSucceeded, totalFailed, skippedInFlight)
+        SyncPass(totalSucceeded, totalFailed, skippedInFlight, passStopped)
     }
 
     private fun calculateNextSyncDelay(resumingWait: Boolean): Long {
-        if (syncIntervalSeconds <= 0) {
+        if (config.syncIntervalSeconds <= 0) {
             return if (getCachedQueuedCount() > 0 || dbHelper.getQueuedTransitionCount() > 0) {
-                retryIntervalSeconds.toLong()
+                config.retryIntervalSeconds.toLong()
             } else {
                 30L
             }
         }
 
-        return schedule.nextPeriodicDelaySeconds(syncIntervalSeconds, resumingWait)
+        return schedule.nextPeriodicDelaySeconds(config.syncIntervalSeconds, resumingWait)
     }
 }

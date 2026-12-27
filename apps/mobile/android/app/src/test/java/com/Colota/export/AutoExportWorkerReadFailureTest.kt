@@ -68,8 +68,8 @@ class AutoExportWorkerReadFailureTest {
 
     @Test
     fun `a page read that fails after rows were written retries and leaves the watermark alone`() {
-        every { spy.getLocationsByDateRange(any(), any(), any(), any()) } answers {
-            if (arg<Int>(3) == 0) listOf(mapOf("latitude" to 52.0, "longitude" to 13.0, "timestamp" to 1700000500L))
+        every { spy.getLocationsPage(any(), any(), any(), any()) } answers {
+            if (arg<Map<String, Any?>?>(1) == null) listOf(mapOf("latitude" to 52.0, "longitude" to 13.0, "timestamp" to 1700000500L))
             else throw SQLiteException("disk I/O error")
         }
 
@@ -83,7 +83,7 @@ class AutoExportWorkerReadFailureTest {
 
     @Test
     fun `a CursorWindow IllegalStateException retries instead of blaming the directory`() {
-        every { spy.getLocationsByDateRange(any(), any(), any(), any()) } throws IllegalStateException("Couldn't read row 0, col 0 from CursorWindow")
+        every { spy.getLocationsPage(any(), any(), any(), any()) } throws IllegalStateException("Couldn't read row 0, col 0 from CursorWindow")
 
         val result = runWorker()
 

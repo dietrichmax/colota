@@ -4,8 +4,7 @@
  */
 
 import { type DateRange, type Span, unitOf } from "../../../history/range.ts"
-import { ChipGroup } from "../../ui/ChipGroup.tsx"
-import "./SpanSwitch.css"
+import { Choices } from "../../ui/Choices.tsx"
 
 const SPANS: { value: Span; label: string }[] = [
   { value: "day", label: "Day" },
@@ -20,7 +19,7 @@ type Props = { range: DateRange; onPick: (span: Span) => void }
 export function SpanSwitch({ range, onPick }: Props) {
   const unit = unitOf(range)
   return (
-    <ChipGroup
+    <Choices
       className="span-switch"
       label="Show"
       options={SPANS}

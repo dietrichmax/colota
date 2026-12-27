@@ -145,6 +145,7 @@ const preview = (over: Record<string, unknown> = {}) => ({
   newRows: 3481,
   dateRangeStartSec: 1552348800,
   dateRangeEndSec: 1788854400,
+  truncated: false,
   canQueueForSync: true,
   ...over
 })
@@ -278,6 +279,21 @@ describe("ExportImportScreen", () => {
       expect(api.getByText("Skipping 12,415 duplicates and 12 unusable rows.")).toBeTruthy()
       expect(api.getByTestId("import-commit-btn")).toBeTruthy()
       expect(api.queryByTestId("import-file-row")).toBeNull()
+    })
+
+    it("warns that a file which ends too early may lack points, and still imports what is there", async () => {
+      const api = renderScreen()
+      await api.findByText("12,483")
+
+      await stage(api, { truncated: true })
+
+      expect(await api.findByText(/ends too early/)).toBeTruthy()
+      expect(api.getByTestId("import-commit-btn")).toBeEnabled()
+      fireEvent.press(api.getByTestId("import-discard-btn"))
+
+      await stage(api)
+      expect(await api.findByTestId("preview-state")).toBeTruthy()
+      expect(api.queryByText(/ends too early/)).toBeNull()
     })
 
     // The reasoning moved off the card into the confirmation, so it has to actually arrive there.

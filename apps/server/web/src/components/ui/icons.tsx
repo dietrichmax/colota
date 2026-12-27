@@ -58,6 +58,9 @@ export const SettingsIcon = glyph("settings", 24)
 export const FullScreenIcon = glyph("maximize", 20)
 export const ExitFullScreenIcon = glyph("minimize", 20)
 export const UploadIcon = glyph("upload", 20)
+export const ClockIcon = glyph("clock", 20)
+export const TripIcon = glyph("route", 20)
+export const PointIcon = glyph("map-pin", 20)
 export const MoreIcon = glyph("ellipsis-vertical", 20)
 export const TrashIcon = glyph("trash-2", 20)
 export const RenameIcon = glyph("pencil", 20)
@@ -66,6 +69,9 @@ export const UsersIcon = glyph("users", 20)
 export const BackupIcon = glyph("archive", 20)
 export const StorageIcon = glyph("hard-drive", 20)
 export const TransferIcon = glyph("file-up", 20)
+export const MapIcon = glyph("map", 20)
+export const ImageIcon = glyph("image", 20)
+export const LayersIcon = glyph("layers", 20)
 
 /** The app's History mark on Lucide's grid: a track from a solid disc to a ring, the two ends the map draws on a trip. */
 export function TrackMark({ size = 24, strokeWidth = 1.5 }: Props) {
@@ -77,6 +83,16 @@ export function TrackMark({ size = 24, strokeWidth = 1.5 }: Props) {
       />
       <circle cx="16" cy="5.07" r="2" fill="currentColor" stroke="none" />
       <circle cx="16" cy="18.93" r="2.4" vectorEffect="non-scaling-stroke" />
+    </svg>
+  )
+}
+
+/** A compass needle whose north half is filled, since Lucide's points north-east and looks the same from both ends. */
+export function NeedleIcon({ size = 20, strokeWidth = 1.5 }: Props) {
+  return (
+    <svg {...svgProps} width={size} height={size} strokeWidth={strokeWidth}>
+      <path d="M12 3 7.5 12h9z" fill="currentColor" vectorEffect="non-scaling-stroke" />
+      <path d="M7.5 12 12 21l4.5-9" vectorEffect="non-scaling-stroke" />
     </svg>
   )
 }

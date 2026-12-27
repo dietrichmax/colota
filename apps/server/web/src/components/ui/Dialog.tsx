@@ -4,6 +4,7 @@
  */
 
 import { type ReactNode, type RefObject, useId } from "react"
+import { useCloseBeside } from "../../hooks/useCloseBeside.ts"
 import "./Dialog.css"
 
 type Props = {
@@ -11,19 +12,25 @@ type Props = {
   title: string
   subtitle?: string
   children: ReactNode
+  /** Keeps the dialog open while it works, so a failure still has a place to show. */
+  busy?: boolean
   onClose?: () => void
 }
 
 /** A modal card with a title; a click beside it closes it. Opened with `showModal()`. */
-export function Dialog({ ref, title, subtitle, children, onClose }: Props) {
+export function Dialog({ ref, title, subtitle, children, busy, onClose }: Props) {
   const titleId = useId()
+  const closeBeside = useCloseBeside(ref)
   return (
     <dialog
       ref={ref}
       className="dialog floating"
       aria-labelledby={titleId}
+      closedby={busy ? "none" : undefined}
+      // For a browser without closedby
+      onCancel={(event) => busy && event.preventDefault()}
       onClose={onClose}
-      onClick={(event) => event.target === ref.current && ref.current.close()}
+      {...(busy ? {} : closeBeside)}
     >
       <div className="dialog-body">
         <div>

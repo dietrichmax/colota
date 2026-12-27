@@ -1,4 +1,4 @@
-{{- /* (dict "rows" rows-from-row.html "card" bool, default true): ListItems, in their own Card unless card is false. */ -}}
+{{- /* (dict "rows" rows-from-row.html "card" bool, default true, "flat" bool): ListItems, in their own Card unless card is false, or on the page between hairlines when flat. */ -}}
 {{- $inner := "" }}
 {{- range $n, $r := .rows }}
   {{- $item := "" }}
@@ -8,4 +8,4 @@
   {{- $trail := partial "icon.html" (dict "name" (cond $r.external "external-link" "chevron-right") "class" "row-trail") }}
   {{- $inner = printf `%s%s<a class="row" href="%s">%s <span class="row-text"><span class="row-label">%s</span>%s</span>%s</a>` $inner $item ($r.href | htmlEscape) $icon ($r.label | htmlEscape) $sub $trail }}
 {{- end }}
-{{- if eq .card false }}{{ $inner | safeHTML }}{{ else }}<div class="card rows">{{ $inner | safeHTML }}</div>{{ end -}}
+{{- if .flat }}<div class="rows flat">{{ $inner | safeHTML }}</div>{{ else if eq .card false }}{{ $inner | safeHTML }}{{ else }}<div class="card rows">{{ $inner | safeHTML }}</div>{{ end -}}

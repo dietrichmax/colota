@@ -6,7 +6,7 @@ enableRobotsTXT = true
 enableGitInfo = true
 
 [params]
-  description = "Colota is a self-hosted GPS tracking app for Android. Send your location to your own server, work offline and keep your data private."
+  description = "Record your location history on your Android phone, offline and without an account. Import Google Timeline and sync to your own server if you want one."
   editBase = "/tree/main/apps/docs/"
 
   [params.author]
@@ -57,3 +57,6 @@ enableGitInfo = true
   [[module.mounts]]
     source = "static"
     target = "static"
+  [[module.mounts]]
+    source = "static/img/screenshots"
+    target = "assets/screenshots"

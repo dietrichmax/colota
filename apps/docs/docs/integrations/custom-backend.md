@@ -1,11 +1,11 @@
 ---
-title: "Custom Backend"
+title: "Custom backend"
 description: "Minimum requirements, default payload and a minimal server"
 ---
 
 Colota works with any backend that accepts HTTP requests (POST with JSON body or GET with query parameters).
 
-## Minimum Requirements
+## Minimum requirements
 
 Your server needs to:
 
@@ -16,7 +16,7 @@ Your server needs to:
 
 HTTPS is required for public endpoints. HTTP is restricted to private/local addresses at the network level. Self-signed certificates are supported - see [Connection](/docs/configuration/connection#endpoint-url). On Android 17+, connecting to local network addresses (not localhost) requires the Local Network Access permission, which Colota requests when you use **Test connection**.
 
-## Default Payload
+## Default payload
 
 ```json
 {
@@ -32,9 +32,9 @@ HTTPS is required for public endpoints. HTTP is restricted to private/local addr
 }
 ```
 
-See the [API Reference](/docs/api-reference) for field types, units, and which fields are always present vs. conditional.
+See the [API reference](/docs/api-reference) for field types, units, and which fields are always present vs. conditional.
 
-## Minimal Server Example
+## Minimal server example
 
 A minimal Node.js server that stores locations:
 
@@ -74,7 +74,7 @@ def receive_location():
     return '', 200
 ```
 
-## Reverse Proxy
+## Reverse proxy
 
 If your backend is behind a reverse proxy, make sure to forward the original headers.
 
@@ -91,7 +91,7 @@ location /api/location {
 
 **Caddy:**
 
-```
+```text {title="Caddyfile"}
 your-domain.com {
     reverse_proxy /api/location localhost:3000
 }
@@ -99,7 +99,7 @@ your-domain.com {
 
 ## Configuration
 
-1. Go to **Settings > Connection > Request format**
+1. Go to **Settings › Connection › Request format**
 2. Select the **Custom** template (or start from any template and modify)
 3. Set your endpoint URL
 4. Customize [field mapping](/docs/configuration/request-format) to match your API

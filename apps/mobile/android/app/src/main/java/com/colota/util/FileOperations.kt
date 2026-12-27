@@ -9,7 +9,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.core.content.FileProvider
 import com.facebook.react.bridge.ReactApplicationContext
 import java.io.File
@@ -82,17 +81,6 @@ class FileOperations(private val context: ReactApplicationContext) {
     }
     
     /**
-     * Deletes a file
-     * @param filePath Absolute path to the file
-     */
-    fun deleteFile(filePath: String) {
-        val file = File(filePath)
-        if (file.canonicalPath.startsWith(context.cacheDir.canonicalPath) && file.exists()) {
-            file.delete()
-        }
-    }
-    
-    /**
      * Copies text to the system clipboard
      * @param text Content to copy
      * @param label Clipboard label (shown in some Android versions)
@@ -102,9 +90,4 @@ class FileOperations(private val context: ReactApplicationContext) {
         val clip = ClipData.newPlainText(label, text)
         clipboard.setPrimaryClip(clip)
     }
-
-    /**
-     * Gets the cache directory path
-     */
-    fun getCacheDirectory(): String = context.cacheDir.absolutePath
 }

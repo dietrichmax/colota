@@ -14,7 +14,7 @@ export function AccountCards({ title }: { title: string }) {
   const historyId = useId()
   return (
     <>
-      <Rows label={title} titled bare>
+      <Rows label={title} titled>
         <Card>
           <div className="fields">
             <TextField label="Name" name="name" autoComplete="name" required maxLength={100} />
@@ -31,7 +31,7 @@ export function AccountCards({ title }: { title: string }) {
           </div>
         </Card>
       </Rows>
-      <Card tight well aria-labelledby={historyId}>
+      <Card tight aria-labelledby={historyId}>
         <h2 id={historyId}>Your password also unlocks your history</h2>
         <p>
           Your locations are stored encrypted. Your password opens them in the browser, so a password manager can keep

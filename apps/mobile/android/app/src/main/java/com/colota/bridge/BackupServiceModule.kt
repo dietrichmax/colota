@@ -70,9 +70,6 @@ class BackupServiceModule(reactContext: ReactApplicationContext) :
         private const val SERVICE_STOP_TIMEOUT_MS = 5_000L
         private const val SERVICE_STOP_POLL_MS = 50L
 
-        private const val REQUEST_PICK_DESTINATION = 9101
-        private const val REQUEST_PICK_SOURCE = 9102
-
         private const val MIME_BACKUP = "application/octet-stream"
 
         internal fun defaultBackupFilename(now: Date = Date()): String =
@@ -96,7 +93,6 @@ class BackupServiceModule(reactContext: ReactApplicationContext) :
         pickerCoordinator.pickCreateDocument(
             mime = MIME_BACKUP,
             defaultName = defaultBackupFilename(),
-            requestCode = REQUEST_PICK_DESTINATION,
             promise = promise,
         )
     }
@@ -106,7 +102,6 @@ class BackupServiceModule(reactContext: ReactApplicationContext) :
         pickerCoordinator.pickOpenDocument(
             mime = MIME_BACKUP,
             extraMimes = null,
-            requestCode = REQUEST_PICK_SOURCE,
             promise = promise,
         )
     }
@@ -222,8 +217,6 @@ class BackupServiceModule(reactContext: ReactApplicationContext) :
                     Arguments.createMap().apply {
                         putString("createdAt", manifest.optString("createdAt", ""))
                         putString("appVersion", manifest.optString("appVersion", ""))
-                        putInt("appBuild", manifest.optInt("appBuild", 0))
-                        putInt("schemaDb", manifest.optJSONObject("schema")?.optInt("db", -1) ?: -1)
                     }
                 )
             } catch (e: Exception) {

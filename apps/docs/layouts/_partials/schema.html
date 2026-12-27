@@ -33,7 +33,7 @@
   {{- $graph = $graph | append (dict
     "@type" "TechArticle"
     "headline" .Title
-    "description" .Description
+    "description" (or .Params.metaDescription .Description)
     "url" .Permalink
     "inLanguage" "en"
     "author" $author

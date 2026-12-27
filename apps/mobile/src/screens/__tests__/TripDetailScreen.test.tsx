@@ -15,6 +15,14 @@ jest.mock("../../services/NativeLocationService", () => ({
   }
 }))
 
+jest.mock("../../services/ColotaServerService", () => ({
+  __esModule: true,
+  default: {
+    getStatus: jest.fn().mockResolvedValue(null),
+    moveToTrash: jest.fn().mockResolvedValue(1)
+  }
+}))
+
 jest.mock("../../services/modalService", () => ({
   showAlert: jest.fn(),
   showConfirm: jest.fn().mockResolvedValue(false),
@@ -119,11 +127,14 @@ jest.mock("lucide-react-native", () => {
 })
 
 import { TripDetailScreen } from "../TripDetailScreen"
+import ColotaServerService from "../../services/ColotaServerService"
 import NativeLocationService from "../../services/NativeLocationService"
 import { showConfirm, showAlert, showPrompt } from "../../services/modalService"
 import { BOUNDARY_ACTION_SPLIT } from "../../types/global"
 import { space, size } from "../../constants"
 import { loadDisplayPreferences } from "../../utils/geo"
+
+const recording = { uploadedAt: 1, failure: null, httpStatus: null, held: {} }
 
 function makeTrip(pointCount: number): Trip {
   const locations = Array.from({ length: pointCount }, (_, i) => ({
@@ -385,6 +396,41 @@ describe("TripDetailScreen - header and stepper", () => {
 
     await waitFor(() => expect(NativeLocationService.exportTripsToFile).toHaveBeenCalled())
     expect((NativeLocationService.exportTripsToFile as jest.Mock).mock.calls[0][2]).toBe("colota_trip1_2026-10-28.gpx")
+  })
+
+  it("deletes the trip's seconds from the phone when no Colota Server account records here", async () => {
+    ;(showConfirm as jest.Mock).mockResolvedValueOnce(true)
+    const trip = makeTrip(3)
+    const props = makeProps(trip)
+    render(<TripDetailScreen {...props} />)
+    await act(async () => {})
+
+    fireEvent.press(headerRight(props).getByLabelText("Delete trip"))
+
+    await waitFor(() =>
+      expect(NativeLocationService.deleteLocationsInRange).toHaveBeenCalledWith(trip.startTime, trip.endTime)
+    )
+    expect(showConfirm).toHaveBeenCalledWith(expect.objectContaining({ confirmText: "Delete" }))
+    expect(ColotaServerService.moveToTrash).not.toHaveBeenCalled()
+  })
+
+  it("moves the trip to the trash on the phone that records for a Colota Server account", async () => {
+    ;(ColotaServerService.getStatus as jest.Mock).mockResolvedValueOnce(recording)
+    ;(showConfirm as jest.Mock).mockResolvedValueOnce(true)
+    const trip = makeTrip(3)
+    const props = makeProps(trip)
+    render(<TripDetailScreen {...props} />)
+    await act(async () => {})
+
+    fireEvent.press(headerRight(props).getByLabelText("Delete trip"))
+
+    await waitFor(() =>
+      expect(ColotaServerService.moveToTrash).toHaveBeenCalledWith("trip", [
+        { start: trip.startTime, end: trip.endTime }
+      ])
+    )
+    expect(showConfirm).toHaveBeenCalledWith(expect.objectContaining({ confirmText: "Move to trash" }))
+    expect(NativeLocationService.deleteLocationsInRange).not.toHaveBeenCalled()
   })
 
   it("keeps Delete in the app bar beside Export", async () => {

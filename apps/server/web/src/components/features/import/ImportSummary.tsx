@@ -5,6 +5,7 @@
 
 import { monthName } from "../../../import/progress.ts"
 import { monthOf, type Survey } from "../../../import/run.ts"
+import { Card } from "../../ui/Card.tsx"
 import { Row, Rows } from "../../ui/Rows.tsx"
 import "./ImportSummary.css"
 
@@ -27,13 +28,13 @@ export function ImportSummary({ survey, points }: { survey: Survey; points: numb
         )}
         {survey.repeated > 0 && <Row label="Same second twice, first kept">{survey.repeated.toLocaleString()}</Row>}
       </Rows>
-      <section className="import-what" aria-labelledby="import-what-title">
+      <Card tight aria-labelledby="import-what-title">
         <h2 id="import-what-title">What comes over</h2>
         <p>
-          The points only. Visits, places and the rest of the export are skipped. Trips are worked out from the points,
-          as for your phone's.
+          The points only, one per second. Visits, places, speeds and the rest of the export are skipped. Trips are
+          worked out from the points, as for your phone's, and times use this browser's time zone.
         </p>
-      </section>
+      </Card>
     </aside>
   )
 }

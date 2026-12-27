@@ -9,6 +9,7 @@ import { failure } from "../errors.ts"
 import { readCookie, SESSION_COOKIE } from "../http/cookies.ts"
 import { forgetKeptKey, readKeptKey, storeKeptKey } from "../accounts/keptKey.ts"
 import { countSessionRead } from "../http/limits.ts"
+import { bytes, object } from "../http/schemas.ts"
 
 const sessionOf = (request: FastifyRequest) => readCookie(request, SESSION_COOKIE)!
 
@@ -19,16 +20,7 @@ const sessionOf = (request: FastifyRequest) => readCookie(request, SESSION_COOKI
 export function keptKeyRoutes(app: FastifyInstance, pool: Pool) {
   app.put<{ Body: { keptKey: string } }>(
     "/api/session/kept-key",
-    {
-      schema: {
-        body: {
-          type: "object",
-          required: ["keptKey"],
-          additionalProperties: false,
-          properties: { keptKey: { type: "string", pattern: "^[A-Za-z0-9+/]{80}$" } }
-        }
-      }
-    },
+    { schema: { body: object({ keptKey: bytes(60) }) } },
     async (request, reply) => {
       await countSessionRead(pool, request.user.id)
       await storeKeptKey(pool, request.user, sessionOf(request), Buffer.from(request.body.keptKey, "base64"))

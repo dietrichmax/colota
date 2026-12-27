@@ -1,6 +1,6 @@
 import React from "react"
-import { render, fireEvent } from "@testing-library/react-native"
-import { Modal, StyleSheet, Text } from "react-native"
+import { render, fireEvent, within } from "@testing-library/react-native"
+import { Modal, ScrollView, StyleSheet, Text } from "react-native"
 import { lightColors } from "@colota/shared"
 
 jest.mock("../../../hooks/useTheme", () => ({
@@ -106,12 +106,21 @@ describe("DialogShell", () => {
     expect(onRequestClose).not.toHaveBeenCalled()
   })
 
-  it("shrinks to the screen only when asked, because the content has to scroll then", () => {
-    const { getByTestId, rerender } = render(<DialogShell visible onRequestClose={() => {}} children={null} />)
-    expect(StyleSheet.flatten(getByTestId("dialog-card").props.style).flexShrink).toBeUndefined()
+  it("fits a small screen: the content scrolls and the footer stays in reach", () => {
+    const { getByTestId, UNSAFE_getByType } = render(
+      <DialogShell visible onRequestClose={jest.fn()} footer={<Text>Close</Text>}>
+        <Text>Body</Text>
+      </DialogShell>
+    )
 
-    rerender(<DialogShell visible fitScreen onRequestClose={() => {}} children={null} />)
     expect(StyleSheet.flatten(getByTestId("dialog-card").props.style).flexShrink).toBe(1)
     expect(StyleSheet.flatten(getByTestId("dialog-scrim").props.style).paddingVertical).toBe(space.xxl)
+
+    const scroll = UNSAFE_getByType(ScrollView)
+    expect(scroll.props.persistentScrollbar).toBe(true)
+    expect(within(scroll).getByText("Body")).toBeTruthy()
+    expect(within(scroll).queryByText("Close")).toBeNull()
+    // Otherwise the card's Pressable keeps the swipe.
+    expect(within(scroll).getByTestId("dialog-content").props.onStartShouldSetResponder()).toBe(true)
   })
 })

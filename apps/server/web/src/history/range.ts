@@ -41,6 +41,12 @@ export function startOfWeek(date: string): string {
   return addDays(date, -((noon(date).getUTCDay() + 6) % 7))
 }
 
+/** The ISO week, which counts from the one that holds the year's first Thursday. */
+export function weekNumber(date: string): number {
+  const thursday = addDays(startOfWeek(date), 3)
+  return Math.floor(daysBetween(startOfYear(thursday), thursday) / 7) + 1
+}
+
 export const startOfMonth = (date: string) => `${date.slice(0, 7)}-01`
 
 export function endOfMonth(date: string): string {
@@ -191,9 +197,22 @@ export function presetLabel(range: DateRange, today: string): string | null {
   return preset && PRESETS.find((entry) => entry.preset === preset)!.label
 }
 
-/** The name the picker shows: "This week · 30 Nov - 6 Dec", or the span alone for a range no preset names. */
+/** "7 – 13 Dec 2026", "December 2026" for a whole month or "2026" for a year, as the picker shows a range. */
+export function datesOf({ from, to }: DateRange): string {
+  const unit = unitOf({ from, to })
+  if (unit === "year") return yearOf(from)
+  if (unit === "month") return formatDate(from, { month: "long", year: "numeric" })
+  const days = new Intl.DateTimeFormat(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC"
+  })
+  return days.formatRange(noon(from), noon(to))
+}
+
+/** What the picker is called: "This week · 7 – 13 Dec 2026", or the dates alone for a range no preset names. */
 export function rangeName(range: DateRange, today: string): string {
   const label = presetLabel(range, today)
-  const span = spanOf(range, today)
-  return label ? `${label} · ${span}` : span
+  return label ? `${label} · ${datesOf(range)}` : datesOf(range)
 }

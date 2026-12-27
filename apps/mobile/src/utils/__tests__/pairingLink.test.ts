@@ -9,11 +9,11 @@ describe("parsePairingLink", () => {
   })
 
   it("keeps a port and a path, which the server's address may have behind a proxy", () => {
-    const behindProxy = "http://192.168.1.10:8080/colota"
+    const behindProxy = "https://192.168.1.10:8443/colota"
     expect(parsePairingLink(`colota://pair?code=c&server=${encodeURIComponent(behindProxy)}`)).toEqual({
       server: behindProxy,
       code: "c",
-      host: "192.168.1.10:8080"
+      host: "192.168.1.10:8443"
     })
   })
 

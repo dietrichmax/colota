@@ -6,10 +6,11 @@
   padding: 0;
   border: 0;
   border-radius: var(--radius-pill);
-  background-color: var(--color-primary);
-  color: var(--color-text-on-primary);
+  background-color: var(--color-well);
+  color: var(--color-text);
   font: 600 var(--fs-label) var(--font);
   cursor: pointer;
+  outline-offset: 2px;
 }
 
 @media (pointer: coarse) {
@@ -18,21 +19,6 @@
     position: absolute;
     inset: calc(-1 * var(--space-xs));
   }
-}
-
-@media (hover: hover) {
-  .account-button:hover {
-    background-image: var(--hover-layer);
-  }
-}
-
-.account-button:active {
-  background-image: var(--press-layer);
-}
-
-.account-button:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
 }
 
 .account-menu-head {

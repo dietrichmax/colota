@@ -1,0 +1,89 @@
+services:
+  colota:
+    container_name: colota-server
+    image: mxdcodes/colota-server:${COLOTA_VERSION:?is missing in .env}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://colota:${DB_PASSWORD:?is missing in .env}@db:5432/colota
+      TRUST_PROXY: ${TRUST_PROXY:-172.16.0.0/12}
+      COLOTA_URL: https://${DOMAIN:?is missing in .env}
+      COLOTA_SETUP_TOKEN: ${COLOTA_SETUP_TOKEN:?is missing in .env}
+      # Optional, passed on from .env
+      TZ:
+      COLOTA_USER_STORAGE_MB:
+      COLOTA_SMTP_HOST:
+      COLOTA_SMTP_PORT:
+      COLOTA_SMTP_SECURITY:
+      COLOTA_SMTP_USERNAME:
+      COLOTA_SMTP_PASSWORD:
+      COLOTA_SMTP_FROM:
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./backups:/backups
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  db:
+    container_name: colota-db
+    image: postgres:19
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?is missing in .env}
+    volumes:
+      - db:/var/lib/postgresql
+    configs:
+      - source: database
+        target: /docker-entrypoint-initdb.d/colota.sql
+    healthcheck:
+      # Over TCP, which PostgreSQL opens only after the script above ran.
+      test: pg_isready -U postgres -h 127.0.0.1
+      interval: 5s
+      retries: 10
+      start_period: 2m
+    security_opt:
+      - no-new-privileges:true
+
+  caddy:
+    container_name: colota-caddy
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+    configs:
+      - source: caddy
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - caddy:/data
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+
+configs:
+  # Runs once, on an empty database. The server refuses to start as a superuser, so it gets its own role.
+  database:
+    content: |
+      create role colota login password '${DB_PASSWORD}';
+      create database colota owner colota;
+  # Compose doesn't notice a change in here: docker compose up -d --force-recreate caddy
+  caddy:
+    content: |
+      {$$DOMAIN} {
+      	header Strict-Transport-Security "max-age=31536000"
+      	reverse_proxy colota:3000
+      }
+
+volumes:
+  db:
+  caddy:

@@ -27,17 +27,19 @@ import { useTranslation } from "../../../i18n/useTranslation"
 import type { TranslationKey } from "../../../i18n/options"
 
 const CLIENT_CERT_ERR: Record<string, TranslationKey> = {
+  E_PICKER_LAUNCH: "transfer.picker.message",
+  E_P12_READ: "mtls.err.caRead",
   E_CERT_PASSWORD: "mtls.err.password",
   E_CERT_INVALID: "mtls.err.invalid"
 }
 const SERVER_CA_ERR: Record<string, TranslationKey> = {
+  E_PICKER_LAUNCH: "transfer.picker.message",
   E_CA_READ: "mtls.err.caRead",
   E_CA_INVALID: "mtls.err.caInvalid"
 }
 
 function errMsg(map: Record<string, TranslationKey>, err: any, fallback: TranslationKey): string {
-  const key = map[err?.code]
-  return key ? t(key) : (err?.message ?? t(fallback))
+  return t(map[err?.code] ?? fallback)
 }
 
 type ImportState =
@@ -50,20 +52,22 @@ export function MtlsSection() {
   const [certInfo, setCertInfo] = useState<ClientCertInfoResult | null>(null)
   const [caInfo, setCaInfo] = useState<ClientCertInfoResult | null>(null)
   const [importState, setImportState] = useState<ImportState>({ kind: "idle" })
-  const [clientPickError, setClientPickError] = useState<string | null>(null)
+  const [clientError, setClientError] = useState<string | null>(null)
   const [pickNote, setPickNote] = useState<string | null>(null)
   const [caError, setCaError] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
-    try {
-      const [client, ca] = await Promise.all([MtlsService.getClientCertInfo(), MtlsService.getServerCaInfo()])
-      setCertInfo(client)
-      setCaInfo(ca)
-    } catch (err) {
-      logger.error("[MtlsSection] getClientCertInfo/getServerCaInfo failed:", err)
-      setCertInfo({ configured: false })
-      setCaInfo({ configured: false })
+    // Without the other fields a certificate reads as unreadable, where None would claim there is none.
+    const unreadable = (err: unknown): ClientCertInfoResult => {
+      logger.error("[MtlsSection] Reading a certificate failed:", err)
+      return { configured: true }
     }
+    const [client, ca] = await Promise.all([
+      MtlsService.getClientCertInfo().catch(unreadable),
+      MtlsService.getServerCaInfo().catch(unreadable)
+    ])
+    setCertInfo(client)
+    setCaInfo(ca)
   }, [])
 
   useEffect(() => {
@@ -91,16 +95,18 @@ export function MtlsSection() {
       destructive: true
     })
     if (!confirmed) return
+    setCaError(null)
     try {
       await MtlsService.clearServerCa()
       await refresh()
     } catch (err) {
       logger.error("[MtlsSection] clearServerCa failed:", err)
+      setCaError(t("mtls.err.remove"))
     }
   }, [refresh])
 
   const handlePickKeyChain = useCallback(async () => {
-    setClientPickError(null)
+    setClientError(null)
     setPickNote(null)
     try {
       const result = await MtlsService.pickKeyChainCert()
@@ -110,14 +116,14 @@ export function MtlsSection() {
         return
       }
       await refresh()
-    } catch (err: any) {
+    } catch (err) {
       logger.error("[MtlsSection] pickKeyChainCert failed:", err)
-      setClientPickError(err?.message || t("mtls.err.readCert"))
+      setClientError(t("mtls.err.readCert"))
     }
   }, [refresh])
 
   const handlePickFile = useCallback(async () => {
-    setClientPickError(null)
+    setClientError(null)
     setPickNote(null)
     try {
       const b64 = await MtlsService.pickClientCertFile()
@@ -125,7 +131,7 @@ export function MtlsSection() {
       setImportState({ kind: "picked", b64, password: "", importing: false, error: null })
     } catch (err: any) {
       logger.error("[MtlsSection] pick failed:", err)
-      setClientPickError(err?.message || t("mtls.err.readFile"))
+      setClientError(errMsg(CLIENT_CERT_ERR, err, "mtls.err.readFile"))
     }
   }, [])
 
@@ -138,6 +144,8 @@ export function MtlsSection() {
       await refresh()
     } catch (err: any) {
       setImportState({ ...importState, importing: false, error: errMsg(CLIENT_CERT_ERR, err, "mtls.err.importFailed") })
+      // Native deletes the old certificate before it stores the new one, so the old one may be gone.
+      await refresh()
     }
   }, [importState, refresh])
 
@@ -163,11 +171,14 @@ export function MtlsSection() {
       destructive: true
     })
     if (!confirmed) return
+    setClientError(null)
+    setPickNote(null)
     try {
       await MtlsService.clearClientCert()
       await refresh()
     } catch (err) {
       logger.error("[MtlsSection] clear failed:", err)
+      setClientError(t("mtls.err.remove"))
     }
   }, [refresh])
 
@@ -254,17 +265,17 @@ export function MtlsSection() {
               accessibilityHint={t("mtls.filePicker.hint")}
               onPress={handlePickFile}
             />
-            {clientPickError ? (
-              <View style={styles.rowError}>
-                <FieldMessage variant="error">{clientPickError}</FieldMessage>
-              </View>
-            ) : pickNote ? (
-              <View style={styles.rowError}>
-                <FieldMessage>{pickNote}</FieldMessage>
-              </View>
-            ) : null}
           </>
         )}
+        {clientError ? (
+          <View style={styles.rowError}>
+            <FieldMessage variant="error">{clientError}</FieldMessage>
+          </View>
+        ) : pickNote ? (
+          <View style={styles.rowError}>
+            <FieldMessage>{pickNote}</FieldMessage>
+          </View>
+        ) : null}
       </Card>
 
       <SectionTitle style={styles.groupTop}>{t("mtls.section.ca")}</SectionTitle>
@@ -298,13 +309,13 @@ export function MtlsSection() {
               accessibilityHint={t("mtls.filePicker.hint")}
               onPress={handlePickServerCa}
             />
-            {caError ? (
-              <View style={styles.rowError}>
-                <FieldMessage variant="error">{caError}</FieldMessage>
-              </View>
-            ) : null}
           </>
         )}
+        {caError ? (
+          <View style={styles.rowError}>
+            <FieldMessage variant="error">{caError}</FieldMessage>
+          </View>
+        ) : null}
       </Card>
     </>
   )

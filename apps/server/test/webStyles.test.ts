@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { readdirSync, readFileSync } from "node:fs"
 import { join, relative } from "node:path"
 import { test } from "node:test"
+import { serverDark, serverLight } from "../web/scripts/tokens.ts"
 
 const webSrc = join(import.meta.dirname, "../web/src")
 const sharedCss = join(import.meta.dirname, "../../../packages/shared/src/css")
@@ -76,4 +77,64 @@ test("the rule catches a colour or a pixel size and lets the hairline, sizes and
     "font: 500 14px var(--font) is a pixel size",
     "padding: calc(20px + var(--space-lg)) is a pixel size"
   ])
+})
+
+test("link actions remain identifiable without hover or an accent colour", () => {
+  for (const file of ["components/ui/LinkButton.css", "components/ui/Snackbar.css"]) {
+    const css = readFileSync(join(webSrc, file), "utf8")
+    assert.match(css.split("@media")[0], /text-decoration:\s*underline/, file)
+  }
+})
+
+function channels(hex: string): number[] {
+  return [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16))
+}
+
+function luminance(rgb: number[]): number {
+  const [r, g, b] = rgb.map((value) => {
+    const c = value / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+function contrast(...colors: [number[], number[]]): number {
+  const [low, high] = colors.map(luminance).sort((a, b) => a - b)
+  return (high + 0.05) / (low + 0.05)
+}
+
+test("text keeps 4.5:1 and a field's outline 3:1 on the grays of the web UI, in both themes", () => {
+  for (const colors of [serverLight, serverDark]) {
+    const { background, surfaceRaised, well, primaryContainer } = colors
+    const pairs: [number, string, string[]][] = [
+      [4.5, colors.text, [background, surfaceRaised, well, primaryContainer]],
+      [4.5, colors.textSecondary, [background, surfaceRaised, well, primaryContainer]],
+      [4.5, colors.error, [background, surfaceRaised, well]],
+      [4.5, colors.warning, [background, surfaceRaised, well]],
+      [4.5, colors.success, [background, surfaceRaised, well]],
+      [3, colors.border, [background, surfaceRaised]]
+    ]
+    for (const [least, ink, grounds] of pairs)
+      for (const ground of grounds) {
+        const found = contrast(channels(ink), channels(ground))
+        assert.ok(found >= least, `${ink} on ${ground}: ${found.toFixed(2)}`)
+      }
+  }
+})
+
+test("a danger button's label keeps 4.5:1 at rest, on hover and while pressed, in both themes", () => {
+  const css = readFileSync(join(sharedCss, "controls.css"), "utf8")
+  const layers = [...css.matchAll(/--(?:hover|press)-layer: .*var\(--color-text\) (\d+)%/g)].map(([, share]) =>
+    Number(share)
+  )
+  assert.equal(layers.length, 2, "both layers of the danger button were found")
+
+  for (const colors of [serverLight, serverDark]) {
+    const [fill, text, label] = [colors.error, colors.text, colors.textOnPrimary].map(channels)
+    for (const share of [0, ...layers]) {
+      const shown = fill.map((value, i) => value + ((text[i] - value) * share) / 100)
+      const found = contrast(shown, label)
+      assert.ok(found >= 4.5, `${colors.error} under ${share} % text: ${found.toFixed(2)}`)
+    }
+  }
 })

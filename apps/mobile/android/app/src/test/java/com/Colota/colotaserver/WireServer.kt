@@ -9,8 +9,8 @@ import java.util.Base64
 
 /**
  * The routes of Colota Server that pairing, sync, the trash, a browser unlock, a live link, the device status, the
- * places list, a takeover and unpairing use, for one account. It keeps what it is sent without checking passwords or
- * the upload rules (that is [RuleServer]) and records every request as it came.
+ * places list, the trip edits, a takeover and unpairing use, for one account. It keeps what it is sent without checking
+ * passwords or the upload rules (that is [RuleServer]) and records every request as it came.
  */
 internal class WireServer : AutoCloseable {
 
@@ -28,8 +28,12 @@ internal class WireServer : AutoCloseable {
     private var places: String? = null
     private var placesVersion = 0
 
-    /** What `GET /v1/trash` lists; `DELETE /v1/trash/:id` removes an entry. */
-    @Volatile var trash = listOf<TrashEntry>()
+    /** The trip edits as base64, as the browser stores them; `PUT /v1/trip-edits` replaces them. */
+    @Volatile var tripEdits: String? = null
+    private var tripEditsVersion = 0
+
+    /** What `GET /v1/trash` lists; `POST /v1/trash` adds an entry, `DELETE /v1/trash/:id` removes one. */
+    @Volatile var trash = listOf<StoredTrash>()
 
     private val server = LocalServer(::answer)
     val url = server.url
@@ -52,8 +56,8 @@ internal class WireServer : AutoCloseable {
             return ok(JSONObject().put("browser", "Firefox on Linux"))
         }
         return when ("${request.method} $path") {
-            "GET /v1/device" -> ok(JSONObject().put("id", device).put("name", "Phone").put("email", EMAIL)
-                .put("account", account ?: JSONObject.NULL))
+            "GET /v1/device" -> ok(JSONObject().put("id", device).put("email", EMAIL)
+                .put("account", account ?: JSONObject.NULL).put("server", "0.1.0").put("minApp", 1))
             "DELETE /v1/device" -> LocalServer.reply(204)
             "PUT /v1/device/status" -> LocalServer.reply(204)
             "POST /v1/account" -> LocalServer.reply(201, "{}").also {
@@ -71,15 +75,21 @@ internal class WireServer : AutoCloseable {
             "POST /v1/account/wrapped-key" -> ok(JSONObject().put("wrappedKey", wrappedKey))
             "GET /v1/days" -> days(request.target)
             "POST /v1/batches" -> batch(body)
-            "GET /v1/trash" -> ok(JSONObject().put("trash", JSONArray(trash.map {
-                JSONObject().put("id", it.id).put("from", it.from.toString()).put("to", it.to.toString())
-                    .put("trashedAt", it.trashedAt).put("due", it.due)
-            })))
+            "GET /v1/trash" -> ok(JSONObject().put("trash", JSONArray(trash.map(::trashJson))))
+            "POST /v1/trash" -> LocalServer.reply(204).also {
+                trash += StoredTrash(body.getString("id"), b64(body.getString("sealed")), Long.MAX_VALUE, due = false)
+            }
             "POST /v1/deletions" -> delete(body)
             "GET /v1/places" -> ok(JSONObject().put("version", placesVersion).put("places", places ?: JSONObject.NULL))
             "PUT /v1/places" -> {
                 places = body.getString("places")
                 ok(JSONObject().put("version", ++placesVersion))
+            }
+            "GET /v1/trip-edits" ->
+                ok(JSONObject().put("version", tripEditsVersion).put("edits", tripEdits ?: JSONObject.NULL))
+            "PUT /v1/trip-edits" -> {
+                tripEdits = body.getString("edits")
+                ok(JSONObject().put("version", ++tripEditsVersion))
             }
             else -> error("No route ${request.method} $path")
         }
@@ -88,7 +98,7 @@ internal class WireServer : AutoCloseable {
     /** One live link; its blocks are stored as sent, since only the link's key opens them. */
     private fun live(method: String, path: String, body: JSONObject): String = when {
         method == "POST" && path == "/v1/live-links" -> LocalServer.reply(
-            201, JSONObject().put("id", LINK).put("createdAt", "2026-12-11T10:00:00Z")
+            201, JSONObject().put("id", LINK)
                 .put("endsAt", "2026-12-11T${10 + body.getInt("hours")}:00:00Z").toString()
         )
         method == "POST" && path == "/v1/live-links/$LINK/blocks" -> {

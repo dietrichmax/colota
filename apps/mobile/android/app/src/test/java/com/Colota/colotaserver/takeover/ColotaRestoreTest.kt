@@ -12,7 +12,7 @@ import com.Colota.colotaserver.DaysPage
 import com.Colota.colotaserver.DeviceInfo
 import com.Colota.colotaserver.StoredDay
 import com.Colota.colotaserver.TestAccount
-import com.Colota.colotaserver.TrashEntry
+import com.Colota.colotaserver.TrashList
 import com.Colota.colotaserver.UploadResult
 import com.Colota.colotaserver.format.BlockPoint
 import com.Colota.colotaserver.format.TripEdit
@@ -20,8 +20,10 @@ import com.Colota.colotaserver.keys.ColotaKeys
 import com.Colota.colotaserver.keys.PasswordKeys
 import com.Colota.colotaserver.keys.SeedKeys
 import com.Colota.colotaserver.pairing.ColotaPairing
+import com.Colota.colotaserver.storedTrash
 import com.Colota.colotaserver.sync.ColotaState
 import com.Colota.colotaserver.sync.ColotaSync
+import com.Colota.colotaserver.trashedDays
 import com.Colota.data.DatabaseHelper
 import com.Colota.util.SecureStorageHelper
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_DEVICE_TOKEN
@@ -101,7 +103,7 @@ class ColotaRestoreTest {
         db = DatabaseHelper.getInstance(ApplicationProvider.getApplicationContext())
         sync = ColotaSync(db, keys)
         restore = ColotaRestore(storage, keys, sync, { _, _ -> api }, now = { 1_800_000_000L })
-        coEvery { api.device() } returns Answer.Ok(DeviceInfo(DEVICE_ID, EMAIL, account))
+        coEvery { api.device() } returns Answer.Ok(DeviceInfo(DEVICE_ID, EMAIL, account, 1))
         coEvery { api.wrappedKey(any()) } returns Answer.Ok(wrapped)
         coEvery { api.eachDay(any(), any(), any(), any()) } coAnswers { callOriginal() }
         switchAnswers(Answer.Ok(Unit))
@@ -236,8 +238,10 @@ class ColotaRestoreTest {
             record(day * 86_400L + 200)
 
             val date = LocalDate.ofEpochDay(day.toLong())
-            val due = TrashEntry("entry", date, date, 0, true)
-            assertEquals("No purge while the history is read", Answer.Ok(Unit), sync.purge(mockk(), listOf(due)))
+            val due = storedTrash(testAccount.blockKey, "entry", trashedDays(date), 0, due = true)
+            // The strict mock takes no delete and no end of the entry.
+            coEvery { api.trash(any()) } returns Answer.Ok(TrashList(null, listOf(due)))
+            assertEquals("No purge while the history is read", Answer.Ok(Unit), sync.syncTrash(api))
 
             serve(StoredDay(day, listOf(old.block(day, 0))))
             coEvery { api.upload(any()) } answers { Answer.Ok(firstArg<List<ByteArray>>().map { UploadResult.STORED }) }
@@ -257,7 +261,7 @@ class ColotaRestoreTest {
             coEvery { api.days(day + 2, day + 2, true) } returns Answer.Retry(503)
             assertEquals(Answer.Ok(Unit), restore.restore(seed.copyOf(), PASSWORD))
             val second = LocalDate.ofEpochDay(day + 1L)
-            sync.applyTrash(listOf(TrashEntry("entry", second, second, 1_900_000_000L, false)))
+            sync.trash.apply(listOf(storedTrash(testAccount.blockKey, "entry", trashedDays(second), 1_900_000_000L)))
             assertEquals(1, count("SELECT COUNT(*) FROM colota_trash"))
 
             coEvery { api.days(day + 1, day + 2, true) } returns Answer.Ok(DaysPage(days.drop(1), null))
@@ -460,7 +464,7 @@ class ColotaRestoreTest {
 
     @Test
     fun `an account without keys answers 404, so the screen offers to create one instead`() = runBlocking {
-        coEvery { api.device() } returns Answer.Ok(DeviceInfo(DEVICE_ID, EMAIL, null))
+        coEvery { api.device() } returns Answer.Ok(DeviceInfo(DEVICE_ID, EMAIL, null, 1))
 
         assertEquals(Answer.Refused(404), restore.restore(seed.copyOf(), PASSWORD))
         assertEquals(emptyList<Pair<ByteArray, String>>(), switches)

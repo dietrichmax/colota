@@ -9,6 +9,7 @@ import android.content.ContentValues
 import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
+import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.*
@@ -16,7 +17,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import com.Colota.colotaserver.trash.TrashedPoints
+import org.robolectric.util.ReflectionHelpers
 import com.Colota.util.AppLogger
 import io.mockk.*
 import java.io.File
@@ -84,7 +85,6 @@ class DatabaseHelperSQLiteTest {
         assertTrue(indexes.contains("idx_queue_created"))
         assertTrue(indexes.contains("idx_queue_location"))
         assertTrue(indexes.contains("idx_locations_timestamp"))
-        assertTrue(indexes.contains("idx_locations_created"))
         assertTrue(indexes.contains("idx_geofences_enabled"))
         assertTrue(indexes.contains("idx_profiles_enabled"))
         assertTrue(indexes.contains("idx_queue_retry"))
@@ -455,8 +455,7 @@ class DatabaseHelperSQLiteTest {
             bearing = 90.0,
             battery = 85,
             battery_status = 2,
-            timestamp = 1700000000L,
-            endpoint = "https://example.com"
+            timestamp = 1700000000L
         )
 
         val rawDb = db.readableDatabase
@@ -470,7 +469,6 @@ class DatabaseHelperSQLiteTest {
             assertEquals(85, cursor.getInt(cursor.getColumnIndexOrThrow("battery")))
             assertEquals(2, cursor.getInt(cursor.getColumnIndexOrThrow("battery_status")))
             assertEquals(1700000000L, cursor.getLong(cursor.getColumnIndexOrThrow("timestamp")))
-            assertEquals("https://example.com", cursor.getString(cursor.getColumnIndexOrThrow("endpoint")))
         }
     }
 
@@ -535,7 +533,7 @@ class DatabaseHelperSQLiteTest {
 
         db.deleteLocations(listOf(id1, id3))
 
-        val remaining = db.getTableData(DatabaseHelper.TABLE_LOCATIONS, 100, 0)
+        val remaining = db.getLocationsPage(100, null)
         assertEquals(1, remaining.size)
         assertEquals(53.0, remaining[0]["latitude"] as Double, 0.001)
     }
@@ -554,7 +552,7 @@ class DatabaseHelperSQLiteTest {
         db.saveLocation(latitude = 52.0, longitude = 13.0, timestamp = 1000L)
         db.deleteLocations(emptyList())
 
-        val remaining = db.getTableData(DatabaseHelper.TABLE_LOCATIONS, 100, 0)
+        val remaining = db.getLocationsPage(100, null)
         assertEquals(1, remaining.size)
     }
 
@@ -789,9 +787,36 @@ class DatabaseHelperSQLiteTest {
             buildList { while (it.moveToNext()) add(it.getString(1)) }
         }
         SQLiteDatabase.openDatabase(candidate.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { migrated ->
-            assertEquals(10, colotaSchema().size)
+            assertEquals(11, colotaSchema().size)
             assertEquals(colotaSchema(), colotaSchema(migrated))
             assertEquals(columns(db.readableDatabase), columns(migrated))
+        }
+
+        candidate.delete()
+    }
+
+    // schema/v12.sql is the schema 1.23.0 created, so a changed table without a migration step fails here.
+    @Test
+    fun `migration from v12 gives an updated phone the schema of a new install and keeps the sync state`() {
+        val candidate = File.createTempFile("candidate-v12", ".db").also { it.delete() }
+        SQLiteDatabase.openOrCreateDatabase(candidate, null).use { old ->
+            javaClass.getResource("/schema/v12.sql")!!.readText().split(";").filter { it.isNotBlank() }
+                .forEach(old::execSQL)
+            old.execSQL(
+                "INSERT INTO colota_state (id, account, device, key_check, registered, takeover, seen_id, base_id) " +
+                    "VALUES (1, 'account', 'device', 'check', 1, 0, 0, 0)"
+            )
+            old.version = 12
+        }
+
+        DatabaseMigrations.migrateCandidate(candidate)
+
+        fun schema(database: SQLiteDatabase) = database.rawQuery(
+            "SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name != 'android_metadata' ORDER BY name", null
+        ).use { buildList { while (it.moveToNext()) add(it.getString(0).replace(Regex("\\s"), "")) } }
+        SQLiteDatabase.openDatabase(candidate.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { migrated ->
+            assertEquals(schema(db.readableDatabase), schema(migrated))
+            assertEquals(1L, DatabaseUtils.queryNumEntries(migrated, ColotaTables.STATE))
         }
 
         candidate.delete()
@@ -817,65 +842,6 @@ class DatabaseHelperSQLiteTest {
         }
 
         candidate.delete()
-    }
-
-    @Test
-    fun `an earlier development build's Colota Server tables are built again, with its trashed points back`() {
-        val expected = colotaSchema()
-        val trashed = db.saveLocation(latitude = 52.0, longitude = 13.0, timestamp = 1_796_000_000L)
-        val columns = TrashedPoints.COLUMNS
-        db.writableDatabase.run {
-            execSQL(
-                "INSERT INTO colota_trash (entry, $columns) SELECT 'e', $columns FROM locations WHERE id = $trashed"
-            )
-            execSQL("DELETE FROM locations WHERE id = $trashed")
-            execSQL("DROP TABLE colota_state")
-            execSQL("CREATE TABLE colota_state (id INTEGER PRIMARY KEY, account TEXT, generation INTEGER)")
-            execSQL("INSERT INTO colota_state (id, account, generation) VALUES (1, 'old', 1)")
-            execSQL("CREATE TABLE colota_key_copies (key_id TEXT)")
-            execSQL("DROP TABLE colota_purge_days")
-        }
-
-        reopen()
-
-        assertEquals(expected, colotaSchema())
-        assertEquals(listOf(trashed), db.getLocationsChronological(10, 0).map { it["id"] })
-        assertEquals(0L, DatabaseUtils.queryNumEntries(db.readableDatabase, ColotaTables.STATE))
-    }
-
-    @Test
-    fun `a version 12 database from before the synced places list gets it, so its phone takes the account again`() {
-        val expected = colotaSchema()
-        db.writableDatabase.run {
-            execSQL(
-                "INSERT INTO colota_state (id, account, device, key_check, registered, takeover, seen_id, base_id) " +
-                    "VALUES (1, 'account', 'device', 'check', 1, 0, 0, 0)"
-            )
-            execSQL("DROP TABLE colota_places")
-        }
-
-        reopen()
-
-        assertEquals(expected, colotaSchema())
-        assertEquals(0L, DatabaseUtils.queryNumEntries(db.readableDatabase, ColotaTables.STATE))
-    }
-
-    @Test
-    fun `today's Colota Server tables are left alone, so opening the database never drops a sync state`() {
-        db.writableDatabase.execSQL(
-            "INSERT INTO colota_state (id, account, device, key_check, registered, takeover, seen_id, base_id) " +
-                "VALUES (1, 'account', 'device', 'check', 1, 0, 0, 0)"
-        )
-
-        reopen()
-
-        assertEquals(1L, DatabaseUtils.queryNumEntries(db.readableDatabase, ColotaTables.STATE))
-    }
-
-    private fun reopen() {
-        db.close()
-        resetSingleton()
-        db = DatabaseHelper.getInstance(ApplicationProvider.getApplicationContext())
     }
 
     private fun colotaSchema(database: SQLiteDatabase = db.readableDatabase) = database.rawQuery(
@@ -1058,42 +1024,20 @@ class DatabaseHelperSQLiteTest {
     }
 
     // ========================================================================
-    // getTableData — pagination and type handling
+    // getLocationsPage
     // ========================================================================
 
     @Test
-    fun `getTableData returns paginated results`() {
-        repeat(10) { i ->
-            db.saveLocation(latitude = 52.0 + i, longitude = 13.0, timestamp = 1000L + i)
-        }
-
-        val page1 = db.getTableData(DatabaseHelper.TABLE_LOCATIONS, 3, 0)
-        val page2 = db.getTableData(DatabaseHelper.TABLE_LOCATIONS, 3, 3)
-
-        assertEquals(3, page1.size)
-        assertEquals(3, page2.size)
-        // Locations ordered by timestamp DESC — newest first
-        val t1 = page1[0]["timestamp"] as Long
-        val t2 = page1[1]["timestamp"] as Long
-        val t3 = page1[2]["timestamp"] as Long
-        assertTrue("Page 1 should be sorted newest-first", t1 > t2 && t2 > t3)
-        // Page 2 starts after page 1
-        val t4 = page2[0]["timestamp"] as Long
-        assertTrue("Page 2 should continue after page 1", t3 > t4)
-    }
-
-    @Test
-    fun `getTableData handles mixed column types`() {
+    fun `getLocationsPage reads each column in its own type`() {
         db.saveLocation(
             latitude = 52.52,
             longitude = 13.405,
             accuracy = 10.0,
             altitude = 34,
-            timestamp = 1700000000L,
-            endpoint = "https://example.com"
+            timestamp = 1700000000L
         )
 
-        val data = db.getTableData(DatabaseHelper.TABLE_LOCATIONS, 1, 0)
+        val data = db.getLocationsPage(1, null)
         assertEquals(1, data.size)
         val row = data[0]
         // REAL columns
@@ -1101,17 +1045,7 @@ class DatabaseHelperSQLiteTest {
         // INTEGER columns
         assertTrue(row["timestamp"] is Long)
         // TEXT columns
-        assertTrue(row["endpoint"] is String)
-    }
-
-    @Test
-    fun `getTableData rejects unknown table names`() {
-        try {
-            db.getTableData("evil_table; DROP TABLE locations", 10, 0)
-            fail("Should throw IllegalArgumentException")
-        } catch (e: IllegalArgumentException) {
-            assertTrue(e.message!!.contains("Invalid table name"))
-        }
+        assertTrue(row["time_zone"] is String)
     }
 
     // ========================================================================
@@ -1181,10 +1115,11 @@ class DatabaseHelperSQLiteTest {
         }
     }
 
-    // The server URL is stored on every row and no screen reads it.
+    // Points saved up to 1.23 hold the server URL and no screen reads it.
     @Test
     fun `forEachLocationInRange carries what a screen shows and leaves the endpoint behind`() {
-        db.saveLocation(latitude = 52.0, longitude = 13.0, timestamp = 1000L, endpoint = "https://example.com/api")
+        db.saveLocation(latitude = 52.0, longitude = 13.0, timestamp = 1000L)
+        db.writableDatabase.execSQL("UPDATE locations SET endpoint = 'https://example.com/api'")
 
         val row = screenRows(0L, 9999L).single()
 
@@ -1213,14 +1148,37 @@ class DatabaseHelperSQLiteTest {
     fun `getLocationsByDateRange throws when the read fails`() {
         db.writableDatabase.execSQL("DROP TABLE locations")
 
-        assertThrows(SQLiteException::class.java) { db.getLocationsByDateRange(0L, 9999L, 100, 0) }
+        assertThrows(SQLiteException::class.java) { db.getLocationsByDateRange(0L, 9999L) }
     }
 
     @Test
-    fun `getLocationsChronological throws when the read fails`() {
+    fun `getLocationsPage throws when the read fails`() {
         db.writableDatabase.execSQL("DROP TABLE locations")
 
-        assertThrows(SQLiteException::class.java) { db.getLocationsChronological(100, 0) }
+        assertThrows(SQLiteException::class.java) { db.getLocationsPage(100, null) }
+    }
+
+    @Test
+    fun `rows deleted during an export make the next page skip none`() {
+        // Imported points can share a second, and a later import can be older
+        val ids = listOf(2000L, 3000L, 3000L, 3000L, 1000L).map { db.saveLocation(latitude = 52.0, longitude = 13.0, timestamp = it) }
+
+        val first = db.getLocationsPage(3, null)
+        db.deleteLocations(first.map { it["id"] as Long })
+        val second = db.getLocationsPage(3, first.last())
+
+        assertEquals(listOf(ids[4], ids[0], ids[1], ids[2], ids[3]), (first + second).map { it["id"] })
+        assertTrue(db.getLocationsPage(3, second.last()).isEmpty())
+    }
+
+    @Test
+    fun `getLocationsPage keeps every page inside the range, boundaries included`() {
+        listOf(500L, 1000L, 1500L, 2000L, 2500L).forEach { db.saveLocation(latitude = 52.0, longitude = 13.0, timestamp = it) }
+
+        val first = db.getLocationsPage(2, null, 1000L, 2000L)
+        val second = db.getLocationsPage(2, first.last(), 1000L, 2000L)
+
+        assertEquals(listOf(1000L, 1500L, 2000L), (first + second).map { it["timestamp"] })
     }
 
     // ========================================================================
@@ -1313,7 +1271,7 @@ class DatabaseHelperSQLiteTest {
         }
 
         // Rolled-back row should not exist
-        val data = db.getTableData(DatabaseHelper.TABLE_LOCATIONS, 100, 0)
+        val data = db.getLocationsPage(100, null)
         assertEquals(1, data.size)
         assertEquals(52.0, data[0]["latitude"] as Double, 0.001)
     }
@@ -1351,36 +1309,6 @@ class DatabaseHelperSQLiteTest {
 
         val days = db.getDaysWithData(4000L, 6000L)
         assertEquals(1, days.size)
-    }
-
-    // ========================================================================
-    // getDaysWithNotes
-    // ========================================================================
-
-    @Test
-    fun `getDaysWithNotes returns only days with non-empty notes`() {
-        val annotated = db.saveLocation(latitude = 52.0, longitude = 13.0, timestamp = 1708344000L) // day A, midday
-        db.saveLocation(latitude = 52.1, longitude = 13.1, timestamp = 1708344060L) // day A, no note
-        db.saveLocation(latitude = 53.0, longitude = 14.0, timestamp = 1708430400L) // day B (+1 day), no note
-        db.updateLocationNote(annotated, "lunch spot")
-
-        // Full range: only day A carries a note
-        assertEquals(1, db.getDaysWithNotes(1708300000L, 1708500000L).size)
-        // Narrowed to day A: the annotated day is returned
-        assertEquals(1, db.getDaysWithNotes(1708300000L, 1708387200L).size)
-        // Narrowed to day B: has points but none annotated
-        assertTrue(db.getDaysWithNotes(1708387200L, 1708500000L).isEmpty())
-    }
-
-    @Test
-    fun `getDaysWithNotes excludes empty and cleared notes`() {
-        val emptied = db.saveLocation(latitude = 52.0, longitude = 13.0, timestamp = 1708344000L)
-        val cleared = db.saveLocation(latitude = 53.0, longitude = 14.0, timestamp = 1708430400L)
-        db.updateLocationNote(emptied, "") // empty string
-        db.updateLocationNote(cleared, null) // cleared back to null
-
-        val days = db.getDaysWithNotes(1708300000L, 1708500000L)
-        assertTrue(days.isEmpty())
     }
 
     // ========================================================================
@@ -1650,7 +1578,7 @@ class DatabaseHelperSQLiteTest {
         val deleted = db.deleteOlderThan(7)
         assertEquals(1, deleted)
 
-        val remaining = db.getTableData(DatabaseHelper.TABLE_LOCATIONS, 100, 0)
+        val remaining = db.getLocationsPage(100, null)
         assertEquals(1, remaining.size)
         assertEquals(53.0, remaining[0]["latitude"] as Double, 0.001)
     }
@@ -1743,7 +1671,7 @@ class DatabaseHelperSQLiteTest {
         val deleted = db.deleteInRange(2000L, 3000L)
         assertEquals(3, deleted)
 
-        val remaining = db.getTableData(DatabaseHelper.TABLE_LOCATIONS, 100, 0)
+        val remaining = db.getLocationsPage(100, null)
         assertEquals(2, remaining.size)
         val timestamps = remaining.map { (it["timestamp"] as Number).toLong() }.toSet()
         assertEquals(setOf(1000L, 4000L), timestamps)
@@ -1764,7 +1692,7 @@ class DatabaseHelperSQLiteTest {
         val deleted = db.deleteInRanges(listOf(1000L to 2000L, 3000L to 4000L))
         assertEquals(3, deleted)
 
-        val remaining = db.getTableData(DatabaseHelper.TABLE_LOCATIONS, 100, 0)
+        val remaining = db.getLocationsPage(100, null)
         val timestamps = remaining.map { (it["timestamp"] as Number).toLong() }.toSet()
         assertEquals(setOf(2500L, 4500L), timestamps)
     }
@@ -1776,7 +1704,7 @@ class DatabaseHelperSQLiteTest {
         val deleted = db.deleteInRanges(emptyList())
         assertEquals(0, deleted)
 
-        val remaining = db.getTableData(DatabaseHelper.TABLE_LOCATIONS, 100, 0)
+        val remaining = db.getLocationsPage(100, null)
         assertEquals(1, remaining.size)
     }
 
@@ -1835,5 +1763,26 @@ class DatabaseHelperSQLiteTest {
             "latitude REAL NOT NULL, longitude REAL NOT NULL, accuracy INTEGER, altitude INTEGER, speed INTEGER, " +
             "bearing REAL, battery INTEGER, battery_status INTEGER, timestamp INTEGER NOT NULL, endpoint TEXT, " +
             "sent INTEGER NOT NULL DEFAULT 0, note TEXT, created_at INTEGER NOT NULL)"
+    }
+
+    @Test
+    fun `a backup on Android 8 to 10 holds the points that are still only in the WAL`() {
+        val id = db.saveLocation(latitude = 52.0, longitude = 13.0, accuracy = 5.0, timestamp = 1_700_000_000)
+        val live = File(db.readableDatabase.path)
+        assertTrue("the live database must use a WAL", File("${live.path}-wal").length() > 0)
+        val dest = File(live.parentFile, "snapshot.sqlite")
+        val sdk = Build.VERSION.SDK_INT
+
+        ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", Build.VERSION_CODES.Q)
+        try {
+            db.snapshotTo(dest)
+        } finally {
+            ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", sdk)
+        }
+
+        assertFalse("the archive takes only the main file", File("${dest.path}-wal").exists())
+        SQLiteDatabase.openDatabase(dest.path, null, SQLiteDatabase.OPEN_READONLY).use { copy ->
+            assertEquals(1, DatabaseUtils.longForQuery(copy, "SELECT COUNT(*) FROM locations WHERE id = $id", null))
+        }
     }
 }

@@ -7,9 +7,9 @@ Download map areas to your device so the map works without an internet connectio
 
 {{< screenshots "OfflineMaps|Offline maps" >}}
 
-## Downloading an Area
+## Downloading an area
 
-1. Go to **Settings > Offline maps**
+1. Go to **Settings › Offline maps**
 2. Pan and zoom the map to frame the area you want to download
 3. Tap the location button to return the map to your last recorded position if needed
 4. Enter a **name** for the area
@@ -17,11 +17,11 @@ Download map areas to your device so the map works without an internet connectio
 
 The download runs in the background. A progress bar shows the percentage and the bytes so far. You can leave the screen and come back: the download keeps running and the screen picks it up again.
 
-## Zoom Levels
+## Zoom levels
 
 Offline packs cover zoom levels 8-14. This matches the maximum resolution served by the default tile server (maps.mxd.codes) and [OpenFreeMap](https://openfreemap.org). MapLibre uses vector overzooming to render zoom levels above 14 from z14 tiles - you get the same visual detail whether online or offline.
 
-## Tile Limit
+## Tile limit
 
 The size estimate stops counting at **100,000 tiles**. Above that the screen says "At least" instead of a figure, and the whole framed area still downloads, so the real size can be well past the estimate. Frame a smaller area, or download several smaller ones instead of one large one.
 
@@ -31,7 +31,7 @@ Downloaded areas are stored on the device by MapLibre's offline tile cache. They
 
 To free up space, delete areas you no longer need. When the last area is deleted, the tile database is reset, including the map's online tile cache, and the storage is reclaimed by the OS.
 
-## Managing Areas
+## Managing areas
 
 From the **Offline maps** screen you can:
 

@@ -9,6 +9,7 @@ import io.mockk.*
 import org.junit.After
 import org.junit.Before
 import com.Colota.network.NetworkMonitor
+import com.Colota.sync.ApiFormat
 
 /** Tests for NetworkManager's request flow. Pool behaviour needs a device. */
 class NetworkManagerTest {
@@ -114,6 +115,65 @@ class NetworkManagerTest {
     // With no points the events must still make a request; a silent Success would drop them unsent
     @Test
     fun `an Overland request with events and no points still goes out, with an empty locations`() {
+        val event = JSONObject().put("_type", "transition").put("event", "enter").put("desc", "Home")
+            .put("lat", 52.0).put("lon", 13.0).put("tst", 1704067200L)
+
+        val sent = bodyOf { manager, url -> manager.sendBatchToEndpoint(emptyList(), emptyMap(), url, emptyMap(), listOf(event)) }
+
+        assertEquals(0, sent.getJSONArray("locations").length())
+        assertEquals("enter", sent.getJSONArray("transitions").getJSONObject(0).getJSONObject("properties").getString("event"))
+    }
+
+    // Instant mode and the pause heartbeat send single points, which need the same envelope as a batch
+    @Test
+    fun `a single Overland point carries the custom fields at envelope level`() {
+        val point = JSONObject().put("lat", 52.0).put("lon", 13.0).put("tst", 1704067200L)
+            .put("device_id", "phone").put("trip", "holiday")
+
+        val sent = bodyOf { manager, url -> manager.sendToEndpoint(point, url, apiFormat = ApiFormat.OVERLAND_BATCH) }
+
+        assertEquals(setOf("locations", "device_id", "trip"), sent.keys().asSequence().toSet())
+        assertEquals("holiday", sent.getString("trip"))
+        assertEquals("phone", sent.getString("device_id"))
+    }
+
+    // One friendly TLS message covers several alerts, so only the exception tells them apart
+    @Test
+    fun `a failed upload logs the exception behind its message`() {
+        val closedPort = java.net.ServerSocket(0).use { it.localPort }
+        val monitor = mockk<NetworkMonitor>()
+        every { monitor.isNetworkAvailable() } returns true
+
+        val result = kotlinx.coroutines.runBlocking {
+            NetworkManager(mockk<Context>(relaxed = true), monitor)
+                .sendBatchToEndpoint(listOf(JSONObject().put("lat", 52.0)), emptyMap(), "http://127.0.0.1:$closedPort/")
+        }
+
+        assertEquals(BatchResult.NetworkError, result)
+        verify { AppLogger.e(any(), any(), ofType<java.net.ConnectException>()) }
+    }
+
+    // The verdict decides whether the batch is split, held back or retried
+    @Test
+    fun `a refused batch keeps the server's verdict`() {
+        val send: suspend (NetworkManager, String) -> BatchResult = { manager, url ->
+            manager.sendBatchToEndpoint(listOf(JSONObject().put("lat", 52.0)), emptyMap(), url)
+        }
+
+        assertEquals(BatchResult.ClientError(400), exchange("400 Bad Request", send).first)
+        assertEquals(BatchResult.RateLimited(30), exchange("429 Too Many Requests\r\nRetry-After: 30", send).first)
+        assertEquals(BatchResult.ServerError(503), exchange("503 Service Unavailable", send).first)
+    }
+
+    /** The JSON a server receives from [send], which has to succeed. */
+    private fun bodyOf(send: suspend (NetworkManager, String) -> BatchResult): JSONObject {
+        val (result, body) = exchange("200 OK", send)
+        assertEquals(BatchResult.Success, result)
+        return JSONObject(body)
+    }
+
+    /** What [send] made of a server that answers [status], and the body that server received. */
+    private fun exchange(status: String, send: suspend (NetworkManager, String) -> BatchResult): Pair<BatchResult, String> {
         val server = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))
         val body = java.util.concurrent.CompletableFuture<String>()
         val serving = Thread {
@@ -123,7 +183,7 @@ class NetworkManagerTest {
                     val lines = generateSequence { input.readLine() }.takeWhile { it.isNotEmpty() }.toList()
                     val length = lines.first { it.startsWith("Content-Length", ignoreCase = true) }.substringAfter(":").trim().toInt()
                     body.complete(String(CharArray(length) { input.read().toChar() }))
-                    socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n".toByteArray())
+                    socket.getOutputStream().write("HTTP/1.1 $status\r\nContent-Length: 0\r\n\r\n".toByteArray())
                 }
             } catch (e: Exception) {
                 body.completeExceptionally(e)
@@ -132,19 +192,10 @@ class NetworkManagerTest {
         try {
             val monitor = mockk<NetworkMonitor>()
             every { monitor.isNetworkAvailable() } returns true
-            val event = JSONObject().put("_type", "transition").put("event", "enter").put("desc", "Home")
-                .put("lat", 52.0).put("lon", 13.0).put("tst", 1704067200L)
-
             val result = kotlinx.coroutines.runBlocking {
-                NetworkManager(mockk<Context>(relaxed = true), monitor).sendBatchToEndpoint(
-                    emptyList(), emptyMap(), "http://127.0.0.1:${server.localPort}/", emptyMap(), listOf(event)
-                )
+                send(NetworkManager(mockk<Context>(relaxed = true), monitor), "http://127.0.0.1:${server.localPort}/")
             }
-
-            assertEquals(BatchResult.Success, result)
-            val sent = JSONObject(body.get(5, java.util.concurrent.TimeUnit.SECONDS))
-            assertEquals(0, sent.getJSONArray("locations").length())
-            assertEquals("enter", sent.getJSONArray("transitions").getJSONObject(0).getJSONObject("properties").getString("event"))
+            return result to body.get(5, java.util.concurrent.TimeUnit.SECONDS)
         } finally {
             serving.join(5000)
             server.close()

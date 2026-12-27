@@ -37,7 +37,6 @@ class ImportServiceModule(reactContext: ReactApplicationContext) :
 
     companion object {
         private const val TAG = "ImportServiceModule"
-        private const val REQUEST_PICK_IMPORT = 9201
 
         // A large Google Timeline preview stages hundreds of MB in the cache;
         // discard it if the user walks away without committing.
@@ -90,7 +89,6 @@ class ImportServiceModule(reactContext: ReactApplicationContext) :
         pickerCoordinator.pickOpenDocument(
             mime = "*/*",
             extraMimes = IMPORT_MIME_TYPES,
-            requestCode = REQUEST_PICK_IMPORT,
             promise = promise,
         )
     }
@@ -229,6 +227,7 @@ class ImportServiceModule(reactContext: ReactApplicationContext) :
         putInt("invalid", preview.invalid)
         putInt("duplicates", preview.duplicates)
         putInt("newRows", preview.newRows)
+        putBoolean("truncated", preview.truncated)
         if (preview.dateRangeStartSec != null) {
             putDouble("dateRangeStartSec", preview.dateRangeStartSec.toDouble())
         } else {

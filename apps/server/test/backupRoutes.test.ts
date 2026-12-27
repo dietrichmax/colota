@@ -24,8 +24,16 @@ async function backingUp(t: TestContext, folder?: string) {
   const schedule = (payload: object) => as("PUT", "/api/backups/schedule", { password: anna.password, ...payload })
   /** Asks until the backup by hand or the restore has ended, as the browser does. */
   const ended = async (job: "backup" | "restore") => {
+    let refused = 0
     for (;;) {
-      const state = (await as("GET", "/api/backups")).json()[job]
+      const res = await as("GET", "/api/backups")
+      // A request can deadlock with a restore's locks and answer 500; the browser asks again too.
+      if (job === "restore" && res.statusCode === 500 && ++refused <= 5) {
+        await sleep(20)
+        continue
+      }
+      assert.equal(res.statusCode, 200, res.body)
+      const state = res.json()[job]
       if (state?.state !== "running") return state
       await sleep(20)
     }

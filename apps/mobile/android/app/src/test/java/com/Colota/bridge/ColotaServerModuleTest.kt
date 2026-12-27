@@ -1,5 +1,6 @@
 package com.Colota.bridge
 
+import android.app.Application
 import android.content.Context
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
@@ -20,6 +21,7 @@ import com.Colota.colotaserver.browser.PhoneUnlock
 import com.Colota.colotaserver.keys.RecoveryWords
 import com.Colota.colotaserver.live.SharedLink
 import com.Colota.colotaserver.takeover.WrongSeed
+import com.Colota.service.LocationForegroundService
 import com.Colota.util.SecureStorageHelper
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_DEVICE_TOKEN
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_SERVER_URL
@@ -43,11 +45,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
 class ColotaServerModuleTest {
@@ -108,6 +112,17 @@ class ColotaServerModuleTest {
         val paired = mockk<Promise>(relaxed = true)
         module.getServer(paired)
         verify { paired.resolve("https://colota.example") }
+    }
+
+    @Test
+    fun `sync now asks the service for Colota Server only, never for the queue of the own endpoint`() {
+        val promise = mockk<Promise>(relaxed = true)
+        module.syncNow(promise)
+
+        verify { promise.resolve(null) }
+        val app = shadowOf(ApplicationProvider.getApplicationContext<Application>())
+        assertEquals(LocationForegroundService.ACTION_SYNC_COLOTA, app.nextStartedService.action)
+        assertNull(app.nextStartedService)
     }
 
     @Test
@@ -248,11 +263,11 @@ class ColotaServerModuleTest {
 
         val ended = mockk<Promise>(relaxed = true)
         module.endLiveLink("a", ended)
-        coVerify { live.end("a") }
+        verify { live.end("a") }
         verify { ended.resolve(null) }
         val all = mockk<Promise>(relaxed = true)
         module.endLiveLinks(all)
-        coVerify { live.endAll() }
+        verify { live.endAll() }
         verify { all.resolve(null) }
     }
 
@@ -398,16 +413,20 @@ class ColotaServerModuleTest {
 
     @Test
     fun `only a removed phone reads as removed, so no network or a rate limit never offers to unpair`() {
-        val outcomes = listOf(Answer.Ok(true), Answer.Ok(false))
-        for (answer in outcomes) {
-            coEvery { unpairing.removed() } returns answer
+        val outcomes = mapOf(
+            ColotaUnpairing.State.PAIRED to "paired",
+            ColotaUnpairing.State.REMOVED to "removed",
+            ColotaUnpairing.State.OUTDATED to "outdated"
+        )
+        for ((state, wire) in outcomes) {
+            coEvery { unpairing.state(any()) } returns Answer.Ok(state)
             val promise = mockk<Promise>(relaxed = true)
-            module.isRemoved(promise)
-            verify { promise.resolve(answer.value) }
+            module.pairingState(promise)
+            verify { promise.resolve(wire) }
         }
-        coEvery { unpairing.removed() } returns Answer.RateLimited(60)
+        coEvery { unpairing.state(any()) } returns Answer.RateLimited(60)
         val limited = mockk<Promise>(relaxed = true)
-        module.isRemoved(limited)
+        module.pairingState(limited)
         verify { limited.reject("E_RATE_LIMITED", any<String>()) }
     }
 
@@ -456,6 +475,22 @@ class ColotaServerModuleTest {
         val unpaired = mockk<Promise>(relaxed = true)
         module.getStatus(unpaired)
         verify { unpaired.resolve(null) }
+    }
+
+    @Test
+    fun `deleted trips go to the trash by their seconds, and a phone without an account tells the screen`() {
+        val ranges = JavaOnlyArray.of(
+            JavaOnlyMap.of("start", 100.0, "end", 200.0), JavaOnlyMap.of("start", 300.0, "end", 300.0)
+        )
+        every { sync.moveToTrash("trip", listOf(100L..200L, 300L..300L)) } returns 12
+        val moved = mockk<Promise>(relaxed = true)
+        module.moveToTrash("trip", ranges, moved)
+        verify { moved.resolve(12) }
+
+        every { sync.moveToTrash(any(), any()) } throws IllegalStateException("No account")
+        val failed = mockk<Promise>(relaxed = true)
+        module.moveToTrash("trip", ranges, failed)
+        verify { failed.reject("E_TRASH", "No account", any<Throwable>()) }
     }
 
     @Test

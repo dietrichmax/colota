@@ -4,7 +4,7 @@
  */
 
 import React from "react"
-import { ScrollView, StyleSheet, Text, View } from "react-native"
+import { StyleSheet, Text, View } from "react-native"
 import { useTheme } from "../../hooks/useTheme"
 import { space } from "../../constants"
 import { fonts, fontSizes, lineHeights } from "../../styles/typography"
@@ -52,43 +52,29 @@ export function ChoiceDialog<K extends string | number>({
     <DialogShell
       visible={visible}
       title={title}
-      fitScreen
       onRequestClose={onRequestClose}
       footer={<Button variant="ghost" title={t("common.cancel")} onPress={onRequestClose} testID={cancelTestID} />}
     >
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} persistentScrollbar>
-        {/* Needed for scrolling: the card's Pressable otherwise keeps a swipe that starts on the message. */}
-        <View onStartShouldSetResponder={() => true}>
-          <Text style={[styles.message, { color: colors.textSecondary }]}>{message}</Text>
-          <View style={styles.rows}>
-            {options.map((option, i) => (
-              <React.Fragment key={option.key}>
-                {i > 0 && <Divider tight />}
-                <ListItem
-                  label={option.label}
-                  sub={option.sub}
-                  trailingIcon={trailingIcon}
-                  onPress={() => onSelect(option.key)}
-                  testID={option.testID}
-                />
-              </React.Fragment>
-            ))}
-          </View>
-        </View>
-      </ScrollView>
+      <Text style={[styles.message, { color: colors.textSecondary }]}>{message}</Text>
+      <View style={styles.rows}>
+        {options.map((option, i) => (
+          <React.Fragment key={option.key}>
+            {i > 0 && <Divider tight />}
+            <ListItem
+              label={option.label}
+              sub={option.sub}
+              trailingIcon={trailingIcon}
+              onPress={() => onSelect(option.key)}
+              testID={option.testID}
+            />
+          </React.Fragment>
+        ))}
+      </View>
     </DialogShell>
   )
 }
 
 const styles = StyleSheet.create({
-  // A scroll view clips, so it spans the card's padding too, or it would cut the rows' press at the dialog's inset.
-  scroll: {
-    flexGrow: 0,
-    marginHorizontal: -space.xl
-  },
-  content: {
-    paddingHorizontal: space.xl
-  },
   message: {
     fontSize: fontSizes.body,
     lineHeight: lineHeights.body,

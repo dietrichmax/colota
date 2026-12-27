@@ -4,53 +4,69 @@
  */
 
 import { type ReactNode, useRef } from "react"
+import { useCloseBeside } from "../../hooks/useCloseBeside.ts"
+import { CheckIcon } from "./icons.tsx"
 import "./Menu.css"
 
-type MenuItem = { label: string; icon: ReactNode; onSelect: () => void }
+type MenuItem = {
+  label: string
+  sub?: string
+  icon: ReactNode
+  /** Set on the items of a choice, true on the one that holds. */
+  current?: boolean
+  onSelect: () => void
+}
 
 type Props = {
   label: string
-  /** The button that opens the menu, given the function that opens it under the button. */
+  /** The button that opens the menu, given the function that opens it at the button. */
   trigger: (open: (button: HTMLElement) => void) => ReactNode
   head?: ReactNode
   items: MenuItem[]
 }
 
-/** A popover of actions under its button: modal for the focus and Esc, but without a scrim. */
+/** A popover of actions or choices at its button: modal for the focus and Esc, but without a scrim. */
 export function Menu({ label, trigger, head, items }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const closeBeside = useCloseBeside(dialog)
   const close = () => dialog.current!.close()
 
   function open(button: HTMLElement) {
     const box = button.getBoundingClientRect()
-    dialog.current!.style.setProperty("--anchor-top", `${box.bottom + 8}px`)
-    dialog.current!.style.setProperty("--anchor-right", `${document.documentElement.clientWidth - box.right}px`)
+    const width = document.documentElement.clientWidth
     dialog.current!.showModal()
+    // Above the button, and right of its edge, where it would run off the screen.
+    const { offsetWidth, offsetHeight } = dialog.current!
+    const below = box.bottom + 8
+    const top = below + offsetHeight + 8 <= window.innerHeight ? below : Math.max(8, box.top - offsetHeight - 8)
+    dialog.current!.style.setProperty("--anchor-top", `${top}px`)
+    dialog.current!.style.setProperty("--anchor-right", `${Math.min(width - box.right, width - offsetWidth - 8)}px`)
   }
 
   return (
     <>
       {trigger(open)}
-      <dialog
-        ref={dialog}
-        className="menu floating"
-        aria-label={label}
-        onClick={(event) => event.target === dialog.current && close()}
-      >
+      <dialog ref={dialog} className="menu floating" aria-label={label} {...closeBeside}>
         <div className="menu-body">
           {head}
           <ul>
-            {items.map(({ label, icon, onSelect }) => (
-              <li key={label}>
+            {items.map(({ label, sub, icon, current, onSelect }, index) => (
+              <li key={index}>
                 <button
                   type="button"
+                  className="pressable"
+                  aria-pressed={current}
                   onClick={() => {
                     close()
                     onSelect()
                   }}
                 >
                   {icon}
-                  {label}
+                  <span className="menu-text">
+                    <span>{label}</span>
+                    {sub && <span className="menu-sub">{sub}</span>}
+                  </span>
+                  {current && <CheckIcon size={20} />}
                 </button>
               </li>
             ))}

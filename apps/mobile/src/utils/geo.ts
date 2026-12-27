@@ -21,8 +21,7 @@ let cachedTimeFormat: TimeFormat | null = null
 /** Detect whether the device locale uses 12h time. */
 function localeUses12h(): boolean {
   try {
-    const sample = new Date(2000, 0, 1, 14).toLocaleTimeString(undefined, { hour: "numeric" })
-    return /am|pm/i.test(sample)
+    return new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hour12 === true
   } catch {
     return false
   }

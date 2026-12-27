@@ -1,23 +1,36 @@
 {{ define "main" }}
   <main id="main" class="narrow install" data-pagefind-body>
     <h1>{{ .Title }}</h1>
-    {{- with .Description }}<p class="lede">{{ . }}</p>{{ end }}
+    {{- with or .Params.lede .Description }}<p class="lede">{{ . }}</p>{{ end }}
+    {{- with partial "row.html" .Params.firstTrip }}
+      <a class="first-trip" href="{{ .href }}">{{ .label }}{{ partial "icon.html" (dict "name" "arrow-right") }}</a>
+    {{- end }}
     <div class="builds">
       {{- range .Params.builds }}
         <section class="card build" aria-labelledby="build-{{ .tag }}">
           <div class="build-head">
-            <h2 id="build-{{ .tag }}">{{ .name }} <span class="build-tag">{{ .tag }}</span></h2>
+            <h2 id="build-{{ .tag }}">{{ .name }}</h2>
             <p>{{ .text }}</p>
           </div>
           <div class="divider full"></div>
-          {{- $rows := slice }}{{ range .channels }}{{ $rows = $rows | append (partial "row.html" .) }}{{ end }}
+          {{- $rows := slice }}{{ range .channels }}{{ $rows = $rows | append (merge (partial "row.html" .) (dict "sub" "")) }}{{ end }}
           {{ partial "rows.html" (dict "rows" $rows "card" false) }}
         </section>
       {{- end }}
     </div>
+    {{- with .Params.apk }}
+      {{- $url := (partial "row.html" (dict "link" .link)).href }}
+      <section class="apk" aria-labelledby="download-an-apk">
+        <h2 class="section-title" id="download-an-apk">Download an APK</h2>
+        <p>Open <a href="{{ $url }}" target="_blank" rel="noopener noreferrer">GitHub Releases{{ partial "icon.html" (dict "name" "external-link" "class" "sm") }}</a> and choose the file for your phone.</p>
+        {{- range .files }}
+          <div class="apk-file"><span>{{ .label }}</span> <code>{{ .file }}</code></div>
+        {{- end }}
+      </section>
+    {{- end }}
     <article class="prose">{{ .Content }}</article>
-    <h2 class="section-title" id="after-installing">After installing</h2>
+    <h2 class="section-title" id="more-about-colota">More about Colota</h2>
     {{- $rows := slice }}{{ range .Params.after }}{{ $rows = $rows | append (partial "row.html" .) }}{{ end }}
-    {{ partial "rows.html" (dict "rows" $rows) }}
+    {{ partial "rows.html" (dict "rows" $rows "flat" true) }}
   </main>
 {{ end }}

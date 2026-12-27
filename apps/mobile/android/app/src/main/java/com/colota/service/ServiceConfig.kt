@@ -10,6 +10,7 @@ import android.os.Bundle
 import com.Colota.data.DatabaseHelper
 import com.Colota.location.LocationAccuracy
 import com.Colota.sync.ApiFormat
+import com.Colota.sync.PayloadBuilder
 import com.facebook.react.bridge.ReadableMap
 import org.json.JSONObject
 
@@ -36,6 +37,9 @@ data class ServiceConfig(
     val sendInRegions: Boolean = false,
     val sendTransitions: Boolean = false
 ) {
+    val payloadFieldMap: Map<String, String> by lazy { PayloadBuilder.parseFieldMap(fieldMap).orEmpty() }
+    val payloadCustomFields: Map<String, String> by lazy { PayloadBuilder.parseCustomFields(customFields).orEmpty() }
+
     /** Geofence data has a shape only in a field-mapped POST body or an Overland batch. */
     private val carriesGeofences: Boolean
         get() = when (apiFormat) {

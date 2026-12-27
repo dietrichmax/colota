@@ -13,7 +13,7 @@ import { contactText } from "./accessText.ts"
 import { PhoneFacts } from "./PhoneFacts.tsx"
 import { SilenceMail } from "./SilenceMail.tsx"
 import { StatusFacts } from "./StatusFacts.tsx"
-import { diagnosticsText, phoneLine, problemsOf } from "./statusText.ts"
+import { diagnosticsText, isSilent, phoneLine, problemsOf } from "./statusText.ts"
 import { StatusWarning } from "./StatusWarning.tsx"
 import { Button } from "../../ui/Button.tsx"
 import { Card } from "../../ui/Card.tsx"
@@ -69,7 +69,7 @@ export function PhoneDetail(props: Props) {
         <p className="phone-detail-sub">{phoneLine(device, open)}</p>
       </div>
       <p className="phone-detail-state">
-        {device.recording && <span className="phone-detail-chip">Recording</span>}
+        {device.recording && "Recording · "}
         {contactText(device)}
       </p>
       {!recoveryKey && (device.status !== null || (device.recording && device.lastDay !== null)) && (
@@ -82,25 +82,24 @@ export function PhoneDetail(props: Props) {
           </div>
         </>
       )}
-      {open &&
-        problemsOf(open).map((problem, index) => (
-          <StatusWarning key={problem.title} problem={problem} primary={index === 0} />
-        ))}
+      {problemsOf(device, open).map((problem, index) => (
+        <StatusWarning key={problem.title} problem={problem} primary={index === 0} />
+      ))}
       {status === "unreadable" && <ErrorMessage>This phone's status couldn't be opened.</ErrorMessage>}
       {recoveryKey && device.recording && device.identity && device.lastDay !== null && (
-        <PhoneFacts recoveryKey={recoveryKey} identity={device.identity} lastDay={device.lastDay} />
+        <PhoneFacts recoveryKey={recoveryKey} device={device} />
       )}
-      {open && <StatusFacts status={open} />}
+      {open && <StatusFacts status={open} silent={isSilent(device, open)} />}
       <SilenceMail device={device} sendsMail={sendsMail} onSaved={onChanged} />
       {open && (
         <CopyButton text={diagnosticsText(device, open, version)} variant="plain" label="Copy diagnostics" showOnFail />
       )}
       {removing ? (
-        <div className="phone-detail-remove">
+        <div className="form-stack">
           <p className="card-text">
             After removal, {device.name} can't send or read. Its history stays.{" "}
             {device.recording &&
-              "This phone records your history. Removing it stops recording until you set up a phone with your recovery words. "}
+              "This phone records your history. Removing it stops recording until you set up a phone with your password. Without Password unlock, you also need your 24 recovery words. "}
             Enter your password to remove it.
           </p>
           <PasswordForm email={email} submit="Remove" busy="Removing…" onSubmit={remove} onCancel={cancel} danger />

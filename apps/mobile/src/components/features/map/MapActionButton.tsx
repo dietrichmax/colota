@@ -13,7 +13,6 @@ interface Props {
   onPress: () => void
   style?: StyleProp<ViewStyle>
   children: React.ReactNode
-  hitSlop?: PressableProps["hitSlop"]
   accessibilityLabel?: string
   accessibilityRole?: PressableProps["accessibilityRole"]
   accessibilityState?: PressableProps["accessibilityState"]
@@ -25,7 +24,6 @@ export function MapActionButton({
   onPress,
   style,
   children,
-  hitSlop = HIT_SLOP_SM,
   accessibilityLabel,
   accessibilityRole,
   accessibilityState,
@@ -37,14 +35,14 @@ export function MapActionButton({
   return (
     // The wrapper paints, clips and carries the slop: a touch never extends past the parent's bounds.
     <View
-      hitSlop={hitSlop}
+      hitSlop={HIT_SLOP_SM}
       style={[styles.disc, anchored && styles.anchored, { backgroundColor: colors.surfaceRaised }, style]}
     >
       <Pressable
         android_ripple={{ color: colors.text + STATE_LAYER_ALPHA }}
         style={styles.button}
         onPress={onPress}
-        hitSlop={hitSlop}
+        hitSlop={HIT_SLOP_SM}
         accessibilityLabel={accessibilityLabel}
         accessibilityRole={accessibilityRole}
         accessibilityState={accessibilityState}

@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type Account, type Problem, RequestError, SignedOut } from "../api.ts"
+import { type Account, type Problem, RequestError } from "../api.ts"
 import type { LocalDay } from "./day.ts"
 import { type DateRange, dateOf, dayNumber } from "./range.ts"
 
@@ -41,7 +41,7 @@ export function nearestDates(date: string, today: string, firstDay: number, last
 
 /**
  * Reads a range of days, and the account only when it holds no points; an empty range offers the nearest dates before
- * and after it. Rejects only with `SignedOut`.
+ * and after it. Never rejects.
  */
 export async function loadDay({ from, to }: DateRange, today: string, sources: Sources): Promise<DayState> {
   try {
@@ -57,7 +57,6 @@ export async function loadDay({ from, to }: DateRange, today: string, sources: S
       later: nearestDates(to, today, account.firstDay, account.lastDay).later
     }
   } catch (error) {
-    if (error instanceof SignedOut) throw error
     const failed = error instanceof RequestError ? error : null
     return {
       kind: "failed",

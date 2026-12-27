@@ -1,12 +1,12 @@
 ---
-title: "Colota Server Reference"
+title: "Colota Server reference"
 description: "Environment variables, reverse proxies, limits, the map, backups, updates and what Colota Server can read"
 draft: true
 ---
 
 Every setting is an environment variable of the server's container. [Colota Server](colota-server.md) covers the setup.
 
-## Environment Variables
+## Environment variables
 
 | Variable | Default | Description |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ Every setting is an environment variable of the server's container. [Colota Serv
 | `PORT` | `3000` | Port to listen on |
 | `TRUST_PROXY` | - | Reverse proxies whose `X-Forwarded-For` the server believes, separated by commas: addresses, ranges such as `172.18.0.0/16`, `loopback`, `linklocal` or `uniquelocal` |
 | `COLOTA_SETUP_TOKEN` | - | Token the setup form asks for. At most 256 characters |
-| `COLOTA_USER_STORAGE_MB` | - | Storage per user in whole MiB, encrypted history and its keys together. No limit when unset |
+| `COLOTA_USER_STORAGE_MB` | `10240` | Storage per user for the encrypted history, in whole MiB. The default is 10 GB |
 | `COLOTA_URL` | - | The address you open the server at, such as `https://colota.example.com`, without a path. HTTP only for `localhost`, `127.0.0.1` or `[::1]`. The reset command and Forgot password? make their links with it, and the emails name it |
 | `COLOTA_BACKUP_DIR` | `/backups` | Folder in the container that backups are written to and restored from. Mount a folder there that user 65532 may write to |
 | `TZ` | `UTC` | Time zone of the scheduled backup, such as `Europe/Berlin` |
@@ -26,7 +26,7 @@ Every setting is an environment variable of the server's container. [Colota Serv
 
 The server refuses to start when `TRUST_PROXY`, `COLOTA_SETUP_TOKEN`, `COLOTA_USER_STORAGE_MB` or `COLOTA_URL` is malformed, or when a `COLOTA_SMTP_` setting is malformed or set without a host. A mail that fails is logged with its error code and not sent again.
 
-## Behind a Reverse Proxy
+## Behind a reverse proxy
 
 Without `TRUST_PROXY` the server sees the proxy's address on every request, so all users share one network limit. The server logs a warning when `X-Forwarded-For` arrives from an address it doesn't trust.
 
@@ -36,9 +36,11 @@ Without `TRUST_PROXY` the server sees the proxy's address on every request, so a
 | On the Docker host, connecting to a published port | The network's gateway, such as `172.18.0.1`   |
 | On the same machine, without Docker                | `loopback`                                    |
 
+`compose.yml` already trusts `172.16.0.0/12`, which usually covers the first two rows.
+
 > [!WARNING]
 >
-> Don't publish the server's port while the whole subnet is trusted. A request to a published port arrives from the gateway, which is inside the subnet, so its sender could set their own `X-Forwarded-For`.
+> Publish the server's port only on `127.0.0.1` while the whole subnet is trusted. A request to a published port arrives from the gateway, which is inside the subnet, so anyone who reaches the port could set their own `X-Forwarded-For`.
 
 ## Limits
 
@@ -61,15 +63,17 @@ Without `TRUST_PROXY` the server sees the proxy's address on every request, so a
 
 A network is one IPv4 address or one IPv6 /64. A refused request gets `429` with `Retry-After`. An upload past `COLOTA_USER_STORAGE_MB` or the daily size gets `over_quota` instead.
 
+**Settings**, **Storage** shows an admin how full the disk is that the container runs on, and the one with the backups if that is another. The first usually holds the database too. A database on a different disk or machine isn't shown.
+
 ## Errors
 
 When a request fails on the server, its log line starts with an error ID such as `Error 0a1b2c3d:`. Show details on the History page shows the same ID, so an ID from a bug report leads to the matching log line.
 
-## Changing the Email or Password
+## Changing the email or password
 
 **Settings**, **Account** changes the name, the email and the password. A new email or password asks for the current password. The email is part of the key the password makes, so the browser opens the history's recovery key with the old password and seals it again for the new one before the server stores the change. The history stays readable and the phone needs nothing. Every other browser of the account signs out, an open pairing code ends and paired phones stay. With `COLOTA_SMTP_HOST` set, a changed email mails the old address.
 
-## Resetting a Password
+## Resetting a password
 
 A password is reset with a link that works once and for 1 hour. A newer link for the same account replaces the older one.
 
@@ -110,9 +114,9 @@ To restore a backup on this server, pick it under **Backups and updates** and en
    docker compose run --rm colota admin.cjs restore colota-2026-12-13-030000-000.backup
    ```
 
-The server then holds exactly what the backup holds. The server first saves the current state as a backup of its own, and a restore that fails changes nothing else. Requests to the server can fail while the restore runs, and it needs free disk space of about three times the database's size. A backup from an older version is brought up to date as it is restored. One from a newer version needs that version or a later one, and the list names it.
+The server then holds exactly what the backup holds, except live links. The server first saves the current state as a backup of its own, and a restore that fails changes nothing else. Requests to the server can fail while the restore runs, and it needs free disk space of about three times the database's size. A backup from an older version is brought up to date as it is restored. One from a newer version needs that version or a later one, and the list names it.
 
-Access and the backup schedule come back as they were at the backup. A phone or browser removed since then can get in again and a changed password is the old one again, so remove them and change it again after the restore. A phone paired since then has to be paired again. The recording phone notices the restore at its next sync and sends the points the backup lacks again.
+Access, the backup schedule and the maps come back as they were at the backup. A phone or browser removed since then can get in again and a changed password is the old one again, so remove them and change it again after the restore. A phone paired since then has to be paired again. Every live link ends, so share a new one if you still need it. The recording phone notices the restore at its next sync and sends the points the backup lacks again.
 
 > [!WARNING]
 >
@@ -120,12 +124,26 @@ Access and the backup schedule come back as they were at the backup. A phone or 
 
 ## Updates
 
+1. Note the commit your version was built from, in case you want to go back to it:
+
+   ```sh
+   docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' colota-server
+   ```
+
+2. Set `COLOTA_VERSION` in `.env` to the new version or leave it at `beta`. Then download and start it. The first line also replaces `compose.yml`, so skip it if you changed the file:
+
+   ```sh
+   curl -fsSLO https://raw.githubusercontent.com/dietrichmax/colota/main/apps/server/compose.yml
+   docker compose pull
+   docker compose up -d
+   ```
+
 When an update changes the database, the server first saves it as a backup in `COLOTA_BACKUP_DIR` and changes it only then. If it can't write that backup, it changes nothing and doesn't start, and its log says why. **Settings**, **Backups and updates** then shows when the update to the running version changed the database and the backup before it.
 
 The version before doesn't start on a database the update changed. To go back to it:
 
 1. Note the backup's name: the newest file the list calls "before the update to", or the `Saved ... before the update` line in the server's log.
-2. Build the image of the version you ran before the update.
+2. Set `COLOTA_VERSION` in `.env` to the version you ran before the update, such as `v0.1.0`. After an update of `beta`, set the commit you noted before it.
 3. Stop the server and empty its database. With the bundled PostgreSQL:
 
    ```sh
@@ -142,7 +160,38 @@ The version before doesn't start on a database the update changed. To go back to
 
 Whatever came after the update is gone then, as after any restore.
 
-## What the Server Can Read
+## Map
+
+The maps load from `maps.mxd.codes` until an admin sets another basemap.
+
+1. Open **Settings**, **Map** and select **Edit** beside **Basemap**.
+2. Enter the address of a MapLibre style JSON as **Style URL**, over HTTPS or over HTTP to `localhost`. **Style for dark mode** is optional.
+3. Leave **Attribution** empty to show the credits the style names, or enter your own to replace them.
+4. Select **Save**. A map already open stays as it is until its page loads again.
+
+The style's tiles, fonts and icons must come from its own host. Place names and numbers use Noto Sans Bold and may look different or be missing without it. Every page names the address to its visitors, so restrict an API key in it to your server's address. To go back to `maps.mxd.codes`, empty both addresses.
+
+### Map layers
+
+An admin can add up to 20 more maps, such as OpenFreeMap or aerial images. Everyone on the server can then switch to them.
+
+1. Open **Settings**, **Map** and select **Add layer**.
+2. Enter a **Name** and pick the **Layer type**.
+3. Enter the address, over HTTPS or over HTTP to `localhost`.
+4. Enter the credits the provider asks for as **Attribution**. A map style can go without, then its own credits show.
+5. For raster tiles set **Min zoom** and **Max zoom** to the levels the provider has tiles for. Further out the map stays empty.
+6. Select **Save** and reload the page.
+
+| Layer type | Address | Example |
+| --- | --- | --- |
+| Map style | A MapLibre style JSON, whose tiles, fonts and icons come from its own host | `https://tiles.openfreemap.org/styles/liberty` |
+| Raster tiles | Tiles of 256 px, with `{z}`, `{x}` and `{y}` in the URL | `https://tiles.example.org/{z}/{x}/{y}.png` |
+
+The layers button on the history's map then switches between the basemap and the layers. Each browser remembers its own choice. A live link's map has the button too, and the maps under **Places** always show the basemap.
+
+The map's server has to allow requests from other sites (CORS). It sees the address of your Colota Server as the `Referer`, which providers such as OpenStreetMap require. A layer's address is visible to every visitor, like the basemap's.
+
+## What the server can read
 
 The phone encrypts the history before it uploads it, and so does the browser for an import, so the server never sees a position or an exact time. The status each phone shows in Devices & access, such as its model and whether it tracks, is encrypted the same way. The server does see:
 
@@ -157,16 +206,18 @@ The phone encrypts the history before it uploads it, and so does the browser for
 
 For reading in the browser the server also keeps each user's recovery key, encrypted with a key derived from their password. Anyone with a copy of the database can try passwords against it offline. A long password makes that slow, and the browser asks for at least 12 characters for every new password.
 
+Signing in also unlocks the history in that browser. It locks again after 30 minutes without use.
+
 A browser can keep the history unlocked for 7 days. The server then also keeps the recovery key for that browser's session, encrypted with a key that never leaves the browser. Lock and signing out delete it. After 7 days the server no longer hands it out and deletes it at the next login. Anyone who uses that browser in the meantime sees the whole history.
 
 The phone can also unlock a browser without the password. Scan the QR code on the unlock page with the phone's camera: Colota opens, names the browser and asks for the screen lock, then sends the recovery key encrypted for that browser alone, so the server passes it on without reading it. A code works once, for 2 minutes and only for a browser signed in to the same account. Scan only a code on your own screen, since someone who stole your session in another browser could show you theirs.
 
-Settings lists every browser signed in to your account. Sign out there ends that browser's session at once, and a tab of it with the history open locks within a minute. Like signing out in that browser itself, it doesn't forget the browser: its next login still counts against the limit of a browser that logged in before.
+A browser is signed out after 30 days without use and 90 days after signing in at the latest. Settings lists every browser signed in to your account. Sign out there ends that browser's session at once, and a tab of it with the history open locks within a minute. Like signing out in that browser itself, it doesn't forget the browser: its next login still counts against the limit of a browser that logged in before.
 
 > [!WARNING]
 >
 > The encryption protects the history from anyone with a copy of the server's data, such as a backup or a stolen disk. It doesn't fully protect it from whoever runs the server or breaks into it: they control the web page you sign in on and can change it to capture your password and read your history. In a browser kept unlocked they don't even need the password. If you run the server, that's you, so keep it updated. If someone invited you, you trust them with your history.
 
-The browser loads the map tiles, fonts and icons straight from `maps.mxd.codes`, so Colota Server never learns which areas are viewed. The tile server sees the viewer's IP address, the address of your Colota Server and the areas around the shown day and your named places.
+The browser loads the map tiles, fonts and icons straight from `maps.mxd.codes`, or from the basemap or layer an admin set, so Colota Server never learns which areas are viewed. The tile server sees the viewer's IP address, the address of your Colota Server and the areas around the shown day and your named places.
 
-See [Using Your Own PostgreSQL](colota-server-postgres.md) for the database.
+See [Using your own PostgreSQL](colota-server-postgres.md) for the database.

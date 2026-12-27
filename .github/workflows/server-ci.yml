@@ -12,6 +12,7 @@ on:
       - "packages/shared/logo/logo.svg"
       - "apps/mobile/android/app/src/test/resources/golden/export/**"
       - ".github/workflows/server-ci.yml"
+  workflow_call:
 
 permissions:
   contents: read
@@ -86,3 +87,4 @@ jobs:
           for asset in $(grep --only-matching --extended-regexp '/assets/[^"]+' index.html); do
             curl --fail --silent --output /dev/null "http://localhost:3000$asset"
           done
+          curl --fail --silent http://localhost:3000/licenses.txt | grep '^maplibre-gl '

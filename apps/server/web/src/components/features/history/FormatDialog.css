@@ -44,18 +44,3 @@
   flex: none;
   color: var(--color-text-secondary);
 }
-
-@media (hover: hover) {
-  .export-formats button:hover {
-    background-image: var(--hover-layer);
-  }
-}
-
-.export-formats button:active {
-  background-image: var(--press-layer);
-}
-
-.export-formats button:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
-}

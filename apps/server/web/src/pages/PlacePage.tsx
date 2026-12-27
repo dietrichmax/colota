@@ -3,19 +3,27 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { lazy, type MouseEvent, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react"
-import { DeletePlaceDialog } from "../components/features/places/DeletePlaceDialog.tsx"
+import { lazy, type MouseEvent, type ReactNode, Suspense, useEffect, useMemo, useState } from "react"
 import { NamePlaceDialog } from "../components/features/places/NamePlaceDialog.tsx"
 import { SamePlaceCard } from "../components/features/places/SamePlaceCard.tsx"
 import { PlacesStatus } from "../components/features/places/PlacesStatus.tsx"
-import { countingText, namedOn, placeStats, visitText } from "../components/features/places/placeText.ts"
+import {
+  countingText,
+  deleteText,
+  namedOn,
+  placeStats,
+  saveProblem,
+  visitText
+} from "../components/features/places/placeText.ts"
 import { BackLink } from "../components/ui/BackLink.tsx"
 import { Button } from "../components/ui/Button.tsx"
 import { Card } from "../components/ui/Card.tsx"
+import { ConfirmDialog } from "../components/ui/ConfirmDialog.tsx"
 import { ErrorBoundary } from "../components/ui/ErrorBoundary.tsx"
 import { ChevronRightIcon, RenameIcon, TrashIcon } from "../components/ui/icons.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"
 import type { HistoryStays } from "../hooks/useHistoryStays.ts"
+import { useMounted } from "../hooks/useMounted.ts"
 import { usePlaces } from "../hooks/usePlaces.ts"
 import { withoutPlace, withPlace } from "../../../../../packages/shared/src/places.ts"
 import { samePlaceAs } from "../places/mergePlaces.ts"
@@ -38,9 +46,9 @@ type Props = {
   stays: HistoryStays
   accountMenu: ReactNode
   onRetry: () => void
+  backLabel: string
   onBack: () => void
   onOpenVisit: (visit: HistoryStay) => void
-  onSignedOut: () => void
 }
 
 /** One named place: its numbers, its visits newest first and its circle, with Rename and Delete, and Merge for a place it overlaps. */
@@ -50,22 +58,16 @@ export function PlacePage({
   stays,
   accountMenu,
   onRetry,
+  backLabel,
   onBack,
-  onOpenVisit,
-  onSignedOut
+  onOpenVisit
 }: Props) {
-  const { places, list, failed, change } = usePlaces(recoveryKey, onSignedOut)
+  const { places, list, failed, change } = usePlaces(recoveryKey)
   const [dialog, setDialog] = useState<"rename" | "delete" | null>(null)
   const [shown, setShown] = useState(PAGE)
   const [answered, setAnswered] = useState(0)
   // A delete that ends after the page was left doesn't pull the user back to the list.
-  const here = useRef(true)
-  useEffect(() => {
-    here.current = true
-    return () => {
-      here.current = false
-    }
-  }, [])
+  const here = useMounted()
 
   // The button that was pressed goes with the card once two places are merged or kept apart.
   useEffect(() => {
@@ -89,7 +91,7 @@ export function PlacePage({
   return (
     <>
       <div className="detail-head">
-        <BackLink label="Places" onClick={onBack} />
+        <BackLink label={backLabel} onClick={onBack} />
         <div className="detail-title place-title">
           <PageHeading title={place?.name ?? "Place"} subtitle={place ? namedOn(place) : undefined} />
           {place && (
@@ -132,7 +134,12 @@ export function PlacePage({
             {visits && (
               <>
                 <h2 className="place-visits-title">Visits</h2>
-                {visits.length ? (
+                <p className="place-note">
+                  {visits.length
+                    ? "Times are estimates. Gaps in a day's recording count as time here, and a stay over midnight counts as one visit per day."
+                    : `No stay in your history is within ${place.radius} m of this place.`}
+                </p>
+                {visits.length > 0 && (
                   <Card aria-label="Visits, newest first">
                     <ol className="place-visits">
                       {visits.slice(0, shown).map((visit) => {
@@ -156,8 +163,6 @@ export function PlacePage({
                       </Button>
                     )}
                   </Card>
-                ) : (
-                  <p className="place-note">No stay in your history is within {place.radius} m of this place.</p>
                 )}
               </>
             )}
@@ -172,7 +177,7 @@ export function PlacePage({
                   />
                 </Suspense>
               </ErrorBoundary>
-              <p className="place-note place-radius">Counts as a visit within {place.radius} m</p>
+              <p className="place-note">Counts as a visit within {place.radius} m</p>
             </Card>
             {same && list && (
               <SamePlaceCard
@@ -185,7 +190,6 @@ export function PlacePage({
                 visits={byPlace}
                 change={change}
                 onDone={() => setAnswered((count) => count + 1)}
-                onSignedOut={onSignedOut}
               />
             )}
           </div>
@@ -197,20 +201,23 @@ export function PlacePage({
           place={place}
           onSave={(renamed) => change((list) => withPlace(list, renamed))}
           onClose={() => setDialog(null)}
-          onSignedOut={onSignedOut}
         />
       )}
       {place && dialog === "delete" && (
-        <DeletePlaceDialog
-          place={place}
-          visits={visits?.length ?? null}
-          onDelete={async () => {
+        <ConfirmDialog
+          title={`Delete ${place.name}?`}
+          confirm="Delete"
+          busy="Deleting…"
+          danger
+          onConfirm={async () => {
             await change((list) => withoutPlace(list, placeId))
             if (here.current) onBack()
           }}
+          problem={(failure) => saveProblem(failure, "Deleting", "deleted")}
           onClose={() => setDialog(null)}
-          onSignedOut={onSignedOut}
-        />
+        >
+          <p className="card-text">{deleteText(visits?.length ?? null)}</p>
+        </ConfirmDialog>
       )}
     </>
   )

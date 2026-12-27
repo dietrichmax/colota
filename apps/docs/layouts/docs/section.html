@@ -2,15 +2,30 @@
   {{- $order := partialCached "docs-order.html" . }}
   {{- $integrations := slice }}
   {{- range $order.integrations }}{{ $integrations = $integrations | append .pages }}{{ end }}
-  {{- $groups := $order.docs | append (dict "label" "Integrations" "id" "integrations" "pages" $integrations) }}
-  <main id="main" class="narrow hub">
+  {{- $groups := $order.docs | append (dict "label" "Integrations" "id" "integrations" "icon" "cloud-upload" "pages" $integrations) }}
+  <main id="main" class="narrow hub docs-hub">
     <h1>{{ .Title }}</h1>
     {{- with .Description }}<p class="lede">{{ . }}</p>{{ end }}
-    {{- range $groups }}
-      <h2 class="section-title" id="{{ .id }}">{{ .label }}</h2>
-      {{- $rows := slice }}
-      {{- range .pages }}{{ $rows = $rows | append (dict "label" .Title "sub" .Description "href" .RelPermalink "external" false) }}{{ end }}
-      {{ partial "rows.html" (dict "rows" $rows) }}
-    {{- end }}
+    <nav class="shortcuts" aria-label="Start here">
+      {{- range slice (dict "icon" "download" "label" "Install Colota" "sub" "Find your Android build" "href" "/install/") (dict "icon" "route" "label" "Quick start" "sub" "Record your first trip" "href" "/docs/getting-started/quick-start/") (dict "icon" "server" "label" "Integrations" "sub" "Connect a server" "href" "/docs/integrations/overview/") }}
+        <a class="row" href="{{ .href }}">{{ partial "icon.html" (dict "name" .icon "class" "lg") }} <span class="row-text"><span class="row-label">{{ .label }}</span> <span class="row-sub">{{ .sub }}</span></span>{{ partial "icon.html" (dict "name" "arrow-right") }}</a>
+      {{- end }}
+    </nav>
+    <div class="catalog">
+      {{- range $col := slice 0 1 }}
+        <div class="catalog-col">
+          {{- range $n, $g := $groups }}
+            {{- if eq (mod $n 2) $col }}
+              <section style="order: {{ $n }}">
+                <h2 class="section-title" id="{{ $g.id }}">{{ partial "icon.html" (dict "name" $g.icon) }}{{ $g.label }}</h2>
+                {{- $rows := slice }}
+                {{- range $g.pages }}{{ $rows = $rows | append (dict "label" .Title "sub" .Description "href" .RelPermalink "external" false) }}{{ end }}
+                {{ partial "rows.html" (dict "rows" $rows "flat" true) }}
+              </section>
+            {{- end }}
+          {{- end }}
+        </div>
+      {{- end }}
+    </div>
   </main>
 {{ end }}

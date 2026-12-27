@@ -21,6 +21,8 @@ export type ImportPreview = {
   invalid: number
   duplicates: number
   newRows: number
+  /** The file ends too early, so points may be missing. */
+  truncated: boolean
   dateRangeStartSec: number | null
   dateRangeEndSec: number | null
   canQueueForSync: boolean

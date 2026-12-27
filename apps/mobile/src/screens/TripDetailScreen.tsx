@@ -37,7 +37,9 @@ import { EXPORT_FORMATS, type ExportFormat } from "../utils/exportConverters"
 import { dayKey } from "../utils/inspectorDay"
 import { size, space } from "../constants"
 import { showAlert, showConfirm } from "../services/modalService"
+import { deletesToTrash } from "../utils/accountTrash"
 import { logger } from "../utils/logger"
+import ColotaServerService from "../services/ColotaServerService"
 import NativeLocationService from "../services/NativeLocationService"
 import { BOUNDARY_ACTION_SPLIT } from "../types/global"
 import type { Trip, BoundaryAction } from "../types/global"
@@ -206,19 +208,21 @@ export function TripDetailScreen({ route, navigation }: RootScreenProps<"Trip De
   )
 
   const handleDelete = useCallback(async () => {
+    setDeleting(true)
+    const toTrash = await deletesToTrash()
     const confirmed = await showConfirm({
-      title: t("tripDetail.delete.title", { name: displayName }),
-      message: t("tripDetail.delete.message", {
+      title: t(toTrash ? "trash.trip.title" : "tripDetail.delete.title", { name: displayName }),
+      message: t(toTrash ? "trash.message" : "tripDetail.delete.message", {
         count: trip.locationCount,
         n: trip.locationCount.toLocaleString()
       }),
-      confirmText: t("common.delete"),
+      confirmText: t(toTrash ? "trash.confirm" : "common.delete"),
       destructive: true
     })
-    if (!confirmed) return
-    setDeleting(true)
+    if (!confirmed) return setDeleting(false)
     try {
-      await NativeLocationService.deleteLocationsInRange(trip.startTime, trip.endTime)
+      if (toTrash) await ColotaServerService.moveToTrash("trip", [{ start: trip.startTime, end: trip.endTime }])
+      else await NativeLocationService.deleteLocationsInRange(trip.startTime, trip.endTime)
       navigation.goBack()
     } catch (error) {
       logger.error("[TripDetail] Delete failed:", error)

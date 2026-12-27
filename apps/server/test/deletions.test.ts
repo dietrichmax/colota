@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { test } from "node:test"
 import { countUpload } from "../src/http/limits.ts"
-import { makeBlock, start, TODAY, waitingFor } from "./phone.ts"
+import { hashOf, makeBlock, start, TODAY, waitingFor } from "./phone.ts"
 
 type Server = Awaited<ReturnType<typeof start>>
 
@@ -22,19 +22,24 @@ async function fill(server: Server, day: number, sealed = now()) {
   return block
 }
 
-const rows = async (server: Server, table: string) =>
-  (await server.superuser.query<{ day: number }>(`select day from ${table} order by day`)).rows.map((row) => row.day)
+const daysOf = async (server: Server) =>
+  (await server.superuser.query<{ day: number }>("select day from blocks order by day")).rows.map((row) => row.day)
 
 test("the recording phone deletes whole days: the blocks of that range, nothing else", async (t) => {
   const server = await start(t)
-  for (const day of [TODAY - 3, TODAY - 2, TODAY - 1, TODAY]) await fill(server, day)
+  const blocks: Buffer[] = []
+  for (const day of [TODAY - 3, TODAY - 2, TODAY - 1, TODAY]) blocks.push(await fill(server, day))
 
   const res = await remove(server, TODAY - 2, TODAY - 1)
 
   assert.equal(res.statusCode, 200)
   assert.ok(Math.abs(res.json().deletedAt - now()) <= 2)
-  assert.deepEqual(await rows(server, "blocks"), [TODAY - 3, TODAY])
-  assert.deepEqual(await rows(server, "replaced_hashes"), [TODAY - 2, TODAY - 1])
+  assert.deepEqual(await daysOf(server), [TODAY - 3, TODAY])
+  const replaced = await server.superuser.query<{ hash: Buffer }>("select hash from replaced_hashes")
+  assert.deepEqual(
+    replaced.rows.map((row) => row.hash.toString("hex")).sort(),
+    [blocks[1], blocks[2]].map((block) => hashOf(block).toString("hex")).sort()
+  )
 })
 
 test("a deleted day stays deleted, whatever the phone's clock says, and takes new points right after", async (t) => {
@@ -55,7 +60,7 @@ test("a deleted day stays deleted, whatever the phone's clock says, and takes ne
   const pending = makeBlock(server.phone, { first: 4, sealed: now() - 60 })
   assert.equal((await remove(server, TODAY, TODAY)).statusCode, 200)
   assert.deepEqual(await server.results([pending]), ["deleted"])
-  assert.deepEqual(await rows(server, "blocks"), [])
+  assert.deepEqual(await daysOf(server), [])
 })
 
 test("all history is any range around 2000 to tomorrow, so the phone needs no dates for it", async (t) => {
@@ -63,10 +68,10 @@ test("all history is any range around 2000 to tomorrow, so the phone needs no da
   await fill(server, TODAY)
 
   assert.equal((await remove(server, TODAY, TODAY - 1)).statusCode, 400)
-  assert.deepEqual(await rows(server, "blocks"), [TODAY])
+  assert.deepEqual(await daysOf(server), [TODAY])
 
   assert.equal((await remove(server, 0, 2 ** 31 - 1)).statusCode, 200)
-  assert.deepEqual(await rows(server, "blocks"), [])
+  assert.deepEqual(await daysOf(server), [])
   assert.equal((await server.superuser.query("select 1 from deletions")).rowCount, TODAY + 2 - FIRST_DAY)
 })
 
@@ -83,7 +88,7 @@ test("only whole days in range are deleted, and an unknown field is refused, not
   assert.equal(await status({ request: "AAAA" }), 400)
   assert.equal(await status({ from: TODAY, to: TODAY, all: true }), 400)
 
-  assert.deepEqual(await rows(server, "blocks"), [TODAY])
+  assert.deepEqual(await daysOf(server), [TODAY])
 })
 
 test("another phone of the account can't delete", async (t) => {
@@ -92,7 +97,7 @@ test("another phone of the account can't delete", async (t) => {
   const other = await server.pairPhone("Other phone")
 
   assert.equal((await send(server, { from: TODAY, to: TODAY }, other)).statusCode, 403)
-  assert.deepEqual(await rows(server, "blocks"), [TODAY])
+  assert.deepEqual(await daysOf(server), [TODAY])
 })
 
 test("another person in the household keeps their days", async (t) => {
@@ -137,5 +142,5 @@ test("a delete counts against the device's upload limit before any work", async 
   })
 
   assert.equal((await remove(server, TODAY, TODAY)).statusCode, 429)
-  assert.deepEqual(await rows(server, "blocks"), [TODAY])
+  assert.deepEqual(await daysOf(server), [TODAY])
 })

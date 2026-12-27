@@ -42,6 +42,28 @@ class GeofenceHelperTest {
     }
 
     // =========================================================================
+    // getGeofenceById
+    // =========================================================================
+
+    @Test
+    fun `getGeofenceById tells two zones of the same name apart`() {
+        helper.insertGeofence("Home", 52.5, 13.4, 150.0, pause = true)
+        val second = helper.insertGeofence("Home", 48.1, 11.5, 200.0, pause = true)
+
+        val result = helper.getGeofenceById(second)
+
+        assertEquals(second, result!!.id)
+        assertEquals(48.1, result.lat, 0.001)
+    }
+
+    @Test
+    fun `getGeofenceById returns null for a zone that no longer pauses`() {
+        val id = helper.insertGeofence("Home", 52.5, 13.4, 150.0, pause = false)
+
+        assertNull(helper.getGeofenceById(id))
+    }
+
+    // =========================================================================
     // getGeofenceByName
     // =========================================================================
 
@@ -147,6 +169,16 @@ class GeofenceHelperTest {
         assertTrue(result!!.pauseOnWifi)
         assertTrue(result.pauseOnMotionless)
         assertEquals(3, result.motionlessTimeoutMinutes)
+    }
+
+    @Test
+    fun `where zones overlap the one created first pauses, whatever index the query runs on`() {
+        helper.insertGeofence("Work", 52.5, 13.4, 500.0, pause = true)
+        helper.insertGeofence("Canteen", 52.5, 13.4, 100.0, pause = true)
+        db.writableDatabase.execSQL("CREATE INDEX by_name ON geofences(enabled, pause_tracking, name)")
+        db.writableDatabase.execSQL("DROP INDEX idx_geofences_enabled")
+
+        assertEquals("Work", helper.getPauseZone(mockLocation(52.5, 13.4))!!.name)
     }
 
     @Test

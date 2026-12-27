@@ -19,9 +19,7 @@ export const ProfileService = {
   updateProfile: (update: Partial<TrackingProfile> & { id: number }): Promise<boolean> =>
     NativeLocationService.updateProfile(update),
 
-  deleteProfile: (id: number): Promise<boolean> => NativeLocationService.deleteProfile(id),
-
-  recheckProfiles: (): Promise<void> => NativeLocationService.recheckProfiles()
+  deleteProfile: (id: number): Promise<boolean> => NativeLocationService.deleteProfile(id)
 }
 
 export default ProfileService

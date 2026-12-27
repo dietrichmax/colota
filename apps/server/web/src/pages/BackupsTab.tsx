@@ -3,12 +3,13 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { useCallback, useEffect, useState } from "react"
-import { type Backups, type Me, readBackups, type RestoreState, SignedOut, startBackup } from "../api.ts"
+import { useEffect, useState } from "react"
+import { type Backups, type Me, readBackups, type RestoreState, startBackup } from "../api.ts"
 import { BackupList } from "../components/features/backups/BackupList.tsx"
 import { BackupSchedule } from "../components/features/backups/BackupSchedule.tsx"
 import { restoreText, whenText } from "../components/features/backups/backupText.ts"
 import { Button } from "../components/ui/Button.tsx"
+import { Card } from "../components/ui/Card.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
 import { CheckIcon } from "../components/ui/icons.tsx"
 import { Row, Rows } from "../components/ui/Rows.tsx"
@@ -19,9 +20,9 @@ import "./BackupsTab.css"
 /** How often the tab asks while a backup or restore runs; session reads are limited. */
 const POLL_MS = 10_000
 
-type Props = { me: Me; onSignedOut: () => void }
+type Props = { me: Me }
 
-export function BackupsTab({ me, onSignedOut }: Props) {
+export function BackupsTab({ me }: Props) {
   if (me.role !== "admin") {
     return (
       <Rows label="This server" titled>
@@ -29,20 +30,11 @@ export function BackupsTab({ me, onSignedOut }: Props) {
       </Rows>
     )
   }
-  return <AdminBackups me={me} onSignedOut={onSignedOut} />
+  return <AdminBackups me={me} />
 }
 
-function AdminBackups({ me, onSignedOut }: Props) {
-  // A restore can bring back a state without this session.
-  const read = useCallback(
-    () =>
-      readBackups().catch((error) => {
-        if (error instanceof SignedOut) onSignedOut()
-        throw error
-      }),
-    [onSignedOut]
-  )
-  const { data, failed, reload } = useLoad(read)
+function AdminBackups({ me }: Props) {
+  const { data, failed, reload } = useLoad(readBackups)
   const [starting, setStarting] = useState(false)
   const [startFailed, setStartFailed] = useState(false)
   // A restore holds every table, so the reads after it started can wait and time out until it ends.
@@ -66,19 +58,12 @@ function AdminBackups({ me, onSignedOut }: Props) {
   }
 
   function restoreStarted(name: string) {
-    setStarted({ restore: { name, startedAt: new Date().toISOString(), state: "running" }, before: data })
+    setStarted({ restore: { name, state: "running" }, before: data })
     reload()
   }
 
   if (failed && !restoring) {
-    return (
-      <ErrorMessage>
-        Loading the backups didn't work.{" "}
-        <Button variant="plain" onClick={reload}>
-          Try again
-        </Button>
-      </ErrorMessage>
-    )
+    return <ErrorMessage onRetry={reload}>Loading the backups didn't work.</ErrorMessage>
   }
   if (!data) return null
   const { files, problem, lastFailure, backup, server } = data
@@ -131,14 +116,14 @@ function AdminBackups({ me, onSignedOut }: Props) {
             <Row label="Database">{sizeText(server.database)}</Row>
             <Row label="Users">{server.users.toLocaleString()}</Row>
           </Rows>
-          <section className="backups-move">
+          <Card tight>
             <h2>Moving to a new computer</h2>
             <p className="card-text">
               Install Colota Server there, copy a backup into its backups folder, give it to the server's user with{" "}
               <code>sudo chown 65532:65532 &lt;file&gt;</code> and choose Restore from a backup on its first page.
               Everyone unlocks their history as before.
             </p>
-          </section>
+          </Card>
         </div>
       </div>
     </div>

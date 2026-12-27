@@ -46,10 +46,10 @@ test("the space shown is what the upload limit counts, so a user sees how close 
   assert.equal(answer.limit, 1024 * 1024)
 })
 
-test("without COLOTA_USER_STORAGE_MB there is no limit to show", async (t) => {
+test("without COLOTA_USER_STORAGE_MB a user still has a limit", async (t) => {
   const server = await start(t)
 
-  assert.equal((await storage(server)).json().limit, null)
+  assert.equal((await storage(server)).json().limit, 10 * 1024 ** 3)
 })
 
 test("an admin sees every user of the household and the database, a user only their own space", async (t) => {
@@ -60,7 +60,7 @@ test("an admin sees every user of the household and the database, a user only th
   const own = (await storage(server, ben)).json()
   const { household } = (await storage(server)).json()
 
-  assert.deepEqual(own, { used: 0, days: 0, limit: null, household: null })
+  assert.deepEqual(own, { used: 0, days: 0, limit: 10 * 1024 ** 3, household: null, disks: null })
   assert.deepEqual(
     household.users.map(({ email, used, days }: { email: string; used: number; days: number }) => [email, used, days]),
     [
@@ -69,6 +69,26 @@ test("an admin sees every user of the household and the database, a user only th
     ]
   )
   assert.ok(household.database > stored)
+})
+
+test("only an admin sees how full the server's disk is", async (t) => {
+  const server = await start(t, { COLOTA_BACKUP_DIR: "/" })
+  const ben = await inviteBen(server)
+
+  const { disks } = (await storage(server)).json()
+
+  assert.ok(disks.server.used > 0 && disks.server.used <= disks.server.total)
+  assert.equal(disks.backups, null, "the backups are on the same disk")
+  assert.equal((await storage(server, ben)).json().disks, null)
+})
+
+test("a missing backup folder leaves its disk out and the rest readable", async (t) => {
+  const server = await start(t, { COLOTA_BACKUP_DIR: "/nowhere/backups" })
+
+  const answer = await storage(server)
+
+  assert.equal(answer.statusCode, 200)
+  assert.equal(answer.json().disks.backups, null)
 })
 
 test("storage needs a session and counts against the browser's read limit", async (t) => {

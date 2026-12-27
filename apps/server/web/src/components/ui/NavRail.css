@@ -2,13 +2,13 @@
 .rail {
   position: sticky;
   top: 0;
-  flex: 0 0 88px;
+  flex: 0 0 84px;
   box-sizing: border-box;
-  height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-lg);
+  gap: var(--space-md);
   overflow-y: auto;
   padding: var(--space-xl) 0;
 }
@@ -28,9 +28,10 @@
   border-radius: var(--radius-sm);
   background: none;
   color: var(--color-text-secondary);
-  font: 500 var(--fs-small) var(--font);
+  font: 500 var(--fs-caption) var(--font);
   text-decoration: none;
   cursor: pointer;
+  outline-offset: revert;
 }
 
 .rail-item[aria-current="page"] {
@@ -42,25 +43,15 @@
   stroke-width: 2.25;
 }
 
+.rail .account-button {
+  margin-top: auto;
+}
+
 /* Forced colours paint every item alike, so the current one takes the highlight. */
 @media (forced-colors: active) {
   .rail-item[aria-current="page"] {
     color: Highlight;
   }
-}
-
-@media (hover: hover) {
-  .rail-item:hover {
-    background-image: var(--hover-layer);
-  }
-}
-
-.rail-item:active {
-  background-image: var(--press-layer);
-}
-
-.rail-item:focus-visible {
-  outline: 2px solid var(--color-primary);
 }
 
 @media (max-width: 700px) {

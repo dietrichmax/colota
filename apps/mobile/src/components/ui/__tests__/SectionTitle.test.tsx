@@ -43,6 +43,13 @@ describe("SectionTitle", () => {
     expect(getByText("Tracking").props.accessibilityRole).toBe("header")
   })
 
+  it("keeps its hint out of the heading, so a jump between sections reads only the names", () => {
+    const { getByText } = render(<SectionTitle hint="Runs to notice when you leave.">GPS</SectionTitle>)
+
+    expect(getByText("GPS").props.accessibilityRole).toBe("header")
+    expect(getByText("Runs to notice when you leave.").props.accessibilityRole).toBeUndefined()
+  })
+
   it("keeps the arithmetic true: the heading clears AA on both surfaces", () => {
     for (const theme of [lightColors, darkColors]) {
       expect(ratio(theme.textSecondary, theme.background)).toBeGreaterThanOrEqual(AA)

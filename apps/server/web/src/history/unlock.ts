@@ -38,11 +38,13 @@ export async function unlock(
   password: string,
   derive: (email: string, password: string) => Promise<PasswordKeys>
 ): Promise<UnlockResult> {
+  let keys: PasswordKeys
   try {
-    return await unlockWith(await derive(email, password))
+    keys = await derive(email, password)
   } catch {
     return { kind: "failed" }
   }
+  return unlockWith(keys)
 }
 
 /** The seed, opened with keys derived from the password; `account` is the account ID it belongs to. */

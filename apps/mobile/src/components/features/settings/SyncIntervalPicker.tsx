@@ -30,7 +30,6 @@ type SyncIntervalPickerProps = {
   onChange: (seconds: number) => void
   /** An invalid number was corrected on blur. */
   onClamp: (seconds: number) => void
-  testIDPrefix?: string
 }
 
 /**
@@ -50,8 +49,7 @@ export function SyncIntervalPicker({
   pullUp = true,
   onSelect,
   onChange,
-  onClamp,
-  testIDPrefix = "sync-interval"
+  onClamp
 }: SyncIntervalPickerProps) {
   const { colors } = useTheme()
   const { t } = useTranslation()
@@ -85,7 +83,7 @@ export function SyncIntervalPicker({
         {SYNC_INTERVAL_PRESETS.map((seconds) => (
           <RadioRow
             key={seconds}
-            testID={`${testIDPrefix}-${seconds}`}
+            testID={`sync-interval-${seconds}`}
             label={syncIntervalLabel(seconds)}
             sub={t(SYNC_INTERVAL_SUB_KEYS[seconds])}
             selected={!isCustom && value === seconds}
@@ -96,7 +94,7 @@ export function SyncIntervalPicker({
           />
         ))}
         <RadioRow
-          testID={`${testIDPrefix}-custom`}
+          testID="sync-interval-custom"
           label={t("common.custom")}
           sub={
             isCustom

@@ -146,3 +146,9 @@ export function tripAt(entries: Entry[], start: number) {
   const stay = (next?: Entry) => (next?.kind === "stay" ? next : null)
   return { entry, from: stay(entries[at - 1]), to: stay(entries[at + 1]) }
 }
+
+/** The trip the point at `at` lies on, or null when it lies on none. */
+export function tripWith(entries: Entry[], at: number): Trip<TrackPoint> | null {
+  const entry = entries.find((entry) => entry.kind === "trip" && entry.trip.startTime <= at && entry.trip.endTime >= at)
+  return entry?.kind === "trip" ? entry.trip : null
+}

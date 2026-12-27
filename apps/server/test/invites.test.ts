@@ -99,7 +99,7 @@ test("an admin can't see or cancel the invites of another household", async (t) 
   const { admin, as, accept, superuser } = await start(t)
   const household = randomUUID()
   const id = randomUUID()
-  await superuser.query("insert into households (id, name) values ($1, 'Other')", [household])
+  await superuser.query("insert into households (id) values ($1)", [household])
   await superuser.query("insert into invites values ($1, sha256('other-invite'), $2, now() + interval '1 day')", [
     id,
     household
