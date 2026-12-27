@@ -614,120 +614,8 @@ class LocationForegroundServiceTest {
     }
 
     // =========================================================================
-    // Position-jump filter (#382) - implied-speed vs chip-Doppler-speed disagreement
+    // JumpFilter in the pipeline: what a dropped fix leaves behind
     // =========================================================================
-
-    @Test
-    fun `position-jump filter drops fix when implied speed far exceeds chip speed`() = testScope.runTest {
-        // Bug signature: chip reports 0 m/s but position jumps 1670m in 10s (implied 167 m/s).
-        val now = System.currentTimeMillis()
-        val prev = mockLocation(time = now - 10_000, distanceTo = 1670f)
-        setField("lastKnownLocation", prev)
-
-        val jump = mockLocation(hasSpeed = true, speed = 0f, time = now)
-        invokeHandleLocationUpdate(jump)
-
-        verify(exactly = 0) { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
-        // Anchor must stay on prev so the next good fix is judged against a trusted point.
-        assertEquals(prev, getField<Location?>("lastKnownLocation"))
-    }
-
-    /** After a Wi-Fi drop the probe can land kilometres off; the good fixes after it are not jumps. */
-    @Test
-    fun `position-jump filter keeps a good fix after a coarse reference`() = testScope.runTest {
-        val now = System.currentTimeMillis()
-        val coarse = mockLocation(accuracy = 18_673f, time = now - 10_000, distanceTo = 1_100f)
-        setField("lastKnownLocation", coarse)
-        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
-
-        val good = mockLocation(accuracy = 8f, hasSpeed = true, speed = 0f, time = now)
-        invokeHandleLocationUpdate(good)
-
-        verify(exactly = 1) { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
-        assertEquals(good, getField<Location?>("lastKnownLocation"))
-    }
-
-    @Test
-    fun `position-jump filter keeps flight cruise where chip and implied agree`() = testScope.runTest {
-        // ~250 m/s (900 km/h) cruise. Both measurements agree -> ratio check passes.
-        val now = System.currentTimeMillis()
-        val prev = mockLocation(time = now - 5_000, distanceTo = 1250f)  // 1250m in 5s = 250 m/s
-        setField("lastKnownLocation", prev)
-        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
-
-        val cruise = mockLocation(hasSpeed = true, speed = 250f, time = now)
-        invokeHandleLocationUpdate(cruise)
-
-        verify { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
-    }
-
-    @Test
-    fun `position-jump filter keeps highway driving`() = testScope.runTest {
-        val now = System.currentTimeMillis()
-        val prev = mockLocation(time = now - 2_000, distanceTo = 60f)  // 60m in 2s = 30 m/s
-        setField("lastKnownLocation", prev)
-        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
-
-        val driving = mockLocation(hasSpeed = true, speed = 30f, time = now)
-        invokeHandleLocationUpdate(driving)
-
-        verify { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
-    }
-
-    @Test
-    fun `position-jump filter keeps stationary GPS jitter below floor`() = testScope.runTest {
-        // chip=0, implied=0.5 m/s. Implied is below the 20 m/s floor -> not flagged.
-        val now = System.currentTimeMillis()
-        val prev = mockLocation(time = now - 10_000, distanceTo = 5f)
-        setField("lastKnownLocation", prev)
-        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
-
-        val jitter = mockLocation(hasSpeed = true, speed = 0f, time = now)
-        invokeHandleLocationUpdate(jitter)
-
-        verify { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
-    }
-
-    @Test
-    fun `position-jump filter bypassed when gap exceeds window`() = testScope.runTest {
-        // 10-minute gap (e.g. post-airplane-mode, deep sleep resume). Implied is huge but
-        // we cannot judge it, so the first fix after a long pause is accepted unconditionally.
-        val now = System.currentTimeMillis()
-        val prev = mockLocation(time = now - 600_000, distanceTo = 50_000f)
-        setField("lastKnownLocation", prev)
-        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
-
-        val resume = mockLocation(hasSpeed = true, speed = 0f, time = now)
-        invokeHandleLocationUpdate(resume)
-
-        verify { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
-    }
-
-    @Test
-    fun `position-jump filter skipped when chip omits speed`() = testScope.runTest {
-        // Without chip-Doppler speed there's nothing to compare against, so we can't tell
-        // a jump from a legitimate fast fix - accept rather than false-drop flight fixes.
-        val now = System.currentTimeMillis()
-        val prev = mockLocation(time = now - 10_000, distanceTo = 1670f)
-        setField("lastKnownLocation", prev)
-        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
-
-        val noSpeed = mockLocation(hasSpeed = false, time = now)
-        invokeHandleLocationUpdate(noSpeed)
-
-        verify { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
-    }
-
-    @Test
-    fun `position-jump filter not applied on first fix without previous anchor`() = testScope.runTest {
-        // No lastKnownLocation -> nothing to compare against; first fix is always accepted.
-        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
-
-        val firstFix = mockLocation(hasSpeed = true, speed = 0f)
-        invokeHandleLocationUpdate(firstFix)
-
-        verify { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
-    }
 
     @Test
     fun `consecutive position-jumps both dropped with anchor stuck on last good fix`() = testScope.runTest {
@@ -744,36 +632,8 @@ class LocationForegroundServiceTest {
         assertEquals(anchor, getField<Location?>("lastKnownLocation"))
     }
 
-    // =========================================================================
-    // Impossible-travel filter - no gap excuses outrunning an airliner
-    // =========================================================================
-
     private fun verifySaved(times: Int) {
         verify(exactly = times) { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
-    }
-
-    @Test
-    fun `impossible-travel filter drops a spoofed fix after a gap the jump filter skips`() = testScope.runTest {
-        val now = System.currentTimeMillis()
-        val home = mockLocation(lat = 49.00, lon = 32.00, accuracy = 14f, time = now - 311_000, distanceTo = 12_000_000f)
-        setField("lastKnownLocation", home)
-
-        val lima = mockLocation(lat = -12.045, lon = -77.042, accuracy = 28f, hasSpeed = true, speed = 56f, time = now)
-        invokeHandleLocationUpdate(lima)
-
-        verifySaved(0)
-        assertEquals(home, getField<Location?>("lastKnownLocation"))
-    }
-
-    @Test
-    fun `impossible-travel filter drops a far fix without chip speed`() = testScope.runTest {
-        val now = System.currentTimeMillis()
-        val prev = mockLocation(time = now - 10_000, distanceTo = 50_000f)  // 50 km in 10s
-        setField("lastKnownLocation", prev)
-
-        invokeHandleLocationUpdate(mockLocation(hasSpeed = false, time = now))
-
-        verifySaved(0)
     }
 
     @Test
@@ -801,50 +661,6 @@ class LocationForegroundServiceTest {
         assertEquals(back, getField<Location?>("lastKnownLocation"))
     }
 
-    @Test
-    fun `impossible-travel filter judges the gap by the monotonic clock, not a spoofed fix time`() = testScope.runTest {
-        // The spoofer also shifts GNSS time 20 years ahead; by fix time the jump would look affordable.
-        val now = System.currentTimeMillis()
-        val home = mockLocation(time = now, elapsedNanos = 1_000_000_000_000L, distanceTo = 12_000_000f)
-        setField("lastKnownLocation", home)
-
-        val spoofed = mockLocation(
-            hasSpeed = false,
-            time = now + 20L * 365 * 24 * 3_600_000,
-            elapsedNanos = 1_000_000_000_000L + 30_000_000_000L
-        )
-        invokeHandleLocationUpdate(spoofed)
-
-        verifySaved(0)
-    }
-
-    @Test
-    fun `impossible-travel filter keeps a long-haul flight after a long gap`() = testScope.runTest {
-        // 12,000 km in 10 h (333 m/s average, incl. tailwind) - the first fix on landing must be kept.
-        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
-        val now = System.currentTimeMillis()
-        val departure = mockLocation(time = now - 36_000_000, distanceTo = 12_000_000f)
-        setField("lastKnownLocation", departure)
-
-        invokeHandleLocationUpdate(mockLocation(hasSpeed = true, speed = 0f, time = now))
-
-        verifySaved(1)
-    }
-
-    @Test
-    fun `impossible-travel filter allows for both fixes' accuracy`() = testScope.runTest {
-        // 2 km in 1s is impossible between precise fixes, but the anchor only claims +-3 km
-        // (e.g. a cell-based probe fix), so a precise fix after it is kept.
-        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
-        val now = System.currentTimeMillis()
-        val prev = mockLocation(accuracy = 3_000f, time = now - 1_000, distanceTo = 2_000f)
-        setField("lastKnownLocation", prev)
-
-        invokeHandleLocationUpdate(mockLocation(accuracy = 10f, hasSpeed = false, time = now))
-
-        verifySaved(1)
-    }
-
     // Fix times stay equal in the run tests, so only the monotonic stamp real fixes carry can measure a run.
     private val sameFixTime = 1_793_000_000_000L
 
@@ -856,35 +672,6 @@ class LocationForegroundServiceTest {
     private fun farAnchorAtMinuteZero() = mockLocation(
         lat = -12.04, lon = -77.05, time = sameFixTime, elapsedNanos = 1_000L * 1_000_000_000L, distanceTo = 12_000_000f
     )
-
-    @Test
-    fun `impossible-travel filter re-anchors after a long run so a bad anchor can't block tracking`() = testScope.runTest {
-        // The anchor itself is the bad fix, so every real fix after it looks impossible. Rejections over
-        // 15 min mean the newest fix replaces the anchor rather than dropping hours of real track.
-        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
-        setField("lastKnownLocation", farAnchorAtMinuteZero())
-
-        listOf(1, 2, 3, 15).forEach { invokeHandleLocationUpdate(streamedFix(it)) }
-        verifySaved(0)
-
-        val reanchor = streamedFix(16)
-        invokeHandleLocationUpdate(reanchor)
-        verifySaved(1)
-        assertEquals(reanchor, getField<Location?>("lastKnownLocation"))
-    }
-
-    @Test
-    fun `impossible-travel filter needs several rejections, so one far fix after a long gap can't re-anchor`() = testScope.runTest {
-        // A 20 min interval or a Doze gap puts the second far fix 20 min into its run after one rejection.
-        val anchor = farAnchorAtMinuteZero()
-        setField("lastKnownLocation", anchor)
-
-        invokeHandleLocationUpdate(streamedFix(20))
-        invokeHandleLocationUpdate(streamedFix(40))
-
-        verifySaved(0)
-        assertEquals(anchor, getField<Location?>("lastKnownLocation"))
-    }
 
     @Test
     fun `a re-anchor fix the profile accuracy filter drops keeps the run, so the next accurate fix re-anchors`() = testScope.runTest {
@@ -944,26 +731,6 @@ class LocationForegroundServiceTest {
         invokeHandleLocationUpdate(streamedFix(17))
 
         verifySaved(0)
-    }
-
-    @Test
-    fun `impossible-travel run restarts after a plausible fix`() = testScope.runTest {
-        every { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns 1L
-        val t0 = System.currentTimeMillis()
-        val home = mockLocation(time = t0)
-        setField("lastKnownLocation", home)
-
-        val spoof1 = mockLocation(hasSpeed = false, time = t0 + 60_000)
-        every { home.distanceTo(spoof1) } returns 12_000_000f
-        invokeHandleLocationUpdate(spoof1)
-        assertNotNull(getField<Location?>("impossibleJumpRunStart"))
-
-        val real = mockLocation(hasSpeed = false, time = t0 + 120_000)
-        every { home.distanceTo(real) } returns 5f
-        invokeHandleLocationUpdate(real)
-
-        assertNull(getField<Location?>("impossibleJumpRunStart"))
-        verifySaved(1)
     }
 
     // A spoofed probe or last-known fix must not become the anchor, or the spoofed stream after it reads as plausible.
