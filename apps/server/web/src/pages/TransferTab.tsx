@@ -4,23 +4,27 @@
  */
 
 import { ExportHistoryCard } from "../components/features/history/ExportHistoryCard.tsx"
+import type { SectionHead } from "../components/features/settings/SettingsHead.tsx"
 import { Button } from "../components/ui/Button.tsx"
 import { Card } from "../components/ui/Card.tsx"
 
-type Props = { recoveryKey: Uint8Array | null; onUnlock: () => void; onImport: () => void }
+type Props = { head: SectionHead; recoveryKey: Uint8Array | null; onUnlock: () => void; onImport: () => void }
 
-export function TransferTab({ recoveryKey, onUnlock, onImport }: Props) {
+export function TransferTab({ head, recoveryKey, onUnlock, onImport }: Props) {
   return (
     <>
+      {head()}
       <ExportHistoryCard recoveryKey={recoveryKey} onUnlock={onUnlock} />
       <Card>
-        <h2>Import from another app</h2>
+        <h2>Import</h2>
         <p className="card-text">
-          Dawarich's account export, read and encrypted in this browser. Files from other apps go in through the Colota
-          app.
+          Reads Dawarich's account export and encrypts it in this browser. Files from other apps go in through the
+          Colota app.
         </p>
         <div className="actions">
-          <Button onClick={onImport}>Import</Button>
+          <Button variant="secondary" onClick={onImport}>
+            Import from Dawarich
+          </Button>
         </div>
       </Card>
     </>

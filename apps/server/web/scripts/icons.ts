@@ -9,7 +9,6 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 const NAMES = [
-  "archive",
   "arrow-down",
   "arrow-up",
   "arrow-up-down",
@@ -21,8 +20,6 @@ const NAMES = [
   "clock",
   "ellipsis-vertical",
   "eye",
-  "file-up",
-  "hard-drive",
   "image",
   "info",
   "layers",
@@ -34,20 +31,14 @@ const NAMES = [
   "merge",
   "minimize",
   "minus",
-  "monitor",
   "pencil",
   "plus",
   "refresh-cw",
-  "rotate-ccw",
-  "route",
   "settings",
-  "share-2",
   "smartphone",
   "trash-2",
   "triangle-alert",
   "upload",
-  "user",
-  "users",
   "x"
 ]
 

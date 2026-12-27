@@ -5,7 +5,7 @@ import { diskNote } from "../web/src/utils/diskSpace.ts"
 const roomy = { used: 89, total: 100 }
 const nearlyFull = { used: 90, total: 100 }
 
-test("each nearly full disk says what stops, so a red bar never stands without a reason", () => {
+test("each nearly full disk says what stops, so a warning never stands without a reason", () => {
   assert.match(diskNote(nearlyFull, roomy), /phones can't upload/)
   assert.doesNotMatch(diskNote(nearlyFull, roomy), /backups fail/)
   assert.match(diskNote(roomy, nearlyFull), /backups fail/)

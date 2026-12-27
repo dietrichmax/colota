@@ -1,38 +1,51 @@
-.add-phone-head {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-sm);
-}
-
-.add-phone-title {
-  align-self: stretch;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-md);
-}
-
-/* The code sits in a narrow card, as wide as the QR code needs. */
+/* The first column is as wide as the QR code needs. */
 .add-phone {
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-columns: 270px minmax(0, 1fr);
   align-items: start;
-  gap: var(--space-xl);
+  gap: var(--space-xxl);
 }
 
 .add-phone-steps {
   margin: 0;
-  padding-left: var(--space-20);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  font-size: var(--fs-input);
+  line-height: 1.5;
 }
 
-@media (max-width: 700px) {
+.add-phone-steps a {
+  color: var(--color-link);
+}
+
+.add-phone-steps > li {
+  display: flex;
+  gap: var(--space-lg);
+  padding: var(--space-md) 0;
+  counter-increment: step;
+}
+
+.add-phone-steps > li:first-child {
+  padding-top: 0;
+}
+
+.add-phone-steps > li + li {
+  border-top: 1px solid var(--color-divider);
+}
+
+.add-phone-steps > li::before {
+  content: counter(step);
+  flex: none;
+  width: 1ch;
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 1150px) {
   .add-phone {
     display: flex;
     flex-direction: column;
     align-items: stretch;
+    gap: var(--space-xl);
   }
 }

@@ -1,12 +1,7 @@
 .map-form {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: var(--space-xl);
-}
-
-.map-form > :not(.back-link) {
-  align-self: stretch;
 }
 
 .map-form-fields {

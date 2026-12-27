@@ -44,10 +44,9 @@ export function AddPhone({ email, onClose }: Props) {
   switch (step.kind) {
     case "password":
       return (
-        <Card tight>
-          <h2>Pairing code</h2>
+        <Card>
           <p className="card-text">Enter your password to show a code the phone can pair with.</p>
-          <PasswordForm email={email} submit="Show code" busy="Creating…" onSubmit={create} onCancel={onClose} />
+          <PasswordForm email={email} submit="Show code" busy="Creating…" onSubmit={create} />
         </Card>
       )
     case "code":
@@ -57,11 +56,7 @@ export function AddPhone({ email, onClose }: Props) {
           waiting={step.waiting}
           onPaired={paired}
           onNewCode={() => setStep({ kind: "password" })}
-        >
-          <Button variant="plain" onClick={onClose}>
-            Cancel
-          </Button>
-        </PairingCard>
+        />
       )
     case "paired":
       return (

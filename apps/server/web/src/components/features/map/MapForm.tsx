@@ -7,7 +7,6 @@ import { type FormEvent, type ReactNode, useState } from "react"
 import { type MapStoreResult } from "../../../api.ts"
 import { useMounted } from "../../../hooks/useMounted.ts"
 import { tooManyAttempts } from "../../../utils/tooManyAttempts.ts"
-import { BackLink } from "../../ui/BackLink.tsx"
 import { Button } from "../../ui/Button.tsx"
 import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
 import { Note } from "../../ui/Note.tsx"
@@ -67,7 +66,6 @@ export function MapForm({ saveLabel, store, extra, onStored, onClose, children }
 
   return (
     <form className="map-form" onSubmit={save}>
-      <BackLink label="Map settings" onClick={onClose} />
       {children}
       <Note>
         Every browser loads the map from its own address, so the provider sees the viewer's IP address and the areas

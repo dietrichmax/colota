@@ -4,25 +4,30 @@
  */
 
 import { useEffect, useId, useRef, useState } from "react"
-import { cancelInvite, createInvite, listInvites, listUsers, type User } from "../api.ts"
+import { cancelInvite, createInvite, listInvites, type Storage, type User } from "../api.ts"
+import { UserList } from "../components/features/account/UserList.tsx"
+import type { SectionHead } from "../components/features/settings/SettingsHead.tsx"
 import { Button } from "../components/ui/Button.tsx"
 import { Card } from "../components/ui/Card.tsx"
 import { CopyButton } from "../components/ui/CopyButton.tsx"
 import { dayOf } from "../utils/dates.ts"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
-import { Row, Rows } from "../components/ui/Rows.tsx"
-import { UserList } from "../components/features/account/UserList.tsx"
+import { ListRow } from "../components/ui/ListRow.tsx"
+import { Rows } from "../components/ui/Rows.tsx"
 import { tokenLink } from "../utils/tokenLink.ts"
-import { useLoad } from "../hooks/useLoad.ts"
+import { type Load, useFresh, useLoad } from "../hooks/useLoad.ts"
 
-export function UsersTab({ email }: { email: string }) {
-  const { data: users, failed: usersFailed, reload: loadUsers } = useLoad(listUsers)
+type Props = { email: string; head: SectionHead; users: Load<User[] | null>; storage: Load<Storage> }
+
+export function UsersTab({ email, head, users, storage }: Props) {
   const { data: invites, failed: loadFailed, reload: load } = useLoad(listInvites)
   const [created, setCreated] = useState<{ title: string; text: string; link: string; invite?: string } | null>(null)
   const [busy, setBusy] = useState<"create" | "cancel" | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const linkHeading = useRef<HTMLHeadingElement>(null)
   const linkId = useId()
+  useFresh(users)
+  useFresh(storage)
 
   useEffect(() => linkHeading.current?.focus(), [created])
 
@@ -67,10 +72,13 @@ export function UsersTab({ email }: { email: string }) {
 
   return (
     <>
-      <p className="subtitle">
-        Invite people to this server with a link. Each gets their own account. A reset link sets a new password for
-        someone who forgot theirs.
-      </p>
+      {head({
+        action: (
+          <Button variant="plain" onClick={create} disabled={busy !== null}>
+            {busy === "create" ? "Creating…" : "Create invite link"}
+          </Button>
+        )
+      })}
       {created && (
         <Card tight aria-labelledby={linkId}>
           <h2 id={linkId} ref={linkHeading} tabIndex={-1}>
@@ -81,32 +89,41 @@ export function UsersTab({ email }: { email: string }) {
           <CopyButton key={created.link} text={created.link} />
         </Card>
       )}
-      {users && <UserList email={email} users={users} onCreated={resetCreated} />}
-      {usersFailed && <ErrorMessage onRetry={loadUsers}>Loading the users didn't work.</ErrorMessage>}
-      {invites && (
+      {failed && <ErrorMessage>{failed}</ErrorMessage>}
+      {users.data && (
+        <UserList
+          email={email}
+          users={users.data}
+          usage={storage.data?.household ?? undefined}
+          onCreated={resetCreated}
+        />
+      )}
+      {users.failed && <ErrorMessage onRetry={users.reload}>Loading the users didn't work.</ErrorMessage>}
+      {storage.failed && (
+        <ErrorMessage onRetry={storage.reload}>Loading how much each user stores didn't work.</ErrorMessage>
+      )}
+      {invites && invites.length > 0 && (
         <Rows label="Open invites" titled>
-          {invites.length === 0 && <Row label="No open invites" />}
           {invites.map((invite) => (
-            <Row key={invite.id} label={`Expires ${dayOf(invite.expiresAt)}`}>
-              <Button
-                variant="plain"
-                disabled={busy !== null}
-                aria-label={`Cancel the invite that expires ${dayOf(invite.expiresAt)}`}
-                onClick={() => cancel(invite.id)}
-              >
-                Cancel
-              </Button>
-            </Row>
+            <ListRow
+              key={invite.id}
+              title="Invite link"
+              status={`Works once, until ${dayOf(invite.expiresAt)}`}
+              actions={
+                <Button
+                  variant="plain"
+                  disabled={busy !== null}
+                  aria-label={`Cancel the invite link that works until ${dayOf(invite.expiresAt)}`}
+                  onClick={() => cancel(invite.id)}
+                >
+                  Cancel
+                </Button>
+              }
+            />
           ))}
         </Rows>
       )}
       {loadFailed && <ErrorMessage onRetry={load}>Loading the invites didn't work.</ErrorMessage>}
-      {failed && <ErrorMessage>{failed}</ErrorMessage>}
-      <div className="actions">
-        <Button onClick={create} disabled={busy !== null}>
-          {busy === "create" ? "Creating…" : "Create invite link"}
-        </Button>
-      </div>
     </>
   )
 }

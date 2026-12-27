@@ -23,6 +23,7 @@ type Props = {
   newPassword?: boolean
   /** Keeps the submit button off, as over plain HTTP. */
   disabled?: boolean
+  /** Above the password, or under it when `inline`. */
   children?: ReactNode
 }
 
@@ -65,6 +66,7 @@ export function PasswordForm({
   return (
     <form className="form-stack" onSubmit={send}>
       <input type="hidden" name="username" autoComplete="username" value={email} />
+      {!inline && children}
       {inline ? (
         <div className="password-inline">
           {field}
@@ -73,16 +75,16 @@ export function PasswordForm({
       ) : (
         field
       )}
-      {children}
+      {inline && children}
       {message && <ErrorMessage>{message}</ErrorMessage>}
       {!inline && (
         <div className="actions">
-          {button}
           {onCancel && (
             <Button variant="plain" onClick={onCancel} disabled={working}>
               Cancel
             </Button>
           )}
+          {button}
         </div>
       )}
     </form>

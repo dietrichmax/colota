@@ -6,7 +6,8 @@
 import type { Device } from "../../../api.ts"
 import type { DeviceStatus } from "../../../history/deviceStatus.ts"
 import { isoTime } from "../../../history/exportText.ts"
-import { ago, dayOf, timeOnDay } from "../../../utils/dates.ts"
+import { type Point, UNKNOWN } from "../../../history/points.ts"
+import { ago } from "../../../utils/dates.ts"
 
 /** `fix` is the docs page that solves it. */
 export type Problem = { title: string; text: string; fix?: string }
@@ -17,10 +18,11 @@ const PRECISE_FIX = "https://colota.app/docs/guides/troubleshooting/#only-the-ap
 const TRACKING_FIX = "https://colota.app/docs/guides/troubleshooting/#app-doesnt-track-in-background"
 const BATTERY_FIX = "https://colota.app/docs/guides/battery-optimization/#android-battery-settings"
 
-const HOUR = 3_600_000
-// A phone repeats an unchanged status every 6 hours; after a day without contact the silence mail goes out too.
-const FRESH_MS = 6 * HOUR
-const SILENT_MS = 24 * HOUR
+// The silence mail goes out after the same time.
+const SILENT_MS = 24 * 3_600_000
+
+// A phone that rests in a pause zone stores a point about once an hour but keeps calling.
+const RESTING_MS = 3_600_000
 
 /**
  * Whether the recording phone hasn't called for a day without saying that it stopped tracking, since it calls no more
@@ -39,17 +41,6 @@ export function problemsOf(device: Device, status: DeviceStatus | null, now = Da
     problems.push({ title: "No recent report", text: `Open Colota on ${device.name} to check sync.` })
   }
   return problems
-}
-
-/** The list's dot: green only for a recording phone that called lately and says it tracks. */
-export function dotOf(
-  device: Device,
-  status: DeviceStatus | null,
-  now = Date.now()
-): "success" | "warning" | undefined {
-  if (problemsOf(device, status, now).length > 0) return "warning"
-  const called = device.lastUsedAt !== null && now - Date.parse(device.lastUsedAt) < FRESH_MS
-  return device.recording && called && status?.tracking ? "success" : undefined
 }
 
 function reportedBy(status: DeviceStatus): Problem[] {
@@ -93,24 +84,53 @@ function reportedBy(status: DeviceStatus): Problem[] {
   return problems
 }
 
-/** The list's line for a phone with a problem. */
-export const problemLine = (problem: Problem, device: Device, now = Date.now()) =>
-  device.lastUsedAt ? `${problem.title} · last contact ${ago(device.lastUsedAt, now)}` : problem.title
-
-/** How many points wait on the phone and since when, or null when it didn't say. */
-export function unsentText({ unsent, unsentSince }: DeviceStatus, now = Date.now()): string | null {
-  if (unsent === null) return null
-  if (unsent === 0) return "None"
-  return unsentSince === null
-    ? String(unsent)
-    : `${unsent} since ${timeOnDay(new Date(unsentSince * 1000), now, (at) => dayOf(at.toISOString()))}`
+/**
+ * How the phone is doing in one sentence. `lastPoint` is its newest point in Unix seconds, null when there is none or
+ * the history is locked and undefined while it opens. A contact an hour newer than that point is named too, so a resting
+ * phone doesn't look dead. A silent phone's word on recording and unsent points is out of date, so it is left out.
+ */
+export function phoneState(
+  device: Device,
+  status: DeviceStatus | null,
+  lastPoint: number | null | undefined,
+  now = Date.now()
+): string {
+  const silent = isSilent(device, status, now)
+  const recording =
+    device.recording && !silent && status?.tracking !== false && status?.locationOn !== false ? "Recording. " : ""
+  if (lastPoint === undefined) return `${recording}Last point …`
+  const contact = device.lastUsedAt && ago(device.lastUsedAt, now)
+  const rests =
+    lastPoint !== null && device.lastUsedAt && Date.parse(device.lastUsedAt) - lastPoint * 1000 >= RESTING_MS
+  const last =
+    lastPoint !== null
+      ? `Last point ${ago(isoTime(lastPoint), now)}${rests ? `, last contact ${contact}` : ""}`
+      : contact
+        ? `Last contact ${contact}`
+        : "Not connected yet"
+  const unsent = silent ? null : (status?.unsent ?? null)
+  const sent =
+    unsent === null
+      ? ""
+      : unsent === 0
+        ? ", everything sent"
+        : `, ${unsent === 1 ? "1 point" : `${unsent.toLocaleString()} points`} not sent yet`
+  return `${recording}${last}${sent}.`
 }
 
-/** Model, unless the phone is named after it as the app pairs it, Android version and pairing date. */
-export function phoneLine(device: Device, status: DeviceStatus | null): string {
-  const model = status?.model !== device.name && status?.model
-  const parts = [model, status?.android && `Android ${status.android}`].filter(Boolean)
-  return [...parts, `Paired on ${dayOf(device.createdAt)}`].join(" · ")
+const CHARGE: Record<number, string> = { 2: "charging", 3: "full" }
+
+/** The battery the phone stored with its point, or null when it stored none. */
+export function batteryText({ battery, batteryStatus }: Pick<Point, "battery" | "batteryStatus">): string | null {
+  if (battery === UNKNOWN) return null
+  const charge = CHARGE[batteryStatus]
+  return charge ? `${battery}%, ${charge}` : `${battery}%`
+}
+
+/** The app and Android version the phone runs, or null when it said neither. */
+export function appText({ app, android }: DeviceStatus): string | null {
+  const parts = [app && `Colota ${app}`, android && `Android ${android}`].filter(Boolean)
+  return parts.length > 0 ? parts.join(" on ") : null
 }
 
 const said = (value: boolean | null, yes: string, no: string) => (value === null ? "unknown" : value ? yes : no)

@@ -3,80 +3,63 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type ReactNode, useState } from "react"
+import { useState } from "react"
 import type { Me } from "../../../api.ts"
 import { Button } from "../../ui/Button.tsx"
-import { Rows } from "../../ui/Rows.tsx"
+import { Row, Rows } from "../../ui/Rows.tsx"
+import { BrowserList } from "./BrowserList.tsx"
+import type { SectionHead } from "../settings/SettingsHead.tsx"
 import { ChangeLoginDialog } from "./ChangeLoginDialog.tsx"
 import { ChangeNameDialog } from "./ChangeNameDialog.tsx"
-import "./AccountSection.css"
 
 type Props = {
   me: Me
+  head: SectionHead
   onRenamed: () => void
   onLoginChanged: (email: string) => Promise<void>
+  onLockHere: () => Promise<void>
 }
 
-type Change = "name" | "email" | "password"
-
-function AccountRow(props: {
-  label: string
-  hint?: string
-  action: string
-  onAction: () => void
-  children: ReactNode
-}) {
-  return (
-    <div className="row sign-in-row">
-      <span className="sign-in-label">{props.label}</span>
-      <span className="sign-in-value">
-        {props.children}
-        {props.hint && <span className="sign-in-hint">{props.hint}</span>}
-      </span>
-      <Button variant="plain" aria-label={`${props.action} ${props.label.toLowerCase()}`} onClick={props.onAction}>
-        {props.action}
-      </Button>
-    </div>
-  )
-}
-
-/** Who the account is, and its name, email and password with a way to change each. */
-export function AccountSection({ me, onRenamed, onLoginChanged }: Props) {
-  const [change, setChange] = useState<Change | null>(null)
+/** The account's name, email and password with a way to change each, and the browsers signed in to it. */
+export function AccountSection({ me, head, onRenamed, onLoginChanged, onLockHere }: Props) {
+  const [change, setChange] = useState<"name" | "email" | "password" | null>(null)
+  // The change signs out every other browser.
+  const [loginChanges, setLoginChanges] = useState(0)
   const close = () => setChange(null)
+
+  async function loginChanged(email: string) {
+    await onLoginChanged(email)
+    setLoginChanges((changes) => changes + 1)
+  }
 
   return (
     <>
-      <section className="card account-you" aria-label="You">
-        <span className="account-initial" aria-hidden="true">
-          {(me.name || me.email).charAt(0).toUpperCase()}
-        </span>
-        <span className="account-who">
-          <span className="account-name">{me.name}</span>
-          <span className="account-email">{me.email}</span>
-        </span>
-        <span className="account-role">{me.role === "admin" ? "Admin" : "User"}</span>
-      </section>
-      <Rows label="Sign-in" titled>
-        <AccountRow label="Name" action="Edit" onAction={() => setChange("name")}>
-          {me.name}
-        </AccountRow>
-        <AccountRow label="Email" action="Change" onAction={() => setChange("email")}>
-          {me.email}
-        </AccountRow>
-        <AccountRow
-          label="Password"
-          hint="Changing it keeps your history readable."
-          action="Change"
-          onAction={() => setChange("password")}
-        >
+      {head()}
+      <Rows label="Sign-in">
+        <Row label="Name">
+          <span className="row-value">{me.name}</span>
+          <Button variant="plain" aria-label="Edit name" onClick={() => setChange("name")}>
+            Edit
+          </Button>
+        </Row>
+        <Row label="Email">
+          <span className="row-value">{me.email}</span>
+          <Button variant="plain" aria-label="Change email" onClick={() => setChange("email")}>
+            Change
+          </Button>
+        </Row>
+        <Row label="Password">
           <span aria-hidden="true">••••••••••••</span>
-          <span className="visually-hidden">Set</span>
-        </AccountRow>
+          <Button variant="plain" aria-label="Change password" onClick={() => setChange("password")}>
+            Change
+          </Button>
+        </Row>
+        <Row label="Role">{me.role === "admin" ? "Admin" : "User"}</Row>
       </Rows>
+      <BrowserList key={loginChanges} onLockHere={onLockHere} />
       {change === "name" && <ChangeNameDialog name={me.name} onSaved={onRenamed} onClose={close} />}
       {(change === "email" || change === "password") && (
-        <ChangeLoginDialog field={change} email={me.email} onChanged={onLoginChanged} onClose={close} />
+        <ChangeLoginDialog field={change} email={me.email} onChanged={loginChanged} onClose={close} />
       )}
     </>
   )

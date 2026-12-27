@@ -90,7 +90,7 @@ The last step asks where your older locations are:
 An account records from one phone at a time. To move it to a new one:
 
 1. On the old phone, open **Settings › Colota Server**, tap **Sync now** and wait for the upload. Points it hasn't sent stay on it
-2. In the browser, open **Settings › Devices & access** and select **Add a phone**. Enter your password to see the code
+2. In the browser, open **Settings › Phones** and select **Add a phone**. Enter your password to see the code
 3. Scan the code with the new phone and tap **Pair**
 4. Enter your password and tap **Move to this phone**. Without Password unlock, Colota also asks for the recovery words
 
@@ -102,7 +102,7 @@ Each person gets their own account and can't see the history of the others.
 
 1. As an admin, open **Settings › Users** and select **Create invite link**
 2. Send the link. It works once, for 7 days
-3. The person creates an account with it and adds their phone under **Settings › Devices & access**
+3. The person creates an account with it and adds their phone under **Settings › Phones**
 
 ## Your own reverse proxy
 

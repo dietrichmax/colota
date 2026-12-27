@@ -1,34 +1,13 @@
-/* The server's numbers and the move sit beside the backups where the section is wide enough, as in the mockup. */
-.backups {
-  container-type: inline-size;
-}
-
-.backups-grid,
-.backups-main,
-.backups-side {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xl);
-}
-
-@container (min-width: 800px) {
-  .backups-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 320px;
-    align-items: start;
-    column-gap: var(--space-lg);
-  }
-}
-
-.backups-version {
-  font-size: var(--fs-label);
+.backups-move > summary {
+  width: fit-content;
   font-weight: 600;
+  list-style: none;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  cursor: pointer;
 }
 
-.backups-version svg {
-  color: var(--color-success);
-}
-
-.backups-side .row {
-  font-variant-numeric: tabular-nums;
+.backups-move > p {
+  margin-top: var(--space-sm);
 }

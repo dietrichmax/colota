@@ -14,7 +14,6 @@ import { LockedHistory } from "./components/features/history/LockedHistory.tsx"
 import { AccountMenu } from "./components/features/account/AccountMenu.tsx"
 import { NavRail } from "./components/ui/NavRail.tsx"
 import { AcceptInvitePage } from "./pages/AcceptInvitePage.tsx"
-import { AddPhonePage } from "./pages/AddPhonePage.tsx"
 import { DayPage, type DayPlace } from "./pages/DayPage.tsx"
 import { ImportPage } from "./pages/ImportPage.tsx"
 import { PlacePage } from "./pages/PlacePage.tsx"
@@ -221,7 +220,7 @@ export function App() {
       <AccountMenu
         me={me}
         onLock={recoveryKey ? () => stopKeeping().then(lock) : undefined}
-        onLostPhone={() => open("settings", "devices")}
+        onLostPhone={() => open("settings", "phones")}
         onSignOut={signOut}
       />
     )
@@ -236,16 +235,18 @@ export function App() {
           <main className="content" id="main" tabIndex={-1}>
             {phone && !recoveryKey && lockedHere && <div className="account-row">{account}</div>}
             {signOutFailed && <ErrorMessage>Signing out didn't work. Try again.</ErrorMessage>}
-            {page === "settings" && (
+            {(page === "settings" || page === "addPhone") && (
               <SettingsPage
                 me={me}
-                tab={tab}
+                tab={page === "addPhone" ? "phones" : tab}
+                adding={page === "addPhone"}
                 accountMenu={pageAccount}
                 recoveryKey={recoveryKey}
                 history={historyStays}
                 onTab={(tab) => open("settings", tab)}
                 onBack={() => back({ page: "settings", tab: null })}
                 onAddPhone={addPhone}
+                onPhones={() => back({ page: "settings", tab: "phones" })}
                 onImport={() => open("import")}
                 onLockHere={() => stopKeeping().then(lock)}
                 onRenamed={refresh}
@@ -254,13 +255,6 @@ export function App() {
                   open("history")
                   unlockFor.current = tab
                 }}
-              />
-            )}
-            {page === "addPhone" && (
-              <AddPhonePage
-                email={me.email}
-                accountMenu={pageAccount}
-                onBack={() => back({ page: "settings", tab: "devices" })}
               />
             )}
             {page === "import" && (

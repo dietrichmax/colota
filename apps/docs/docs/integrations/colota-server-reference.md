@@ -18,7 +18,7 @@ Every setting is an environment variable of the server's container. [Colota Serv
 | `COLOTA_URL` | - | The address you open the server at, such as `https://colota.example.com`, without a path. HTTP only for `localhost`, `127.0.0.1` or `[::1]`. The reset command and Forgot password? make their links with it, and the emails name it |
 | `COLOTA_BACKUP_DIR` | `/backups` | Folder in the container that backups are written to and restored from. Mount a folder there that user 65532 may write to |
 | `TZ` | `UTC` | Time zone of the scheduled backup, such as `Europe/Berlin` |
-| `COLOTA_SMTP_HOST` | - | Mail server. With it, each account gets an email when a phone is paired with it, so a phone paired with a stolen password doesn't go unseen, and its old address gets one when the email changes. It also emails the owner of a phone ticked in Devices & access when that phone sends nothing for 24 hours, and with `COLOTA_URL` mails reset links from Forgot password? |
+| `COLOTA_SMTP_HOST` | - | Mail server. With it, each account gets an email when a phone is paired with it, so a phone paired with a stolen password doesn't go unseen, and its old address gets one when the email changes. It also emails the owner of a phone that sends nothing for 24 hours, which is switched on per phone under **Settings**, **Phones**, and with `COLOTA_URL` mails reset links from Forgot password? |
 | `COLOTA_SMTP_PORT` | `587` | `465` with `tls` and `25` with `off` |
 | `COLOTA_SMTP_SECURITY` | `starttls` | `starttls`, `tls` or `off`. Use `off` only for a mail server on the same machine or network |
 | `COLOTA_SMTP_USERNAME`, `COLOTA_SMTP_PASSWORD` | - | Login at the mail server, both or neither |
@@ -63,7 +63,7 @@ Without `TRUST_PROXY` the server sees the proxy's address on every request, so a
 
 A network is one IPv4 address or one IPv6 /64. A refused request gets `429` with `Retry-After`. An upload past `COLOTA_USER_STORAGE_MB` or the daily size gets `over_quota` instead.
 
-**Settings**, **Storage** shows an admin how full the disk is that the container runs on, and the one with the backups if that is another. The first usually holds the database too. A database on a different disk or machine isn't shown.
+**Settings**, **Backups** shows an admin how full the disk is that the container runs on, and the one with the backups if that is another. The first usually holds the database too. A database on a different disk or machine isn't shown.
 
 ## Errors
 
@@ -89,13 +89,13 @@ With `COLOTA_URL` set, the command prints the whole link. Without it, it prints 
 
 Opening the link asks for a new password. Setting it signs out every browser of that account, ends a pairing code that is still open and signs the browser that set it in. Paired phones stay paired and keep recording. The history stays, but the browser can't open it until Colota on the phone has the new password.
 
-After a reset, check Devices in Settings and remove any phone you don't know.
+After a reset, check Phones in Settings and remove any phone you don't know.
 
 Whoever has the link can take over the account in the browser, so send it only to its owner. An admin can't read someone else's history with it: the history opens with the password the phone wraps it with.
 
 ## Backups
 
-The server backs itself up every day at 03:00 in its time zone (`TZ`) and keeps the last 14 of these scheduled backups. Under **Settings**, **Backups and updates** an admin can make it weekly or turn it off, pick the hour and keep more or fewer, with their password. A server that was off at that time makes the backup when it starts. A backup that failed is tried again an hour later. Each backup is one file in `COLOTA_BACKUP_DIR` with every account and its phones, sessions and encrypted history. The server keeps running while it backs up.
+The server backs itself up every day at 03:00 in its time zone (`TZ`) and keeps the last 14 of these scheduled backups. Under **Settings**, **Backups** an admin can make it weekly or turn it off, pick the hour and keep more or fewer, with their password. A server that was off at that time makes the backup when it starts. A backup that failed is tried again an hour later. Each backup is one file in `COLOTA_BACKUP_DIR` with every account and its phones, sessions and encrypted history. The server keeps running while it backs up.
 
 **Back up now** on the same page or the backup command makes a backup by hand:
 
@@ -105,7 +105,7 @@ docker compose run --rm colota admin.cjs backup
 
 Backups made by hand, before a restore or before an update stay until you delete them.
 
-To restore a backup on this server, pick it under **Backups and updates** and enter your password. To restore one on a new server or on one that doesn't start:
+To restore a backup on this server, pick it under **Settings**, **Backups** and enter your password. To restore one on a new server or on one that doesn't start:
 
 1. Put the file into the folder mounted at `COLOTA_BACKUP_DIR` and give it to the server's user with `sudo chown 65532:65532 <file>`.
 2. On a new server, open it and choose **Restore from a backup** on the first page, after the setup token if it asks for one. On a server that doesn't start, run the restore with the file's name:
@@ -138,7 +138,7 @@ Access, the backup schedule and the maps come back as they were at the backup. A
    docker compose up -d
    ```
 
-When an update changes the database, the server first saves it as a backup in `COLOTA_BACKUP_DIR` and changes it only then. If it can't write that backup, it changes nothing and doesn't start, and its log says why. **Settings**, **Backups and updates** then shows when the update to the running version changed the database and the backup before it.
+When an update changes the database, the server first saves it as a backup in `COLOTA_BACKUP_DIR` and changes it only then. If it can't write that backup, it changes nothing and doesn't start, and its log says why. **Settings**, **Updates** then shows when the update to the running version changed the database and the backup before it.
 
 The version before doesn't start on a database the update changed. To go back to it:
 
@@ -175,12 +175,12 @@ The style's tiles, fonts and icons must come from its own host. Place names and 
 
 An admin can add up to 20 more maps, such as OpenFreeMap or aerial images. Everyone on the server can then switch to them.
 
-1. Open **Settings**, **Map** and select **Add layer**.
+1. Open **Settings**, **Map** and select **Add a layer**.
 2. Enter a **Name** and pick the **Layer type**.
 3. Enter the address, over HTTPS or over HTTP to `localhost`.
 4. Enter the credits the provider asks for as **Attribution**. A map style can go without, then its own credits show.
 5. For raster tiles set **Min zoom** and **Max zoom** to the levels the provider has tiles for. Further out the map stays empty.
-6. Select **Save** and reload the page.
+6. Select **Save layer** and reload the page.
 
 | Layer type | Address | Example |
 | --- | --- | --- |
@@ -193,7 +193,7 @@ The map's server has to allow requests from other sites (CORS). It sees the addr
 
 ## What the server can read
 
-The phone encrypts the history before it uploads it, and so does the browser for an import, so the server never sees a position or an exact time. The status each phone shows in Devices & access, such as its model and whether it tracks, is encrypted the same way. The server does see:
+The phone encrypts the history before it uploads it, and so does the browser for an import, so the server never sees a position or an exact time. The status each phone shows in **Settings**, **Phones**, such as its app version and whether it tracks, is encrypted the same way. The server does see:
 
 - each user's email and name, their phones' names and when each phone was paired and last used
 - each signed-in browser's kind, like Firefox on Linux, and the day it was last used, but not its full User-Agent
@@ -212,7 +212,7 @@ A browser can keep the history unlocked for 7 days. The server then also keeps t
 
 The phone can also unlock a browser without the password. Scan the QR code on the unlock page with the phone's camera: Colota opens, names the browser and asks for the screen lock, then sends the recovery key encrypted for that browser alone, so the server passes it on without reading it. A code works once, for 2 minutes and only for a browser signed in to the same account. Scan only a code on your own screen, since someone who stole your session in another browser could show you theirs.
 
-A browser is signed out after 30 days without use and 90 days after signing in at the latest. Settings lists every browser signed in to your account. Sign out there ends that browser's session at once, and a tab of it with the history open locks within a minute. Like signing out in that browser itself, it doesn't forget the browser: its next login still counts against the limit of a browser that logged in before.
+A browser is signed out after 30 days without use and 90 days after signing in at the latest. **Settings**, **Account** lists every browser signed in to your account. Sign out there ends that browser's session at once, and a tab of it with the history open locks within a minute. Like signing out in that browser itself, it doesn't forget the browser: its next login still counts against the limit of a browser that logged in before.
 
 > [!WARNING]
 >

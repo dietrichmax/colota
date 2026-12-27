@@ -14,21 +14,21 @@ import { dayOf } from "../web/src/utils/dates.ts"
 
 const backups = { every: "day", weekday: 0, hour: 3, timeZone: "Europe/Berlin", kept: 14, dir: "/backups" } as Backups
 
-test("the schedule names the server's time zone, since 03:00 there may be another hour in the browser", () => {
-  assert.equal(scheduleText(backups), "Every day at 03:00 Europe/Berlin · last 14 kept (2 weeks) · in /backups")
-  assert.equal(
-    scheduleText({ ...backups, every: "week", weekday: 0, kept: 8 }),
-    "Every Sunday at 03:00 Europe/Berlin · last 8 kept (about 2 months) · in /backups"
-  )
-  assert.equal(scheduleText({ ...backups, every: "off" }), "Scheduled backups are off · in /backups")
+const ZONE = "Europe/Berlin"
+
+test("the schedule names the server's time zone only when the browser is in another, where 03:00 is another hour", () => {
+  assert.equal(scheduleText(backups, ZONE).label, "Every day at 03:00")
+  assert.equal(scheduleText(backups, "America/New_York").label, "Every day at 03:00 Europe/Berlin")
+  assert.equal(scheduleText({ ...backups, every: "week", weekday: 0 }, ZONE).label, "Every Sunday at 03:00")
 })
 
-test("the schedule leaves out a span that only repeats the count, as 7 daily backups reaching back 7 days", () => {
-  assert.equal(scheduleText({ ...backups, kept: 7 }), "Every day at 03:00 Europe/Berlin · last 7 kept · in /backups")
-  assert.equal(
-    scheduleText({ ...backups, every: "week", weekday: 1, kept: 3 }),
-    "Every Monday at 03:00 Europe/Berlin · last 3 kept · in /backups"
-  )
+test("the schedule says how many scheduled backups stay and where, and no number while they are off", () => {
+  assert.equal(scheduleText(backups, ZONE).value, "the last 14 are kept, in /backups")
+  assert.equal(scheduleText({ ...backups, kept: 1 }, ZONE).value, "the last one is kept, in /backups")
+  assert.deepEqual(scheduleText({ ...backups, every: "off" }, ZONE), {
+    label: "Scheduled backups are off",
+    value: "Folder /backups"
+  })
 })
 
 test("the number kept says how far back it reaches, since 14 weekly backups reach seven times as far as 14 daily ones", () => {
@@ -58,9 +58,9 @@ test("a backup says Today, Yesterday or its date before the time, by the browser
   const yesterday = new Date(2026, 11, 12, 23, 55)
   const before = new Date(2026, 11, 11, 3)
 
-  assert.equal(fileWhenText(today.toISOString(), now), `Today ${time(today)}`)
-  assert.equal(fileWhenText(yesterday.toISOString(), now), `Yesterday ${time(yesterday)}`)
-  assert.equal(fileWhenText(before.toISOString(), now), `${dayOf(before.toISOString())} ${time(before)}`)
+  assert.equal(fileWhenText(today.toISOString(), now), `Today, ${time(today)}`)
+  assert.equal(fileWhenText(yesterday.toISOString(), now), `Yesterday, ${time(yesterday)}`)
+  assert.equal(fileWhenText(before.toISOString(), now), `${dayOf(before.toISOString())}, ${time(before)}`)
 })
 
 test("a restore says while it runs that requests wait, and afterwards where the state before it went", () => {

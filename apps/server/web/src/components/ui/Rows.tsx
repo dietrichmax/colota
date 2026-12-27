@@ -10,12 +10,14 @@ type Props = {
   label: string
   titled?: boolean
   action?: ReactNode
+  /** What the rows are about, over them. */
+  text?: string
   footer?: ReactNode
   children: ReactNode
 }
 
 /** Rows under each other; `titled` shows the label above it as a section title, with `action` beside it. `footer` is a note under it. */
-export function Rows({ label, titled, action, footer, children }: Props) {
+export function Rows({ label, titled, action, text, footer, children }: Props) {
   const id = useId()
   return (
     <section className="rows-section" aria-label={titled ? undefined : label} aria-labelledby={titled ? id : undefined}>
@@ -25,6 +27,7 @@ export function Rows({ label, titled, action, footer, children }: Props) {
           {action}
         </div>
       )}
+      {text && <p className="rows-text">{text}</p>}
       <div>{children}</div>
       {footer && <p className="rows-footer">{footer}</p>}
     </section>

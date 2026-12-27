@@ -55,7 +55,7 @@ const jsonInit = (body: object, method = "POST"): RequestInit => ({
 
 const sendJson = (url: string, body: object, method?: string) => send(url, jsonInit(body, method))
 
-/** For what a dialog waits for, since it can't be closed meanwhile. Uploads, backups and restores have no limit. */
+/** For what a dialog waits for, since it can't be closed meanwhile. Uploads and starting a backup have no limit. */
 const sendForDialog = (url: string, init?: RequestInit) => send(url, { ...init, signal: AbortSignal.timeout(30_000) })
 
 /** The problem details of an error response, if the server sent them and not a proxy's page. */
@@ -226,16 +226,16 @@ export async function readAccount(): Promise<Account | null> {
   return res?.status === 404 ? null : bodyOf<Account>("GET /api/account", res, isObject)
 }
 
-type Usage = { id: string; name: string; used: number }
+export type Usage = { id: string; used: number }
 
 export type DiskSpace = { used: number; total: number }
 
 /** Bytes as the upload limit counts them; `household` and `disks` only for admins, `backups` null when it is the server's disk or can't be read. */
-type Storage = {
+export type Storage = {
   used: number
   days: number
   limit: number
-  household: { users: Usage[]; database: number } | null
+  household: Usage[] | null
   disks: { server: DiskSpace | null; backups: DiskSpace | null } | null
 }
 
@@ -272,7 +272,7 @@ export type Backups = BackupSchedule & {
   lastFailure: { at: string; message: string } | null
   backup: BackupState | null
   restore: RestoreState | null
-  server: { startedAt: string; memory: number; database: number; users: number }
+  server: { startedAt: string; memory: number; database: number }
 }
 
 export const readBackups = () => getJson<Backups>("/api/backups", (body) => Array.isArray(body?.files))
@@ -288,7 +288,10 @@ export async function saveSchedule(
   schedule: BackupSchedule,
   loginKey: string
 ): Promise<{ kind: "ok" } | PasswordRefusal> {
-  return resultOf(await sendJson("/api/backups/schedule", { ...schedule, password: loginKey }, "PUT"), WRONG_PASSWORD)
+  return resultOf(
+    await sendForDialog("/api/backups/schedule", jsonInit({ ...schedule, password: loginKey }, "PUT")),
+    WRONG_PASSWORD
+  )
 }
 
 /** Starts restoring a backup from the folder; takes the login key. */
@@ -296,7 +299,7 @@ export async function startRestore(
   name: string,
   loginKey: string
 ): Promise<{ kind: "ok" } | { kind: "gone" } | { kind: "running" } | PasswordRefusal> {
-  const res = await sendJson("/api/backups/restore", { name, password: loginKey })
+  const res = await sendForDialog("/api/backups/restore", jsonInit({ name, password: loginKey }))
   return kindOf(res, { 202: "ok", ...WRONG_PASSWORD, 404: "gone", 409: "running" })
 }
 
@@ -496,7 +499,7 @@ export async function cancelPairing(): Promise<void> {
 
 /** Ends the device's access at once; its history stays. Takes the login key, never the password itself. */
 export async function removeDevice(id: string, loginKey: string): Promise<{ kind: "ok" } | PasswordRefusal> {
-  const res = await sendJson(`/api/devices/${encodeURIComponent(id)}`, { password: loginKey }, "DELETE")
+  const res = await sendForDialog(`/api/devices/${encodeURIComponent(id)}`, jsonInit({ password: loginKey }, "DELETE"))
   // 404: removed meanwhile, from another tab or by a phone switch.
   return resultOf(res, { ...WRONG_PASSWORD, 404: "ok" })
 }
@@ -552,7 +555,7 @@ export async function setMailWhenSilent(id: string, on: boolean): Promise<boolea
 }
 
 /** A running live link of the user's, with the name of the phone that sends its points. */
-type LiveLinkRow = { id: string; device: string; createdAt: string; endsAt: string }
+export type LiveLinkRow = { id: string; device: string; createdAt: string; endsAt: string }
 
 export const listLiveLinks = () => getJson<LiveLinkRow[]>("/api/live-links", Array.isArray)
 
@@ -620,7 +623,7 @@ export async function writeList(
 
 /** Takes the login key, never the password itself. */
 export async function emptyTrash(loginKey: string): Promise<{ kind: "ok" } | PasswordRefusal> {
-  return resultOf(await sendJson("/api/trash/empty", { password: loginKey }), WRONG_PASSWORD)
+  return resultOf(await sendForDialog("/api/trash/empty", jsonInit({ password: loginKey })), WRONG_PASSWORD)
 }
 
 /**
@@ -666,7 +669,10 @@ export async function createPasswordReset(
   id: string,
   loginKey: string
 ): Promise<{ kind: "ok"; token: string } | PasswordRefusal> {
-  const res = await sendJson(`/api/users/${encodeURIComponent(id)}/password-reset`, { password: loginKey })
+  const res = await sendForDialog(
+    `/api/users/${encodeURIComponent(id)}/password-reset`,
+    jsonInit({ password: loginKey })
+  )
   if (!res?.ok) return kindOf(res, WRONG_PASSWORD)
   try {
     return { kind: "ok", token: (await res.json()).token }

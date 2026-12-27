@@ -3,16 +3,15 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import type { Device } from "../web/src/api.ts"
 import type { DeviceStatus } from "../web/src/history/deviceStatus.ts"
+import { UNKNOWN } from "../web/src/history/points.ts"
 import {
+  appText,
+  batteryText,
   diagnosticsText,
-  dotOf,
   isSilent,
-  phoneLine,
-  problemLine,
-  problemsOf,
-  unsentText
+  phoneState,
+  problemsOf
 } from "../web/src/components/features/devices/statusText.ts"
-import { dayOf } from "../web/src/utils/dates.ts"
 
 // Half past, so a few minutes before stays on the same date in every time zone.
 const NOW = Date.UTC(2026, 11, 12, 12, 30)
@@ -99,17 +98,6 @@ test("a day without contact is a problem of the recording phone, also on a locke
   assert.deepEqual(titles({ ...phone, lastUsedAt: null }, null), [])
 })
 
-test("the dot is green only while the recording phone called lately and said it is well, so nobody trusts a dead phone", () => {
-  assert.equal(dotOf(phone, fine, NOW), "success")
-  assert.equal(dotOf(silentFor(6 * 60 - 1), fine, NOW), "success")
-  assert.equal(dotOf(silentFor(6 * 60), fine, NOW), undefined)
-  assert.equal(dotOf(silentFor(24 * 60), fine, NOW), "warning")
-  assert.equal(dotOf(phone, null, NOW), undefined, "a locked page knows nothing of it")
-  assert.equal(dotOf(phone, unknown, NOW), undefined)
-  assert.equal(dotOf({ ...phone, recording: false }, fine, NOW), undefined)
-  assert.equal(dotOf(phone, { ...fine, locationOn: false }, NOW), "warning")
-})
-
 test("each warning links a heading that exists in the docs, so a renamed section doesn't leave a dead anchor", () => {
   const broken = { ...fine, tracking: false, locationOn: false, locationAlways: false, batteryOptimized: true }
   const reported = [...problemsOf(phone, broken, NOW), ...problemsOf(phone, { ...fine, locationPrecise: false }, NOW)]
@@ -127,30 +115,63 @@ test("each warning links a heading that exists in the docs, so a renamed section
   }
 })
 
-test("the list names the problem with the last contact in place of the server's line", () => {
-  const [problem] = problemsOf(phone, { ...fine, batteryOptimized: true }, NOW)
-  assert.equal(problemLine(problem, phone, NOW), "Battery optimization is on · last contact 2 min ago")
-})
-
-test("unsent points give the time alone today and the date before that", () => {
-  const today = new Date(seconds(5) * 1000)
-  const time = (at: Date) => at.toLocaleTimeString(undefined, { timeStyle: "short" })
-  assert.equal(unsentText({ ...fine, unsent: 312, unsentSince: seconds(5) }, NOW), `312 since ${time(today)}`)
-  const earlier = new Date(seconds(3 * 24 * 60) * 1000)
+test("a phone's line says it records, its last point and what it hasn't sent, so one look tells whether it is well", () => {
+  assert.equal(phoneState(phone, fine, seconds(2), NOW), "Recording. Last point 2 min ago, everything sent.")
   assert.equal(
-    unsentText({ ...fine, unsent: 4, unsentSince: seconds(3 * 24 * 60) }, NOW),
-    `4 since ${dayOf(earlier.toISOString())} ${time(earlier)}`
+    phoneState(phone, { ...fine, unsent: 1 }, seconds(2), NOW),
+    "Recording. Last point 2 min ago, 1 point not sent yet."
   )
-  assert.equal(unsentText(fine, NOW), "None")
-  assert.equal(unsentText(unknown, NOW), null)
+  assert.equal(
+    phoneState(phone, { ...fine, unsent: 1312 }, seconds(2), NOW),
+    `Recording. Last point 2 min ago, ${(1312).toLocaleString()} points not sent yet.`
+  )
+  assert.equal(phoneState(phone, fine, undefined, NOW), "Recording. Last point …", "while the point opens")
 })
 
-test("the phone's line adds model and Android version only when the phone said them", () => {
-  assert.equal(phoneLine(phone, fine), `Pixel 7 · Android 16 · Paired on ${dayOf(phone.createdAt)}`)
-  // The app pairs under the model's name, which the title already shows.
-  assert.equal(phoneLine({ ...phone, name: "Pixel 7" }, fine), `Android 16 · Paired on ${dayOf(phone.createdAt)}`)
-  assert.equal(phoneLine(phone, unknown), `Paired on ${dayOf(phone.createdAt)}`)
-  assert.equal(phoneLine(phone, null), `Paired on ${dayOf(phone.createdAt)}`)
+test("without a point to show, as on a locked page, the phone's line falls back to its last contact", () => {
+  assert.equal(phoneState(phone, null, null, NOW), "Recording. Last contact 2 min ago.")
+  assert.equal(phoneState({ ...phone, recording: false }, null, null, NOW), "Last contact 2 min ago.")
+  assert.equal(phoneState({ ...phone, recording: false, lastUsedAt: null }, null, null, NOW), "Not connected yet.")
+})
+
+test("a contact well after the last point is named, so a phone resting in a pause zone doesn't look dead", () => {
+  assert.equal(
+    phoneState(phone, fine, seconds(62), NOW),
+    "Recording. Last point 1 h ago, last contact 2 min ago, everything sent."
+  )
+  assert.equal(phoneState(phone, fine, seconds(61), NOW), "Recording. Last point 1 h ago, everything sent.")
+  assert.match(
+    phoneState(silentFor(25 * 60), fine, seconds(27 * 60), NOW),
+    /^Last point on .+, last contact on .+\.$/,
+    "also when it went silent since"
+  )
+})
+
+test("a silent phone or one with tracking or location off never reads as recording, so nobody trusts a dead phone", () => {
+  const day = 24 * 60
+  assert.equal(
+    phoneState(silentFor(day), fine, seconds(60), NOW),
+    "Last point 1 h ago.",
+    "its unsent count is out of date"
+  )
+  assert.equal(
+    phoneState(phone, { ...fine, tracking: false }, seconds(60), NOW),
+    "Last point 1 h ago, everything sent."
+  )
+})
+
+test("the battery reads as the phone stored it, and not at all when it stored none", () => {
+  assert.equal(batteryText({ battery: 72, batteryStatus: 2 }), "72%, charging")
+  assert.equal(batteryText({ battery: 100, batteryStatus: 3 }), "100%, full")
+  assert.equal(batteryText({ battery: 18, batteryStatus: 1 }), "18%")
+  assert.equal(batteryText({ battery: 18, batteryStatus: UNKNOWN }), "18%")
+  assert.equal(batteryText({ battery: UNKNOWN, batteryStatus: 2 }), null)
+})
+
+test("the app row names what the phone said and is left out when it said nothing", () => {
+  assert.equal(appText(fine), "Colota 1.23.0 on Android 16")
+  assert.equal(appText({ ...fine, android: null }), "Colota 1.23.0")
+  assert.equal(appText(unknown), null)
 })
 
 test("diagnostics carry the phone's state in UTC but not its name, so a user can paste them into a public report", () => {

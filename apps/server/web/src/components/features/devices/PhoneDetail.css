@@ -1,37 +1,14 @@
-.phone-detail-name {
-  overflow-wrap: anywhere;
+/* The first action at the row's start, the removal at its end. */
+.phone-actions > div {
+  flex: 1;
+  min-width: 0;
 }
 
-.phone-detail-sub {
-  margin-top: var(--space-xs);
-  font-size: var(--fs-description);
-  color: var(--color-text-secondary);
+.phone-actions > div .button {
+  text-decoration-color: transparent;
+  margin-block: calc(-1 * var(--space-md));
 }
 
-.phone-detail-state {
-  font-size: var(--fs-description);
-}
-
-/* Name and value on one line, each under a divider, as the Devices mockup lists them. */
-.phone-facts {
-  margin: 0;
-  font-size: var(--fs-description);
-}
-
-/* What the last point says and what the phone said read as one list. */
-.phone-facts + .phone-facts {
-  margin-top: calc(-1 * var(--space-lg));
-}
-
-.phone-facts > div {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  padding: var(--space-sm) 0;
-  border-top: 1px solid var(--color-divider);
-}
-
-.phone-facts dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
+.phone-actions > .button {
+  margin-left: auto;
 }

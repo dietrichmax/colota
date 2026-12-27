@@ -22,3 +22,13 @@ export function useLoad<T>(read: () => Promise<T>) {
   useEffect(reload, [reload])
   return { data, failed, reload }
 }
+
+export type Load<T> = ReturnType<typeof useLoad<T>>
+
+/** Reads again what was read before this part of the page opened, so it never opens on old data or an old error. */
+export function useFresh({ data, failed, reload }: Load<unknown>) {
+  const loadedBefore = useRef(data !== undefined || failed)
+  useEffect(() => {
+    if (loadedBefore.current) reload()
+  }, [reload])
+}

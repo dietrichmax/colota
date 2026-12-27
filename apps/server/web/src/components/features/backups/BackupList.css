@@ -1,22 +1,17 @@
-/* Every row is a grid of its own, so the columns have fixed widths to line up, and each row is as tall as a `.button`
-   (`Button.css`), with or without one. */
-.backup-line {
-  display: grid;
-  grid-template-columns: 10rem minmax(0, 1fr) 4.5rem minmax(7rem, max-content);
-  grid-template-areas: "when kind size action";
-  align-items: center;
-  column-gap: var(--space-md);
-  min-height: 40px;
+.rows-section:has(.backup-row) {
+  container-type: inline-size;
 }
 
-@media (pointer: coarse) {
-  .backup-line {
-    min-height: 48px;
-  }
+/* Every row is a grid of its own, so the columns have fixed widths to line up. */
+.row.backup-row {
+  display: grid;
+  grid-template-columns: 10.5rem minmax(0, 1fr) 4.5rem 4rem;
+  grid-template-areas: "when kind size action";
 }
 
 .backup-when {
   grid-area: when;
+  font-weight: 600;
 }
 
 .backup-kind {
@@ -39,19 +34,21 @@
   grid-area: size;
   text-align: right;
   font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
 }
 
-.backup-line .button {
+.backup-row > .button {
   grid-area: action;
   justify-self: end;
 }
 
-/* On a narrow card the kind goes under the date. */
+/* In a narrow list the kind goes under the date. */
 @container (max-width: 480px) {
-  .backup-line {
-    grid-template-columns: minmax(0, 1fr) 4.5rem minmax(7rem, max-content);
+  .row.backup-row {
+    grid-template-columns: minmax(0, 1fr) 4.5rem 4rem;
     grid-template-areas:
       "when size action"
       "kind size action";
+    row-gap: var(--space-xxs);
   }
 }

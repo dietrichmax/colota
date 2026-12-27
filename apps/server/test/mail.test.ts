@@ -68,10 +68,10 @@ test("the mail tells where to remove the phone, with the server's address when i
   assert.equal(
     mail.text,
     '"Pixel 7" was paired with your account on 6 Dec 2026, 14:05 UTC.\n\n' +
-      "If this wasn't you, remove it in https://colota.example.com, Settings › Devices & access. Pairing needs your " +
+      "If this wasn't you, remove it in https://colota.example.com, Settings › Phones. Pairing needs your " +
       "password, so also ask an admin for a password reset.\n"
   )
-  assert.match(newPhoneMail(anna.email, "Pixel 7", at, undefined).text, /remove it in Settings › Devices & access\./)
+  assert.match(newPhoneMail(anna.email, "Pixel 7", at, undefined).text, /remove it in Settings › Phones\./)
 })
 
 test("the mailer reaches the SMTP server and hands it sender, recipient and text", async (t) => {

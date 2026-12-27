@@ -45,7 +45,7 @@ Not released yet. Until the first release an update can still mean starting with
 
 4. Open `https://<your domain>` and enter the setup token (`grep SETUP_TOKEN .env`). Create the admin account. Moving from another server? Put its backup into `backups` and give it to the server's user (see [Backup](#backup)), then choose **Restore from a backup** instead. That finishes the setup.
 5. The check step tests HTTPS, the proxy, the upload limit, the database, the clocks and, with `COLOTA_SMTP_HOST` set, the login at the mail server. If the proxy row fails, put the `TRUST_PROXY` line it shows into `.env` and run `docker compose up -d`.
-6. Install Colota on the phone and scan the QR code of the phone step with the phone's camera. If the setup is open on that phone, tap **Open in Colota** instead. Later phones are added under **Settings** › **Devices & access** › **Add a phone**.
+6. Install Colota on the phone and scan the QR code of the phone step with the phone's camera. If the setup is open on that phone, tap **Open in Colota** instead. Later phones are added under **Settings** › **Phones** › **Add a phone**.
 7. In the last step, choose **Another app** to import a Dawarich export next. The import is also under **Settings** › **Export & import**.
 
 Only Caddy is reachable from outside. Don't add `ports` to `colota` or `db`: Docker opens published ports past firewalls such as ufw, and the server speaks plain HTTP.
@@ -62,7 +62,7 @@ Put `TRUST_PROXY`, `TZ`, `COLOTA_USER_STORAGE_MB` and the `COLOTA_SMTP_` setting
 | `COLOTA_USER_STORAGE_MB` | `10240` | Most a user may store. `10240` is 10 GB |
 | `COLOTA_URL` | none | The server's `https://` address. The reset command prints whole links with it, and Forgot password? needs it to mail one |
 | `TZ` | `UTC` | Time zone of the scheduled backup, such as `Europe/Berlin` |
-| `COLOTA_SMTP_HOST` | none | Mail server for the email each account gets when a phone is paired with it, when its email changes or when a phone ticked in Devices & access sends nothing for 24 hours, and for reset links from Forgot password?, which also need `COLOTA_URL`. Without it no mail is sent |
+| `COLOTA_SMTP_HOST` | none | Mail server. Each account gets an email when a phone is paired with it, when its email changes and, if switched on under **Settings**, **Phones**, when a phone sends nothing for 24 hours. With `COLOTA_URL` it also mails reset links from Forgot password?. Without it no mail is sent |
 | `COLOTA_SMTP_PORT` | by security | `587` for `starttls`, `465` for `tls`, `25` for `off` |
 | `COLOTA_SMTP_SECURITY` | `starttls` | `starttls`, `tls` or `off` |
 | `COLOTA_SMTP_USERNAME`, `COLOTA_SMTP_PASSWORD` | none | Login at the mail server, both or neither |
@@ -96,7 +96,7 @@ docker compose pull
 docker compose up -d
 ```
 
-When an update changes the database, the server first saves it as a backup in `backups` and changes it only then. If it can't write that backup, it changes nothing and doesn't start, and `docker compose logs colota` says why. **Settings**, **Backups and updates** then shows when the update to the running version changed the database and the backup before it.
+When an update changes the database, the server first saves it as a backup in `backups` and changes it only then. If it can't write that backup, it changes nothing and doesn't start, and `docker compose logs colota` says why. **Settings**, **Updates** then shows when the update to the running version changed the database and the backup before it.
 
 The version before doesn't start on a database the update changed. To go back to it:
 
@@ -120,7 +120,7 @@ Whatever came after the update is gone then, as after any restore. To update aga
 
 ## Backup
 
-The server backs itself up every day at 03:00 and keeps the last 14 of these scheduled backups. Under **Settings**, **Backups and updates** you can make it weekly or turn it off, pick the hour and keep more or fewer, with your password. The time is in the server's time zone, so set `TZ` for another one than UTC. A server that was off at that time makes the backup when it starts, and a backup that failed is tried again an hour later. Each backup is one file in `backups`, such as `colota-2026-12-13-030000-000.backup`, with every account and its phones, sessions and encrypted history.
+The server backs itself up every day at 03:00 and keeps the last 14 of these scheduled backups. Under **Settings**, **Backups** you can make it weekly or turn it off, pick the hour and keep more or fewer, with your password. The time is in the server's time zone, so set `TZ` for another one than UTC. A server that was off at that time makes the backup when it starts, and a backup that failed is tried again an hour later. Each backup is one file in `backups`, such as `colota-2026-12-13-030000-000.backup`, with every account and its phones, sessions and encrypted history.
 
 **Back up now** on that page makes a backup by hand, and so does this command:
 
@@ -132,7 +132,7 @@ Backups made by hand, before a restore or before an update stay until you delete
 
 A backup on the same disk goes with it, so copy the files to another machine. Only the server's user may read them, so copy them as root and only with a tool that encrypts them, such as restic: a backup holds every account's email, the hash of its password and its recovery key wrapped with the password, so anyone who has the file can guess the passwords offline.
 
-To restore a backup on this server, pick it under **Backups and updates** and enter your password. To restore one on another server, put the file into its `backups` and give it to the server's user:
+To restore a backup on this server, pick it under **Settings**, **Backups** and enter your password. To restore one on another server, put the file into its `backups` and give it to the server's user:
 
 ```sh
 sudo chown 65532:65532 backups/colota-2026-12-13-030000-000.backup

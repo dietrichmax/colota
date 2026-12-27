@@ -16,7 +16,6 @@ import { Card } from "../../ui/Card.tsx"
 import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
 import { exportProgressText, type Pace, paceFrom } from "./exportCardProgress.ts"
 import { FormatDialog } from "./FormatDialog.tsx"
-import { UploadIcon } from "../../ui/icons.tsx"
 
 type State =
   | { kind: "idle" }
@@ -74,10 +73,8 @@ export function ExportHistoryCard({ recoveryKey, onUnlock }: Props) {
 
   return (
     <Card>
-      <h2>Export your history</h2>
-      <p className="card-text">
-        All your devices and years as one readable file, for QGIS, Google Earth or another app.
-      </p>
+      <h2>Export</h2>
+      <p className="card-text">All your phones and years as one readable file: GeoJSON, GPX, KML or CSV.</p>
       {!recoveryKey ? (
         <>
           <p className="card-text">Unlock your history first: only this browser can open your points.</p>
@@ -116,10 +113,7 @@ export function ExportHistoryCard({ recoveryKey, onUnlock }: Props) {
           )}
           {state.kind === "failed" && <ErrorMessage>The export didn't work. Try again.</ErrorMessage>}
           <div className="actions">
-            <Button onClick={() => dialog.current!.showModal()}>
-              <UploadIcon />
-              Export all locations
-            </Button>
+            <Button onClick={() => dialog.current!.showModal()}>Export all locations</Button>
           </div>
         </>
       )}

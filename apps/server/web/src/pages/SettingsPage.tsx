@@ -3,69 +3,49 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type ReactNode, useState } from "react"
+import { type ReactNode, useCallback, useState } from "react"
 import type { Me } from "../api.ts"
 import { AccountSection } from "../components/features/account/AccountSection.tsx"
-import { BackLink } from "../components/ui/BackLink.tsx"
-import {
-  BackupIcon,
-  InfoIcon,
-  MapIcon,
-  PhoneIcon,
-  StorageIcon,
-  TransferIcon,
-  TrashIcon,
-  UserIcon,
-  UsersIcon
-} from "../components/ui/icons.tsx"
-import { PickRow } from "../components/ui/PickList.tsx"
-import { Rows } from "../components/ui/Rows.tsx"
-import { routeHash, type SettingsTab } from "../utils/route.ts"
-import { settingsGroups } from "../utils/settingsGroups.ts"
+import { problemsOf } from "../components/features/devices/statusText.ts"
+import { focusTitle, type SectionHead, SettingsHead } from "../components/features/settings/SettingsHead.tsx"
+import { SECTION_TITLES, settingsItemId, SettingsMenu } from "../components/features/settings/SettingsMenu.tsx"
+import { settingsValues } from "../components/features/settings/settingsValues.ts"
+import { openStatuses, readable } from "../history/deviceStatus.ts"
 import type { HistoryStays } from "../hooks/useHistoryStays.ts"
+import { useLoad } from "../hooks/useLoad.ts"
 import { useMediaQuery } from "../hooks/useMediaQuery.ts"
-import { BackupsTab } from "./BackupsTab.tsx"
-import { DevicesTab } from "./DevicesTab.tsx"
+import { useSettingsData } from "../hooks/useSettingsData.ts"
+import type { SettingsTab } from "../utils/route.ts"
+import { settingsGroups } from "../utils/settingsGroups.ts"
+import { AddPhonePage } from "./AddPhonePage.tsx"
+import { BackupsTab, type StartedRestore } from "./BackupsTab.tsx"
+import { LiveLinksTab } from "./LiveLinksTab.tsx"
 import { MapTab } from "./MapTab.tsx"
+import { PhonesTab } from "./PhonesTab.tsx"
 import { StorageTab } from "./StorageTab.tsx"
 import { TransferTab } from "./TransferTab.tsx"
 import { TrashTab } from "./TrashTab.tsx"
+import { UpdatesTab } from "./UpdatesTab.tsx"
 import { UsersTab } from "./UsersTab.tsx"
 import "./SettingsPage.css"
 
-type Section = { label: string; sub: (me: Me) => string; icon: ReactNode }
-
-const SECTIONS: Record<SettingsTab, Section> = {
-  account: { label: "Account", sub: (me) => me.email, icon: <UserIcon /> },
-  devices: { label: "Devices & access", sub: () => "Phones, live links, browsers", icon: <PhoneIcon /> },
-  users: { label: "Users", sub: () => "People on this server", icon: <UsersIcon /> },
-  backups: { label: "Backups and updates", sub: (me) => `Version ${me.version}`, icon: <BackupIcon /> },
-  storage: { label: "Storage", sub: () => "Space your history uses", icon: <StorageIcon /> },
-  map: { label: "Map", sub: () => "Basemap and layers", icon: <MapIcon /> },
-  transfer: { label: "Export & import", sub: () => "GeoJSON, GPX, KML, CSV", icon: <TransferIcon /> },
-  trash: { label: "Trash", sub: () => "History you removed", icon: <TrashIcon /> }
-}
-
-const SERVER_VERSION: Section = { ...SECTIONS.backups, label: "Server version", icon: <InfoIcon /> }
-
-const itemId = (id: SettingsTab) => `settings-item-${id}`
-
-// The list and the section swap by CSS on a phone, so focus moves once the new one shows.
-const focusLater = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus())
-
 type Props = {
   me: Me
-  /** Null until a section is picked: a phone then shows the list of sections, a wider screen Account. */
+  /** Null until a section is picked: a phone then shows the menu alone, a wider screen Account beside it. */
   tab: SettingsTab | null
+  /** Whether Add a phone is open in Phones. */
+  adding: boolean
   accountMenu: ReactNode
   /** Null while the history is locked. */
   recoveryKey: Uint8Array | null
   /** The whole history's read, which Storage counts the points of. */
   history: { stays: HistoryStays; retry: () => void }
   onTab: (tab: SettingsTab) => void
-  /** Back from a section to the list, on a phone. */
+  /** Back from a section to the menu, on a phone. */
   onBack: () => void
   onAddPhone: () => void
+  /** Back from Add a phone to Phones. */
+  onPhones: () => void
   onImport: () => void
   onLockHere: () => Promise<void>
   onUnlock: () => void
@@ -74,16 +54,18 @@ type Props = {
   onLoginChanged: (email: string) => Promise<void>
 }
 
-/** The sections as a list beside the open one, each at its own address; on a phone the list, then one section. */
+/** The menu beside the open section, each at its own address; up to 1000px one of them at a time. */
 export function SettingsPage({
   me,
   tab,
+  adding,
   accountMenu,
   recoveryKey,
   history,
   onTab,
   onBack,
   onAddPhone,
+  onPhones,
   onImport,
   onLockHere,
   onUnlock,
@@ -91,85 +73,123 @@ export function SettingsPage({
   onLoginChanged
 }: Props) {
   const admin = me.role === "admin"
-  const [mapTitle, setMapTitle] = useState<string | null>(null)
-  const groups = settingsGroups(admin)
-  const ids = groups.flatMap(({ tabs }) => tabs)
-  const shown = ids.find((id) => id === tab) ?? ids[0]
   const narrow = useMediaQuery("(max-width: 1000px)")
-  // A phone shows the list alone until a section is picked, so no row is the open one there.
-  const current = tab || !narrow ? shown : null
-  const sectionOf = (id: SettingsTab) => (id === "backups" && !admin ? SERVER_VERSION : SECTIONS[id])
+  const data = useSettingsData(admin)
+  // Here, so that opening another section meanwhile doesn't forget it.
+  const [startedRestore, setStartedRestore] = useState<StartedRestore | null>(null)
+  const phones = data.devices.data
+  const readStatuses = useCallback(
+    () => (recoveryKey && phones ? openStatuses(recoveryKey, phones) : Promise.resolve(null)),
+    [recoveryKey, phones]
+  )
+  const opened = useLoad(readStatuses)
+  // A lock hides them at once, before the read that follows it.
+  const statuses = { ...opened, data: recoveryKey ? opened.data : null }
 
-  function backToList() {
-    onBack()
-    focusLater(itemId(shown))
+  const ids = settingsGroups(admin).flatMap(({ tabs }) => tabs)
+  const shown = ids.find((id) => id === tab) ?? ids[0]
+  const alone = narrow && tab === null
+
+  const values = settingsValues(me, data)
+  // Too long beside the row's name on a phone.
+  if (narrow) delete values.account
+  const phoneProblem = phones?.some((phone) => problemsOf(phone, readable(statuses.data?.get(phone.id))).length > 0)
+
+  const menu = {
+    label: "Settings",
+    onClick: () => {
+      onBack()
+      // The menu and the section swap on a phone, so focus moves once the new one shows.
+      requestAnimationFrame(() => document.getElementById(settingsItemId(shown))?.focus())
+    }
   }
+  const head: SectionHead = ({ title = SECTION_TITLES[shown], back = narrow ? menu : undefined, action } = {}) => (
+    <SettingsHead title={title} back={back} action={action} />
+  )
 
   return (
-    <div className={tab ? "settings settings-open" : "settings"}>
-      <div className="settings-head">
-        <span className="settings-back">
-          <BackLink label="Settings" onClick={backToList} />
-        </span>
-        <div className="settings-title-row">
-          <h1 className="settings-title">Settings</h1>
-          <h1 className="settings-section-title" id="settings-section-title" tabIndex={-1}>
-            {mapTitle ?? sectionOf(shown).label}
-          </h1>
-          {accountMenu}
+    <div className="settings">
+      {(alone || !narrow) && (
+        <SettingsMenu
+          me={me}
+          current={alone ? null : shown}
+          values={values}
+          phoneProblem={phoneProblem ?? false}
+          accountMenu={accountMenu}
+          onTab={(id) => {
+            onTab(id)
+            if (narrow) focusTitle()
+          }}
+        />
+      )}
+      {!alone && (
+        <div className="content settings-panel">
+          {shown === "account" && (
+            <AccountSection
+              me={me}
+              head={head}
+              onRenamed={onRenamed}
+              onLoginChanged={onLoginChanged}
+              onLockHere={onLockHere}
+            />
+          )}
+          {shown === "phones" &&
+            (adding ? (
+              <AddPhonePage
+                email={me.email}
+                head={head}
+                onBack={() => {
+                  onPhones()
+                  focusTitle()
+                }}
+              />
+            ) : (
+              <PhonesTab
+                me={me}
+                head={head}
+                devices={data.devices}
+                statuses={statuses}
+                recoveryKey={recoveryKey}
+                onAddPhone={() => {
+                  onAddPhone()
+                  focusTitle()
+                }}
+                onUnlock={onUnlock}
+              />
+            ))}
+          {shown === "live-links" && <LiveLinksTab head={head} links={data.links} />}
+          {shown === "storage" && (
+            <StorageTab
+              head={head}
+              storage={data.storage}
+              locked={!recoveryKey}
+              history={history.stays}
+              onRetry={history.retry}
+              onUnlock={onUnlock}
+            />
+          )}
+          {shown === "transfer" && (
+            <TransferTab head={head} recoveryKey={recoveryKey} onUnlock={onUnlock} onImport={onImport} />
+          )}
+          {shown === "trash" && (
+            <TrashTab email={me.email} head={head} trash={data.trash} recoveryKey={recoveryKey} onUnlock={onUnlock} />
+          )}
+          {shown === "users" && <UsersTab email={me.email} head={head} users={data.users} storage={data.storage} />}
+          {shown === "map" && <MapTab head={head} map={data.map} />}
+          {shown === "backups" && (
+            <BackupsTab
+              email={me.email}
+              head={head}
+              backups={data.backups}
+              storage={data.storage}
+              started={startedRestore}
+              onStarted={setStartedRestore}
+              onRestored={() => Object.values(data).forEach(({ reload }) => reload())}
+            />
+          )}
+          {shown === "updates" && <UpdatesTab version={me.version} head={head} backups={data.backups} />}
         </div>
-      </div>
-      <nav className="settings-nav" aria-label="Settings">
-        {groups.map(({ label: group, titled, tabs }) => (
-          <Rows key={group} label={group} titled={titled}>
-            <ul className="pick-list settings-list">
-              {tabs.map((id) => {
-                const { label, sub, icon } = sectionOf(id)
-                return (
-                  <li key={id}>
-                    <a
-                      className="pressable pick-row"
-                      href={routeHash({ page: "settings", tab: id })}
-                      id={itemId(id)}
-                      aria-current={id === current ? "page" : undefined}
-                      onClick={(event) => {
-                        if (event.ctrlKey || event.metaKey || event.shiftKey) return
-                        event.preventDefault()
-                        onTab(id)
-                        if (narrow) focusLater("settings-section-title")
-                      }}
-                    >
-                      <PickRow icon={icon} label={label} sub={sub(me)} />
-                    </a>
-                  </li>
-                )
-              })}
-            </ul>
-          </Rows>
-        ))}
-      </nav>
-      <div className="content settings-panel">
-        {shown === "account" && <AccountSection me={me} onRenamed={onRenamed} onLoginChanged={onLoginChanged} />}
-        {shown === "devices" && (
-          <DevicesTab
-            email={me.email}
-            sendsMail={me.sendsMail}
-            version={me.version}
-            recoveryKey={recoveryKey}
-            onAddPhone={onAddPhone}
-            onLockHere={onLockHere}
-            onUnlock={onUnlock}
-          />
-        )}
-        {shown === "users" && <UsersTab email={me.email} />}
-        {shown === "backups" && <BackupsTab me={me} />}
-        {shown === "storage" && (
-          <StorageTab locked={!recoveryKey} history={history.stays} onRetry={history.retry} onUnlock={onUnlock} />
-        )}
-        {shown === "map" && <MapTab onTitle={setMapTitle} />}
-        {shown === "trash" && <TrashTab email={me.email} recoveryKey={recoveryKey} onUnlock={onUnlock} />}
-        {shown === "transfer" && <TransferTab recoveryKey={recoveryKey} onUnlock={onUnlock} onImport={onImport} />}
-      </div>
+      )}
     </div>
   )
 }

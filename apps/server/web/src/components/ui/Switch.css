@@ -1,0 +1,69 @@
+.switch-hint {
+  display: block;
+  font-size: var(--fs-description);
+}
+
+.switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 42px;
+  height: 24px;
+  margin: 0;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.switch::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-border);
+  transform: translateY(-50%);
+}
+
+.switch:checked {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary);
+}
+
+.switch:checked::before {
+  left: auto;
+  right: 3px;
+  background-color: var(--color-text-on-primary);
+}
+
+.switch:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (pointer: coarse) {
+  .switch::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--space-md));
+  }
+}
+
+/* Forced colours drop the fills that show the state, so the browser's own box shows it. */
+@media (forced-colors: active) {
+  .switch {
+    appearance: auto;
+  }
+
+  .switch::before {
+    display: none;
+  }
+}
