@@ -163,7 +163,7 @@ An Android foreground service that runs continuously for GPS tracking. Manages:
 - Location accuracy filtering (profiles switch on the fixes the global filter passes, and a speed profile with a looser threshold of its own also counts the chip speed of less accurate fixes within that threshold, except in a pause zone; an active profile's threshold decides what is recorded) and the global positioning accuracy mode
 - Implausible fix filtering - an infinite or NaN speed counts as not reported. In `JumpFilter`, the position-jump filter drops a fix whose implied speed disagrees with the chip's, and the impossible-travel filter drops one that could only be reached faster than 400 m/s from the anchor (`lastKnownLocation`), with the gap measured by the monotonic clock. Probe and last-known fixes pass the same check before they become the anchor. After three rejections over 15 minutes the anchor is taken to be the bad fix; a plausible fix, a new anchor or a stopped stream starts the count again.
 - Stationary detection - slows GPS to the profile's interval after 60s of fixes without movement; resume is driven by the shared `MotionStateDetector` (accelerometer variance, with SIG_MOTION as a fast-path for sharp wake events). It keeps working inside a pause zone and during an entry delay, since fixes reach `ProfileManager` before the in-zone drop; only a hold that stops the stream can prevent a verdict.
-- Queuing data for server sync
+- Saving and queuing - `FixRecorder` saves the fixes that pass the filters, the zone heartbeats and the anchor points, and hands them to `SyncManager` with the payload fields and geofence names
 
 **Alarms go through a receiver, not the service.** Each scheduler targets a `BroadcastReceiver` that then starts the service. That keeps the PendingIntent a plain explicit broadcast, and the foreground-service start runs inside the alarm's temporary allowlist window.
 
@@ -279,7 +279,7 @@ When both WiFi and motionless pause are enabled, GPS only resumes when both cond
 
 ### GeofenceTransitions
 
-Which enabled geofences the device is in, for reporting only: pausing never reads it, so the report cannot move a pause. Enter is the first fix within the radius. Leave follows the same rule as the end of a pause, with a count of its own per geofence (`GeofenceDeparture`), and is dated by the first of the two fixes. The report counts streamed fixes only. The state is a JSON map of geofence id to inside under the `geofence_state` setting, so a restart neither repeats an enter nor misses a leave; a geofence missing from it is seeded silently, which covers turning the report on and creating a zone where the device stands. `loadConfigFromIntent` restores it while the report is on and clears it while it is off. During a WiFi or motionless hold no fixes arrive, so the leave lands on the first fix after GPS resumes. Heartbeat and anchor points sit at a zone centre and take their names from `namesAt`: the enabled geofences whose radius holds that centre. The two fixes that end a pause take their names the same way, from their own position. A hold that began before the report saw a fix still names its zone. `evaluate` returns the enters and leaves of a fix. With Send enter and leave events on (`ServiceConfig.reportsTransitions`), the service turns each into an OwnTracks transition built from the payload of the point it happened at. It hands them to `SyncManager.queueTransitions`, which stores them in the `transitions` table and runs a flush, so they go out at once and after the points queued before them. `TransitionSender` sends them, oldest first, after the location rows of a pass that neither stopped nor hit the batch cap: one POST each for a field-mapped endpoint, one request with an empty `locations` for an Overland batch. `SyncManager` learns the switch through `updateConfig`; while it is off, or the format has no shape for events, the waiting ones are dropped, so they cannot fail every pass.
+Which enabled geofences the device is in, for reporting only: pausing never reads it, so the report cannot move a pause. Enter is the first fix within the radius. Leave follows the same rule as the end of a pause, with a count of its own per geofence (`GeofenceDeparture`), and is dated by the first of the two fixes. The report counts streamed fixes only. The state is a JSON map of geofence id to inside under the `geofence_state` setting, so a restart neither repeats an enter nor misses a leave; a geofence missing from it is seeded silently, which covers turning the report on and creating a zone where the device stands. `loadConfigFromIntent` restores it while the report is on and clears it while it is off. During a WiFi or motionless hold no fixes arrive, so the leave lands on the first fix after GPS resumes. Heartbeat and anchor points sit at a zone centre and take their names from `namesAt`: the enabled geofences whose radius holds that centre. The two fixes that end a pause take their names the same way, from their own position. A hold that began before the report saw a fix still names its zone. `evaluate` returns the enters and leaves of a fix. With Send enter and leave events on (`ServiceConfig.reportsTransitions`), `FixRecorder` turns each into an OwnTracks transition built from the payload of the point it happened at. It hands them to `SyncManager.queueTransitions`, which stores them in the `transitions` table and runs a flush, so they go out at once and after the points queued before them. `TransitionSender` sends them, oldest first, after the location rows of a pass that neither stopped nor hit the batch cap: one POST each for a field-mapped endpoint, one request with an empty `locations` for an Overland batch. `SyncManager` learns the switch through `updateConfig`; while it is off, or the format has no shape for events, the waiting ones are dropped, so they cannot fail every pass.
 
 ### ProfileManager
 
@@ -473,11 +473,12 @@ User taps "Start" → TrackingProvider.startTracking()
     → LocationServiceModule.startService(config)
       → LocationForegroundService starts
         → GPS fix received
-          → DatabaseHelper.saveLocation()
-          → SyncManager.queueAndSend()
-            → NetworkManager.sendToEndpoint()
-          → LocationServiceModule emits "onLocationUpdate"
-            → NativeEventEmitter → useLocationTracking → UI updates
+          → FixRecorder.saveFix()
+            → DatabaseHelper.saveLocation()
+            → LocationServiceModule emits "onLocationUpdate"
+              → NativeEventEmitter → useLocationTracking → UI updates
+            → SyncManager.queueAndSend()
+              → NetworkManager.sendToEndpoint()
 ```
 
 ## Shared package
