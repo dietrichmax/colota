@@ -7,7 +7,7 @@
 
         Actual enforcement happens at the app level:
           - UrlSafety.isValidProtocol() restricts HTTP to private hosts
-          - settingsValidation.isEndpointAllowed() blocks public HTTP endpoints in the UI
+          - the UI refuses public HTTP endpoints and map style URLs on save
 
         Trust anchors: system only. User-installed device CAs are deliberately
         NOT honored so a malicious or compromised CA on the device can't MITM

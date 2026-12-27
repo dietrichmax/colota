@@ -1,72 +1,53 @@
 import React from "react"
-import { Platform } from "react-native"
+import { StyleSheet, View } from "react-native"
 import { render, fireEvent } from "@testing-library/react-native"
 import { lightColors } from "@colota/shared"
-import { SWITCH_TRACK_ALPHA } from "../../../constants"
+import { Toggle } from "../Toggle"
 
 jest.mock("../../../hooks/useTheme", () => ({
   useTheme: () => ({ colors: require("@colota/shared").lightColors })
 }))
 
-import { Toggle } from "../Toggle"
-
-// Switch sends different props per platform; these are the ones Android receives.
-beforeEach(() => {
-  jest.replaceProperty(Platform, "OS", "android")
-})
-
-afterEach(() => {
-  jest.restoreAllMocks()
-})
-
-function renderToggle(props: { value: boolean; disabled?: boolean; onValueChange?: (value: boolean) => void }) {
-  return render(
-    <Toggle testID="t" onValueChange={jest.fn()} accessibilityLabel="Offline mode" {...props} />
-  ).getByTestId("t")
-}
-
 describe("Toggle", () => {
-  it("paints on as a primary thumb on the container, the same for every switch", () => {
-    const el = renderToggle({ value: true })
-
-    expect(el.props.trackTintColor).toBe(lightColors.primaryContainer)
-    expect(el.props.thumbTintColor).toBe(lightColors.primary)
+  it.each([true, false])("encloses the thumb inside the track when checked is %s", (value) => {
+    const { getByRole } = render(<Toggle value={value} onValueChange={jest.fn()} accessibilityLabel="Offline mode" />)
+    const control = getByRole("switch", { name: "Offline mode", checked: value })
+    const target = StyleSheet.flatten(control.props.style)
+    const [track, slot, thumb] = control.findAllByType(View).map((view) => StyleSheet.flatten(view.props.style))
+    expect(target.width).toBeGreaterThanOrEqual(48)
+    expect(target.height).toBeGreaterThanOrEqual(48)
+    expect(track).toMatchObject({
+      alignItems: value ? "flex-end" : "flex-start",
+      backgroundColor: value ? lightColors.primary : lightColors.card,
+      borderColor: value ? lightColors.primary : lightColors.border
+    })
+    expect(slot).toMatchObject({ height: "100%", aspectRatio: 1, alignItems: "center", justifyContent: "center" })
+    expect(thumb).toMatchObject({
+      width: value ? 24 : 16,
+      aspectRatio: 1,
+      backgroundColor: value ? lightColors.textOnPrimary : lightColors.textSecondary
+    })
+    expect(track.height - 2 * track.borderWidth - thumb.width).toBeGreaterThanOrEqual(4)
   })
 
-  it("paints off from the app theme, not the system's night mode", () => {
-    const el = renderToggle({ value: false })
-
-    expect(el.props.trackTintColor).toBe(lightColors.border + SWITCH_TRACK_ALPHA)
-    expect(el.props.thumbTintColor).toBe(lightColors.textSecondary)
-  })
-
-  it("hands native both tracks, because a tap swaps the track before JS re-renders", () => {
-    const el = renderToggle({ value: false })
-
-    expect(el.props.trackColorForTrue).toBe(lightColors.primaryContainer)
-    expect(el.props.trackColorForFalse).toBe(lightColors.border + SWITCH_TRACK_ALPHA)
-  })
-
-  it("keeps its position's track when disabled, so a disabled switch still reads as on or off", () => {
-    const on = renderToggle({ value: true, disabled: true })
-    const off = renderToggle({ value: false, disabled: true })
-
-    expect(on.props.enabled).toBe(false)
-    expect(on.props.thumbTintColor).toBe(lightColors.textDisabled)
-    expect(on.props.trackTintColor).toBe(lightColors.primaryContainer)
-    expect(off.props.thumbTintColor).toBe(lightColors.textDisabled)
-    expect(off.props.trackTintColor).toBe(lightColors.border + SWITCH_TRACK_ALPHA)
-  })
-
-  it("reports the change so a caller can persist it", () => {
+  it.each([true, false])("requests the opposite of %s only when enabled", (value) => {
     const onValueChange = jest.fn()
-    const el = renderToggle({ value: false, onValueChange })
+    const props = { value, onValueChange, accessibilityLabel: "Offline mode", testID: "toggle" }
+    const { getByTestId, rerender } = render(<Toggle {...props} disabled />)
+    expect(getByTestId("toggle")).toBeDisabled()
+    fireEvent.press(getByTestId("toggle"))
+    expect(onValueChange).not.toHaveBeenCalled()
 
-    fireEvent(el, "valueChange", true)
-    expect(onValueChange).toHaveBeenCalledWith(true)
+    rerender(<Toggle {...props} />)
+    fireEvent.press(getByTestId("toggle"))
+    expect(onValueChange).toHaveBeenCalledTimes(1)
+    expect(onValueChange).toHaveBeenCalledWith(!value)
   })
 
-  it("carries the label so Voice Access can resolve the row by its visible words", () => {
-    expect(renderToggle({ value: false }).props.accessibilityLabel).toBe("Offline mode")
+  it("draws the press ripple in front, because the track's own fill would hide one drawn behind it", () => {
+    const { getByRole } = render(<Toggle value onValueChange={jest.fn()} accessibilityLabel="Offline mode" />)
+    let node: any = getByRole("switch")
+    while (node && node.props.android_ripple === undefined) node = node.parent
+    expect(node?.props.android_ripple).toMatchObject({ foreground: true })
   })
 })

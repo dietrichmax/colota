@@ -56,8 +56,8 @@ function reverseProxy({ local, server }: Input): CheckResult {
       consequence: LOCKED_OUT,
       fix: {
         text: docker
-          ? "Your reverse proxy seems to run in Docker, where its address can change. Set this environment variable and restart Colota Server:"
-          : "Set this environment variable and restart Colota Server:",
+          ? "Your reverse proxy seems to run in Docker, where its address can change. Put this line into .env and run docker compose up -d:"
+          : "Put this line into .env and run docker compose up -d:",
         code: `TRUST_PROXY=${docker ? "172.16.0.0/12" : server.proxyAddress}`
       }
     }
@@ -130,11 +130,8 @@ function backupFolder({ server }: Input): CheckResult {
     ok: false,
     consequence: "There are no backups until Colota Server can write to the folder.",
     fix: {
-      text: "Create the folder beside compose.yml, give it to the server's user, mount it under the colota service and restart Colota Server:",
-      code: `mkdir backups && sudo chown 65532:65532 backups
-
-volumes:
-  - ./backups:${dir}`
+      text: "Give the backups folder beside compose.yml to the server's user, then check again:",
+      code: "sudo chown 65532:65532 backups"
     }
   }
 }

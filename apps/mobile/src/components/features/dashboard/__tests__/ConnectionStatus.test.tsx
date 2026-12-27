@@ -8,11 +8,6 @@ jest.mock("../../../../hooks/useTheme", () => ({
   useTheme: () => ({ colors: require("@colota/shared").lightColors })
 }))
 
-const mockSettings = { isOfflineMode: false }
-jest.mock("../../../../contexts/TrackingProvider", () => ({
-  useTracking: () => ({ settings: mockSettings })
-}))
-
 const mockIsNetworkAvailable = jest.fn().mockResolvedValue(true)
 const mockGetStats = jest.fn()
 jest.mock("../../../../services/NativeLocationService", () => ({
@@ -54,7 +49,6 @@ const emit = (event: string, payload: object) =>
 
 beforeEach(() => {
   jest.clearAllMocks()
-  mockSettings.isOfflineMode = false
   mockIsNetworkAvailable.mockResolvedValue(true)
   mockGetStats.mockResolvedValue(stats(0, 0))
 })
@@ -156,14 +150,6 @@ describe("ConnectionStatus", () => {
     const { getByText } = render(<ConnectionStatus endpoint={null} navigation={mockNavigation} />)
 
     await waitFor(() => expect(getByText("No server")).toBeTruthy())
-  })
-
-  it("shows 'Offline Mode' when offline mode is enabled", async () => {
-    mockSettings.isOfflineMode = true
-
-    const { getByText } = render(<ConnectionStatus endpoint={url} navigation={mockNavigation} />)
-
-    await waitFor(() => expect(getByText("Offline mode")).toBeTruthy())
   })
 
   it("shows 'Device offline' when the device has no network", async () => {

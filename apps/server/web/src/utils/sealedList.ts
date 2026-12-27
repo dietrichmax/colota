@@ -4,9 +4,8 @@
  */
 
 import { type ListAddress, readList, type StoredList, writeList } from "../api.ts"
-import { concat, frame, fromBase64, jsonOf, text, toBase64 } from "../history/bytes.ts"
+import { openJson, sealJson } from "../history/sealedJson.ts"
 
-const MIN_PLAINTEXT = 1024
 const MAX_PLAINTEXT = 256 * 1024
 const TRIES = 3
 
@@ -35,36 +34,15 @@ export async function openList<L extends AnyList>(
   base64: string | null
 ): Promise<L | null> {
   if (base64 === null) return kind.empty
-  let fields: unknown
-  try {
-    const sealed = fromBase64(base64)
-    const plaintext = await crypto.subtle.decrypt(
-      { name: "AES-GCM", iv: sealed.subarray(0, 12), additionalData: frame([text.encode(kind.label)]) },
-      blockKey,
-      sealed.subarray(12)
-    )
-    fields = jsonOf(new Uint8Array(plaintext))
-  } catch {
-    return null
-  }
-  return kind.listOf(fields)
+  const fields = await openJson(blockKey, [kind.label], base64)
+  return fields === null ? null : kind.listOf(fields)
 }
 
-/** The list as FORMATS.md seals it: JSON padded with spaces to a power of two from 1 KiB, under the block key. */
 export async function sealList<L extends AnyList>(blockKey: CryptoKey, kind: ListKind<L>, list: L): Promise<string> {
-  const json = text.encode(JSON.stringify({ ...list.fields, [kind.field]: list.entries }))
-  let size = MIN_PLAINTEXT
-  while (size < json.length) size *= 2
-  if (size > MAX_PLAINTEXT) throw new ListTooLong()
-  const plaintext = new Uint8Array(size).fill(0x20)
-  plaintext.set(json)
-  const iv = crypto.getRandomValues(new Uint8Array(12))
-  const sealed = await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv, additionalData: frame([text.encode(kind.label)]) },
-    blockKey,
-    plaintext
-  )
-  return toBase64(concat(iv, new Uint8Array(sealed)))
+  const fields = { ...list.fields, [kind.field]: list.entries }
+  const sealed = await sealJson(blockKey, [kind.label], fields, MAX_PLAINTEXT)
+  if (sealed === null) throw new ListTooLong()
+  return sealed
 }
 
 type ListStore = {

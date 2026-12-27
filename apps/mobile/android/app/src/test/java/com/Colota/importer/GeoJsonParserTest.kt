@@ -5,7 +5,7 @@
 
 package com.Colota.importer
 
-import com.Colota.export.ExportConverters
+import com.Colota.export.exportText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -169,7 +169,7 @@ class GeoJsonParserTest {
             ),
         )
 
-        val json = ExportConverters.convert("geojson", rows)
+        val json = exportText("geojson", rows)
         val result = GeoJsonParser.parse(json.byteInputStream(), cancelled, nowSec)
 
         assertEquals(0, result.invalid)
@@ -199,7 +199,7 @@ class GeoJsonParserTest {
             ),
         )
 
-        val json = ExportConverters.convert("geojson", rows)
+        val json = exportText("geojson", rows)
         assertTrue("the export is Point features, which is what a GIS reads", json.contains("\"Point\""))
 
         val result = GeoJsonParser.parse(json.byteInputStream(), cancelled, nowSec)

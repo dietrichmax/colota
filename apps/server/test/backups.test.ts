@@ -78,8 +78,10 @@ test("a backup brings every row back on an empty server, where its sessions and 
   assert.equal(mode & 0o777, 0o600)
   assert.ok(size > 6_000_000, `${size}`)
   const source = await everyRow(server.superuser)
-  assert.deepEqual(await everyRow(target.superuser), source)
   for (const { name, rows } of header.tables) assert.equal(rows, source.tables.get(name)!.length, name)
+  // A restore ends the live links.
+  for (const name of ["live_links", "live_blocks"]) source.tables.set(name, [])
+  assert.deepEqual(await everyRow(target.superuser), source)
   assert.ok(header.tables.find(({ name }) => name === "blocks")!.rows > 40)
 
   const app = buildApp(target.pool)

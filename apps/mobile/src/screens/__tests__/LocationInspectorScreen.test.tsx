@@ -30,6 +30,14 @@ jest.mock("../../services/NativeLocationService", () => ({
   }
 }))
 
+jest.mock("../../services/ColotaServerService", () => ({
+  __esModule: true,
+  default: {
+    getStatus: jest.fn().mockResolvedValue(null),
+    moveToTrash: jest.fn().mockResolvedValue(1)
+  }
+}))
+
 // boundarySplits stays real - the split guard's correctness is what the split tests check
 jest.mock("../../utils/trips", () => ({
   ...jest.requireActual("../../utils/trips"),
@@ -141,7 +149,7 @@ jest.mock("../../components", () => {
         R.createElement(Text, { key: "sk", testID: "stay-key" }, String(card.stay.key)),
         R.createElement(Pressable, { key: "sx", testID: "stay-close", onPress: card.onClose }),
         card.onName && R.createElement(Pressable, { key: "sn", testID: "stay-name", onPress: card.onName }),
-        card.onRename && R.createElement(Pressable, { key: "sr", testID: "stay-rename", onPress: card.onRename }),
+        card.onEdit && R.createElement(Pressable, { key: "se", testID: "stay-edit", onPress: card.onEdit }),
         card.onNewPlace && R.createElement(Pressable, { key: "sp", testID: "stay-new-place", onPress: card.onNewPlace })
       ]
       if (content.kind === "legend") {
@@ -279,6 +287,7 @@ jest.mock("../../components/features/inspector/LocationTable", () => {
 })
 
 import { LocationHistoryScreen } from "../LocationInspectorScreen"
+import ColotaServerService from "../../services/ColotaServerService"
 import NativeLocationService from "../../services/NativeLocationService"
 import { showAlert, showChoice, showConfirm } from "../../services/modalService"
 import { gapsBetweenTrips, segmentTrips } from "../../utils/trips"
@@ -286,6 +295,8 @@ import { lightColors } from "@colota/shared"
 import { loadDisplayPreferences } from "../../utils/geo"
 
 beforeAll(() => loadDisplayPreferences())
+
+const recording = { uploadedAt: 1, failure: null, httpStatus: null, held: {} }
 
 const TODAY = new Date()
 const daysAgo = (n: number) => new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate() - n)
@@ -583,7 +594,7 @@ describe("stays", () => {
     expect(fit()).toBe(before + 2)
   })
 
-  it("a stay at a named place offers Rename and New place here, which sits at the stay", async () => {
+  it("a stay at a named place offers Edit place and a different place, which sits at the stay", async () => {
     withDay()
     mockPlaces = [office(52.5305)]
     const props = createProps()
@@ -592,7 +603,7 @@ describe("stays", () => {
 
     fireEvent.press(getByTestId("map-pick-stay"))
     expect(queryByTestId("stay-name")).toBeNull()
-    fireEvent.press(getByTestId("stay-rename"))
+    fireEvent.press(getByTestId("stay-edit"))
     fireEvent.press(getByTestId("stay-new-place"))
 
     expect(props.navigation.navigate.mock.calls).toEqual([
@@ -601,7 +612,7 @@ describe("stays", () => {
     ])
   })
 
-  it("leaves New place here out on the stay a place sits on, since the older place keeps a tie", async () => {
+  it("leaves the different place out on the stay a place sits on, since the older place keeps a tie", async () => {
     withDay()
     mockPlaces = [office(52.53)]
     const { getByTestId, queryByTestId } = render(<LocationHistoryScreen {...createProps()} />)
@@ -609,7 +620,7 @@ describe("stays", () => {
 
     fireEvent.press(getByTestId("map-pick-stay"))
 
-    expect(getByTestId("stay-rename")).toBeTruthy()
+    expect(getByTestId("stay-edit")).toBeTruthy()
     expect(queryByTestId("stay-new-place")).toBeNull()
   })
 
@@ -623,7 +634,7 @@ describe("stays", () => {
 
     expect(getByTestId("stay-key").props.children).toBe("1100")
     expect(queryByTestId("stay-name")).toBeNull()
-    expect(queryByTestId("stay-rename")).toBeNull()
+    expect(queryByTestId("stay-edit")).toBeNull()
   })
 
   it("keeps the picked stay through a refetch, so it stays picked after naming its place, until an edit takes it away", async () => {
@@ -909,6 +920,46 @@ describe("selection", () => {
     )
     expect(showConfirm).toHaveBeenCalledWith(expect.objectContaining({ destructive: true, confirmText: "Delete" }))
     await waitFor(() => expect(lastOptions(props).headerTitle).toBe("Location history"))
+  })
+
+  it("moves the selected trips to the trash on the phone that records for a Colota Server account", async () => {
+    withDay()
+    ;(ColotaServerService.getStatus as jest.Mock).mockResolvedValueOnce(recording)
+    ;(showConfirm as jest.Mock).mockResolvedValueOnce(true)
+    const props = createProps()
+    await selectTrips(props, [2, 3])
+
+    fireEvent.press(headerRight(props).getByLabelText("Delete trips"))
+
+    await waitFor(() =>
+      expect(ColotaServerService.moveToTrash).toHaveBeenCalledWith("trip", [
+        { start: 1200, end: 1300 },
+        { start: 1400, end: 1400 }
+      ])
+    )
+    expect(NativeLocationService.deleteLocationsInRanges).not.toHaveBeenCalled()
+    expect(showConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Move 2 trips to the trash?",
+        message: expect.stringContaining("You can restore them for 30 days"),
+        confirmText: "Move to trash"
+      })
+    )
+    await waitFor(() => expect(lastOptions(props).headerTitle).toBe("Location history"))
+  })
+
+  it("names the one trip that goes to the trash and moves nothing when dismissed", async () => {
+    withDay()
+    ;(ColotaServerService.getStatus as jest.Mock).mockResolvedValueOnce(recording)
+    const props = createProps()
+    await selectTrips(props, [3])
+
+    fireEvent.press(headerRight(props).getByLabelText("Delete trips"))
+
+    await waitFor(() =>
+      expect(showConfirm).toHaveBeenCalledWith(expect.objectContaining({ title: "Move Trip 3 to the trash?" }))
+    )
+    expect(ColotaServerService.moveToTrash).not.toHaveBeenCalled()
   })
 
   it("counts the points a trip delete removes, in the singular for one", async () => {
@@ -1250,6 +1301,63 @@ describe("point card", () => {
 
     await waitFor(() => expect(NativeLocationService.deleteLocationsByIds).toHaveBeenCalledWith([3]))
     await waitFor(() => expect(getByTestId("dock-kind").props.children).toBe("legend"))
+  })
+
+  it("moves a point to the trash by its second on the phone that records for a Colota Server account", async () => {
+    withDay()
+    ;(ColotaServerService.getStatus as jest.Mock).mockResolvedValueOnce(recording)
+    ;(showConfirm as jest.Mock).mockResolvedValueOnce(true)
+    const { getByTestId } = render(<LocationHistoryScreen {...createProps()} />)
+    await settled(getByTestId)
+
+    fireEvent.press(getByTestId("map-select-point"))
+    fireEvent.press(getByTestId("point-delete"))
+
+    await waitFor(() =>
+      expect(ColotaServerService.moveToTrash).toHaveBeenCalledWith("point", [{ start: 1200, end: 1200 }])
+    )
+    expect(NativeLocationService.deleteLocationsByIds).not.toHaveBeenCalled()
+    expect(showConfirm).toHaveBeenCalledWith(expect.objectContaining({ confirmText: "Move to trash" }))
+    await waitFor(() => expect(getByTestId("dock-kind").props.children).toBe("legend"))
+  })
+
+  it("asks once when Delete is tapped twice on a point", async () => {
+    withDay()
+    let resolveConfirm: (confirmed: boolean) => void = () => {}
+    ;(showConfirm as jest.Mock).mockReturnValueOnce(new Promise<boolean>((resolve) => (resolveConfirm = resolve)))
+    const { getByTestId } = render(<LocationHistoryScreen {...createProps()} />)
+    await settled(getByTestId)
+    fireEvent.press(getByTestId("map-select-point"))
+
+    fireEvent.press(getByTestId("point-delete"))
+    fireEvent.press(getByTestId("point-delete"))
+    await waitFor(() => expect(showConfirm).toHaveBeenCalled())
+    await act(async () => resolveConfirm(false))
+
+    expect(showConfirm).toHaveBeenCalledTimes(1)
+  })
+
+  it("stays on the day picked while a delete is being saved, instead of drawing the old day under its date", async () => {
+    withDay()
+    ;(showConfirm as jest.Mock).mockResolvedValueOnce(true)
+    let saved: () => void = () => {}
+    ;(NativeLocationService.deleteLocationsByIds as jest.Mock).mockReturnValueOnce(
+      new Promise<void>((resolve) => (saved = resolve))
+    )
+    const { getByTestId } = render(<LocationHistoryScreen {...createProps()} />)
+    await settled(getByTestId)
+    fireEvent.press(getByTestId("map-select-point"))
+    fireEvent.press(getByTestId("point-delete"))
+    await waitFor(() => expect(NativeLocationService.deleteLocationsByIds).toHaveBeenCalled())
+
+    fireEvent.press(getByTestId("day-previous"))
+    await settled(getByTestId)
+    const read = NativeLocationService.getLocationsByDateRange as jest.Mock
+    const reads = read.mock.calls.length
+    await act(async () => saved())
+
+    expect(getByTestId("day-header-date").props.children).toBe(dayKey(daysAgo(1)))
+    expect(read).toHaveBeenCalledTimes(reads)
   })
 
   it("deletes nothing when the confirm is dismissed and keeps the card open", async () => {

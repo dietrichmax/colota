@@ -111,6 +111,13 @@ describe("what the preview shows", () => {
     expect(list.props.data[list.props.data.length - 1].message).toBe("SyncManager: periodic sync stopped")
   })
 
+  it("turns off Android's subview clipping, which crashes Fabric when a refresh adds lines", async () => {
+    const api = renderScreen()
+    await waitFor(() => expect(api.getByTestId("log-result-line")).toBeTruthy())
+
+    expect(api.UNSAFE_getByType(FlatList).props.removeClippedSubviews).toBe(false)
+  })
+
   it("offers a jump to the newest line only once the reader has scrolled up", async () => {
     const scrollToOffset = jest.spyOn(FlatList.prototype, "scrollToOffset").mockImplementation(() => {})
     const api = renderScreen()

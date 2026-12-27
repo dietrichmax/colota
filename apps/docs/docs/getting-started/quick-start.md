@@ -1,5 +1,5 @@
 ---
-title: "Quick Start"
+title: "Quick start"
 description: "Permissions, battery settings and the first recording"
 ---
 
@@ -9,14 +9,14 @@ Minimal setup to start tracking:
 2. Grant location permissions - select **Precise location** and **Allow all the time**
 3. Grant notification permission - optional. On Android 13 and later, refusing it hides the tracking status notification
 4. Disable battery optimization for Colota in Android settings (otherwise background tracking won't work reliably)
-5. Press **Start Tracking**
+5. Press **Start tracking**
 6. Watch the Dashboard map follow your position and draw today's track
 
 {{< screenshots "Dashboard|Dashboard" >}}
 
 The app works completely offline. Server setup is optional.
 
-## Next Steps
+## Next steps
 
 - [Adjust Tracking & sync](/docs/configuration/tracking-sync) to change how often Colota records and syncs
 - [Set up a server](/docs/configuration/connection) to sync location data

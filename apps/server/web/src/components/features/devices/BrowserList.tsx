@@ -37,14 +37,7 @@ export function BrowserList({ onLockHere }: Props) {
   }
 
   if (loadFailed) {
-    return (
-      <ErrorMessage>
-        Loading your browsers didn't work.{" "}
-        <Button variant="plain" onClick={reload}>
-          Try again
-        </Button>
-      </ErrorMessage>
-    )
+    return <ErrorMessage onRetry={reload}>Loading your browsers didn't work.</ErrorMessage>
   }
   if (!sessions) return null
   return (

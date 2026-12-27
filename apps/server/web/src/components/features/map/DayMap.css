@@ -18,12 +18,13 @@
   gap: var(--space-sm);
   padding: var(--space-xxs) var(--space-xs);
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-card) 85%, transparent);
+  background: color-mix(in srgb, var(--color-background) 85%, transparent);
+  color: var(--color-text-secondary);
   font-size: var(--fs-caption);
 }
 
 .day-map-credits a {
-  color: var(--color-text-secondary);
+  color: inherit;
 }
 
 .day-map-credits .button.icon-button {
@@ -52,13 +53,13 @@
   .day-map-credits p {
     flex-direction: column;
     padding: var(--space-sm) var(--space-md);
-    background: var(--color-surface-raised);
+    background: var(--color-background);
   }
 }
 
 .day-map-controls .button.icon-button,
 .day-map-credits .button.icon-button {
-  background-color: var(--color-surface-raised);
+  background-color: var(--color-background);
   box-shadow: var(--shadow-floating);
 }
 
@@ -72,7 +73,7 @@
   right: var(--space-lg);
   display: flex;
   flex-direction: column;
-  gap: var(--space-lg);
+  gap: var(--space-sm);
 }
 
 .day-map-zoom {
@@ -81,7 +82,61 @@
   gap: var(--space-sm);
 }
 
-.day-map-canvas canvas:focus-visible {
+.day-map-needle {
+  display: flex;
+}
+
+:is(.day-map-canvas, .place-map-canvas) canvas:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
+}
+
+/* The label at a clicked spot, in MapLibre's popup, whose tip has the colour of its fill. */
+.day-map-label {
+  z-index: 1;
+  filter: drop-shadow(var(--shadow-floating));
+}
+
+.day-map-label .maplibregl-popup-content {
+  max-width: 240px;
+  padding: var(--space-md) var(--space-lg) var(--space-lg);
+  border-radius: var(--radius-md);
+  background: var(--color-background);
+  box-shadow: none;
+  color: var(--color-text);
+  font: var(--fs-body) / 1.4 var(--font);
+}
+
+.day-map-label .button {
+  max-width: 100%;
+  height: 24px;
+  margin-top: var(--space-sm);
+}
+
+.day-map-label.maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: var(--color-background);
+}
+
+.day-map-label.maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: var(--color-background);
+}
+
+.day-map-label:is(.maplibregl-popup-anchor-top, .maplibregl-popup-anchor-top-left, .maplibregl-popup-anchor-top-right)
+  .maplibregl-popup-tip {
+  border-bottom-color: var(--color-background);
+}
+
+.day-map-label:is(
+    .maplibregl-popup-anchor-bottom,
+    .maplibregl-popup-anchor-bottom-left,
+    .maplibregl-popup-anchor-bottom-right
+  )
+  .maplibregl-popup-tip {
+  border-top-color: var(--color-background);
+}
+
+@media (pointer: coarse) {
+  .day-map-label .button {
+    height: 48px;
+  }
 }

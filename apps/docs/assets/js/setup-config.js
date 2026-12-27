@@ -24,6 +24,9 @@ export const ACCURACY_MODE_LABELS = {
 // chosen to keep the QR below v25 at ECC L
 export const QR_MAX_SCANNABLE_LENGTH = 1200
 
+// What the app takes: a lowercase scheme and a host without a login or a backslash. One it refuses rejects the whole link.
+export const ENDPOINT_PATTERN = "https?://[^\\/?#@:\\\\][^\\/?#@\\\\]*([\\/?#].*)?"
+
 export const newGeofence = () => ({
   name: "",
   lat: "",
@@ -48,8 +51,7 @@ export const newProfile = () => ({
   priority: "10",
   activationDelay: "0",
   deactivationDelay: "60",
-  accuracyThreshold: "",
-  enabled: true
+  accuracyThreshold: ""
 })
 
 export function buildConfig(s) {
@@ -70,6 +72,7 @@ export function buildConfig(s) {
   if (s.accuracyMode) obj.accuracyMode = s.accuracyMode
 
   if (s.syncInterval) obj.syncInterval = Number(s.syncInterval)
+  if (s.retryInterval) obj.retryInterval = Number(s.retryInterval)
   if (s.isOfflineMode) obj.isOfflineMode = s.isOfflineMode === "true"
   if (s.syncCondition) obj.syncCondition = s.syncCondition
   if (s.syncSsid) obj.syncSsid = s.syncSsid
@@ -154,8 +157,7 @@ export function buildConfig(s) {
       interval: Number(p.interval),
       distance: Number(p.distance),
       syncInterval: Number(p.syncInterval),
-      priority: p.priority ? Number(p.priority) : 10,
-      enabled: p.enabled
+      priority: p.priority ? Number(p.priority) : 10
     }
     // Stationary hides the delay inputs; omit them so the app applies its own defaults (60 / 0)
     if (p.conditionType !== "stationary") {

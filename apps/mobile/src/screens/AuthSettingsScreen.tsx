@@ -23,9 +23,11 @@ import {
   IconButton
 } from "../components"
 import NativeLocationService from "../services/NativeLocationService"
+import { showAlert } from "../services/modalService"
 import { logger } from "../utils/logger"
 import { size, space } from "../constants"
 import { useTranslation } from "../i18n/useTranslation"
+import { t as translate } from "../i18n/t"
 import type { TranslationKey } from "../i18n/options"
 
 const METHODS: { value: AuthType; labelKey: TranslationKey; subKey: TranslationKey }[] = [
@@ -60,6 +62,7 @@ export function AuthSettingsScreen({}: ScreenProps) {
   const [loading, setLoading] = useState(true)
   const [passwordDraft, setPasswordDraft] = useState("")
   const [tokenDraft, setTokenDraft] = useState("")
+  const secretBeforeEdit = useRef<string>(undefined)
   const {
     saving,
     message: saveMessage,
@@ -81,6 +84,7 @@ export function AuthSettingsScreen({}: ScreenProps) {
         setLocalHeaders(Object.entries(saved.customHeaders).map(([key, value]) => ({ key, value, id: assignId() })))
       } catch (err) {
         logger.error("[AuthSettingsScreen] Failed to load auth config:", err)
+        showAlert(translate("common.error"), translate("auth.loadFailed"), "error")
       } finally {
         setLoading(false)
       }
@@ -133,8 +137,9 @@ export function AuthSettingsScreen({}: ScreenProps) {
   const handleSecret = (key: "password" | "bearerToken", text: string) => {
     if (key === "password") setPasswordDraft(text)
     else setTokenDraft(text)
-    // An empty draft keeps the stored value; choosing another method is how a secret is cleared.
-    if (text !== "") saveSoon({ [key]: text })
+    // An emptied draft puts back what was stored before the edit; choosing another method is how a secret is cleared.
+    const secret = text || secretBeforeEdit.current
+    if (secret !== undefined) saveSoon({ [key]: secret })
   }
 
   const addHeader = () => setLocalHeaders((prev) => [...prev, { key: "", value: "", id: assignId() }])
@@ -202,6 +207,7 @@ export function AuthSettingsScreen({}: ScreenProps) {
                         label={t("auth.password")}
                         testID="basic-password"
                         value={passwordDraft}
+                        onFocus={() => (secretBeforeEdit.current = config.password)}
                         onChangeText={(v) => handleSecret("password", v)}
                         placeholder={t("auth.password")}
                         autoCapitalize="none"
@@ -221,6 +227,7 @@ export function AuthSettingsScreen({}: ScreenProps) {
                         testID="bearer-token"
                         mono
                         value={tokenDraft}
+                        onFocus={() => (secretBeforeEdit.current = config.bearerToken)}
                         onChangeText={(v) => handleSecret("bearerToken", v)}
                         placeholder={t("auth.token.placeholder")}
                         autoCapitalize="none"

@@ -183,7 +183,9 @@ test("a session in use is extended once a day, and one that has expired no longe
   const expireIn = (time: string) => superuser.query("update sessions set expires_at = now() + $1::interval", [time])
 
   const fresh = await me(session)
-  await expireIn("28 days")
+  await superuser.query(
+    "update sessions set last_used_at = now() - interval '2 days', expires_at = now() + interval '28 days'"
+  )
   const older = await me(session)
   const { rows } = await superuser.query("select expires_at > now() + interval '29 days' as extended from sessions")
   await expireIn("-1 second")
@@ -200,6 +202,26 @@ test("a session in use is extended once a day, and one that has expired no longe
   assert.equal(expired.statusCode, 401)
   // Only the new session, because the login deleted the expired one.
   assert.equal(left.rowCount, 1)
+})
+
+test("a session ends 90 days after its login however much it is used, so a stolen cookie doesn't work forever", async (t) => {
+  const { post, me, superuser } = await start(t)
+  const session = sessionOf(await post("/api/setup", anna))!
+  const useAt = async (daysAfterLogin: number) => {
+    await superuser.query(
+      `update sessions set created_at = now() - make_interval(days => $1), last_used_at = now() - interval '2 days',
+         expires_at = now() + interval '1 day'`,
+      [daysAfterLogin]
+    )
+    assert.equal((await me(session)).statusCode, 200)
+    const { rows } = await superuser.query(
+      "select round(extract(epoch from expires_at - created_at) / 86400)::int as days from sessions"
+    )
+    return rows[0].days
+  }
+
+  assert.equal(await useAt(59), 89)
+  assert.equal(await useAt(89), 90)
 })
 
 test("a session stops working when its user is deleted", async (t) => {
@@ -406,7 +428,7 @@ test("a login, session or browser check only opens its own row, and can't change
   const ben = randomUUID()
   const hash = "ab".repeat(32)
   await inHousehold(pool, household, async (client) => {
-    await client.query("insert into households (id, name) values ($1, 'Ben')", [household])
+    await client.query("insert into households (id) values ($1)", [household])
     await client.query("insert into users values ($1, $2, 'Ben', 'ben@example.com', 'x', 'admin')", [ben, household])
     await client.query("insert into sessions values (decode($1, 'hex'), $2, $3, now() + interval '1 day')", [
       hash,
@@ -452,7 +474,7 @@ test("an email belongs to one account, and a session or browser to its user's ho
   const { post, superuser } = await start(t)
   await post("/api/setup", anna)
   const household = randomUUID()
-  await superuser.query("insert into households (id, name) values ($1, 'Ben')", [household])
+  await superuser.query("insert into households (id) values ($1)", [household])
   const addUser = (email: string) =>
     superuser.query("insert into users values ($1, $2, 'Ben', $3, 'x', 'user')", [randomUUID(), household, email])
 

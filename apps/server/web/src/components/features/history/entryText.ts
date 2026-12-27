@@ -5,16 +5,18 @@
 
 import { zoneOf } from "../../../history/points.ts"
 import type { Entry } from "../../../history/timeline.ts"
+import type { VisitedPlaces } from "../../../history/visitedPlaces.ts"
 
 /** A clock time as the day view shows it, in the zone the phone was in. */
 export const clock = (at: number, zone: string) =>
   new Date(at * 1000).toLocaleTimeString(undefined, { timeStyle: "short", timeZone: zone })
 
+/** Rounded down, as in the app, so both show the same for a trip. */
 export function duration(seconds: number): string {
-  const minutes = Math.round(seconds / 60)
+  const minutes = Math.floor(seconds / 60)
   if (minutes < 60) return `${minutes} min`
   // A year's time on trips; its minutes would only push the number out of its tile.
-  if (minutes >= 100 * 60) return `${Math.round(minutes / 60)} h`
+  if (minutes >= 100 * 60) return `${Math.floor(minutes / 60)} h`
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`
 }
 
@@ -45,22 +47,40 @@ export function mapName(name: string): string {
   return chars.length > MAP_NAME_CHARS ? chars.slice(0, MAP_NAME_CHARS - 1).join("") + "…" : name
 }
 
+/** A line of parts that wraps only after a dot, so no time or duration is split. */
+export const line = (...parts: string[]) => parts.map((part) => part.replaceAll(" ", "\u00a0")).join("\u00a0· ")
+
 export function describe(entry: Entry) {
   if (entry.kind === "stay") {
     return {
       time: startOf(entry),
       title: stayTitle(entry),
-      sub: `until ${endOf(entry)} · ${duration(entry.end - entry.start)}`
+      sub: [`until ${endOf(entry)}`, duration(entry.end - entry.start)]
     }
   }
   const { trip } = entry
   return {
     time: startOf(entry),
     title: `Trip ${trip.index}`,
-    sub: `${distance(trip.distance)} · ${duration(trip.endTime - trip.startTime)}`
+    sub: [distance(trip.distance), duration(trip.endTime - trip.startTime)]
   }
 }
 
-/** A day in a range's list: "34 km · 5 trips · 2 h 10 min on trips". */
+export const tripsText = (trips: number) => (trips === 1 ? "1 trip" : `${trips} trips`)
+
+/** A day in a line: "34 km · 5 trips · 2 h 10 min on trips". */
 export const daySub = (meters: number, trips: number, moving: number) =>
-  `${distance(meters)} · ${trips === 1 ? "1 trip" : `${trips} trips`} · ${duration(moving)} on trips`
+  `${distance(meters)} · ${tripsText(trips)} · ${duration(moving)} on trips`
+
+/** "2 unnamed places", nothing for none. */
+export const unnamedText = (count: number) =>
+  count === 0 ? "" : count === 1 ? "1 unnamed place" : `${count} unnamed places`
+
+/** "Café Isar 3 h 1 min, Home 52 min, +2 unnamed": where a day was spent and how long. */
+export const placesText = ({ named, unnamed }: VisitedPlaces) =>
+  named.length
+    ? [
+        ...named.map(({ name, seconds }) => `${name}\u00a0${duration(seconds).replaceAll(" ", "\u00a0")}`),
+        ...(unnamed ? [`+${unnamed}\u00a0unnamed`] : [])
+      ].join(", ")
+    : unnamedText(unnamed)

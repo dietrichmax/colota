@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { useCallback, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { listDevices } from "../api.ts"
 import { openStatuses } from "../history/deviceStatus.ts"
 import { BrowserList } from "../components/features/devices/BrowserList.tsx"
@@ -38,6 +38,11 @@ export function DevicesTab({ email, sendsMail, version, recoveryKey, onAddPhone,
     [recoveryKey, listed]
   )
   const { data: opened, failed: statusesFailed, reload: reopen } = useLoad(readStatuses)
+  useEffect(() => {
+    const onShow = () => document.visibilityState === "visible" && load()
+    addEventListener("visibilitychange", onShow)
+    return () => removeEventListener("visibilitychange", onShow)
+  }, [load])
   // A lock hides them at once, before the read that follows it.
   const statuses = (recoveryKey && opened) || null
   const [picked, setPicked] = useState<string | null>(null)
@@ -62,23 +67,17 @@ export function DevicesTab({ email, sendsMail, version, recoveryKey, onAddPhone,
       <div className="devices-grid">
         <div className="devices-phones">
           {devices && (
-            <PhoneList devices={devices} statuses={statuses} selected={shown?.id ?? null} onSelect={setPicked} />
+            <PhoneList
+              devices={devices}
+              statuses={statuses}
+              selected={shown?.id ?? null}
+              onSelect={setPicked}
+              onRefresh={load}
+            />
           )}
-          {loadFailed && (
-            <ErrorMessage>
-              Loading your phones didn't work.{" "}
-              <Button variant="plain" onClick={load}>
-                Try again
-              </Button>
-            </ErrorMessage>
-          )}
+          {loadFailed && <ErrorMessage onRetry={load}>Loading your phones didn't work.</ErrorMessage>}
           {recoveryKey && statusesFailed && (
-            <ErrorMessage>
-              Opening your phones' status didn't work.{" "}
-              <Button variant="plain" onClick={reopen}>
-                Try again
-              </Button>
-            </ErrorMessage>
+            <ErrorMessage onRetry={reopen}>Opening your phones' status didn't work.</ErrorMessage>
           )}
         </div>
         {shown && (

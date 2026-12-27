@@ -58,10 +58,6 @@ jest.mock("../../contexts/TrackingProvider", () => ({
   })
 }))
 
-jest.mock("../../hooks/useActiveProfile", () => ({
-  useActiveProfile: (id: number | null) => (id === null ? null : (mockProfiles.find((p) => p.id === id) ?? null))
-}))
-
 jest.mock("../../hooks/useTheme", () => ({
   useTheme: () => ({ colors: jest.requireActual("@colota/shared").lightColors })
 }))

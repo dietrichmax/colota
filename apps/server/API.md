@@ -1,6 +1,6 @@
 # Colota Server API for Phones
 
-The routes a phone uses, under `/v1`. Bodies are JSON. A DELETE has no body and may still say `Content-Type: application/x-www-form-urlencoded`, which Android adds. Blocks, keys and other bytes travel as base64 text and are described in `FORMATS.md`.
+The routes a phone uses, under `/v1`. The app sends only over HTTPS, or over plain HTTP to `localhost` and `127.0.0.1` on the phone itself. Bodies are JSON. A DELETE has no body and may still say `Content-Type: application/x-www-form-urlencoded`, which Android adds. Blocks, keys and other bytes travel as base64 text and are described in `FORMATS.md`.
 
 Two IDs name a phone. The **server device ID** is a UUID from `/v1/pair` and `GET /v1/device`. The **phone ID** is 16 random bytes the phone draws when it registers or takes over; its blocks carry it as `device`.
 
@@ -19,6 +19,10 @@ Two IDs name a phone. The **server device ID** is a UUID from `/v1/pair` and `GE
 Errors are `application/problem+json` with `title`, `status` and, below 500, a `detail` text for people; from 500 on, an `errorId` that starts the server's log line. Clients act on the status, never on the text. The device routes refuse body fields they do not know with 400; `/v1/pair` drops them.
 
 Every write can be sent again with the same bytes after a timeout or a 5xx: registering and switching answer 200, a batch answers `already_stored`. A phone keeps the bytes it sent until it has an answer and never seals a block again in between, because a new block has a new hash and meets the first one as `overlap`. A retried delete is the exception, see [Deleting](#deleting).
+
+## Versions
+
+`GET /v1/device` answers `server`, this server's version such as `0.1.0`, and `minApp`, the lowest `versionCode` of the app it works with. An app below `minApp` asks its user to update it and otherwise goes on as before: the server doesn't know the app's version and refuses only what it can't take. An app that needs a newer server compares `server`.
 
 ## Pairing
 
@@ -43,7 +47,7 @@ Every route below answers 401 for an unknown token. Each request counts before i
 
 | Route | Counts as | Success |
 | --- | --- | --- |
-| `GET /v1/device` | read | 200 `{"id": "…", "name": "…", "email": "…", "account": "…"}`, `account` null without keys |
+| `GET /v1/device` | read | 200 `{"id": "…", "email": "…", "account": "…", "server": "…", "minApp": …}`, `account` null without keys |
 | `POST /v1/account` | upload | 201, or 200 for the same registration again |
 | `POST /v1/batches` | upload | 200 with a result per block |
 | `POST /v1/deletions` | upload | 200 `{"deletedAt": …}` |
@@ -53,18 +57,21 @@ Every route below answers 401 for an unknown token. Each request counts before i
 | `PUT /v1/account/wrapped-key` | upload | 204 |
 | `POST /v1/account/wrapped-key` | read | 200 `{"wrappedKey": "…"}` |
 | `GET /v1/trash` | read | 200 `{"trash": […]}` |
+| `POST /v1/trash` | upload | 204 |
 | `DELETE /v1/trash/:id` | upload | 204 |
 | `GET /v1/unlock-requests/:id` | read | 200 `{"browser": "…"}` |
 | `POST /v1/unlock-requests/:id` | upload | 204 |
-| `POST /v1/live-links` | upload | 201 `{"id": "…", "createdAt": "…", "endsAt": "…"}` |
+| `POST /v1/live-links` | upload | 201 `{"id": "…", "endsAt": "…"}` |
 | `POST /v1/live-links/:id/blocks` | upload | 200 with a result per block |
 | `DELETE /v1/live-links/:id` | upload | 204 |
 | `PUT /v1/device/status` | upload | 204 |
 | `GET /v1/places` | read | 200 `{"version": …, "places": "…"}` |
 | `PUT /v1/places` | upload | 200 `{"version": …}` |
+| `GET /v1/trip-edits` | read | 200 `{"version": …, "edits": "…"}` |
+| `PUT /v1/trip-edits` | upload | 200 `{"version": …}` |
 | `DELETE /v1/device` | upload | 204 |
 
-A phone is the recording phone after a 201 or 200 from `POST /v1/account` or the switch, until it gets a 401. Uploads, `POST /v1/deletions`, `PUT /v1/account/wrapped-key` and `DELETE /v1/trash/:id` from any other device answer 403, also before the account has keys.
+A phone is the recording phone after a 201 or 200 from `POST /v1/account` or the switch, until it gets a 401. Uploads, `POST /v1/deletions`, `PUT /v1/account/wrapped-key`, `POST /v1/trash` and `DELETE /v1/trash/:id` from any other device answer 403, also before the account has keys.
 
 ### Registering
 
@@ -121,15 +128,29 @@ Single points are deleted by replacing the day's block. A day from before a swit
 
 ### Trash
 
-The user moves local dates to the trash in the browser. Their points stay in their blocks: every reader hides the points whose local date, in the point's own zone, lies from `from` to `to` of an entry and whose time is at most its `trashedAt`. Points recorded later on those dates, as on a trashed today, stay. The browser restores an entry by deleting it until it is due, 30 days after it was trashed or at once when the user empties the trash.
+The user moves days, trips, time spans and single points to the trash in the browser, or trips and points on the recording phone. Their points stay in their blocks: every reader hides the points an entry names, as `FORMATS.md` describes (Trash), if they were recorded until its `trashedAt`. The browser restores an entry by deleting it until it is due, 30 days after it was trashed or at once when the user empties the trash.
 
-`GET /v1/trash` answers `{"trash": [{"id", "from", "to", "trashedAt", "due"}]}`, oldest dates first, to every device of the account. `from` and `to` are dates as `YYYY-MM-DD`, `trashedAt` is Unix seconds.
+`GET /v1/trash` answers `{"trash": [{"id", "sealed", "trashedAt", "due"}]}`, oldest entry first, to every device of the account. `sealed` is the entry in base64, `trashedAt` is Unix seconds. The answer comes with an `ETag`, in quotes. A device that sends it back as `If-None-Match` gets 304 without a body until an entry comes, goes or falls due, so it keeps the last list to go on removing due entries from.
+
+`POST /v1/trash {"id", "sealed"}` stores what the user deleted on the recording phone and answers 204. The phone draws the ID, a random UUID in lowercase, and seals the entry for it, always with `ranges`: the server sets `trashedAt` when it stores the entry, so a date would also hide what was recorded there since the delete.
+
+A phone without an answer reads the list first. An entry in it is stored, any other is sent again. A second try with the same ID changes nothing while the entry is stored, but one the user restored meanwhile goes to the trash again. Only a list read after the 204, or after a list that held the entry, says that a missing entry was restored.
+
+| Status | Meaning |
+| --- | --- |
+| 400 | The ID is not a lowercase UUID, or `sealed` is not of a size `FORMATS.md` allows |
+| 403 | The device is not the recording phone |
+| 409 | The trash holds 1000 entries, or the ID is another user's. The phone keeps the points hidden and tries again |
 
 The recording phone removes each due entry for good:
 
-1. It reads the UTC days around those dates back and drops its own points of the entry.
+1. It reads back every UTC day the entry can hide points of and drops its own points of the entry.
 2. It deletes every UTC day that held a point of the entry (see Deleting) and uploads the day again without them: its own points as usual, the points it read and doesn't hold itself in a block of a series of their own, all sealed at `deletedAt` or later.
 3. It sends `DELETE /v1/trash/:id` once every delete is answered. The entry goes, so the points would show again if a block still held them.
+
+For a due entry that doesn't open it sends only step 3. No point is deleted, so points the entry hid show again.
+
+`DELETE /v1/trash/:id` answers:
 
 | Status | Meaning                                           |
 | ------ | ------------------------------------------------- |
@@ -184,7 +205,7 @@ A live link shows the phone's new points to anyone who holds it, without an acco
 | `out_of_range` | A day before the one before the link was created or after tomorrow, or sealed more than a day from the server's clock |
 | `invalid` | Wrong form, or a header that names another link |
 
-`DELETE /v1/live-links/:id` ends the link at once and deletes its blocks. The user can also end any of their links in the browser, so the phone keeps its links and stops sending to one that answers 404. An ended link's blocks go within a minute.
+`DELETE /v1/live-links/:id` ends the link at once and deletes its blocks. The user can also end any of their links in the browser, and a server restore ends them all, so the phone keeps its links and stops sending to one that answers 404. An ended link's blocks go within a minute.
 
 | Status | Meaning                                                          |
 | ------ | ---------------------------------------------------------------- |
@@ -230,8 +251,11 @@ A newly paired phone takes over:
 
 The account's named places are one list, sealed as `FORMATS.md` describes (Places), which the browser and every device of the user read and the browser and the recording phone replace whole, since among the phones only the recording one holds the seed. `GET /v1/places` answers `{"version": n, "places": "…"}`, where `version` counts the writes; before the first it is 0 and `places` is null. `PUT /v1/places {"version": n, "places": "…"}` stores a list based on the one read at `n` and answers the new version. When another writer stored a list since, it answers 409 and keeps that one, so the writer reads it, makes its change again and sends it with the new version. A writer that can't open the stored list doesn't write over it.
 
+A stored list comes with an `ETag` of its sealed bytes' SHA-256 in base64, in quotes. A device that sends it back as `If-None-Match` gets 304 without a body while the list is still those bytes. The tag names the bytes, not the version, since a server restore can bring a version number back with another list.
+
 | Status | Meaning |
 | --- | --- |
+| 304 | The list is still the one `If-None-Match` names |
 | 400 | `places` is not a sealed list of a size `FORMATS.md` allows, in canonical base64, or the body has another field |
 | 403 | The device is not the recording phone |
 | 404 | The account has no keys yet |

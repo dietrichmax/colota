@@ -24,7 +24,6 @@ export function getTripColor(index: number): string {
   return TRIP_COLORS[(index - 1) % TRIP_COLORS.length]
 }
 
-export const SPLIT_BLOCKED_NOT_A_TRIP: TranslationKey = "split.notATrip"
 export const SPLIT_BLOCKED_ALREADY_BOUNDARY: TranslationKey = "split.alreadyBoundary"
 export const SPLIT_BLOCKED_TRIP_TOO_SHORT: TranslationKey = "split.tripTooShort"
 export const SPLIT_BLOCKED_TOO_SHORT: TranslationKey = "split.tooShort"

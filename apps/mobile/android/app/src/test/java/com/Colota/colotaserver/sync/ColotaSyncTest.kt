@@ -396,6 +396,26 @@ class ColotaSyncTest {
     }
 
     @Test
+    fun `the password step hears of the phone ID before the uploads, which can take long, and only once`() = bounded {
+        val batchesSent = mutableListOf<Int>()
+        val told = ColotaSync(db, colotaKeys, onRegistered = {
+            assertTrue(sync.account()!!.registered)
+            batchesSent += server.batches.size
+        })
+        save(100)
+        server.registerStatus = 409
+        told.sync(server.api) { noon }
+        assertTrue(batchesSent.isEmpty())
+
+        server.registerStatus = 201
+        told.sync(server.api) { noon }
+        told.sync(server.api) { noon }
+
+        assertEquals(listOf(0), batchesSent)
+        assertEquals(1, server.batches.size)
+    }
+
+    @Test
     fun `stored blocks leave the outbox and a stored day block replaces the sync blocks here`() = bounded {
         save(100)
         assertEquals(Answer.Ok(Unit), sync.sync(server.api) { noon })
@@ -686,6 +706,78 @@ class ColotaSyncTest {
 
         assertEquals(listOf(day), server.blocks.map { headerOf(it).day })
         assertEquals(1, count("SELECT COUNT(*) FROM colota_blocks"))
+    }
+
+    /** Old history can fill the server's limit and the budget, while today's few points still fit. */
+    @Test
+    fun `days after the refused ones still go when held blocks use up the budget`() = bounded {
+        val oneBlockAtATime = ColotaSync(db, colotaKeys, maxPendingBytes = 1)
+        save(100 - 86_400L)
+        server.result = { if (headerOf(it).day < day) "over_quota" else "stored" }
+        oneBlockAtATime.sync(server.api) { noon }
+
+        save(100)
+        oneBlockAtATime.sync(server.api) { noon + 60 }
+        save(200)
+        oneBlockAtATime.sync(server.api) { noon + 120 }
+
+        assertEquals(2, count("SELECT SUM(count) FROM colota_blocks WHERE day = $day AND state = 1"))
+    }
+
+    /** A note edited on a day already stored, sealed while the clock ran five years ahead and refused at [noon]. */
+    private suspend fun editRefusedAsAhead() {
+        val id = save(100)
+        sync.sync(server.api) { noon }
+        db.updateLocationNote(id, "Lake")
+        server.result = { if (headerOf(it).sealed > noon + 2 * 86_400) "out_of_range" else "stored" }
+        sync.seal(noon + 5 * 365 * 86_400L)
+        sync.sync(server.api) { noon }
+        assertEquals(listOf("out_of_range"), refusals())
+    }
+
+    private fun assertEditStored() {
+        val last = withoutSummaries(server.blocks).last()
+        assertTrue("sealed again", headerOf(last).sealed <= noon + 86_400)
+        assertEquals("Lake", open(last).single().note)
+        assertEquals(emptyList<String>(), refusals())
+        assertEquals(0, count("SELECT COUNT(*) FROM colota_blocks WHERE state = 0"))
+        assertEquals(DatabaseHelper.NotBackedUp(points = 0, days = 0), db.countNotBackedUp(Long.MAX_VALUE))
+    }
+
+    @Test
+    fun `a day sealed while the clock ran years ahead goes up with the right time a day after the refusal`() = bounded {
+        editRefusedAsAhead()
+        val sent = server.blocks.size
+        sync.sync(server.api) { noon + 86_399 }
+        assertEquals("not again the same day", sent, server.blocks.size)
+
+        sync.sync(server.api) { noon + 86_400 }
+
+        assertEditStored()
+    }
+
+    @Test
+    fun `a sync the user asked for sends a day sealed while the clock ran ahead at once`() = bounded {
+        editRefusedAsAhead()
+
+        sync.release()
+        sync.sync(server.api) { noon + 60 }
+
+        assertEditStored()
+    }
+
+    /** The refusal then lies in the future, for as long as the clock ran ahead. */
+    @Test
+    fun `a day refused under a clock running ahead goes up once the clock is right`() = bounded {
+        server.result = { if (headerOf(it).sealed > noon + 86_400) "out_of_range" else "stored" }
+        save(100)
+        sync.sync(server.api) { noon + 30 * 86_400L }
+        assertEquals(listOf("out_of_range"), refusals())
+
+        sync.sync(server.api) { noon }
+
+        assertEquals(emptyList<String>(), refusals())
+        assertEquals(1, count("SELECT COUNT(*) FROM colota_blocks WHERE state = 1 AND kind != 'summary'"))
     }
 
     @Test

@@ -8,7 +8,6 @@ import { StyleSheet, View, Text, Pressable, DeviceEventEmitter } from "react-nat
 import { ChevronRight } from "lucide-react-native"
 import { useFocusEffect } from "@react-navigation/native"
 import { useTheme } from "../../../hooks/useTheme"
-import { useTracking } from "../../../contexts/TrackingProvider"
 import { ConnectionStatusProps, DatabaseStats } from "../../../types/global"
 import { fontSizes, fonts } from "../../../styles/typography"
 import NativeLocationService from "../../../services/NativeLocationService"
@@ -21,8 +20,6 @@ import { useTranslation } from "../../../i18n/useTranslation"
 export function ConnectionStatus({ endpoint, navigation }: ConnectionStatusProps) {
   const { colors } = useTheme()
   const { t } = useTranslation()
-  const { settings } = useTracking()
-  const isOffline = settings.isOfflineMode
 
   const [stats, setStats] = useState<DatabaseStats | null>(null)
   const [deviceOnline, setDeviceOnline] = useState(true)
@@ -33,7 +30,6 @@ export function ConnectionStatus({ endpoint, navigation }: ConnectionStatusProps
       let cancelled = false
 
       const refresh = async () => {
-        if (isOffline) return
         const networkAvailable = await NativeLocationService.isNetworkAvailable()
         if (cancelled) return
         setDeviceOnline(networkAvailable)
@@ -55,7 +51,7 @@ export function ConnectionStatus({ endpoint, navigation }: ConnectionStatusProps
         cancelled = true
         subs.forEach((sub) => sub.remove())
       }
-    }, [endpoint, isOffline])
+    }, [endpoint])
   )
 
   const tone = (value: ServerTone) =>
@@ -69,9 +65,9 @@ export function ConnectionStatus({ endpoint, navigation }: ConnectionStatusProps
             ? colors.textLight
             : colors.textSecondary
 
-  const known = isOffline || !endpoint || !deviceOnline || stats !== null
+  const known = !endpoint || !deviceOnline || stats !== null
   const server = describeServer({
-    offline: isOffline,
+    offline: false,
     endpoint: endpoint ?? "",
     deviceOnline,
     queued: stats?.queued ?? 0,
@@ -82,7 +78,7 @@ export function ConnectionStatus({ endpoint, navigation }: ConnectionStatusProps
   const word = known ? server.word : t("dashboard.checking")
   const dotColor = known ? tone(server.tone) : colors.textLight
 
-  const hostLabel = isOffline ? t("dashboard.offlineMode") : endpoint ? endpointHost(endpoint) : t("dashboard.server")
+  const hostLabel = endpoint ? endpointHost(endpoint) : t("dashboard.server")
   const queued = stats?.queued ?? 0
   const queueLabel = queued > 0 ? t("server.queued", { count: queued, n: formatCount(queued) }) : ""
   const spokenStatus = [word, queueLabel].filter(Boolean).join(" · ")
@@ -92,7 +88,7 @@ export function ConnectionStatus({ endpoint, navigation }: ConnectionStatusProps
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={isOffline ? hostLabel : `${hostLabel}, ${spokenStatus}`}
+      accessibilityLabel={`${hostLabel}, ${spokenStatus}`}
       onPress={() => navigation.navigate("Connection")}
       android_ripple={{ color: colors.text + STATE_LAYER_ALPHA }}
       style={styles.row}
@@ -104,7 +100,7 @@ export function ConnectionStatus({ endpoint, navigation }: ConnectionStatusProps
         {hostLabel}
       </Text>
       {/* The endpoint can answer while the backlog grows, held by the sync condition or a 429, so the queue shows on its own. */}
-      {!isOffline && statusLabel !== "" && (
+      {statusLabel !== "" && (
         <Text style={[styles.status, { color: colors.textSecondary }]} numberOfLines={1}>
           {statusLabel}
         </Text>

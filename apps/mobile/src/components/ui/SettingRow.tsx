@@ -4,7 +4,7 @@
  */
 
 import React from "react"
-import { View, Text, StyleSheet, type StyleProp, type ViewStyle } from "react-native"
+import { View, Text, StyleSheet } from "react-native"
 import { fontSizes, fonts, lineHeights } from "../../styles/typography"
 import { useTheme } from "../../hooks/useTheme"
 import { space, size } from "../../constants"
@@ -13,14 +13,13 @@ interface SettingRowProps {
   label: string
   hint?: string
   children: React.ReactNode
-  style?: StyleProp<ViewStyle>
   disabled?: boolean
 }
 
-export function SettingRow({ label, hint, children, style, disabled = false }: SettingRowProps) {
+export function SettingRow({ label, hint, children, disabled = false }: SettingRowProps) {
   const { colors } = useTheme()
   return (
-    <View style={[styles.settingRow, style]}>
+    <View style={styles.settingRow}>
       <View style={styles.settingContent}>
         <Text style={[styles.settingLabel, { color: disabled ? colors.textDisabled : colors.text }]}>{label}</Text>
         {hint && (

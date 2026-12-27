@@ -82,14 +82,7 @@ export function UsersTab({ email }: { email: string }) {
         </Card>
       )}
       {users && <UserList email={email} users={users} onCreated={resetCreated} />}
-      {usersFailed && (
-        <ErrorMessage>
-          Loading the users didn't work.{" "}
-          <Button variant="plain" onClick={loadUsers}>
-            Try again
-          </Button>
-        </ErrorMessage>
-      )}
+      {usersFailed && <ErrorMessage onRetry={loadUsers}>Loading the users didn't work.</ErrorMessage>}
       {invites && (
         <Rows label="Open invites" titled>
           {invites.length === 0 && <Row label="No open invites" />}
@@ -107,14 +100,7 @@ export function UsersTab({ email }: { email: string }) {
           ))}
         </Rows>
       )}
-      {loadFailed && (
-        <ErrorMessage>
-          Loading the invites didn't work.{" "}
-          <Button variant="plain" onClick={load}>
-            Try again
-          </Button>
-        </ErrorMessage>
-      )}
+      {loadFailed && <ErrorMessage onRetry={load}>Loading the invites didn't work.</ErrorMessage>}
       {failed && <ErrorMessage>{failed}</ErrorMessage>}
       <div className="actions">
         <Button onClick={create} disabled={busy !== null}>

@@ -38,13 +38,18 @@ export async function pointsOf(
   return { points, unreadable: opened.unreadable }
 }
 
-/** The points of stored days in time order, and how many of their blocks couldn't be opened. */
-export async function openDays(recoveryKey: Uint8Array, days: StoredDay[], signal?: AbortSignal): Promise<LocalDay> {
+/** The points of stored days in time order, how many of their blocks couldn't be opened, and the UTC day of each. */
+export async function openDays(
+  recoveryKey: Uint8Array,
+  days: StoredDay[],
+  signal?: AbortSignal
+): Promise<LocalDay & { unreadableDays: number[] }> {
   // Opening blocks is the slow part; a range left meanwhile shouldn't hold the next one up.
   signal?.throwIfAborted()
   const blockKey = await blockKeyOf(recoveryKey)
-  const blocks = days.flatMap((stored) => stored.inventory.flatMap((entry) => (entry.block ? [entry.block] : [])))
-  const results = await Promise.all(blocks.map((block) => settled(openBlock(blockKey, fromBase64(block)))))
+  const blocks = days.flatMap(({ day, inventory }) => inventory.flatMap(({ block }) => (block ? [{ day, block }] : [])))
+  const results = await Promise.all(blocks.map(({ block }) => settled(openBlock(blockKey, fromBase64(block)))))
   const points = results.flatMap((found) => found ?? []).sort((a, b) => a.at - b.at)
-  return { points, unreadable: results.filter((found) => !found).length }
+  const unreadableDays = blocks.filter((_, i) => !results[i]).map(({ day }) => day)
+  return { points, unreadable: unreadableDays.length, unreadableDays }
 }

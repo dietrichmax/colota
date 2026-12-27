@@ -18,13 +18,20 @@ export type LiveView = {
   /** Blocks that didn't open under the link's key, so the page doesn't show a gap as standing still. */
   unreadable: number
   ended: boolean
-  /** The last read failed; the points shown so far stay. */
+  /** The last read failed; the points shown so far stay until the link's end. */
   failed: boolean
   /** When the page last asked, so "updated … ago" moves on while nothing new comes. */
   checkedAt: number | null
 }
 
 const START: LiveView = { points: [], endsAt: null, unreadable: 0, ended: false, failed: false, checkedAt: null }
+
+/**
+ * Hides the points once the link's planned end has passed, for a viewer whose reads fail or hang then. One that works
+ * asks the server instead, whose clock counts.
+ */
+export const hideAfterEnd = (shown: LiveView, now: number): LiveView =>
+  shown.endsAt !== null && Date.parse(shown.endsAt) <= now ? { ...START, ended: true } : shown
 
 /**
  * Reads the link's blocks every 30 s while the page shows, each block once, and keeps their points in memory only.
@@ -43,7 +50,7 @@ export function useLiveView(link: LiveLink): LiveView {
 
     async function poll() {
       // A slow read still running would take the same blocks again.
-      if (reading) return
+      if (reading) return setView((shown) => hideAfterEnd(shown, Date.now()))
       reading = true
       try {
         // Kept once every page is in, so the map fits the whole track and a read cut off leaves nothing half done.
@@ -74,7 +81,9 @@ export function useLiveView(link: LiveLink): LiveView {
         read.current = { after, points, unreadable }
         setView({ points, endsAt, unreadable, ended: false, failed: false, checkedAt: Date.now() })
       } catch {
-        if (!aborted.signal.aborted) setView((shown) => ({ ...shown, failed: true, checkedAt: Date.now() }))
+        if (aborted.signal.aborted) return
+        const now = Date.now()
+        setView((shown) => hideAfterEnd({ ...shown, failed: true, checkedAt: now }, now))
       } finally {
         reading = false
       }

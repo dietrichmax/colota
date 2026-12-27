@@ -26,6 +26,8 @@ export function loginChangeMessage(result: Exclude<ChangeResult, { kind: "ok" }>
   switch (result.kind) {
     case "emailTaken":
       return "Another account on this server uses this email."
+    case "unanswered":
+      return `The server didn't answer, but the change may have gone through. If your old ${field} no longer works, use the new one.`
     case "stale":
       return unlockMessage(result)
     default:

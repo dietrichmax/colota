@@ -22,7 +22,6 @@
   justify-content: center;
   border: 2px solid var(--color-primary);
   border-radius: var(--radius-pill);
-  background: var(--color-card);
   font-size: var(--fs-caption);
   font-weight: 700;
 }

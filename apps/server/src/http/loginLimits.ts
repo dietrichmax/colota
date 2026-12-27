@@ -5,7 +5,8 @@
 
 import type { FastifyRequest } from "fastify"
 import type { Pool } from "pg"
-import { isKnownBrowser } from "../accounts/accounts.ts"
+import { checkPassword, isKnownBrowser } from "../accounts/accounts.ts"
+import { failure } from "../errors.ts"
 import { browserCookie, readCookie } from "./cookies.ts"
 import {
   countAccountAttempt,
@@ -58,4 +59,12 @@ export async function withLoginLimits<T>(
   )
   if (result && !known) await loginSucceeded(pool, email, request.ip)
   return result
+}
+
+/** The user's password again, for what a session alone must not do; the hash it matched, for `holdPassword`. */
+export async function needPassword(pool: Pool, request: FastifyRequest, password: string): Promise<string> {
+  const { user } = request
+  const hash = await withLoginLimits(pool, request, user.email, () => checkPassword(pool, user, password))
+  if (!hash) throw failure(403, "Wrong password")
+  return hash
 }

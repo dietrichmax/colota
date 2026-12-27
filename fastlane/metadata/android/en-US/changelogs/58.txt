@@ -1,0 +1,9 @@
+- Neutral colors
+- Maps use only your server if set
+- Uploads send the full queue, retry sooner
+- Speed profiles switch by looser filter
+- New map styles/setup links need https on public hosts
+- Warns of cut-off GPX/KML files
+- Clearer geofence options
+- Fixed PhoneTrack template. Set up again
+- Fixed: GPS jumps ending pauses, lost trip starts/geofence events, Android 8-10 backups, charging profiles at charge limits, same-name geofences, empty fields wiping settings and Overland custom fields

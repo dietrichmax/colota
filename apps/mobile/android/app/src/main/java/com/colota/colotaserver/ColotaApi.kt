@@ -23,7 +23,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.time.DateTimeException
 import java.time.Instant
-import java.time.LocalDate
 import java.util.Base64
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLSocketFactory
@@ -45,10 +44,11 @@ sealed class Answer<out T> {
     data class Retry(val status: Int, val untrusted: Boolean = false) : Answer<Nothing>()
 }
 
-class Paired(val id: String, val token: String)
-
-/** [id] is the server's ID of this device, which binds its status; [email] is the user's and salts the password. */
-class DeviceInfo(val id: String, val email: String, val account: String?)
+/**
+ * [id] is the server's ID of this device, which binds its status; [email] is the user's and salts the password.
+ * [minApp] is the lowest version code of the app the server works with.
+ */
+class DeviceInfo(val id: String, val email: String, val account: String?, val minApp: Int)
 
 enum class UploadResult(val wire: String) {
     STORED("stored"),
@@ -95,16 +95,19 @@ class StoredDay(val day: Int, val inventory: List<StoredBlock>)
 class DaysPage(val days: List<StoredDay>, val next: Int?)
 
 /**
- * Local dates the user moved to the trash, [from] to [to], hiding the points recorded until [trashedAt] (Unix seconds).
- * [due] says the recording phone may delete them for good.
+ * A trash entry as the server holds it, hiding points recorded until [trashedAt] (Unix seconds). [due] says the
+ * recording phone may delete them for good.
  */
-data class TrashEntry(val id: String, val from: LocalDate, val to: LocalDate, val trashedAt: Long, val due: Boolean)
+class StoredTrash(val id: String, val sealed: ByteArray, val trashedAt: Long, val due: Boolean)
+
+/** The account's trash; [tag] is the answer's `ETag`. */
+class TrashList(val tag: String?, val entries: List<StoredTrash>)
 
 /** A live link the server created: [id] in base64url, [endsAt] in Unix seconds. */
 class CreatedLiveLink(val id: String, val endsAt: Long)
 
-/** The account's sealed places list, null before the first write; [version] counts the writes. */
-class StoredPlaces(val version: Long, val sealed: ByteArray?)
+/** The account's sealed places or trip edits, null before the first write; [version] counts the writes. */
+class StoredList(val version: Long, val sealed: ByteArray?)
 
 /**
  * The phone's routes of Colota Server. [baseUrl] is the server's address, [token] the device token from [pair] (null
@@ -126,16 +129,17 @@ class ColotaApi(
         private val LINK_ID = Regex("[A-Za-z0-9_-]{21}[AQgw]")
     }
 
-    suspend fun pair(code: String, name: String): Answer<Paired> =
+    /** The device token. */
+    suspend fun pair(code: String, name: String): Answer<String> =
         call("/v1/pair", JSONObject().put("code", code).put("name", name), 201) { json ->
             val token = json.getString("token")
             require(TOKEN.matches(token)) { "Not a device token" }
-            Paired(json.getString("id"), token)
+            token
         }
 
     suspend fun device(): Answer<DeviceInfo> = call("/v1/device", null, 200) { json ->
         val account = if (json.isNull("account")) null else json.getString("account")
-        DeviceInfo(json.getString("id"), json.getString("email"), account)
+        DeviceInfo(json.getString("id"), json.getString("email"), account, json.getInt("minApp"))
     }
 
     /** Replaces this device's status, sealed by `ColotaObjects.sealStatus`. */
@@ -208,21 +212,31 @@ class ColotaApi(
         }
     }
 
-    suspend fun trash(): Answer<List<TrashEntry>> = call("/v1/trash", null, 200) { json ->
-        val list = json.getJSONArray("trash")
-        List(list.length()) { i ->
-            val entry = list.getJSONObject(i)
-            val from = date(entry.getString("from"))
-            val to = date(entry.getString("to"))
-            require(from <= to) { "Trash dates out of order" }
-            val id = entry.getString("id")
-            // It goes into a path.
-            require(id.matches(SERVER_ID)) { "Not a trash ID" }
-            TrashEntry(id, from, to, entry.getLong("trashedAt"), entry.getBoolean("due"))
+    /** The trash, or null while it is still the list whose [TrashList.tag] is [known]. */
+    suspend fun trash(known: String? = null): Answer<TrashList?> {
+        val headers = known?.let { mapOf("If-None-Match" to it) } ?: emptyMap()
+        var tag: String? = null
+        return call("/v1/trash", null, 200, headers = headers, unchanged = { null }, tagged = { tag = it }) { json ->
+            val list = json.getJSONArray("trash")
+            TrashList(tag, List(list.length()) { i ->
+                val entry = list.getJSONObject(i)
+                val id = entry.getString("id")
+                // It goes into a path.
+                require(id.matches(SERVER_ID)) { "Not a trash ID" }
+                val sealed = bytes(entry.getString("sealed"))
+                StoredTrash(id, sealed, entry.getLong("trashedAt"), entry.getBoolean("due"))
+            })
         }
     }
 
-    /** Ends a due trash entry once its points are deleted for good. */
+    /**
+     * Stores trash entry [id], sealed by `ColotaObjects.sealTrash`; the same ID again changes nothing. 409 while the
+     * trash is full.
+     */
+    suspend fun moveToTrash(id: String, sealed: ByteArray): Answer<Unit> =
+        call("/v1/trash", JSONObject().put("id", id).put("sealed", base64(sealed)), 204) { }
+
+    /** Ends a due trash entry. */
     suspend fun endTrash(id: String): Answer<Unit> {
         require(id.matches(SERVER_ID)) { "Not a trash ID" }
         return call("/v1/trash/$id", null, 204, method = "DELETE", route = "DELETE /v1/trash/:id") { }
@@ -272,14 +286,32 @@ class ColotaApi(
         return call("/v1/live-links/$id", null, 204, method = "DELETE", route = "DELETE /v1/live-links/:id") { }
     }
 
-    suspend fun places(): Answer<StoredPlaces> = call("/v1/places", null, 200) { json ->
-        StoredPlaces(json.getLong("version"), if (json.isNull("places")) null else bytes(json.getString("places")))
-    }
+    suspend fun places(): Answer<StoredList> = list("/v1/places", "places")
 
     /** Replaces the list read at [version] and answers the new version; 409 when another writer stored one since. */
-    suspend fun storePlaces(version: Long, sealed: ByteArray): Answer<Long> {
-        val body = JSONObject().put("version", version).put("places", base64(sealed))
-        return call("/v1/places", body, 200, method = "PUT") { json -> json.getLong("version") }
+    suspend fun storePlaces(version: Long, sealed: ByteArray): Answer<Long> =
+        storeList("/v1/places", "places", version, sealed)
+
+    /** The trip edits, or null while they are still the sealed bytes whose [ColotaObjects.hash] is [known]. */
+    suspend fun tripEdits(known: String? = null): Answer<StoredList?> {
+        val headers = known?.let { mapOf("If-None-Match" to "\"$it\"") } ?: emptyMap()
+        return call("/v1/trip-edits", null, 200, headers = headers, unchanged = { null }) { json ->
+            storedList(json, "edits")
+        }
+    }
+
+    suspend fun storeTripEdits(version: Long, sealed: ByteArray): Answer<Long> =
+        storeList("/v1/trip-edits", "edits", version, sealed)
+
+    private suspend fun list(path: String, field: String): Answer<StoredList> =
+        call(path, null, 200) { json -> storedList(json, field) }
+
+    private fun storedList(json: JSONObject, field: String) =
+        StoredList(json.getLong("version"), if (json.isNull(field)) null else bytes(json.getString(field)))
+
+    private suspend fun storeList(path: String, field: String, version: Long, sealed: ByteArray): Answer<Long> {
+        val body = JSONObject().put("version", version).put(field, base64(sealed))
+        return call(path, body, 200, method = "PUT") { json -> json.getLong("version") }
     }
 
     private suspend fun <T> call(
@@ -288,25 +320,33 @@ class ColotaApi(
         vararg success: Int,
         method: String = if (body == null) "GET" else "POST",
         route: String = "$method ${path.substringBefore('?')}",
+        headers: Map<String, String> = emptyMap(),
+        unchanged: (() -> T)? = null,
+        tagged: (String?) -> Unit = {},
         read: (JSONObject) -> T
     ): Answer<T> =
         withContext(Dispatchers.IO) {
             val url = baseUrl.trimEnd('/') + path
-            if (!UrlSafety.isValidProtocol(url)) {
-                AppLogger.w(TAG, "$route: not sent, a server outside a private network needs HTTPS")
+            if (!UrlSafety.isHttpsOrLoopback(url)) {
+                AppLogger.w(TAG, "$route: not sent, the server needs HTTPS")
                 return@withContext Answer.Retry(0)
             }
-            val headers = token?.let { mapOf("Authorization" to "Bearer $it") } ?: emptyMap()
+            val auth = token?.let { mapOf("Authorization" to "Bearer $it") } ?: emptyMap()
             var connection: HttpURLConnection? = null
             try {
-                connection = RequestBuilder.open(URL(url), body == null, headers, clientCert)
+                connection = RequestBuilder.open(URL(url), body == null, headers + auth, clientCert)
                 connection.requestMethod = method
                 connection.instanceFollowRedirects = false
                 if (body != null) RequestBuilder.writeBody(connection, body)
                 val status = connection.responseCode
                 AppLogger.d(TAG, "$route: $status")
                 try {
-                    answer(connection, status, success, read)
+                    if (status == 304 && unchanged != null) {
+                        Answer.Ok(unchanged())
+                    } else {
+                        tagged(connection.getHeaderField("ETag"))
+                        answer(connection, status, success, read)
+                    }
                 } finally {
                     ResponseReader.discardBody(connection)
                 }
@@ -369,12 +409,6 @@ class ColotaApi(
         Instant.parse(text).epochSecond
     } catch (e: DateTimeException) {
         throw IllegalArgumentException("Not a time")
-    }
-
-    private fun date(text: String): LocalDate = try {
-        LocalDate.parse(text)
-    } catch (e: DateTimeException) {
-        throw IllegalArgumentException("Not a date")
     }
 
     private fun dayOf(json: JSONObject): StoredDay {

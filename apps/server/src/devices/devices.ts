@@ -10,7 +10,7 @@ import { inHousehold, inScope, setScope } from "../db/database.ts"
 
 const PAIRING_MINUTES = 10
 
-export type Device = { id: string; householdId: string; userId: string; name: string }
+export type Device = { id: string; householdId: string; userId: string }
 
 /**
  * Replaces the user's open code, so only the newest QR code works, also when two are created at once. Undefined if the
@@ -82,7 +82,7 @@ export function findDevice(pool: Pool, token: string): Promise<Device | undefine
   const hash = hashToken(token)
   return inScope(pool, "device_hash", hash, async (client) => {
     const { rows } = await client.query<Device>(
-      `select id, household_id as "householdId", user_id as "userId", name
+      `select id, household_id as "householdId", user_id as "userId"
        from devices where token_hash = decode($1, 'hex')`,
       [hash]
     )

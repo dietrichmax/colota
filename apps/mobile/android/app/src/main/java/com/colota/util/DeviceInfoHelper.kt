@@ -58,11 +58,6 @@ class DeviceInfoHelper(private val context: Context) {
         return Pair(battery.level, battery.status)
     }
 
-    fun getBatteryStatusString(): String {
-        val (level, status) = getCachedBatteryStatus()
-        return "$level% (${BatteryStatus.toDisplayString(status)})"
-    }
-
     fun isBatteryCritical(threshold: Int = CRITICAL_BATTERY_PERCENT): Boolean {
         val battery = readBatterySticky()
         return battery.level < threshold && !battery.isPlugged

@@ -5,7 +5,7 @@ description: "Send every location to several backends at once"
 
 Colota sends to one endpoint. [colota-forwarder](https://github.com/dietrichmax/colota/tree/main/apps/forwarder) is a small self-hosted service that receives those requests and forwards each location to several backends, converting the format for each one. It also accepts the OwnTracks app over HTTP.
 
-The forwarder answers the phone as soon as it accepts a request and forwards in the background. [Forwarder Reference](forwarder-reference.md) lists every setting.
+The forwarder answers the phone as soon as it accepts a request and forwards in the background. [Forwarder reference](forwarder-reference.md) lists every setting.
 
 > [!WARNING]
 >
@@ -58,18 +58,18 @@ docker compose up -d
 
 ### 4. Point Colota at the forwarder
 
-1. Open **Settings → Connection** and set the endpoint for the way Colota uploads:
+1. Open **Settings › Connection** and set the endpoint for the way Colota uploads:
 
    | Upload        | Template                                  | Endpoint                        |
    | ------------- | ----------------------------------------- | ------------------------------- |
    | Single points | Custom                                    | `https://your-server/locations` |
    | Batches       | Overland, or Dawarich with the Batch chip | `https://your-server/overland`  |
 
-2. Open **Settings → Connection → Authentication**, choose **Bearer token** and enter the API key.
+2. Open **Settings › Connection › Authentication**, choose **Bearer token** and enter the API key.
 
 See [Authentication](../configuration/authentication.md) for the other methods.
 
-### OwnTracks App
+### OwnTracks app
 
 The forwarder also accepts the OwnTracks app in HTTP mode at `https://your-server/owntracks?api_key=your-key`. Only `_type: "location"` messages are forwarded. Region transitions and waypoints from the OwnTracks app are dropped.
 
@@ -96,7 +96,7 @@ The payload is forwarded unchanged. The entity is named after the point's `tid`,
 > jq '.data.entries[] | select(.domain=="colota") | .data' /config/.storage/core.config_entries
 > ```
 
-Home Assistant's built-in OwnTracks integration works too. Add it under **Settings → Devices & Services → Add Integration → OwnTracks** and open **Configure** to see the webhook URL.
+Home Assistant's built-in OwnTracks integration works too. Add it under **Settings › Devices & Services › Add Integration › OwnTracks** and open **Configure** to see the webhook URL.
 
 ```env
 TARGET_1_URL=http://homeassistant:8123/api/webhook/your-owntracks-webhook-id
@@ -114,7 +114,7 @@ TARGET_2_URL=https://dawarich.example.com/api/v1/owntracks/points?api_key=your-k
 TARGET_2_TYPE=owntracks
 ```
 
-With batch uploads, an `overland` target pointed at `/api/v1/overland/batches` sends each batch in one request. See [Batch Handling](forwarder-reference.md#batch-handling).
+With batch uploads, an `overland` target pointed at `/api/v1/overland/batches` sends each batch in one request. See [Batch handling](forwarder-reference.md#batch-handling).
 
 ### GeoPulse
 
@@ -126,7 +126,7 @@ TARGET_3_TYPE=geopulse
 TARGET_3_AUTH=Basic <base64 of user:password>
 ```
 
-1. In GeoPulse, open **Location Sources → Add source → Colota**
+1. In GeoPulse, open **Location Sources › Add source › Colota**
 2. Set a username and password. These are not your GeoPulse login
 3. Make sure the source is enabled
 4. Encode the pair with `printf '%s' 'youruser:yourpassword' | base64`
@@ -157,7 +157,7 @@ TARGET_5_URL=https://reitti.example.com/api/v1/ingest/owntracks?token=your-reitt
 TARGET_5_TYPE=owntracks
 ```
 
-### OwnTracks Recorder
+### OwnTracks recorder
 
 ```env
 TARGET_6_URL=http://recorder:8083/pub

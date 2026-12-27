@@ -282,8 +282,8 @@ export function DataManagementScreen({ navigation }: RootScreenProps<"Data Manag
     const sub = DeviceEventEmitter.addListener(
       "onSyncProgress",
       (event: { sent: number; failed: number; total: number; remaining?: number; retryAfterSeconds?: number }) => {
-        // Only the event that ends a pass carries `remaining`. A pass caps at a fixed number of
-        // batches, so the running count reaching the queue it started with is not the signal.
+        // Only the event that ends a pass carries `remaining`. Points that failed or were recorded during it stay
+        // queued, so the running count reaching the queue it started with is not the signal.
         if (event.remaining === undefined) {
           armFallback()
           setSyncMessage({
@@ -291,8 +291,7 @@ export function DataManagementScreen({ navigation }: RootScreenProps<"Data Manag
           })
           return
         }
-        // `remaining` is a fresh count of the queue. `failed` counts attempts inside the pass and can
-        // exceed it, since a row that failed twice is one row, so it never stands in for the queue.
+        // `remaining` is a fresh count of the queue, points recorded during the pass included.
         const sent = t("data.sync.progress", {
           sent: event.sent.toLocaleString(),
           total: queuedBefore.toLocaleString()

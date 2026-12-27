@@ -1,0 +1,59 @@
+.range-row {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template: "name value" "text text" / 1fr auto;
+  gap: var(--space-xxs) var(--space-md);
+  font-size: var(--fs-body);
+}
+
+.range-row-name {
+  grid-area: name;
+  font-weight: 500;
+}
+
+.range-row-value {
+  grid-area: value;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.range-row-text {
+  grid-area: text;
+  display: flex;
+  gap: var(--space-xs);
+  min-width: 0;
+  font-size: var(--fs-caption);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.range-row-more {
+  flex: none;
+}
+
+.range-rows [data-picked="true"] :is(.range-row-name, .range-row-value) {
+  font-weight: 600;
+}
+
+.range-rows[data-one-line="true"] {
+  .history-row > button {
+    padding-block: var(--space-md);
+  }
+
+  .range-row {
+    grid-template: "name text value" / 48px 1fr auto;
+    align-items: baseline;
+  }
+
+  .range-row-text > :first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* From where the places start. */
+  .history-row-actions {
+    width: calc(100% - 48px - var(--space-md));
+  }
+}

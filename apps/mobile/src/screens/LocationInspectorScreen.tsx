@@ -42,7 +42,9 @@ import { useTimeout } from "../hooks/useTimeout"
 import { usePlaces } from "../hooks/usePlaces"
 import { useTracking } from "../contexts/TrackingProvider"
 import { Trip, LocationCoords, BoundaryAction, type DailyStat } from "../types/global"
+import ColotaServerService from "../services/ColotaServerService"
 import NativeLocationService from "../services/NativeLocationService"
+import { deletesToTrash } from "../utils/accountTrash"
 import { logger } from "../utils/logger"
 import { formatTime, startOfDaySec, endOfDaySec } from "../utils/geo"
 import { segmentTrips, getTripColor, buildBoundaryOverrideMap, gapsBetweenTrips } from "../utils/trips"
@@ -135,6 +137,8 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
   const hasEndpoint = settings.endpoint.trim().length > 0
   const selecting = selected.size > 0
 
+  const mapDateRef = useRef(mapDate)
+  mapDateRef.current = mapDate
   const fetchTrackIdRef = useRef(0)
   const fetchMonthIdRef = useRef(0)
   const deletingPointRef = useRef(false)
@@ -256,8 +260,9 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
   const refreshAfterEdit = useCallback(async () => {
     invalidateMonth()
     monthReads.current.clear()
-    await fetchTrackData()
-    await fetchDaysWithData(mapDate.getFullYear(), mapDate.getMonth())
+    // The day may have changed while the edit was saved; its own load is running then.
+    if (dayKey(mapDateRef.current) === dayKey(mapDate)) await fetchTrackData()
+    await fetchDaysWithData(mapDateRef.current.getFullYear(), mapDateRef.current.getMonth())
   }, [invalidateMonth, mapDate, fetchTrackData, fetchDaysWithData])
 
   const exitSelection = useCallback(() => setSelected(NO_SELECTION), [])
@@ -408,21 +413,29 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
     if (selectedTrips.length === 0 || editingTripsRef.current) return
     editingTripsRef.current = true
     try {
+      const toTrash = await deletesToTrash()
       const totalPoints = selectedTrips.reduce((n, trip) => n + trip.locationCount, 0)
+      const { index } = selectedTrips[0]
+      const several = { count: selectedTrips.length, n: selectedTrips.length }
       const confirmed = await showConfirm({
         title:
           selectedTrips.length === 1
-            ? t("history.deleteTrip.title", { index: selectedTrips[0].index })
-            : t("history.deleteTrips.title", { count: selectedTrips.length, n: selectedTrips.length }),
-        message: t("history.deleteTrips.message", { count: totalPoints, n: totalPoints.toLocaleString() }),
-        confirmText: t("common.delete"),
+            ? toTrash
+              ? t("trash.trip.title", { name: t("history.trip", { index }) })
+              : t("history.deleteTrip.title", { index })
+            : t(toTrash ? "trash.trips.title" : "history.deleteTrips.title", several),
+        message: t(toTrash ? "trash.message" : "history.deleteTrips.message", {
+          count: totalPoints,
+          n: totalPoints.toLocaleString()
+        }),
+        confirmText: t(toTrash ? "trash.confirm" : "common.delete"),
         destructive: true
       })
       if (!confirmed) return
+      const ranges = selectedTrips.map((trip) => ({ start: trip.startTime, end: trip.endTime }))
       try {
-        await NativeLocationService.deleteLocationsInRanges(
-          selectedTrips.map((trip) => ({ start: trip.startTime, end: trip.endTime }))
-        )
+        if (toTrash) await ColotaServerService.moveToTrash("trip", ranges)
+        else await NativeLocationService.deleteLocationsInRanges(ranges)
         exitSelection()
         await refreshAfterEdit()
       } catch (error) {
@@ -581,18 +594,30 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
   const handlePointDelete = useCallback(
     async (id: number) => {
       if (deletingPointRef.current) return
-      const point = trackLocations.find((l) => l.id === id)
-      const at = point?.timestamp ? formatTime(point.timestamp, true) : null
-      const confirmed = await showConfirm({
-        title: at ? t("history.deletePoint.titleAt", { time: at }) : t("history.deletePoint.title"),
-        message: t("history.deletePoint.message"),
-        confirmText: t("common.delete"),
-        destructive: true
-      })
-      if (!confirmed) return
       deletingPointRef.current = true
       try {
-        await NativeLocationService.deleteLocationsByIds([id])
+        const timestamp = trackLocations.find((l) => l.id === id)?.timestamp
+        const time = timestamp ? formatTime(timestamp, true) : null
+        // The trash names a point by its second.
+        const second = timestamp && (await deletesToTrash()) ? timestamp : null
+        const confirmed = await showConfirm(
+          second
+            ? {
+                title: t("trash.point.title", { time }),
+                message: t("trash.message", { count: 1, n: 1 }),
+                confirmText: t("trash.confirm"),
+                destructive: true
+              }
+            : {
+                title: time ? t("history.deletePoint.titleAt", { time }) : t("history.deletePoint.title"),
+                message: t("history.deletePoint.message"),
+                confirmText: t("common.delete"),
+                destructive: true
+              }
+        )
+        if (!confirmed) return
+        if (second) await ColotaServerService.moveToTrash("point", [{ start: second, end: second }])
+        else await NativeLocationService.deleteLocationsByIds([id])
         await refreshAfterEdit()
       } catch (error) {
         logger.error("[LocationHistory] Point delete failed:", error)
@@ -665,7 +690,7 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
     const { place } = stay
     if (!place) return { onName: nameHere }
     return {
-      onRename: () => navigation.navigate("Place Editor", { placeId: place.id }),
+      onEdit: () => navigation.navigate("Place Editor", { placeId: place.id }),
       onNewPlace: newPlaceTakes(stay, place) ? nameHere : undefined
     }
   }

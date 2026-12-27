@@ -38,8 +38,8 @@ export function describeCertificate(
   if (!info || !info.configured) {
     return { state: "none", days: 0, word: t("cert.notSet"), caption: "", rowSub: t("cert.notSet") }
   }
-  if (info.error || !info.notAfter || !info.subject) {
-    const caption = info.error ?? t("cert.missingFields")
+  if (!info.notAfter || !info.subject) {
+    const caption = t(info.source === "keychain" ? "cert.keychainGone" : "cert.missingFields")
     return { state: "unreadable", days: 0, word: t("cert.unreadable"), caption, rowSub: t("cert.unreadable") }
   }
   const days = Math.floor((info.notAfter - now.getTime()) / DAY_MS)

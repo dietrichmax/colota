@@ -719,13 +719,6 @@ describe("TrackMap camera", () => {
     })
     expect(mockFitBounds).not.toHaveBeenCalled()
   })
-
-  it("tells the screen when the map is ready", () => {
-    const onMapReady = jest.fn()
-    renderMap({ onMapReady })
-
-    expect(onMapReady).toHaveBeenCalledTimes(1)
-  })
 })
 
 describe("TrackMap fit-the-day disc", () => {

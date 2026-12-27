@@ -27,7 +27,7 @@ class SharedLink(val id: String, val url: String, val createdAt: Long, val endsA
 /**
  * Creates, feeds and ends this phone's live links (FORMATS.md, Live Link). The service runs [run] about once a minute
  * while tracking; the bridge creates and ends links and the notification's action ends them all. [onChange] runs when
- * the running links changed, so the notification follows.
+ * the running links changed, so the notification follows. [endLater] queues [finishEnding] ([LiveEndWorker]).
  */
 class LiveSharing(
     private val links: LiveLinks,
@@ -35,6 +35,7 @@ class LiveSharing(
     private val storage: SecureStorageHelper,
     private val api: (baseUrl: String, token: String?) -> ColotaApi,
     private val onChange: () -> Unit = {},
+    private val endLater: () -> Unit = {},
     private val clock: () -> Long = System::currentTimeMillis
 ) {
 
@@ -48,7 +49,7 @@ class LiveSharing(
             val storage = SecureStorageHelper.getInstance(context)
             return LiveSharing(LiveLinks(storage), DatabaseHelper.getInstance(context), storage, { url, token ->
                 ColotaApi(url, token) { ClientCertSslContextProvider.getInstance(context).get() }
-            }, onChange)
+            }, onChange, { LiveEndWorker.enqueue(context) })
         }
 
         internal fun url(server: String, id: String, key: ByteArray) =
@@ -97,44 +98,45 @@ class LiveSharing(
         }
     }
 
-    /** Stops sending to [id] at once and ends it on the server; a link the server doesn't answer for ends later. */
-    suspend fun end(id: String) {
-        links.markEnding(id)
-        onChange()
-        finishEnding()
-    }
+    /** Stops sending to [id] at once; [LiveEndWorker] ends it on the server. */
+    fun end(id: String) = ending { links.markEnding(id) }
 
-    suspend fun endAll() {
-        links.markEnding()
+    fun endAll() = ending { links.markEnding() }
+
+    private fun ending(mark: () -> Unit) {
+        mark()
         onChange()
-        finishEnding()
+        endLater()
     }
 
     /**
-     * One pass: forgets the links whose time is up and, when [online], ends the links waiting for it and, unless in
-     * [offlineMode], sends each running link what was recorded since its last block. An end carries no location, so
-     * offline mode doesn't hold it. Never throws.
+     * Ends the marked links on the server, false while one still runs there. A link whose time is up is forgotten, so
+     * an unreachable server doesn't keep this going.
      */
-    suspend fun run(online: Boolean, offlineMode: Boolean) {
+    suspend fun finishEnding(): Boolean {
+        if (links.dropEnded(now())) onChange()
+        val client = storage.pairedClient(api) ?: return true
+        links.all().filter { it.ending }.forEach { finish(client, it) }
+        return links.all().none { it.ending }
+    }
+
+    /**
+     * One pass: forgets the links whose time is up and, when [online], sends each running link what was recorded since
+     * its last block. Never throws.
+     */
+    suspend fun run(online: Boolean) {
         try {
             if (links.dropEnded(now())) onChange()
-            val all = links.all()
-            unanswered.keys.retainAll(all.filterNot { it.ending }.map { it.id }.toSet())
+            val running = links.running(now())
+            unanswered.keys.retainAll(running.map { it.id }.toSet())
             if (!online) return
             val client = storage.pairedClient(api) ?: return
-            for (link in all) {
-                if (link.ending) finish(client, link) else if (!offlineMode) send(client, link)
-            }
+            running.forEach { send(client, it) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             AppLogger.e(TAG, "Live link pass failed", e)
         }
-    }
-
-    private suspend fun finishEnding() {
-        val client = storage.pairedClient(api) ?: return
-        links.all().filter { it.ending }.forEach { finish(client, it) }
     }
 
     private suspend fun finish(client: ColotaApi, link: LiveLink) {

@@ -210,7 +210,7 @@ export const API_TEMPLATES: Record<Exclude<ApiTemplateName, "custom">, ApiTempla
   },
   phonetrack: {
     name: "phonetrack",
-    endpointExample: "https://nextcloud.example/apps/phonetrack/log/owntracks/SESSION_TOKEN/DEVICE_NAME",
+    endpointExample: "https://nextcloud.example/apps/phonetrack/logPost/SESSION_TOKEN/DEVICE_NAME",
     label: "PhoneTrack",
     descriptionKey: "template.phonetrack.description",
     fieldMap: {
@@ -228,7 +228,7 @@ export const API_TEMPLATES: Record<Exclude<ApiTemplateName, "custom">, ApiTempla
   },
   reitti: {
     name: "reitti",
-    endpointExample: "https://reitti.example/api/location",
+    endpointExample: "https://reitti.example/api/v1/ingest/owntracks?token=YOUR_TOKEN",
     label: "Reitti",
     descriptionKey: "template.reitti.description",
     fieldMap: {
@@ -481,14 +481,13 @@ export type { BoundaryAction, TripBoundaryOverride } from "@colota/shared"
 export type ClientCertInfo = {
   subject: string
   issuer: string
-  notBefore: number
   notAfter: number
 }
 
 export type ClientCertSource = "keychain" | "p12"
 
 export type ClientCertInfoResult =
-  { configured: false } | ({ configured: true; error?: string; source?: ClientCertSource } & Partial<ClientCertInfo>)
+  { configured: false } | ({ configured: true; source?: ClientCertSource } & Partial<ClientCertInfo>)
 
 export type KeyChainPickResult = Extract<ClientCertInfoResult, { configured: true }>
 

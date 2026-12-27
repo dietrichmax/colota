@@ -10,5 +10,3 @@ export const radius = {
   lg: 16,
   pill: 999
 } as const
-
-export type RadiusName = keyof typeof radius

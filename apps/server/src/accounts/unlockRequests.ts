@@ -8,25 +8,27 @@ import type { Pool } from "pg"
 import { hashToken, type User } from "./accounts.ts"
 import { inHousehold } from "../db/database.ts"
 import type { Device } from "../devices/devices.ts"
+import { failure } from "../errors.ts"
 
 /** How long a QR code stays good; the browser shows a new one with a new key after it. */
 const UNLOCK_SECONDS = 120
 
 /** Replaces the session's open request, so only the newest QR code works. */
-export async function openUnlockRequest(
-  pool: Pool,
-  user: User,
-  session: string
-): Promise<{ id: string; expiresAt: Date }> {
-  const { rows } = await inHousehold(pool, user.householdId, (client) =>
-    client.query<{ id: string; expiresAt: Date }>(
+export async function openUnlockRequest(pool: Pool, user: User, session: string): Promise<{ id: string }> {
+  const { rows } = await inHousehold(pool, user.householdId, async (client) => {
+    // Before the session: an email change locks the user and then deletes the sessions.
+    await client.query("select 1 from users where id = $1 for key share", [user.id])
+    return client.query<{ id: string }>(
       `insert into unlock_requests (id, household_id, user_id, session_id, expires_at)
-       select $1, $2, $3, id, now() + make_interval(secs => $5) from sessions where token_hash = decode($4, 'hex')
+       select $1, $2, $3, id, now() + make_interval(secs => $5)
+       from sessions where token_hash = decode($4, 'hex') for key share
        on conflict (session_id) do update set id = excluded.id, sealed = null, expires_at = excluded.expires_at
-       returning id, expires_at as "expiresAt"`,
+       returning id`,
       [randomUUID(), user.householdId, user.id, hashToken(session), UNLOCK_SECONDS]
     )
-  )
+  })
+  // A sign-out, a password reset or an email change meanwhile deleted the session.
+  if (!rows[0]) throw failure(401, "Signed out")
   return rows[0]
 }
 

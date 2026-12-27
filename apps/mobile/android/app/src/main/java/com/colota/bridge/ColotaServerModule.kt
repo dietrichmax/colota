@@ -6,6 +6,7 @@
 package com.Colota.bridge
 
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import com.Colota.data.DatabaseHelper
 import com.Colota.service.LocationForegroundService
@@ -34,6 +35,7 @@ import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
+import com.facebook.react.bridge.ReadableArray
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +48,7 @@ import kotlinx.coroutines.withContext
  * Pairs this phone with a Colota Server, says which one it is paired with, creates the account, takes one over with
  * the password and, when the server holds no wrapped seed, the recovery words, shows the words, lets a browser read
  * with the password or unlocks it from its QR code, the last five only after [DeviceUnlock] confirmed the owner,
- * shares live links, syncs the places list and unpairs.
+ * shares live links, moves deleted points to the trash, syncs the places list and unpairs.
  */
 class ColotaServerModule internal constructor(
     reactContext: ReactApplicationContext,
@@ -330,15 +332,54 @@ class ColotaServerModule internal constructor(
         }
     }
 
-    /** Whether the server removed this phone or another phone took over; rejects like [pair], or with `E_ACCOUNT`. */
+    /** `paired`, `removed` or `outdated`, as [ColotaUnpairing.State]; rejects like [pair], or with `E_ACCOUNT`. */
     @ReactMethod
-    fun isRemoved(promise: Promise) {
+    fun pairingState(promise: Promise) {
         scope.launch {
             try {
-                settle(unpairing.removed(), promise) { it }
+                settle(unpairing.state(), promise) { it.name.lowercase() }
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Reading the device failed", e)
                 promise.reject("E_ACCOUNT", e.message ?: "Could not read the device", e)
+            }
+        }
+    }
+
+    /**
+     * Hands a pass to the service and resolves before it ran. It ignores the sync condition, because the user asked for
+     * it, and leaves the queue of the user's own endpoint alone. Rejects with `E_SYNC`.
+     */
+    @ReactMethod
+    fun syncNow(promise: Promise) {
+        try {
+            reactApplicationContext.startForegroundService(
+                Intent(reactApplicationContext, LocationForegroundService::class.java)
+                    .setAction(LocationForegroundService.ACTION_SYNC_COLOTA)
+            )
+            promise.resolve(null)
+        } catch (e: Exception) {
+            AppLogger.e(TAG, "Starting the sync failed", e)
+            promise.reject("E_SYNC", e.message ?: "Could not start the sync", e)
+        }
+    }
+
+    /**
+     * Moves the points of each of [ranges], `[{ start, end }]` in Unix seconds with both ends included, to the account's
+     * trash as an entry of their own; [kind] is `trip` or `point`. Resolves with how many points moved before the
+     * server knows, which the next sync tells it, or rejects with `E_TRASH`.
+     */
+    @ReactMethod
+    fun moveToTrash(kind: String, ranges: ReadableArray, promise: Promise) {
+        val seconds = (0 until ranges.size()).mapNotNull(ranges::getMap)
+            .map { it.getDouble("start").toLong()..it.getDouble("end").toLong() }
+        scope.launch {
+            try {
+                val moved = sync.moveToTrash(kind, seconds)
+                if (moved > 0) LocationForegroundService.refreshNotification(reactApplicationContext)
+                promise.resolve(moved)
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "Moving to the trash failed", e)
+                promise.reject("E_TRASH", e.message ?: "Could not move to the trash", e)
             }
         }
     }
@@ -393,7 +434,7 @@ class ColotaServerModule internal constructor(
     }
 
     /**
-     * Stops sending to live link [id] at once and ends it on the server, or later when the server can't be reached.
+     * Stops sending to live link [id] at once and queues its end on the server, so it resolves before the server knows.
      * Rejects with `E_LIVE`.
      */
     @ReactMethod
@@ -458,10 +499,10 @@ class ColotaServerModule internal constructor(
         putDouble("endsAt", endsAt.toDouble())
     }
 
-    private fun ending(promise: Promise, end: suspend () -> Unit) {
+    private fun ending(promise: Promise, end: () -> Unit) {
         scope.launch {
             try {
-                withContext(NonCancellable) { end() }
+                end()
                 promise.resolve(null)
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Ending a live link failed", e)

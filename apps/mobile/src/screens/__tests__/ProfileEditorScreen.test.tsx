@@ -1,5 +1,6 @@
 import React from "react"
 import { render, fireEvent, waitFor, act } from "@testing-library/react-native"
+import i18next from "i18next"
 import { TrackingProfile } from "../../types/global"
 import { SAVE_SUCCESS_DISPLAY_MS } from "../../constants"
 
@@ -511,12 +512,16 @@ describe("ProfileEditorScreen", () => {
       jest.useRealTimers()
     })
 
-    it("leaves the accuracy filter empty to follow Tracking & sync, and names what empty means", () => {
+    it("leaves the accuracy filter empty to follow Tracking & sync, and says a value does not decide when profiles switch", () => {
       mockSettings = { ...mockSettings, filterInaccurateLocations: true, accuracyThreshold: 50 }
       const { getByTestId, getByText, unmount } = renderNew()
 
       expect(getByTestId("accuracy-input").props.value).toBe("")
-      expect(getByText(/^At least 1 m\. Empty uses the 50 m from Tracking & sync/)).toBeTruthy()
+      expect(
+        getByText(
+          /^At least 1 m\. Empty uses the 50 m from Tracking & sync\. .* can also switch a speed profile on or off\.$/
+        )
+      ).toBeTruthy()
       unmount()
 
       mockSettings = { ...mockSettings, filterInaccurateLocations: false }
@@ -614,6 +619,24 @@ describe("ProfileEditorScreen", () => {
       await waitFor(() =>
         expect(mockUpdateProfile).toHaveBeenCalledWith(expect.objectContaining({ id: 1, priority: 15 }))
       )
+    })
+
+    it("keeps unsaved edits when the app's language changes under the open editor", async () => {
+      const { findByTestId, getByTestId } = renderEdit()
+      fireEvent.changeText(await findByTestId("name-input"), "Edited name")
+
+      try {
+        await act(async () => {
+          await i18next.changeLanguage("es")
+        })
+
+        expect(mockSetOptions).toHaveBeenLastCalledWith({ headerTitle: "Editar perfil" })
+        expect(getByTestId("name-input").props.value).toBe("Edited name")
+      } finally {
+        await act(async () => {
+          await i18next.changeLanguage("en")
+        })
+      }
     })
 
     it("shows an error and goes back when the profile cannot load", async () => {

@@ -4,7 +4,7 @@
  */
 
 import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react"
-import { logOut, type Me, readMe, readSetupStatus } from "./api.ts"
+import { cancelPairing, logOut, type Me, onSessionEnd, readMe, readSetupStatus } from "./api.ts"
 import { Button } from "./components/ui/Button.tsx"
 import { Card } from "./components/ui/Card.tsx"
 import { today } from "./utils/dates.ts"
@@ -26,10 +26,11 @@ import { SettingsPage } from "./pages/SettingsPage.tsx"
 import { SetupPage } from "./pages/SetupPage.tsx"
 import { TripPage } from "./pages/TripPage.tsx"
 import { UnlockPage } from "./pages/UnlockPage.tsx"
-import { type Page, type Route, routeFrom, routeHash, type SettingsTab } from "./utils/route.ts"
+import { type Page, placeBackOf, type Route, routeFrom, routeHash, type SettingsTab } from "./utils/route.ts"
 import { takeToken, type TokenLink } from "./utils/tokenLink.ts"
 import { useHistoryStays } from "./hooks/useHistoryStays.ts"
 import { useIdleLock } from "./hooks/useIdleLock.ts"
+import { useMediaQuery } from "./hooks/useMediaQuery.ts"
 import { useSessionCheck } from "./hooks/useSessionCheck.ts"
 
 type State =
@@ -70,6 +71,7 @@ export function App() {
   const [place, setPlace] = useState<DayPlace | null>(null)
   const [signOutFailed, setSignOutFailed] = useState(false)
   const signingOut = useRef(false)
+  const phone = useMediaQuery("(max-width: 700px)")
   // The settings section that sent the user to unlock, to return to once unlocked.
   const unlockFor = useRef<SettingsTab | null>(null)
 
@@ -95,6 +97,7 @@ export function App() {
     history.back()
     show(to)
   }
+  const placeBack = placeBackOf(history.state?.back)
   const lock = useCallback(() => {
     setKept(false)
     setRecoveryKey((key) => {
@@ -121,17 +124,26 @@ export function App() {
     unlockFor.current = null
     setState({ kind: "signedOut" })
   }, [lock])
+  useEffect(() => onSessionEnd(signedOut), [signedOut])
   useIdleLock(recoveryKey !== null && !kept, lock)
   const historyStays = useHistoryStays(
     recoveryKey,
-    route.page === "places" || (route.page === "settings" && route.tab === "storage"),
-    signedOut
+    route.page === "places" ? "places" : route.page === "settings" && route.tab === "storage" ? "storage" : null
   )
-  useSessionCheck(recoveryKey !== null, kept, lock, signedOut)
+  useSessionCheck(recoveryKey !== null, kept, lock)
 
   const refresh = useCallback(() => {
-    readState().then(setState, () => setState({ kind: "unreachable" }))
-  }, [])
+    readState().then(
+      (next) => (next.kind === "signedOut" ? signedOut() : setState(next)),
+      () => setState({ kind: "unreachable" })
+    )
+  }, [signedOut])
+
+  // The key comes before the account, so the unlock page never shows in between.
+  function signedIn(key: Uint8Array | null, kept: boolean) {
+    if (key) unlocked(key, kept)
+    refresh()
+  }
 
   useEffect(refresh, [refresh])
 
@@ -160,8 +172,11 @@ export function App() {
     if (signingOut.current) return
     signingOut.current = true
     setSignOutFailed(false)
+    // A pairing code on screen ends first: without the session it can't be withdrawn any more.
+    const withdrawn = route.page === "addPhone" ? cancelPairing() : Promise.resolve()
     // Logout deletes the session and the kept key with it.
-    logOut()
+    withdrawn
+      .then(logOut)
       .then(
         () => {
           lock()
@@ -201,6 +216,7 @@ export function App() {
     const { me } = state
     const { page, tab, date, start } = route
     const lockedHere = (page === "history" && !place) || page === "places" || page === "trip"
+    const manageLayers = me.role === "admin" ? () => open("settings", "map") : undefined
     const account = (
       <AccountMenu
         me={me}
@@ -209,21 +225,22 @@ export function App() {
         onSignOut={signOut}
       />
     )
+    const pageAccount = phone && account
     return (
       <div className="shell">
         <a className="skip-link" href="#main" onClick={skipToMain}>
           Skip to content
         </a>
-        <NavRail page={page} />
+        <NavRail page={page} accountMenu={!phone && account} />
         <div className="page wide">
           <main className="content" id="main" tabIndex={-1}>
-            {!recoveryKey && lockedHere && <div className="account-row">{account}</div>}
+            {phone && !recoveryKey && lockedHere && <div className="account-row">{account}</div>}
             {signOutFailed && <ErrorMessage>Signing out didn't work. Try again.</ErrorMessage>}
             {page === "settings" && (
               <SettingsPage
                 me={me}
                 tab={tab}
-                accountMenu={account}
+                accountMenu={pageAccount}
                 recoveryKey={recoveryKey}
                 history={historyStays}
                 onTab={(tab) => open("settings", tab)}
@@ -231,7 +248,6 @@ export function App() {
                 onAddPhone={addPhone}
                 onImport={() => open("import")}
                 onLockHere={() => stopKeeping().then(lock)}
-                onSignedOut={signedOut}
                 onRenamed={refresh}
                 onLoginChanged={loginChanged}
                 onUnlock={() => {
@@ -243,21 +259,20 @@ export function App() {
             {page === "addPhone" && (
               <AddPhonePage
                 email={me.email}
-                accountMenu={account}
+                accountMenu={pageAccount}
                 onBack={() => back({ page: "settings", tab: "devices" })}
               />
             )}
             {page === "import" && (
               <ImportPage
                 email={me.email}
-                accountMenu={account}
+                accountMenu={pageAccount}
                 onAddPhone={addPhone}
                 onOpenHistory={() => open("history")}
-                onSignedOut={signedOut}
               />
             )}
             {page === "history" && !recoveryKey && place && (
-              <LockedHistory accountMenu={account}>
+              <LockedHistory accountMenu={pageAccount}>
                 <UnlockPage email={me.email} returning onUnlocked={unlocked} onAddPhone={addPhone} />
               </LockedHistory>
             )}
@@ -270,11 +285,10 @@ export function App() {
               <PlacesPage
                 recoveryKey={recoveryKey}
                 stays={historyStays.stays}
-                accountMenu={account}
+                accountMenu={pageAccount}
                 onRetry={historyStays.retry}
                 onOpen={(placeId) => go({ page: "places", tab: null, placeId })}
                 onOpenHistory={() => open("history")}
-                onSignedOut={signedOut}
               />
             )}
             {page === "places" && recoveryKey && route.placeId && (
@@ -283,14 +297,14 @@ export function App() {
                 placeId={route.placeId}
                 recoveryKey={recoveryKey}
                 stays={historyStays.stays}
-                accountMenu={account}
+                accountMenu={pageAccount}
                 onRetry={historyStays.retry}
-                onBack={() => back({ page: "places", tab: null })}
+                backLabel={placeBack.page === "history" ? "History" : "Places"}
+                onBack={() => back(placeBack)}
                 onOpenVisit={(visit) => {
                   setPlace({ from: visit.date, to: visit.date, selected: visit.start, day: null })
                   open("history")
                 }}
-                onSignedOut={signedOut}
               />
             )}
             {page === "history" && recoveryKey && place && (
@@ -298,28 +312,34 @@ export function App() {
                 recoveryKey={recoveryKey}
                 version={me.version}
                 place={place}
-                accountMenu={account}
+                accountMenu={pageAccount}
                 onPlace={setPlace}
                 onAddPhone={addPhone}
                 onImport={() => open("import")}
                 onOpenTrash={() => open("settings", "trash")}
+                onManageLayers={manageLayers}
                 onOpenTrip={(date, start) => go({ page: "trip", tab: null, date, start })}
-                onSignedOut={signedOut}
+                onOpenPlace={(placeId) => go({ page: "places", tab: null, placeId })}
               />
             )}
             {page === "trip" && recoveryKey && date && start && (
               <TripPage
-                key={routeHash(route)}
+                key={date}
                 recoveryKey={recoveryKey}
                 version={me.version}
                 date={date}
                 start={start}
-                accountMenu={account}
+                accountMenu={pageAccount}
+                onStart={(start) => {
+                  const moved = { ...route, start }
+                  history.replaceState(history.state, "", routeHash(moved))
+                  setRoute(moved)
+                }}
                 onOpenDay={(selected) => {
                   setPlace({ from: date, to: date, selected, day: null })
                   back({ page: "history", tab: null })
                 }}
-                onSignedOut={signedOut}
+                onManageLayers={manageLayers}
               />
             )}
           </main>
@@ -360,7 +380,7 @@ export function App() {
             onCancel={() => setLink(null)}
           />
         )}
-        {!showLink && state.kind === "signedOut" && <LoginPage onSignedIn={refresh} />}
+        {!showLink && state.kind === "signedOut" && <LoginPage onSignedIn={signedIn} />}
         {state.kind === "unreachable" && (
           <Card role="alert">
             <p>Colota Server can't be reached.</p>

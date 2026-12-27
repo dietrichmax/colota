@@ -19,8 +19,10 @@ import kotlinx.coroutines.*
  * delay (hysteresis) prevents rapid switching before handing over to the next
  * matching profile or the defaults.
  *
+ * Everything here runs on the main thread, the delay timers too, because a switch can change pause state.
+ *
  * @param profileHelper CRUD access to profile database
- * @param scope Coroutine scope for deactivation delay timers
+ * @param scope Coroutine scope for the delay timers
  * @param onConfigSwitch Callback to apply the resolved profile config (or defaults when null-profile)
  */
 class ProfileManager(
@@ -37,45 +39,44 @@ class ProfileManager(
         val interval: Long,
         val distance: Float,
         val syncInterval: Int,
-        val profileName: String?,
-        val profileId: Int?,
         val conditionType: String,
         val accuracyThreshold: Float?,
     )
 
-    // Default config (written externally by the service, read inside @Synchronized deactivateToDefault)
-    @Volatile var defaultInterval: Long = 5000L
-    @Volatile var defaultDistance: Float = 0f
-    @Volatile var defaultSyncInterval: Int = 0
+    // Default config, written by the service
+    var defaultInterval: Long = 5000L
+    var defaultDistance: Float = 0f
+    var defaultSyncInterval: Int = 0
 
     // Global positioning accuracy, written by the service on config load; read by
     // evaluateStationaryState() so a non-High stream does not treat a speed-less fix as stillness.
-    @Volatile var defaultAccuracyMode: LocationAccuracy = LocationAccuracy.HIGH
+    var defaultAccuracyMode: LocationAccuracy = LocationAccuracy.HIGH
 
-    // @Volatile: getActiveProfileName() reads it without the lock.
+    // The Tracking & sync filter, null while off; a speed profile looser than it judges on looserSpeeds.
+    var defaultAccuracyThreshold: Float? = null
+
+    // The heartbeat log reads the name from another thread.
     @Volatile private var activeProfile: ProfileHelper.CachedProfile? = null
-    // Guarded by the @Synchronized methods.
     private var deactivationJob: Job? = null
     private var activationJob: Job? = null
     private var pendingActivationProfileId: Int? = null
     private var deferredActivationProfileId: Int? = null
 
-    // Written outside the lock, read by evaluate() under it.
-    @Volatile private var isCharging = false
-    @Volatile private var isCarMode = false
-    @Volatile private var isWifiConnected = false
-    @Volatile private var currentSsid: String = ""
-    @Volatile private var connectedBluetoothAddresses: Set<String> = emptySet()
-    @Volatile var isStationary = false
+    private var isCharging = false
+    private var isCarMode = false
+    private var isWifiConnected = false
+    private var currentSsid: String = ""
+    private var connectedBluetoothAddresses: Set<String> = emptySet()
+    var isStationary = false
         private set
-    // The current still run, timed by location.time and written without the lock.
-    @Volatile private var runStartedAtMs = 0L
-    @Volatile private var lastSampleAtMs = 0L
-    @Volatile private var lastSampleGapMs = 0L
+    // The current still run, timed by location.time.
+    private var runStartedAtMs = 0L
+    private var lastSampleAtMs = 0L
+    private var lastSampleGapMs = 0L
 
     private val speedBuffer = ArrayDeque<Float>()
-    private val speedLock = Any()
-
+    // By profile id, for the profiles looserThreshold names.
+    private val looserSpeeds = HashMap<Int, ArrayDeque<Float>>()
 
     fun onChargingStateChanged(charging: Boolean) {
         isCharging = charging
@@ -113,15 +114,46 @@ class ProfileManager(
 
     fun onLocationUpdate(location: android.location.Location) {
         if (location.hasSpeed()) {
-            synchronized(speedLock) {
-                if (speedBuffer.size >= ProfileConstants.SPEED_BUFFER_SIZE) {
-                    speedBuffer.removeFirst()
-                }
-                speedBuffer.addLast(location.speed)
-            }
+            val looser = looserProfilesTaking(location.accuracy)
+            pushLooser(looser, location.speed)
+            push(speedBuffer, location.speed)
         }
         evaluateStationaryState(location)
         evaluate()
+    }
+
+    /** The chip speed of a fix the global filter drops, for the looser speed profiles whose own filter accepts it. */
+    fun onLooserFix(accuracy: Float, chipSpeed: Float) {
+        val looser = looserProfilesTaking(accuracy)
+        if (looser.isEmpty()) return
+        pushLooser(looser, chipSpeed)
+        evaluate()
+    }
+
+    private fun looserProfilesTaking(accuracy: Float): List<ProfileHelper.CachedProfile> =
+        profileHelper.getEnabledProfiles().filter { profile -> looserThreshold(profile)?.let { accuracy <= it } == true }
+
+    /**
+     * A new buffer starts with the global speeds. Drops the speeds of profiles no longer looser, so they never come
+     * back after an edit.
+     */
+    private fun pushLooser(looser: List<ProfileHelper.CachedProfile>, speed: Float) {
+        val looserIds = profileHelper.getEnabledProfiles().filter { looserThreshold(it) != null }.mapTo(HashSet()) { it.id }
+        looserSpeeds.keys.retainAll(looserIds)
+        looser.forEach { push(looserSpeeds.getOrPut(it.id) { ArrayDeque(speedBuffer) }, speed) }
+    }
+
+    /** A speed profile's own filter where it is looser than the global one, else null. */
+    private fun looserThreshold(profile: ProfileHelper.CachedProfile): Float? {
+        if (profile.conditionType != ProfileConstants.CONDITION_SPEED_ABOVE &&
+            profile.conditionType != ProfileConstants.CONDITION_SPEED_BELOW) return null
+        val global = defaultAccuracyThreshold ?: return null
+        return profile.accuracyThreshold?.takeIf { it > global }
+    }
+
+    private fun push(speeds: ArrayDeque<Float>, speed: Float) {
+        if (speeds.size >= ProfileConstants.SPEED_BUFFER_SIZE) speeds.removeFirst()
+        speeds.addLast(speed)
     }
 
     fun invalidateProfiles() {
@@ -133,7 +165,6 @@ class ProfileManager(
     fun getNeededConditionTypes(): Set<String> =
         profileHelper.getEnabledProfiles().mapTo(HashSet()) { it.conditionType }
 
-    @Synchronized
     fun evaluate() {
         val profiles = profileHelper.getEnabledProfiles()
 
@@ -236,12 +267,12 @@ class ProfileManager(
             ProfileConstants.CONDITION_CHARGING -> isCharging
             ProfileConstants.CONDITION_ANDROID_AUTO -> isCarMode
             ProfileConstants.CONDITION_SPEED_ABOVE -> {
-                val avgSpeed = getAverageSpeed()
+                val avgSpeed = averageSpeedFor(profile)
                 val threshold = profile.speedThreshold
                 avgSpeed != null && threshold != null && avgSpeed > threshold
             }
             ProfileConstants.CONDITION_SPEED_BELOW -> {
-                val avgSpeed = getAverageSpeed()
+                val avgSpeed = averageSpeedFor(profile)
                 val threshold = profile.speedThreshold
                 avgSpeed != null && threshold != null && avgSpeed < threshold
             }
@@ -263,7 +294,7 @@ class ProfileManager(
         if (result) {
             val detail = when (profile.conditionType) {
                 ProfileConstants.CONDITION_SPEED_ABOVE,
-                ProfileConstants.CONDITION_SPEED_BELOW -> " (avg=${String.format("%.1f", getAverageSpeed())}m/s, threshold=${profile.speedThreshold})"
+                ProfileConstants.CONDITION_SPEED_BELOW -> " (avg=${String.format("%.1f", averageSpeedFor(profile))}m/s, threshold=${profile.speedThreshold})"
                 else -> ""
             }
             AppLogger.d(TAG, "Profile '${profile.name}' matched: ${profile.conditionType}$detail")
@@ -274,18 +305,18 @@ class ProfileManager(
 
     /** Clears stale speed readings (e.g. when entering a geofence pause zone). */
     fun clearSpeedBuffer() {
-        synchronized(speedLock) {
-            speedBuffer.clear()
-        }
+        speedBuffer.clear()
+        looserSpeeds.clear()
         AppLogger.d(TAG, "Speed buffer cleared")
         evaluate()
     }
 
-    private fun getAverageSpeed(): Float? {
-        synchronized(speedLock) {
-            if (speedBuffer.isEmpty()) return null
-            return speedBuffer.average().toFloat()
-        }
+    private fun averageSpeedFor(profile: ProfileHelper.CachedProfile): Float? {
+        val looser = looserThreshold(profile) != null
+        // An active profile that just became looser has no speeds of its own yet and must not drop out for it.
+        val speeds = looserSpeeds[profile.id].takeIf { looser } ?: speedBuffer
+        if (speeds.isEmpty()) return null
+        return speeds.average().toFloat()
     }
 
     private fun activateProfile(profile: ProfileHelper.CachedProfile) {
@@ -304,8 +335,6 @@ class ProfileManager(
         interval = profile.intervalMs,
         distance = profile.minUpdateDistance,
         syncInterval = profile.syncIntervalSeconds,
-        profileName = profile.name,
-        profileId = profile.id,
         conditionType = profile.conditionType,
         accuracyThreshold = profile.accuracyThreshold,
     )
@@ -314,9 +343,8 @@ class ProfileManager(
         if (deactivationJob?.isActive == true) return // already scheduled
 
         val scheduledProfileId = profile.id
-        deactivationJob = scope.launch {
+        deactivationJob = scope.launch(Dispatchers.Main) {
             delay(profile.deactivationDelaySeconds * 1000L)
-            ensureActive()
             deactivateIfStillActive(scheduledProfileId)
         }
 
@@ -324,10 +352,9 @@ class ProfileManager(
     }
 
     /**
-     * Runs when the deactivation delay ends. The re-check covers evaluate() switching profile between
-     * ensureActive() and the lock. The top match then takes over if its activation delay has passed, else the defaults.
+     * Runs when the deactivation delay ends. The top match takes over if its activation delay has passed, else the
+     * defaults.
      */
-    @Synchronized
     private fun deactivateIfStillActive(scheduledProfileId: Int) {
         if (activeProfile?.id != scheduledProfileId) return
         val next = profileHelper.getEnabledProfiles().firstOrNull { matchesCondition(it) }
@@ -346,9 +373,8 @@ class ProfileManager(
         cancelActivation()
         pendingActivationProfileId = profile.id
         val scheduledProfileId = profile.id
-        activationJob = scope.launch {
+        activationJob = scope.launch(Dispatchers.Main) {
             delay(profile.activationDelaySeconds * 1000L)
-            ensureActive()
             activateIfStillMatching(scheduledProfileId)
         }
 
@@ -359,7 +385,6 @@ class ProfileManager(
      * Runs when the activation delay ends and applies the profile only if it is still the best match.
      * A higher profile inside its deactivation delay keeps the slot until that delay ends.
      */
-    @Synchronized
     private fun activateIfStillMatching(scheduledProfileId: Int) {
         // Superseded by a newer timer after the delay: leave its fields alone.
         if (pendingActivationProfileId != scheduledProfileId) return
@@ -469,8 +494,6 @@ class ProfileManager(
             interval = defaultInterval,
             distance = defaultDistance,
             syncInterval = defaultSyncInterval,
-            profileName = null,
-            profileId = null,
             conditionType = "",
             accuracyThreshold = null,
         ))

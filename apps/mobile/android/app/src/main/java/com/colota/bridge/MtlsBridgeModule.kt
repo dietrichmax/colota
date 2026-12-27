@@ -5,16 +5,14 @@
 
 package com.Colota.bridge
 
-import android.app.Activity
-import android.content.Intent
 import com.Colota.sync.ApiFormat
 import com.Colota.sync.http.NetworkManager
 import com.Colota.network.NetworkMonitor
 import com.Colota.sync.http.tls.ClientCertSslContextProvider
 import com.Colota.util.AppLogger
+import com.Colota.util.SafPickerCoordinator
 import com.Colota.util.SecureStorageHelper
 import com.facebook.react.bridge.Arguments
-import com.facebook.react.bridge.BaseActivityEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
@@ -27,7 +25,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.concurrent.atomic.AtomicReference
 
 /**
  * React Native bridge for mTLS client certificate management.
@@ -37,67 +34,22 @@ import java.util.concurrent.atomic.AtomicReference
  *   - System KeyChain alias pick (cert stays in OS keystore)
  *   - Trusted Server CA import via SAF picker -> EncryptedSharedPreferences
  *   - Test Connection endpoint check that exercises the full TLS path
- *
- * Picker request codes use the 9200-9299 range; the location module owns
- * 9000-9099 and auto-export 9100-9199 (per bridge-module-split conventions).
  */
 class MtlsBridgeModule(reactContext: ReactApplicationContext) :
     ReactContextBaseJavaModule(reactContext) {
 
     private val secureStorage = SecureStorageHelper.getInstance(reactContext)
-    private val networkManager = NetworkManager(reactContext, NetworkMonitor(reactContext))
+    private val networkMonitor = NetworkMonitor(reactContext)
+    private val networkManager = NetworkManager(reactContext, networkMonitor)
     private val moduleScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-
-    // @ReactMethod writes, onActivityResult reads on the main thread - CAS prevents double-pick races.
-    private val p12PickerPromise = AtomicReference<Promise?>(null)
-    private val serverCaPickerPromise = AtomicReference<Promise?>(null)
-
-    private val activityEventListener = object : BaseActivityEventListener() {
-        override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
-            when (requestCode) {
-                P12_PICKER_REQUEST -> handleFilePickerResult(p12PickerPromise, resultCode, data, "E_P12_READ", ".p12")
-                SERVER_CA_PICKER_REQUEST ->
-                    handleFilePickerResult(serverCaPickerPromise, resultCode, data, "E_CA_READ", "CA")
-            }
-        }
-    }
-
-    /**
-     * Resolves the picker's promise with base64 of the picked file's bytes, or
-     * null on cancel. Bounded by [P12_MAX_BYTES] to prevent OOM on hostile content providers.
-     */
-    private fun handleFilePickerResult(
-        promiseRef: AtomicReference<Promise?>,
-        resultCode: Int,
-        data: Intent?,
-        errorCode: String,
-        label: String,
-    ) {
-        val promise = promiseRef.getAndSet(null) ?: return
-        if (resultCode != Activity.RESULT_OK || data?.data == null) {
-            promise.resolve(null)
-            return
-        }
-        try {
-            val bytes = reactApplicationContext.contentResolver.openInputStream(data.data!!)?.use { stream ->
-                readBoundedBytes(stream, P12_MAX_BYTES)
-            } ?: throw java.io.IOException("Could not open file")
-            promise.resolve(android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "Failed to read picked $label file", e)
-            promise.reject(errorCode, e.message ?: "Failed to read file", e)
-        }
-    }
-
-    init {
-        reactContext.addActivityEventListener(activityEventListener)
-    }
+    private val pickerCoordinator = SafPickerCoordinator(reactContext, moduleScope)
 
     override fun getName(): String = "MtlsBridgeModule"
 
     override fun invalidate() {
         moduleScope.cancel()
-        reactApplicationContext.removeActivityEventListener(activityEventListener)
+        networkMonitor.destroy()
+        pickerCoordinator.dispose()
         super.invalidate()
     }
 
@@ -107,7 +59,7 @@ class MtlsBridgeModule(reactContext: ReactApplicationContext) :
     // calls importClientCert next.
     @ReactMethod
     fun pickClientCertFile(promise: Promise) =
-        launchFilePicker(promise, p12PickerPromise, P12_PICKER_REQUEST, P12_MIME_TYPES)
+        pickCertificateFile(P12_MIME_TYPES, "E_P12_READ", promise)
 
     @ReactMethod
     fun importClientCert(b64: String, password: String, promise: Promise) {
@@ -146,7 +98,7 @@ class MtlsBridgeModule(reactContext: ReactApplicationContext) :
 
     @ReactMethod
     fun clearClientCert(promise: Promise) = executeAsync(promise) {
-        ClientCertSslContextProvider.deleteAndroidKeyStoreClientCert()
+        check(ClientCertSslContextProvider.deleteAndroidKeyStoreClientCert()) { "Could not delete the client certificate" }
         secureStorage.clearKeyChainAlias()
         networkManager.invalidateClientCertCache()
         true
@@ -160,10 +112,11 @@ class MtlsBridgeModule(reactContext: ReactApplicationContext) :
         } else {
             ClientCertSslContextProvider.getAndroidKeyStoreClientCertInfo()
         }
-        if (info == null) {
+        // An alias that reads as nothing is still the one sync uses, so it isn't reported as no certificate.
+        if (info == null && keychainAlias == null) {
             Arguments.createMap().apply { putBoolean("configured", false) }
         } else {
-            buildCertInfoMap(info).apply {
+            (info?.let { buildCertInfoMap(it) } ?: Arguments.createMap()).apply {
                 putBoolean("configured", true)
                 putString("source", if (keychainAlias != null) "keychain" else "p12")
             }
@@ -221,7 +174,7 @@ class MtlsBridgeModule(reactContext: ReactApplicationContext) :
     // Returns the base64 of the picked CA cert file (PEM or DER).
     @ReactMethod
     fun pickServerCaFile(promise: Promise) =
-        launchFilePicker(promise, serverCaPickerPromise, SERVER_CA_PICKER_REQUEST, CA_MIME_TYPES)
+        pickCertificateFile(CA_MIME_TYPES, "E_CA_READ", promise)
 
     /**
      * Validates the base64-encoded X.509 cert and persists it. The cert is then
@@ -268,10 +221,7 @@ class MtlsBridgeModule(reactContext: ReactApplicationContext) :
                 buildCertInfoMap(info).apply { putBoolean("configured", true) }
             } catch (e: Exception) {
                 AppLogger.w(TAG, "Stored server CA could not be parsed: ${e.message}")
-                Arguments.createMap().apply {
-                    putBoolean("configured", true)
-                    putString("error", e.message ?: "CA unreadable")
-                }
+                Arguments.createMap().apply { putBoolean("configured", true) }
             }
         }
     }
@@ -326,43 +276,18 @@ class MtlsBridgeModule(reactContext: ReactApplicationContext) :
     private fun executeAsync(promise: Promise, operation: suspend () -> Any?) =
         moduleScope.launchForPromise(promise, TAG, "E_MTLS", "Operation failed", operation)
 
-    /**
-     * Opens an SAF ACTION_OPEN_DOCUMENT picker filtered by [mimeTypes], reserves the
-     * promise atomically against double-pick races, and rolls back on launch failure.
-     */
-    private fun launchFilePicker(
-        promise: Promise,
-        promiseRef: AtomicReference<Promise?>,
-        requestCode: Int,
-        mimeTypes: Array<String>,
-    ) {
-        val activity = reactApplicationContext.currentActivity
-        if (activity == null) {
-            promise.reject("E_NO_ACTIVITY", "No current activity")
-            return
+    private fun pickCertificateFile(mimeTypes: Array<String>, errorCode: String, promise: Promise) =
+        pickerCoordinator.pickOpenDocument("*/*", mimeTypes, promise, errorCode) { uri ->
+            val bytes = reactApplicationContext.contentResolver.openInputStream(uri)?.use {
+                readBoundedBytes(it, CERT_MAX_BYTES)
+            } ?: throw java.io.IOException("Could not open file")
+            android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
         }
-        if (!promiseRef.compareAndSet(null, promise)) {
-            promise.reject("E_PICKER_BUSY", "A picker is already open")
-            return
-        }
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "*/*"
-            putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes)
-        }
-        try {
-            activity.startActivityForResult(intent, requestCode)
-        } catch (e: Exception) {
-            promiseRef.compareAndSet(promise, null)
-            promise.reject("E_PICKER_LAUNCH", e.message ?: "Failed to launch picker", e)
-        }
-    }
 
     private fun buildCertInfoMap(info: ClientCertSslContextProvider.CertInfo): WritableMap =
         Arguments.createMap().apply {
             putString("subject", info.subject)
             putString("issuer", info.issuer)
-            putDouble("notBefore", info.notBefore.toDouble())
             putDouble("notAfter", info.notAfter.toDouble())
         }
 
@@ -389,9 +314,7 @@ class MtlsBridgeModule(reactContext: ReactApplicationContext) :
 
     companion object {
         private const val TAG = "MtlsBridgeModule"
-        private const val P12_PICKER_REQUEST = 9200
-        private const val SERVER_CA_PICKER_REQUEST = 9201
-        private const val P12_MAX_BYTES = 256 * 1024 // 256 KiB cap - real .p12 / .crt files are well under 20 KiB
+        private const val CERT_MAX_BYTES = 256 * 1024 // 256 KiB cap - real .p12 / .crt files are well under 20 KiB
 
         private val P12_MIME_TYPES = arrayOf(
             "application/x-pkcs12",

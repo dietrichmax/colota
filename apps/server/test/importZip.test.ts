@@ -40,6 +40,58 @@ test("a ZIP with a comment after its directory still opens", async () => {
   )
 })
 
+/** The file's bytes after `change`. */
+async function changed(file: Blob, change: (bytes: Buffer) => Buffer | void): Promise<Blob> {
+  const bytes = Buffer.from(await file.arrayBuffer())
+  return new Blob([Uint8Array.from(change(bytes) ?? bytes)])
+}
+
+async function readAll(file: Blob): Promise<string[]> {
+  const read: string[] = []
+  for (const entry of await zipEntries(file)) for await (const line of entryLines(file, entry)) read.push(line)
+  return read
+}
+
+test("a changed byte fails the entry, though it still reads as text", async () => {
+  // Too short to repeat, so deflate keeps the text's bytes nearly as they are and still inflates.
+  const deflated = zipOf([{ name: "a.jsonl", text: "48.137154" }])
+  const flipped = await changed(deflated, (bytes) => void (bytes[30 + "a.jsonl".length + 3] ^= 4))
+  await assert.rejects(readAll(flipped), /damaged/)
+
+  const stored = zipOf([{ name: "a.jsonl", text: '{"latitude":48.137154}', stored: true }])
+  assert.deepEqual(await readAll(stored), ['{"latitude":48.137154}'])
+  const broken = await changed(stored, (bytes) => void (bytes[bytes.indexOf("137154")] ^= 1))
+  await assert.rejects(readAll(broken), /damaged/)
+  await assert.rejects(entryText(broken, (await zipEntries(broken))[0]), /damaged/)
+})
+
+test("a ZIP cut off by a broken download is told apart from a file that isn't a ZIP", async () => {
+  const whole = zipOf([{ name: "a.jsonl", text: lines(2_000).join("\n") }])
+
+  for (const size of [whole.size - 5, Math.floor(whole.size / 2), 40]) {
+    await assert.rejects(zipEntries(whole.slice(0, size)), (error) => !(error instanceof NotAZip))
+  }
+})
+
+test("a ZIP with a piece missing in the middle is broken, whether its directory moved a little or past the end", async () => {
+  const whole = zipOf([{ name: "a.jsonl", text: lines(2_000).join("\n") }])
+
+  for (const missing of [4, 400]) {
+    const torn = await changed(whole, (bytes) => Buffer.concat([bytes.subarray(0, 100), bytes.subarray(100 + missing)]))
+    await assert.rejects(zipEntries(torn), (error) => !(error instanceof NotAZip))
+  }
+})
+
+test("a ZIP whose end names fewer files than its directory holds is broken, so no file is left out unseen", async () => {
+  const whole = zipOf([
+    { name: "a.jsonl", text: "one" },
+    { name: "b.jsonl", text: "two" }
+  ])
+  const fewer = await changed(whole, (bytes) => void bytes.writeUInt16LE(1, bytes.length - 12))
+
+  await assert.rejects(zipEntries(fewer), /more than its entries/)
+})
+
 test("a file that isn't a ZIP is refused before anything is read from it", async () => {
   await assert.rejects(zipEntries(new Blob(["{}\n{}"])), NotAZip)
 })

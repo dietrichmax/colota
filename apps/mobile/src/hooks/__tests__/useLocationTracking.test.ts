@@ -26,7 +26,7 @@ jest.mock("../../services/NativeLocationService", () => ({
 
 // Mock permissions
 const mockEnsurePermissions = jest.fn().mockResolvedValue(true)
-const mockCheckPermissions = jest.fn().mockResolvedValue({ location: true, background: true, notifications: true })
+const mockCheckPermissions = jest.fn().mockResolvedValue({ location: true, background: true })
 jest.mock("../../services/LocationServicePermission", () => ({
   ensurePermissions: (...args: any[]) => mockEnsurePermissions(...args),
   checkPermissions: (...args: any[]) => mockCheckPermissions(...args)
@@ -53,7 +53,7 @@ beforeEach(() => {
   mockIsTrackingActive.mockResolvedValue(false)
   mockIsServiceRunning.mockResolvedValue(true)
   mockSaveSetting.mockResolvedValue(undefined)
-  mockCheckPermissions.mockResolvedValue({ location: true, background: true, notifications: true })
+  mockCheckPermissions.mockResolvedValue({ location: true, background: true })
   jest.spyOn(console, "log").mockImplementation()
   jest.spyOn(console, "error").mockImplementation()
   jest.spyOn(console, "warn").mockImplementation()
@@ -492,7 +492,7 @@ describe("useLocationTracking", () => {
       expect(result.current.tracking).toBe(true)
 
       mockIsServiceRunning.mockResolvedValue(false)
-      mockCheckPermissions.mockResolvedValue({ location: false, background: false, notifications: true })
+      mockCheckPermissions.mockResolvedValue({ location: false, background: false })
       mockStart.mockClear()
 
       await act(async () => {

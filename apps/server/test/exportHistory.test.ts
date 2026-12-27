@@ -5,6 +5,7 @@ import { RequestError } from "../web/src/api.ts"
 import { fromBase64 } from "../web/src/history/bytes.ts"
 import { exportHistory, exportName, type ExportProgress } from "../web/src/history/exportHistory.ts"
 import { STEP_DAYS } from "../web/src/history/readHistory.ts"
+import type { Trashed } from "../web/src/history/trash.ts"
 import { dateOf } from "../web/src/history/range.ts"
 
 const fixture = JSON.parse(readFileSync(new URL("../../../fixtures/server/v2.json", import.meta.url), "utf8"))
@@ -66,7 +67,7 @@ test("the whole history is read a step at a time and written as one file of ever
 })
 
 test("trashed dates stay out of the export, since the trash hides them everywhere until it is restored", async () => {
-  const exported = async (trash: { from: string; to: string; trashedAt: string }[]) =>
+  const exported = async (trash: Trashed[]) =>
     exportHistory(
       "csv",
       await recoveryKey(),
@@ -78,9 +79,12 @@ test("trashed dates stay out of the export, since the trash hides them everywher
     )
 
   // A UTC day's points lie on the local dates from the one before to the one after.
-  const trashedAt = NOW.toISOString()
-  const hidden = await exported([{ from: dateOf(DAY - 1), to: dateOf(DAY + 1), trashedAt }])
-  const elsewhere = await exported([{ from: dateOf(DAY + 2), to: dateOf(DAY + 2), trashedAt }])
+  const trashed = (from: number, to: number): Trashed => ({
+    content: { kind: "days", from: dateOf(from), to: dateOf(to), points: 1 },
+    trashedAt: NOW.toISOString()
+  })
+  const hidden = await exported([trashed(DAY - 1, DAY + 1)])
+  const elsewhere = await exported([trashed(DAY + 2, DAY + 2)])
 
   assert.equal(hidden.points, 0)
   assert.equal((await hidden.file.text()).trim().split("\n").length, 1, "the header alone")

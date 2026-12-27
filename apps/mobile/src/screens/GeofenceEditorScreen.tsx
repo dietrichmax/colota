@@ -154,23 +154,35 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
   }, [])
 
   const handleSave = useCallback(async () => {
-    if (!name.trim()) {
+    const trimmedName = name.trim()
+    if (!trimmedName) {
       showAlert(t("geofenceEditor.missingName.title"), t("geofenceEditor.missingName.message"), "warning")
       return
     }
-    if (radius <= 0) {
+    if (!(Number(radiusStr) > 0)) {
       showAlert(t("geofenceEditor.invalidRadius.title"), t("geofenceEditor.invalidRadius.message"), "warning")
       return
     }
-    const effectiveHeartbeat = parsePositiveInt(heartbeatIntervalStr, 15)
-    const effectiveTimeout = parsePositiveInt(motionlessTimeoutStr, 10)
+    const effectiveHeartbeat = parsePositiveInt(heartbeatIntervalStr, Number(savedState.current.heartbeatIntervalStr))
+    const effectiveTimeout = parsePositiveInt(motionlessTimeoutStr, Number(savedState.current.motionlessTimeoutStr))
 
     setSaving(true)
     try {
+      if (!isEditing || trimmedName !== savedState.current.name) {
+        const geofences = await NativeLocationService.getGeofences()
+        if (geofences.some((g) => g.id !== geofenceId && g.name === trimmedName)) {
+          showAlert(
+            t("geofenceEditor.duplicateName.title"),
+            t("geofenceEditor.duplicateName.message", { name: trimmedName }),
+            "warning"
+          )
+          return
+        }
+      }
       if (isEditing && geofenceId) {
         await NativeLocationService.updateGeofence({
           id: geofenceId,
-          name: name.trim(),
+          name: trimmedName,
           lat: coord?.lat,
           lon: coord?.lon,
           radius,
@@ -188,7 +200,7 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
           return
         }
         await NativeLocationService.createGeofence({
-          name: name.trim(),
+          name: trimmedName,
           lat: coord.lat,
           lon: coord.lon,
           radius,
@@ -213,6 +225,7 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
     name,
     coord,
     radius,
+    radiusStr,
     pauseTracking,
     pauseOnWifi,
     pauseOnMotionless,
@@ -286,8 +299,8 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
           />
         </Card>
 
-        <SectionTitle>{t("geofenceEditor.section.pause")}</SectionTitle>
-        <Card rows style={[styles.card, styles.cardTail]}>
+        <SectionTitle>{t("geofenceEditor.section.recording")}</SectionTitle>
+        <Card rows style={styles.card}>
           <SettingRow label={t("geofenceEditor.pause")} hint={t("geofenceEditor.pause.hint")}>
             <Toggle
               accessibilityLabel={t("geofenceEditor.pause")}
@@ -296,7 +309,12 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
               onValueChange={setPauseTracking}
             />
           </SettingRow>
+        </Card>
 
+        <SectionTitle hint={pauseTracking ? t("geofenceEditor.section.gps.hint") : undefined}>
+          {t("geofenceEditor.section.gps")}
+        </SectionTitle>
+        <Card rows style={styles.card}>
           <SettingRow label={t("geofenceEditor.wifi")} hint={t("geofenceEditor.wifi.hint")} disabled={!pauseTracking}>
             <Toggle
               accessibilityLabel={t("geofenceEditor.wifi")}
@@ -336,11 +354,24 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
                 />
               </SettingRow>
               {!isPositiveInt(motionlessTimeoutStr) && (
-                <FieldMessage variant="error">{t("geofenceEditor.atLeastMinute")}</FieldMessage>
+                <FieldMessage variant="error" style={styles.nestedError}>
+                  {t("geofenceEditor.atLeastMinute")}
+                </FieldMessage>
               )}
             </View>
           )}
 
+          {pauseTracking && pauseOnWifi && pauseOnMotionless && (
+            <View style={[styles.combinedNote, { borderTopColor: colors.divider }]}>
+              <Text style={[styles.combinedNoteText, { color: colors.textSecondary }]}>
+                {t("geofenceEditor.combined")}
+              </Text>
+            </View>
+          )}
+        </Card>
+
+        <SectionTitle>{t("geofenceEditor.section.reports")}</SectionTitle>
+        <Card rows style={styles.card}>
           <SettingRow
             label={t("geofenceEditor.heartbeat")}
             hint={t("geofenceEditor.heartbeat.hint")}
@@ -373,16 +404,10 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
                 />
               </SettingRow>
               {!isPositiveInt(heartbeatIntervalStr) && (
-                <FieldMessage variant="error">{t("geofenceEditor.atLeastMinute")}</FieldMessage>
+                <FieldMessage variant="error" style={styles.nestedError}>
+                  {t("geofenceEditor.atLeastMinute")}
+                </FieldMessage>
               )}
-            </View>
-          )}
-
-          {pauseTracking && pauseOnWifi && pauseOnMotionless && (
-            <View style={[styles.combinedNote, { borderTopColor: colors.divider }]}>
-              <Text style={[styles.combinedNoteText, { color: colors.textSecondary }]}>
-                {t("geofenceEditor.combined")}
-              </Text>
             </View>
           )}
         </Card>
@@ -394,8 +419,8 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
           disabled={
             saving ||
             (isEditing && !hasChanges) ||
-            (heartbeatEnabled && !isPositiveInt(heartbeatIntervalStr)) ||
-            (pauseOnMotionless && !isPositiveInt(motionlessTimeoutStr))
+            (pauseTracking && heartbeatEnabled && !isPositiveInt(heartbeatIntervalStr)) ||
+            (pauseTracking && pauseOnMotionless && !isPositiveInt(motionlessTimeoutStr))
           }
           icon={Check}
         />
@@ -408,7 +433,6 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
 }
 
 const styles = StyleSheet.create({
-  cardTail: { paddingBottom: space.lg },
   content: { padding: space.lg, paddingBottom: space.xxl },
   card: { marginBottom: space.lg },
   nameInput: { flex: 1 },
@@ -417,9 +441,10 @@ const styles = StyleSheet.create({
     marginTop: space.md,
     marginStart: space.lg
   },
+  nestedError: { marginBottom: space.lg },
   combinedNote: {
     marginTop: space.sm,
-    paddingTop: space.md,
+    paddingVertical: space.md,
     borderTopWidth: StyleSheet.hairlineWidth
   },
   combinedNoteText: {

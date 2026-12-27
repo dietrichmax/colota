@@ -123,11 +123,13 @@ export function Calendar({ marked, today, start, isDisabled, onPick, onHover }: 
         )}
         <button
           type="button"
-          className="calendar-title"
+          className="pressable calendar-title"
           aria-label={
             pane.kind === "days"
               ? `Choose a year and month, ${formatDate(month, { month: "long", year: "numeric" })}`
-              : "Back to the days"
+              : pane.kind === "months"
+                ? `Choose a year, ${pane.year}`
+                : "Back to the days"
           }
           aria-expanded={pane.kind !== "days"}
           onClick={() =>
@@ -196,9 +198,9 @@ export function Calendar({ marked, today, start, isDisabled, onPick, onHover }: 
                         type="button"
                         data-date={date}
                         tabIndex={date === focus ? 0 : -1}
-                        className={
-                          [chosen && "chosen", date === today && "today"].filter(Boolean).join(" ") || undefined
-                        }
+                        className={["pressable", chosen && "chosen", date === today && "today"]
+                          .filter(Boolean)
+                          .join(" ")}
                         aria-label={
                           formatDate(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) +
                           (date === today ? ", today" : "")

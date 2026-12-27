@@ -2,7 +2,6 @@ import { APP_LOG_COVERAGE, buildAppLog, buildExportHeader, getMergedLogs } from 
 
 const mockGetLogEntries = jest.fn()
 const mockGetNativeLogs = jest.fn()
-const mockWriteFile = jest.fn()
 const mockShareFile = jest.fn()
 
 jest.mock("../logger", () => ({
@@ -14,7 +13,6 @@ jest.mock("../logger", () => ({
 jest.mock("../../services/NativeLocationService", () => {
   const service = {
     getNativeLogs: (...args: any[]) => mockGetNativeLogs(...args),
-    writeFile: (...args: any[]) => mockWriteFile(...args),
     shareFile: (...args: any[]) => mockShareFile(...args)
   }
   return { __esModule: true, default: service }
@@ -24,7 +22,6 @@ beforeEach(() => {
   jest.clearAllMocks()
   mockGetLogEntries.mockReturnValue([])
   mockGetNativeLogs.mockResolvedValue([])
-  mockWriteFile.mockResolvedValue("/tmp/logs.txt")
   mockShareFile.mockResolvedValue(undefined)
 })
 

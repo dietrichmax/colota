@@ -210,7 +210,10 @@ class ColotaReconcileTest {
         }
 
     /** One pass on a new [ColotaSync], as after a restart. */
-    private suspend fun sync(now: Long) = withTimeout(30_000) { ColotaSync(db, colotaKeys).sync(server.api) { now } }
+    private suspend fun sync(now: Long) = withTimeout(30_000) {
+        server.now = now
+        ColotaSync(db, colotaKeys).sync(server.api) { now }
+    }
 
     /** Every point the phone holds of [days] is on the server once, and nothing was refused or lost. */
     private fun assertWhole(days: IntRange) {

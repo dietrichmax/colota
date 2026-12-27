@@ -201,6 +201,10 @@ describe("API_TEMPLATES", () => {
     expect(API_TEMPLATES.phonetrack.fieldMap.bear).toBe("bearing")
   })
 
+  it("phonetrack points at logPost, the PhoneTrack route that reads its field names", () => {
+    expect(API_TEMPLATES.phonetrack.endpointExample).toContain("/apps/phonetrack/logPost/")
+  })
+
   it("traccar uses GET method", () => {
     expect(API_TEMPLATES.traccar.httpMethod).toBe("GET")
   })

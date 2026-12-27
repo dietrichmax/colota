@@ -87,6 +87,14 @@ describe("LocationTable", () => {
     mockTimeFormat = "24h"
   })
 
+  it("turns off Android's subview clipping on both panes, which crashes Fabric when rows are added", () => {
+    const { UNSAFE_getAllByType } = renderTable()
+
+    const panes = UNSAFE_getAllByType(FlatList)
+    expect(panes).toHaveLength(2)
+    for (const pane of panes) expect(pane.props.removeClippedSubviews).toBe(false)
+  })
+
   it("widens the time column on a 12-hour clock so the seconds and the period both fit", () => {
     mockTimeFormat = "12h"
     const { getByTestId } = renderTable()

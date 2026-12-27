@@ -84,14 +84,14 @@ test("the clock row itself says what an hour off breaks, since the note only nam
 
 const emailRow = (mail: MailCheck | null) => setupChecks({ ...healthy, mail }).find((check) => check.title === "Email")!
 
-test("a backup folder the server can't write fails with the lines that mount one", () => {
+test("a backup folder the server can't write fails with the command that hands it over", () => {
   const [backups] = setupChecks({
     ...healthy,
     server: { ...healthy.server, backups: { dir: "/backups", writable: false } }
   }).filter((check) => check.ok === false)
 
   assert.equal(backups.title, "Backups")
-  assert.match(backups.fix!.code, /chown 65532:65532 backups[\s\S]+- \.\/backups:\/backups$/)
+  assert.equal(backups.fix!.code, "sudo chown 65532:65532 backups")
 })
 
 test("mail left off is said but not counted, since the server works without it", () => {

@@ -21,7 +21,6 @@ type TrackingContextType = {
   setSettings: (s: Settings) => Promise<void>
   updateSettingsLocal: (s: Settings) => void
   tracking: boolean
-  isLoading: boolean
   settingsHydrated: boolean
   error: Error | null
   activeProfileName: string | null
@@ -105,9 +104,7 @@ export function parseRawSettings(allRaw: Record<string, string>): Settings {
  */
 export function TrackingProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettingsState] = useState<Settings>(DEFAULT_SETTINGS)
-  // Distinct from isLoading, which the safety timeout below flips without ever filling settings.
   const [hydrated, setHydrated] = useState(false)
-  const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<Error | null>(null)
   const [activeProfileName, setActiveProfileName] = useState<string | null>(null)
   const [activeProfileId, setActiveProfileId] = useState<number | null>(null)
@@ -225,28 +222,15 @@ export function TrackingProvider({ children }: { children: React.ReactNode }) {
           setError(err instanceof Error ? err : new Error(String(err)))
         }
       } finally {
-        if (isMountedRef.current) {
-          setIsLoading(false)
-        }
         hasInitializedRef.current = true
       }
     }
 
     init()
 
-    // Safety timeout: force isLoading=false if init hangs
-    const timeout = setTimeout(() => {
-      if (isMountedRef.current && !hasInitializedRef.current) {
-        logger.error("[TrackingContext] Initialization timed out after 5s, forcing ready state")
-        setIsLoading(false)
-        hasInitializedRef.current = true
-      }
-    }, 5000)
-
     // Cleanup function
     return () => {
       isMountedRef.current = false
-      clearTimeout(timeout)
     }
   }, [internalReconnect, setSettings])
 
@@ -332,7 +316,6 @@ export function TrackingProvider({ children }: { children: React.ReactNode }) {
       setSettings,
       updateSettingsLocal: setSettingsState,
       tracking,
-      isLoading,
       settingsHydrated: hydrated,
       error,
       activeProfileName,
@@ -344,7 +327,6 @@ export function TrackingProvider({ children }: { children: React.ReactNode }) {
     [
       settings,
       tracking,
-      isLoading,
       hydrated,
       error,
       activeProfileName,

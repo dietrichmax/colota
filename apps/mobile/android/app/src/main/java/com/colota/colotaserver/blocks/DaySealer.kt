@@ -70,10 +70,13 @@ internal class DaySealer(private val maxPendingBytes: Int) {
 
     /** See [ColotaSync.seal]; the caller holds the pass lock. */
     fun seal(db: SQLiteDatabase, account: SyncAccount, blockKey: ByteArray, nowSeconds: Long): Int {
+        val held = held(db)
         var pending = pendingBytes(db)
         var sealed = 0
         for (day in daysToSeal(db, nowSeconds)) {
-            if (pending >= maxPendingBytes) break
+            // Newest first. A backlog the server refuses must not keep the days recorded after it from going up.
+            val waiting = if (day > held.newestDay) pending - held.bytes else pending
+            if (waiting >= maxPendingBytes) break
             try {
                 val bytes = sealDay(db, account, blockKey, day, nowSeconds) ?: continue
                 pending += bytes
@@ -89,6 +92,16 @@ internal class DaySealer(private val maxPendingBytes: Int) {
     private fun pendingBytes(db: SQLiteDatabase): Long =
         db.rawQuery("SELECT COALESCE(SUM(LENGTH(bytes)), 0) FROM $BLOCKS WHERE state = $PENDING", null)
             .use { it.moveToFirst(); it.getLong(0) }
+
+    private class Held(val bytes: Long, val newestDay: Int)
+
+    /** The blocks of refused days still kept here. */
+    private fun held(db: SQLiteDatabase): Held =
+        db.rawQuery(
+            "SELECT COALESCE(SUM(LENGTH(b.bytes)), 0), COALESCE(MAX(b.day), 0) FROM $BLOCKS b JOIN $DAYS d " +
+                "ON d.day = b.day WHERE b.state = $PENDING AND d.refused IS NOT NULL",
+            null
+        ).use { it.moveToFirst(); Held(it.getLong(0), it.getInt(1)) }
 
     private fun daysToSeal(db: SQLiteDatabase, nowSeconds: Long): List<Int> {
         val tomorrow = nowSeconds / SECONDS_PER_DAY + 1

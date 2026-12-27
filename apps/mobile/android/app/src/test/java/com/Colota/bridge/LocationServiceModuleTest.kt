@@ -17,6 +17,7 @@ import androidx.documentfile.provider.DocumentFile
 import com.Colota.data.DatabaseHelper
 import com.Colota.data.GeofenceHelper
 import com.Colota.data.ProfileHelper
+import com.Colota.data.SettingsKeys
 import com.Colota.data.getDailyStats
 import com.Colota.service.LocationForegroundService
 import com.Colota.service.TrackingWatchdogScheduler
@@ -249,7 +250,7 @@ class LocationServiceModuleTest {
     }
 
     /**
-     * `remaining` is the whole completion contract. A pass caps at MAX_BATCHES_PER_SYNC, so the
+     * `remaining` is the whole completion contract. Points recorded during a pass can stay queued, so the
      * running count need not reach the queue it started with, and a tick carrying the key would end
      * the caller's flush on the first batch.
      */
@@ -340,27 +341,21 @@ class LocationServiceModuleTest {
     // ========================================================================
 
     @Test
-    fun `sendChargingStateEvent emits onChargingStateChanged when charging`() {
-        assertTrue(LocationServiceModule.sendChargingStateEvent(true))
-        verify { mockEmitter.emit("onChargingStateChanged", any()) }
-    }
-
-    @Test
-    fun `sendChargingStateEvent emits onChargingStateChanged when discharging`() {
-        assertTrue(LocationServiceModule.sendChargingStateEvent(false))
+    fun `sendChargingStateEvent emits onChargingStateChanged`() {
+        assertTrue(LocationServiceModule.sendChargingStateEvent())
         verify { mockEmitter.emit("onChargingStateChanged", any()) }
     }
 
     @Test
     fun `sendChargingStateEvent returns false when no context`() {
         setCompanionField("reactContextRef", WeakReference<ReactApplicationContext>(null))
-        assertFalse(LocationServiceModule.sendChargingStateEvent(true))
+        assertFalse(LocationServiceModule.sendChargingStateEvent())
     }
 
     @Test
     fun `sendChargingStateEvent returns false when no active react instance`() {
         every { mockContext.hasActiveReactInstance() } returns false
-        assertFalse(LocationServiceModule.sendChargingStateEvent(true))
+        assertFalse(LocationServiceModule.sendChargingStateEvent())
     }
 
     // ========================================================================
@@ -383,6 +378,19 @@ class LocationServiceModuleTest {
     fun `sendLocationStateEvent returns false when no context`() {
         setCompanionField("reactContextRef", WeakReference<ReactApplicationContext>(null))
         assertFalse(LocationServiceModule.sendLocationStateEvent(true))
+    }
+
+    /** A React reload builds a new module, so the old one's callback would stay registered until the app process ends. */
+    @Test
+    fun `invalidate unregisters the network callback`() {
+        val connectivity = mockk<ConnectivityManager>(relaxed = true)
+        val registered = slot<ConnectivityManager.NetworkCallback>()
+        every { connectivity.registerDefaultNetworkCallback(capture(registered)) } just Runs
+        every { mockContext.getSystemService(Context.CONNECTIVITY_SERVICE) } returns connectivity
+
+        LocationServiceModule(mockContext).invalidate()
+
+        verify(exactly = 1) { connectivity.unregisterNetworkCallback(registered.captured) }
     }
 
     // ========================================================================
@@ -1192,6 +1200,27 @@ class LocationServiceModuleTest {
         assertEquals(CrashReport.savedAt().toDouble(), crashTime())
     }
 
+    // Two zones can share a name, so the list marks the one you are in by its id.
+    @Test
+    fun `checkCurrentPauseZone names the zone and its id`() {
+        val db = stubDatabase()
+        every { db.getSetting(SettingsKeys.PAUSE_ZONE_NAME) } returns "Home"
+        every { db.getSetting(SettingsKeys.PAUSE_ZONE_ID) } returns "7"
+        lateinit var settled: Promise
+
+        awaitPromise { promise ->
+            settled = promise
+            LocationServiceModule(mockContext).checkCurrentPauseZone(promise)
+        }
+
+        verify {
+            settled.resolve(match {
+                val zone = it as JavaOnlyMap
+                zone.getInt("zoneId") == 7 && zone.getString("zoneName") == "Home"
+            })
+        }
+    }
+
     // Each scan holds a pooled connection, and the recording service needs one for every fix.
     @Test
     fun `month scans run one at a time`() {
@@ -1252,7 +1281,7 @@ class LocationServiceModuleTest {
                     rows.getMap(1)?.getString("note") == "Coffee stop"
             })
         }
-        verify(exactly = 0) { db.getLocationsByDateRange(any(), any(), any(), any()) }
+        verify(exactly = 0) { db.getLocationsByDateRange(any(), any()) }
     }
 
     @Test

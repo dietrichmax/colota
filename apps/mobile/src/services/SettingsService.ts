@@ -35,9 +35,7 @@ export const SettingsService = {
       case "distance":
         // JS key: 'distance' → Native key: 'minUpdateDistance'
         await NativeLocationService.saveSetting("minUpdateDistance", value.toString())
-        // Also save as 'distance' for JS hydration
-        stringValue = value.toString()
-        break
+        return
 
       case "syncInterval":
       case "retryInterval":

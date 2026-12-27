@@ -6,14 +6,12 @@
 package com.Colota.bridge
 
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.bluetooth.BluetoothManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import androidx.core.content.ContextCompat
-import com.Colota.BuildConfig
 import com.Colota.data.DatabaseHelper
 import com.Colota.data.GeofenceHelper
 import com.Colota.data.ProfileHelper
@@ -44,10 +42,10 @@ import com.Colota.util.AppFileLogger
 import com.Colota.util.CrashReport
 import com.Colota.util.FileOperations
 import com.Colota.util.LogExportMerger
+import com.Colota.util.SafPickerCoordinator
 import com.Colota.util.AppLogger
 import com.Colota.util.SecureStorageHelper
 import com.facebook.react.bridge.Arguments
-import com.facebook.react.bridge.BaseActivityEventListener
 import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -93,9 +91,7 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
     // Parallel month scans can take every pooled connection, the writer's included.
     private val monthScanMutex = Mutex()
 
-    // @ReactMethod writes, onActivityResult reads on the main thread - CAS prevents double-pick races.
-    private val safPickerPromise = java.util.concurrent.atomic.AtomicReference<Promise?>(null)
-    private val SAF_PICKER_REQUEST = 9002
+    private val pickerCoordinator = SafPickerCoordinator(reactContext, moduleScope)
 
     private val chargingReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -107,25 +103,9 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
     }
     private var chargingReceiverRegistered = false
 
-    private val activityEventListener = object : BaseActivityEventListener() {
-        override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
-            if (requestCode != SAF_PICKER_REQUEST) return
-            val promise = safPickerPromise.getAndSet(null) ?: return
-            if (resultCode != Activity.RESULT_OK || data?.data == null) {
-                promise.resolve(null)
-                return
-            }
-            val uri = data.data!!
-            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            reactApplicationContext.contentResolver.takePersistableUriPermission(uri, flags)
-            promise.resolve(uri.toString())
-        }
-    }
-
     init {
         reactContextRef = WeakReference(reactContext)
         reactContext.addLifecycleEventListener(this)
-        reactContext.addActivityEventListener(activityEventListener)
     }
 
     companion object {
@@ -195,7 +175,10 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
         fun sendTrackingStartedEvent(reason: String): Boolean =
             emit("onTrackingStarted") { putString("reason", reason) }
 
-        /** Fires after each Colota Server pass; `ColotaServerModule.getStatus` says how it ended. */
+        /**
+         * Fires after each Colota Server pass and once the server took the phone ID; `ColotaServerModule.getStatus`
+         * says how sync stands.
+         */
         @JvmStatic
         fun sendColotaSyncEvent(): Boolean = emit("onColotaSync") {}
 
@@ -214,7 +197,6 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
             return emit("onProfileSwitch") {
                 if (profileName != null) putString("profileName", profileName) else putNull("profileName")
                 if (profileId != null) putInt("profileId", profileId) else putNull("profileId")
-                putBoolean("isDefault", profileName == null)
             }
         }
 
@@ -252,8 +234,8 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
             }
 
         @JvmStatic
-        fun sendChargingStateEvent(isPlugged: Boolean): Boolean =
-            emit("onChargingStateChanged") { putBoolean("isPlugged", isPlugged) }
+        fun sendChargingStateEvent(): Boolean =
+            emit("onChargingStateChanged") {}
 
         @JvmStatic
         fun sendLocationStateEvent(locationEnabled: Boolean): Boolean =
@@ -285,7 +267,7 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
         // Cache invalidation needed because DeviceInfoHelper caches battery status
         // for 60s; without this the dashboard re-poll could see stale "discharging".
         deviceInfo.invalidateBatteryCache()
-        sendChargingStateEvent(isPlugged)
+        sendChargingStateEvent()
     }
 
     internal fun resyncChargingState() {
@@ -322,7 +304,9 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
     }
 
     override fun invalidate() {
+        pickerCoordinator.dispose()
         moduleScope.cancel()
+        networkMonitor.destroy()
         reactContextRef.clear()
         super.invalidate()
     }
@@ -390,15 +374,6 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
-    fun getTableData(tableName: String, limit: Int, offset: Int, promise: Promise) = 
-        executeAsync(promise) {
-            val rawData = dbHelper.getTableData(tableName, limit, offset)
-            Arguments.createArray().apply {
-                rawData.forEach { row -> pushMap(Arguments.makeNativeMap(row)) }
-            }
-        }
-
-    @ReactMethod
     fun getLocationsByDateRange(startTimestamp: Double, endTimestamp: Double, promise: Promise) =
         executeAsync(promise) {
             Arguments.createArray().apply {
@@ -428,15 +403,6 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
             val days = monthScanMutex.withLock {
                 dbHelper.getDaysWithData(startTimestamp.toLong(), endTimestamp.toLong())
             }
-            Arguments.createArray().apply {
-                days.forEach { pushString(it) }
-            }
-        }
-
-    @ReactMethod
-    fun getDaysWithNotes(startTimestamp: Double, endTimestamp: Double, promise: Promise) =
-        executeAsync(promise) {
-            val days = dbHelper.getDaysWithNotes(startTimestamp.toLong(), endTimestamp.toLong())
             Arguments.createArray().apply {
                 days.forEach { pushString(it) }
             }
@@ -718,6 +684,7 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
         }
 
         Arguments.createMap().apply {
+            dbHelper.getSetting(SettingsKeys.PAUSE_ZONE_ID)?.toIntOrNull()?.let { putInt("zoneId", it) }
             putString("zoneName", zoneName)
             putString("pauseReason", reason)
         }
@@ -838,17 +805,6 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
         })
     }
 
-    @ReactMethod
-    fun recheckProfiles(promise: Promise) {
-        try {
-            triggerProfileRecheck()
-            promise.resolve(true)
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "Profile recheck failed", e)
-            promise.reject("RECHECK_ERROR", e.message, e)
-        }
-    }
-
     private fun triggerProfileRecheck() {
         if (!LocationForegroundService.isRunning) return
         try {
@@ -856,12 +812,6 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
         } catch (e: Exception) {
             AppLogger.w(TAG, "Profile recheck skipped: service not running")
         }
-    }
-
-    @ReactMethod
-    fun recheckZoneSettings(promise: Promise) {
-        triggerZoneRecheck() 
-        promise.resolve(null)
     }
 
     @ReactMethod
@@ -988,11 +938,6 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
-    fun writeFile(fileName: String, content: String, promise: Promise) = 
-        executeAsync(promise) { fileOps.writeFile(fileName, content) }
-
-
-    @ReactMethod
     fun shareFile(filePath: String, mimeType: String, title: String, promise: Promise) = 
         executeAsync(promise) { fileOps.shareFile(filePath, mimeType, title) }
 
@@ -1008,14 +953,6 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
             }
         }
     }
-
-    @ReactMethod
-    fun deleteFile(filePath: String, promise: Promise) =
-        executeAsync(promise) { fileOps.deleteFile(filePath) }
-
-    @ReactMethod
-    fun getCacheDirectory(promise: Promise) =
-        executeAsync(promise) { fileOps.getCacheDirectory() }
 
     @ReactMethod
     fun getAllAuthConfig(promise: Promise) = executeAsync(promise) {
@@ -1034,14 +971,6 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
             config.getString(jsKey)?.let { secureStorage.putString(storageKey, it) }
         }
         true
-    }
-
-    @ReactMethod
-    fun getAuthHeaders(promise: Promise) = executeAsync(promise) {
-        val headers = secureStorage.getAuthHeaders()
-        Arguments.createMap().apply {
-            headers.forEach { (k, v) -> putString(k, v) }
-        }
     }
 
     @ReactMethod
@@ -1142,27 +1071,7 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
     // =========================================================================
 
     @ReactMethod
-    fun pickExportDirectory(promise: Promise) {
-        val activity = reactApplicationContext.currentActivity
-        if (activity == null) {
-            promise.reject("E_NO_ACTIVITY", "No current activity")
-            return
-        }
-        if (!safPickerPromise.compareAndSet(null, promise)) {
-            promise.reject("E_PICKER_BUSY", "A picker is already open")
-            return
-        }
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-            addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-        }
-        try {
-            activity.startActivityForResult(intent, SAF_PICKER_REQUEST)
-        } catch (e: Exception) {
-            safPickerPromise.compareAndSet(promise, null)
-            promise.reject("E_PICKER_LAUNCH", e.message ?: "Failed to launch picker", e)
-        }
-    }
+    fun pickExportDirectory(promise: Promise) = pickerCoordinator.pickDirectory(promise)
 
     @ReactMethod
     fun scheduleAutoExport(promise: Promise) = executeAsync(promise) {

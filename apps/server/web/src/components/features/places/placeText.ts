@@ -5,6 +5,7 @@
 
 import { placeAt } from "../../../../../../../packages/shared/src/stays.ts"
 import { formatDate, spanOf } from "../../../history/range.ts"
+import { ListTooLong, UnreadableList } from "../../../utils/sealedList.ts"
 import type { StepProgress } from "../../../history/readHistory.ts"
 import type { NamedPlace } from "../../../../../../../packages/shared/src/places.ts"
 import type { HistoryStay } from "../../../places/visits.ts"
@@ -20,6 +21,9 @@ export const namedOn = (place: NamedPlace) =>
   `Named by you on ${formatDate(localDate(place.added), { day: "numeric", month: "short", year: "numeric" })}`
 
 export const addedText = (place: NamedPlace, today: string) => dayText(localDate(place.added), today)
+
+export const elsewhereText = (name: string) =>
+  `Every stay within the distance below gets this name, on every day. ${name} keeps the stays nearer to it.`
 
 export const countingText = (progress: StepProgress | null) =>
   `Counting visits in your history${progress?.total ? `, ${Math.floor((progress.done / progress.total) * 100)}%` : ""}`
@@ -47,9 +51,16 @@ export function placeStats(visits: readonly HistoryStay[], today: string) {
       label: `${visits.length === 1 ? "visit" : "visits"} since ${dayText(first.date, today)}`
     },
     { value: dayText(last.date, today), label: `last visit, ${timeOf(last)}` },
-    { value: duration(spent), label: "time spent here" },
-    { value: duration(spent / visits.length), label: "average visit" }
+    { value: duration(spent), label: "estimated time here" },
+    { value: duration(spent / visits.length), label: "estimated average visit" }
   ]
+}
+
+/** Why a change to the places wasn't saved. */
+export function saveProblem(error: unknown, failed = "Saving", done = "saved"): string {
+  if (error instanceof UnreadableList) return `Your places couldn't be opened, so nothing was ${done}.`
+  if (error instanceof ListTooLong) return "Your list of places is full. Delete a place and try again."
+  return `${failed} didn't work. Try again.`
 }
 
 /** What deleting a place does to the history, by its visits, null while they are counted. */

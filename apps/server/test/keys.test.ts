@@ -155,7 +155,7 @@ test("account and phone IDs chosen by phones are unique on the whole server", as
   await register(await pairPhone(), phone)
   const household = randomUUID()
   const ben = randomUUID()
-  await superuser.query("insert into households (id, name) values ($1, 'Ben')", [household])
+  await superuser.query("insert into households (id) values ($1)", [household])
   await superuser.query("insert into users values ($1, $2, 'Ben', 'ben@example.com', 'x', 'admin')", [ben, household])
 
   // Unique indexes work across households, which row-level security can't hide.

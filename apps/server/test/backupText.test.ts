@@ -64,7 +64,7 @@ test("a backup says Today, Yesterday or its date before the time, by the browser
 })
 
 test("a restore says while it runs that requests wait, and afterwards where the state before it went", () => {
-  const started = { name: "a.backup", startedAt: "2026-12-13T10:00:00.000Z" }
+  const started = { name: "a.backup" }
   assert.match(restoreText({ ...started, state: "running" }), /^Restoring a\.backup\. Requests to the server wait/)
   const createdAt = "2026-12-12T02:00:00.000Z"
   assert.equal(

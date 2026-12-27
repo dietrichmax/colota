@@ -29,8 +29,7 @@ import { BrowserReadingCard } from "../components/features/colotaServer/BrowserR
 import { LiveLinksCard } from "../components/features/colotaServer/LiveLinksCard"
 import { SyncNowCard } from "../components/features/colotaServer/SyncNowCard"
 import { UnpairButton } from "../components/features/colotaServer/UnpairButton"
-import ColotaServerService, { type SyncStatus } from "../services/ColotaServerService"
-import NativeLocationService from "../services/NativeLocationService"
+import ColotaServerService, { type PairingState, type SyncStatus } from "../services/ColotaServerService"
 import { showAlert } from "../services/modalService"
 import { describeSyncStatus } from "../utils/colotaSyncStatus"
 import { logger } from "../utils/logger"
@@ -48,8 +47,9 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
   const [server, setServer] = useState<string | null | undefined>(undefined)
   // "other" while the account records on another phone, so this one takes it over instead of creating it.
   const [account, setAccount] = useState<"none" | "other" | "own">("none")
-  // The server removed this phone or another phone took over, so it can only unpair.
-  const [removed, setRemoved] = useState(false)
+  // A removed phone can only unpair, an outdated app goes on under a note.
+  const [pairing, setPairing] = useState<PairingState>("paired")
+  const removed = pairing === "removed"
   const [busy, setBusy] = useState(false)
   // A second tap before the re-render would otherwise clear `busy` while the first prompt is open.
   const busyRef = useRef(false)
@@ -88,7 +88,7 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
     const turn = ++wrappedKeyTurn.current
     const value = await ColotaServerService.hasWrappedKey().catch((err) => {
       logger.error("[ColotaServer] Failed to read the account:", err?.code)
-      return null
+      return wrappedKeyNow.current
     })
     if (turn === wrappedKeyTurn.current) putWrappedKey(value)
   }, [putWrappedKey])
@@ -120,13 +120,13 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
       if (hasAccount) readWrappedKey()
       else putWrappedKey(keys?.wrappedKey ?? null)
       // Asked after the screen shows, so an offline phone doesn't wait for the server's timeout.
-      setRemoved(
+      setPairing(
         paired
-          ? await ColotaServerService.isRemoved().catch((err) => {
+          ? await ColotaServerService.pairingState().catch((err) => {
               logger.error("[ColotaServer] Failed to read the device:", err?.code)
-              return false
+              return "paired" as const
             })
-          : false
+          : "paired"
       )
     } catch (err) {
       logger.error("[ColotaServer] Failed to read the pairing:", err)
@@ -195,7 +195,7 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
     setAccount("own")
     // The service starts the upload loop only on a full start, so a running one is restarted.
     await restartTracking().catch((err) => logger.error("[ColotaServer] Restart failed:", err))
-    await NativeLocationService.manualFlush().catch((err) => logger.error("[ColotaServer] First sync failed:", err))
+    await ColotaServerService.syncNow().catch((err) => logger.error("[ColotaServer] First sync failed:", err))
     readWrappedKey()
   }
 
@@ -238,9 +238,28 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
     />
   )
 
+  const problemCard = (problem: "removed" | "outdated") => (
+    <Card rows>
+      <StateLine
+        icon={CircleAlert}
+        iconColor={problem === "removed" ? colors.error : colors.warning}
+        label={t(`colotaServer.status.${problem}`)}
+        caption={host}
+        testID={`${problem}-line`}
+      />
+      <Divider tight />
+      <View style={styles.detail}>
+        <Description>{t(`colotaServer.${problem}`)}</Description>
+      </View>
+    </Card>
+  )
+
   return (
     <Container>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {server && pairing === "outdated" && !recovery && !askPassword && (
+          <View style={styles.section}>{problemCard("outdated")}</View>
+        )}
         {recovery ? (
           <RecoveryWordsView
             words={recovery.words}
@@ -264,19 +283,7 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
           <>
             <View style={styles.section}>
               <SectionTitle>{t("common.server")}</SectionTitle>
-              <Card rows>
-                <StateLine
-                  icon={CircleAlert}
-                  iconColor={colors.error}
-                  label={t("colotaServer.status.removed")}
-                  caption={host}
-                  testID="removed-line"
-                />
-                <Divider tight />
-                <View style={styles.detail}>
-                  <Description>{t("colotaServer.removed")}</Description>
-                </View>
-              </Card>
+              {problemCard("removed")}
             </View>
             {unpairButton}
           </>

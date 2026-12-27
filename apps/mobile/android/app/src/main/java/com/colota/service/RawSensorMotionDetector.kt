@@ -16,6 +16,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.os.SystemClock
+import androidx.annotation.VisibleForTesting
 import com.Colota.BuildConfig
 import com.Colota.util.AppLogger
 import kotlin.math.sqrt
@@ -126,8 +127,9 @@ class RawSensorMotionDetector(
         AppLogger.d(TAG, "Stopped")
     }
 
-    /** Test-build hook: directly inject a state transition (called from ADB-debug receiver). */
-    fun forceState(newState: MotionState) {
+    /** For tests: jumps to [newState] as if the sensors had shown it. */
+    @VisibleForTesting
+    internal fun forceState(newState: MotionState) {
         val handler = sensorHandler
         if (handler != null) {
             handler.post { transitionTo(newState, "debug_force") }

@@ -105,8 +105,6 @@ class SecureStorageHelper private constructor(context: Context) {
         prefs.edit().remove(key).apply()
     }
 
-    fun hasServerCa(): Boolean = !getString(KEY_MTLS_SERVER_CA_B64, null).isNullOrBlank()
-
     fun getServerCaBytes(): ByteArray? =
         getString(KEY_MTLS_SERVER_CA_B64, null)?.takeIf { it.isNotBlank() }?.let {
             try { Base64.decode(it, Base64.NO_WRAP) } catch (_: IllegalArgumentException) { null }

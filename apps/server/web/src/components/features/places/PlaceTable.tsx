@@ -15,6 +15,9 @@ type Props = {
   today: string
   onSort: (key: SortKey) => void
   onOpen: (placeId: string) => void
+  /** The place whose pin the pointer is on; a row under the pointer or with the focus marks its own. */
+  marked: string | null
+  onMark: (placeId: string | null) => void
 }
 
 const COLUMNS: { key: SortKey; label: string }[] = [
@@ -25,7 +28,7 @@ const COLUMNS: { key: SortKey; label: string }[] = [
 ]
 
 /** The places sorted by the column clicked; a row opens its place. */
-export function PlaceTable({ rows, sort, today, onSort, onOpen }: Props) {
+export function PlaceTable({ rows, sort, today, onSort, onOpen, marked, onMark }: Props) {
   return (
     <div className="place-table" role="table" aria-label="Places, sortable by column">
       <div className="place-table-head" role="row">
@@ -51,7 +54,16 @@ export function PlaceTable({ rows, sort, today, onSort, onOpen }: Props) {
         <span className="place-table-go" aria-hidden="true" />
       </div>
       {rows.map(({ place, visits }) => (
-        <div key={place.id} className="place-table-row" role="row">
+        <div
+          key={place.id}
+          className="place-table-row"
+          role="row"
+          data-marked={place.id === marked}
+          onPointerEnter={() => onMark(place.id)}
+          onPointerLeave={() => onMark(null)}
+          onFocus={() => onMark(place.id)}
+          onBlur={() => onMark(null)}
+        >
           <span className="place-table-name" role="cell">
             <span className="place-table-mark" aria-hidden="true" />
             <a

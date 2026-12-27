@@ -53,15 +53,6 @@ afterEach(() => {
 })
 
 describe("ensurePermissions", () => {
-  it("returns true immediately on non-Android platforms", async () => {
-    setPlatform("ios", 0)
-
-    const result = await ensurePermissions()
-
-    expect(result).toBe(true)
-    expect(requestSpy).not.toHaveBeenCalled()
-  })
-
   it("skips disclosure and requests if all permissions already granted", async () => {
     setPlatform("android", 33)
     checkSpy.mockResolvedValue(true)
@@ -213,10 +204,20 @@ describe("ensurePermissions", () => {
     expect(result).toBe(true)
   })
 
+  it("doesn't ask for notifications again when only a location grant is missing", async () => {
+    setPlatform("android", 33)
+    checkSpy.mockImplementation((perm: string) =>
+      Promise.resolve(perm === PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS)
+    )
+
+    expect(await ensurePermissions()).toBe(true)
+    expect(requestSpy).toHaveBeenCalledWith(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION)
+    expect(requestSpy).not.toHaveBeenCalledWith(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS)
+  })
+
   it("requests battery optimization exemption", async () => {
     setPlatform("android", 33)
-    // First call from checkPermissions (checkBatteryOptimization), second from requestBatteryOptimizationExemption
-    mockIsIgnoring.mockResolvedValueOnce(false).mockResolvedValueOnce(false)
+    mockIsIgnoring.mockResolvedValueOnce(false)
 
     await ensurePermissions()
 
@@ -276,104 +277,54 @@ describe("ensurePermissions", () => {
     expect(permissions).not.toContain(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION)
     expect(permissions).toContain(PermissionsAndroid.PERMISSIONS.ACCESS_BACKGROUND_LOCATION)
   })
+
+  it("asks once for two calls at the same time and gives both the answer", async () => {
+    setPlatform("android", 33)
+    const disclosure = jest.fn().mockResolvedValue(true)
+    registerDisclosureCallback(disclosure)
+
+    expect(await Promise.all([ensurePermissions(), ensurePermissions()])).toEqual([true, true])
+
+    expect(disclosure).toHaveBeenCalledTimes(1)
+    const permissions = requestSpy.mock.calls.map((c: any[]) => c[0])
+    expect(permissions).toHaveLength(new Set(permissions).size)
+  })
+
+  it("asks again after an answer, so a refusal is not the answer forever", async () => {
+    setPlatform("android", 33)
+    registerDisclosureCallback(jest.fn().mockResolvedValueOnce(false).mockResolvedValue(true))
+
+    expect(await ensurePermissions()).toBe(false)
+    expect(await ensurePermissions()).toBe(true)
+  })
+
+  it("asks again in a new screen when the old one was closed with the question open", async () => {
+    setPlatform("android", 33)
+    await new Promise<void>((asked) => {
+      registerDisclosureCallback(() => {
+        asked()
+        return new Promise(() => {})
+      })
+      ensurePermissions()
+    })
+
+    registerDisclosureCallback(() => Promise.resolve(true))
+
+    expect(await ensurePermissions()).toBe(true)
+  })
 })
 
 describe("checkPermissions", () => {
-  it("returns all true on non-Android platforms", async () => {
-    setPlatform("ios", 0)
-
-    const result = await checkPermissions()
-
-    expect(result).toEqual({
-      location: true,
-      background: true,
-      notifications: true,
-      batteryOptimized: true,
-      localNetwork: true
-    })
-  })
-
-  it("checks all permissions in parallel on Android", async () => {
-    setPlatform("android", 33)
-
-    checkSpy.mockImplementation((permission: string) => {
-      if (permission === PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS) {
-        return Promise.resolve(false)
-      }
-      return Promise.resolve(true)
-    })
-    mockIsIgnoring.mockResolvedValueOnce(true)
-
-    const result = await checkPermissions()
-
-    expect(result.location).toBe(true)
-    expect(result.background).toBe(true)
-    expect(result.notifications).toBe(false)
-    expect(result.batteryOptimized).toBe(true)
-  })
-
   it("returns true for background on Android < 10", async () => {
     setPlatform("android", 28)
-    mockIsIgnoring.mockResolvedValueOnce(true)
 
     const result = await checkPermissions()
 
     expect(result.background).toBe(true)
-  })
-
-  it("returns true for notifications on Android < 13", async () => {
-    setPlatform("android", 29)
-    mockIsIgnoring.mockResolvedValueOnce(true)
-
-    const result = await checkPermissions()
-
-    expect(result.notifications).toBe(true)
-  })
-
-  it("returns false for battery if check throws", async () => {
-    setPlatform("android", 28)
-    mockIsIgnoring.mockRejectedValueOnce(new Error("failed"))
-
-    const result = await checkPermissions()
-
-    expect(result.batteryOptimized).toBe(false)
-  })
-
-  it("returns true for localNetwork on Android < 37", async () => {
-    setPlatform("android", 36)
-    mockIsIgnoring.mockResolvedValueOnce(true)
-
-    const result = await checkPermissions()
-
-    expect(result.localNetwork).toBe(true)
-  })
-
-  it("checks ACCESS_LOCAL_NETWORK on Android 37+", async () => {
-    setPlatform("android", 37)
-    checkSpy.mockImplementation((permission: string) => {
-      if (permission === "android.permission.ACCESS_LOCAL_NETWORK") {
-        return Promise.resolve(false)
-      }
-      return Promise.resolve(true)
-    })
-    mockIsIgnoring.mockResolvedValueOnce(true)
-
-    const result = await checkPermissions()
-
-    expect(result.localNetwork).toBe(false)
   })
 })
 
 describe("ensureLocalNetworkPermission", () => {
-  it("returns true on non-Android platforms", async () => {
-    setPlatform("ios", 0)
-
-    const result = await ensureLocalNetworkPermission()
-
-    expect(result).toBe(true)
-    expect(requestSpy).not.toHaveBeenCalled()
-  })
-
   it("returns true on Android < 37 without requesting", async () => {
     setPlatform("android", 36)
 

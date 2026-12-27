@@ -29,13 +29,7 @@ let mockActiveProfileName: string | null = null
 let mockActiveProfileId: number | null = null
 let mockInsets = { top: 24, bottom: 0, left: 0, right: 0 }
 
-const grantedPermissions = {
-  location: true,
-  background: true,
-  notifications: true,
-  batteryOptimized: true,
-  localNetwork: true
-}
+const grantedPermissions = { location: true, background: true }
 
 jest.mock("../../contexts/TrackingProvider", () => ({
   useTracking: () => ({
@@ -320,6 +314,16 @@ describe("DashboardScreen", () => {
     )
   })
 
+  it("names the active profile as saved, because a rename alone sends no switch event", async () => {
+    mockTracking = true
+    mockActiveProfileName = "Night"
+    mockActiveProfileId = 7
+    mockGetProfiles.mockResolvedValue([{ id: 7, name: "Sleep", interval: 300, syncInterval: 900 }])
+
+    const { getByTestId } = renderScreen()
+    await waitFor(() => expect(getByTestId("DashboardDock").props.activeProfileName).toBe("Sleep"))
+  })
+
   it("falls back to the settings pair when the active profile id matches no saved profile", async () => {
     mockTracking = true
     mockSettings = { ...DEFAULT_SETTINGS, interval: 30, syncInterval: 300 }
@@ -343,6 +347,38 @@ describe("DashboardScreen", () => {
     await waitFor(() => expect(mockStartTracking).toHaveBeenCalled())
     expect(mockShowConfirm).not.toHaveBeenCalled()
     expect(mockOpenLocationSettings).not.toHaveBeenCalled()
+  })
+
+  it("asks and starts once for two quick taps, and takes the next tap after that start is done", async () => {
+    mockIsLocationEnabled.mockResolvedValue(false)
+    mockShowConfirm.mockResolvedValue(false)
+
+    const { getByText } = renderScreen()
+    await settle()
+    fireEvent.press(getByText("Start tracking"))
+    fireEvent.press(getByText("Start tracking"))
+    await settle()
+
+    expect(mockShowConfirm).toHaveBeenCalledTimes(1)
+    expect(mockStartTracking).toHaveBeenCalledTimes(1)
+
+    fireEvent.press(getByText("Start tracking"))
+    await settle()
+    expect(mockStartTracking).toHaveBeenCalledTimes(2)
+  })
+
+  it("takes the next tap after a start that failed", async () => {
+    mockStartTracking.mockRejectedValueOnce(new Error("no"))
+    jest.spyOn(console, "error").mockImplementationOnce(() => {})
+
+    const { getByText } = renderScreen()
+    await settle()
+    fireEvent.press(getByText("Start tracking"))
+    await settle()
+    fireEvent.press(getByText("Start tracking"))
+    await settle()
+
+    expect(mockStartTracking).toHaveBeenCalledTimes(2)
   })
 
   it("opens location settings and skips start when the user picks Location settings", async () => {

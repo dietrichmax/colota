@@ -33,7 +33,7 @@ class DatabaseHelper private constructor(context: Context) :
 
     companion object {
         const val DATABASE_NAME = "Colota.db"
-        const val DATABASE_VERSION = 12
+        const val DATABASE_VERSION = 13
 
         const val TABLE_LOCATIONS = "locations"
         const val TABLE_QUEUE = "queue"
@@ -204,7 +204,6 @@ class DatabaseHelper private constructor(context: Context) :
         db.execSQL("CREATE INDEX idx_queue_created ON $TABLE_QUEUE(created_at)")
         db.execSQL("CREATE INDEX idx_queue_location ON $TABLE_QUEUE(location_id)")
         db.execSQL("CREATE INDEX idx_locations_timestamp ON $TABLE_LOCATIONS(timestamp DESC)")
-        db.execSQL("CREATE INDEX idx_locations_created ON $TABLE_LOCATIONS(created_at DESC)")
         db.execSQL("CREATE INDEX idx_geofences_enabled ON $TABLE_GEOFENCES(enabled, pause_tracking)")
         db.execSQL(CREATE_PROFILES_INDEX)
         db.execSQL("CREATE INDEX idx_queue_retry ON $TABLE_QUEUE(retry_count)")
@@ -271,7 +270,6 @@ class DatabaseHelper private constructor(context: Context) :
         if (!db.isReadOnly) {
             db.execSQL("PRAGMA synchronous = NORMAL") // faster writes, safe with WAL
             db.execSQL("PRAGMA foreign_keys = ON")
-            ColotaTables.repair(db)
         }
     }
 
@@ -387,8 +385,7 @@ class DatabaseHelper private constructor(context: Context) :
         bearing: Double? = null,
         battery: Int? = null,
         battery_status: Int? = null,
-        timestamp: Long,
-        endpoint: String? = null
+        timestamp: Long
     ): Long {
         requireNotRestoring()
         val values = ContentValues().apply {
@@ -401,7 +398,6 @@ class DatabaseHelper private constructor(context: Context) :
             put("battery", battery)
             put("battery_status", battery_status)
             put("timestamp", timestamp)
-            put("endpoint", endpoint)
             put("created_at", System.currentTimeMillis() / 1000)
             put("time_zone", ZoneId.systemDefault().id)
         }
@@ -434,8 +430,6 @@ class DatabaseHelper private constructor(context: Context) :
         }
     }
 
-    private val ALLOWED_TABLES = setOf(TABLE_LOCATIONS, TABLE_QUEUE, TABLE_SETTINGS, TABLE_GEOFENCES, TABLE_PROFILES)
-
     private inline fun Cursor.forEachRow(onRow: (Map<String, Any?>) -> Unit) {
         val columns = columnNames
         while (moveToNext()) {
@@ -457,41 +451,30 @@ class DatabaseHelper private constructor(context: Context) :
 
     private fun Cursor.toMapList(): List<Map<String, Any?>> = buildList { forEachRow(::add) }
 
-    fun getTableData(tableName: String, limit: Int, offset: Int): List<Map<String, Any?>> {
-        require(tableName in ALLOWED_TABLES) { "Invalid table name: $tableName" }
-
-        val orderBy = when(tableName) {
-            TABLE_LOCATIONS -> "timestamp DESC"
-            TABLE_QUEUE -> "created_at DESC"
-            TABLE_GEOFENCES -> "created_at DESC"
-            else -> "ROWID DESC"
-        }
-
-        return try {
-            readableDatabase.query(
-                tableName, null, null, null, null, null,
-                orderBy, "$limit OFFSET $offset"
-            ).use { it.toMapList() }
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "Error reading table $tableName", e)
-            emptyList()
-        }
+    /**
+     * One page of an export in chronological order: the rows after [last], or the first ones without it.
+     * Throws on a read failure so an export never ends as complete with rows missing.
+     */
+    fun getLocationsPage(
+        limit: Int,
+        last: Map<String, Any?>?,
+        startTimestamp: Long = Long.MIN_VALUE,
+        endTimestamp: Long = Long.MAX_VALUE
+    ): List<Map<String, Any?>> {
+        val lastTimestamp = last?.get("timestamp") as Long? ?: startTimestamp
+        val lastId = last?.get("id") as Long? ?: Long.MIN_VALUE
+        return readableDatabase.query(
+            TABLE_LOCATIONS, null,
+            "timestamp >= ? AND timestamp <= ? AND (timestamp > ? OR id > ?)",
+            arrayOf("$lastTimestamp", "$endTimestamp", "$lastTimestamp", "$lastId"),
+            null, null,
+            "timestamp ASC, id ASC", "$limit"
+        ).use { it.toMapList() }
     }
 
     /**
-     * Returns all locations ordered chronologically (ASC) with pagination.
-     * Used for export operations where chronological order is required.
-     * Throws on a read failure so an export never ends as complete with rows missing.
-     */
-    fun getLocationsChronological(limit: Int, offset: Int): List<Map<String, Any?>> =
-        readableDatabase.query(
-            TABLE_LOCATIONS, null, null, null, null, null,
-            "timestamp ASC, id ASC", "$limit OFFSET $offset"
-        ).use { it.toMapList() }
-
-    /**
      * Retrieves locations within a date range, ordered chronologically.
-     * Used for the trip export and the incremental auto-export. Throws on a read failure.
+     * Used for the trip export. Throws on a read failure.
      *
      * @param startTimestamp Start of range (Unix seconds, inclusive)
      * @param endTimestamp End of range (Unix seconds, inclusive)
@@ -499,17 +482,14 @@ class DatabaseHelper private constructor(context: Context) :
      */
     fun getLocationsByDateRange(
         startTimestamp: Long,
-        endTimestamp: Long,
-        limit: Int = 0,
-        offset: Int = 0
+        endTimestamp: Long
     ): List<Map<String, Any?>> =
         readableDatabase.query(
             TABLE_LOCATIONS, null,
             "timestamp >= ? AND timestamp <= ?",
             arrayOf(startTimestamp.toString(), endTimestamp.toString()),
             null, null,
-            "timestamp ASC, id ASC",
-            if (limit > 0) "$limit OFFSET $offset" else null
+            "timestamp ASC, id ASC"
         ).use { it.toMapList() }
 
     private val SCREEN_LOCATION_COLUMNS = arrayOf(
@@ -727,24 +707,22 @@ class DatabaseHelper private constructor(context: Context) :
             return
         }
 
-        // API 26-29 fallback: hold an IMMEDIATE write lock around the checkpoint + copy.
-        // beginTransactionNonExclusive maps to BEGIN IMMEDIATE in Android's SQLite,
-        // so other writers must queue at the file lock, preventing -wal appends from
-        // tearing the main-file copy. Readers continue via WAL snapshots.
+        // API 26-29 fallback. SQLite refuses a checkpoint inside a transaction, so the main file and its -wal
+        // are copied together under the write lock (BEGIN IMMEDIATE) and merged in the copy.
+        val destWal = java.io.File("${destFile.path}-wal")
         db.beginTransactionNonExclusive()
         try {
-            db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }
-            java.io.File(srcPath).inputStream().use { input ->
-                destFile.outputStream().use { output ->
-                    input.copyTo(output)
-                }
-            }
+            java.io.File(srcPath).copyTo(destFile, overwrite = true)
+            java.io.File("$srcPath-wal").takeIf { it.exists() }?.copyTo(destWal, overwrite = true)
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
         }
+        SQLiteDatabase.openDatabase(destFile.path, null, SQLiteDatabase.OPEN_READWRITE).use { copy ->
+            copy.rawQuery("PRAGMA journal_mode = DELETE", null).use { it.moveToFirst() }
+        }
+        check(!destWal.exists()) { "Could not merge the WAL into the snapshot" }
     }
-
 
     fun clearSentHistory(): Int {
         requireNotRestoring()
@@ -789,7 +767,8 @@ class DatabaseHelper private constructor(context: Context) :
     /**
      * Persists manual trip boundary edits. Existing pairs are overwritten, so splitting a boundary
      * the user previously merged (or the reverse) resolves to whichever action came last. Each
-     * counts as an edit of the point after its boundary, so Colota Server gets it.
+     * counts as an edit of the point after its boundary, so Colota Server gets it, and is stamped at
+     * least a second after the edit it replaces, which may come from a browser whose clock runs ahead.
      */
     fun addBoundaryOverrides(overrides: List<Triple<Long, Long, Int>>): Int {
         requireNotRestoring()
@@ -801,7 +780,9 @@ class DatabaseHelper private constructor(context: Context) :
         try {
             db.compileStatement(
                 "INSERT OR REPLACE INTO $TABLE_BOUNDARY_OVERRIDES " +
-                    "(before_timestamp, after_timestamp, action, created_at) VALUES (?, ?, ?, ?)"
+                    "(before_timestamp, after_timestamp, action, created_at) VALUES (?1, ?2, ?3, MAX(?4, " +
+                    "COALESCE((SELECT created_at + 1 FROM $TABLE_BOUNDARY_OVERRIDES " +
+                    "WHERE before_timestamp = ?1 AND after_timestamp = ?2), 0)))"
             ).use { stmt ->
                 for ((before, after, action) in overrides) {
                     stmt.clearBindings()
@@ -1026,32 +1007,6 @@ class DatabaseHelper private constructor(context: Context) :
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Error getting days with data", e)
-        }
-        return days
-    }
-
-    /**
-     * Returns date strings (YYYY-MM-DD) in the range with at least one annotated
-     * location (non-empty note). Used by the calendar to flag days that have notes.
-     */
-    fun getDaysWithNotes(startTimestamp: Long, endTimestamp: Long): List<String> {
-        val days = mutableListOf<String>()
-        try {
-            readableDatabase.rawQuery(
-                """
-                SELECT DISTINCT strftime('%Y-%m-%d', timestamp, 'unixepoch', 'localtime') as day
-                FROM $TABLE_LOCATIONS
-                WHERE timestamp >= ? AND timestamp <= ? AND note IS NOT NULL AND note != ''
-                ORDER BY day ASC
-                """.trimIndent(),
-                arrayOf(startTimestamp.toString(), endTimestamp.toString())
-            ).use { cursor ->
-                while (cursor.moveToNext()) {
-                    days.add(cursor.getString(0))
-                }
-            }
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "Error getting days with notes", e)
         }
         return days
     }

@@ -21,6 +21,12 @@ export type SyncStatus = {
   held: Record<string, number>
 }
 
+/**
+ * `removed` when the server removed this phone or another phone took over the account, `outdated` when the server asks
+ * for a newer app.
+ */
+export type PairingState = "paired" | "removed" | "outdated"
+
 /** A running live link; `url` carries its key, so only the one who should see the location gets it. Unix seconds. */
 export type LiveLink = { id: string; url: string; createdAt: number; endsAt: number }
 
@@ -96,6 +102,24 @@ class ColotaServerService {
   }
 
   /**
+   * Starts a sync over any connection and resolves before it ran. The queue of the user's own endpoint stays where it
+   * is. Rejects with `E_SYNC`.
+   */
+  static async syncNow(): Promise<void> {
+    this.ensureModule()
+    return ColotaServerModule.syncNow()
+  }
+
+  /**
+   * Moves the points of each range (Unix seconds, both ends included) to the account's trash as an entry of its own,
+   * offline too; the next sync tells the server. Resolves with how many points moved or rejects with `E_TRASH`.
+   */
+  static async moveToTrash(kind: "trip" | "point", ranges: { start: number; end: number }[]): Promise<number> {
+    this.ensureModule()
+    return ColotaServerModule.moveToTrash(kind, ranges)
+  }
+
+  /**
    * Whether the server holds the seed wrapped with the password, false until this phone stores it and again after a
    * password reset; null before the account has keys, which this phone registers with its first sync. Rejects like
    * `accountKeys`.
@@ -135,12 +159,12 @@ class ColotaServerService {
   }
 
   /**
-   * Whether the server removed this phone or another phone took over the account. Rejects like `pair`, or with
-   * `E_ACCOUNT`, so no network or a rate limit never reads as removed.
+   * Whether the server still takes this phone. Rejects like `pair`, or with `E_ACCOUNT`, so no network or a rate limit
+   * never reads as removed.
    */
-  static async isRemoved(): Promise<boolean> {
+  static async pairingState(): Promise<PairingState> {
     this.ensureModule()
-    return ColotaServerModule.isRemoved()
+    return ColotaServerModule.pairingState()
   }
 
   /**
@@ -167,7 +191,7 @@ class ColotaServerService {
     return ColotaServerModule.getLiveLinks()
   }
 
-  /** Stops sending to live link `id` and ends it on the server, or later when the server can't be reached. */
+  /** Stops sending to live link `id` at once and queues its end on the server. Rejects with `E_LIVE`. */
   static async endLiveLink(id: string): Promise<void> {
     this.ensureModule()
     return ColotaServerModule.endLiveLink(id)

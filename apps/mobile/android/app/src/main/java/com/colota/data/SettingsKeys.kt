@@ -10,6 +10,7 @@ object SettingsKeys {
     /** The user's intent to track, which outlives the process. Liveness is
      *  [com.Colota.service.LocationForegroundService.isStarted] - never this. */
     const val TRACKING_ENABLED = "tracking_enabled"
+    const val PAUSE_ZONE_ID = "pause_zone_id"
     const val PAUSE_ZONE_NAME = "pause_zone_name"
     const val PAUSE_ZONE_WIFI_ACTIVE = "pause_zone_wifi_active"
     const val PAUSE_ZONE_MOTIONLESS_ACTIVE = "pause_zone_motionless_active"

@@ -16,8 +16,8 @@
     <script src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" defer></script>
     {{- $search := resources.Get "js/search.js" | js.Build (dict "minify" hugo.IsProduction "format" "esm") | fingerprint }}
     <script type="module" src="{{ $search.RelPermalink }}" integrity="{{ $search.Data.Integrity }}"></script>
-    {{- if .Store.Get "generator" }}
-      {{- $gen := resources.Get "js/deep-link-generator.js" | js.Build (dict "minify" hugo.IsProduction "format" "esm") | fingerprint }}
+    {{- with .Store.Get "script" }}
+      {{- $gen := resources.Get (printf "js/%s.js" .) | js.Build (dict "minify" hugo.IsProduction "format" "esm") | fingerprint }}
       <script type="module" src="{{ $gen.RelPermalink }}" integrity="{{ $gen.Data.Integrity }}"></script>
     {{- end }}
   </body>

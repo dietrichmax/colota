@@ -3,8 +3,8 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import React, { useState, useRef, useEffect, useCallback } from "react"
-import { ScrollView, View, Text, StyleSheet } from "react-native"
+import React, { useState, useEffect } from "react"
+import { View, Text, StyleSheet } from "react-native"
 import { Info, CircleAlert, TriangleAlert, CircleCheckBig } from "lucide-react-native"
 import { useTheme } from "../../hooks/useTheme"
 import { fontSizes, fonts, lineHeights, type } from "../../styles/typography"
@@ -30,41 +30,25 @@ const BUTTON_VARIANTS = {
 
 export function AppModal() {
   const { colors } = useTheme()
-  const [current, setCurrent] = useState<ModalRequest | null>(null)
+  const [queue, setQueue] = useState<ModalRequest[]>([])
   const [draft, setDraft] = useState("")
-  const queueRef = useRef<ModalRequest[]>([])
-
-  const processNext = useCallback(() => {
-    if (queueRef.current.length > 0) {
-      setCurrent(queueRef.current.shift()!)
-    } else {
-      setCurrent(null)
-    }
-  }, [])
+  const current = queue[0]
 
   useEffect(() => {
-    registerModalHandler((request) => {
-      if (current) {
-        queueRef.current.push(request)
-      } else {
-        setCurrent(request)
-      }
-    })
-  }, [current])
+    registerModalHandler((request) => setQueue((waiting) => [...waiting, request]))
+  }, [])
 
   useEffect(() => {
     setDraft(current?.input?.initialValue ?? "")
   }, [current])
 
-  const handlePress = useCallback(
-    (index: number) => {
-      current?.resolve(index, draft)
-      processNext()
-    },
-    [current, draft, processNext]
-  )
-
   if (!current) return null
+
+  const handlePress = (index: number) => {
+    current.resolve(index, draft)
+    // Not the first one: a second press before the next render would drop a dialog nobody has seen.
+    setQueue((waiting) => waiting.filter((request) => request !== current))
+  }
 
   const Icon = VARIANT_ICONS[current.variant]
   const iconColor = getVariantColor(current.variant, colors)
@@ -74,7 +58,6 @@ export function AppModal() {
     <DialogShell
       visible
       dismissible={false}
-      fitScreen
       onRequestClose={() => {}}
       footer={
         <View style={[styles.buttons, stacked ? styles.buttonsStacked : styles.buttonsWrap]} testID="modal-buttons">
@@ -90,34 +73,26 @@ export function AppModal() {
         </View>
       }
     >
-      {/* A cut between two lines looks like the end, so the scrollbar stays visible. */}
-      <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled" persistentScrollbar>
-        {/* Needed for scrolling: the card's Pressable otherwise keeps the swipe. */}
-        <View onStartShouldSetResponder={() => true} testID="modal-content">
-          <View style={[styles.iconContainer, { backgroundColor: iconColor + "15" }]}>
-            <Icon size={size.icon.lg} color={iconColor} />
-          </View>
+      <View style={[styles.iconContainer, { backgroundColor: iconColor + "15" }]}>
+        <Icon size={size.icon.lg} color={iconColor} />
+      </View>
 
-          <Text style={[styles.title, { color: colors.text }]}>{current.title}</Text>
-          {current.message ? (
-            <Text style={[styles.body, { color: colors.textSecondary }]}>{current.message}</Text>
-          ) : null}
+      <Text style={[styles.title, { color: colors.text }]}>{current.title}</Text>
+      {current.message ? <Text style={[styles.body, { color: colors.textSecondary }]}>{current.message}</Text> : null}
 
-          {current.input && (
-            <View style={styles.input}>
-              <TextField
-                accessibilityLabel={current.title}
-                multiline={current.input.multiline}
-                autoFocus
-                value={draft}
-                onChangeText={setDraft}
-                placeholder={current.input.placeholder}
-                testID="prompt-input"
-              />
-            </View>
-          )}
+      {current.input && (
+        <View style={styles.input}>
+          <TextField
+            accessibilityLabel={current.title}
+            multiline={current.input.multiline}
+            autoFocus
+            value={draft}
+            onChangeText={setDraft}
+            placeholder={current.input.placeholder}
+            testID="prompt-input"
+          />
         </View>
-      </ScrollView>
+      )}
     </DialogShell>
   )
 }
@@ -158,9 +133,6 @@ const styles = StyleSheet.create({
   },
   input: {
     marginTop: space.lg
-  },
-  scroll: {
-    flexGrow: 0
   },
   buttons: {
     flex: 1,

@@ -15,9 +15,6 @@ import { t } from "../i18n/t"
 export interface PermissionStatus {
   location: boolean
   background: boolean
-  notifications: boolean
-  batteryOptimized: boolean
-  localNetwork: boolean
 }
 
 /** Android version for background location (Android 10) */
@@ -41,6 +38,7 @@ export type BluetoothPermissionResult = "granted" | "denied" | "blocked"
 type DisclosureCallback = () => Promise<boolean>
 let _disclosureCallback: DisclosureCallback | null = null
 let _localNetworkDisclosureCallback: DisclosureCallback | null = null
+let _runningRequest: Promise<boolean> | null = null
 
 /**
  * Registers the disclosure modal callback.
@@ -48,6 +46,8 @@ let _localNetworkDisclosureCallback: DisclosureCallback | null = null
  */
 export function registerDisclosureCallback(cb: DisclosureCallback) {
   _disclosureCallback = cb
+  // A new modal means the old screen is gone, and a question it had open is never answered.
+  _runningRequest = null
 }
 
 /**
@@ -63,12 +63,18 @@ export function registerLocalNetworkDisclosureCallback(cb: DisclosureCallback) {
  *
  * Shows a prominent disclosure first (required by Google Play),
  * then requests permissions. Skips if all permissions are already granted.
+ * Android takes one request at a time, so a call made while one runs gets the same answer.
  *
  * @returns True if all required permissions granted
  */
-export async function ensurePermissions(): Promise<boolean> {
-  if (Platform.OS !== "android") return true
+export function ensurePermissions(): Promise<boolean> {
+  _runningRequest ??= requestPermissions().finally(() => {
+    _runningRequest = null
+  })
+  return _runningRequest
+}
 
+async function requestPermissions(): Promise<boolean> {
   try {
     const status = await checkPermissions()
 
@@ -85,14 +91,14 @@ export async function ensurePermissions(): Promise<boolean> {
       }
 
       // Background location (Android 10+)
-      if (Platform.Version >= ANDROID_10 && !status.background) {
+      if (!status.background) {
         const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACCESS_BACKGROUND_LOCATION)
         if (result !== PermissionsAndroid.RESULTS.GRANTED) return false
       }
 
       // Notifications (Android 13+, non-blocking). Kept inside the disclosure-gated block so every
       // runtime prompt is preceded by the disclosure; Android auto-denies re-asks after two denials anyway.
-      if (Platform.Version >= ANDROID_13 && !status.notifications) {
+      if (!(await checkNotifications())) {
         await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS)
       }
     }
@@ -131,31 +137,8 @@ async function requestBatteryOptimizationExemption(): Promise<void> {
  * Checks current permission status without requesting.
  */
 export async function checkPermissions(): Promise<PermissionStatus> {
-  if (Platform.OS !== "android") {
-    return {
-      location: true,
-      background: true,
-      notifications: true,
-      batteryOptimized: true,
-      localNetwork: true
-    }
-  }
-
-  const [location, background, notifications, batteryOptimized, localNetwork] = await Promise.all([
-    checkFineLocation(),
-    checkBackgroundLocation(),
-    checkNotifications(),
-    checkBatteryOptimization(),
-    checkLocalNetwork()
-  ])
-
-  return {
-    location,
-    background,
-    notifications,
-    batteryOptimized,
-    localNetwork
-  }
+  const [location, background] = await Promise.all([checkFineLocation(), checkBackgroundLocation()])
+  return { location, background }
 }
 
 async function checkFineLocation(): Promise<boolean> {
@@ -163,7 +146,6 @@ async function checkFineLocation(): Promise<boolean> {
 }
 
 function getAndroidVersion(): number {
-  if (Platform.OS !== "android") return 0
   return typeof Platform.Version === "number" ? Platform.Version : parseInt(Platform.Version, 10) || 0
 }
 
@@ -175,15 +157,6 @@ async function checkBackgroundLocation(): Promise<boolean> {
 async function checkNotifications(): Promise<boolean> {
   if (getAndroidVersion() < ANDROID_13) return true
   return await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS)
-}
-
-async function checkBatteryOptimization(): Promise<boolean> {
-  try {
-    return await NativeLocationService.isIgnoringBatteryOptimizations()
-  } catch (err) {
-    logger.error("[PermissionService] Battery optimization check failed:", err)
-    return false
-  }
 }
 
 async function checkLocalNetwork(): Promise<boolean> {
@@ -198,7 +171,6 @@ async function checkLocalNetwork(): Promise<boolean> {
  * @returns True if permission is granted (or not needed)
  */
 export async function ensureLocalNetworkPermission(): Promise<boolean> {
-  if (Platform.OS !== "android") return true
   if (getAndroidVersion() < ANDROID_LOCAL_NETWORK) return true
 
   try {
@@ -220,7 +192,6 @@ export async function ensureLocalNetworkPermission(): Promise<boolean> {
 }
 
 export async function checkBluetoothPermission(): Promise<boolean> {
-  if (Platform.OS !== "android") return true
   if (getAndroidVersion() < ANDROID_12) return true
   return await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT)
 }

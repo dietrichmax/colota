@@ -11,9 +11,7 @@ import { space } from "../../../constants"
 import { Card } from "../Card"
 
 function surfaceOf(tree: ReturnType<typeof render>) {
-  // The interactive variant wraps the surface in a Pressable, so take the inner View both ways.
-  const views = tree.UNSAFE_getAllByType(View)
-  return StyleSheet.flatten(views[views.length - 1].props.style)
+  return StyleSheet.flatten(tree.UNSAFE_getByType(View).props.style)
 }
 
 describe("Card", () => {
@@ -25,30 +23,6 @@ describe("Card", () => {
     )
 
     expect(surfaceOf(tree).overflow).toBe("hidden")
-  })
-
-  it("keeps its content mounted when pressable, which is where the clipping bit", () => {
-    const { getByText } = render(
-      <Card variant="interactive" onPress={jest.fn()}>
-        <Text>Trip 1</Text>
-      </Card>
-    )
-
-    expect(getByText("Trip 1")).toBeTruthy()
-  })
-
-  it("takes the caller's style on the surface, which is why a margin there spills the ripple", () => {
-    // The trip row spaced itself with marginBottom, which grew the Pressable 8 past the card and
-    // the ripple with it. The margin belongs to the list, and this pins where the style lands.
-    const tree = render(
-      <Card variant="interactive" onPress={jest.fn()} style={{ backgroundColor: lightColors.primaryContainer }}>
-        <Text>Trip 1</Text>
-      </Card>
-    )
-
-    const rippleBox = tree.UNSAFE_getAllByType(View)[0]
-    expect(StyleSheet.flatten(rippleBox.props.style).backgroundColor).toBeUndefined()
-    expect(surfaceOf(tree).backgroundColor).toBe(lightColors.primaryContainer)
   })
 
   it("pays its own padding unless rows are told to carry it", () => {

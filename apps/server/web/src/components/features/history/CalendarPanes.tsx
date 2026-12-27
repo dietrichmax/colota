@@ -25,6 +25,7 @@ export function YearPane({ today, shown, onPick }: YearProps) {
           key={year}
           ref={year === shown ? current : undefined}
           type="button"
+          className="pressable"
           aria-current={year === shown ? "true" : undefined}
           onClick={() => onPick(year)}
         >
@@ -50,6 +51,7 @@ export function MonthPane({ today, year, shown, onPick }: MonthProps) {
           key={month}
           ref={month === current ? first : undefined}
           type="button"
+          className="pressable"
           aria-current={month.slice(0, 7) === shown.slice(0, 7) ? "true" : undefined}
           aria-label={formatDate(month, { month: "long", year: "numeric" })}
           disabled={month > today}

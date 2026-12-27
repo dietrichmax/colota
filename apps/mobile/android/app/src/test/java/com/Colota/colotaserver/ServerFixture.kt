@@ -8,14 +8,17 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /** The server's test vectors, `fixtures/server/v2.json`: what the phone writes, the server and browser must read. */
-internal val serverFixture: JSONObject by lazy {
-    JSONObject(
-        generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
-            .map { File(it, "fixtures/server/v2.json") }
-            .first { it.isFile }
-            .readText()
-    )
-}
+internal val serverFixture: JSONObject by lazy { fixtureFile("v2.json") }
+
+/** Broken blocks of [serverFixture]'s account, `fixtures/server/v2-invalid.json`, which every reader refuses. */
+internal val invalidServerFixture: JSONObject by lazy { fixtureFile("v2-invalid.json") }
+
+private fun fixtureFile(name: String) = JSONObject(
+    generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
+        .map { File(it, "fixtures/server/$name") }
+        .first { it.isFile }
+        .readText()
+)
 
 /** What a live link's viewer does with the key from the link: the block's header JSON and its padded plaintext. */
 internal fun openLive(block: ByteArray, key: ByteArray): Pair<ByteArray, ByteArray> {

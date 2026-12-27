@@ -41,7 +41,7 @@ export function SetupHistoryStep({ steps, onDone }: Props) {
       <fieldset className="history-choices">
         <legend className="visually-hidden">Where your history comes from</legend>
         {CHOICES.map(({ id, title, text }) => (
-          <label key={id} className="history-choice">
+          <label key={id} className="pressable history-choice">
             <input type="radio" name="history" checked={choice === id} onChange={() => setChoice(id)} />
             <span className="history-choice-text">
               <span className="history-choice-title">{title}</span>

@@ -4,7 +4,16 @@
  */
 
 import { type Bytes, concat, frame, text } from "./bytes.ts"
-import { BLOCK_LABEL, COLUMNS, type Decoded, type EncodedEdit, SUMMARY_COLUMNS } from "./points.ts"
+import {
+  BLOCK_LABEL,
+  COLUMNS,
+  type Decoded,
+  type EncodedEdit,
+  MAX_ENCODED,
+  MAX_PLAINTEXT,
+  MIN_PLAINTEXT,
+  SUMMARY_COLUMNS
+} from "./points.ts"
 
 type BlockHeader = {
   account: string
@@ -17,9 +26,6 @@ type BlockHeader = {
   replaces: string[]
   sealed: number
 }
-
-const MIN_PLAINTEXT = 128
-const MAX_PLAINTEXT = 1024 * 1024
 
 /** FORMATS.md's point encoding, which `decodePoints` reads back. */
 export function encodePoints(
@@ -74,7 +80,7 @@ export async function pack(encoded: Bytes): Promise<Bytes> {
   const compressed = await deflate(encoded)
   let size = MIN_PLAINTEXT
   while (size < compressed.length + 4) size *= 2
-  if (size > MAX_PLAINTEXT) throw new Error("The points don't fit one block")
+  if (size > MAX_PLAINTEXT || encoded.length > MAX_ENCODED) throw new Error("The points don't fit one block")
   const plaintext = new Uint8Array(size)
   new DataView(plaintext.buffer).setUint32(0, compressed.length)
   plaintext.set(compressed, 4)

@@ -64,7 +64,7 @@ object BackupFormat {
     const val ARGON2_PARALLELISM_MAX = 16
 }
 
-data class BackupHeader(
+class BackupHeader(
     val formatVersion: Byte,
     val kdfId: Byte,
     val kdfParams: ByteArray,
@@ -77,27 +77,6 @@ data class BackupHeader(
         require(salt.size == BackupFormat.SALT_BYTES)
         require(noncePrefix.size == BackupFormat.NONCE_PREFIX_BYTES)
         require(chunkSize in 16..BackupFormat.MAX_READ_CHUNK_SIZE) { "chunkSize out of range: $chunkSize" }
-    }
-
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (other !is BackupHeader) return false
-        return formatVersion == other.formatVersion &&
-                kdfId == other.kdfId &&
-                kdfParams.contentEquals(other.kdfParams) &&
-                salt.contentEquals(other.salt) &&
-                noncePrefix.contentEquals(other.noncePrefix) &&
-                chunkSize == other.chunkSize
-    }
-
-    override fun hashCode(): Int {
-        var result = formatVersion.toInt()
-        result = 31 * result + kdfId
-        result = 31 * result + kdfParams.contentHashCode()
-        result = 31 * result + salt.contentHashCode()
-        result = 31 * result + noncePrefix.contentHashCode()
-        result = 31 * result + chunkSize
-        return result
     }
 }
 

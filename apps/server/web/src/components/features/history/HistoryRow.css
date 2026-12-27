@@ -1,0 +1,74 @@
+.history-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-row {
+  position: relative;
+}
+
+/* A line from where the text starts; the fill of a picked row takes the place of the two beside it. */
+.history-row + .history-row:not([data-picked="true"], [data-picked="true"] + *)::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--text-start, 0);
+  right: 0;
+  border-top: 1px solid var(--color-divider);
+}
+
+.history-row > button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-md) 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.history-row > button:disabled {
+  color: var(--color-text-secondary);
+  cursor: default;
+}
+
+.history-row[data-picked="true"] {
+  margin: 0 calc(-1 * var(--space-md));
+  border-radius: var(--radius-sm);
+  background-color: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+}
+
+/* No layers: under one the secondary text would fall below 4.5:1. */
+.history-row[data-picked="true"] > button {
+  --hover-layer: none;
+  --press-layer: none;
+  padding-inline: var(--space-md);
+}
+
+.history-row-actions {
+  box-sizing: border-box;
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-20);
+  padding: 0 var(--space-md) var(--space-sm);
+}
+
+.history-row-actions .button {
+  max-width: 100%;
+  height: 32px;
+  white-space: nowrap;
+}
+
+@media (pointer: coarse) {
+  .history-row-actions .button {
+    height: 48px;
+  }
+}

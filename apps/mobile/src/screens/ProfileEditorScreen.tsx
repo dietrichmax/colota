@@ -36,6 +36,7 @@ import { conditionOf, profileSentence } from "../utils/profileRow"
 import { parseWholeNumber, wholeNumberError } from "../utils/settingsValidation"
 import { PROFILE_CONDITIONS, SAVE_SUCCESS_DISPLAY_MS, defaultProfileDelays, size, space } from "../constants"
 import type { RootScreenProps } from "../types/navigation"
+import { t as translate } from "../i18n/t"
 import { useTranslation } from "../i18n/useTranslation"
 
 type Draft = Omit<TrackingProfile, "id" | "createdAt">
@@ -156,10 +157,10 @@ export function ProfileEditorScreen({ navigation, route }: RootScreenProps<"Prof
       })
       .catch((err) => {
         logger.error("[ProfileEditor] Failed to load profile:", err)
-        showAlert(t("common.error"), t("profileEditor.loadFailed"), "error")
+        showAlert(translate("common.error"), translate("profileEditor.loadFailed"), "error")
         navigation.goBack()
       })
-  }, [profileId, navigation, t])
+  }, [profileId, navigation])
 
   const type = profile.condition.type
   const isSpeed = isSpeedType(type)

@@ -6,7 +6,7 @@
 import { isPlaceId } from "../../../../../packages/shared/src/places.ts"
 import { dateOf, dayNumber } from "../history/range.ts"
 
-export const SETTINGS_TABS = ["account", "devices", "users", "backups", "storage", "transfer", "trash"] as const
+export const SETTINGS_TABS = ["account", "devices", "users", "backups", "storage", "map", "transfer", "trash"] as const
 
 export type SettingsTab = (typeof SETTINGS_TABS)[number]
 
@@ -33,6 +33,12 @@ export function routeFrom(hash: string): Route {
   if (hash === "#import") return { page: "import", tab: null }
   return { page: "history", tab: null }
 }
+
+/** Where a place's page goes back to: History when it was opened from there, else the list of places. */
+export const placeBackOf = (back: unknown): Route =>
+  typeof back === "string" && routeFrom(back).page === "history"
+    ? { page: "history", tab: null }
+    : { page: "places", tab: null }
 
 export function routeHash({ page, tab, placeId, date, start }: Route): string {
   if (page === "settings") return tab ? `#settings/${tab}` : "#settings"

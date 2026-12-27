@@ -29,9 +29,6 @@ export const SETTINGS_READ_RETRY_DELAY_MS = 150
 
 export { space, size, STATE_LAYER_ALPHA } from "@colota/shared"
 
-/** The off switch track is `border` at half, which keeps the thumb 3:1 on it in every theme. */
-export const SWITCH_TRACK_ALPHA = "80"
-
 export const HIT_SLOP_SM = { top: 6, right: 6, bottom: 6, left: 6 } as const
 export const HIT_SLOP_MD = { top: 8, right: 8, bottom: 8, left: 8 } as const
 export const HIT_SLOP_LG = { top: 12, right: 12, bottom: 12, left: 12 } as const
@@ -112,8 +109,7 @@ export const SYNC_INTERVAL_SUB_KEYS: Record<number, TranslationKey> = {
 export { OVERLAND_BATCH_MIN, OVERLAND_BATCH_MAX } from "@colota/shared"
 
 // Map style
-export const MAP_STYLE_URL_LIGHT = "https://maps.mxd.codes/styles/bright/style.json"
-export const MAP_STYLE_URL_DARK = "https://maps.mxd.codes/styles/dark/style.json"
+export { MAP_CREDITS, MAP_STYLE_URL_DARK, MAP_STYLE_URL_LIGHT } from "@colota/shared"
 
 // URLs
 export { REPO_URL, ISSUES_URL, PRIVACY_POLICY_URL, RELEASES_URL, SUPPORT_URL, PLAY_STORE_WEB_URL } from "@colota/shared"

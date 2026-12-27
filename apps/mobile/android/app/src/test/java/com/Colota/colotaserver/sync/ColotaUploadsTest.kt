@@ -2,8 +2,8 @@ package com.Colota.colotaserver.sync
 
 import com.Colota.colotaserver.Answer
 import com.Colota.colotaserver.ColotaApi
-import com.Colota.colotaserver.TrashEntry
 import com.Colota.colotaserver.places.AccountPlaces
+import com.Colota.colotaserver.tripedits.AccountTripEdits
 import com.Colota.colotaserver.status.StatusSender
 import com.Colota.colotaserver.takeover.HistoryMismatch
 import com.Colota.util.AppLogger
@@ -29,7 +29,6 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.time.LocalDate
 
 class ColotaUploadsTest {
 
@@ -39,13 +38,13 @@ class ColotaUploadsTest {
     }
     private val sync = mockk<ColotaSync>(relaxed = true)
     private val places = mockk<AccountPlaces>(relaxed = true)
+    private val tripEdits = mockk<AccountTripEdits>(relaxed = true)
     private val api = mockk<ColotaApi>()
     private val clients = mutableListOf<Pair<String, String?>>()
     private var now = 0L
-    private val uploads =
-        ColotaUploads(sync, storage, { url, token -> clients += url to token; api }, statusSender(newest = 0), places) {
-            now
-        }
+    private val uploads = ColotaUploads(
+        sync, storage, { url, token -> clients += url to token; api }, statusSender(newest = 0), places, tripEdits
+    ) { now }
 
     @Before
     fun setUp() {
@@ -53,8 +52,7 @@ class ColotaUploadsTest {
         every { AppLogger.w(any(), any()) } just Runs
         every { AppLogger.e(any(), any(), any()) } just Runs
         coEvery { sync.sync(any(), any()) } returns Answer.Ok(Unit)
-        coEvery { api.trash() } returns Answer.Ok(emptyList())
-        coEvery { sync.purge(any(), any(), any()) } returns Answer.Ok(Unit)
+        coEvery { sync.syncTrash(any(), any()) } returns Answer.Ok(Unit)
     }
 
     @After
@@ -107,10 +105,10 @@ class ColotaUploadsTest {
     }
 
     @Test
-    fun `a pass sends a places change and the status after its uploads and the trash, unsent counted from before it`() =
+    fun `a pass sends a places change, the trip edits and the status after its uploads and the trash`() =
         runBlocking {
             val status = statusSender(newest = 41)
-            val uploads = ColotaUploads(sync, storage, { _, _ -> api }, status, places) { now }
+            val uploads = ColotaUploads(sync, storage, { _, _ -> api }, status, places, tripEdits) { now }
             pair()
 
             uploads.run(userAsked = false)
@@ -118,8 +116,9 @@ class ColotaUploadsTest {
             coVerifyOrder {
                 status.newestId()
                 sync.sync(api, any())
-                api.trash()
+                sync.syncTrash(api, any())
                 places.push(api)
+                tripEdits.sync(api)
                 status.send(api, 41)
             }
         }
@@ -129,7 +128,7 @@ class ColotaUploadsTest {
         runBlocking {
             val status = statusSender(newest = 41)
             coEvery { status.send(any(), any()) } returns Answer.Retry(503)
-            val uploads = ColotaUploads(sync, storage, { _, _ -> api }, status, places) { now }
+            val uploads = ColotaUploads(sync, storage, { _, _ -> api }, status, places, tripEdits) { now }
             pair()
 
             uploads.run(userAsked = false)
@@ -146,13 +145,14 @@ class ColotaUploadsTest {
             coVerify(exactly = 4) { sync.sync(any(), any()) }
             coVerify(exactly = 3) { status.send(any(), any()) }
             coVerify(exactly = 3) { places.push(any()) }
+            coVerify(exactly = 3) { tripEdits.sync(any()) }
         }
 
     @Test
     fun `starting sends the status without waiting for a pass, and an unpaired phone sends none`() =
         runBlocking {
             val status = statusSender(newest = 7)
-            val uploads = ColotaUploads(sync, storage, { _, _ -> api }, status, places) { now }
+            val uploads = ColotaUploads(sync, storage, { _, _ -> api }, status, places, tripEdits) { now }
 
             uploads.started()
             coVerify(exactly = 0) { status.send(any(), any()) }
@@ -193,6 +193,59 @@ class ColotaUploadsTest {
         uploads.run(userAsked = false)
         coVerify(exactly = 6) { sync.sync(any(), any()) }
         verify { AppLogger.w(any(), match { it.contains("Retry") }) }
+    }
+
+    @Test
+    fun `a new connection lifts the hold of a failed pass but not of a 429`() = runBlocking {
+        pair()
+        coEvery { sync.sync(any(), any()) } returnsMany listOf(Answer.Retry(0), Answer.RateLimited(120))
+
+        uploads.run(userAsked = false)
+        uploads.run(userAsked = false)
+        coVerify(exactly = 1) { sync.sync(any(), any()) }
+        uploads.run(userAsked = false, reconnected = true)
+        coVerify(exactly = 2) { sync.sync(any(), any()) }
+
+        uploads.run(userAsked = false, reconnected = true)
+        coVerify(exactly = 2) { sync.sync(any(), any()) }
+    }
+
+    @Test
+    fun `only a refusal and a finished pass leave nothing to retry`() = runBlocking {
+        pair()
+        val answers = listOf(Answer.Retry(503), Answer.RateLimited(0), Answer.Refused(403), Answer.Ok(Unit))
+        coEvery { sync.sync(any(), any()) } returnsMany answers
+
+        val retried = answers.map {
+            uploads.run(userAsked = true)
+            uploads.willRetry
+        }
+
+        assertEquals(listOf(true, true, false, false), retried)
+    }
+
+    /** The loop waits out the hold, so none at all would ask again without a pause. */
+    @Test
+    fun `a 429 with a wait of 0 still holds for a second`() = runBlocking {
+        pair()
+        coEvery { sync.sync(any(), any()) } returns Answer.RateLimited(0)
+        uploads.run(userAsked = false)
+        assertEquals(1_000, uploads.holdMs())
+    }
+
+    @Test
+    fun `a new connection starts the backoff again`() = runBlocking {
+        pair()
+        coEvery { sync.sync(any(), any()) } returns Answer.Retry(0)
+        repeat(4) {
+            uploads.run(userAsked = false)
+            now += uploads.holdMs()
+        }
+        uploads.run(userAsked = false)
+        assertEquals(900_000, uploads.holdMs())
+
+        uploads.run(userAsked = false, reconnected = true)
+        assertEquals(30_000, uploads.holdMs())
     }
 
     @Test
@@ -262,7 +315,7 @@ class ColotaUploadsTest {
             uploads.run(userAsked = false)
 
             verify { sync.recordOutcome(Answer.Retry(0), true) }
-            verify { sync.applyTrash(any()) }
+            coVerify { sync.syncTrash(api, any()) }
             coVerify(exactly = 1) { sync.sync(any(), any()) }
         }
 
@@ -280,7 +333,7 @@ class ColotaUploadsTest {
         pair()
         var passes = 0
         val told = ColotaUploads(
-            sync, storage, { _, _ -> api }, statusSender(newest = 0), places, onPass = { passes++ }
+            sync, storage, { _, _ -> api }, statusSender(newest = 0), places, tripEdits, onPass = { passes++ }
         ) { now }
         coEvery { sync.sync(any(), any()) } returns Answer.Refused(401)
 
@@ -297,7 +350,7 @@ class ColotaUploadsTest {
         pair()
         var passes = 0
         val told = ColotaUploads(
-            sync, storage, { _, _ -> api }, statusSender(newest = 0), places, onPass = { passes++ }
+            sync, storage, { _, _ -> api }, statusSender(newest = 0), places, tripEdits, onPass = { passes++ }
         ) { now }
         every { sync.recordOutcome(any()) } throws IllegalStateException("The database is being restored")
 
@@ -307,29 +360,12 @@ class ColotaUploadsTest {
     }
 
     @Test
-    fun `each pass applies the trash after sealing, so points sealed in it hide too, then purges`() = runBlocking {
-        pair()
-        val trash = listOf(TrashEntry("t", LocalDate.of(2026, 11, 30), LocalDate.of(2026, 11, 30), 1, due = false))
-        coEvery { api.trash() } returns Answer.Ok(trash)
-
-        uploads.run(userAsked = false)
-
-        coVerifyOrder {
-            sync.sync(api, any())
-            api.trash()
-            sync.applyTrash(trash)
-            sync.purge(api, trash, any())
-        }
-    }
-
-    @Test
     fun `a trash that can't be read or applied leaves the pass's answer alone, so uploads don't back off for it`() =
         runBlocking {
             pair()
-            coEvery { api.trash() } returns Answer.RateLimited(60)
+            coEvery { sync.syncTrash(any(), any()) } returns Answer.RateLimited(60)
             uploads.run(userAsked = false)
-            coEvery { api.trash() } returns Answer.Ok(emptyList())
-            every { sync.applyTrash(any()) } throws IllegalStateException("The database is being restored")
+            coEvery { sync.syncTrash(any(), any()) } throws IllegalStateException("The database is being restored")
             uploads.run(userAsked = false)
 
             verify(exactly = 2) { sync.recordOutcome(Answer.Ok(Unit)) }

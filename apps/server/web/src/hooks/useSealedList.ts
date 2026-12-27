@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { readList, SignedOut } from "../api.ts"
+import { readList } from "../api.ts"
 import { blockKeyOf } from "../history/keys.ts"
 import { type AnyList, changeList, type ListKind, openList } from "../utils/sealedList.ts"
 
@@ -13,7 +13,7 @@ import { type AnyList, changeList, type ListKind, openList } from "../utils/seal
  * the history still shows and nothing offers to change a list that may be missing entries. `change` stores an edit and
  * throws when it fails.
  */
-export function useSealedList<L extends AnyList>(kind: ListKind<L>, recoveryKey: Uint8Array, onSignedOut: () => void) {
+export function useSealedList<L extends AnyList>(kind: ListKind<L>, recoveryKey: Uint8Array) {
   const blockKey = useMemo(() => blockKeyOf(recoveryKey), [recoveryKey])
   const [list, setList] = useState<L | null>(null)
   const [failed, setFailed] = useState(false)
@@ -28,16 +28,12 @@ export function useSealedList<L extends AnyList>(kind: ListKind<L>, recoveryKey:
           setList(list)
           setFailed(list === null)
         },
-        (error) => {
-          if (!current) return
-          if (error instanceof SignedOut) onSignedOut()
-          else setFailed(true)
-        }
+        () => current && setFailed(true)
       )
     return () => {
       current = false
     }
-  }, [blockKey, kind, onSignedOut])
+  }, [blockKey, kind])
 
   const change = useCallback(
     async (edit: (list: L) => L) => setList(await changeList(await blockKey, kind, edit)),

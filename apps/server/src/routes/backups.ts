@@ -5,14 +5,14 @@
 
 import type { FastifyInstance, FastifyRequest } from "fastify"
 import type { Pool } from "pg"
-import { checkPassword, requireAdmin } from "../accounts/accounts.ts"
+import { requireAdmin } from "../accounts/accounts.ts"
 import type { BackupJobs } from "../backups/backupJobs.ts"
 import { readFolder, restorableName } from "../backups/backupList.ts"
 import { BACKUP_EVERY, type BackupSchedule, readSchedule, storeSchedule } from "../backups/backupSchedule.ts"
 import { inHousehold } from "../db/database.ts"
 import { failure } from "../errors.ts"
-import { withLoginLimits } from "../http/loginLimits.ts"
-import { loginKey } from "../http/schemas.ts"
+import { needPassword } from "../http/loginLimits.ts"
+import { loginKey, object } from "../http/schemas.ts"
 import { countSessionRead } from "../http/limits.ts"
 
 const startedAt = new Date().toISOString()
@@ -20,10 +20,8 @@ const startedAt = new Date().toISOString()
 export function backupRoutes(app: FastifyInstance, pool: Pool, jobs: BackupJobs) {
   /** Restoring and the schedule decide which backups exist, so a session alone must not change them. */
   async function checkAdminPassword(request: FastifyRequest, password: string) {
-    const { user } = request
-    requireAdmin(user)
-    const checked = await withLoginLimits(pool, request, user.email, () => checkPassword(pool, user, password))
-    if (!checked) throw failure(403, "Wrong password")
+    requireAdmin(request.user)
+    await needPassword(pool, request, password)
   }
 
   app.get("/api/backups", async ({ user }) => {
@@ -68,18 +66,13 @@ export function backupRoutes(app: FastifyInstance, pool: Pool, jobs: BackupJobs)
     "/api/backups/schedule",
     {
       schema: {
-        body: {
-          type: "object",
-          required: ["every", "weekday", "hour", "kept", "password"],
-          additionalProperties: false,
-          properties: {
-            every: { enum: BACKUP_EVERY },
-            weekday: { type: "integer", minimum: 0, maximum: 6 },
-            hour: { type: "integer", minimum: 0, maximum: 23 },
-            kept: { type: "integer", minimum: 1, maximum: 365 },
-            password: loginKey
-          }
-        }
+        body: object({
+          every: { enum: BACKUP_EVERY },
+          weekday: { type: "integer", minimum: 0, maximum: 6 },
+          hour: { type: "integer", minimum: 0, maximum: 23 },
+          kept: { type: "integer", minimum: 1, maximum: 365 },
+          password: loginKey
+        })
       }
     },
     async (request, reply) => {
@@ -92,16 +85,7 @@ export function backupRoutes(app: FastifyInstance, pool: Pool, jobs: BackupJobs)
 
   app.post<{ Body: { name: string; password: string } }>(
     "/api/backups/restore",
-    {
-      schema: {
-        body: {
-          type: "object",
-          required: ["name", "password"],
-          additionalProperties: false,
-          properties: { name: { type: "string", minLength: 1, maxLength: 255 }, password: loginKey }
-        }
-      }
-    },
+    { schema: { body: object({ name: { type: "string", minLength: 1, maxLength: 255 }, password: loginKey }) } },
     async (request, reply) => {
       const { body } = request
       await checkAdminPassword(request, body.password)

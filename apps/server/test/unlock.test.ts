@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto"
 import { test } from "node:test"
 import { countRead, countSessionRead, countUnlockPoll, countUpload } from "../src/http/limits.ts"
 import { loginKey } from "./loginKey.ts"
-import { start } from "./phone.ts"
+import { start, waitingFor } from "./phone.ts"
 
 type Server = Awaited<ReturnType<typeof start>>
 
@@ -21,8 +21,8 @@ function phone(server: Server, token = server.token) {
   const headers = { authorization: `Bearer ${token}` }
   return {
     read: (id: string) => server.app.inject({ url: `/v1/unlock-requests/${id}`, headers }),
-    answer: (id: string, sealed = sealedAnswer()) =>
-      server.app.inject({ method: "POST", url: `/v1/unlock-requests/${id}`, headers, payload: { sealed } })
+    answer: (id: string, sealed = sealedAnswer(), more = {}) =>
+      server.app.inject({ method: "POST", url: `/v1/unlock-requests/${id}`, headers, payload: { sealed, ...more } })
   }
 }
 
@@ -47,8 +47,11 @@ test("a phone of the same user answers once, and the browser takes the answer on
   await server.superuser.query("update sessions set label = 'Firefox on Linux'")
   const opened = await browser(server).open()
   assert.equal(opened.statusCode, 201)
-  const { id, expiresAt } = opened.json()
-  assert.ok(Math.abs(Date.parse(expiresAt) - Date.now() - 120_000) < 5_000)
+  const { id } = opened.json()
+  const { rows } = await server.superuser.query(
+    "select extract(epoch from expires_at - now())::int as seconds from unlock_requests"
+  )
+  assert.ok(rows[0].seconds > 115 && rows[0].seconds <= 120, `${rows[0].seconds} seconds`)
   assert.equal((await browser(server).poll(id)).statusCode, 204, "waiting for the phone")
 
   const read = await phone(server).read(id)
@@ -66,6 +69,26 @@ test("a phone of the same user answers once, and the browser takes the answer on
   assert.deepEqual(taken.json(), { sealed })
   assert.equal((await browser(server).poll(id)).statusCode, 404, "a second read gets nothing")
 })
+
+for (const [ending, first] of [
+  ["a sign-out", "delete from sessions"],
+  ["an email change", "update users set email = 'anna@mail.example.org'"]
+]) {
+  test(`${ending} while a code opens answers 401, so the browser asks to sign in`, async (t) => {
+    const server = await start(t)
+    const change = await server.superuser.connect()
+    await change.query("begin")
+    await change.query(first)
+
+    const opening = browser(server).open()
+    await waitingFor(server.superuser, "%")
+    await change.query("delete from sessions")
+    await change.query("commit")
+    change.release()
+
+    assert.equal((await opening).statusCode, 401)
+  })
+}
 
 test("a code shown to another user's session can't be read or answered, so a scanned stranger's code unlocks nothing", async (t) => {
   const server = await start(t)
@@ -94,11 +117,12 @@ test("only the newest code of a session works, and none after it expires or the 
   assert.equal((await phone(server).read(third)).statusCode, 404)
 })
 
-test("only an answer of the exact size is taken", async (t) => {
+test("only an answer of the exact size is taken, and an unknown field is refused, not dropped", async (t) => {
   const server = await start(t)
   const { id } = (await browser(server).open()).json()
   assert.equal((await phone(server).answer(id, randomBytes(59).toString("base64"))).statusCode, 400)
   assert.equal((await phone(server).answer(id, randomBytes(1176).toString("base64"))).statusCode, 400)
+  assert.equal((await phone(server).answer(id, sealedAnswer(), { later: true })).statusCode, 400)
   assert.equal((await phone(server).answer(id)).statusCode, 204)
 })
 

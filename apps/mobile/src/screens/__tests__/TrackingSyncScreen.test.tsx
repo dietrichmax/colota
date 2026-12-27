@@ -5,6 +5,10 @@ const mockUpdateSettingsLocal = jest.fn()
 const mockRestartTracking = jest.fn()
 let mockActiveProfileId: number | null = null
 
+jest.mock("@react-navigation/native", () => ({
+  useFocusEffect: (effect: () => void | (() => void)) => require("react").useEffect(effect, [effect])
+}))
+
 jest.mock("../../contexts/TrackingProvider", () => ({
   useTracking: () => ({
     settings: require("../../types/global").DEFAULT_SETTINGS,

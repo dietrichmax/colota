@@ -54,9 +54,7 @@ export function storeList(
   const owner = { householdId: writer.householdId, userId: writer.userId }
   return inHousehold(pool, owner.householdId, async (client) => {
     await needKeys(client, owner)
-    if (!("browser" in writer) && !(await lockRecording(client, writer))) {
-      throw failure(403, `Only the recording phone changes the ${list.noun}`)
-    }
+    if (!("browser" in writer)) await lockRecording(client, writer)
     const { rowCount } =
       version === 0
         ? await client.query(

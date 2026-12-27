@@ -31,7 +31,7 @@ Colota sends your location to your own server over HTTP(S). It works offline, su
 - **Quick Setup** - Configure devices via `colota://setup` deep links or QR codes.
 - **Authentication** - Basic Auth, Bearer Token or custom headers. Optional mutual TLS (mTLS) with a PKCS12 client certificate stored in Android Keystore.
 - **Dark Mode** - Full light and dark theme support.
-- **Languages** - English, Spanish, Hungarian, Japanese and Simplified Chinese. [Help translate](https://colota.app/docs/development/translations).
+- **Languages** - English, Spanish, Hungarian, Japanese, Korean and Simplified Chinese. [Help translate](https://colota.app/docs/development/translations).
 
 ## Screenshots
 
@@ -58,7 +58,7 @@ More screens in the [documentation](https://colota.app/docs/introduction#screens
 2. Grant location permissions (precise, all the time)
 3. Grant notification permission (optional; on Android 13+ refusing it hides the status notification)
 4. Disable battery optimization for Colota
-5. Press **Start Tracking**
+5. Press **Start tracking**
 
 For full setup, server configuration, and integration guides, see the [documentation](https://colota.app).
 

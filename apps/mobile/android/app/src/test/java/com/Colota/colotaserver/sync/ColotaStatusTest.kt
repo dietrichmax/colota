@@ -121,6 +121,7 @@ class ColotaStatusTest {
     fun `held days are counted by the result that holds them`() = runBlocking {
         for (offset in listOf(3_600L, 86_400 + 3_600L, 2 * 86_400 + 3_600L)) {
             db.saveLocation(latitude = 48.0, longitude = 11.5, timestamp = at(offset))
+            server.now = at(offset + 1)
             sync.sync(server.api) { at(offset + 1) }
         }
         // As refused uploads leave them: two days on a full server, one with a block the server can't read.

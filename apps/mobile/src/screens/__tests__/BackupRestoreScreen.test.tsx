@@ -72,7 +72,9 @@ jest.mock("../../services/BackupService", () => {
 
 const mockShowConfirm = jest.fn()
 const mockShowChoice = jest.fn()
+const mockShowAlert = jest.fn()
 jest.mock("../../services/modalService", () => ({
+  showAlert: (...a: unknown[]) => mockShowAlert(...a),
   showConfirm: (...a: unknown[]) => mockShowConfirm(...a),
   showChoice: (...a: unknown[]) => mockShowChoice(...a)
 }))
@@ -131,7 +133,7 @@ jest.mock("../../components", () => {
 import { BackupRestoreScreen } from "../BackupRestoreScreen"
 
 const MADE_AT = "2026-09-03T09:15:00Z"
-const manifest = { createdAt: MADE_AT, appVersion: "1.16.0", appBuild: 48, schemaDb: 7 }
+const manifest = { createdAt: MADE_AT, appVersion: "1.16.0" }
 const strong = { score: 3, label: "Strong", bits: 62 }
 
 const mockNavigation = { navigate: jest.fn(), setOptions: jest.fn(), goBack: jest.fn() }
@@ -155,7 +157,7 @@ beforeEach(() => {
   mockGetStats.mockResolvedValue({ total: 12481, databaseSizeMB: 8.42 })
   mockGetSetting.mockResolvedValue(String(Date.parse(MADE_AT)))
   mockSaveSetting.mockResolvedValue(undefined)
-  mockGetClientCertInfo.mockResolvedValue(null)
+  mockGetClientCertInfo.mockResolvedValue({ configured: false })
   mockGetServer.mockResolvedValue(null)
   mockPasswordStrength.mockResolvedValue(strong)
   mockPickDestination.mockResolvedValue("content://dest")
@@ -194,7 +196,7 @@ describe("BackupRestoreScreen", () => {
     })
 
     it("says what a backup holds inside the form, once", async () => {
-      mockGetClientCertInfo.mockResolvedValue({ subject: "phone" })
+      mockGetClientCertInfo.mockResolvedValue({ configured: true, subject: "phone" })
       const api = renderScreen()
       await api.findByText(/^Writes 12,481 locations, your geofences/)
 
@@ -258,6 +260,21 @@ describe("BackupRestoreScreen", () => {
       expect(await api.findByText("Could not check this password. Try again.")).toBeTruthy()
     })
 
+    it("writes one backup for two presses inside one render", async () => {
+      const api = renderScreen()
+      await api.findByText(/^You last backed up /)
+      typeGoodPassword(api)
+      await waitFor(() => expect(api.getByTestId("create-backup-btn").props.accessibilityState.disabled).toBe(false))
+
+      act(() => {
+        fireEvent.press(api.getByTestId("create-backup-btn"))
+        fireEvent.press(api.getByTestId("create-backup-btn"))
+      })
+
+      expect(await api.findByText(/^Backup written\./)).toBeTruthy()
+      expect(mockCreateBackup).toHaveBeenCalledTimes(1)
+    })
+
     it("acknowledges the missing recovery path, then writes and records when", async () => {
       const api = renderScreen()
       await api.findByText(/^You last backed up /)
@@ -272,6 +289,21 @@ describe("BackupRestoreScreen", () => {
       expect(mockShowConfirm).toHaveBeenCalledWith(expect.objectContaining({ title: "You cannot reset this password" }))
       expect(mockSaveSetting).toHaveBeenCalledWith("last_backup_at", expect.any(String))
       expect(await api.findByText(/^Backup written\./)).toBeTruthy()
+    })
+
+    it("says so and writes nothing when the file picker did not open", async () => {
+      mockPickDestination.mockRejectedValue({ code: "E_PICKER_LAUNCH" })
+      const api = renderScreen()
+      await api.findByText(/^You last backed up /)
+      typeGoodPassword(api)
+      await waitFor(() => expect(api.getByTestId("create-backup-btn").props.accessibilityState.disabled).toBe(false))
+
+      fireEvent.press(api.getByTestId("create-backup-btn"))
+
+      await waitFor(() =>
+        expect(mockShowAlert).toHaveBeenCalledWith("Could not open the picker", expect.any(String), "error")
+      )
+      expect(mockCreateBackup).not.toHaveBeenCalled()
     })
 
     it("writes nothing when the acknowledgement is dismissed", async () => {
@@ -290,6 +322,19 @@ describe("BackupRestoreScreen", () => {
   })
 
   describe("opening an archive before replacing anything", () => {
+    it("says so when the file picker did not open", async () => {
+      mockPickSource.mockRejectedValue({ code: "E_PICKER_LAUNCH" })
+      const api = renderScreen()
+      await api.findByText(/^You last backed up /)
+
+      fireEvent.press(api.getByTestId("choose-backup-row"))
+
+      await waitFor(() =>
+        expect(mockShowAlert).toHaveBeenCalledWith("Could not open the picker", expect.any(String), "error")
+      )
+      expect(api.queryByTestId("picked-file")).toBeNull()
+    })
+
     /**
      * The whole point of the redesign. A wrong password used to be discovered inside restoreBackup,
      * after tracking was stopped and the auto-export alarm cancelled.
@@ -344,9 +389,18 @@ describe("BackupRestoreScreen", () => {
       expect(api.getByTestId("restore-btn").props.accessibilityValue.text).toBe("danger")
     })
 
+    it("says nothing about a client certificate to someone who has none", async () => {
+      const api = renderScreen()
+      await api.findByText(/^You last backed up /)
+
+      await openArchive(api)
+
+      expect(api.queryByText(/client certificate/)).toBeNull()
+    })
+
     // The restore never touches the keystore, so the caveat says the certificate stays, not that it goes.
     it("says once that the certificate is untouched by a restore", async () => {
-      mockGetClientCertInfo.mockResolvedValue({ subject: "phone" })
+      mockGetClientCertInfo.mockResolvedValue({ configured: true, subject: "phone" })
       const api = renderScreen()
       await api.findByText(/^You last backed up /)
 
@@ -458,6 +512,18 @@ describe("BackupRestoreScreen", () => {
       fireEvent.press(api.getByTestId("restore-btn"))
 
       await waitFor(() => expect(mockSaveSetting).toHaveBeenCalledWith("last_backup_at", String(Date.parse(MADE_AT))))
+    })
+
+    it("doesn't claim to restore while it still asks", async () => {
+      mockShowConfirm.mockReturnValue(new Promise(() => {}))
+      const api = renderScreen()
+      await api.findByText(/^You last backed up /)
+      await openArchive(api)
+
+      fireEvent.press(api.getByTestId("restore-btn"))
+
+      await waitFor(() => expect(mockShowConfirm).toHaveBeenCalled())
+      expect(api.queryByText("Restoring")).toBeNull()
     })
 
     it("cannot arm two confirmations from two presses inside one render", async () => {

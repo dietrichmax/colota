@@ -1,6 +1,6 @@
 # Colota Server Formats
 
-Colota Server stores location history that it cannot read. The phone encrypts every point with a key from the account's seed before upload, so the server only checks sizes, dates and ranges. This file describes those objects byte by byte. `fixtures/server/v2.json` holds a worked example of each.
+Colota Server stores location history that it cannot read. The phone encrypts every point with a key from the account's seed before upload, so the server only checks sizes, dates and ranges. This file describes those objects byte by byte. `fixtures/server/v2.json` holds a worked example of each and `fixtures/server/v2-invalid.json` broken blocks that every reader refuses.
 
 ## Basics
 
@@ -54,7 +54,7 @@ The answer is 60 bytes: a random 12-byte IV, the seed encrypted with AES-256-GCM
 
 ## Block
 
-A block is `frame([header, iv, ciphertext])`: the header, a 12-byte IV and the AES-256-GCM ciphertext under `block` with its 16-byte tag. The additional data is `frame(["colota/block/v2", header])`, so the server reads the header but can't change it without the block failing to open.
+A block is `frame([header, iv, ciphertext])`: the header, a 12-byte IV and the AES-256-GCM ciphertext under `block` with its 16-byte tag. The additional data is `frame(["colota/block/v2", header])`, so the server reads the header but can't change it without the block failing to open. A reader refuses a frame with another number of parts, a part cut off or an IV of another length.
 
 ```json
 {
@@ -83,9 +83,9 @@ A block is `frame([header, iv, ciphertext])`: the header, a 12-byte IV and the A
 
 ### Points
 
-The plaintext is the encoded points compressed with raw deflate, with the compressed length as a 4-byte big-endian number in front. The whole plaintext, length included, is padded with zeros to a power of two from 128 bytes to 1 MiB, which keeps the block under the server's limit of 2 MiB. Compressed bytes differ between deflate implementations, so a reader must accept any valid deflate stream.
+The plaintext is the encoded points compressed with raw deflate, with the compressed length as a 4-byte big-endian number in front. The whole plaintext, length included, is padded with zeros to a power of two from 128 bytes to 1 MiB, which keeps the block under the server's limit of 2 MiB. The encoded points take at most 8 MiB before compression, so a small block can't fill a reader's memory. Compressed bytes differ between deflate implementations, so a reader must accept any valid deflate stream. It refuses a plaintext of another size, padding that isn't zero, a stream that is cut off or ends before the length in front and more than 8 MiB of points.
 
-The encoded points are unsigned LEB128 varints of at most 32 bits: at most five bytes, the fifth below 16. Text is UTF-8, read as it stands, a leading byte order mark included. A reader refuses a block that breaks a rule of this section, so the app and the browser read the same points from the same bytes.
+The encoded points are unsigned LEB128 varints of at most 32 bits: at most five bytes, the fifth below 16. Text is UTF-8, read as it stands, a leading byte order mark included. A reader refuses numbers and text of any other form, counts and lengths past the end, a `time`, `zone` or `note` outside its range, a trip edit that breaks rule 5 and bytes after the last one, so the app and the browser read the same points from the same bytes.
 
 1. The number of points.
 2. The zone list: a count, then each zone as its UTF-8 length and its IANA name, in the order the points first use them.
@@ -155,7 +155,9 @@ The plaintext is UTF-8 JSON of at most 512 bytes, padded with spaces to 512, so 
   "android": "16",
   "app": "1.23.0",
   "tracking": true,
+  "locationOn": true,
   "locationAlways": true,
+  "locationPrecise": true,
   "batteryOptimized": false,
   "unsent": 312,
   "unsentSince": 1796020000
@@ -169,7 +171,9 @@ The plaintext is UTF-8 JSON of at most 512 bytes, padded with spaces to 512, so 
 | `android`          | The Android version as Android names it                                                         |
 | `app`              | Colota's version                                                                                |
 | `tracking`         | Whether tracking is on                                                                          |
+| `locationOn`       | Whether location is turned on in Android                                                        |
 | `locationAlways`   | Whether Colota may use the location all the time, not only while it is open                     |
+| `locationPrecise`  | Whether Colota may use the precise location, not only the approximate one                       |
 | `batteryOptimized` | Whether Android still optimizes Colota's battery use, which can stop tracking in the background |
 | `unsent`           | How many recorded points the server doesn't have yet                                            |
 | `unsentSince`      | Unix seconds of the oldest of them, null when `unsent` is 0                                     |
@@ -229,3 +233,31 @@ The list is sealed as the places are, with the additional data `frame(["colota/t
 | `at`              | Unix seconds when the edit was made, from 2000-01-01                                   |
 
 A reader takes for each boundary the entry with the latest `at`, and of two with the same `at` the later in the list. It applies the entry as a block's trip edit is applied, only where the two points are next to each other, and in place of any edit a block lists for that boundary; `2` removes that one too. A reader skips an entry that isn't an object or breaks a rule of this table and every field it doesn't know. A writer replaces the readable entries of each boundary it edits with one and keeps everything else as it was, so the list holds one entry per edited boundary. Undoing an edit writes the boundary's action from before it, `2` where there was none. As for the places, every number is one a 64-bit float holds exactly, and the server keeps only the list stored last.
+
+## Trash
+
+A trash entry says which points every reader hides until the user restores them or the recording phone removes them for good (API.md, Trash). Each entry is an object of its own, which the browser or the recording phone seals. The server sees when it was moved and roughly how large it is, but not which points it hides.
+
+An entry is sealed like the device status, with the additional data `frame(["colota/trash/v1", id])`, where `id` is the entry's ID: a random UUID in lowercase that the writer draws, so an entry doesn't open under another one's ID. The plaintext is UTF-8 JSON padded with spaces to a power of two from 1 KiB to 16 KiB. It hides either whole dates or times:
+
+```json
+{ "kind": "days", "from": "2026-11-30", "to": "2026-12-01", "points": 2840 }
+```
+
+```json
+{ "kind": "trip", "zone": "Europe/Berlin", "ranges": [[1796029000, 1796030800]], "points": 31 }
+```
+
+| Field | Meaning |
+| --- | --- |
+| `kind` | `days`, or for times what the user picked: `trip`, `point` or `span` |
+| `from`, `to` | Of `days`: the first and last local date as `YYYY-MM-DD`, `to` not before `from` |
+| `ranges` | Of times: 1 to 500 pairs of Unix seconds, each the first and last second hidden, the second not before the first and at most 8640000000000, the last a browser can show |
+| `zone` | Of times: the zone the phone was in, as in a block's `zones`, for showing them |
+| `points` | How many recorded points the entry hid when it was moved, 0 or more, for showing it |
+
+A reader hides a point when its time is at most the entry's `trashedAt`, which the server sets, and, for `days`, its local date in the point's own zone lies from `from` to `to`, or for times its time lies in one of the ranges. Points recorded later stay, so a trashed today fills again. `ranges` can overlap and come in any order.
+
+A reader ignores a field it doesn't know. It takes an entry with `ranges` and a `kind` it doesn't know as a `span`. An entry that doesn't open or breaks a rule of this table hides nothing, and no phone removes anything for it.
+
+In a summary, `path` leads over the points since the summary point before it. Where a reader hides that one, it measures the distance to the next point straight instead.

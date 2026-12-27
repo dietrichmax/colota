@@ -19,6 +19,10 @@ class SyncSchedule(private val clock: () -> Long) {
     @Volatile private var lastSyncTime: Long = 0
     @Volatile private var syncInitialized = false
 
+    fun restart() {
+        lastSyncTime = clock()
+    }
+
     /** Measured from when the running wait began, so a changed interval applies to it. */
     fun nextPeriodicDelaySeconds(syncIntervalSeconds: Int, resumingWait: Boolean): Long {
         val now = clock()

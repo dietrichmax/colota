@@ -103,6 +103,13 @@ code {
   flex: 1 1 240px;
 }
 
+/* A form's fields, notes and actions under each other. */
+.form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -112,13 +119,97 @@ code {
   white-space: nowrap;
 }
 
+/* Pages with a map: a panel and the map up to the window's edges. On a phone their parts stack on the page. */
+.workspace {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+}
+
+.workspace-panel {
+  display: contents;
+}
+
+.workspace-map {
+  position: relative;
+}
+
+@media (min-width: 701px) {
+  .shell > .page:has(.workspace) {
+    max-width: none;
+    padding: 0;
+  }
+
+  .content:has(> .workspace) {
+    height: 100dvh;
+    gap: 0;
+  }
+
+  .content:has(> .workspace) > .error-message {
+    padding: var(--space-md) var(--space-xl);
+  }
+
+  .workspace {
+    flex: 1;
+    min-height: 0;
+    flex-direction: row;
+    gap: 0;
+  }
+
+  .workspace-panel {
+    position: relative;
+    flex: none;
+    width: 396px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-lg);
+    overflow-y: auto;
+    padding: var(--space-xl) calc(var(--space-lg) + var(--space-md)) var(--space-xl) var(--space-lg);
+    border-right: 1px solid var(--color-divider);
+  }
+
+  .workspace-map {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .workspace-map :is(.day-map, .place-map-canvas) {
+    height: 100%;
+    border-radius: 0;
+  }
+}
+
 .link-text {
   overflow-wrap: anywhere;
   font-size: var(--fs-body);
 }
 
+.link-text a {
+  color: var(--color-link);
+}
+
 [tabindex="-1"]:focus {
   outline: none;
+}
+
+/* What can be pressed and isn't a Button. The ring sits inside a row's edge; :where() lets an element move it out. */
+:where(.pressable) {
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .pressable:not(:disabled, [aria-disabled="true"]):hover {
+    background-image: var(--hover-layer);
+  }
+}
+
+.pressable:not(:disabled, [aria-disabled="true"]):active {
+  background-image: var(--press-layer);
+}
+
+.pressable:focus-visible {
+  outline: 2px solid var(--color-primary);
 }
 
 .split {
@@ -131,10 +222,6 @@ code {
 .split > .card {
   grid-column: 2;
   grid-row: 1 / span 2;
-}
-
-.unlock > .card {
-  padding: var(--space-xl);
 }
 
 .brand {
@@ -165,7 +252,7 @@ code {
 
 .shell {
   display: flex;
-  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 /* Off screen until a keyboard reaches it, then over the rail's top corner. */
@@ -180,7 +267,7 @@ code {
   z-index: 3;
   padding: var(--space-sm) var(--space-md);
   border-radius: var(--radius-sm);
-  background-color: var(--color-card);
+  background-color: var(--color-surface-raised);
   color: var(--color-text);
   box-shadow: var(--shadow-floating);
 }

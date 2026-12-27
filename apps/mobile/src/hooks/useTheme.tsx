@@ -125,7 +125,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
       isDark: mode === "dark",
       wallpaperColors,
       setWallpaperColors,
-      wallpaperColorsAvailable: Platform.OS === "android" && Number(Platform.Version) >= 31,
+      wallpaperColorsAvailable: Number(Platform.Version) >= 31,
       wallpaperPaletteReady: palette !== null
     }),
     [colors, mode, preference, setPreference, wallpaperColors, setWallpaperColors, palette]

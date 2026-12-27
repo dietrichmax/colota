@@ -1,6 +1,6 @@
-import type { Target } from "./targets"
+import type { LoadedTarget, Target } from "./targets"
 import { transformPayload, type ColotaPayload } from "./transform"
-import { maskUrl, maskWebhookId, sanitizeLogValue, targetHost } from "./utils"
+import { headerValue, maskUrl, maskWebhookId, sanitizeLogValue, targetHost } from "./utils"
 
 const FORWARD_TIMEOUT = Number(process.env.FORWARD_TIMEOUT_MS) || 30_000
 const DEFAULT_SPLIT_CONCURRENCY = Number(process.env.SPLIT_CONCURRENCY) || 1
@@ -24,13 +24,13 @@ export interface TargetStats {
   lastError?: string
 }
 
-const stats = new Map<string, Omit<TargetStats, "target" | "host">>()
+const stats = new Map<Target, Omit<TargetStats, "target" | "host">>()
 
 function record(target: Target, error?: string): void {
-  let s = stats.get(target.url)
+  let s = stats.get(target)
   if (!s) {
     s = { ok: 0, failed: 0 }
-    stats.set(target.url, s)
+    stats.set(target, s)
   }
   const now = new Date().toISOString()
   if (error === undefined) {
@@ -44,10 +44,10 @@ function record(target: Target, error?: string): void {
 }
 
 /** Delivery counters per configured target, in config order. */
-export function getDeliveryStats(targets: Target[]): TargetStats[] {
-  return targets.map((t, i) => {
-    const s = stats.get(t.url) ?? { ok: 0, failed: 0 }
-    return { target: i + 1, host: targetHost(t.url), ...s }
+export function getDeliveryStats(targets: LoadedTarget[]): TargetStats[] {
+  return targets.map((t) => {
+    const s = stats.get(t) ?? { ok: 0, failed: 0 }
+    return { target: t.n, host: targetHost(t.url), ...s }
   })
 }
 
@@ -85,8 +85,8 @@ async function sendToTarget(target: Target, payload: ColotaPayload): Promise<voi
   if (!isGet) headers["Content-Type"] = "application/json"
   if (target.auth) headers["Authorization"] = target.auth
   if (target.type === "owntracks") {
-    headers["X-Limit-U"] = target.user ?? "colota"
-    headers["X-Limit-D"] = payload.tid ?? target.device ?? "phone"
+    headers["X-Limit-U"] = headerValue(target.user ?? "colota")
+    headers["X-Limit-D"] = headerValue(payload.tid ?? target.device ?? "phone")
   }
 
   let url = target.url

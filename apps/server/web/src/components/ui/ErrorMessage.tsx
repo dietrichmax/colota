@@ -4,12 +4,23 @@
  */
 
 import type { ReactNode } from "react"
+import { Button } from "./Button.tsx"
 import "./ErrorMessage.css"
 
-export function ErrorMessage({ children }: { children: ReactNode }) {
+type Props = { children: ReactNode; onRetry?: () => void }
+
+export function ErrorMessage({ children, onRetry }: Props) {
   return (
     <p className="error-message" role="alert">
       {children}
+      {onRetry && (
+        <>
+          {" "}
+          <Button variant="plain" onClick={onRetry}>
+            Try again
+          </Button>
+        </>
+      )}
     </p>
   )
 }

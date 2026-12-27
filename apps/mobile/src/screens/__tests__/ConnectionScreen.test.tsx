@@ -125,6 +125,16 @@ describe("ConnectionScreen", () => {
     expect(getByText("fix:true")).toBeTruthy()
   })
 
+  it("keeps the other rows filled when one read fails", async () => {
+    mockGetClientCertInfo.mockRejectedValue(new Error("keystore"))
+    const { findByText, getByText, queryByText } = render(<ConnectionScreen {...mockProps} />)
+
+    expect(await findByText("word:Sync failing")).toBeTruthy()
+    expect(getByText("auth:Bearer token · 2 headers")).toBeTruthy()
+    expect(getByText("fix:true")).toBeTruthy()
+    expect(queryByText("cert:Not set")).toBeNull()
+  })
+
   it("prints each detail row's stored value as its sub", async () => {
     mockSettings = { ...mockSettings, apiTemplate: "traccar", httpMethod: "GET" }
     const { findByText, getByText } = render(<ConnectionScreen {...mockProps} />)

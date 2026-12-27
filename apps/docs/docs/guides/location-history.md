@@ -7,7 +7,7 @@ The **History** tab shows one day of recordings at a time: the track on a map, t
 
 {{< screenshots "LocationHistory|Location history" "Trips|Timeline" "TripDetails|Trip detail" >}}
 
-## Picking a Day
+## Picking a day
 
 - **Chevrons** - Step one day back or forward
 - **Calendar** - Tap the date to open it. A day with data carries a dot under its number. Tap the calendar's header to pick a year, then a month
@@ -53,7 +53,7 @@ To fix where a trip starts or ends, see [Editing trips](./editing-trips).
 
 ## Places
 
-A stay is the time between two trips, plus the time before the first trip and after the last. Each spot gets a number for the day, so a stay back at an earlier spot shows that spot's number again.
+A stay is the time between two trips, plus the time before the first trip and after the last. That includes time when nothing was recorded, so how long it lasted is an estimate. Each spot gets a number for the day, so a stay back at an earlier spot shows that spot's number again.
 
 To name a place:
 
@@ -64,7 +64,7 @@ To name a place:
 
 Every stay within that distance takes the name, on every day. Where two places reach a stay, the nearer one names it.
 
-A stay at a named place offers **Rename**, which also changes the distance or deletes the place, and **New place here**, which names a second place at this stay, for a café next to the office. Deleting a place leaves the history as it is, and its stays show as numbered places again.
+At a named place, **More** (⋮) on the card holds **Edit Office**, to rename it, change the distance or delete it, and **This wasn't Office**, for a visit to the café next door that shows as the office. The café then gets a name of its own and the office keeps its other visits. Deleting a place leaves the history as it is, and its stays show as numbered places again.
 
 Places are stored on the phone and are part of a backup.
 

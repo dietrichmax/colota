@@ -9,9 +9,25 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-sm);
+  color: var(--color-text-secondary);
   font-size: var(--fs-micro);
 }
 
 .place-map figcaption a {
-  color: var(--color-text-secondary);
+  color: inherit;
+}
+
+.place-map.interactive {
+  position: relative;
+  height: 100%;
+}
+
+.place-map.interactive figcaption {
+  position: absolute;
+  right: var(--space-sm);
+  bottom: var(--space-sm);
+  padding: var(--space-xxs) var(--space-xs);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-background) 85%, transparent);
+  font-size: var(--fs-caption);
 }

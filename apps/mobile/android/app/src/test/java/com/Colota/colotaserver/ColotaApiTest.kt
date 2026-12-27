@@ -1,6 +1,7 @@
 package com.Colota.colotaserver
 
 import com.Colota.colotaserver.WireServer.Companion.LINK
+import com.Colota.colotaserver.format.ColotaObjects
 import com.Colota.sync.http.RequestBuilder
 import io.mockk.every
 import io.mockk.mockkObject
@@ -22,7 +23,6 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
 import java.security.MessageDigest
-import java.time.LocalDate
 import java.util.Base64
 import java.util.Collections
 import javax.net.ssl.SSLHandshakeException
@@ -31,7 +31,13 @@ import kotlin.concurrent.thread
 /** A local server plays Colota Server, so each route is checked against `apps/server/API.md` as sent and as read. */
 class ColotaApiTest {
 
-    private class Request(val method: String, val path: String, val authorization: String?, val body: JSONObject?)
+    private class Request(
+        val method: String,
+        val path: String,
+        val authorization: String?,
+        val body: JSONObject?,
+        val ifNoneMatch: String? = null
+    )
     private class Reply(val status: Int, val body: String = "", val headers: Map<String, String> = emptyMap())
 
     private val requests: MutableList<Request> = Collections.synchronizedList(mutableListOf())
@@ -61,7 +67,8 @@ class ColotaApiTest {
         val headers = generateSequence { line().takeIf { it.isNotEmpty() } }
             .associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
         val body = ByteArray(headers["content-length"]?.toInt() ?: 0).also { input.readFully(it) }.decodeToString()
-        requests += Request(method, path, headers["authorization"], body.takeIf { it.isNotEmpty() }?.let(::JSONObject))
+        val json = body.takeIf { it.isNotEmpty() }?.let(::JSONObject)
+        requests += Request(method, path, headers["authorization"], json, headers["if-none-match"])
         val bytes = reply.body.toByteArray()
         val head = buildString {
             append("HTTP/1.1 ${reply.status} Status\r\nConnection: close\r\n")
@@ -77,12 +84,11 @@ class ColotaApiTest {
     }
 
     @Test
-    fun `pairing sends the code without a token and returns the device's ID and token`() = runBlocking {
+    fun `pairing sends the code without a token and returns the device's token`() = runBlocking {
         reply = Reply(201, """{"id":"3f2a","token":"$TOKEN"}""")
-        val paired = (ColotaApi(baseUrl, null).pair("123456", "Pixel 7") as Answer.Ok).value
+        val token = (ColotaApi(baseUrl, null).pair("123456", "Pixel 7") as Answer.Ok).value
 
-        assertEquals(TOKEN, paired.token)
-        assertEquals("3f2a", paired.id)
+        assertEquals(TOKEN, token)
         val sent = requests.single()
         assertEquals("POST /v1/pair", "${sent.method} ${sent.path}")
         assertNull(sent.authorization)
@@ -208,17 +214,18 @@ class ColotaApiTest {
     @Test
     fun `the device's answer names its ID, the account and the email, which a status and a takeover need`() =
         runBlocking {
-            reply = Reply(200, """{"id":"dev","name":"Pixel","email":"anna@example.com","account":"YWNj"}""")
+            reply = Reply(200, """{"id":"dev","email":"anna@example.com","account":"YWNj","minApp":58}""")
             val device = (api.device() as Answer.Ok).value
             assertEquals("The status is bound to this ID", "dev", device.id)
             assertEquals("YWNj", device.account)
             assertEquals("anna@example.com", device.email)
-            reply = Reply(200, """{"id":"dev","name":"Pixel","email":"anna@example.com","account":null}""")
+            assertEquals(58, device.minApp)
+            reply = Reply(200, """{"id":"dev","email":"anna@example.com","account":null,"minApp":58}""")
             assertNull((api.device() as Answer.Ok).value.account)
-            reply = Reply(200, """{"id":"dev","name":"Pixel","email":"anna@example.com"}""")
+            reply = Reply(200, """{"id":"dev","email":"anna@example.com","minApp":58}""")
             assertNull((api.device() as Answer.Ok).value.account)
             // Without the email the phone can't salt the password, so the answer isn't taken.
-            reply = Reply(200, """{"id":"dev","name":"Pixel","account":"YWNj"}""")
+            reply = Reply(200, """{"id":"dev","account":"YWNj","minApp":58}""")
             assertEquals(Answer.Retry(200), api.device())
         }
 
@@ -248,20 +255,61 @@ class ColotaApiTest {
         }
 
     @Test
-    fun `the trash is read with its dates, and dates that aren't real or in order are not taken`() = runBlocking {
-        val id = "6f1c2b8e-0d4a-4c43-9a51-2f7e8d3b1a90"
-        reply = Reply(
-            200,
-            """{"trash":[{"id":"$id","from":"2026-11-30","to":"2026-12-01","trashedAt":1764500000,"due":false}]}"""
-        )
-        val entry = (api.trash() as Answer.Ok).value.single()
-        assertEquals("GET /v1/trash", requests.last().let { "${it.method} ${it.path}" })
-        assertEquals(TrashEntry(id, LocalDate.of(2026, 11, 30), LocalDate.of(2026, 12, 1), 1764500000, false), entry)
-        // Hiding by a misread range would hide the wrong points, so such an answer is not taken.
-        for ((from, to) in listOf("2026-02-30" to "2026-03-01", "2026-12-02" to "2026-12-01")) {
-            reply = Reply(200, """{"trash":[{"id":"$id","from":"$from","to":"$to","trashedAt":1,"due":false}]}""")
-            assertEquals(Answer.Retry(200), api.trash())
+    fun `the trip edits are read and stored on a version, as the places list`() = runBlocking {
+        reply = Reply(200, """{"version":0,"edits":null}""")
+        assertNull((api.tripEdits() as Answer.Ok).value!!.sealed)
+        assertEquals("GET /v1/trip-edits", requests.last().let { "${it.method} ${it.path}" })
+        assertNull(requests.last().ifNoneMatch)
+
+        reply = Reply(200, """{"version":3,"edits":"AQID"}""")
+        assertArrayEquals(byteArrayOf(1, 2, 3), (api.tripEdits() as Answer.Ok).value!!.sealed)
+
+        // Named by the hash of the bytes read, a list nobody changed comes back as no list.
+        reply = Reply(304)
+        assertEquals(Answer.Ok(null), api.tripEdits(ColotaObjects.hash(byteArrayOf(1, 2, 3))))
+        assertEquals("\"${ColotaObjects.hash(byteArrayOf(1, 2, 3))}\"", requests.last().ifNoneMatch)
+
+        reply = Reply(200, """{"version":4}""")
+        assertEquals(Answer.Ok(4L), api.storeTripEdits(3, byteArrayOf(4, 5)))
+        val sent = requests.last()
+        assertEquals("PUT /v1/trip-edits", "${sent.method} ${sent.path}")
+        assertEquals(3L, sent.body!!.getLong("version"))
+        assertEquals("BAU=", sent.body.getString("edits"))
+    }
+
+    @Test
+    fun `the trash is read as sealed entries, and named by its tag an unchanged one comes back as no list`() =
+        runBlocking {
+            val id = "6f1c2b8e-0d4a-4c43-9a51-2f7e8d3b1a90"
+            val body = """{"trash":[{"id":"$id","sealed":"AQID","trashedAt":1764500000,"due":true}]}"""
+            reply = Reply(200, body, mapOf("ETag" to "\"tag\""))
+            val trash = (api.trash() as Answer.Ok).value!!
+            assertEquals("GET /v1/trash", requests.last().let { "${it.method} ${it.path}" })
+            assertNull(requests.last().ifNoneMatch)
+            assertEquals("\"tag\"", trash.tag)
+            val entry = trash.entries.single()
+            assertEquals(id, entry.id)
+            assertArrayEquals(byteArrayOf(1, 2, 3), entry.sealed)
+            assertEquals(1764500000L to true, entry.trashedAt to entry.due)
+
+            reply = Reply(304)
+            assertEquals(Answer.Ok(null), api.trash(trash.tag))
+            assertEquals("\"tag\"", requests.last().ifNoneMatch)
         }
+
+    @Test
+    fun `an entry goes up sealed under its ID, and a full trash refuses it by its status`() = runBlocking {
+        val id = "6f1c2b8e-0d4a-4c43-9a51-2f7e8d3b1a90"
+        reply = Reply(204)
+        assertEquals(Answer.Ok(Unit), api.moveToTrash(id, byteArrayOf(1, 2, 3)))
+        val sent = requests.last()
+        assertEquals("POST /v1/trash", "${sent.method} ${sent.path}")
+        val body = sent.body!!
+        assertEquals(setOf("id", "sealed"), body.keys().asSequence().toSet())
+        assertEquals(id to "AQID", body.getString("id") to body.getString("sealed"))
+
+        reply = Reply(409, "{}", mapOf("Content-Type" to "application/problem+json"))
+        assertEquals(Answer.Refused(409), api.moveToTrash(id, byteArrayOf(1, 2, 3)))
     }
 
     @Test
@@ -270,7 +318,7 @@ class ColotaApiTest {
         reply = Reply(204)
         assertEquals(Answer.Ok(Unit), api.endTrash(id))
         assertEquals("DELETE /v1/trash/$id", requests.last().let { "${it.method} ${it.path}" })
-        val escaping = """{"id":"../device","from":"2026-11-30","to":"2026-11-30","trashedAt":1,"due":true}"""
+        val escaping = """{"id":"../device","sealed":"AQID","trashedAt":1,"due":true}"""
         reply = Reply(200, """{"trash":[$escaping]}""")
         assertEquals(Answer.Retry(200), api.trash())
         val sent = requests.size
@@ -362,7 +410,7 @@ class ColotaApiTest {
     @Test
     fun `a live link is created for its hours and fed and ended under its ID, which only goes into the path`() =
         runBlocking {
-            val times = """"createdAt":"2026-12-11T10:00:00.123Z","endsAt":"2026-12-11T11:00:00.123Z""""
+            val times = """"endsAt":"2026-12-11T11:00:00.123Z""""
             reply = Reply(201, """{"id":"$LINK",$times}""")
             val created = (api.createLiveLink(1) as Answer.Ok).value
             assertEquals(LINK, created.id)
@@ -386,18 +434,20 @@ class ColotaApiTest {
         for (id in listOf("../device", "A".repeat(21) + "B", "$LINK=")) {
             assertThrows(IllegalArgumentException::class.java) { runBlocking { api.endLiveLink(id) } }
         }
-        reply = Reply(201, """{"id":"../device","createdAt":"2026-12-11T10:00:00Z","endsAt":"2026-12-11T11:00:00Z"}""")
+        reply = Reply(201, """{"id":"../device","endsAt":"2026-12-11T11:00:00Z"}""")
         assertEquals(Answer.Retry(201), api.createLiveLink(1))
-        reply = Reply(201, """{"id":"$LINK","createdAt":"2026-12-11T10:00:00Z","endsAt":"tomorrow"}""")
+        reply = Reply(201, """{"id":"$LINK","endsAt":"tomorrow"}""")
         assertEquals(Answer.Retry(201), api.createLiveLink(1))
         assertEquals(2, requests.size)
     }
 
     @Test
-    fun `a public server without HTTPS gets no request and no token`() = runBlocking {
-        assertEquals(Answer.Retry(0), ColotaApi("http://8.8.8.8", "device-token").device())
-        assertTrue(requests.isEmpty())
-    }
+    fun `a server without HTTPS gets no token, on a private network too, where the address can be another device`() =
+        runBlocking {
+            // Another way to write 127.0.0.1, so a request that went out would arrive here.
+            assertEquals(Answer.Retry(0), ColotaApi("http://127.1:${server.localPort}", "device-token").device())
+            assertTrue(requests.isEmpty())
+        }
 
     private fun refusal(status: Int) =
         Reply(status, """{"title":"x","status":$status}""", mapOf("Content-Type" to "application/problem+json; charset=utf-8"))

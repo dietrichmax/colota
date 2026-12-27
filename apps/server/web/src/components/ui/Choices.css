@@ -1,0 +1,58 @@
+/* One choice of a few, as words. The current one is underlined and keeps its weight, so nothing moves. */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-20);
+}
+
+.choices button {
+  position: relative;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--color-text-secondary);
+  font: 500 var(--fs-body) var(--font);
+  cursor: pointer;
+}
+
+.choices button[aria-pressed="true"] {
+  border-color: var(--color-text);
+  color: var(--color-text);
+}
+
+@media (hover: hover) {
+  .choices button:hover {
+    color: var(--color-text);
+  }
+}
+
+.choices button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* A 32px word, 48px to hit with a finger. */
+@media (pointer: coarse) {
+  .choices {
+    row-gap: var(--space-lg);
+  }
+
+  .choices button::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--space-sm)) calc(var(--space-20) / -2);
+  }
+}
+
+/* Forced colours paint a transparent border too. */
+@media (forced-colors: active) {
+  .choices button {
+    border-color: Canvas;
+  }
+
+  .choices button[aria-pressed="true"] {
+    border-color: Highlight;
+  }
+}

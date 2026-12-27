@@ -64,7 +64,6 @@ object DatabaseMigrations {
                     db.endTransaction()
                 }
             }
-            ColotaTables.repair(db)
         } finally {
             db.close()
         }
@@ -123,6 +122,11 @@ object DatabaseMigrations {
             db.execSQL("ALTER TABLE $TABLE_LOCATIONS ADD COLUMN time_zone TEXT DEFAULT '$timeZone'")
             db.execSQL(CREATE_PLACES_TABLE)
             ColotaTables.create(db)
+        }
+        if (oldVersion < 13) {
+            db.execSQL(ColotaTables.CREATE_PHONE_TRASH)
+            // No query sorts or filters by created_at.
+            db.execSQL("DROP INDEX IF EXISTS idx_locations_created")
         }
     }
 }

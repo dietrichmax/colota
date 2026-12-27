@@ -21,7 +21,7 @@ const SCREEN_W = 600
 const BEZEL = 14
 const SCREEN_RADIUS = 48
 const TEXT_W = 920
-const CARD = { width: 1200, height: 630, pad: 80, textW: 560, iconSize: 112, screenW: 320, screenTop: 72, bezel: 10, radius: 30 }
+const CARD = { width: 1200, height: 630, pad: 80, textW: 620, iconSize: 112, screenW: 320, screenTop: 72, bezel: 10, radius: 30 }
 
 const escape = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
@@ -106,7 +106,9 @@ for (const [index, slide] of slides.entries()) {
 }
 
 async function renderSocialCard() {
-  const headline = readFileSync(join(DOCS, "content", "_index.md"), "utf8").match(/^headline:\s*"(.+)"$/m)?.[1]
+  const headline = readFileSync(join(DOCS, "content", "_index.md"), "utf8")
+    .match(/^headline:\s*"(.+)"$/m)?.[1]
+    ?.replaceAll("\\n", "\n")
   if (!headline) throw new Error("apps/docs/content/_index.md has no headline")
   const { width: cardW, height: cardH, pad, textW, iconSize, screenW, screenTop, bezel, radius } = CARD
   const file = join(SRC, "Dashboard.png")
@@ -144,7 +146,7 @@ async function renderSocialCard() {
     .png()
     .toBuffer()
   const left = { width: textW, align: "left" }
-  const title = await renderText(headline, "Inter Bold 64", "Inter-Bold.ttf", "#FFFFFF", -1024, left)
+  const title = await renderText(headline, "Inter Bold 56", "Inter-Bold.ttf", "#FFFFFF", -1024, left)
   const sub = await renderText(slides[0].subline, "Inter Medium 32", "Inter-Medium.ttf", lightColors.primaryContainer, 0, left)
   const gap = 36
   const subGap = 32

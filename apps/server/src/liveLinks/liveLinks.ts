@@ -24,7 +24,7 @@ type LiveResult = "stored" | "already_stored" | "invalid" | "too_big" | "out_of_
 type LiveHeader = { v: 1; link: string; day: number; sealed: number }
 const LIVE_ORDER = ["v", "link", "day", "sealed"] as const
 
-type LiveLink = { id: string; createdAt: Date; endsAt: Date }
+type LiveLink = { id: string; endsAt: Date }
 
 const linkId = (id: Buffer) => id.toString("base64url")
 
@@ -39,10 +39,10 @@ export function createLiveLink(pool: Pool, device: Device, hours: number): Promi
     )
     if (rows[0].running >= MAX_RUNNING) return undefined
     const id = randomBytes(16)
-    const created = await client.query<{ createdAt: Date; endsAt: Date }>(
+    const created = await client.query<{ endsAt: Date }>(
       `insert into live_links (id, household_id, user_id, device_id, ends_at)
        values ($1, $2, $3, $4, now() + make_interval(hours => $5))
-       returning created_at as "createdAt", ends_at as "endsAt"`,
+       returning ends_at as "endsAt"`,
       [id, device.householdId, device.userId, device.id, hours]
     )
     return { id: linkId(id), ...created.rows[0] }
@@ -50,7 +50,7 @@ export function createLiveLink(pool: Pool, device: Device, hours: number): Promi
 }
 
 /** The user's running links, each with the name of the phone that sends its points. */
-export function userLiveLinks(pool: Pool, user: User): Promise<(LiveLink & { device: string })[]> {
+export function userLiveLinks(pool: Pool, user: User): Promise<(LiveLink & { createdAt: Date; device: string })[]> {
   return inHousehold(pool, user.householdId, async (client) => {
     const { rows } = await client.query<{ id: Buffer; createdAt: Date; endsAt: Date; device: string }>(
       `select l.id, l.created_at as "createdAt", l.ends_at as "endsAt", d.name as device

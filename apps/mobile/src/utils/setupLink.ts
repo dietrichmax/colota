@@ -76,7 +76,7 @@ export function buildSetupConfig(parts: SetupShareParts, sel: SetupShareSelectio
   }
 
   if (sel.geofences && geofences.length > 0) {
-    config.geofences = geofences.map(stripGeofence)
+    config.geofences = shareableGeofences(geofences)
   }
 
   if (sel.profiles && profiles.length > 0) {
@@ -93,12 +93,17 @@ export function buildSetupLink(parts: SetupShareParts, sel: SetupShareSelection)
 
 /** Single-category link for the standalone Geofences share button. */
 export function buildGeofencesLink(geofences: Geofence[]): string {
-  return buildSetupLinkFromConfig({ geofences: geofences.map(stripGeofence) })
+  return buildSetupLinkFromConfig({ geofences: shareableGeofences(geofences) })
 }
 
 /** Single-category link for the standalone Tracking Profiles share button. */
 export function buildProfilesLink(profiles: TrackingProfile[]): string {
   return buildSetupLinkFromConfig({ profiles: profiles.map(stripProfile) })
+}
+
+/** Oldest first: the import creates them in this order, and of two overlapping zones the lower ID pauses. */
+function shareableGeofences(geofences: Geofence[]) {
+  return [...geofences].sort((a, b) => (a.id ?? 0) - (b.id ?? 0)).map(stripGeofence)
 }
 
 // Strip DB-only fields (id/createdAt, plus enabled for geofences - the importer defaults it to true).

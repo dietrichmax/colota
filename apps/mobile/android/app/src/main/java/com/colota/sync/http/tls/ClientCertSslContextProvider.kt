@@ -95,7 +95,6 @@ class ClientCertSslContextProvider private constructor(context: Context) {
         private fun X509Certificate.toCertInfo() = CertInfo(
             subject = subjectX500Principal.name,
             issuer = issuerX500Principal.name,
-            notBefore = notBefore.time,
             notAfter = notAfter.time,
         )
 
@@ -145,16 +144,17 @@ class ClientCertSslContextProvider private constructor(context: Context) {
             null
         }
 
+        /** False when the keystore failed, so the certificate may still be there. */
         @JvmStatic
-        fun deleteAndroidKeyStoreClientCert() {
-            try {
-                val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-                if (ks.containsAlias(CLIENT_CERT_ALIAS)) {
-                    ks.deleteEntry(CLIENT_CERT_ALIAS)
-                }
-            } catch (e: Exception) {
-                AppLogger.e(TAG, "Failed to delete client cert from AndroidKeyStore", e)
+        fun deleteAndroidKeyStoreClientCert(): Boolean = try {
+            val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+            if (ks.containsAlias(CLIENT_CERT_ALIAS)) {
+                ks.deleteEntry(CLIENT_CERT_ALIAS)
             }
+            true
+        } catch (e: Exception) {
+            AppLogger.e(TAG, "Failed to delete client cert from AndroidKeyStore", e)
+            false
         }
 
         /**
@@ -201,7 +201,6 @@ class ClientCertSslContextProvider private constructor(context: Context) {
     data class CertInfo(
         val subject: String,
         val issuer: String,
-        val notBefore: Long,
         val notAfter: Long,
     )
 }

@@ -248,22 +248,33 @@ describe("GeofenceScreen", () => {
   })
 
   it("marks the geofence you stand in with a check and the words Paused here, and clears it when you leave", async () => {
-    mockCheckCurrentPauseZone.mockResolvedValue({ zoneName: "Home", pauseReason: "wifi" })
+    mockCheckCurrentPauseZone.mockResolvedValue({ zoneId: 1, zoneName: "Home", pauseReason: "wifi" })
     const { getByText, queryByText, getByTestId } = await renderReady()
 
     await waitFor(() => expect(getByText("Paused here · 100m · WiFi pause")).toBeTruthy())
     expect(getByTestId("edit-geofence-1-glyph").props.children).toBe("MapPinCheck")
     expect(getByTestId("edit-geofence-2-glyph").props.children).toBe("MapPinHouse")
 
-    act(() => {
+    mockCheckCurrentPauseZone.mockResolvedValue(null)
+    await act(async () => {
       DeviceEventEmitter.emit("onPauseZoneChange", { entered: false, zoneName: null, pauseReason: null })
     })
     await waitFor(() => expect(queryByText(/Paused here/)).toBeNull())
 
-    act(() => {
+    mockCheckCurrentPauseZone.mockResolvedValue({ zoneId: 1, zoneName: "Home", pauseReason: "wifi" })
+    await act(async () => {
       DeviceEventEmitter.emit("onPauseZoneChange", { entered: true, zoneName: "Home", pauseReason: "wifi" })
     })
     await waitFor(() => expect(getByText(/^Paused here/)).toBeTruthy())
+  })
+
+  it("marks only the geofence you stand in when another has the same name", async () => {
+    mockGetGeofences.mockResolvedValue([zone(1, "Home"), zone(2, "Home")])
+    mockCheckCurrentPauseZone.mockResolvedValue({ zoneId: 2, zoneName: "Home", pauseReason: null })
+    const { getByTestId } = await renderReady()
+
+    await waitFor(() => expect(getByTestId("edit-geofence-2-glyph").props.children).toBe("MapPinCheck"))
+    expect(getByTestId("edit-geofence-1-glyph").props.children).toBe("MapPinHouse")
   })
 
   it("fits the camera to every geofence once the map is ready, inside the control column, and again only when the set changes", async () => {
@@ -337,7 +348,7 @@ describe("GeofenceScreen", () => {
 
   it("draws the live dot only while tracking, greyed inside the geofence you are paused in", async () => {
     mockCoords = { latitude: 48.1, longitude: 11.5, accuracy: 4 }
-    mockCheckCurrentPauseZone.mockResolvedValue({ zoneName: "Home", pauseReason: null })
+    mockCheckCurrentPauseZone.mockResolvedValue({ zoneId: 1, zoneName: "Home", pauseReason: null })
     const { getByTestId } = await renderReady()
     await waitFor(() => expect(getByTestId("user-location-overlay").props.isPaused).toBe(true))
 

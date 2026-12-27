@@ -44,8 +44,10 @@ export function AppearanceScreen({ navigation }: ScreenProps) {
   } = useTheme()
   const { t } = useTranslation()
 
-  const [unitSystem, setUnitSystem] = useState<UnitSystem>(getUnitSystem)
-  const [timeFormat, setTimeFormat] = useState<TimeFormat>(getTimeFormat)
+  const [pickedUnitSystem, setPickedUnitSystem] = useState<UnitSystem | null>(null)
+  const unitSystem = pickedUnitSystem ?? getUnitSystem()
+  const [pickedTimeFormat, setPickedTimeFormat] = useState<TimeFormat | null>(null)
+  const timeFormat = pickedTimeFormat ?? getTimeFormat()
 
   // The row sub reads the saved pair, not the drafts, so the host moves on a save and not per keystroke.
   const [draftLight, setDraftLight] = useState("")
@@ -64,33 +66,25 @@ export function AppearanceScreen({ navigation }: ScreenProps) {
         ? t("language.system")
         : LANGUAGE_NAMES[languageChoice]
 
-  const selectUnitSystem = useCallback(
-    async (value: UnitSystem) => {
-      const prev = unitSystem
-      setUnitSystem(value)
-      try {
-        await NativeLocationService.saveSetting("unitSystem", value)
-        await loadDisplayPreferences()
-      } catch {
-        setUnitSystem(prev)
-      }
-    },
-    [unitSystem]
-  )
+  const selectUnitSystem = useCallback(async (value: UnitSystem) => {
+    setPickedUnitSystem(value)
+    try {
+      await NativeLocationService.saveSetting("unitSystem", value)
+      await loadDisplayPreferences()
+    } catch {
+      setPickedUnitSystem(null)
+    }
+  }, [])
 
-  const selectTimeFormat = useCallback(
-    async (value: TimeFormat) => {
-      const prev = timeFormat
-      setTimeFormat(value)
-      try {
-        await NativeLocationService.saveSetting("timeFormat", value)
-        await loadDisplayPreferences()
-      } catch {
-        setTimeFormat(prev)
-      }
-    },
-    [timeFormat]
-  )
+  const selectTimeFormat = useCallback(async (value: TimeFormat) => {
+    setPickedTimeFormat(value)
+    try {
+      await NativeLocationService.saveSetting("timeFormat", value)
+      await loadDisplayPreferences()
+    } catch {
+      setPickedTimeFormat(null)
+    }
+  }, [])
 
   // The initial read must not undo a save that beat it.
   const edited = useRef(false)
@@ -110,30 +104,48 @@ export function AppearanceScreen({ navigation }: ScreenProps) {
       .catch(() => {})
   }, [])
 
+  // The address check resolves the host, so an older draft can come back after a newer one or a reset.
+  const latest = useRef<Partial<Record<StyleKey, string>>>({})
+
   /** Refused rather than stored: a URL the map cannot load blanks every map, and only the reset undoes it. */
   const commitStyleUrl = useCallback(
     async (key: StyleKey, text: string) => {
       const setError = key === "mapStyleUrlLight" ? setLightError : setDarkError
       const setSaved = key === "mapStyleUrlLight" ? setSavedLight : setSavedDark
+      const saved = key === "mapStyleUrlLight" ? savedLight : savedDark
       const trimmed = text.trim()
+      latest.current[key] = trimmed
+      setError(undefined)
+      // Away from home a stored LAN host doesn't resolve, and leaving its field unchanged must not refuse it.
+      if (trimmed === saved) return
       if (!isStyleUrlValid(trimmed)) {
         setError(t("appearance.mapStyle.error"))
         return
       }
-      setError(undefined)
       edited.current = true
+      if (trimmed !== "") {
+        const allowed = await NativeLocationService.isValidEndpointProtocol(trimmed)
+        if (latest.current[key] !== trimmed) return
+        if (!allowed) {
+          setError(t("connection.endpoint.publicHttp"))
+          return
+        }
+      }
+      // Before the write, so a change made while it runs is compared with this address.
+      setSaved(trimmed)
       try {
         await NativeLocationService.saveSetting(key, trimmed)
-        setSaved(trimmed)
       } catch (err) {
+        setSaved(saved)
         logger.error("[AppearanceScreen] Failed to save map style URL:", err)
       }
     },
-    [t]
+    [savedLight, savedDark, t]
   )
 
   const resetMapStyle = useCallback(() => {
     edited.current = true
+    latest.current = {}
     setDraftLight("")
     setDraftDark("")
     setSavedLight("")

@@ -4,7 +4,7 @@
  */
 
 import React from "react"
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native"
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native"
 import { radius } from "@colota/shared"
 import { useTheme } from "../../hooks/useTheme"
 import { type } from "../../styles/typography"
@@ -19,8 +19,6 @@ interface DialogShellProps {
   gutter?: "default" | "picker"
   /** False for a dialog the caller must answer: no scrim tap, hardware back does nothing. */
   dismissible?: boolean
-  /** Shrinks the card to fit the screen. Its content has to scroll. */
-  fitScreen?: boolean
 }
 
 export function DialogShell({
@@ -30,8 +28,7 @@ export function DialogShell({
   children,
   footer,
   gutter = "default",
-  dismissible = true,
-  fitScreen = false
+  dismissible = true
 }: DialogShellProps) {
   const { colors } = useTheme()
   const picker = gutter === "picker"
@@ -42,12 +39,7 @@ export function DialogShell({
       <Pressable
         accessibilityRole="none"
         testID="dialog-scrim"
-        style={[
-          styles.scrim,
-          picker ? styles.scrimPicker : styles.scrimDefault,
-          fitScreen && styles.scrimFitScreen,
-          { backgroundColor: colors.overlay }
-        ]}
+        style={[styles.scrim, picker ? styles.scrimPicker : styles.scrimDefault, { backgroundColor: colors.overlay }]}
         onPress={dismiss}
       >
         <Pressable
@@ -57,7 +49,6 @@ export function DialogShell({
           style={[
             styles.card,
             picker ? styles.cardPicker : styles.cardDefault,
-            fitScreen && styles.cardFitScreen,
             { backgroundColor: colors.surfaceRaised }
           ]}
         >
@@ -66,7 +57,18 @@ export function DialogShell({
               {title}
             </Text>
           ) : null}
-          {children}
+          {/* A cut between two lines looks like the end, so the scrollbar stays visible. */}
+          <ScrollView
+            style={picker ? styles.scrollPicker : styles.scrollDefault}
+            contentContainerStyle={picker ? styles.contentPicker : styles.contentDefault}
+            keyboardShouldPersistTaps="handled"
+            persistentScrollbar
+          >
+            {/* Needed for scrolling: the card's Pressable otherwise keeps the swipe. */}
+            <View onStartShouldSetResponder={() => true} testID="dialog-content">
+              {children}
+            </View>
+          </ScrollView>
           {footer ? <View style={styles.footer}>{footer}</View> : null}
         </Pressable>
       </Pressable>
@@ -77,6 +79,7 @@ export function DialogShell({
 const styles = StyleSheet.create({
   scrim: {
     flex: 1,
+    paddingVertical: space.xxl,
     justifyContent: "center",
     alignItems: "center"
   },
@@ -86,11 +89,9 @@ const styles = StyleSheet.create({
   scrimPicker: {
     paddingHorizontal: space.lg
   },
-  scrimFitScreen: {
-    paddingVertical: space.xxl
-  },
   card: {
     width: "100%",
+    flexShrink: 1,
     borderRadius: radius.lg,
     elevation: elevation.overlay
   },
@@ -100,8 +101,20 @@ const styles = StyleSheet.create({
   cardPicker: {
     padding: space.md
   },
-  cardFitScreen: {
-    flexShrink: 1
+  // A scroll view clips, so it spans the card's padding too, or it would cut a row's press at the dialog's inset.
+  scrollDefault: {
+    flexGrow: 0,
+    marginHorizontal: -space.xl
+  },
+  scrollPicker: {
+    flexGrow: 0,
+    marginHorizontal: -space.md
+  },
+  contentDefault: {
+    paddingHorizontal: space.xl
+  },
+  contentPicker: {
+    paddingHorizontal: space.md
   },
   title: {
     ...type.title,

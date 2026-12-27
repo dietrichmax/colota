@@ -21,11 +21,14 @@
       <article class="prose" data-pagefind-body>
         <p class="eyebrow" data-pagefind-ignore data-pagefind-meta="group">{{ $group.label }}</p>
         <h1>{{ .Title }}</h1>
-        {{- with .Description }}<p class="lede">{{ . }}</p>{{ end }}
+        {{- with or .Params.lede .Description }}<p class="lede">{{ . }}</p>{{ end }}
         {{ .Content }}
       </article>
       <div class="doc-end">
-        <a class="edit" href="{{ hugo.Data.links.REPO_URL }}{{ site.Params.editBase }}{{ .File.Path }}">{{ partial "icon.html" (dict "name" "pencil" "class" "sm") }}Edit this page on GitHub</a>
+        <div class="end-line">
+          {{- with .Lastmod }}<p class="updated">Updated <time datetime="{{ .Format "2006-01-02" }}">{{ .Format "2 January 2006" }}</time></p>{{ end }}
+          <a class="edit" href="{{ hugo.Data.links.REPO_URL }}{{ site.Params.editBase }}{{ .File.Path }}">{{ partial "icon.html" (dict "name" "pencil" "class" "sm") }}Edit this page on GitHub</a>
+        </div>
         <nav class="pager" aria-label="Previous and next page">
           {{- if gt $i 0 }}{{ with index $flat (sub $i 1) }}
             <a class="pager-card" href="{{ .RelPermalink }}" rel="prev">{{ partial "icon.html" (dict "name" "chevron-left") }}<span><small>Previous</small>{{ .Title }}</span></a>

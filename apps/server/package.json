@@ -5,10 +5,10 @@
   "scripts": {
     "dev": "node --env-file-if-exists=.env --watch src/server.ts",
     "dev:web": "vite --config web/vite.config.ts",
-    "build": "vite build --config web/vite.config.ts && esbuild src/server.ts src/admin.ts --bundle --platform=node --target=node26 --define:import.meta.dirname=__dirname --outdir=dist --out-extension:.js=.cjs",
+    "build": "vite build --config web/vite.config.ts && node web/scripts/licenses.ts && esbuild src/server.ts src/admin.ts --bundle --platform=node --target=node26 --define:import.meta.dirname=__dirname --outdir=dist --out-extension:.js=.cjs",
     "start": "node dist/server.cjs",
     "tokens": "node web/scripts/tokens.ts",
-    "fixtures": "node test/writeFixtures.ts",
+    "fixtures": "node test/writeFixtures.ts && node test/writeInvalidFixtures.ts",
     "typecheck": "tsc && tsc -p web",
     "test": "node --test --test-timeout=30000 \"test/**/*.test.ts\"",
     "format": "prettier --write src test web package.json tsconfig.json",
@@ -38,8 +38,8 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
     "esbuild": "0.28.2",
-    "prettier": "3.10.2",
+    "prettier": "3.10.3",
     "typescript": "6.0.3",
-    "vite": "8.4.2"
+    "vite": "8.4.4"
   }
 }

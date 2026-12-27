@@ -20,11 +20,11 @@ describe("SettingsService", () => {
       expect(mockSaveSetting).toHaveBeenCalledWith("interval", "5000")
     })
 
-    it("saves distance to both 'minUpdateDistance' and 'distance' keys", async () => {
+    it("saves distance under the one key the native side reads", async () => {
       await SettingsService.updateSetting("distance", 10)
 
       expect(mockSaveSetting).toHaveBeenCalledWith("minUpdateDistance", "10")
-      expect(mockSaveSetting).toHaveBeenCalledWith("distance", "10")
+      expect(mockSaveSetting).toHaveBeenCalledTimes(1)
     })
 
     it("stringifies fieldMap as JSON", async () => {

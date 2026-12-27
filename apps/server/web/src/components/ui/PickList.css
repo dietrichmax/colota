@@ -1,12 +1,10 @@
-/* A card of rows that each open something beside it, as the app's list-detail; the open one is the selected row. */
+/* Rows that each open something beside them; the open one is the selected row. */
 .pick-list {
   display: flex;
   flex-direction: column;
   gap: var(--space-xxs);
   margin: 0;
-  padding: var(--space-sm);
-  border-radius: var(--radius-md);
-  background-color: var(--color-card);
+  padding: 0;
   list-style: none;
 }
 
@@ -58,6 +56,10 @@
   overflow-wrap: anywhere;
 }
 
+.pick-row-sub:has(> .warning) {
+  color: var(--color-warning);
+}
+
 .pick-row-dot {
   display: inline-block;
   vertical-align: middle;
@@ -80,33 +82,19 @@
   display: flex;
 }
 
-/* The open one, as the app marks a selected row: the primary container, not a border. */
+/* No layers: under one the secondary text would fall below 4.5:1. */
 .pick-row[aria-current] {
+  --hover-layer: none;
+  --press-layer: none;
   background-color: var(--color-primary-container);
   color: var(--color-on-primary-container);
 }
 
-.pick-row[aria-current] > svg,
-.pick-row[aria-current] .pick-row-sub,
-.pick-row[aria-current] .pick-row-chevron {
+/* The warning colour falls below 4.5:1 on that fill. */
+.pick-row[aria-current] .pick-row-sub:has(> .warning) {
   color: inherit;
 }
 
 .pick-row[aria-current] .pick-row-label {
-  font-weight: 700;
-}
-
-@media (hover: hover) {
-  .pick-row:hover {
-    background-image: var(--hover-layer);
-  }
-}
-
-.pick-row:active {
-  background-image: var(--press-layer);
-}
-
-.pick-row:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
+  font-weight: 600;
 }

@@ -6,7 +6,7 @@
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
 import { failure } from "../errors.ts"
-import { base64 } from "../http/schemas.ts"
+import { base64, object, strictObject } from "../http/schemas.ts"
 import { countLiveRead, countSessionRead } from "../http/limits.ts"
 import {
   createLiveLink,
@@ -26,17 +26,7 @@ const linkOf = (text: string) => Buffer.from(text, "base64url")
 export function liveLinkRoutes(app: FastifyInstance, pool: Pool) {
   app.post<{ Body: { hours: number } }>(
     "/v1/live-links",
-    {
-      config: { device: "upload" },
-      schema: {
-        body: {
-          type: "object",
-          required: ["hours"],
-          additionalProperties: { not: {} },
-          properties: { hours: { enum: LIVE_HOURS } }
-        }
-      }
-    },
+    { config: { device: "upload" }, schema: { body: strictObject({ hours: { enum: LIVE_HOURS } }) } },
     async ({ device, body }, reply) => {
       const created = await createLiveLink(pool, device, body.hours)
       if (!created) throw failure(409, "As many live links run as allowed")
@@ -51,11 +41,7 @@ export function liveLinkRoutes(app: FastifyInstance, pool: Pool) {
       bodyLimit: PHONE_BODY_BYTES,
       schema: {
         params: linkParams,
-        body: {
-          type: "object",
-          additionalProperties: { not: {} },
-          properties: { blocks: { type: "array", maxItems: 100, items: base64 } }
-        }
+        body: strictObject({}, { blocks: { type: "array", maxItems: 100, items: base64 } })
       }
     },
     ({ device, params, body }) => {
@@ -100,11 +86,7 @@ export function liveLinkRoutes(app: FastifyInstance, pool: Pool) {
       },
       schema: {
         params: linkParams,
-        querystring: {
-          type: "object",
-          additionalProperties: false,
-          properties: { after: { type: "integer", minimum: 0, maximum: 2147483647 } }
-        }
+        querystring: object({}, { after: { type: "integer", minimum: 0, maximum: 2147483647 } })
       }
     },
     async ({ params, query }) => {

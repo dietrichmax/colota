@@ -1,10 +1,14 @@
 const mockAccountKeys = jest.fn()
 const mockLive = { createLiveLink: jest.fn(), getLiveLinks: jest.fn(), endLiveLink: jest.fn(), endLiveLinks: jest.fn() }
+const mockSyncNow = jest.fn()
+const mockMoveToTrash = jest.fn()
 const mockPlaces = { pullPlaces: jest.fn(), storePlaces: jest.fn(), keepSyncedPlaces: jest.fn() }
 jest.mock("react-native", () => ({
   NativeModules: {
     ColotaServerModule: {
       accountKeys: () => mockAccountKeys(),
+      syncNow: () => mockSyncNow(),
+      moveToTrash: (kind: string, ranges: unknown) => mockMoveToTrash(kind, ranges),
       createLiveLink: (hours: number) => mockLive.createLiveLink(hours),
       getLiveLinks: () => mockLive.getLiveLinks(),
       endLiveLink: (id: string) => mockLive.endLiveLink(id),
@@ -31,6 +35,22 @@ it("reads whether the server holds the wrapped seed from the account's keys, nul
 
   mockAccountKeys.mockRejectedValueOnce(Object.assign(new Error("0"), { code: "E_RETRY" }))
   await expect(ColotaServerService.hasWrappedKey()).rejects.toMatchObject({ code: "E_RETRY" })
+})
+
+it("starts a sync through the module and passes a refused start on, so the screen can say so", async () => {
+  mockSyncNow.mockResolvedValueOnce(null).mockRejectedValueOnce(Object.assign(new Error("no"), { code: "E_SYNC" }))
+
+  await expect(ColotaServerService.syncNow()).resolves.toBeNull()
+  await expect(ColotaServerService.syncNow()).rejects.toMatchObject({ code: "E_SYNC" })
+})
+
+it("hands deleted trips to the module as they are and passes a failure on, so the screen can say so", async () => {
+  const ranges = [{ start: 1, end: 2 }]
+  mockMoveToTrash.mockResolvedValueOnce(3).mockRejectedValueOnce(Object.assign(new Error("no"), { code: "E_TRASH" }))
+
+  await expect(ColotaServerService.moveToTrash("trip", ranges)).resolves.toBe(3)
+  expect(mockMoveToTrash).toHaveBeenCalledWith("trip", ranges)
+  await expect(ColotaServerService.moveToTrash("trip", ranges)).rejects.toMatchObject({ code: "E_TRASH" })
 })
 
 it("hands the live link calls to the module as they are", async () => {

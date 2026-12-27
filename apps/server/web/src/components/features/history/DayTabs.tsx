@@ -21,6 +21,7 @@ export function DayTabs({ view, listLabel, onChange }: Props) {
         <button
           key={value}
           type="button"
+          className="pressable"
           aria-pressed={view === value}
           aria-controls={`day-view-${value}`}
           onClick={() => onChange(value)}

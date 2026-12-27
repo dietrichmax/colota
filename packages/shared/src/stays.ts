@@ -7,9 +7,13 @@
 
 import { haversine, type Trip, type TripPoint } from "./trips.ts"
 
+const SAME_PLACE_METERS = 100
+
 /**
  * The time between trips, from the point it starts at to the one it ends at. It sits at the mean of the points between
- * the trips, else where the trip before it ended, since a trip's ends belong to the trip.
+ * the trips, else where the trip before it ended, since a trip's ends belong to the trip. A deleted trip leaves the
+ * points of two places in one stay, so only those within `SAME_PLACE_METERS` of its first place count. Its first place
+ * is the first point whose next point is within that distance, so a stray fix doesn't count.
  */
 export interface StaySpan<T extends TripPoint = TripPoint> {
   from: T
@@ -21,8 +25,13 @@ export interface StaySpan<T extends TripPoint = TripPoint> {
 export type DayEntry<T extends TripPoint = TripPoint> =
   { kind: "stay"; stay: StaySpan<T> } | { kind: "trip"; trip: Trip<T> }
 
+const isNear = (a: TripPoint, b: TripPoint) =>
+  haversine(a.latitude, a.longitude, b.latitude, b.longitude) <= SAME_PLACE_METERS
+
 function stayOf<T extends TripPoint>(from: T, to: T, between: T[]): StaySpan<T> {
-  const at = between.length ? between : [from]
+  const points = between.length ? between : [from]
+  const anchor = points.find((point, i) => i + 1 < points.length && isNear(point, points[i + 1])) ?? points[0]
+  const at = points.filter((point) => isNear(anchor, point))
   const mean = (pick: (point: T) => number) => at.reduce((sum, point) => sum + pick(point), 0) / at.length
   return { from, to, latitude: mean((point) => point.latitude), longitude: mean((point) => point.longitude) }
 }
@@ -67,8 +76,6 @@ export function placeAt<P extends { latitude: number; longitude: number; radius:
   return nearest
 }
 
-const SAME_PLACE_METERS = 100
-
 /**
  * Numbers the places of stays handed to it oldest first, from 1 in the order of the first stay at each: a stay within
  * `SAME_PLACE_METERS` of a numbered place's first stay takes its number.
@@ -76,9 +83,7 @@ const SAME_PLACE_METERS = 100
 export function placeNumbers(): (stay: { latitude: number; longitude: number }) => number {
   const firsts: { latitude: number; longitude: number }[] = []
   return (stay) => {
-    const known = firsts.findIndex(
-      (at) => haversine(at.latitude, at.longitude, stay.latitude, stay.longitude) <= SAME_PLACE_METERS
-    )
+    const known = firsts.findIndex((at) => isNear(at, stay))
     return known < 0 ? firsts.push(stay) : known + 1
   }
 }

@@ -65,6 +65,9 @@ jest.mock("../../components", () => {
   }
 })
 
+const mockShowAlert = jest.fn()
+jest.mock("../../services/modalService", () => ({ showAlert: (...args: any[]) => mockShowAlert(...args) }))
+
 jest.mock("../../utils/logger", () => ({
   logger: { error: jest.fn(), info: jest.fn(), debug: jest.fn() }
 }))
@@ -98,6 +101,19 @@ describe("AuthSettingsScreen", () => {
 
     expect(UNSAFE_getByType(ActivityIndicator)).toBeTruthy()
     expect(queryByText("Loading...")).toBeNull()
+  })
+
+  it("says when the stored credentials can't be read, since a change then replaces them", async () => {
+    mockGetAuthConfig.mockRejectedValueOnce(new Error("decrypt failed"))
+    renderScreen()
+
+    await waitFor(() =>
+      expect(mockShowAlert).toHaveBeenCalledWith(
+        "Error",
+        "The saved credentials could not be read. Go back and try again. A change here replaces them.",
+        "error"
+      )
+    )
   })
 
   describe("method", () => {
@@ -170,17 +186,33 @@ describe("AuthSettingsScreen", () => {
       expect(getByDisplayValue("max")).toBeTruthy()
     })
 
-    it("replaces the stored value when typed and keeps it when the draft is cleared", async () => {
+    it.each([
+      ["basic", "password", "basic-password"],
+      ["bearer", "bearerToken", "bearer-token"]
+    ] as const)("puts the stored %s secret back when the typed one is deleted again", async (authType, key, field) => {
+      mockAuthConfig = { ...DEFAULT_AUTH_CONFIG, authType, [key]: "old" }
+      const { getByTestId } = renderScreen()
+      await waitFor(() => expect(getByTestId(field)).toBeTruthy())
+
+      fireEvent(getByTestId(field), "focus")
+      fireEvent.changeText(getByTestId(field), "ne")
+      expect((await lastDebouncedConfig())[key]).toBe("ne")
+
+      fireEvent.changeText(getByTestId(field), "")
+      expect((await lastDebouncedConfig())[key]).toBe("old")
+    })
+
+    it("keeps a secret entered earlier on this screen, not the one from before it", async () => {
       mockAuthConfig = { ...DEFAULT_AUTH_CONFIG, authType: "bearer", bearerToken: "old" }
       const { getByTestId } = renderScreen()
       await waitFor(() => expect(getByTestId("bearer-token")).toBeTruthy())
 
+      fireEvent(getByTestId("bearer-token"), "focus")
       fireEvent.changeText(getByTestId("bearer-token"), "new-token")
-      expect((await lastDebouncedConfig()).bearerToken).toBe("new-token")
-
-      mockDebouncedSaveAndRestart.mockClear()
+      fireEvent(getByTestId("bearer-token"), "focus")
       fireEvent.changeText(getByTestId("bearer-token"), "")
-      expect(mockDebouncedSaveAndRestart).not.toHaveBeenCalled()
+
+      expect((await lastDebouncedConfig()).bearerToken).toBe("new-token")
     })
 
     it("carries a first edit into a second one typed inside the debounce", async () => {

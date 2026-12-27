@@ -8,14 +8,19 @@ import com.Colota.data.QueuedLocation
 import com.Colota.data.QueuedTransition
 import com.Colota.sync.ApiFormat
 import com.Colota.util.AppLogger
+import android.net.NetworkCapabilities.TRANSPORT_CELLULAR as CELLULAR
+import android.net.NetworkCapabilities.TRANSPORT_VPN as VPN
 import io.mockk.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.*
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
 import com.Colota.sync.http.NetworkManager
 import com.Colota.sync.http.BatchResult
 import com.Colota.network.NetworkMonitor
@@ -26,6 +31,7 @@ class SyncManagerTest {
     private lateinit var dbHelper: DatabaseHelper
     private lateinit var networkManager: NetworkManager
     private lateinit var networkMonitor: NetworkMonitor
+    private val connection = MutableStateFlow<NetworkMonitor.Connection?>(null)
     private lateinit var scope: TestScope
     private lateinit var syncManager: SyncManager
 
@@ -34,6 +40,7 @@ class SyncManagerTest {
         dbHelper = mockk(relaxed = true)
         networkManager = mockk(relaxed = true)
         networkMonitor = mockk(relaxed = true)
+        every { networkMonitor.connection } returns connection
         scope = TestScope(UnconfinedTestDispatcher())
         SyncState.reset()
         syncManager = SyncManager(dbHelper, networkManager, networkMonitor, scope)
@@ -414,6 +421,32 @@ class SyncManagerTest {
         coVerify { networkManager.sendToEndpoint(any(), any(), headers, "GET") }
     }
 
+    @Test
+    fun `a send during a server change never carries the old server's credentials to the new one`() = scope.runTest {
+        fun switchTo(host: String) = syncManager.updateConfig(
+            "https://$host", 0, 30, isOfflineMode = false, syncCondition = "any", syncSsid = "", authHeaders = mapOf("host" to host)
+        )
+        every { networkMonitor.isNetworkAvailable() } returns true
+        var sends = 0
+        val mixed = mutableListOf<String>()
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } answers {
+            sends++
+            val host = thirdArg<Map<String, String>>()["host"]
+            if (secondArg<String>() != "https://$host") mixed += "$host to ${secondArg<String>()}"
+            BatchResult.Success
+        }
+        switchTo("a.example")
+        val done = AtomicBoolean()
+        val switching = thread(isDaemon = true) { while (!done.get()) { switchTo("b.example"); switchTo("a.example") } }
+
+        repeat(1000) { syncManager.queueAndSend(1L, JSONObject()) }
+        done.set(true)
+        switching.join()
+
+        assertEquals(1000, sends)
+        assertEquals(emptyList<String>(), mixed)
+    }
+
     // --- queueAndSend: successful sync updates lastSuccessfulSyncTime ---
 
     @Test
@@ -551,7 +584,7 @@ class SyncManagerTest {
     // --- Batch limit and chunks ---
 
     @Test
-    fun `syncQueue stops processing after 10 batches`() = scope.runTest {
+    fun `points recorded during a pass cannot keep it running forever`() = scope.runTest {
         syncManager.updateConfig(
             endpoint = "https://example.com",
             syncIntervalSeconds = 0,
@@ -562,14 +595,167 @@ class SyncManagerTest {
             authHeaders = emptyMap()
         )
 
-        // The queue never empties, so only the batch cap ends the pass
-        val item = QueuedLocation(1L, 100L, """{"lat":52.0}""", 0)
-        every { dbHelper.getQueuedLocations(50) } returns listOf(item)
+        // Empty when the pass starts, then every fetch finds a new point
+        var nextId = 0L
+        every { dbHelper.getQueuedLocations(50) } answers { listOf(QueuedLocation(++nextId, nextId + 100, """{"lat":52.0}""", 0)) }
         coEvery { networkManager.sendToEndpoint(any(), any(), any(), any()) } returns BatchResult.Success
 
         syncManager.manualFlush()
 
         verify(exactly = 10) { dbHelper.getQueuedLocations(50) }
+    }
+
+    /** [onPost] runs before each post succeeds and gets its number. */
+    private fun postsSucceed(onPost: (Int) -> Unit) {
+        var posts = 0
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } answers {
+            onPost(++posts)
+            BatchResult.Success
+        }
+    }
+
+    private fun configureOnWifi(endpoint: String = "https://example.com", isOfflineMode: Boolean = false) {
+        syncManager.updateConfig(
+            endpoint = endpoint,
+            syncIntervalSeconds = 900,
+            retryIntervalSeconds = 30,
+            isOfflineMode = isOfflineMode,
+            syncCondition = "wifi_any",
+            syncSsid = "",
+            authHeaders = emptyMap()
+        )
+    }
+
+    private fun leaveWifiAfter(posts: Int) {
+        every { networkMonitor.isNetworkAvailable() } returns true
+        every { networkMonitor.isUnmeteredConnection() } returns true
+        postsSucceed { if (it == posts) every { networkMonitor.isUnmeteredConnection() } returns false }
+    }
+
+    @Test
+    fun `one pass sends the whole queue, so a short time online is enough after days offline`() = scope.runTest {
+        configureOnWifi()
+        fakeQueue(1_200)
+        postsSucceed { }
+
+        syncManager.manualFlush()
+
+        assertEquals(0, dbHelper.getQueuedCount())
+    }
+
+    @Test
+    fun `an automatic pass stops when the phone leaves the Wi-Fi it may sync on`() = scope.runTest {
+        configureOnWifi()
+        fakeQueue(120)
+        leaveWifiAfter(posts = 50)
+
+        syncManager.manualFlush(userAsked = false)
+
+        assertEquals(70, dbHelper.getQueuedCount())
+    }
+
+    @Test
+    fun `Sync now sends on after the phone leaves the Wi-Fi, since the user asked for it`() = scope.runTest {
+        configureOnWifi()
+        fakeQueue(120)
+        leaveWifiAfter(posts = 50)
+
+        syncManager.manualFlush()
+
+        assertEquals(0, dbHelper.getQueuedCount())
+    }
+
+    @Test
+    fun `Sync now stops when the user enters another server`() = scope.runTest {
+        configureOnWifi()
+        fakeQueue(120)
+        postsSucceed { if (it == 50) configureOnWifi(endpoint = "https://other.example") }
+
+        syncManager.manualFlush()
+
+        assertEquals(70, dbHelper.getQueuedCount())
+    }
+
+    @Test
+    fun `Sync first empties the queue although offline mode is on right after it starts`() = scope.runTest {
+        configureOnWifi()
+        fakeQueue(120)
+        postsSucceed { if (it == 50) configureOnWifi(isOfflineMode = true) }
+
+        syncManager.manualFlush()
+
+        assertEquals(0, dbHelper.getQueuedCount())
+    }
+
+    @Test
+    fun `on a flaky connection every point is tried once, however many failed before it`() = scope.runTest {
+        configureOnWifi()
+        fakeQueue(1_200)
+        var posts = 0
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } answers {
+            if (++posts % 10 == 0) BatchResult.NetworkError else BatchResult.Success
+        }
+
+        syncManager.manualFlush()
+
+        assertEquals(1_200, posts)
+        assertEquals(120, dbHelper.getQueuedCount())
+    }
+
+    private fun returnToWifi() {
+        every { networkMonitor.isUnmeteredConnection() } returns true
+        connection.value = NetworkMonitor.Connection(validated = true, unmetered = true, ssid = "", transports = emptySet())
+    }
+
+    @Test
+    fun `a periodic upload cut off by leaving the Wi-Fi goes on when the phone is back`() = scope.runTest {
+        configureOnWifi()
+        fakeQueue(120)
+        leaveWifiAfter(posts = 50)
+        syncManager.startPeriodicSync()
+        advanceTimeBy(901_000)
+        assertEquals(70, dbHelper.getQueuedCount())
+
+        returnToWifi()
+        advanceTimeBy(7_000)
+
+        assertEquals(0, dbHelper.getQueuedCount())
+        syncManager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `an automatic flush cut off by leaving the Wi-Fi goes on when the phone is back`() = scope.runTest {
+        configureOnWifi()
+        fakeQueue(120)
+        leaveWifiAfter(posts = 50)
+        syncManager.startPeriodicSync()
+        syncManager.manualFlush(userAsked = false)
+        assertEquals(70, dbHelper.getQueuedCount())
+
+        returnToWifi()
+        advanceTimeBy(7_000)
+
+        assertEquals(0, dbHelper.getQueuedCount())
+        syncManager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a settings save during an upload sends the rest soon, not after a whole interval`() = scope.runTest {
+        configureOnWifi()
+        fakeQueue(120)
+        every { networkMonitor.isNetworkAvailable() } returns true
+        returnToWifi()
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } coAnswers { delay(1_000); BatchResult.Success }
+        syncManager.startPeriodicSync()
+        advanceTimeBy(903_500)
+        assertTrue(dbHelper.getQueuedCount() in 1..119)
+
+        syncManager.stopPeriodicSync()
+        syncManager.startPeriodicSync()
+        advanceTimeBy(30_000)
+
+        assertEquals(0, dbHelper.getQueuedCount())
+        syncManager.stopPeriodicSync()
     }
 
     @Test
@@ -616,8 +802,8 @@ class SyncManagerTest {
 
         syncManager.startPeriodicSync()
 
-        // Two 1 s ticks, each followed by its backoff of 30 s and 60 s
-        advanceTimeBy(92_500)
+        // Ticks at 1 s and 31 s; the 60 s backoff ends at 91 s
+        advanceTimeBy(90_500)
 
         assertEquals(2, getField("consecutiveFailures"))
         syncManager.stopPeriodicSync()
@@ -654,7 +840,7 @@ class SyncManagerTest {
 
         syncManager.startPeriodicSync()
 
-        // The third tick lands at 31 + 61 + 1 s and its failure sends the error event
+        // The third tick lands at 1 + 30 + 60 s and its failure sends the error event
         advanceTimeBy(93_500)
 
         verify(atLeast = 1) {
@@ -685,8 +871,8 @@ class SyncManagerTest {
 
         syncManager.startPeriodicSync()
 
-        // Two ticks; the error event needs a third
-        advanceTimeBy(92_500)
+        // Two ticks; the error event needs a third at 91 s
+        advanceTimeBy(90_500)
 
         verify(exactly = 0) { LocationServiceModule.sendSyncErrorEvent(any(), any()) }
         syncManager.stopPeriodicSync()
@@ -769,18 +955,19 @@ class SyncManagerTest {
             every { networkMonitor.isNetworkAvailable() } returns true
             every { networkMonitor.isUnmeteredConnection() } returns false
             manager.startPeriodicSync()
-            advanceTimeBy(61_000)
-            coVerify(exactly = 0) { colota.run(any()) }
+            advanceTimeBy(67_000)
+            coVerify(exactly = 0) { colota.run(any(), any()) }
             coVerify(exactly = 0) { colota.started() }
 
+            // No connection change is reported, so the next tick has to find it
             every { networkMonitor.isUnmeteredConnection() } returns true
-            advanceTimeBy(58_000)
-            coVerify(exactly = 0) { colota.run(any()) }
+            advanceTimeBy(52_000)
+            coVerify(exactly = 0) { colota.run(any(), any()) }
             advanceTimeBy(2_000)
             coVerify(exactly = 1) { colota.run(userAsked = false) }
             manager.stopPeriodicSync()
             advanceTimeBy(600_000)
-            coVerify(exactly = 1) { colota.run(any()) }
+            coVerify(exactly = 1) { colota.run(any(), any()) }
         }
 
     @Test
@@ -795,7 +982,7 @@ class SyncManagerTest {
             manager.startPeriodicSync()
             advanceTimeBy(1_000)
             coVerify(exactly = 1) { colota.started() }
-            coVerify(exactly = 0) { colota.run(any()) }
+            coVerify(exactly = 0) { colota.run(any(), any()) }
             manager.stopPeriodicSync()
         }
 
@@ -804,7 +991,7 @@ class SyncManagerTest {
         scope.runTest {
             val colota = mockk<ColotaUploads> { every { paired() } returns true }
             coEvery { colota.started() } just Runs
-            coEvery { colota.run(any()) } coAnswers { awaitCancellation() }
+            coEvery { colota.run(any(), any()) } coAnswers { awaitCancellation() }
             val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
             manager.updateConfig(
                 "https://example.com", 0, 30, isOfflineMode = false, syncCondition = "any", syncSsid = "",
@@ -839,7 +1026,7 @@ class SyncManagerTest {
     }
 
     @Test
-    fun `a live link runs every minute whatever the sync condition, says when offline mode is on and stops with tracking`() =
+    fun `a live link runs every minute whatever the sync condition, sends nothing in offline mode and stops with tracking`() =
         scope.runTest {
             val colota = mockk<ColotaUploads>(relaxed = true) { every { paired() } returns true }
             val live = mockk<LiveSharing>(relaxed = true)
@@ -850,16 +1037,16 @@ class SyncManagerTest {
             every { networkMonitor.isUnmeteredConnection() } returns false
             manager.startPeriodicSync()
             advanceTimeBy(59_000)
-            coVerify(exactly = 0) { live.run(any(), any()) }
+            coVerify(exactly = 0) { live.run(any()) }
             advanceTimeBy(2_000)
-            coVerify(exactly = 1) { live.run(online = true, offlineMode = false) }
+            coVerify(exactly = 1) { live.run(online = true) }
 
             manager.updateConfig("", 3600, 30, isOfflineMode = true, syncCondition = "wifi_any", syncSsid = "", authHeaders = emptyMap())
             advanceTimeBy(60_000)
-            coVerify(exactly = 1) { live.run(online = true, offlineMode = true) }
+            coVerify(exactly = 1) { live.run(online = false) }
             manager.stopPeriodicSync()
             advanceTimeBy(600_000)
-            coVerify(exactly = 2) { live.run(any(), any()) }
+            coVerify(exactly = 2) { live.run(any()) }
         }
 
     @Test
@@ -872,8 +1059,8 @@ class SyncManagerTest {
         manager.startPeriodicSync()
         advanceTimeBy(600_000)
         verify(exactly = 1) { colota.paired() }
-        coVerify(exactly = 0) { colota.run(any()) }
-        coVerify(exactly = 0) { live.run(any(), any()) }
+        coVerify(exactly = 0) { colota.run(any(), any()) }
+        coVerify(exactly = 0) { live.run(any()) }
         manager.stopPeriodicSync()
     }
 
@@ -883,7 +1070,7 @@ class SyncManagerTest {
         val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
         manager.updateConfig("", 0, 30, isOfflineMode = true, syncCondition = "any", syncSsid = "", authHeaders = emptyMap())
         manager.syncColotaNow()
-        coVerify(exactly = 0) { colota.run(any()) }
+        coVerify(exactly = 0) { colota.run(any(), any()) }
 
         manager.updateConfig("", 0, 30, isOfflineMode = false, syncCondition = "any", syncSsid = "", authHeaders = emptyMap())
         manager.syncColotaNow()
@@ -1023,6 +1210,778 @@ class SyncManagerTest {
         verify(exactly = 0) { dbHelper.getQueuedLocations(any()) }
     }
 
+    // --- The connection comes back after a missed tick ---
+
+    private fun goOnline(vpn: Boolean = false) {
+        every { networkMonitor.isNetworkAvailable() } returns true
+        every { networkMonitor.isVpnConnected() } returns vpn
+        connection.value = NetworkMonitor.Connection(
+            validated = true, unmetered = false, ssid = "",
+            transports = if (vpn) setOf(CELLULAR, VPN) else setOf(CELLULAR)
+        )
+    }
+
+    private fun goOffline() {
+        every { networkMonitor.isNetworkAvailable() } returns false
+        every { networkMonitor.isVpnConnected() } returns false
+        connection.value = null
+    }
+
+    @Test
+    fun `a tick missed offline runs once the network is back, then a full interval follows`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        goOffline()
+        advanceTimeBy(1_000_000)
+        assertEquals("the tick at 900 s found no network", 1, ticks)
+
+        goOnline()
+        advanceTimeBy(5_000)
+        assertEquals("the connection has not settled yet", 1, ticks)
+        advanceTimeBy(2_000)
+        assertEquals(2, ticks)
+        advanceTimeBy(890_000)
+        assertEquals("the interval counts from the tick that ran", 2, ticks)
+        advanceTimeBy(10_000)
+        assertEquals(3, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a network without the VPN the condition asks for doesn't run the missed tick`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        manager.updateConfig(
+            "https://example.com", 900, 30, isOfflineMode = false, syncCondition = "vpn", syncSsid = "",
+            authHeaders = emptyMap()
+        )
+        advanceTimeBy(901_000)
+        assertEquals(1, ticks)
+
+        goOnline(vpn = false)
+        advanceTimeBy(60_000)
+        assertEquals(1, ticks)
+        goOnline(vpn = true)
+        advanceTimeBy(7_000)
+        assertEquals(2, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a connection that drops before it settled doesn't run the missed tick`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        goOffline()
+        advanceTimeBy(1_000_000)
+
+        goOnline()
+        advanceTimeBy(3_000)
+        goOffline()
+        advanceTimeBy(60_000)
+        assertEquals(1, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    /** A drop while settling may leave "offline" in the network cache, so the wait starts over. */
+    @Test
+    fun `the settling counts from the last connection change`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        goOffline()
+        advanceTimeBy(1_000_000)
+
+        goOnline()
+        advanceTimeBy(3_000)
+        goOffline()
+        advanceTimeBy(2_000)
+        goOnline()
+        advanceTimeBy(5_000)
+        assertEquals(1, ticks)
+        advanceTimeBy(2_000)
+        assertEquals(2, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    /** Saving a setting restarts the loop, and the user who loosens the condition expects the queue to go out. */
+    @Test
+    fun `a restart keeps the missed tick`() = scope.runTest {
+        val colota = mockk<ColotaUploads>(relaxed = true) { every { paired() } returns true }
+        val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota, { scope.testScheduler.currentTime })
+        fun configure(condition: String) = manager.updateConfig(
+            "https://example.com", 900, 30, isOfflineMode = false, syncCondition = condition, syncSsid = "",
+            authHeaders = emptyMap()
+        )
+        every { AppLogger.d("SyncManager", match { it.startsWith("Sync tick:") }) } answers { ticks += 1 }
+        configure("vpn")
+        goOnline(vpn = false)
+        manager.startPeriodicSync()
+        advanceTimeBy(901_000)
+        assertEquals(1, ticks)
+
+        manager.stopPeriodicSync()
+        configure("any")
+        manager.startPeriodicSync()
+        advanceTimeBy(7_000)
+        assertEquals(2, ticks)
+        coVerify(exactly = 1) { colota.run(userAsked = false) }
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a connection that comes and goes between two ticks changes nothing`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        advanceTimeBy(100_000)
+        repeat(5) {
+            goOffline()
+            advanceTimeBy(10_000)
+            goOnline()
+            advanceTimeBy(10_000)
+        }
+        assertEquals(0, ticks)
+        advanceTimeBy(701_000)
+        assertEquals(1, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `Colota Server's missed pass runs once the network is back`() = scope.runTest {
+        val colota = mockk<ColotaUploads>(relaxed = true) { every { paired() } returns true }
+        val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
+        manager.updateConfig(
+            "", 900, 30, isOfflineMode = false, syncCondition = "any", syncSsid = "", authHeaders = emptyMap()
+        )
+        goOffline()
+        manager.startPeriodicSync()
+        advanceTimeBy(1_000_000)
+        coVerify(exactly = 0) { colota.run(any(), any()) }
+
+        goOnline()
+        advanceTimeBy(7_000)
+        coVerify(exactly = 1) { colota.run(userAsked = false) }
+        advanceTimeBy(890_000)
+        coVerify(exactly = 1) { colota.run(any(), any()) }
+        manager.stopPeriodicSync()
+    }
+
+    // --- An upload fails and the connection changes ---
+
+    @Test
+    fun `after a failed upload the next connection gets a try`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900, queuedCount = 5)
+        goOnline()
+        advanceTimeBy(905_000)
+        assertEquals(1, ticks)
+
+        goOffline()
+        advanceTimeBy(20_000)
+        goOnline()
+        advanceTimeBy(5_000)
+        assertEquals(1, ticks)
+        advanceTimeBy(2_000)
+        assertEquals(2, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    /** With data off and the tunnel up every upload fails, so the backoff is at 15 minutes when data returns. */
+    @Test
+    fun `a network returning under the VPN ends a long backoff`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(60, queuedCount = 5)
+        val tunnelOnly = NetworkMonitor.Connection(true, false, "", setOf(VPN))
+        connection.value = tunnelOnly
+        advanceTimeBy(1_000_000)
+        assertEquals("the fourth failure started the long backoff", 4, ticks)
+
+        connection.value = tunnelOnly.copy(transports = setOf(VPN, CELLULAR))
+        advanceTimeBy(7_000)
+        assertEquals(5, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    /** A tunnel that is slow to come up must not cost the whole interval, nor a dead server get more than the backoff. */
+    @Test
+    fun `a failed upload on an unchanged connection is retried after each backoff`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(3600, queuedCount = 5)
+        goOnline()
+        advanceTimeBy(3_601_000)
+        assertEquals(1, ticks)
+        listOf(30, 60, 300, 900, 900).forEachIndexed { i, backoff ->
+            advanceTimeBy(backoff * 1000L - 2_000)
+            assertEquals("before the ${backoff}s backoff ends", i + 1, ticks)
+            advanceTimeBy(2_000)
+            assertEquals(i + 2, ticks)
+        }
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a new connection starts the backoff again`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(3600, queuedCount = 5)
+        goOnline()
+        advanceTimeBy(4_100_000)
+        assertEquals("in the fourth backoff", 4, ticks)
+
+        goOffline()
+        advanceTimeBy(5_000)
+        goOnline()
+        advanceTimeBy(7_000)
+        assertEquals(5, ticks)
+        advanceTimeBy(30_000)
+        assertEquals(6, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `an upload cut off after some rows goes on with the next connection`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        val rows = (1L..20L).map { QueuedLocation(it, 100 + it, """{"lat":52.0}""", 0) }
+        every { dbHelper.getQueuedLocations(50) } returns rows
+        every { dbHelper.getQueuedCount() } returnsMany listOf(20, 20, 10)
+        var sent = 0
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } answers {
+            if (++sent <= 10) BatchResult.Success else BatchResult.NetworkError
+        }
+        goOnline()
+        advanceTimeBy(901_000)
+        assertEquals(20, sent)
+
+        goOffline()
+        advanceTimeBy(20_000)
+        goOnline()
+        advanceTimeBy(7_000)
+        assertEquals(2, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    /** The wait grows, or rows the server always answers with a 500 would turn a long interval into 30 s. */
+    @Test
+    fun `an upload cut off after some rows goes on after the backoff, not an interval later`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        fakeQueue(40)
+        var requests = 0
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } answers {
+            if (requests++ % 20 < 10) BatchResult.Success else BatchResult.NetworkError
+        }
+        goOnline()
+        advanceTimeBy(901_000)
+        assertEquals("10 rows sent, then a group that failed", 20, requests)
+
+        advanceTimeBy(28_000)
+        assertEquals(20, requests)
+        advanceTimeBy(2_000)
+        assertEquals(40, requests)
+        advanceTimeBy(58_000)
+        assertEquals(40, requests)
+        advanceTimeBy(2_000)
+        assertEquals(60, requests)
+        assertEquals(10, dbHelper.getQueuedCount())
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `an upload cut off after some rows never waits longer than the interval`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(10)
+        fakeQueue(100)
+        var requests = 0
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } answers {
+            if (requests++ % 20 < 10) BatchResult.Success else BatchResult.NetworkError
+        }
+        goOnline()
+        advanceTimeBy(11_000)
+        assertEquals(20, requests)
+
+        advanceTimeBy(40_000)
+        assertEquals(100, requests)
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `an upload the server rate limits goes on when that wait ends`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        fakeQueue(30)
+        var requests = 0
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } answers {
+            if (++requests == 20) BatchResult.RateLimited(120) else BatchResult.Success
+        }
+        goOnline()
+        advanceTimeBy(901_000)
+        assertEquals(20, requests)
+
+        advanceTimeBy(118_000)
+        assertEquals(20, requests)
+        advanceTimeBy(2_000)
+        assertEquals(0, dbHelper.getQueuedCount())
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `an upload rate limited again and again keeps to the wait the server asks for`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(3600)
+        fakeQueue(100)
+        var requests = 0
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } answers {
+            if (++requests % 10 == 0) BatchResult.RateLimited(60) else BatchResult.Success
+        }
+        goOnline()
+        advanceTimeBy(3_601_000)
+        assertEquals(10, requests)
+
+        repeat(4) { round ->
+            advanceTimeBy(58_000)
+            assertEquals(10 * (round + 1), requests)
+            advanceTimeBy(2_000)
+            assertEquals(10 * (round + 2), requests)
+        }
+        manager.stopPeriodicSync()
+    }
+
+    /** One stretch of bad points must not hold the good ones behind it for an interval. */
+    @Test
+    fun `points behind a refused batch go out 30 s later`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        fakeQueue(150)
+        var requests = 0
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } answers {
+            if (++requests in 51..100) BatchResult.ClientError(422) else BatchResult.Success
+        }
+        goOnline()
+        advanceTimeBy(901_000)
+        assertEquals(100, dbHelper.getQueuedCount())
+
+        advanceTimeBy(30_000)
+        assertEquals(0, dbHelper.getQueuedCount())
+        manager.stopPeriodicSync()
+    }
+
+    /** Lets 10 rows through, then fails a group of 10, and so on. */
+    private fun everySecondGroupFails(): () -> Int {
+        var requests = 0
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } answers {
+            if (requests++ % 20 < 10) BatchResult.Success else BatchResult.NetworkError
+        }
+        return { requests }
+    }
+
+    @Test
+    fun `the rest of a cut off Sync now goes out 30 s later, not an interval later`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        fakeQueue(40)
+        val requests = everySecondGroupFails()
+        goOnline()
+        advanceTimeBy(100_000)
+        manager.manualFlush()
+        assertEquals(30, dbHelper.getQueuedCount())
+
+        advanceTimeBy(29_000)
+        assertEquals(20, requests())
+        advanceTimeBy(2_000)
+        assertEquals("the retry fails too", 40, requests())
+        advanceTimeBy(58_000)
+        assertEquals(40, requests())
+        advanceTimeBy(2_000)
+        assertEquals("the wait grows", 60, requests())
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a cut off flush doesn't put off the next tick`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(60)
+        fakeQueue(20)
+        everySecondGroupFails()
+        goOnline()
+        advanceTimeBy(50_000)
+        manager.manualFlush(userAsked = false)
+        assertEquals(10, dbHelper.getQueuedCount())
+
+        advanceTimeBy(11_000)
+        assertEquals(0, dbHelper.getQueuedCount())
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a flush the server rate limits, or that meets a running limit, goes on when that wait ends`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        fakeQueue(30)
+        var requests = 0
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } answers {
+            if (++requests == 20) BatchResult.RateLimited(120) else BatchResult.Success
+        }
+        goOnline()
+        advanceTimeBy(10_000)
+        manager.manualFlush()
+        advanceTimeBy(119_000)
+        assertEquals(20, requests)
+        advanceTimeBy(2_000)
+        assertEquals(0, dbHelper.getQueuedCount())
+
+        fakeQueue(5)
+        SyncState.holdFor(60, scope.testScheduler.currentTime)
+        manager.manualFlush(userAsked = false)
+        assertEquals(5, dbHelper.getQueuedCount())
+        advanceTimeBy(61_000)
+        assertEquals(0, dbHelper.getQueuedCount())
+        manager.stopPeriodicSync()
+    }
+
+    /** The tick waited for the flush and sent the rest, so nothing is left to retry. */
+    @Test
+    fun `a tick that sends the rest of a cut off flush ends its retry`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        fakeQueue(20)
+        var requests = 0
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } coAnswers {
+            delay(1_000)
+            if (++requests in 11..20) BatchResult.NetworkError else BatchResult.Success
+        }
+        goOnline()
+        advanceTimeBy(899_500)
+        launch { manager.manualFlush() }
+        advanceTimeBy(5_000)
+        assertEquals(0, dbHelper.getQueuedCount())
+        assertEquals(1, ticks)
+
+        advanceTimeBy(800_000)
+        assertEquals(1, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a second Sync now that sends the rest starts the backoff again`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        fakeQueue(20)
+        everySecondGroupFails()
+        goOnline()
+        advanceTimeBy(10_000)
+        manager.manualFlush()
+        advanceTimeBy(5_000)
+        manager.manualFlush()
+        assertEquals(0, dbHelper.getQueuedCount())
+        advanceTimeBy(60_000)
+
+        fakeQueue(20)
+        everySecondGroupFails()
+        manager.manualFlush()
+        assertEquals(10, dbHelper.getQueuedCount())
+        advanceTimeBy(31_000)
+        assertEquals(0, dbHelper.getQueuedCount())
+        manager.stopPeriodicSync()
+    }
+
+    /** The save may be the fix, so the wait of the server before it doesn't count. */
+    @Test
+    fun `a settings save after a failed Sync now tries again at once`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        fakeQueue(5)
+        goOnline()
+        advanceTimeBy(901_000)
+        assertEquals("the tick failed, its backoff runs", 1, ticks)
+        manager.manualFlush()
+
+        manager.stopPeriodicSync()
+        manager.startPeriodicSync()
+        advanceTimeBy(7_000)
+        assertEquals(2, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    /** The flush outlasts the 6 s after which the restarted loop looks for a due upload, as with a server that times out. */
+    @Test
+    fun `a new server entered during a flush is tried soon after it`() = scope.runTest {
+        configureOnWifi()
+        fakeQueue(120)
+        every { networkMonitor.isNetworkAvailable() } returns true
+        returnToWifi()
+        var posts = 0
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } coAnswers { delay(3_000); posts++; BatchResult.Success }
+        syncManager.startPeriodicSync()
+        launch { syncManager.manualFlush() }
+        advanceTimeBy(500)
+        syncManager.stopPeriodicSync()
+        configureOnWifi(endpoint = "https://other.example")
+        syncManager.startPeriodicSync()
+        advanceTimeBy(15_000)
+        assertEquals("the flush ended with its batch", 50, posts)
+
+        advanceTimeBy(28_000)
+        assertEquals(0, dbHelper.getQueuedCount())
+        syncManager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a retry interval of 0 from a setup link doesn't spin the loop while nothing may be sent`() = scope.runTest {
+        every { dbHelper.getQueuedCount() } returns 5
+        var checks = 0
+        every { networkMonitor.isNetworkAvailable() } answers {
+            // Without a limit a spinning loop never hands the thread back, and the test hangs
+            check(++checks < 100) { "the loop runs without a pause" }
+            false
+        }
+        syncManager.updateConfig(
+            endpoint = "https://example.com",
+            syncIntervalSeconds = 0,
+            retryIntervalSeconds = 0,
+            isOfflineMode = false,
+            syncCondition = "any",
+            syncSsid = "",
+            authHeaders = emptyMap()
+        )
+
+        syncManager.startPeriodicSync()
+        advanceTimeBy(10_500)
+
+        assertEquals("one look per second, the shortest retry interval", 10, checks)
+        syncManager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `in instant mode a cut off Sync now doesn't start the retry interval over`() = scope.runTest {
+        val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, clock = { scope.testScheduler.currentTime })
+        manager.updateConfig("https://example.com", 0, 300, false, "any", "", emptyMap())
+        fakeQueue(20)
+        everySecondGroupFails()
+        goOnline()
+        manager.startPeriodicSync()
+        advanceTimeBy(290_000)
+        manager.manualFlush()
+        assertEquals(10, dbHelper.getQueuedCount())
+
+        advanceTimeBy(11_000)
+        assertEquals(0, dbHelper.getQueuedCount())
+        manager.stopPeriodicSync()
+    }
+
+    /** It would post the rows the server just refused once more. */
+    @Test
+    fun `a reconnect during a flush starts no second upload behind it`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        fakeQueue(20)
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } coAnswers { delay(5_000); BatchResult.Success }
+        advanceTimeBy(10_000)
+        goOnline()
+        launch { manager.manualFlush(userAsked = false) }
+        advanceTimeBy(100_000)
+
+        assertEquals(0, dbHelper.getQueuedCount())
+        assertEquals(0, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    /** Otherwise a phone holding rows its server never takes would post them every 30 s. */
+    @Test
+    fun `rows refused before wait for the interval`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        fakeQueue(110, refusedBefore = 100)
+        var requests = 0
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } answers {
+            if (++requests <= 10) BatchResult.Success else BatchResult.ClientError(422)
+        }
+        goOnline()
+        advanceTimeBy(901_000)
+        assertEquals(100, dbHelper.getQueuedCount())
+        val afterPass = requests
+
+        advanceTimeBy(890_000)
+        assertEquals(afterPass, requests)
+        manager.stopPeriodicSync()
+    }
+
+    /** The cancelled request can block longer than the 6 s the new loop waits before it looks for a due upload. */
+    @Test
+    fun `a settings save during a slow request doesn't hold the rest for an interval`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        fakeQueue(20)
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } coAnswers {
+            withContext(NonCancellable) { delay(10_000) }
+            BatchResult.Success
+        }
+        goOnline()
+        advanceTimeBy(901_000)
+
+        manager.stopPeriodicSync()
+        manager.startPeriodicSync()
+        advanceTimeBy(60_000)
+        assertEquals(0, dbHelper.getQueuedCount())
+        manager.stopPeriodicSync()
+    }
+
+    /** The save may be the fix, such as a corrected token. */
+    @Test
+    fun `a settings save after a failed upload tries again at once`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900, queuedCount = 5)
+        goOnline()
+        advanceTimeBy(901_000)
+        assertEquals(1, ticks)
+
+        manager.stopPeriodicSync()
+        manager.startPeriodicSync()
+        advanceTimeBy(7_000)
+        assertEquals(2, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a reconnect during a rate limit sends nothing until that wait ends`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900, queuedCount = 5)
+        goOffline()
+        advanceTimeBy(1_000_000)
+        SyncState.holdFor(60, scope.testScheduler.currentTime)
+        goOnline()
+        advanceTimeBy(7_000)
+        assertEquals(2, ticks)
+        verify(exactly = 0) { dbHelper.getQueuedLocations(any()) }
+
+        advanceTimeBy(52_000)
+        verify(exactly = 0) { dbHelper.getQueuedLocations(any()) }
+        advanceTimeBy(2_000)
+        verify(exactly = 1) { dbHelper.getQueuedLocations(any()) }
+        manager.stopPeriodicSync()
+    }
+
+    /** The wait counts awake time only, so a phone that slept through its interval has missed no tick yet. */
+    @Test
+    fun `an upload that came due while the phone slept goes out on reconnect`() = scope.runTest {
+        var slept = 0L
+        val colota = mockk<ColotaUploads>(relaxed = true) { every { paired() } returns true }
+        val manager = SyncManager(
+            dbHelper, networkManager, networkMonitor, scope, colota, { scope.testScheduler.currentTime + slept }
+        )
+        manager.switchInterval(900)
+        every { AppLogger.d("SyncManager", match { it.startsWith("Sync tick:") }) } answers { ticks += 1 }
+        goOffline()
+        manager.startPeriodicSync()
+        advanceTimeBy(60_000)
+
+        slept = 3_600_000
+        goOnline()
+        advanceTimeBy(7_000)
+        assertEquals(1, ticks)
+        coVerify(exactly = 1) { colota.run(userAsked = false, reconnected = any()) }
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `an interval change applies while a missed tick waits`() = scope.runTest {
+        val manager = startPeriodicSyncOnVirtualClock(900)
+        goOffline()
+        advanceTimeBy(1_000_000)
+        assertEquals(1, ticks)
+
+        manager.switchInterval(60)
+        advanceTimeBy(1_000)
+        assertEquals(2, ticks)
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a failed Colota Server pass runs again on the next connection, past its backoff`() = scope.runTest {
+        val colota = mockk<ColotaUploads>(relaxed = true) {
+            every { paired() } returns true
+            every { willRetry } returns true
+            every { holdMs() } returns 900_000
+        }
+        val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
+        manager.updateConfig(
+            "", 900, 30, isOfflineMode = false, syncCondition = "any", syncSsid = "", authHeaders = emptyMap()
+        )
+        goOnline()
+        manager.startPeriodicSync()
+        advanceTimeBy(1_000_000)
+        coVerify(exactly = 1) { colota.run(userAsked = false, reconnected = false) }
+        coVerify(exactly = 0) { colota.run(userAsked = false, reconnected = true) }
+
+        goOffline()
+        // Past the retry at 1800 s, which is refused
+        advanceTimeBy(900_000)
+        goOnline()
+        advanceTimeBy(7_000)
+        coVerify(exactly = 1) { colota.run(userAsked = false, reconnected = true) }
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a failed Colota Server pass runs again when its backoff ends`() = scope.runTest {
+        val colota = mockk<ColotaUploads>(relaxed = true) {
+            every { paired() } returns true
+            every { willRetry } returnsMany listOf(true, false)
+            every { holdMs() } returns 30_000
+        }
+        val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
+        manager.updateConfig(
+            "", 900, 30, isOfflineMode = false, syncCondition = "any", syncSsid = "", authHeaders = emptyMap()
+        )
+        goOnline()
+        manager.startPeriodicSync()
+        advanceTimeBy(929_000)
+        coVerify(exactly = 1) { colota.run(any(), any()) }
+        advanceTimeBy(2_000)
+        coVerify(exactly = 2) { colota.run(any(), any()) }
+        advanceTimeBy(890_000)
+        coVerify(exactly = 2) { colota.run(any(), any()) }
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a settings save during a Colota Server backoff doesn't hold the retry for an interval`() = scope.runTest {
+        val colota = mockk<ColotaUploads>(relaxed = true) {
+            every { paired() } returns true
+            every { willRetry } returns true
+            every { holdMs() } returns 30_000
+        }
+        val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
+        manager.updateConfig(
+            "", 900, 30, isOfflineMode = false, syncCondition = "any", syncSsid = "", authHeaders = emptyMap()
+        )
+        goOnline()
+        manager.startPeriodicSync()
+        advanceTimeBy(901_000)
+        coVerify(exactly = 1) { colota.run(any(), any()) }
+
+        manager.stopPeriodicSync()
+        manager.startPeriodicSync()
+        advanceTimeBy(7_000)
+        coVerify(exactly = 2) { colota.run(any(), any()) }
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `the rest of a cut off Sync now to Colota Server goes out when its hold ends, not an interval later`() = scope.runTest {
+        val colota = mockk<ColotaUploads>(relaxed = true) {
+            every { paired() } returns true
+            every { willRetry } returnsMany listOf(true, true, false)
+            every { holdMs() } returns 30_000
+        }
+        val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
+        manager.updateConfig(
+            "", 900, 30, isOfflineMode = false, syncCondition = "any", syncSsid = "", authHeaders = emptyMap()
+        )
+        goOnline()
+        manager.startPeriodicSync()
+        advanceTimeBy(100_000)
+        manager.syncColotaNow()
+
+        advanceTimeBy(29_000)
+        coVerify(exactly = 0) { colota.run(userAsked = false, reconnected = any()) }
+        advanceTimeBy(2_000)
+        coVerify(exactly = 1) { colota.run(userAsked = false, reconnected = any()) }
+        advanceTimeBy(890_000)
+        coVerify(exactly = 1) { colota.run(userAsked = false, reconnected = any()) }
+        manager.stopPeriodicSync()
+    }
+
+    @Test
+    fun `a Sync now to Colota Server that sent everything doesn't move the next pass`() = scope.runTest {
+        val colota = mockk<ColotaUploads>(relaxed = true) { every { paired() } returns true }
+        val manager = SyncManager(dbHelper, networkManager, networkMonitor, scope, colota)
+        manager.updateConfig(
+            "", 900, 30, isOfflineMode = false, syncCondition = "any", syncSsid = "", authHeaders = emptyMap()
+        )
+        goOnline()
+        manager.startPeriodicSync()
+        advanceTimeBy(100_000)
+        manager.syncColotaNow()
+
+        advanceTimeBy(799_000)
+        coVerify(exactly = 0) { colota.run(userAsked = false, reconnected = any()) }
+        advanceTimeBy(2_000)
+        coVerify(exactly = 1) { colota.run(userAsked = false, reconnected = any()) }
+        manager.stopPeriodicSync()
+    }
+
     // --- A profile switch changes the interval mid-wait ---
 
     private var ticks = 0
@@ -1102,7 +2061,7 @@ class SyncManagerTest {
         verify(exactly = 1) { dbHelper.getQueuedLocations(50) }
         manager.switchInterval(5)
 
-        advanceTimeBy(24_000)
+        advanceTimeBy(19_000)
         verify(exactly = 1) { dbHelper.getQueuedLocations(50) }
         advanceTimeBy(2_000)
         verify(exactly = 2) { dbHelper.getQueuedLocations(50) }
@@ -1248,6 +2207,32 @@ class SyncManagerTest {
         } finally {
             unmockkObject(LocationServiceModule.Companion)
         }
+    }
+
+    @Test
+    fun `an Overland flush sends the whole queue, each point once`() = scope.runTest {
+        syncManager.updateConfig(
+            endpoint = "https://dawarich.example/api/v1/overland/batches",
+            syncIntervalSeconds = 300,
+            retryIntervalSeconds = 30,
+            isOfflineMode = false,
+            syncCondition = "any",
+            syncSsid = "",
+            authHeaders = emptyMap(),
+            apiFormat = ApiFormat.OVERLAND_BATCH,
+            overlandBatchSize = 50
+        )
+        fakeQueue(620)
+        val sizes = mutableListOf<Int>()
+        coEvery { networkManager.sendBatchToEndpoint(any(), any(), any(), any()) } answers {
+            sizes += firstArg<List<JSONObject>>().size
+            BatchResult.Success
+        }
+
+        syncManager.manualFlush()
+
+        assertEquals(List(12) { 50 } + 20, sizes)
+        assertEquals(0, dbHelper.getQueuedCount())
     }
 
     // --- One sender at a time ---
@@ -1458,6 +2443,95 @@ class SyncManagerTest {
         coVerify(exactly = 1) {
             networkManager.sendToEndpoint(match { it.optDouble("lat") == 53.0 }, any(), any(), any(), any())
         }
+    }
+
+    @Test
+    fun `points sent together are all queued before the first send and go out in order`() = scope.runTest {
+        configurePerItem()
+        coEvery { networkMonitor.isNetworkAvailable() } returns true
+        fakeQueue(0)
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } coAnswers { delay(10_000); BatchResult.Success }
+
+        launch { syncManager.queueAndSendAll(listOf(500L to JSONObject().put("lat", 1.0), 501L to JSONObject().put("lat", 2.0))) }
+        advanceTimeBy(100)
+        // The first send still waits, and a point outside the queue would never reach the server if the app is killed now
+        verify { dbHelper.addToQueue(500L, any()); dbHelper.addToQueue(501L, any()) }
+        coVerify(exactly = 1) { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) }
+
+        advanceUntilIdle()
+        coVerifyOrder {
+            networkManager.sendToEndpoint(match { it.optDouble("lat") == 1.0 }, any(), any(), any(), any())
+            networkManager.sendToEndpoint(match { it.optDouble("lat") == 2.0 }, any(), any(), any(), any())
+        }
+    }
+
+    @Test
+    fun `a flush does not post a point that waits for the send before it`() = scope.runTest {
+        configurePerItem()
+        coEvery { networkMonitor.isNetworkAvailable() } returns true
+        fakeQueue(0)
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } coAnswers { delay(1_000); BatchResult.Success }
+
+        launch { syncManager.queueAndSendAll(listOf(500L to JSONObject().put("lat", 1.0), 501L to JSONObject().put("lat", 2.0))) }
+        launch { syncManager.manualFlush() }
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { networkManager.sendToEndpoint(match { it.optDouble("lat") == 1.0 }, any(), any(), any(), any()) }
+        coVerify(exactly = 1) { networkManager.sendToEndpoint(match { it.optDouble("lat") == 2.0 }, any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a rate limit on one point leaves it and the ones after it queued`() = scope.runTest {
+        configurePerItem()
+        fakeQueue(0)
+        coEvery { networkMonitor.isNetworkAvailable() } returns true
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } returns BatchResult.RateLimited(30)
+
+        syncManager.queueAndSendAll(listOf(500L to JSONObject().put("lat", 1.0), 501L to JSONObject().put("lat", 2.0)))
+
+        assertEquals(2, dbHelper.getQueuedCount())
+        coVerify(exactly = 1) { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a point that waited is not sent once the wifi is gone`() = scope.runTest {
+        syncManager.updateConfig(
+            endpoint = "https://example.com",
+            syncIntervalSeconds = 0,
+            retryIntervalSeconds = 30,
+            isOfflineMode = false,
+            syncCondition = "wifi_any",
+            syncSsid = "",
+            authHeaders = emptyMap()
+        )
+        every { networkMonitor.isNetworkAvailable() } returns true
+        var onWifi = true
+        every { networkMonitor.isUnmeteredConnection() } answers { onWifi }
+        // Leaving home drops the wifi while the first send still waits
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } coAnswers { onWifi = false; BatchResult.Success }
+
+        syncManager.queueAndSendAll(listOf(500L to JSONObject().put("lat", 1.0), 501L to JSONObject().put("lat", 2.0)))
+
+        coVerify(exactly = 1) { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a flush between two queued points does not post the first one a second time`() = scope.runTest {
+        configurePerItem()
+        coEvery { networkMonitor.isNetworkAvailable() } returns true
+        fakeQueue(0)
+        coEvery { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) } returns BatchResult.Success
+        every { dbHelper.addToQueue(501L, any()) } answers {
+            launch(Dispatchers.Unconfined) { syncManager.manualFlush() }
+            99L
+        }
+
+        syncManager.queueAndSendAll(
+            listOf(500L to JSONObject().put("lat", 1.0).put("lon", 1.0), 501L to JSONObject().put("lat", 2.0).put("lon", 2.0))
+        )
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { networkManager.sendToEndpoint(match { it.optDouble("lat") == 1.0 }, any(), any(), any(), any()) }
     }
 
     @Test
@@ -1813,11 +2887,17 @@ class SyncManagerTest {
         manager.stopPeriodicSync()
     }
 
-    /** Rows leave only when a pass or an instant send removes them, so two senders running together see the same rows. */
-    private fun fakeQueue(size: Int) {
-        val queue = (1L..size.toLong()).map { QueuedLocation(it, it + 100, """{"lat":52.0}""", 0) }.toMutableList()
+    /**
+     * Rows leave only when a pass or an instant send removes them, so two senders running together see the same rows.
+     * The first [refusedBefore] rows carry a refusal, and the least refused rows come first, as in the database.
+     */
+    private fun fakeQueue(size: Int, refusedBefore: Int = 0) {
+        val queue = (1L..size.toLong()).map { QueuedLocation(it, it + 100, """{"lat":52.0,"lon":13.0,"tst":1700000000}""", if (it <= refusedBefore) 1 else 0) }.toMutableList()
         var nextId = size.toLong()
-        every { dbHelper.getQueuedLocations(50) } answers { queue.toList() }
+        every { dbHelper.getQueuedLocations(any()) } answers { queue.sortedBy { it.retryCount }.take(firstArg()) }
+        every { dbHelper.incrementRetryCount(any(), any()) } answers {
+            queue.replaceAll { if (it.queueId == firstArg<Long>()) it.copy(retryCount = it.retryCount + 1) else it }
+        }
         every { dbHelper.getQueuedCount() } answers { queue.size }
         every { dbHelper.addToQueue(any(), any()) } answers {
             nextId++
@@ -1875,6 +2955,21 @@ class SyncManagerTest {
 
     private fun isEvent(json: JSONObject) = json.optString("_type") == "transition"
 
+    /** Backs the events table with a list and returns the geofence names of the events the server took, in order. */
+    private fun postedEvents(): List<String> {
+        val table = mutableListOf<QueuedTransition>()
+        val posted = mutableListOf<String>()
+        every { dbHelper.getQueuedLocations(any()) } returns emptyList()
+        every { dbHelper.addTransition(any()) } answers { (table.size + 1L).also { table.add(QueuedTransition(it, firstArg())) } }
+        every { dbHelper.getQueuedTransitions(any()) } answers { table.toList() }
+        every { dbHelper.removeTransitions(any()) } answers { table.removeAll { it.id in firstArg<List<Long>>() } }
+        coEvery { networkManager.sendToEndpoint(match { isEvent(it) }, any(), any(), any(), any()) } answers {
+            posted.add(firstArg<JSONObject>().getString("desc"))
+            BatchResult.Success
+        }
+        return posted
+    }
+
     private fun pointRow(id: Long) = QueuedLocation(id, id + 10, JSONObject().put("lat", 52.0).put("tst", 1704067200L).toString(), 0)
 
     @Test
@@ -1884,19 +2979,61 @@ class SyncManagerTest {
         every { dbHelper.getQueuedTransitions(any()) } returns listOf(QueuedTransition(7L, leaveHome.toString()))
         coEvery { networkManager.sendToEndpoint(match { isEvent(it) }, any(), any(), any(), any()) } returns BatchResult.Success
 
-        syncManager.queueTransitions(listOf(leaveHome))
+        syncManager.queueTransitions(listOf(leaveHome)) {}
 
         verify { dbHelper.addTransition(leaveHome.toString()) }
         verify { dbHelper.removeTransitions(listOf(7L)) }
     }
 
     @Test
-    fun `offline mode keeps no events, as it keeps no queued points`() = scope.runTest {
+    fun `offline mode keeps no events, as it keeps no queued points, but still saves the points`() = scope.runTest {
         configureForEvents(isOfflineMode = true)
+        var pointsSaved = false
 
-        syncManager.queueTransitions(listOf(leaveHome))
+        syncManager.queueTransitions(listOf(leaveHome)) { pointsSaved = true }
 
+        assertTrue(pointsSaved)
         verify(exactly = 0) { dbHelper.addTransition(any()) }
+    }
+
+    /** An app killed during the send never gets to anything after it. */
+    @Test
+    fun `an event is stored before its points are sent, and a pass in the meantime leaves it alone`() = scope.runTest {
+        configureForEvents()
+        val posted = postedEvents()
+
+        syncManager.queueTransitions(listOf(leaveHome)) {
+            verify { dbHelper.addTransition(leaveHome.toString()) }
+            syncManager.manualFlush()
+            assertEquals(emptyList<String>(), posted)
+        }
+
+        assertEquals(listOf("Home"), posted)
+    }
+
+    @Test
+    fun `an enter whose points are through waits for the leave before it`() = scope.runTest {
+        configureForEvents()
+        val posted = postedEvents()
+
+        syncManager.queueTransitions(listOf(leaveHome)) {
+            syncManager.queueTransitions(listOf(enterWork)) {}
+            assertEquals(emptyList<String>(), posted)
+        }
+
+        assertEquals(listOf("Home", "Work"), posted)
+    }
+
+    @Test
+    fun `an event whose points could not be saved goes out with the next pass`() = scope.runTest {
+        configureForEvents()
+        val posted = postedEvents()
+
+        runCatching { syncManager.queueTransitions(listOf(leaveHome)) { throw IllegalStateException("restoring") } }
+        assertEquals(emptyList<String>(), posted)
+        syncManager.manualFlush()
+
+        assertEquals(listOf("Home"), posted)
     }
 
     @Test
@@ -1924,6 +3061,19 @@ class SyncManagerTest {
 
         syncManager.manualFlush()
 
+        coVerify(exactly = 0) { networkManager.sendToEndpoint(match { isEvent(it) }, any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a refused batch holds the events back while untried points wait behind it`() = scope.runTest {
+        configureForEvents()
+        fakeQueue(100)
+        every { dbHelper.getQueuedTransitions(any()) } returns listOf(QueuedTransition(7L, leaveHome.toString()))
+        coEvery { networkManager.sendToEndpoint(match { !isEvent(it) }, any(), any(), any(), any()) } returns BatchResult.ClientError(422)
+
+        syncManager.manualFlush()
+
+        coVerify(exactly = 50) { networkManager.sendToEndpoint(any(), any(), any(), any(), any()) }
         coVerify(exactly = 0) { networkManager.sendToEndpoint(match { isEvent(it) }, any(), any(), any(), any()) }
     }
 
@@ -2033,5 +3183,57 @@ class SyncManagerTest {
         syncManager.manualFlush()
 
         verify(exactly = 0) { dbHelper.removeTransitions(any()) }
+    }
+
+    /** Answers the first post of an event with [first] and takes every later one. */
+    private fun eventAnswered(first: BatchResult): () -> Int {
+        val waiting = mutableListOf(QueuedTransition(7L, leaveHome.toString()))
+        every { dbHelper.getQueuedTransitions(any()) } answers { waiting.toList() }
+        every { dbHelper.getQueuedTransitionCount() } answers { waiting.size }
+        every { dbHelper.removeTransitions(any()) } answers { waiting.clear() }
+        var posts = 0
+        fun answer() = if (++posts == 1) first else BatchResult.Success
+        coEvery { networkManager.sendToEndpoint(match { isEvent(it) }, any(), any(), any(), any()) } answers { answer() }
+        coEvery { networkManager.sendBatchToEndpoint(any(), any(), any(), any(), match { it.isNotEmpty() }) } answers { answer() }
+        return { posts }
+    }
+
+    @Test
+    fun `an event that fails after its points is retried 30 s later, not an interval later`() = scope.runTest {
+        for (format in listOf(ApiFormat.FIELD_MAPPED, ApiFormat.OVERLAND_BATCH)) {
+            configureForEvents(apiFormat = format)
+            fakeQueue(5)
+            postsSucceed { }
+            coEvery { networkManager.sendBatchToEndpoint(any(), any(), any(), any(), any()) } returns BatchResult.Success
+            val posts = eventAnswered(BatchResult.ServerError(503))
+            syncManager.startPeriodicSync()
+            advanceTimeBy(1_000)
+
+            syncManager.queueTransitions(listOf(leaveHome)) {}
+            assertEquals("$format", 1, posts())
+            assertEquals("$format", 0, dbHelper.getQueuedCount())
+            advanceTimeBy(31_000)
+
+            assertEquals("$format", 2, posts())
+            syncManager.stopPeriodicSync()
+        }
+    }
+
+    /** Asking again soon would not change the server's mind. */
+    @Test
+    fun `an event the server refuses waits for the interval`() = scope.runTest {
+        for (format in listOf(ApiFormat.FIELD_MAPPED, ApiFormat.OVERLAND_BATCH)) {
+            configureForEvents(apiFormat = format)
+            every { dbHelper.getQueuedLocations(any()) } returns emptyList()
+            val posts = eventAnswered(BatchResult.ClientError(422))
+            syncManager.startPeriodicSync()
+            advanceTimeBy(1_000)
+
+            syncManager.queueTransitions(listOf(leaveHome)) {}
+            advanceTimeBy(800_000)
+
+            assertEquals("$format", 1, posts())
+            syncManager.stopPeriodicSync()
+        }
     }
 }

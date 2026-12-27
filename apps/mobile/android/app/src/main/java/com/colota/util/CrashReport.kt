@@ -50,16 +50,19 @@ object CrashReport {
         saved = false
     }
 
-    /** Must not throw. Other threads can crash too before the process ends, so the first saved crash stays. */
+    /**
+     * Must not throw. Other threads can crash too before the process ends, so the first saved crash stays, unless
+     * the process survived it.
+     */
     @Synchronized
-    fun save(thread: Thread, error: Throwable) {
+    fun save(thread: Thread, error: Throwable, survived: Boolean = false) {
         if (saved) return
         try {
             val target = File(dir ?: return, FILE_NAME)
             val temp = File(target.path + ".tmp")
             temp.bufferedWriter().use { write(it, thread, error) }
             // Reached only after a complete write, so a failed one keeps the old report.
-            saved = temp.renameTo(target)
+            saved = temp.renameTo(target) && !survived
         } catch (_: Throwable) {
         }
     }

@@ -69,7 +69,7 @@ test("a phone that sends nothing for 24 hours mails its owner once, and again on
 async function otherHousehold(server: Awaited<ReturnType<typeof withMail>>) {
   const household = randomUUID()
   const [carl, dora] = [randomUUID(), randomUUID()]
-  await server.superuser.query("insert into households (id, name) values ($1, 'Other')", [household])
+  await server.superuser.query("insert into households (id) values ($1)", [household])
   await server.superuser.query(
     `insert into users (id, household_id, name, email, password_hash, role)
      values ($1, $3, 'Carl', 'carl@example.com', 'unused', 'admin'), ($2, $3, 'Dora', 'dora@example.com', 'unused', 'user')`,

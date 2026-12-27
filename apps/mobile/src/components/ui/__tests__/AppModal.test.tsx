@@ -12,7 +12,7 @@ jest.mock("../../../hooks/useTheme", () => ({
 }))
 
 import { AppModal } from "../AppModal"
-import { showConfirm, showPrompt } from "../../../services/modalService"
+import { showAlert, showConfirm, showPrompt } from "../../../services/modalService"
 
 describe("AppModal", () => {
   it("announces every choice as a button", async () => {
@@ -61,20 +61,53 @@ describe("AppModal", () => {
   })
 
   it("scrolls a long message and keeps the buttons outside it, so they stay reachable", async () => {
-    const { UNSAFE_getByType, getByTestId } = render(<AppModal />)
+    const { UNSAFE_getByType } = render(<AppModal />)
 
     await act(async () => {
       showConfirm({ title: "Save the log file?", message: "Read it first.", confirmText: "Choose folder" })
     })
 
-    const scroll = UNSAFE_getByType(ScrollView)
-    expect(scroll.props.persistentScrollbar).toBe(true)
-    // Otherwise the card's Pressable keeps the swipe.
-    expect(within(scroll).getByTestId("modal-content").props.onStartShouldSetResponder()).toBe(true)
-    const message = within(scroll)
-    expect(message.getByText("Read it first.")).toBeTruthy()
-    expect(message.queryByRole("button")).toBeNull()
-    expect(StyleSheet.flatten(getByTestId("dialog-card").props.style).flexShrink).toBe(1)
+    const scroll = within(UNSAFE_getByType(ScrollView))
+    expect(scroll.getByText("Read it first.")).toBeTruthy()
+    expect(scroll.queryByRole("button")).toBeNull()
+  })
+
+  it("answers two requests made at the same moment one after the other", async () => {
+    const { getByText, queryByText, getByRole } = render(<AppModal />)
+
+    let first: Promise<boolean> = Promise.resolve(false)
+    await act(async () => {
+      first = showConfirm({ title: "First", message: "", confirmText: "Yes" })
+      showAlert("Second", "")
+    })
+    expect(getByText("First")).toBeTruthy()
+
+    await act(async () => {
+      fireEvent.press(getByRole("button", { name: "Yes" }))
+    })
+    await expect(first).resolves.toBe(true)
+    expect(getByText("Second")).toBeTruthy()
+
+    await act(async () => {
+      fireEvent.press(getByRole("button", { name: "OK" }))
+    })
+    expect(queryByText("Second")).toBeNull()
+  })
+
+  it("keeps the next dialog when a button is pressed twice before the screen updates", async () => {
+    const { getByText, getByRole } = render(<AppModal />)
+    await act(async () => {
+      showAlert("First", "")
+      showAlert("Second", "")
+    })
+
+    await act(async () => {
+      const ok = getByRole("button", { name: "OK" })
+      fireEvent.press(ok)
+      fireEvent.press(ok)
+    })
+
+    expect(getByText("Second")).toBeTruthy()
   })
 
   it("asks for text through a field seeded with the current value and resolves the trimmed answer on confirm", async () => {

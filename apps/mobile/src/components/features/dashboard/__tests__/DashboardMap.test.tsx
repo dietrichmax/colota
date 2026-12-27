@@ -323,6 +323,25 @@ describe("DashboardMap", () => {
     now.mockRestore()
   })
 
+  it("lets the compass finish its turn before a live fix follows, so the map does not stop half turned", async () => {
+    const now = jest.spyOn(Date, "now").mockReturnValue(1_000_000)
+    mockCoords = { latitude: 48.2, longitude: 11.6, accuracy: 8 }
+    const { rerender } = render(<DashboardMap {...baseProps} tracking />)
+    await act(zonesLoaded)
+    mockEaseTo.mockClear()
+
+    act(() => mockMapProps.mock.calls.at(-1)![0].onCompassPress())
+    mockCoords = { latitude: 48.3, longitude: 11.7, accuracy: 8 }
+    rerender(<DashboardMap {...baseProps} tracking />)
+    expect(mockEaseTo).not.toHaveBeenCalled()
+
+    now.mockReturnValue(1_000_000 + MAP_ANIMATION_DURATION_MS)
+    mockCoords = { latitude: 48.4, longitude: 11.8, accuracy: 8 }
+    rerender(<DashboardMap {...baseProps} tracking />)
+    expect(mockEaseTo).toHaveBeenCalledTimes(1)
+    now.mockRestore()
+  })
+
   it("stays on the world view when Start is tapped with no last known fix, leaving the first fix to frame the map", async () => {
     const { rerender } = render(<DashboardMap {...baseProps} lastKnown={null} />)
     await act(zonesLoaded)

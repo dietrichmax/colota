@@ -1,0 +1,4 @@
+/* A 12-hour clock and its picker glyph just fit on a 360px phone. */
+.time-span input {
+  padding-inline: var(--space-sm);
+}
