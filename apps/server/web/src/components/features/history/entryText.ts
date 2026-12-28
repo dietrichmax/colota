@@ -4,7 +4,7 @@
  */
 
 import { zoneOf } from "../../../history/points.ts"
-import type { Entry } from "../../../history/timeline.ts"
+import type { Entry, Stay } from "../../../history/timeline.ts"
 import type { VisitedPlaces } from "../../../history/visitedPlaces.ts"
 
 /** A clock time as the day view shows it, in the zone the phone was in. */
@@ -36,8 +36,10 @@ export const endOf = (entry: Entry) =>
     ? clock(entry.end, entry.endZone)
     : clock(entry.trip.endTime, zoneOf(entry.trip.locations.at(-1)!.point))
 
+export const timesOf = (entry: Entry) => `${startOf(entry)}–${endOf(entry)}`
+
 /** A stay's name, or its number where no named place reaches it. */
-export const stayTitle = ({ place, name }: { place: number; name: string | null }) => name ?? `Place ${place}`
+export const stayTitle = ({ place, name }: Pick<Stay, "place" | "name">) => name ?? `Place ${place}`
 
 const MAP_NAME_CHARS = 24
 

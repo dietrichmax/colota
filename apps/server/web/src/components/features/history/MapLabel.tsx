@@ -8,7 +8,7 @@ import type { RangeDay } from "../../../history/rangeDays.ts"
 import { formatDate } from "../../../history/range.ts"
 import { Button } from "../../ui/Button.tsx"
 import { type EntryActionProps, MainAction } from "./EntryActions.tsx"
-import { describe, distance, endOf, line, tripsText } from "./entryText.ts"
+import { describe, distance, line, timesOf, tripsText } from "./entryText.ts"
 
 function MapLabel({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
   return (
@@ -23,9 +23,9 @@ function MapLabel({ title, sub, children }: { title: string; sub: string; childr
 /** Names the entry clicked on the map at that spot; its row holds the other actions. */
 export function EntryLabel(actions: EntryActionProps) {
   const { entry } = actions
-  const { time, title, sub } = describe(entry)
+  const { title, sub } = describe(entry)
   return (
-    <MapLabel title={title} sub={line(`${time} - ${endOf(entry)}`, entry.kind === "trip" ? sub[0] : sub[1])}>
+    <MapLabel title={title} sub={line(timesOf(entry), entry.kind === "trip" ? sub[0] : sub[1])}>
       <MainAction {...actions} />
     </MapLabel>
   )

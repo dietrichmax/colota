@@ -57,7 +57,6 @@
   }
 }
 
-.day-map-controls .button.icon-button,
 .day-map-credits .button.icon-button {
   background-color: var(--color-background);
   box-shadow: var(--shadow-floating);
@@ -73,13 +72,31 @@
   right: var(--space-lg);
   display: flex;
   flex-direction: column;
-  gap: var(--space-sm);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-floating);
+  overflow: hidden;
 }
 
-.day-map-zoom {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
+/* One block of buttons with a line between them. */
+.day-map-controls .button.icon-button {
+  border-radius: 0;
+  background-color: var(--color-background);
+  outline-offset: -2px;
+}
+
+.day-map-controls .button.icon-button:not(:first-of-type) {
+  border-top: 1px solid var(--color-divider);
+}
+
+@media (pointer: coarse) {
+  .day-map-controls .button.icon-button {
+    width: 48px;
+    height: 48px;
+  }
+
+  .day-map-controls .button.icon-button::after {
+    inset: 0;
+  }
 }
 
 .day-map-needle {
@@ -91,10 +108,14 @@
   outline-offset: -2px;
 }
 
-/* The label at a clicked spot, in MapLibre's popup, whose tip has the colour of its fill. */
+/* The label at a clicked spot, in MapLibre's popup. */
 .day-map-label {
   z-index: 1;
   filter: drop-shadow(var(--shadow-floating));
+}
+
+.day-map-label .maplibregl-popup-tip {
+  display: none;
 }
 
 .day-map-label .maplibregl-popup-content {
@@ -111,28 +132,6 @@
   max-width: 100%;
   height: 24px;
   margin-top: var(--space-sm);
-}
-
-.day-map-label.maplibregl-popup-anchor-right .maplibregl-popup-tip {
-  border-left-color: var(--color-background);
-}
-
-.day-map-label.maplibregl-popup-anchor-left .maplibregl-popup-tip {
-  border-right-color: var(--color-background);
-}
-
-.day-map-label:is(.maplibregl-popup-anchor-top, .maplibregl-popup-anchor-top-left, .maplibregl-popup-anchor-top-right)
-  .maplibregl-popup-tip {
-  border-bottom-color: var(--color-background);
-}
-
-.day-map-label:is(
-    .maplibregl-popup-anchor-bottom,
-    .maplibregl-popup-anchor-bottom-left,
-    .maplibregl-popup-anchor-bottom-right
-  )
-  .maplibregl-popup-tip {
-  border-top-color: var(--color-background);
 }
 
 @media (pointer: coarse) {

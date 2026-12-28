@@ -23,8 +23,8 @@ export type RangeDays = {
 
 /**
  * Cuts each day into trips on its own, so the totals add up the days as the app's summary does and a trip over
- * midnight counts in part on each day. Places count across the whole range from its oldest day, so a number means
- * the same spot on the map on every day. Points must be sorted by time.
+ * midnight counts in part on each day. Places without a name count across the whole range from its oldest day, so each
+ * counts once. Points must be sorted by time.
  */
 export function rangeDaysOf(
   points: Point[],
@@ -48,7 +48,7 @@ export function rangeDaysOf(
   const numberOf = placeNumbers()
   for (const day of days.toReversed()) {
     day.timeline.entries = day.timeline.entries.map((entry) =>
-      entry.kind === "stay" ? { ...entry, place: numberOf(entry) } : entry
+      entry.kind === "stay" && entry.name === null ? { ...entry, place: numberOf(entry) } : entry
     )
   }
   const entries: Entry[] = []

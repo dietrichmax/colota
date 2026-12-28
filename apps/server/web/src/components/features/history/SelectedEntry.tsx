@@ -13,7 +13,7 @@ export function SelectedEntry({ onClose, ...actions }: EntryActionProps & { onCl
   const { time, title, sub } = describe(actions.entry)
   return (
     <MapCard id="selected-entry" tabIndex={-1} onClose={onClose} actions={<EntryActions {...actions} />}>
-      <EntryMark entry={actions.entry} />
+      <EntryMark entry={actions.entry} picked />
       <div className="map-card-text">
         <p className="map-card-title">{title}</p>
         <p className="map-card-sub">{line(time, ...sub)}</p>

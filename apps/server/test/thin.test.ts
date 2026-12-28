@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
-import { dateReader, type Point } from "../web/src/history/points.ts"
+import { countOf, dateReader, type Point } from "../web/src/history/points.ts"
 import { thinPoints } from "../web/src/history/thin.ts"
 import { timelineOf } from "../web/src/history/timeline.ts"
 import { BOUNDARY_ACTION_MERGE, BOUNDARY_ACTION_SPLIT } from "../../../packages/shared/src/trips.ts"
@@ -120,7 +120,7 @@ for (const [seed, edit] of [1, 2, 3, 4, 5].flatMap((seed) => [[seed, false] as c
     assert.deepEqual([...thin.keys()], [...full.keys()])
     for (const [date, dayPoints] of full) {
       const [want, got] = [timelineOf(dayPoints), timelineOf(thin.get(date)!)]
-      assert.equal(got.points, want.points, date)
+      assert.equal(countOf(thin.get(date)!), dayPoints.length, date)
       assert.equal(got.moving, want.moving, date)
       assert.ok(Math.abs(got.distance - want.distance) < 1, `${date}: ${got.distance} against ${want.distance}`)
       assert.deepEqual(spans(thin.get(date)!), spans(dayPoints), date)

@@ -3,14 +3,17 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { placeAt } from "../../../../../packages/shared/src/stays.ts"
+import { placeAt, placeNumbers } from "../../../../../packages/shared/src/stays.ts"
 import { dateReader, type Point } from "../history/points.ts"
 import { type Stay, timelineOf } from "../history/timeline.ts"
 import type { NamedPlace } from "../../../../../packages/shared/src/places.ts"
 import type { TripEdit } from "../../../../../packages/shared/src/tripEdits.ts"
 
-/** A stay of the history on its local date, with the stay before it that date, where the trip there started. */
-export type HistoryStay = Stay & { date: string; before: Stay | null }
+/** A stay of the history on its local date. */
+export type HistoryStay = Stay & { date: string }
+
+/** A stay at a named place, with the stay before it that date, where the trip there started. */
+export type Visit = HistoryStay & { before: Stay | null }
 
 // UTC-12 is the latest zone, so no point of a local date comes after noon UTC of the next day.
 const lastOf = (date: string) => Date.parse(`${date}T12:00:00Z`) / 1000 + 86_400
@@ -27,11 +30,8 @@ export function stayCollector(edits: readonly TripEdit[] = []) {
   function closeUntil(at: number) {
     for (const date of [...open.keys()].sort()) {
       if (lastOf(date) > at) continue
-      let before: Stay | null = null
       for (const entry of timelineOf(open.get(date)!, [], edits).entries) {
-        if (entry.kind !== "stay") continue
-        stays.push({ ...entry, date, before })
-        before = entry
+        if (entry.kind === "stay") stays.push({ ...entry, date })
       }
       open.delete(date)
     }
@@ -56,12 +56,17 @@ export function stayCollector(edits: readonly TripEdit[] = []) {
   }
 }
 
-/** Each place's visits, newest first: the stays it names, as the history names them. */
-export function visitsOf(stays: readonly HistoryStay[], places: readonly NamedPlace[]): Map<string, HistoryStay[]> {
-  const visits = new Map<string, HistoryStay[]>(places.map((place) => [place.id, []]))
-  for (let i = stays.length - 1; i >= 0; i--) {
-    const place = placeAt(stays[i], places)
-    if (place) visits.get(place.id)!.push(stays[i])
+/** Each place's visits, newest first: the stays it names, and the ones before them, as the history names them. */
+export function visitsOf(stays: readonly HistoryStay[], places: readonly NamedPlace[]): Map<string, Visit[]> {
+  const visits = new Map<string, Visit[]>(places.map((place) => [place.id, []]))
+  let last: Visit | null = null
+  let numberOf = placeNumbers()
+  for (const stay of stays) {
+    if (stay.date !== last?.date) [last, numberOf] = [null, placeNumbers()]
+    const place = placeAt(stay, places)
+    last = { ...stay, name: place?.name ?? null, place: place ? null : numberOf(stay), before: last }
+    if (place) visits.get(place.id)!.push(last)
   }
+  for (const list of visits.values()) list.reverse()
   return visits
 }

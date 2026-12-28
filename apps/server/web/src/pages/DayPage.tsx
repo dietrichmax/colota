@@ -97,7 +97,6 @@ export function DayPage({
   const [view, setView] = useState<DayView>("map")
   const phone = useMediaQuery("(max-width: 700px)")
   const movedToMap = useRef(false)
-  const heading = useRef<HTMLHeadingElement>(null)
   const savedPlace = useRef(false)
   const [note, setNote] = useState<EditNote | null>(null)
   // A merge that ends after the user moved on leaves the day and the pick they moved to.
@@ -166,9 +165,14 @@ export function DayPage({
     if (date === null) return
     showOnMap()
   }
-  const focusMap = () => (document.querySelector<HTMLElement>(".day-map canvas") ?? heading.current)?.focus()
+  const focusTitle = () => document.getElementById("day-title")?.focus({ preventScroll: true })
+  function focusMap() {
+    const map = document.querySelector<HTMLElement>(".day-map canvas")
+    if (map) map.focus()
+    else focusTitle()
+  }
   /** The actions that held the focus went with what they moved: a phone's card from the map, else the row from the list. */
-  const focusAfterMove = () => (phone && view === "map" ? focusMap() : heading.current?.focus({ preventScroll: true }))
+  const focusAfterMove = () => (phone && view === "map" ? focusMap() : focusTitle())
   function showOnMap() {
     // Under 700px the list hides the map; the move tells a screen reader where the entry went.
     movedToMap.current = view === "trips"
@@ -231,9 +235,6 @@ export function DayPage({
       <div className="workspace" data-view={listed ? view : "map"}>
         <div className="workspace-panel">
           <div className="day-header">
-            <h1 ref={heading} tabIndex={-1}>
-              History
-            </h1>
             <DayPicker range={named} today={now} onChange={pick} />
             {single && (
               // Held empty while a day loads or has no points, so stepping days doesn't move the page.
@@ -281,8 +282,7 @@ export function DayPage({
             ) : (
               <RangeSummary
                 id="day-view-trips"
-                range={named}
-                today={now}
+                range={range}
                 found={days}
                 selected={shownDay >= 0 ? place.day : null}
                 onSelect={selectDayInList}

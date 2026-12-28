@@ -4,7 +4,7 @@ import type { Point } from "../web/src/history/points.ts"
 import type { NamedPlace } from "../../../packages/shared/src/places.ts"
 import { dateReader } from "../web/src/history/points.ts"
 import { timelineOf } from "../web/src/history/timeline.ts"
-import { stayCollector, visitsOf } from "../web/src/places/visits.ts"
+import { type HistoryStay, stayCollector, visitsOf } from "../web/src/places/visits.ts"
 
 const HOME = [52.52, 13.405]
 const OFFICE = [52.545, 13.36]
@@ -78,6 +78,32 @@ test("each place's visits are the stays it names, newest first, each with the st
   assert.equal(latest.date, "2026-12-01")
   assert.equal(latest.before?.start, START + 86_400)
   assert.equal(visits.get(home.id)![0].before, null)
+})
+
+test("the stay before a visit is called as History calls it: by its name, else by its number among that day's unnamed places", () => {
+  const home = place("AAAAAAAAAAAAAAAAAAAAAA", "Home", HOME)
+  const office = place("BBBBBBBBBBBBBBBBBBBBBA", "Office", OFFICE)
+  const stay = (date: string, [latitude, longitude]: number[]) => ({ date, latitude, longitude }) as HistoryStay
+  const [bakery, gym] = [
+    [52.53, 13.39],
+    [52.5, 13.3]
+  ]
+  const visits = visitsOf(
+    [
+      ...[HOME, bakery, OFFICE].map((at) => stay("2026-11-30", at)),
+      ...[HOME, gym, OFFICE, HOME, OFFICE].map((at) => stay("2026-12-01", at))
+    ],
+    [home, office]
+  )
+
+  assert.deepEqual(
+    visits.get(office.id)!.map(({ date, before }) => [date, before!.name, before!.place]),
+    [
+      ["2026-12-01", "Home", null],
+      ["2026-12-01", null, 1],
+      ["2026-11-30", null, 1]
+    ]
+  )
 })
 
 test("a date that comes back after a flight west is cut as one day, as the day view shows it", () => {

@@ -169,7 +169,7 @@ The maps load from `maps.mxd.codes` until an admin sets another basemap.
 3. Leave **Attribution** empty to show the credits the style names, or enter your own to replace them.
 4. Select **Save**. A map already open stays as it is until its page loads again.
 
-The style's tiles, fonts and icons must come from its own host. Place names and numbers use Noto Sans Bold and may look different or be missing without it. Every page names the address to its visitors, so restrict an API key in it to your server's address. To go back to `maps.mxd.codes`, empty both addresses.
+The style's tiles, fonts and icons must come from its own host. Place names use Noto Sans Bold and may look different or be missing without it. Every page names the address to its visitors, so restrict an API key in it to your server's address. To go back to `maps.mxd.codes`, empty both addresses.
 
 ### Map layers
 

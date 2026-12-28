@@ -5,7 +5,7 @@
 
 import { useId, useMemo, useState } from "react"
 import { merged, mergedRadius } from "../../../places/mergePlaces.ts"
-import { type HistoryStay, visitsOf } from "../../../places/visits.ts"
+import { type HistoryStay, type Visit, visitsOf } from "../../../places/visits.ts"
 import { type NamedPlace, type PlaceList, withApart } from "../../../../../../../packages/shared/src/places.ts"
 import { Button } from "../../ui/Button.tsx"
 import { Card } from "../../ui/Card.tsx"
@@ -22,13 +22,13 @@ type Props = {
   list: PlaceList
   /** The stays of the whole history and each place's visits in them, null while they are read. */
   stays: readonly HistoryStay[] | null
-  visits: Map<string, HistoryStay[]> | null
+  visits: Map<string, Visit[]> | null
   change: (edit: (list: PlaceList) => PlaceList) => Promise<void>
   /** Called once the two are merged or kept apart. */
   onDone: () => void
 }
 
-const countIn = (visits: Map<string, HistoryStay[]>, id: string) => visits.get(id)?.length ?? 0
+const countIn = (visits: Map<string, Visit[]>, id: string) => visits.get(id)?.length ?? 0
 
 /** Asks whether `other` is the same place as `place`, with Merge and Keep apart. */
 export function SamePlaceCard({ place, other, distance, list, stays, visits, change, onDone }: Props) {
