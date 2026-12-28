@@ -25,10 +25,11 @@ import { Check, CircleAlert } from "lucide-react-native"
 import NativeLocationService from "../services/NativeLocationService"
 import { showAlert } from "../services/modalService"
 import { logger } from "../utils/logger"
-import { type Settings } from "../types/global"
+import { DEFAULT_AUTH_CONFIG, type Settings } from "../types/global"
 import {
   validateConfig,
   detectPreset,
+  isSameServer,
   setupEndpointHost,
   type ConfigEntry,
   type ValidationResult
@@ -42,7 +43,7 @@ import { t as translate } from "../i18n/t"
 export function SetupImportScreen({ route, navigation }: any) {
   const { colors } = useTheme()
   const { t } = useTranslation()
-  const { settings: currentSettings, setSettings, restartTracking } = useTracking()
+  const { settings: currentSettings, settingsHydrated, setSettings, restartTracking } = useTracking()
   const [applying, setApplying] = useState(false)
   const [replaceByName, setReplaceByName] = useState(false)
 
@@ -79,6 +80,9 @@ export function SetupImportScreen({ route, navigation }: any) {
   const handleApply = async () => {
     setApplying(true)
     try {
+      // Before that, currentSettings are just the defaults
+      if (!settingsHydrated) throw new Error("Settings are not loaded")
+
       // Only now: the check resolves the host, and opening a link must not look up a stranger's host
       const { endpoint } = result.config.settings
       const allowed = !endpoint || (await NativeLocationService.isValidEndpointProtocol(endpoint))
@@ -101,6 +105,10 @@ export function SetupImportScreen({ route, navigation }: any) {
       }
       merged.syncPreset = detectPreset(merged)
 
+      // The old login must be gone before the new endpoint is saved
+      if (endpoint && !isSameServer(endpoint, currentSettings.endpoint)) {
+        await NativeLocationService.saveAuthConfig(DEFAULT_AUTH_CONFIG)
+      }
       await setSettings(merged)
 
       // Apply auth - deep merge customHeaders

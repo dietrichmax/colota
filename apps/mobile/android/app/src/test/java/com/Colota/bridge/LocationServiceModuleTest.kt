@@ -558,6 +558,44 @@ class LocationServiceModuleTest {
     }
 
     // ========================================================================
+    // Saved credentials
+    // ========================================================================
+
+    @Test
+    fun `saveAuthConfig resolves only after the credentials are on disk`() {
+        val storage = mockk<SecureStorageHelper>(relaxed = true)
+        every { SecureStorageHelper.getInstance(any()) } returns storage
+        val cleared = JavaOnlyMap().apply {
+            putString("authType", "none")
+            putString("username", "")
+            putString("password", "")
+            putString("bearerToken", "")
+            putString("customHeaders", "{}")
+        }
+        val module = LocationServiceModule(mockContext)
+
+        awaitPromise { promise -> module.saveAuthConfig(cleared, promise) }
+
+        verify(exactly = 1) {
+            storage.commitStrings(
+                mapOf(
+                    SecureStorageHelper.KEY_AUTH_TYPE to "none",
+                    SecureStorageHelper.KEY_USERNAME to "",
+                    SecureStorageHelper.KEY_PASSWORD to "",
+                    SecureStorageHelper.KEY_BEARER_TOKEN to "",
+                    SecureStorageHelper.KEY_CUSTOM_HEADERS to "{}"
+                )
+            )
+        }
+
+        every { storage.commitStrings(any()) } throws IllegalStateException("disk full")
+        awaitPromise { promise ->
+            module.saveAuthConfig(cleared, promise)
+            verify(timeout = 5000) { promise.reject(any<String>(), any<String>(), any<Throwable>()) }
+        }
+    }
+
+    // ========================================================================
     // Tracking profiles — Wi-Fi SSID plumbing
     // ========================================================================
 

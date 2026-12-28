@@ -22,6 +22,7 @@ const mockPopTo = jest.fn()
 const mockIsFocused = jest.fn(() => true)
 const mockShowAlert = jest.fn()
 let mockCurrentEndpoint = ""
+let mockSettingsHydrated = true
 let mockCurrentApi: Record<string, unknown> = {}
 let mockUnitSystem = "metric"
 
@@ -51,6 +52,7 @@ jest.mock("../../services/modalService", () => ({
 jest.mock("../../contexts/TrackingProvider", () => ({
   useTracking: () => ({
     settings: { ...require("../../types/global").DEFAULT_SETTINGS, endpoint: mockCurrentEndpoint, ...mockCurrentApi },
+    settingsHydrated: mockSettingsHydrated,
     setSettings: mockSetSettings,
     restartTracking: mockRestartTracking
   })
@@ -138,6 +140,7 @@ function renderScreen(configParam?: string) {
 beforeEach(async () => {
   jest.clearAllMocks()
   mockCurrentEndpoint = ""
+  mockSettingsHydrated = true
   mockCurrentApi = {}
   mockUnitSystem = "metric"
   await loadDisplayPreferences()
@@ -418,7 +421,7 @@ describe("SetupImportScreen", () => {
       await waitFor(() => expect(mockRestartTracking).toHaveBeenCalledTimes(1))
       expect(mockRestartTracking).toHaveBeenCalledWith(expect.objectContaining({ endpoint: "https://test.com" }))
       expect(mockRestartTracking.mock.invocationCallOrder[0]).toBeGreaterThan(
-        mockSaveAuthConfig.mock.invocationCallOrder[0]
+        Math.max(...mockSaveAuthConfig.mock.invocationCallOrder)
       )
     })
 
@@ -432,6 +435,106 @@ describe("SetupImportScreen", () => {
         expect(mockShowAlert).toHaveBeenCalledWith("Error", "Failed to apply configuration. Please try again.", "error")
       })
       expect(mockRestartTracking).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("saved credentials", () => {
+    const oldServer = "https://my-server.com/api"
+    const saved = {
+      ...DEFAULT_AUTH_CONFIG,
+      authType: "basic",
+      username: "max",
+      password: "old-secret",
+      customHeaders: { "X-Old-Key": "old-key" }
+    }
+    let stored: Record<string, unknown>
+
+    beforeEach(() => {
+      stored = saved
+      mockCurrentEndpoint = oldServer
+      mockGetAuthConfig.mockImplementation(async () => stored)
+      mockSaveAuthConfig.mockImplementation(async (auth) => {
+        stored = auth
+        return true
+      })
+    })
+
+    afterEach(() => {
+      mockGetAuthConfig.mockReset().mockResolvedValue({ ...DEFAULT_AUTH_CONFIG })
+      mockSaveAuthConfig.mockReset().mockResolvedValue(true)
+    })
+
+    const apply = async (config: object) => {
+      fireEvent.press(renderScreen(encode(config)).getByText("Apply configuration"))
+      await waitFor(() => expect(mockShowAlert).toHaveBeenCalled())
+    }
+
+    it("never reach another server when the link carries none", async () => {
+      await apply({ endpoint: "https://other.example/api" })
+
+      expect(stored).toEqual(DEFAULT_AUTH_CONFIG)
+    })
+
+    it("never fill the gaps of a link that carries only some for another server", async () => {
+      await apply({
+        endpoint: "https://other.example/api",
+        auth: { type: "basic" },
+        customHeaders: { "X-New-Key": "new-key" }
+      })
+
+      expect(stored).toEqual({
+        ...DEFAULT_AUTH_CONFIG,
+        authType: "basic",
+        customHeaders: { "X-New-Key": "new-key" }
+      })
+    })
+
+    it("are gone even if the import fails while it stores the new address", async () => {
+      mockSetSettings.mockRejectedValueOnce(new Error("fail"))
+      await apply({ endpoint: "https://other.example/api" })
+
+      expect(stored).toEqual(DEFAULT_AUTH_CONFIG)
+    })
+
+    it("are removed when no server is set, since the link's server is not the one they were entered for", async () => {
+      mockCurrentEndpoint = ""
+      await apply({ endpoint: "https://other.example/api" })
+
+      expect(stored).toEqual(DEFAULT_AUTH_CONFIG)
+    })
+
+    it("keep the new address from being stored while they cannot be removed", async () => {
+      mockSaveAuthConfig.mockRejectedValueOnce(new Error("disk full"))
+      await apply({ endpoint: "https://other.example/api" })
+
+      expect(mockSetSettings).not.toHaveBeenCalled()
+      expect(mockRestartTracking).not.toHaveBeenCalled()
+    })
+
+    it("stay when Apply comes before the settings are read, because the saved server is not known yet", async () => {
+      mockSettingsHydrated = false
+      mockCurrentEndpoint = ""
+      await apply({ endpoint: oldServer })
+
+      expect(stored).toEqual(saved)
+      expect(mockSetSettings).not.toHaveBeenCalled()
+      expect(mockShowAlert).toHaveBeenCalledWith("Error", "Failed to apply configuration. Please try again.", "error")
+    })
+
+    it("stay for the same server, so a link can change its settings without carrying the password", async () => {
+      await apply({ endpoint: "https://my-server.com/v2", interval: 10 })
+      expect(stored).toEqual(saved)
+    })
+
+    it("stay when the link names no server", async () => {
+      await apply({ interval: 10 })
+      expect(stored).toEqual(saved)
+    })
+
+    it("are merged with the link's own for the same server", async () => {
+      await apply({ endpoint: oldServer, customHeaders: { "X-New-Key": "new-key" } })
+
+      expect(stored).toEqual({ ...saved, customHeaders: { "X-Old-Key": "old-key", "X-New-Key": "new-key" } })
     })
   })
 
