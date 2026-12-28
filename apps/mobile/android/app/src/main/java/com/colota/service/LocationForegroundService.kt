@@ -1339,7 +1339,6 @@ class LocationForegroundService : Service() {
                             dbHelper.saveSetting(SettingsKeys.PAUSE_ZONE_WIFI_ACTIVE, "false")
                             maybeResumeGps()
                             LocationServiceModule.sendPauseZoneEvent(true, currentZoneName, pauseReason())
-                            AppLogger.i(TAG, "GPS resumed after unmetered network lost")
                         }
                     }
                 }

@@ -129,6 +129,10 @@ class ColotaApi(
         private val LINK_ID = Regex("[A-Za-z0-9_-]{21}[AQgw]")
     }
 
+    /** Whether the server answered any request of this client, whatever the status. */
+    @Volatile var answered = false
+        private set
+
     /** The device token. */
     suspend fun pair(code: String, name: String): Answer<String> =
         call("/v1/pair", JSONObject().put("code", code).put("name", name), 201) { json ->
@@ -339,6 +343,7 @@ class ColotaApi(
                 connection.instanceFollowRedirects = false
                 if (body != null) RequestBuilder.writeBody(connection, body)
                 val status = connection.responseCode
+                answered = true
                 AppLogger.d(TAG, "$route: $status")
                 try {
                     if (status == 304 && unchanged != null) {
