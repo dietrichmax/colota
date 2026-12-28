@@ -5,6 +5,7 @@
 
 package com.Colota
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import android.util.Log
@@ -19,6 +20,8 @@ import com.facebook.react.uimanager.DisplayMetricsHolder
 class MainActivity : ReactActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    // Reopened from Recents, the activity gets the link that once started it, and RN would open that again.
+    if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) intent.data = null
     // RN outlives this activity while tracking runs; give it the current theme before super.onCreate mounts the app.
     reactHost?.currentReactContext?.getNativeModule(AppearanceModule::class.java)?.onConfigurationChanged(this)
     super.onCreate(null)

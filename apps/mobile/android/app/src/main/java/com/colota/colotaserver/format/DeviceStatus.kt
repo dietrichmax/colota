@@ -6,7 +6,7 @@
 package com.Colota.colotaserver.format
 
 /**
- * What the phone tells Devices & access about itself (`apps/server/FORMATS.md`, Device Status), without the time it is
+ * What the phone tells the Phones page about itself (`apps/server/FORMATS.md`, Device Status), without the time it is
  * sealed, so two statuses compare by what they say.
  */
 data class DeviceStatus(

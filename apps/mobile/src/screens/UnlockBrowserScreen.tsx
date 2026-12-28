@@ -4,7 +4,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native"
+import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, View } from "react-native"
 import { CircleAlert, CircleCheckBig, Monitor } from "lucide-react-native"
 import { useTheme } from "../hooks/useTheme"
 import { Button, Card, Container, Description, Divider, FieldMessage, StateLine } from "../components"
@@ -34,8 +34,8 @@ function failure(err: unknown): { message: TranslationKey; retry: boolean } | nu
 }
 
 /**
- * Opened by the `colota://unlock` link the browser shows as a QR code: names the browser and sends it the recovery key
- * once the owner confirms, so it reads the history without the password.
+ * Opened by the browser's `colota://unlock` link, from its QR code or its Open in Colota button on this phone: names the
+ * browser and sends it the recovery key once the owner confirms, so it reads the history without the password.
  */
 export function UnlockBrowserScreen({ route, navigation }: RootScreenProps<"Unlock Browser">) {
   const { colors } = useTheme()
@@ -90,7 +90,11 @@ export function UnlockBrowserScreen({ route, navigation }: RootScreenProps<"Unlo
     }
   }
 
-  const close = () => navigation.popTo("Dashboard")
+  // Back to the app the link was opened from, as Android's back does on the Dashboard.
+  const close = () => {
+    navigation.popTo("Dashboard")
+    BackHandler.exitApp()
+  }
 
   if (state.kind === "loading") {
     return (
@@ -120,7 +124,7 @@ export function UnlockBrowserScreen({ route, navigation }: RootScreenProps<"Unlo
               </View>
             </Card>
             <Button title={t("unlockBrowser.unlock")} onPress={handleUnlock} loading={busy} testID="unlock-btn" />
-            <Button title={t("common.cancel")} variant="ghost" onPress={close} testID="cancel-btn" />
+            <Button title={t("common.cancel")} variant="ghost" onPress={close} disabled={busy} testID="cancel-btn" />
           </>
         ) : state.kind === "done" ? (
           <>
