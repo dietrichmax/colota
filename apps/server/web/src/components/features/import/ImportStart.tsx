@@ -4,27 +4,59 @@
  */
 
 import type { Account } from "../../../api.ts"
+import { datesOf } from "../../../history/range.ts"
 import { NOT_SET_UP } from "../../../history/unlock.ts"
+import type { Survey } from "../../../import/run.ts"
+import { viewerDate } from "../../../utils/dates.ts"
 import { Button } from "../../ui/Button.tsx"
 import { Card } from "../../ui/Card.tsx"
 import { PasswordForm } from "../../ui/PasswordForm.tsx"
+import { pointsText } from "../history/pointText.ts"
 
 type Props = {
   email: string
+  survey: Survey
   points: number
   /** Null without account keys, undefined while it loads. */
   account: Account | null | undefined
   onAddPhone: () => void
+  onAnother: () => void
   onStart: (password: string) => Promise<string | null>
 }
 
-/** The password that starts a tested import, or what has to happen first. */
-export function ImportStart({ email, points, account, onAddPhone, onStart }: Props) {
+const dateOf = (at: number) => viewerDate(new Date(at * 1000))
+
+/** The dates the points are from and what the test run left out. */
+function foundText({ first, last, skipped, repeated }: Survey): string {
+  return [
+    first !== null && last !== null && `${datesOf({ from: dateOf(first), to: dateOf(last) })}.`,
+    repeated > 0 &&
+      (repeated === 1
+        ? "1 repeated second was skipped."
+        : `${repeated.toLocaleString()} repeated seconds were skipped.`),
+    skipped > 0 && `${pointsText(skipped)} without a usable time or position ${skipped === 1 ? "was" : "were"} skipped.`
+  ]
+    .filter(Boolean)
+    .join(" ")
+}
+
+/** What the test run found, then the password that starts the import, or what has to happen first. */
+export function ImportStart({ email, survey, points, account, onAddPhone, onAnother, onStart }: Props) {
+  const found = foundText(survey)
   return (
     <Card>
-      <h2>Import</h2>
+      <div>
+        <h2 className="settings-lead">
+          {points === 0
+            ? "No points to import"
+            : `${pointsText(points)} on ${survey.days === 1 ? "1 day" : `${survey.days.toLocaleString()} days`}`}
+        </h2>
+        {found && <p className="card-text">{found}</p>}
+      </div>
       {points === 0 ? (
-        <p className="card-text">The file holds no points to import.</p>
+        <div className="actions">
+          <Button onClick={onAnother}>Choose another file</Button>
+        </div>
       ) : account === null ? (
         <>
           <p className="card-text">
@@ -39,8 +71,8 @@ export function ImportStart({ email, points, account, onAddPhone, onStart }: Pro
       ) : (
         <>
           <p className="card-text">
-            Your password opens the key this browser encrypts the points with. A point is left out when Colota Server
-            already has one at the same second.
+            Only points are imported. Visits, places and the rest of the export stay behind. Your browser leaves out
+            points at a second your history already has and encrypts the rest. Dates use this browser's time zone.
           </p>
           <PasswordForm email={email} submit="Start import" busy="Starting…" onSubmit={onStart} />
         </>

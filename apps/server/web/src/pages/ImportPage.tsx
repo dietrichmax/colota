@@ -3,23 +3,23 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type ReactNode, useEffect, useRef } from "react"
+import { useEffect } from "react"
 import { readAccount } from "../api.ts"
-import { Bar } from "../components/ui/Bar.tsx"
-import { Button } from "../components/ui/Button.tsx"
-import { Card } from "../components/ui/Card.tsx"
-import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
+import { pointsText } from "../components/features/history/pointText.ts"
 import { ImportMonths } from "../components/features/import/ImportMonths.tsx"
 import { ImportProgress } from "../components/features/import/ImportProgress.tsx"
 import { ImportSource } from "../components/features/import/ImportSource.tsx"
 import { ImportStart } from "../components/features/import/ImportStart.tsx"
-import { ImportSummary } from "../components/features/import/ImportSummary.tsx"
-import { PageHeading } from "../components/ui/PageHeading.tsx"
+import { focusTitle, type SectionHead } from "../components/features/settings/SettingsHead.tsx"
+import { Button } from "../components/ui/Button.tsx"
+import { Card } from "../components/ui/Card.tsx"
+import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
 import { Steps } from "../components/ui/Steps.tsx"
-import { monthRows, totalOf } from "../import/progress.ts"
 import { type Stage, useImport } from "../hooks/useImport.ts"
 import { useLoad } from "../hooks/useLoad.ts"
-import { secondsLeft } from "../utils/timeLeft.ts"
+import { monthRows, totalOf } from "../import/progress.ts"
+import { sizeText } from "../utils/sizeText.ts"
+import { secondsLeft, timeLeftText } from "../utils/timeLeft.ts"
 import "./ImportPage.css"
 
 const STEPS = ["Choose file", "Test run", "Import", "Done"]
@@ -28,114 +28,112 @@ const STEP_OF: Record<Stage["kind"], number> = { choose: 0, testing: 1, tested: 
 
 type Props = {
   email: string
-  accountMenu: ReactNode
+  head: SectionHead
+  onBack: () => void
   onAddPhone: () => void
   onOpenHistory: () => void
 }
 
 /** Another app's export, read and sealed in this browser and uploaded under an import of its own. */
-export function ImportPage({ email, accountMenu, onAddPhone, onOpenHistory }: Props) {
-  const { file, setFile, stage, tested, progress, test, cancelTest, start, pause, resume, another } = useImport(email)
+export function ImportPage({ email, head, onBack, onAddPhone, onOpenHistory }: Props) {
+  const { file, choose, stage, tested, progress, test, cancelTest, start, pause, resume, another } = useImport(email)
   const account = useLoad(readAccount)
-  const heading = useRef<HTMLHeadingElement>(null)
 
-  useEffect(() => heading.current?.focus(), [])
+  // The button that led here is gone, with the page or the step it was in.
+  useEffect(() => {
+    if (document.activeElement === document.body) focusTitle()
+  }, [stage.kind])
 
   const all = tested ? [...tested.survey.months.values()].reduce((sum, count) => sum + count, 0) : 0
   const total = totalOf(progress.tallies)
   const done = total.held + total.imported
 
+  function runningText() {
+    if (stage.kind !== "running") return null
+    if (stage.waitSeconds !== null)
+      return `Colota Server limits how fast an import goes. Going on in ${stage.waitSeconds} s.`
+    const left = secondsLeft(progress.start, done, all, Date.now())
+    return left === null ? null : timeLeftText(left)
+  }
+
   return (
     <>
-      <div className="import-title">
-        <PageHeading
-          ref={heading}
-          title="Import from another app"
-          subtitle={file ? `${file.name} from Dawarich · read in this browser` : "Read in this browser"}
-        />
-        <div className="actions">
-          {stage.kind === "running" && (
-            <Button variant="secondary" disabled={stage.pausing} onClick={pause}>
-              {stage.pausing ? "Pausing…" : "Pause"}
-            </Button>
-          )}
-          {stage.kind === "paused" && <Button onClick={resume}>Continue</Button>}
-          {accountMenu}
-        </div>
-      </div>
+      {head({ title: "Import from another app", back: { label: "Export & import", onClick: onBack } })}
       <Steps label="Steps" steps={STEPS} current={STEP_OF[stage.kind]} />
-      {stage.kind === "choose" && (
-        <div className="import-narrow">
-          <Card>
-            <ImportSource file={file} onFile={setFile} />
-            {stage.problem && <ErrorMessage>{stage.problem}</ErrorMessage>}
-            <div className="actions">
-              <Button disabled={!file} onClick={() => file && test(file)}>
-                Start test run
-              </Button>
-            </div>
-          </Card>
-        </div>
-      )}
-      {stage.kind === "testing" && (
-        <div className="import-narrow">
-          <Card>
-            <h2>Test run</h2>
-            <Bar share={stage.total ? stage.done / stage.total : 0} />
-            <p className="card-text" role="status">
-              Reading the file. Nothing is sent to Colota Server yet.
+      <div className="import-stage">
+        {stage.kind === "choose" && <ImportSource file={file} problem={stage.problem} onFile={choose} onTest={test} />}
+        {stage.kind === "testing" && file && (
+          <ImportProgress
+            title={(percent) => `Checking points, ${percent}`}
+            share={stage.total ? stage.done / stage.total : 0}
+          >
+            <p className="card-text">
+              {file.name}, {sizeText(file.size)}. Your browser checks times and locations. Nothing has been sent to the
+              server.
             </p>
             <div className="actions">
-              <Button variant="plain" onClick={cancelTest}>
-                Cancel
+              <Button variant="secondary" onClick={cancelTest}>
+                Cancel test run
+              </Button>
+            </div>
+          </ImportProgress>
+        )}
+        {stage.kind === "tested" && tested && (
+          <ImportStart
+            email={email}
+            survey={tested.survey}
+            points={all}
+            account={account.data}
+            onAddPhone={onAddPhone}
+            onAnother={another}
+            onStart={start}
+          />
+        )}
+        {(stage.kind === "running" || stage.kind === "paused") && (
+          <ImportProgress
+            title={(percent) => (stage.kind === "paused" ? `Paused at ${percent}` : `Importing, ${percent}`)}
+            share={done / all}
+          >
+            {stage.kind === "paused" && stage.problem && <ErrorMessage>{stage.problem}</ErrorMessage>}
+            <p className="card-text">
+              {done.toLocaleString()} of {pointsText(all)}. <span role="status">{runningText()}</span>{" "}
+              {stage.kind === "paused"
+                ? "If you close this page, choose the same ZIP again to go on."
+                : "Keep this page open. Your browser encrypts each batch before sending it."}
+            </p>
+            <div className="actions">
+              {stage.kind === "paused" ? (
+                <Button onClick={resume}>Continue</Button>
+              ) : (
+                <Button variant="secondary" aria-disabled={stage.pausing} onClick={pause}>
+                  {stage.pausing ? "Pausing…" : "Pause"}
+                </Button>
+              )}
+            </div>
+          </ImportProgress>
+        )}
+        {stage.kind === "done" && (
+          <Card>
+            <div role="status">
+              <h2 className="settings-lead">{pointsText(total.imported)} imported</h2>
+              {total.held > 0 && (
+                <p className="card-text">
+                  {total.held.toLocaleString()} {total.held === 1 ? "was" : "were"} already on the server.
+                </p>
+              )}
+            </div>
+            <div className="actions">
+              <Button onClick={onOpenHistory}>Open history</Button>
+              <Button variant="plain" onClick={another}>
+                Import another file
               </Button>
             </div>
           </Card>
-        </div>
-      )}
-      {tested && stage.kind !== "choose" && stage.kind !== "testing" && (
-        <div className="import-layout">
-          <div className="import-main">
-            {stage.kind === "tested" && (
-              <ImportStart email={email} points={all} account={account.data} onAddPhone={onAddPhone} onStart={start} />
-            )}
-            {(stage.kind === "running" || stage.kind === "paused") && (
-              <ImportProgress
-                paused={stage.kind === "paused"}
-                done={done}
-                all={all}
-                waitSeconds={stage.kind === "running" ? stage.waitSeconds : null}
-                secondsLeft={
-                  stage.kind === "running" && stage.waitSeconds === null
-                    ? secondsLeft(progress.start, done, all, Date.now())
-                    : null
-                }
-                problem={stage.kind === "paused" ? stage.problem : null}
-              />
-            )}
-            {stage.kind === "done" && (
-              <Card>
-                <h2>Import done</h2>
-                <p className="card-text" role="status">
-                  {total.imported.toLocaleString()} points imported.{" "}
-                  {total.held > 0 && `${total.held.toLocaleString()} were on Colota Server already.`}
-                </p>
-                <div className="actions">
-                  <Button onClick={onOpenHistory}>Open history</Button>
-                  <Button variant="secondary" onClick={another}>
-                    Import another file
-                  </Button>
-                </div>
-              </Card>
-            )}
-            <ImportMonths
-              rows={monthRows(tested.survey.months, progress.tallies, stage.kind === "done")}
-              started={stage.kind !== "tested"}
-            />
-          </div>
-          <ImportSummary survey={tested.survey} points={all} />
-        </div>
-      )}
+        )}
+        {tested && (stage.kind === "running" || stage.kind === "paused" || stage.kind === "done") && (
+          <ImportMonths rows={monthRows(tested.survey.months, progress.tallies, stage.kind === "done")} />
+        )}
+      </div>
     </>
   )
 }

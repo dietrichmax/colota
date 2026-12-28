@@ -5,7 +5,7 @@ import { RequestError, type StoredDay, type UploadResult } from "../web/src/api.
 import { fromBase64, jsonOf, unframe } from "../web/src/history/bytes.ts"
 import { openDays } from "../web/src/history/day.ts"
 import { openExport } from "../web/src/import/dawarich.ts"
-import { monthRows, type Tallies, totalOf } from "../web/src/import/progress.ts"
+import { afterPause, monthRows, type Tallies, totalOf } from "../web/src/import/progress.ts"
 import { ImportStopped, type ImportTarget, runImport, survey } from "../web/src/import/run.ts"
 import { zipOf } from "./zip.ts"
 
@@ -259,6 +259,25 @@ test("Pause waits for the batch on its way, and Continue counts what it stored a
   assert.equal((await openDays(seed(), await stored.read(DAY, DAY + 2))).points.length, 15)
 })
 
+test("a batch whose answer was lost counts as imported once the import went on, not as there before", async () => {
+  const exported = await exportOf([points(DAY, 10)])
+  const stored = server()
+  await run(await exportOf([points(DAY, 4)]), targetOf(stored))
+  const cut = targetOf(stored, {
+    upload: async (blocks) => {
+      await stored.upload(blocks)
+      throw new Error("The connection dropped")
+    }
+  })
+  const before: Tallies = new Map()
+
+  await assert.rejects(run(exported, cut, { reports: before }))
+  const again = await run(exported, targetOf(stored))
+
+  const counted = new Map([[0, afterPause(before.get(0), again.get(0)!)]])
+  assert.deepEqual(totalOf(counted), { held: 4, imported: 6 })
+})
+
 test("the test run counts per month what the import then reports, one point a second", async () => {
   const exported = await exportOf([[...points(DAY, 5), line(DAY * 86_400), "broken"], points(DAY + 40, 3)])
 
@@ -268,5 +287,16 @@ test("the test run counts per month what the import then reports, one point a se
   assert.equal(counted.skipped, 1)
   assert.equal(counted.repeated, 1)
   assert.equal(counted.days, 2)
-  assert.ok(monthRows(counted.months, reports, true).every((row) => row.check === "same"))
+  assert.ok(monthRows(counted.months, reports, true).every((row) => row.onServer === row.inFile))
+})
+
+test("the test run counts days by the browser's time zone, in which the history will show the points", async (t) => {
+  const zone = process.env.TZ
+  t.after(() => (zone === undefined ? delete process.env.TZ : (process.env.TZ = zone)))
+  process.env.TZ = "Asia/Tokyo"
+  const exported = await exportOf([[line(DAY * 86_400 + 14 * 3600), line(DAY * 86_400 + 16 * 3600)]])
+
+  const counted = await survey(exported.file, exported.entries, NOW, new AbortController().signal, () => {})
+
+  assert.equal(counted.days, 2)
 })

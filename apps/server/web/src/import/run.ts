@@ -8,6 +8,7 @@ import { toBase64 } from "../history/bytes.ts"
 import { openDays } from "../history/day.ts"
 import { blockKeyOf } from "../history/keys.ts"
 import { encodePoints, pack, sealBlock } from "../history/seal.ts"
+import { viewerDate } from "../utils/dates.ts"
 import { retryOnLimit } from "../utils/wait.ts"
 import { readPoints } from "./dawarich.ts"
 import { byDay, type DayPoints, dayColumns, summaryColumns, withoutHeld } from "./days.ts"
@@ -19,6 +20,7 @@ export type Tally = { held: number; imported: number }
 export type Survey = {
   /** Points per month (YYYY-MM, UTC), one per second. */
   months: Map<string, number>
+  /** Dates with points, in this browser's time zone, which the import gives them. */
   days: number
   first: number | null
   last: number | null
@@ -41,7 +43,7 @@ const MAX_BATCH_BLOCKS = 100
 const MAX_BATCH_CHARS = 4_000_000
 const LAST_UPLOAD = 2 ** 31 - 1
 
-export const monthOf = (at: number) => new Date(at * 1000).toISOString().slice(0, 7)
+const monthOfDay = ({ day }: DayPoints) => new Date(day * 86_400_000).toISOString().slice(0, 7)
 
 const tallyOf = (months: Map<string, Tally>, month: string) => {
   let tally = months.get(month)
@@ -58,19 +60,19 @@ export async function survey(
   onProgress: (done: number) => void
 ): Promise<Survey> {
   const result: Survey = { months: new Map(), days: 0, first: null, last: null, skipped: 0, repeated: 0 }
-  const days = new Set<number>()
+  const days = new Set<string>()
   for (const [i, entry] of entries.entries()) {
     onProgress(i)
     const read = await readPoints(file, entry, nowSeconds, signal)
     const grouped = byDay(read.points)
     result.skipped += read.skipped
     result.repeated += grouped.repeated
-    for (const { day, points } of grouped.days) {
-      days.add(day)
-      for (const point of points) {
-        const month = monthOf(point.at)
-        result.months.set(month, (result.months.get(month) ?? 0) + 1)
-      }
+    for (const day of grouped.days) {
+      const { points } = day
+      const month = monthOfDay(day)
+      result.months.set(month, (result.months.get(month) ?? 0) + points.length)
+      // A UTC day lies on at most two dates of a zone.
+      for (const { at } of [points[0], points.at(-1)!]) days.add(viewerDate(new Date(at * 1000)))
       result.first = Math.min(result.first ?? points[0].at, points[0].at)
       result.last = Math.max(result.last ?? points.at(-1)!.at, points.at(-1)!.at)
     }
@@ -115,17 +117,21 @@ export async function runImport(
   for (; current < entries.length; current++) {
     months = new Map()
     report()
-    const { days } = byDay((await readPoints(file, entries[current], nowSeconds, signal)).points)
-    if (!days.length) continue
-    const held = await heldSeconds(days[0].day, days.at(-1)!.day)
+    const all = byDay((await readPoints(file, entries[current], nowSeconds, signal)).points).days
+    if (!all.length) continue
+    const held = await heldSeconds(all[0].day, all.at(-1)!.day)
+    const days = all.map((day) => withoutHeld(day, held))
+    // Counted before anything is sent, so that what a pause cuts off still knows what the server had already.
+    for (const [i, day] of days.entries()) {
+      tallyOf(months, monthOfDay(day)).held += all[i].points.length - day.points.length
+    }
+    report()
     const series = toBase64(crypto.getRandomValues(new Uint8Array(16)))
     const summarySeries = toBase64(crypto.getRandomValues(new Uint8Array(16)))
     let batch: Sent[] = []
-    for (const all of days) {
-      const day = withoutHeld(all, held)
-      const month = monthOf(all.points[0].at)
-      tallyOf(months, month).held += all.points.length - day.points.length
+    for (const day of days) {
       if (!day.points.length) continue
+      const month = monthOfDay(day)
       const pair = [
         { block: await seal(day, series, false), month, points: day.points.length },
         { block: await seal(day, summarySeries, true), month, points: 0 }
@@ -167,7 +173,6 @@ export async function runImport(
     return toBase64(await sealBlock(blockKey, header, await pack(encodePoints(columns, summary))))
   }
 
-  // Reports even without blocks, so a file the server held whole still counts its points.
   async function send(batch: Sent[]) {
     if (batch.length) {
       const results = await retryOnLimit(() => target.upload(batch.map((sent) => sent.block)), limited)
@@ -175,8 +180,8 @@ export async function runImport(
         if (result !== "stored" && result !== "already_stored") throw new ImportStopped(result)
         tallyOf(months, batch[i].month).imported += batch[i].points
       }
+      report()
     }
-    report()
     signal.throwIfAborted()
   }
 }

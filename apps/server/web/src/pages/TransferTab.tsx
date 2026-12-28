@@ -18,12 +18,12 @@ export function TransferTab({ head, recoveryKey, onUnlock, onImport }: Props) {
       <Card>
         <h2>Import</h2>
         <p className="card-text">
-          Reads Dawarich's account export and encrypts it in this browser. Files from other apps go in through the
-          Colota app.
+          Reads another app's account export and encrypts it in this browser. Google Timeline, GPX, GeoJSON, KML and CSV
+          files go in through the Colota app.
         </p>
         <div className="actions">
           <Button variant="secondary" onClick={onImport}>
-            Import from Dawarich
+            Import from another app
           </Button>
         </div>
       </Card>

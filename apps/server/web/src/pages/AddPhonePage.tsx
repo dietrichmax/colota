@@ -21,7 +21,7 @@ export function AddPhonePage({ email, head, onBack }: Props) {
       ) : (
         <div className="add-phone">
           <AddPhone email={email} onClose={onBack} />
-          <ol className="add-phone-steps">
+          <ol className="numbered">
             <li>
               <span>
                 Install Colota from <InstallLinks />.

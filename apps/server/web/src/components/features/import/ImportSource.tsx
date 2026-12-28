@@ -4,33 +4,41 @@
  */
 
 import { useRef } from "react"
-import { Button } from "../../ui/Button.tsx"
 import { sizeText } from "../../../utils/sizeText.ts"
+import { Button } from "../../ui/Button.tsx"
+import { Card } from "../../ui/Card.tsx"
+import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
+import { ImportAppField } from "./ImportAppField.tsx"
 import "./ImportSource.css"
 
-type Props = { file: File | null; onFile: (file: File) => void }
+type Props = { file: File | null; problem: string | null; onFile: (file: File) => void; onTest: (file: File) => void }
 
-/** How to get the export and the file picked. */
-export function ImportSource({ file, onFile }: Props) {
+/** The app, how to get its export and the file picked. */
+export function ImportSource({ file, problem, onFile, onTest }: Props) {
   const input = useRef<HTMLInputElement>(null)
 
   return (
-    <div className="form-stack">
-      <h2>Dawarich export</h2>
-      <ol className="import-steps">
-        <li>In Dawarich, open your account settings and click Export my data.</li>
-        <li>Once the export is ready on the Exports page, download the ZIP.</li>
-        <li>Choose it here without unpacking it.</li>
-      </ol>
-      <div className="actions">
-        <Button variant="secondary" onClick={() => input.current!.click()}>
-          Choose file
-        </Button>
-        {file && (
-          <span className="import-file">
-            {file.name} <span className="import-file-size">{sizeText(file.size)}</span>
+    <Card>
+      <ImportAppField />
+      <ol className="numbered">
+        <li>
+          <span>
+            In Dawarich's account settings, choose <strong>Export my data</strong>.
           </span>
+        </li>
+        <li>Download the ZIP from Exports. Leave it packed.</li>
+        <li>Select the ZIP here.</li>
+      </ol>
+      <div className="import-file">
+        {file && (
+          <div className="import-file-name">
+            {file.name}
+            <div className="side-note">{sizeText(file.size)}</div>
+          </div>
         )}
+        <Button variant={file ? "plain" : "secondary"} onClick={() => input.current!.click()}>
+          {file ? "Choose another file" : "Choose file"}
+        </Button>
         <input
           ref={input}
           type="file"
@@ -43,10 +51,13 @@ export function ImportSource({ file, onFile }: Props) {
           }}
         />
       </div>
-      <p className="import-source-note">
-        Copies the points. This browser reads the file and encrypts them before they reach Colota Server, so the file
-        itself is never uploaded.
-      </p>
-    </div>
+      <p className="card-text">Your browser reads the ZIP here. The test run sends no points to the server.</p>
+      {problem && <ErrorMessage>{problem}</ErrorMessage>}
+      <div className="actions">
+        <Button disabled={!file} onClick={() => file && onTest(file)}>
+          Start test run
+        </Button>
+      </div>
+    </Card>
   )
 }

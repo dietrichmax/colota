@@ -6,41 +6,6 @@
   gap: var(--space-xxl);
 }
 
-.add-phone-steps {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: step;
-  font-size: var(--fs-input);
-  line-height: 1.5;
-}
-
-.add-phone-steps a {
-  color: var(--color-link);
-}
-
-.add-phone-steps > li {
-  display: flex;
-  gap: var(--space-lg);
-  padding: var(--space-md) 0;
-  counter-increment: step;
-}
-
-.add-phone-steps > li:first-child {
-  padding-top: 0;
-}
-
-.add-phone-steps > li + li {
-  border-top: 1px solid var(--color-divider);
-}
-
-.add-phone-steps > li::before {
-  content: counter(step);
-  flex: none;
-  width: 1ch;
-  color: var(--color-text-secondary);
-}
-
 @media (max-width: 1150px) {
   .add-phone {
     display: flex;

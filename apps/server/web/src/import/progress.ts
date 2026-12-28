@@ -6,12 +6,24 @@
 import { formatDate } from "../history/range.ts"
 import type { Tally } from "./run.ts"
 
-type MonthCheck = "same" | "importing" | "waiting" | "differs"
+/** `short` once the import ended without all of the month's points on the server. */
+export type MonthRow = { month: string; inFile: number; onServer: number; short: boolean }
 
-export type MonthRow = { month: string; inFile: number; onServer: number; check: MonthCheck }
-
-/** Each file's latest tally, by entry index: a file read again replaces what it reported before. */
+/** Each file's latest tally, by entry index. */
 export type Tallies = Map<number, Map<string, Tally>>
+
+/**
+ * The tally of a file read again after a pause: only what the server had at the first reading counts as held, so what
+ * the import stored since stays imported, also a batch whose answer was lost.
+ */
+export function afterPause(before: Map<string, Tally> | undefined, now: Map<string, Tally>): Map<string, Tally> {
+  const merged = new Map(now)
+  for (const [month, { held, imported }] of before ?? []) {
+    const again = now.get(month) ?? { held: 0, imported: 0 }
+    merged.set(month, { held, imported: Math.max(imported, again.held + again.imported - held) })
+  }
+  return merged
+}
 
 /** The export's months, newest first, with how many of their points Colota Server holds so far. */
 export function monthRows(inFile: Map<string, number>, tallies: Tallies, finished: boolean): MonthRow[] {
@@ -23,8 +35,7 @@ export function monthRows(inFile: Map<string, number>, tallies: Tallies, finishe
     .sort(([a], [b]) => b.localeCompare(a))
     .map(([month, count]) => {
       const server = onServer.get(month) ?? 0
-      const check = server === count ? "same" : finished ? "differs" : server > 0 ? "importing" : "waiting"
-      return { month, inFile: count, onServer: server, check }
+      return { month, inFile: count, onServer: server, short: finished && server < count }
     })
 }
 
