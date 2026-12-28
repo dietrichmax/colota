@@ -37,7 +37,7 @@ Geofences and tracking profiles can also be shared on their own from the [Geofen
 colota://setup?config=BASE64_ENCODED_JSON
 ```
 
-The `config` parameter is a base64-encoded JSON object. Only include the settings you want to change - everything else keeps its current value. A new `apiTemplate` also sets that template's field names, custom fields and HTTP method.
+The `config` parameter is a base64-encoded JSON object. Only include the settings you want to change - everything else keeps its current value. A link to another server (a different scheme, host or port) removes the saved credentials and custom headers. A new `apiTemplate` also sets that template's field names, custom fields and HTTP method.
 
 ## Parameter reference
 

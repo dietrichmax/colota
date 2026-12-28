@@ -125,7 +125,7 @@ export function cardConfig(card, typed) {
     Object.entries(typed).map(([key, value]) => [key, key === "password" ? value : value.trim()])
   )
   if (!url || card.fields.some(({ key, optional }) => !optional && !values[key])) return null
-  // The app keeps the stored half of a login that comes without it.
+  // With only one of them, the app may keep the saved other one.
   if (Boolean(values.username) !== Boolean(values.password)) return null
   return { httpMethod: "POST", isOfflineMode: false, auth: { type: "none" }, ...card.config(url, values) }
 }

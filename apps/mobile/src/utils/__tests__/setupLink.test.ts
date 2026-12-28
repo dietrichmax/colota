@@ -9,7 +9,7 @@ import {
 } from "@colota/shared"
 import { buildGeofencesLink, buildSetupConfig, buildSetupLink } from "../setupLink"
 import type { SetupShareParts, SetupShareSelection } from "../setupLink"
-import { validateConfig, setupEndpointHost } from "../setupConfig"
+import { isSameServer, validateConfig, setupEndpointHost } from "../setupConfig"
 import { PROFILE_CONDITIONS } from "../../constants"
 import { API_TEMPLATES, type Settings, type AuthConfig, type Geofence, type TrackingProfile } from "../../types/global"
 
@@ -422,5 +422,35 @@ describe("setupEndpointHost", () => {
     expect(result.config).toEqual({ settings: {}, auth: null, geofences: [], profiles: [] })
     expect(result.entries).toEqual([])
     expect(result.error).toMatch(/plain host.*Nothing from this link will be applied/)
+  })
+})
+
+describe("isSameServer", () => {
+  it.each([
+    ["another path and query", "https://my-server.com/api", "https://my-server.com/v2?x=1"],
+    ["upper case", "https://my-server.com", "HTTPS://My-Server.com/"],
+    ["the default https port", "https://my-server.com/api", "https://my-server.com:443/api"],
+    ["the default http port", "http://192.168.1.10/api", "http://192.168.1.10:80/api"]
+  ])("matches %s", (_, a, b) => {
+    expect(isSameServer(a, b)).toBe(true)
+    expect(isSameServer(b, a)).toBe(true)
+  })
+
+  it.each([
+    ["another host", "https://my-server.com/api", "https://other.example/api"],
+    ["a host that only starts the same", "https://my-server.com/api", "https://my-server.com.evil.example/api"],
+    ["another port", "http://192.168.1.10:8080/api", "http://192.168.1.10:9090/api"],
+    [
+      "https downgraded to http, which would send the credentials in the clear",
+      "https://nas.local",
+      "http://nas.local"
+    ],
+    ["port 443 on http, which is not its default", "http://nas.local:443", "http://nas.local"],
+    ["port 80 on https, which is not its default", "https://nas.local:80", "https://nas.local"],
+    ["no address", "https://my-server.com/api", ""],
+    ["two addresses that both hide their host", "https://a@evil.example", "https://a@evil.example"]
+  ])("tells apart %s", (_, a, b) => {
+    expect(isSameServer(a, b)).toBe(false)
+    expect(isSameServer(b, a)).toBe(false)
   })
 })

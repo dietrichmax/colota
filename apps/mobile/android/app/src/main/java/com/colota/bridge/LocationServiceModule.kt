@@ -967,9 +967,10 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
 
     @ReactMethod
     fun saveAuthConfig(config: ReadableMap, promise: Promise) = executeAsync(promise) {
-        AUTH_CONFIG_KEYS.forEach { (jsKey, storageKey) ->
-            config.getString(jsKey)?.let { secureStorage.putString(storageKey, it) }
-        }
+        // Must be on disk before the setup import saves the endpoint
+        secureStorage.commitStrings(
+            AUTH_CONFIG_KEYS.mapNotNull { (jsKey, storageKey) -> config.getString(jsKey)?.let { storageKey to it } }.toMap()
+        )
         true
     }
 

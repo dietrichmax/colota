@@ -93,6 +93,18 @@ export function setupEndpointHost(endpoint: string): string | null {
   return authority
 }
 
+function setupOrigin(endpoint: string): string | null {
+  const host = setupEndpointHost(endpoint)?.toLowerCase()
+  if (!host) return null
+  return /^https:/i.test(endpoint) ? `https://${host.replace(/:443$/, "")}` : `http://${host.replace(/:80$/, "")}`
+}
+
+/** Compares scheme, host and port. */
+export function isSameServer(a: string, b: string): boolean {
+  const origin = setupOrigin(a)
+  return origin !== null && origin === setupOrigin(b)
+}
+
 /** A whole number of at least 1, as the app's own fields take it. */
 const wholeFromOne = (value: number) => Math.max(1, Math.floor(value))
 
