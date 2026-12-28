@@ -55,7 +55,7 @@ categories:
   - title: 'Other'
     labels: ['*']
 
-change-template: '- $TITLE (#$NUMBER)'
+change-template: '- $CHANGE_TITLE ($CHANGE_REFERENCE)'
 no-changes-template: '- No changes'
 category-template: '### $TITLE'
 
