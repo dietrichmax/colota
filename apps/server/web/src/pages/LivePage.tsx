@@ -50,7 +50,7 @@ function LiveMap({ link }: { link: LiveLink }) {
 function LiveCard({ view, lastAt }: { view: LiveView; lastAt: number | null }) {
   const now = view.checkedAt ?? Date.now()
   return (
-    <div className="map-card floating live-card">
+    <div className="floating live-card">
       <span className="map-card-title">Live location</span>
       <span className="map-card-sub">{view.checkedAt === null ? "Loading…" : updatedText(lastAt, now)}</span>
       {view.endsAt && <span className="map-card-sub">{untilText(view.endsAt, now)}</span>}

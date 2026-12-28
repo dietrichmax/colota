@@ -57,3 +57,7 @@ export function routeHash({ page, tab, placeId, date, start }: Route): string {
   if (page === "trip") return `#trip/${date}/${start}`
   return { history: "#history", addPhone: "#add-phone", import: "#import" }[page]
 }
+
+/** A click on a link that asks for another tab or window, which the browser opens by itself. */
+export const opensElsewhere = ({ ctrlKey, metaKey, shiftKey }: Pick<MouseEvent, "ctrlKey" | "metaKey" | "shiftKey">) =>
+  ctrlKey || metaKey || shiftKey

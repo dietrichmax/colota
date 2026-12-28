@@ -5,7 +5,7 @@
 
 import type { ReactNode } from "react"
 import type { Me } from "../../../api.ts"
-import { routeHash, type SettingsTab } from "../../../utils/route.ts"
+import { opensElsewhere, routeHash, type SettingsTab } from "../../../utils/route.ts"
 import { settingsGroups } from "../../../utils/settingsGroups.ts"
 import { ChevronRightIcon, WarningIcon } from "../../ui/icons.tsx"
 import "./SettingsMenu.css"
@@ -61,7 +61,7 @@ export function SettingsMenu({ me, current, values, phoneProblem, accountMenu, o
                   id={settingsItemId(tab)}
                   aria-current={tab === current ? "page" : undefined}
                   onClick={(event) => {
-                    if (event.ctrlKey || event.metaKey || event.shiftKey) return
+                    if (opensElsewhere(event)) return
                     event.preventDefault()
                     onTab(tab)
                   }}

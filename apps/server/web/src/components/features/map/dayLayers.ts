@@ -13,8 +13,8 @@ export type LngLat = [number, number]
 
 // Where stays collide, the picked ones win, then the ones with a name, then the lower place number.
 const PLACE_FIRST: ExpressionSpecification = ["coalesce", ["get", "place"], 0]
-const NAME_SIZE = 13
-const PICKED_NAME_SIZE = 15
+export const NAME_SIZE = 13
+export const PICKED_NAME_SIZE = 15
 // Under the ring, and under the circle around a picked stay, in ems of the name's own size.
 const NAME_OFFSET: [number, number] = [0, 1]
 const PICKED_NAME_OFFSET: [number, number] = [0, 1.8]

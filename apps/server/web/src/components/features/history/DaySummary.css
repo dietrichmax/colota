@@ -1,28 +1,3 @@
-.day-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(min-content, 1fr)) minmax(min-content, 0.7fr);
-  gap: var(--space-md);
-  margin: 0;
-}
-
-.day-stats div {
-  display: flex;
-  flex-direction: column-reverse;
-}
-
-.day-stats dt {
-  font-size: var(--fs-description);
-  color: var(--color-text-secondary);
-}
-
-.day-stats dd {
-  margin: 0;
-  white-space: nowrap;
-  font-size: var(--fs-card-title);
-  line-height: 1.2;
-  font-weight: 600;
-}
-
 .day-entry-time {
   width: var(--time-width);
   flex: none;
@@ -44,21 +19,6 @@
 
 .day-entries .history-row-actions {
   width: calc(100% - var(--text-start));
-}
-
-.day-entry-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  font-size: var(--fs-body);
-  font-weight: 600;
-}
-
-.day-entry-text span + span {
-  font-size: var(--fs-description);
-  font-weight: 400;
-  color: var(--color-text-secondary);
 }
 
 .day-skeleton {

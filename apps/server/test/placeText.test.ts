@@ -1,11 +1,12 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
-  addedText,
   countingText,
   deleteText,
   elsewhereText,
+  lastVisitText,
   mergeText,
+  namedOn,
   placeStats,
   sameText,
   saveProblem,
@@ -43,25 +44,32 @@ const visit = (before: Visit["before"]): Visit => ({
 
 const office: NamedPlace = { id: "o", name: "Office", latitude: 52.5, longitude: 13.4, radius: 75, added: START }
 
-test("a date this year leaves its year out, an older one keeps it, so the table reads short", () => {
-  assert.equal(addedText(office, "2026-12-12"), dateIn("2026-11-24", { day: "numeric", month: "short" }))
-  assert.equal(
-    addedText(office, "2027-01-02"),
-    dateIn("2026-11-24", { day: "numeric", month: "short", year: "numeric" })
-  )
+const nbsp = (text: string) => text.replaceAll(" ", "\u00a0")
+
+test("a place's line says when it was named and how far it reaches", () => {
+  const named = dateIn("2026-11-24", { day: "numeric", month: "short", year: "numeric" })
+  assert.equal(namedOn(office), `${nbsp(`Named ${named}`)}\u00a0· ${nbsp("within 75 m")}`)
+})
+
+test("the list shows a place's newest visit, with its year only when it isn't this one", () => {
+  const visits = [visit(null), { ...visit(null), date: "2026-10-25" }]
+  const day = { day: "numeric", month: "short" } as const
+  assert.equal(lastVisitText(visits, "2026-12-12"), `last visit ${dateIn("2026-11-24", day)}`)
+  assert.equal(lastVisitText(visits, "2027-01-02"), `last visit ${dateIn("2026-11-24", { ...day, year: "numeric" })}`)
+  assert.equal(lastVisitText([], "2026-12-12"), "no visits yet")
+  assert.equal(lastVisitText(null, "2026-12-12"), "…")
 })
 
 test("a visit names where its trip started by the place there, or its number when that place has no name", () => {
-  const named = visitText(visit(stay(52.5, null, "Office")), "2026-12-12")
-  assert.deepEqual(named, {
+  const time = nbsp(`${clockAt(START)}–${clockAt(START + 34 * 60)}`)
+  assert.deepEqual(visitText(visit(stay(52.5, null, "Office")), "2026-12-12"), {
     day: dateIn("2026-11-24", { weekday: "short", day: "numeric", month: "short" }),
-    time: `${clockAt(START)}–${clockAt(START + 34 * 60)}`,
-    length: "34 min",
-    from: "from Office"
+    sub: `${time}\u00a0· from Office`,
+    length: "34 min"
   })
-  assert.equal(visitText(visit(stay(52.7, 3)), "2026-12-12").from, "from Place 3")
+  assert.equal(visitText(visit(stay(52.7, 3)), "2026-12-12").sub, `${time}\u00a0· from Place 3`)
   // The day's first stay began before the day did, so the day doesn't show where it came from.
-  assert.equal(visitText(visit(null), "2026-12-12").from, null)
+  assert.equal(visitText(visit(null), "2026-12-12").sub, time)
 })
 
 test("the count of visits says how far it got", () => {
@@ -69,19 +77,12 @@ test("the count of visits says how far it got", () => {
   assert.equal(countingText({ done: 31, total: 77, waitSeconds: null }), "Counting visits in your history, 40%")
 })
 
-test("a place's numbers count from its oldest visit, show the newest as the last one and call the times estimated", () => {
+test("a place's numbers add up all its visits and their average", () => {
   const older = { ...visit(null), start: START - 86400 * 30, end: START - 86400 * 30 + 3600, date: "2026-10-25" }
-  const stats = placeStats([visit(null), older], "2026-12-12")!
-  assert.deepEqual(
-    stats.map(({ value, label }) => `${value} ${label}`),
-    [
-      `2 visits since ${dateIn("2026-10-25", { day: "numeric", month: "short" })}`,
-      `${dateIn("2026-11-24", { day: "numeric", month: "short" })} last visit, ${clockAt(START)}–${clockAt(START + 34 * 60)}`,
-      "1 h 34 min estimated time here",
-      "47 min estimated average visit"
-    ]
-  )
-  assert.equal(placeStats([], "2026-12-12"), null)
+  const texts = (visits: Visit[]) => placeStats(visits)!.map(({ value, label }) => `${value} ${label}`)
+  assert.deepEqual(texts([visit(null), older]), ["2 visits", "1 h 34 min in total", "47 min on average"])
+  assert.equal(texts([older])[0], "1 visit")
+  assert.equal(placeStats([]), null)
 })
 
 test("deleting a place says its visits stay in the history as numbered places", () => {

@@ -4,6 +4,7 @@
  */
 
 import type { Entry, Stay } from "../../../history/timeline.ts"
+import { opensElsewhere } from "../../../utils/route.ts"
 import { Button } from "../../ui/Button.tsx"
 
 /** What can be done with a picked entry; one that doesn't apply is left out. */
@@ -24,7 +25,7 @@ function DetailsLink({ entry, details }: Pick<EntryActionProps, "entry" | "detai
       className="button plain"
       href={details.href}
       onClick={(event) => {
-        if (event.ctrlKey || event.metaKey || event.shiftKey) return
+        if (opensElsewhere(event)) return
         event.preventDefault()
         details.onOpen()
       }}

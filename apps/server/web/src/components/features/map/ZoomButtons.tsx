@@ -4,19 +4,18 @@
  */
 
 import type { Map as MapLibre } from "maplibre-gl"
-import type { RefObject } from "react"
 import { IconButton } from "../../ui/IconButton.tsx"
 import { MinusIcon, PlusIcon } from "../../ui/icons.tsx"
 
-export function ZoomButtons({ map }: { map: RefObject<MapLibre | null> }) {
+export function ZoomButtons({ map }: { map: MapLibre }) {
   return (
-    <>
-      <IconButton label="Zoom in" onClick={() => map.current!.zoomIn()}>
+    <div className="day-map-zoom">
+      <IconButton label="Zoom in" onClick={() => map.zoomIn()}>
         <PlusIcon />
       </IconButton>
-      <IconButton label="Zoom out" onClick={() => map.current!.zoomOut()}>
+      <IconButton label="Zoom out" onClick={() => map.zoomOut()}>
         <MinusIcon />
       </IconButton>
-    </>
+    </div>
   )
 }

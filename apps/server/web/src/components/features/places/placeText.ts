@@ -9,16 +9,20 @@ import { ListTooLong, UnreadableList } from "../../../utils/sealedList.ts"
 import type { StepProgress } from "../../../history/readHistory.ts"
 import type { NamedPlace } from "../../../../../../../packages/shared/src/places.ts"
 import type { Visit } from "../../../places/visits.ts"
-import { duration, stayTitle, timesOf } from "../history/entryText.ts"
-
-const addedOn = ({ added }: NamedPlace) => viewerDate(new Date(added * 1000))
+import { duration, line, stayTitle, timesOf } from "../history/entryText.ts"
 
 const dayText = (date: string, today: string) => spanOf({ from: date, to: date }, today)
 
+/** "Named Dec 5, 2026 · within 50 m" under a place's name. */
 export const namedOn = (place: NamedPlace) =>
-  `Named by you on ${formatDate(addedOn(place), { day: "numeric", month: "short", year: "numeric" })}`
+  line(
+    `Named ${formatDate(viewerDate(new Date(place.added * 1000)), { day: "numeric", month: "short", year: "numeric" })}`,
+    `within ${place.radius} m`
+  )
 
-export const addedText = (place: NamedPlace, today: string) => dayText(addedOn(place), today)
+/** When a place in the list was last visited, by its visits, null while they are counted. */
+export const lastVisitText = (visits: readonly Visit[] | null, today: string) =>
+  !visits ? "…" : visits.length ? `last visit ${dayText(visits[0].date, today)}` : "no visits yet"
 
 export const elsewhereText = (name: string) =>
   `Every stay within the distance below gets this name, on every day. ${name} keeps the stays nearer to it.`
@@ -28,30 +32,21 @@ export const countText = (places: number) => (places === 1 ? "1 place" : `${plac
 export const countingText = (progress: StepProgress | null) =>
   `Counting visits in your history${progress?.total ? `, ${Math.floor((progress.done / progress.total) * 100)}%` : ""}`
 
-/** A visit's row: its day, its time and length, and where the trip there started, if that day shows it. */
-export function visitText(visit: Visit, today: string) {
-  const { date, before } = visit
-  return {
-    day: weekdayDate(date, today),
-    time: timesOf(visit),
-    length: duration(visit.end - visit.start),
-    from: before && `from ${stayTitle(before)}`
-  }
-}
+/** A visit's row: its day, its time with where the trip there started, if that day shows it, and its length. Only the times stay on one line. */
+export const visitText = (visit: Visit, today: string) => ({
+  day: weekdayDate(visit.date, today),
+  sub: `${line(timesOf(visit))}${visit.before ? `\u00a0· from ${stayTitle(visit.before)}` : ""}`,
+  length: duration(visit.end - visit.start)
+})
 
 /** The place in numbers, null before its first visit. */
-export function placeStats(visits: readonly Visit[], today: string) {
+export function placeStats(visits: readonly Visit[]) {
   if (!visits.length) return null
-  const [last, first] = [visits[0], visits[visits.length - 1]]
   const spent = visits.reduce((sum, visit) => sum + visit.end - visit.start, 0)
   return [
-    {
-      value: visits.length.toLocaleString(),
-      label: `${visits.length === 1 ? "visit" : "visits"} since ${dayText(first.date, today)}`
-    },
-    { value: dayText(last.date, today), label: `last visit, ${timesOf(last)}` },
-    { value: duration(spent), label: "estimated time here" },
-    { value: duration(spent / visits.length), label: "estimated average visit" }
+    { value: visits.length.toLocaleString(), label: visits.length === 1 ? "visit" : "visits" },
+    { value: duration(spent), label: "in total" },
+    { value: duration(spent / visits.length), label: "on average" }
   ]
 }
 

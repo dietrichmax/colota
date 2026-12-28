@@ -9,9 +9,6 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 const NAMES = [
-  "arrow-down",
-  "arrow-up",
-  "arrow-up-down",
   "calendar",
   "check",
   "chevron-down",

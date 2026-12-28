@@ -78,7 +78,7 @@
   box-shadow: var(--shadow-floating);
 }
 
-.day-map:fullscreen {
+:is(.day-map, .place-map):fullscreen {
   --covered: 0px;
   border-radius: 0;
 }
@@ -93,20 +93,29 @@
   right: var(--space-lg);
   display: flex;
   flex-direction: column;
+  /* One block of buttons with a line between them. */
+  gap: 1px;
+  background: var(--color-divider);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-floating);
   overflow: hidden;
 }
 
-/* One block of buttons with a line between them. */
+.day-map-zoom {
+  display: contents;
+}
+
+/* Two fingers zoom there. */
+@media (max-width: 700px) {
+  .workspace .day-map-zoom {
+    display: none;
+  }
+}
+
 .day-map-controls .button.icon-button {
   border-radius: 0;
   background-color: var(--color-background);
   outline-offset: -2px;
-}
-
-.day-map-controls .button.icon-button:not(:first-of-type) {
-  border-top: 1px solid var(--color-divider);
 }
 
 @media (pointer: coarse) {

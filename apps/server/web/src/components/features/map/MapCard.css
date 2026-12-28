@@ -1,17 +1,3 @@
-.map-card {
-  position: absolute;
-  top: var(--space-lg);
-  left: var(--space-lg);
-  max-width: min(360px, calc(100% - 2 * var(--space-lg) - 40px - var(--space-lg)));
-  box-sizing: border-box;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-md);
-  padding: var(--space-md) var(--space-lg);
-  border-radius: var(--radius-md);
-}
-
 .map-card-title {
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -20,29 +6,4 @@
 .map-card-sub {
   font-size: var(--fs-caption);
   color: var(--color-text-secondary);
-}
-
-.map-card .button {
-  flex: none;
-  max-width: 100%;
-  white-space: nowrap;
-}
-
-.map-card-text {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
-/* The close glyph sits in the corner, so its 40px box doesn't push the title row down. */
-.map-card > .icon-button {
-  align-self: flex-start;
-  margin: calc(-1 * var(--space-sm)) calc(-1 * var(--space-sm)) calc(-1 * var(--space-sm)) 0;
-}
-
-.map-card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  flex-basis: 100%;
-  min-width: 0;
-  gap: 0 var(--space-20);
 }

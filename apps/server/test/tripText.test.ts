@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { averageSpeed, speed, tripLine, tripTitle } from "../web/src/components/features/history/tripText.ts"
+import { averageSpeed, mergeHint, speed, speedAxis, tripLine } from "../web/src/components/features/history/tripText.ts"
 import type { Point } from "../web/src/history/points.ts"
+import { shortDate } from "../web/src/utils/dates.ts"
 import { type Stay, timelineOf, type TripEntry } from "../web/src/history/timeline.ts"
 
 const START = Date.UTC(2026, 11, 13, 7) / 1000
@@ -27,19 +28,36 @@ function day() {
   return { home: home as Stay, trip: trip as TripEntry, office: office as Stay }
 }
 
-test("a trip is titled by its number and the stays it joins, by name where a place names them, else by number", () => {
-  const { home, trip, office } = day()
+test("the line under a trip says its date and the stays it joins, by name or else by number", () => {
+  const { home, office } = day()
+  const date = shortDate("2026-12-13")
 
-  assert.equal(tripTitle(trip, home, office), "Trip 1 · Place 1 to Office")
-  assert.equal(tripTitle(trip, office, home), "Trip 1 · Office to Place 1")
+  assert.equal(tripLine("2026-12-13", home, office), `${date} · Place 1 to Office`)
+  assert.equal(tripLine("2026-12-13", home, null), `${date} · from Place 1`)
+  assert.equal(tripLine("2026-12-13", null, office), `${date} · to Office`)
+  assert.equal(tripLine("2026-12-13", null, null), date)
 })
 
-test("a trip with a stay on one side only names that side, and one with none is just its number", () => {
+test("the way to merge a trip names only the stays that have another trip on their far side", () => {
   const { home, trip, office } = day()
+  const other = () => ({ ...trip })
 
-  assert.equal(tripTitle(trip, home, null), "Trip 1 · from Place 1")
-  assert.equal(tripTitle(trip, null, office), "Trip 1 · to Office")
-  assert.equal(tripTitle(trip, null, null), "Trip 1")
+  assert.equal(mergeHint([home, trip, office], trip), "")
+  assert.equal(mergeHint([other(), home, trip, office], trip), "To merge it with the trip before, open Place 1.")
+  assert.equal(mergeHint([home, trip, office, other()], trip), "To merge it with the trip after, open Office.")
+  assert.equal(
+    mergeHint([other(), home, trip, office, other()], trip),
+    "To merge it with the trip before or after, open Place 1 or Office."
+  )
+})
+
+test("the speed chart counts from 0 in round steps to a line above the highest speed", () => {
+  const kmh = (speed: number) => speedAxis(speed / 3.6)
+  assert.deepEqual(kmh(18.2), [0, 10, 20])
+  assert.deepEqual(kmh(4.5), [0, 2, 4, 6])
+  assert.deepEqual(kmh(131), [0, 50, 100, 150])
+  assert.deepEqual(kmh(0.4), [0, 1])
+  assert.deepEqual(kmh(3600), [0, 1200, 2400, 3600])
 })
 
 test("the average counts the whole trip, stops included, as the app's Trip detail does", () => {
@@ -55,10 +73,4 @@ test("a speed reads in whole km/h, since the web UI is metric", () => {
   assert.equal(speed(12.5), "45 km/h")
   assert.equal(speed(27.36), "98 km/h")
   assert.equal(speed(347.3), `${(1250).toLocaleString()} km/h`)
-})
-
-test("the line under the title gives the times, distance, duration and average in the day view's own words", () => {
-  const { trip } = day()
-
-  assert.match(tripLine(trip), /^.+–.+ · .+ · 30 min · avg \d+ km\/h$/)
 })

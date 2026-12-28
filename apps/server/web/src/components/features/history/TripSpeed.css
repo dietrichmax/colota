@@ -1,0 +1,76 @@
+.trip-speed {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  padding: var(--space-md) var(--space-xl) var(--space-lg);
+  border-top: 1px solid var(--color-divider);
+}
+
+.trip-speed-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+/* The map gives up the room for a picked point, so the chart under it stays where it is. */
+.trip-point {
+  flex: 1 1 340px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-md);
+}
+
+.trip-point > .side-note {
+  flex: 1 1 200px;
+}
+
+.trip-point-actions {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-20);
+}
+
+.trip-point-actions .button {
+  height: 32px;
+}
+
+.trip-speed > .speed-chart {
+  order: 1;
+  flex: 1 1 100%;
+}
+
+:is(.trip-speed-head, .trip-point) {
+  min-height: 40px;
+}
+
+@media (pointer: coarse) {
+  .trip-point-actions .button {
+    height: 48px;
+  }
+}
+
+/* No map gives up room on a page that scrolls, so the buttons go under the chart, away from the finger on it. */
+@media (max-width: 700px) {
+  .trip-side:not(:fullscreen) > .trip-speed {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    padding: 0 var(--space-lg);
+    border: 0;
+  }
+
+  .trip-side:not(:fullscreen) .trip-speed-head {
+    justify-content: space-between;
+  }
+
+  .trip-side:not(:fullscreen) :is(.speed-chart, .trip-point) {
+    order: 0;
+    flex: none;
+  }
+
+  .trip-side:not(:fullscreen) .trip-point-actions {
+    margin-left: 0;
+  }
+}

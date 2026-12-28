@@ -4,7 +4,7 @@
  */
 
 import type { ReactNode } from "react"
-import "./DayHeader.css"
+import "../../ui/PanelHead.css"
 import "./LockedHistory.css"
 
 const ROWS = [60, 72, 50, 80, 64, 58]
@@ -14,9 +14,9 @@ export function LockedHistory({ accountMenu, children }: { accountMenu: ReactNod
   return (
     <div className="workspace">
       <div className="workspace-panel">
-        <div className="day-header">
+        <div className="panel-head">
           <h1>History</h1>
-          <div className="day-actions">{accountMenu}</div>
+          <div className="panel-actions">{accountMenu}</div>
         </div>
         <div className="locked-list" aria-hidden="true">
           <span className="locked-bar" style={{ width: "55%" }} />

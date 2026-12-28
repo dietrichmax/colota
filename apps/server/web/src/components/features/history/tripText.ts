@@ -3,10 +3,11 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { Stay, TripEntry } from "../../../history/timeline.ts"
+import type { Entry, Stay, TripEntry } from "../../../history/timeline.ts"
 import type { SplitBlocked } from "../../../../../../../packages/shared/src/trips.ts"
 import { ListTooLong, UnreadableList } from "../../../utils/sealedList.ts"
-import { distance, duration, stayTitle, timesOf } from "./entryText.ts"
+import { shortDate } from "../../../utils/dates.ts"
+import { stayTitle } from "./entryText.ts"
 
 /** A speed in m/s as whole km/h, since the web UI is metric. */
 export const speed = (metersPerSecond: number) => `${Math.round(metersPerSecond * 3.6).toLocaleString()} km/h`
@@ -15,18 +16,38 @@ export const speed = (metersPerSecond: number) => `${Math.round(metersPerSecond 
 export const averageSpeed = ({ trip }: TripEntry) =>
   trip.endTime > trip.startTime ? trip.distance / (trip.endTime - trip.startTime) : 0
 
-/** "Trip 2 · Home to Office", naming only the stays the trip has on either side. */
-export function tripTitle({ trip }: TripEntry, from: Stay | null, to: Stay | null): string {
-  const title = `Trip ${trip.index}`
-  if (from && to) return `${title} · ${stayTitle(from)} to ${stayTitle(to)}`
-  if (from) return `${title} · from ${stayTitle(from)}`
-  if (to) return `${title} · to ${stayTitle(to)}`
-  return title
+/** "Fri, Dec 11, 2026 · Home to Office", naming only the stays the trip has on either side. */
+export function tripLine(date: string, from: Stay | null, to: Stay | null): string {
+  const way =
+    from && to
+      ? `${stayTitle(from)} to ${stayTitle(to)}`
+      : from
+        ? `from ${stayTitle(from)}`
+        : to && `to ${stayTitle(to)}`
+  return [shortDate(date), way].filter(Boolean).join(" · ")
 }
 
-/** "07:58–08:31 · 24.6 km · 33 min · avg 45 km/h" */
-export const tripLine = (entry: TripEntry) =>
-  `${timesOf(entry)} · ${distance(entry.trip.distance)} · ${duration(entry.trip.endTime - entry.trip.startTime)} · avg ${speed(averageSpeed(entry))}`
+/** Where a trip merges with the one before or after it: at the stay between the two. Empty without a neighbour. */
+export function mergeHint(entries: Entry[], trip: TripEntry): string {
+  const at = entries.indexOf(trip)
+  const stayBeside = (step: 1 | -1) => {
+    const [stay, next] = [entries[at + step], entries[at + 2 * step]]
+    return stay?.kind === "stay" && next?.kind === "trip" ? stayTitle(stay) : null
+  }
+  const [before, after] = [stayBeside(-1), stayBeside(1)]
+  if (before && after) return `To merge it with the trip before or after, open ${before} or ${after}.`
+  if (before) return `To merge it with the trip before, open ${before}.`
+  return after ? `To merge it with the trip after, open ${after}.` : ""
+}
+
+const STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000]
+
+/** The speed chart's lines in km/h, from 0 to the first one above `max`, which is in m/s. */
+export function speedAxis(max: number): number[] {
+  const top = max * 3.6
+  const step = STEPS.find((step) => top <= 3 * step) ?? Math.ceil(top / 3)
+  return Array.from({ length: Math.max(1, Math.ceil(top / step)) + 1 }, (_, i) => i * step)
+}
 
 /** Why a split or merge wasn't saved. */
 export function editProblem(error: unknown): string {

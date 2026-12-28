@@ -1,0 +1,18 @@
+/* A place's line starts at its name, after the ring and its gap. */
+.place-rows {
+  --text-start: calc(20px + var(--space-md));
+}
+
+.place-rows .entry-mark-stay {
+  flex: none;
+}
+
+.place-rows .history-row-end {
+  font-weight: 500;
+  color: inherit;
+}
+
+/* As under the pointer, also while it is on the place's pin. */
+.history-row[data-marked="true"] > a {
+  background-image: var(--hover-layer);
+}

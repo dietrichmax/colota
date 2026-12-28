@@ -1,16 +1,36 @@
-.trip-map {
-  position: relative;
-  height: 460px;
+/* A window too low for the map and the chart scrolls to the chart. */
+.trip-side {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  background: var(--color-background);
 }
 
-.trip-side .row > span:last-child {
-  text-align: right;
+.trip-map {
+  position: relative;
+  flex: 1 0 240px;
+}
+
+.trip-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+}
+
+.trip-rows .row-value {
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
 }
 
 @media (max-width: 700px) {
-  .trip-map {
-    height: 320px;
+  .trip-side:not(:fullscreen) {
+    display: contents;
+  }
+
+  .trip-side:not(:fullscreen) > .trip-speed {
+    order: 2;
+  }
+
+  .workspace.detail > .workspace-panel > .trip-rows {
+    order: 3;
   }
 }
