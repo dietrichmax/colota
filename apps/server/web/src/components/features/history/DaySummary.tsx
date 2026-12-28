@@ -7,7 +7,7 @@ import type { ReactNode } from "react"
 import type { Timeline } from "../../../history/timeline.ts"
 import { CheckIcon } from "../../ui/icons.tsx"
 import { EntryMark } from "./EntryMark.tsx"
-import { describe, distance, duration, line } from "./entryText.ts"
+import { describe, distance, duration, HOUR12, line } from "./entryText.ts"
 import { HistoryRow } from "./HistoryRow.tsx"
 import { Stats, SummaryCard } from "./SummaryCard.tsx"
 
@@ -43,7 +43,7 @@ function DayEntries({
   return (
     <>
       <Stats stats={stats} />
-      <ol className="history-rows day-entries">
+      <ol className="history-rows day-entries" data-hour12={HOUR12}>
         {timeline.entries.map((entry, i) => {
           const { time, title, sub } = describe(entry)
           const picked = i === selected

@@ -4,20 +4,21 @@
  */
 
 import { formatDate, spanOf } from "../../../history/range.ts"
+import { viewerDate } from "../../../utils/dates.ts"
 import { ListTooLong, UnreadableList } from "../../../utils/sealedList.ts"
 import type { StepProgress } from "../../../history/readHistory.ts"
 import type { NamedPlace } from "../../../../../../../packages/shared/src/places.ts"
 import type { Visit } from "../../../places/visits.ts"
 import { duration, stayTitle, timesOf } from "../history/entryText.ts"
 
-const localDate = (seconds: number) => new Date(seconds * 1000).toLocaleDateString("en-CA")
+const addedOn = ({ added }: NamedPlace) => viewerDate(new Date(added * 1000))
 
 const dayText = (date: string, today: string) => spanOf({ from: date, to: date }, today)
 
 export const namedOn = (place: NamedPlace) =>
-  `Named by you on ${formatDate(localDate(place.added), { day: "numeric", month: "short", year: "numeric" })}`
+  `Named by you on ${formatDate(addedOn(place), { day: "numeric", month: "short", year: "numeric" })}`
 
-export const addedText = (place: NamedPlace, today: string) => dayText(localDate(place.added), today)
+export const addedText = (place: NamedPlace, today: string) => dayText(addedOn(place), today)
 
 export const elsewhereText = (name: string) =>
   `Every stay within the distance below gets this name, on every day. ${name} keeps the stays nearer to it.`

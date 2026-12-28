@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { FailureCard, StatusCard } from "../components/features/history/DayStatus.tsx"
 import { clock, distance, duration, endOf, startOf, stayTitle } from "../components/features/history/entryText.ts"
 import { ExportButton } from "../components/features/history/ExportButton.tsx"
@@ -11,10 +11,10 @@ import { SpeedChart } from "../components/features/history/SpeedChart.tsx"
 import { PointCard } from "../components/features/history/PointCard.tsx"
 import { UnreadableNote } from "../components/features/history/UnreadableNote.tsx"
 import { averageSpeed, SPLIT_BLOCKED, speed, tripLine, tripTitle } from "../components/features/history/tripText.ts"
+import { LazyDayMap } from "../components/features/map/LazyDayMap.tsx"
 import { BackLink } from "../components/ui/BackLink.tsx"
 import { Button } from "../components/ui/Button.tsx"
 import { Card } from "../components/ui/Card.tsx"
-import { ErrorBoundary } from "../components/ui/ErrorBoundary.tsx"
 import { CalendarIcon } from "../components/ui/icons.tsx"
 import { LinkButton } from "../components/ui/LinkButton.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"
@@ -32,11 +32,8 @@ import { splitAt } from "../history/tripEditing.ts"
 import type { NamedPlace } from "../../../../../packages/shared/src/places.ts"
 import { splitBlockedReason } from "../../../../../packages/shared/src/trips.ts"
 import { longDate, shortDate, today } from "../utils/dates.ts"
-import "../components/features/map/MapFrame.css"
 import "./detail.css"
 import "./TripPage.css"
-
-const DayMap = lazy(() => import("../components/features/map/DayMap.tsx").then(({ DayMap }) => ({ default: DayMap })))
 
 const SAMPLES = 120
 const NO_ENTRIES: Entry[] = []
@@ -158,7 +155,11 @@ export function TripPage({
   // The card goes, so the focus stays on the map it was over, which may be on the whole screen.
   function unpin() {
     setPinnedAt(null)
-    ;(document.querySelector<HTMLElement>(".day-map canvas") ?? chart.current ?? heading.current)?.focus()
+    ;(
+      document.querySelector<HTMLElement>(".day-map-canvas:not([inert]) canvas") ??
+      chart.current ??
+      heading.current
+    )?.focus()
   }
 
   const pin = (index: number | null) => setPinnedAt(index === null ? null : points![index].timestamp)
@@ -194,30 +195,19 @@ export function TripPage({
       <div className="detail">
         <div className="detail-main">
           <div className="trip-map">
-            <ErrorBoundary
-              fallback={
-                <div className="day-map day-map-failed">
-                  <p role="alert">The map couldn't load. Reload the page to try again.</p>
-                  {pointCard}
-                </div>
-              }
+            <LazyDayMap
+              entries={entries}
+              selected={NO_SELECTION}
+              label="Map of the trip"
+              onSelect={() => setPinnedAt(null)}
+              position={marked && [marked.longitude, marked.latitude]}
+              fitOnce
+              dots={shown?.entry ?? null}
+              onDot={pin}
+              onManageLayers={onManageLayers}
             >
-              <Suspense fallback={<div className="day-map">{pointCard}</div>}>
-                <DayMap
-                  entries={entries}
-                  selected={NO_SELECTION}
-                  label="Map of the trip"
-                  onSelect={() => setPinnedAt(null)}
-                  position={marked && [marked.longitude, marked.latitude]}
-                  fitOnce
-                  dots={shown?.entry ?? null}
-                  onDot={pin}
-                  onManageLayers={onManageLayers}
-                >
-                  {pointCard}
-                </DayMap>
-              </Suspense>
-            </ErrorBoundary>
+              {pointCard}
+            </LazyDayMap>
             {state.kind === "loading" && (
               <p className="day-status-loading floating" aria-hidden="true">
                 Loading {longDate(date)}

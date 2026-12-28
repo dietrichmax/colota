@@ -9,6 +9,7 @@ import {
   batteryText,
   diagnosticsText,
   isSilent,
+  mayLackPoints,
   phoneState,
   problemsOf
 } from "../web/src/components/features/devices/statusText.ts"
@@ -195,4 +196,13 @@ test("diagnostics carry the phone's state in UTC but not its name, so a user can
   )
   assert.ok(!report.includes(phone.name))
   assert.match(diagnosticsText(phone, unknown, "0.1.0"), /^Tracking: unknown$/m)
+})
+
+test("only days from a phone's last contact on can lack its points, so older history says nothing", () => {
+  const quiet: Device = { ...phone, lastUsedAt: new Date(2026, 11, 10, 9, 30).toISOString() }
+  const upTo = (to: string) => mayLackPoints(quiet, { from: "2026-12-07", to })
+  assert.equal(upTo("2026-12-09"), false)
+  assert.equal(upTo("2026-12-10"), true, "it may have recorded more after it called")
+  assert.equal(upTo("2026-12-13"), true, "a week that reaches past the contact")
+  assert.equal(mayLackPoints({ ...phone, lastUsedAt: null }, { from: "2026-12-07", to: "2026-12-13" }), false)
 })

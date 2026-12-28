@@ -5,7 +5,10 @@
 
 import { type DateRange, noon, spanOf } from "../history/range.ts"
 
-export const today = () => new Date().toLocaleDateString("en-CA")
+/** The viewer's date at a time, as `2026-12-31`. */
+export const viewerDate = (at: Date) => at.toLocaleDateString("en-CA")
+
+export const today = () => viewerDate(new Date())
 
 export const shortDate = (date: string) =>
   noon(date).toLocaleDateString(undefined, {

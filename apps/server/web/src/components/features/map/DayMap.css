@@ -3,6 +3,11 @@
   inset: 0;
 }
 
+/* Its label would show over the message. */
+.day-map-canvas[inert] {
+  visibility: hidden;
+}
+
 .day-map-credits {
   position: absolute;
   right: var(--space-sm);
@@ -64,6 +69,10 @@
 
 .day-map:fullscreen {
   border-radius: 0;
+}
+
+.day-map-controls:empty {
+  display: none;
 }
 
 .day-map-controls {

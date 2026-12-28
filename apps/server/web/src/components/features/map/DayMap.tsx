@@ -23,9 +23,11 @@ import { CompassButton } from "./CompassButton.tsx"
 import { FullScreenButton } from "./FullScreenButton.tsx"
 import { MapCredits } from "./MapCredits.tsx"
 import { MapLayersMenu } from "./MapLayersMenu.tsx"
+import { MapUnavailable } from "./MapUnavailable.tsx"
 import { DARK, LAYERS, MAP_PADDING, PHONE, styleOf, transformRequest } from "./mapSetup.ts"
 import { keepPicked, pickedLayer } from "./pickedLayer.ts"
 import { useMapCredits } from "../../../hooks/useMapCredits.ts"
+import { useMapProblem } from "../../../hooks/useMapProblem.ts"
 import { IconButton } from "../../ui/IconButton.tsx"
 import { InfoIcon } from "../../ui/icons.tsx"
 import { ZoomButtons } from "./ZoomButtons.tsx"
@@ -89,6 +91,8 @@ type Props = {
   /** Draws every trip in one colour and names only named stays, for a range whose entries come from many days. */
   oneColor?: boolean
   label: string
+  /** What still works while the map can't load. */
+  unavailableText?: string
   onSelect: (entry: number | null) => void
   /** A point drawn over the track: a live link's last one, or the one the trip's speed chart points at. */
   position?: LngLat | null
@@ -108,6 +112,7 @@ export function DayMap({
   children,
   oneColor = false,
   label,
+  unavailableText,
   onSelect,
   position = null,
   fitOnce = false,
@@ -122,6 +127,7 @@ export function DayMap({
   const [creditsOpen, setCreditsOpen] = useState(false)
   const [layer, setLayer] = useState(() => pickedLayer(LAYERS))
   const { credits, watch } = useMapCredits(layer)
+  const { problem, watch: watchProblem, retry } = useMapProblem(map)
   const fitted = useRef(false)
   const [spot, setSpot] = useState<Spot | null>(null)
   const [spotBox] = useState(() => document.createElement("div"))
@@ -142,6 +148,7 @@ export function DayMap({
     map.current = created
     setShownMap(created)
     watch(created)
+    watchProblem(created)
     const pickable = ["stay", "stay-name", "trip-line"]
     created.on("style.load", () => {
       addLayers(created)
@@ -153,6 +160,8 @@ export function DayMap({
     })
     created.on("idle", () => nameDrawnRings(created))
     created.on("click", (event) => {
+      // Before the style is there, asking for these layers is an error.
+      if (!created.getLayer("stay")) return
       const { entries, dots, onDot, onSelect } = latest.current
       const { x, y } = event.point
       const around: [LngLat, LngLat] = [
@@ -256,14 +265,21 @@ export function DayMap({
 
   return (
     <section ref={frame} className="day-map" aria-label={label}>
-      <div ref={container} className="day-map-canvas" />
+      <div ref={container} className="day-map-canvas" inert={problem !== null} />
+      {problem && (
+        <MapUnavailable text={unavailableText} busy={problem === "retrying"} onRetry={() => retry(styleOf(layer))} />
+      )}
       <div className="day-map-controls">
         <MapLayersMenu layer={layer} onPick={pickLayer} onManage={onManageLayers} />
         {(entries.length > 0 || position) && <FullScreenButton target={frame} onChange={refit} />}
-        <ZoomButtons map={map} />
-        {shownMap && <CompassButton map={shownMap} />}
+        {!problem && (
+          <>
+            <ZoomButtons map={map} />
+            {shownMap && <CompassButton map={shownMap} />}
+          </>
+        )}
       </div>
-      {credits.length > 0 && (
+      {!problem && credits.length > 0 && (
         <div className={creditsOpen ? "day-map-credits open" : "day-map-credits"}>
           <p id="day-map-credits">
             <MapCredits credits={credits} />

@@ -1,0 +1,30 @@
+.map-unavailable {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  padding: var(--space-lg);
+  border-radius: inherit;
+  background: var(--color-well);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-body);
+  text-align: center;
+}
+
+.map-unavailable-title {
+  color: var(--color-text);
+  font-size: var(--fs-input);
+  font-weight: 600;
+}
+
+.map-unavailable .button {
+  margin-top: var(--space-sm);
+}
+
+/* The card over the map says why there are no points, which counts more. */
+.day-map:has(~ .day-status) .map-unavailable {
+  visibility: hidden;
+}

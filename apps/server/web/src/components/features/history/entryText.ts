@@ -11,6 +11,9 @@ import type { VisitedPlaces } from "../../../history/visitedPlaces.ts"
 export const clock = (at: number, zone: string) =>
   new Date(at * 1000).toLocaleTimeString(undefined, { timeStyle: "short", timeZone: zone })
 
+/** Whether the viewer's clock times end in AM or PM. */
+export const HOUR12 = new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).resolvedOptions().hour12 ?? false
+
 /** Rounded down, as in the app, so both show the same for a trip. */
 export function duration(seconds: number): string {
   const minutes = Math.floor(seconds / 60)

@@ -3,14 +3,13 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { rangeText, today } from "../utils/dates.ts"
 import { DayPicker } from "../components/features/history/DayPicker.tsx"
 import { daySub } from "../components/features/history/entryText.ts"
 import { DayStatus } from "../components/features/history/DayStatus.tsx"
 import { DaySummary } from "../components/features/history/DaySummary.tsx"
 import { DayTabs, type DayView } from "../components/features/history/DayTabs.tsx"
-import { ErrorBoundary } from "../components/ui/ErrorBoundary.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
 import { DayMenu } from "../components/features/history/DayMenu.tsx"
 import { ExportButton } from "../components/features/history/ExportButton.tsx"
@@ -21,12 +20,15 @@ import { EntryActions, type EntryActionProps } from "../components/features/hist
 import { DayLabel, EntryLabel } from "../components/features/history/MapLabel.tsx"
 import { SelectedDay } from "../components/features/history/SelectedDay.tsx"
 import { SelectedEntry } from "../components/features/history/SelectedEntry.tsx"
+import { SilentPhone } from "../components/features/devices/SilentPhone.tsx"
 import { TimeSpanDialog } from "../components/features/history/TimeSpanDialog.tsx"
 import { UnreadableNote } from "../components/features/history/UnreadableNote.tsx"
+import { LazyDayMap } from "../components/features/map/LazyDayMap.tsx"
 import { NamePlaceDialog } from "../components/features/places/NamePlaceDialog.tsx"
 import { useDay } from "../hooks/useDay.ts"
 import { useMediaQuery } from "../hooks/useMediaQuery.ts"
 import { usePlaces } from "../hooks/usePlaces.ts"
+import { useSilentPhone } from "../hooks/useSilentPhone.ts"
 import { useTrash } from "../hooks/useTrash.ts"
 import { type EditNote, storeWithUndo, useTripEdits } from "../hooks/useTripEdits.ts"
 import { countOf } from "../history/points.ts"
@@ -39,10 +41,7 @@ import { type Entry, indexAt, type Stay, startTime, timelineOf, type TripEntry }
 import { placeAt } from "../../../../../packages/shared/src/stays.ts"
 import { routeHash } from "../utils/route.ts"
 import "../components/features/history/DayHeader.css"
-import "../components/features/map/MapFrame.css"
 import "./DayPage.css"
-
-const DayMap = lazy(() => import("../components/features/map/DayMap.tsx").then(({ DayMap }) => ({ default: DayMap })))
 
 /**
  * The open days, the start time of the selected entry on a single day and the selected day of a range, which outlive
@@ -107,6 +106,7 @@ export function DayPage({
   const [span, setSpan] = useState<TimeSpan | null>(null)
   const { places, change } = usePlaces(recoveryKey)
   const tripEdits = useTripEdits(recoveryKey)
+  const silentPhone = useSilentPhone(recoveryKey, range)
   const [naming, setNaming] = useState<Stay | null>(null)
 
   useEffect(() => {
@@ -146,6 +146,7 @@ export function DayPage({
   const after = pickedStay ? timeline.entries[shown! + 1] : undefined
   const around = before?.kind === "trip" && after?.kind === "trip" ? ([before, after] as const) : null
   const shownDay = days?.days.findIndex((day) => day.date === place.day) ?? -1
+  const unavailableText = found ? "Your trips are still in the list." : undefined
   const listed = found !== null || state.kind === "loading"
 
   const pick = (next: DateRange) => onPlace({ ...next, selected: null, day: null })
@@ -167,7 +168,7 @@ export function DayPage({
   }
   const focusTitle = () => document.getElementById("day-title")?.focus({ preventScroll: true })
   function focusMap() {
-    const map = document.querySelector<HTMLElement>(".day-map canvas")
+    const map = document.querySelector<HTMLElement>(".day-map-canvas:not([inert]) canvas")
     if (map) map.focus()
     else focusTitle()
   }
@@ -259,6 +260,7 @@ export function DayPage({
           <p className="visually-hidden" role="status">
             {state.kind === "loading" ? `Loading ${rangeText(range, now)}` : ""}
           </p>
+          {silentPhone && <SilentPhone phone={silentPhone} />}
           <UnreadableNote count={unreadable} single={single} />
           {tripEdits.failed && (
             <ErrorMessage>Your trip edits couldn't be read, so the trips show as they were recorded.</ErrorMessage>
@@ -292,42 +294,34 @@ export function DayPage({
             ))}
         </div>
         <div className="day-stage workspace-map" id="day-view-map">
-          <ErrorBoundary
-            fallback={
-              <div className="day-map day-map-failed" role="alert">
-                The map couldn't load. Reload the page to try again.
-              </div>
-            }
-          >
-            <Suspense fallback={<div className="day-map" />}>
-              {single ? (
-                <DayMap
-                  entries={timeline.entries}
-                  selected={shown === null ? [] : [shown]}
-                  label="Map of the day"
-                  onSelect={select}
-                  onManageLayers={onManageLayers}
-                  spotLabel={!phone && actions && <EntryLabel {...actions} />}
-                >
-                  {phone && actions && <SelectedEntry {...actions} onClose={closeCard} />}
-                </DayMap>
-              ) : (
-                <DayMap
-                  entries={days?.entries ?? NO_ENTRIES}
-                  selected={days ? days.dayOf.flatMap((day, entry) => (day === shownDay ? [entry] : [])) : []}
-                  oneColor
-                  label="Map of these days"
-                  onSelect={selectOnMap}
-                  onManageLayers={onManageLayers}
-                  spotLabel={!phone && shownDay >= 0 && <DayLabel day={days!.days[shownDay]} onOpen={openPickedDay} />}
-                >
-                  {phone && shownDay >= 0 && (
-                    <SelectedDay day={days!.days[shownDay]} onOpen={openPickedDay} onClose={closeCard} />
-                  )}
-                </DayMap>
+          {single ? (
+            <LazyDayMap
+              entries={timeline.entries}
+              selected={shown === null ? [] : [shown]}
+              label="Map of the day"
+              unavailableText={unavailableText}
+              onSelect={select}
+              onManageLayers={onManageLayers}
+              spotLabel={!phone && actions && <EntryLabel {...actions} />}
+            >
+              {phone && actions && <SelectedEntry {...actions} onClose={closeCard} />}
+            </LazyDayMap>
+          ) : (
+            <LazyDayMap
+              entries={days?.entries ?? NO_ENTRIES}
+              selected={days ? days.dayOf.flatMap((day, entry) => (day === shownDay ? [entry] : [])) : []}
+              oneColor
+              label="Map of these days"
+              unavailableText={unavailableText}
+              onSelect={selectOnMap}
+              onManageLayers={onManageLayers}
+              spotLabel={!phone && shownDay >= 0 && <DayLabel day={days!.days[shownDay]} onOpen={openPickedDay} />}
+            >
+              {phone && shownDay >= 0 && (
+                <SelectedDay day={days!.days[shownDay]} onOpen={openPickedDay} onClose={closeCard} />
               )}
-            </Suspense>
-          </ErrorBoundary>
+            </LazyDayMap>
+          )}
           {state.kind !== "points" && (
             <DayStatus
               key={state.kind === "failed" ? state.at : state.kind}

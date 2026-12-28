@@ -3,14 +3,10 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { lazy, Suspense } from "react"
 import type { NamedPlace } from "../../../../../../../packages/shared/src/places.ts"
 import { ConfirmDialog } from "../../ui/ConfirmDialog.tsx"
-import { ErrorBoundary } from "../../ui/ErrorBoundary.tsx"
+import { LazyPlaceMap } from "../map/LazyPlaceMap.tsx"
 import { type MergeCounts, mergeText, saveProblem } from "./placeText.ts"
-import "../map/PlaceMapFrame.css"
-
-const PlaceMap = lazy(() => import("../map/PlaceMap.tsx").then(({ PlaceMap }) => ({ default: PlaceMap })))
 
 type Props = {
   keep: NamedPlace
@@ -36,14 +32,10 @@ export function MergePlaceDialog({ keep, other, radius, counts, onMerge, onClose
       onClose={onClose}
     >
       <p className="card-text">{mergeText(keep, other, radius, counts)}</p>
-      <ErrorBoundary fallback={null}>
-        <Suspense fallback={<div className="place-map-canvas" />}>
-          <PlaceMap
-            places={[{ ...keep, radius }, other, ...(counts?.losing.map(({ place }) => place) ?? [])]}
-            label={`Map of ${keep.name} with a circle of ${radius} m and ${other.name} with ${other.radius} m`}
-          />
-        </Suspense>
-      </ErrorBoundary>
+      <LazyPlaceMap
+        places={[{ ...keep, radius }, other, ...(counts?.losing.map(({ place }) => place) ?? [])]}
+        label={`Map of ${keep.name} with a circle of ${radius} m and ${other.name} with ${other.radius} m`}
+      />
     </ConfirmDialog>
   )
 }

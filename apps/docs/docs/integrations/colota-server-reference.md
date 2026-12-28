@@ -191,6 +191,8 @@ The layers button on the history's map then switches between the basemap and the
 
 The map's server has to allow requests from other sites (CORS). It sees the address of your Colota Server as the `Referer`, which providers such as OpenStreetMap require. A layer's address is visible to every visitor, like the basemap's.
 
+If the map says **Map unavailable**, the browser couldn't load its style. Check the address, that its server answers and that it allows those requests, then select **Try again**. With layers, the layers button still switches to another map.
+
 ## What the server can read
 
 The phone encrypts the history before it uploads it, and so does the browser for an import, so the server never sees a position or an exact time. The status each phone shows in **Settings**, **Phones**, such as its app version and whether it tracks, is encrypted the same way. The server does see:

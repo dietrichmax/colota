@@ -12,7 +12,9 @@ import { mapName } from "../history/entryText.ts"
 import { CompassButton } from "./CompassButton.tsx"
 import { MapCredits } from "./MapCredits.tsx"
 import { useMapCredits } from "../../../hooks/useMapCredits.ts"
+import { useMapProblem } from "../../../hooks/useMapProblem.ts"
 import { DARK, MAP_PADDING, styleOf, token, transformRequest } from "./mapSetup.ts"
+import { MapUnavailable } from "./MapUnavailable.tsx"
 import { ZoomButtons } from "./ZoomButtons.tsx"
 import "./DayMap.css"
 import "./PlaceMap.css"
@@ -118,6 +120,7 @@ export function PlaceMap({ places, label, interactive = false, marked = null, on
   const map = useRef<MapLibre | null>(null)
   const [shownMap, setShownMap] = useState<MapLibre | null>(null)
   const { credits, watch } = useMapCredits(null)
+  const { problem, watch: watchProblem, retry } = useMapProblem(map)
   const latest = useRef({ places, marked, onMark, onOpen })
   latest.current = { places, marked, onMark, onOpen }
 
@@ -134,6 +137,7 @@ export function PlaceMap({ places, label, interactive = false, marked = null, on
     map.current = created
     setShownMap(created)
     watch(created)
+    watchProblem(created)
     fit(created, places, interactive, false)
     created.on("style.load", () => {
       const { places, marked } = latest.current
@@ -173,14 +177,26 @@ export function PlaceMap({ places, label, interactive = false, marked = null, on
 
   return (
     <figure className={interactive ? "place-map interactive" : "place-map"}>
-      <div ref={container} className="place-map-canvas" role={interactive ? "region" : "img"} aria-label={label} />
-      {interactive && (
+      <div
+        ref={container}
+        className="place-map-canvas"
+        role={interactive ? "region" : "img"}
+        aria-label={label}
+        tabIndex={interactive ? undefined : -1}
+        inert={problem !== null}
+      />
+      {problem && (
+        <div className="place-map-canvas">
+          <MapUnavailable busy={problem === "retrying"} onRetry={() => retry(styleOf(null))} />
+        </div>
+      )}
+      {interactive && !problem && (
         <div className="day-map-controls">
           <ZoomButtons map={map} />
           {shownMap && <CompassButton map={shownMap} />}
         </div>
       )}
-      {credits.length > 0 && (
+      {!problem && credits.length > 0 && (
         <figcaption>
           <MapCredits credits={credits} />
         </figcaption>

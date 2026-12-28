@@ -3,25 +3,20 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { lazy, type ReactNode, Suspense, useMemo, useState } from "react"
+import { type ReactNode, useMemo, useState } from "react"
+import { LazyPlaceMap } from "../components/features/map/LazyPlaceMap.tsx"
 import { PlacesStatus } from "../components/features/places/PlacesStatus.tsx"
 import { PlaceTable } from "../components/features/places/PlaceTable.tsx"
 import { countingText } from "../components/features/places/placeText.ts"
 import { Button } from "../components/ui/Button.tsx"
 import { Card } from "../components/ui/Card.tsx"
-import { ErrorBoundary } from "../components/ui/ErrorBoundary.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"
 import type { HistoryStays } from "../hooks/useHistoryStays.ts"
 import { usePlaces } from "../hooks/usePlaces.ts"
 import { BY_NAME, nextSort, placeRows } from "../places/placeRows.ts"
 import { visitsOf } from "../places/visits.ts"
 import { today } from "../utils/dates.ts"
-import "../components/features/map/PlaceMapFrame.css"
 import "./PlacesPage.css"
-
-const PlaceMap = lazy(() =>
-  import("../components/features/map/PlaceMap.tsx").then(({ PlaceMap }) => ({ default: PlaceMap }))
-)
 
 type Props = {
   recoveryKey: Uint8Array
@@ -112,22 +107,18 @@ export function PlacesPage({ recoveryKey, stays, accountMenu, onRetry, onOpen, o
         )}
       </div>
       <section className="places-map workspace-map" aria-label="Map of your places">
-        <ErrorBoundary fallback={null}>
-          <Suspense fallback={<div className="place-map-canvas" />}>
-            {places ? (
-              <PlaceMap
-                places={places}
-                label="Map of your places"
-                interactive
-                marked={marked}
-                onMark={setMarked}
-                onOpen={onOpen}
-              />
-            ) : (
-              <div className="place-map-canvas" />
-            )}
-          </Suspense>
-        </ErrorBoundary>
+        {places ? (
+          <LazyPlaceMap
+            places={places}
+            label="Map of your places"
+            interactive
+            marked={marked}
+            onMark={setMarked}
+            onOpen={onOpen}
+          />
+        ) : (
+          <div className="place-map-canvas" />
+        )}
       </section>
     </div>
   )
