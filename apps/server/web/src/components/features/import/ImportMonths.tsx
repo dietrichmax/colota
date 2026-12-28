@@ -5,10 +5,9 @@
 
 import { type MonthRow, monthName } from "../../../import/progress.ts"
 import { Card } from "../../ui/Card.tsx"
-import { WarningIcon } from "../../ui/icons.tsx"
 import "./ImportMonths.css"
 
-/** Points per month in the file beside those on Colota Server, so a month that didn't come over shows. */
+/** Points per month in the file beside those on Colota Server. */
 export function ImportMonths({ rows }: { rows: MonthRow[] }) {
   return (
     <Card tight>
@@ -22,19 +21,11 @@ export function ImportMonths({ rows }: { rows: MonthRow[] }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ month, inFile, onServer, short }) => (
+          {rows.map(({ month, inFile, onServer }) => (
             <tr key={month}>
               <th scope="row">{monthName(month)}</th>
               <td>{inFile.toLocaleString()}</td>
-              <td className={short ? "short" : undefined}>
-                {short && (
-                  <>
-                    <WarningIcon />
-                    <span className="visually-hidden">Points missing: </span>
-                  </>
-                )}
-                {onServer.toLocaleString()}
-              </td>
+              <td>{onServer.toLocaleString()}</td>
             </tr>
           ))}
         </tbody>

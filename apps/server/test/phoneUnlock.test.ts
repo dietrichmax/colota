@@ -2,7 +2,8 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { fromBase64 } from "../web/src/history/bytes.ts"
-import { codeText, newPhoneCode, openPhoneAnswer } from "../web/src/history/phoneUnlock.ts"
+import type { UnlockAnswer } from "../web/src/api.ts"
+import { codeText, newPhoneCode, openPhoneAnswer, waitForAnswer } from "../web/src/history/phoneUnlock.ts"
 
 const fixture = JSON.parse(readFileSync(new URL("../../../fixtures/server/v2.json", import.meta.url), "utf8"))
 const { unlock } = fixture
@@ -30,7 +31,7 @@ test("an answer opens only for the request it was sealed for and only to the acc
   assert.equal(await openPhoneAnswer(code(), "AAAA", keyCheck), null)
 })
 
-test("a new code draws a fresh key that only the QR code carries, so the server never sees it", async (t) => {
+test("a new code draws a fresh key that only the link carries, so the server never sees it", async (t) => {
   const sent: unknown[] = []
   t.mock.method(globalThis, "fetch", async (_url: string, init?: RequestInit) => {
     sent.push(JSON.parse(String(init!.body)))
@@ -48,4 +49,68 @@ test("a new code draws a fresh key that only the QR code carries, so the server 
 test("a refused request shows no code, so nobody scans one the server never stored", async (t) => {
   t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 429 }))
   await assert.rejects(newPhoneCode())
+})
+
+test("a code opened in Colota waits behind the app and takes the answer when the browser is back", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] })
+  let hidden = true
+  let reads = 0
+  const ends: unknown[] = []
+  const read = async (): Promise<UnlockAnswer> => {
+    reads++
+    return { kind: "sealed", sealed: "answer" }
+  }
+  const { poll } = waitForAnswer(
+    read,
+    () => hidden,
+    (sealed) => ends.push(sealed)
+  )
+  t.mock.timers.tick(30_000)
+  // The server hands the answer out once, so one read behind the app could lose it with the connection.
+  assert.equal(reads, 0)
+
+  hidden = false
+  await poll()
+  t.mock.timers.tick(200_000)
+  assert.deepEqual([reads, ends], [1, ["answer"]])
+})
+
+test("one read is on its way at a time, or the second would call an answered code gone", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] })
+  const answers: ((answer: UnlockAnswer) => void)[] = []
+  const ends: unknown[] = []
+  const { poll } = waitForAnswer(
+    () => new Promise((resolve) => answers.push(resolve)),
+    () => false,
+    (sealed) => ends.push(sealed)
+  )
+  t.mock.timers.tick(2000)
+  t.mock.timers.tick(2000)
+  poll()
+  assert.equal(answers.length, 1)
+
+  answers[0]!({ kind: "waiting" })
+  await new Promise(setImmediate)
+  t.mock.timers.tick(2000)
+  assert.equal(answers.length, 2)
+  answers[1]!({ kind: "gone" })
+  await new Promise(setImmediate)
+  assert.deepEqual(ends, [null])
+})
+
+test("the wait ends with the code after 2 minutes, and a page left before hears nothing", (t) => {
+  t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] })
+  const ends: unknown[] = []
+  const wait = () =>
+    waitForAnswer(
+      async () => ({ kind: "waiting" }),
+      () => false,
+      (sealed) => ends.push(sealed)
+    )
+  wait()
+  wait().stop()
+  t.mock.timers.tick(119_999)
+  assert.deepEqual(ends, [])
+  t.mock.timers.tick(1)
+  assert.deepEqual(ends, [null])
 })

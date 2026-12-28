@@ -5,6 +5,9 @@
 
 import { useEffect, useState } from "react"
 
+/** A phone or tablet. Chrome calls a screen that also takes a pen a fine pointer, but never one that hovers. */
+export const TOUCH = "(pointer: coarse), (hover: none)"
+
 /** Whether the window matches a media query, for what CSS alone can't decide. */
 export function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState(() => matchMedia(query).matches)

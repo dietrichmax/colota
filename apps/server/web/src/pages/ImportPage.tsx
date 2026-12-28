@@ -131,7 +131,7 @@ export function ImportPage({ email, head, onBack, onAddPhone, onOpenHistory }: P
           </Card>
         )}
         {tested && (stage.kind === "running" || stage.kind === "paused" || stage.kind === "done") && (
-          <ImportMonths rows={monthRows(tested.survey.months, progress.tallies, stage.kind === "done")} />
+          <ImportMonths rows={monthRows(tested.survey.months, progress.tallies)} />
         )}
       </div>
     </>

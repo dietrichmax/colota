@@ -14,17 +14,11 @@ test("each month shows what Colota Server holds of it, newest first, once a file
     [1, new Map([["2024-02", { held: 0, imported: 3 }]])]
   ])
 
-  assert.deepEqual(monthRows(inFile, tallies, false), [
-    { month: "2024-03", inFile: 4, onServer: 0, short: false },
-    { month: "2024-02", inFile: 6, onServer: 3, short: false },
-    { month: "2024-01", inFile: 10, onServer: 10, short: false }
+  assert.deepEqual(monthRows(inFile, tallies), [
+    { month: "2024-03", inFile: 4, onServer: 0 },
+    { month: "2024-02", inFile: 6, onServer: 3 },
+    { month: "2024-01", inFile: 10, onServer: 10 }
   ])
-})
-
-test("a month short of the file's count says so once the import ended", () => {
-  const tallies = new Map([[0, new Map([["2024-01", { held: 0, imported: 9 }]])]])
-
-  assert.equal(monthRows(inFile, tallies, true).at(-1)!.short, true)
 })
 
 test("points stored before a pause stay imported when their file is read again", () => {

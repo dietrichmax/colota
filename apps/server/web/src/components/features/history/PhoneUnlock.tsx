@@ -3,22 +3,13 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { useEffect, useState } from "react"
-import { type Account, readUnlockAnswer } from "../../../api.ts"
-import { newPhoneCode, openPhoneAnswer, type PhoneCode } from "../../../history/phoneUnlock.ts"
-import { keyCheckOf } from "../../../history/unlock.ts"
-import { usePageVisible } from "../../../hooks/usePageVisible.ts"
+import type { Account } from "../../../api.ts"
+import { TOUCH, useMediaQuery } from "../../../hooks/useMediaQuery.ts"
+import { usePhoneCode } from "../../../hooks/usePhoneCode.ts"
 import { Button } from "../../ui/Button.tsx"
+import { LinkButton } from "../../ui/LinkButton.tsx"
 import { QrCode } from "../../ui/QrCode.tsx"
 import "./PhoneUnlock.css"
-
-const POLL_MS = 2000
-/** The server's 120 s, so a session that ended meanwhile stops polling too. */
-const CODE_MS = 120_000
-
-type State = { kind: "making" } | { kind: "waiting"; text: string } | { kind: "ended"; message: string }
-
-const EXPIRED = "The code expired before your phone answered."
 
 type Props = {
   account: Account
@@ -28,81 +19,63 @@ type Props = {
   onUnlocked: (recoveryKey: Uint8Array) => Promise<string | null>
 }
 
-/** A one-time code a phone of the same account scans to open the history here, without the password. */
+/**
+ * Opens the history here through a phone of the same account, without the password: by a code to scan, or on the phone
+ * itself, which can't scan its own screen, by a button that opens Colota.
+ */
 export function PhoneUnlock({ account, phone, onUnlocked }: Props) {
-  const [round, setRound] = useState(0)
-  const [state, setState] = useState<State>({ kind: "making" })
-  // Tabs of one session share one code, so only the shown tab holds it and a tab shown again makes a new one.
-  const visible = usePageVisible()
+  const touch = useMediaQuery(TOUCH)
+  const { way, state, ask } = usePhoneCode(account, touch ? null : "scan", onUnlocked)
 
-  useEffect(() => {
-    if (!visible) return setState({ kind: "making" })
-    let mounted = true
-    let polling = true
-    let code: PhoneCode | null = null
-    let timer: ReturnType<typeof setInterval> | undefined
-    let expiry: ReturnType<typeof setTimeout> | undefined
-    const stop = () => {
-      polling = false
-      clearInterval(timer)
-      clearTimeout(expiry)
-    }
-    const end = (message: string) => {
-      stop()
-      code?.key.fill(0)
-      if (mounted) setState({ kind: "ended", message })
-    }
-    async function take(sealed: string) {
-      stop()
-      const key = await openPhoneAnswer(code!, sealed, keyCheckOf(account))
-      code!.key.fill(0)
-      if (!key) return end("Your phone's answer doesn't open your history. Try a new code.")
-      // Signing out or leaving meanwhile must not hand the key to whoever uses the tab next.
-      if (!mounted) return key.fill(0)
-      const failed = await onUnlocked(key)
-      if (failed) end(failed)
-    }
-    async function poll() {
-      const answer = await readUnlockAnswer(code!.id).catch(() => null)
-      if (!polling || !answer || answer.kind === "waiting") return
-      if (answer.kind === "gone") end(EXPIRED)
-      else await take(answer.sealed)
-    }
+  function open() {
+    if (way !== "open" || state.kind === "ended") return ask("open")
+    // The code still waits for its answer, so Colota opens with the same one.
+    if (state.kind === "waiting") location.href = state.text
+  }
 
-    setState({ kind: "making" })
-    newPhoneCode().then(
-      (made) => {
-        if (!mounted) return made.key.fill(0)
-        code = made
-        setState({ kind: "waiting", text: made.text })
-        timer = setInterval(poll, POLL_MS)
-        expiry = setTimeout(() => end(EXPIRED), CODE_MS)
-      },
-      () => end("The code couldn't be created. Try again.")
-    )
-    return () => {
-      mounted = false
-      stop()
-      code?.key.fill(0)
-    }
-  }, [round, visible, account, onUnlocked])
-
-  return (
-    <div className="phone-unlock">
+  const scan = way === "scan" && (
+    <div className="phone-unlock-scan">
       <div className="phone-unlock-code">
         {state.kind === "waiting" && <QrCode text={state.text} label="QR code to unlock from your phone" margin={2} />}
         {state.kind === "ended" && (
-          <Button variant="plain" onClick={() => setRound((n) => n + 1)}>
+          <Button variant="plain" onClick={() => ask("scan")}>
             New code
           </Button>
         )}
       </div>
       <div className="phone-unlock-text">
-        <p className="phone-unlock-title">Or with your phone</p>
+        {!touch && <p className="phone-unlock-title">Or with your phone</p>}
         <p className="card-text" role="status">
           {state.kind === "ended" ? state.message : `Scan this code with the camera of your ${phone ?? "phone"}.`}
         </p>
       </div>
+    </div>
+  )
+
+  if (!touch && scan) return <div className="phone-unlock">{scan}</div>
+
+  return (
+    <div className="phone-unlock">
+      <div>
+        <h2>Or without the password</h2>
+        <p className="card-text" role="status">
+          {way !== "open" || state.kind === "making"
+            ? "If Colota is on this phone."
+            : state.kind === "ended"
+              ? state.message
+              : "Confirm in Colota, then come back here. Nothing happens? Install or update Colota."}
+        </p>
+      </div>
+      <div className="actions">
+        <Button variant="secondary" onClick={open}>
+          Open in Colota
+        </Button>
+      </div>
+      {scan || (
+        <p className="side-note">
+          Colota runs on another phone? <LinkButton onClick={() => ask("scan")}>Show code</LinkButton>
+        </p>
+      )}
     </div>
   )
 }

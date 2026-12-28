@@ -177,7 +177,7 @@ A change of the email or password in the browser stores the seed wrapped for the
 
 ### Unlocking a Browser
 
-A browser shows a QR code for 2 minutes (`FORMATS.md`, Phone Unlock), and any device of the same user may answer it once.
+A browser shows a QR code or opens Colota on its own phone, for 2 minutes (`FORMATS.md`, Phone Unlock), and any device of the same user may answer it once.
 
 `GET /v1/unlock-requests/:id` answers `{"browser"}`: the session's name, such as `Firefox on Linux`, or null. The phone names the browser and asks for the screen lock before it answers.
 
