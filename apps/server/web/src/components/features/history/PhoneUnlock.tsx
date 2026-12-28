@@ -26,12 +26,10 @@ type Props = {
   phone: string | null
   /** Resolves with the message to show, or null when it worked. */
   onUnlocked: (recoveryKey: Uint8Array) => Promise<string | null>
-  /** The smaller code of the dialog over the locked history. */
-  compact?: boolean
 }
 
 /** A one-time code a phone of the same account scans to open the history here, without the password. */
-export function PhoneUnlock({ account, phone, onUnlocked, compact }: Props) {
+export function PhoneUnlock({ account, phone, onUnlocked }: Props) {
   const [round, setRound] = useState(0)
   const [state, setState] = useState<State>({ kind: "making" })
   // Tabs of one session share one code, so only the shown tab holds it and a tab shown again makes a new one.
@@ -90,7 +88,7 @@ export function PhoneUnlock({ account, phone, onUnlocked, compact }: Props) {
   }, [round, visible, account, onUnlocked])
 
   return (
-    <div className={compact ? "phone-unlock compact" : "phone-unlock"}>
+    <div className="phone-unlock">
       <div className="phone-unlock-code">
         {state.kind === "waiting" && <QrCode text={state.text} label="QR code to unlock from your phone" margin={2} />}
         {state.kind === "ended" && (
@@ -100,11 +98,9 @@ export function PhoneUnlock({ account, phone, onUnlocked, compact }: Props) {
         )}
       </div>
       <div className="phone-unlock-text">
-        <p className="phone-unlock-title">Or unlock from your phone</p>
+        <p className="phone-unlock-title">Or with your phone</p>
         <p className="card-text" role="status">
-          {state.kind === "ended"
-            ? state.message
-            : `Scan this code with ${phone ? `your ${phone}'s` : "your phone's"} camera.`}
+          {state.kind === "ended" ? state.message : `Scan this code with the camera of your ${phone ?? "phone"}.`}
         </p>
       </div>
     </div>

@@ -1,38 +1,37 @@
 .check-results {
+  list-style: none;
   margin: 0;
   padding: 0;
-  list-style: none;
+  border-bottom: 1px solid var(--color-divider);
 }
 
 .check {
-  position: relative;
   display: flex;
   gap: var(--space-lg);
-  padding: var(--space-md) 0;
-}
-
-/* The divider starts at the text, past the glyph. */
-.check + .check::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: calc(20px + var(--space-lg));
-  right: 0;
+  padding: var(--space-lg) 0;
   border-top: 1px solid var(--color-divider);
+  font-size: var(--fs-body);
 }
 
-.check-icon {
-  display: flex;
+.check > svg {
   flex: none;
-  width: 20px;
+  color: var(--color-text-secondary);
 }
 
-.check.ok .check-icon {
+.check.ok > svg {
   color: var(--color-success);
 }
 
-.check.warn .check-icon {
-  color: var(--color-warning);
+.check.failed > svg {
+  color: var(--color-error);
+}
+
+.check-value {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+  color: var(--color-text-secondary);
 }
 
 .check-text {
@@ -40,25 +39,9 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-xxs);
+  gap: var(--space-xs);
 }
 
 .check-title {
-  font-size: var(--fs-label);
-  font-weight: 500;
-}
-
-.check-detail {
-  font-size: var(--fs-description);
-  line-height: 1.45;
-  color: var(--color-text-secondary);
-}
-
-.check-fix {
-  margin: var(--space-xs) 0 0;
-  padding: var(--space-sm) var(--space-md);
-  overflow-x: auto;
-  border-radius: var(--radius-sm);
-  background: var(--color-well);
-  user-select: all;
+  font-weight: 600;
 }

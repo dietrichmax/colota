@@ -32,6 +32,8 @@ function glyph(name: keyof typeof glyphs, defaultSize: number) {
 }
 
 export const CheckIcon = glyph("check", 16)
+export const CircleCheckIcon = glyph("circle-check", 20)
+export const CircleXIcon = glyph("circle-x", 20)
 export const WarningIcon = glyph("triangle-alert", 16)
 export const RefreshIcon = glyph("refresh-cw", 20)
 export const LockIcon = glyph("lock", 20)

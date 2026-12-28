@@ -1,0 +1,22 @@
+.copy-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-md);
+  padding: 0 var(--space-md);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-well);
+}
+
+.copy-box > code {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-sm) 0;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.copy-box > .error-message {
+  flex: 1 1 100%;
+  padding-bottom: var(--space-sm);
+}

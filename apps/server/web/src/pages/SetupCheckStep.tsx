@@ -8,12 +8,17 @@ import { checkMail, checkUpload, readChecks } from "../api.ts"
 import { Button } from "../components/ui/Button.tsx"
 import { CheckResults } from "../components/features/setup/CheckResults.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
-import { RefreshIcon } from "../components/ui/icons.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"
 import { Steps } from "../components/ui/Steps.tsx"
 import { onlyThisComputer } from "../utils/pairingLink.ts"
-import { type CheckResult, checkNote, countChecks, PHONE_BODY_BYTES, setupChecks } from "../utils/setupChecks.ts"
-import "./SetupCheckStep.css"
+import {
+  type CheckResult,
+  checkNote,
+  checksTitle,
+  countChecks,
+  PHONE_BODY_BYTES,
+  setupChecks
+} from "../utils/setupChecks.ts"
 
 type Props = { steps: string[]; onDone: () => void }
 
@@ -58,17 +63,24 @@ export function SetupCheckStep({ steps, onDone }: Props) {
 
   const { passed, total } = countChecks(checks ?? [])
   const allPassed = checks !== null && passed === total
-  const summary = !checks
-    ? "Checking how phones and browsers reach this server."
-    : allPassed
-      ? `All ${total} checks passed.`
-      : `${passed} of ${total} checks passed.`
+  const neverRan = failed && !checks
+  const summary = neverRan
+    ? undefined
+    : !checks || running
+      ? "Checking how phones and browsers reach this server."
+      : allPassed
+        ? `All ${total} checks passed.`
+        : `${passed} of ${total} checks passed.`
   const note = checks && !running && !failed ? checkNote(checks) : undefined
 
   return (
     <div className="content">
       <Steps label="Setup steps" steps={steps} current={steps.indexOf("Check")} />
-      <PageHeading ref={heading} title="Checking your setup" subtitle={summary} />
+      <PageHeading
+        ref={heading}
+        title={checks && !running ? checksTitle(checks) : neverRan ? "Check your setup" : "Checking your setup"}
+        subtitle={summary}
+      />
       {checks && <CheckResults label="Checks" checks={checks} />}
       {failed && <ErrorMessage>The checks didn't run. Check again.</ErrorMessage>}
       <div className="actions">
@@ -77,11 +89,10 @@ export function SetupCheckStep({ steps, onDone }: Props) {
         ) : (
           <>
             <Button onClick={run} disabled={running}>
-              <RefreshIcon />
               {running ? "Checking…" : "Check again"}
             </Button>
             <Button
-              variant="secondary"
+              variant="plain"
               onClick={onDone}
               disabled={running}
               aria-describedby={note ? "setup-note" : undefined}
@@ -89,7 +100,7 @@ export function SetupCheckStep({ steps, onDone }: Props) {
               Continue anyway
             </Button>
             {note && (
-              <p id="setup-note" className="setup-note">
+              <p id="setup-note" className="side-note">
                 {note}
               </p>
             )}

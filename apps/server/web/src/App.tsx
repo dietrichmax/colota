@@ -233,7 +233,6 @@ export function App() {
         <NavRail page={page} accountMenu={!phone && account} />
         <div className="page wide">
           <main className="content" id="main" tabIndex={-1}>
-            {phone && !recoveryKey && lockedHere && <div className="account-row">{account}</div>}
             {signOutFailed && <ErrorMessage>Signing out didn't work. Try again.</ErrorMessage>}
             {(page === "settings" || page === "addPhone") && (
               <SettingsPage
@@ -271,9 +270,13 @@ export function App() {
               </LockedHistory>
             )}
             {!recoveryKey && lockedHere && (
-              <div className="locked">
-                <UnlockPage email={me.email} returning={false} onUnlocked={unlocked} onAddPhone={addPhone} />
-              </div>
+              <UnlockPage
+                email={me.email}
+                returning={false}
+                accountMenu={pageAccount}
+                onUnlocked={unlocked}
+                onAddPhone={addPhone}
+              />
             )}
             {page === "places" && recoveryKey && !route.placeId && (
               <PlacesPage
@@ -345,8 +348,8 @@ export function App() {
   }
 
   return (
-    <div className={`page ${state.kind === "setup" || showLink ? "" : "narrow"}`}>
-      <Header title={state.kind === "setup" ? "Set up Colota Server" : undefined} />
+    <div className={state.kind === "setup" ? "page gate" : "page narrow gate"}>
+      <Header />
       <main className="content">
         {state.kind === "setup" && (
           <SetupPage

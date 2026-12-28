@@ -1,90 +1,24 @@
-/* The app's RadioRow: the choice is shown by the dot alone. */
 .history-choices {
   margin: 0;
   padding: 0;
   border: 0;
+  border-bottom: 1px solid var(--color-divider);
 }
 
 .history-choice {
-  position: relative;
-  box-sizing: border-box;
-  min-height: var(--size-row);
   display: flex;
-  align-items: center;
-  gap: var(--space-md);
+  gap: var(--space-lg);
   padding: var(--space-lg) 0;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-/* The divider starts at the text, past the dot. */
-.history-choice + .history-choice::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: calc(24px + var(--space-md));
-  right: 0;
   border-top: 1px solid var(--color-divider);
-}
-
-.history-choice:has(input:focus-visible) {
-  outline: 2px solid var(--color-primary);
-}
-
-.history-choice:has(input:focus-visible)::before {
-  display: none;
+  cursor: pointer;
 }
 
 .history-choice input {
   flex: none;
-  box-sizing: border-box;
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   margin: 0;
-  display: grid;
-  place-content: center;
-  border: 2px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  appearance: none;
-  cursor: pointer;
-}
-
-.history-choice input::before {
-  content: "";
-  width: 12px;
-  height: 12px;
-  border-radius: var(--radius-pill);
-}
-
-.history-choice input:checked {
-  border-color: var(--color-primary);
-}
-
-.history-choice input:checked::before {
-  background-color: var(--color-primary);
-}
-
-/* The row draws the ring; a browser without :has() keeps the radio's own. */
-@supports selector(:has(*)) {
-  .history-choice input:focus-visible {
-    outline: none;
-  }
-}
-
-/* Forced colours drop fills, so the ring and the dot keep system colours of their own. */
-@media (forced-colors: active) {
-  .history-choice input {
-    forced-color-adjust: none;
-    border-color: CanvasText;
-  }
-
-  .history-choice input:checked {
-    border-color: Highlight;
-  }
-
-  .history-choice input:checked::before {
-    background-color: Highlight;
-  }
+  accent-color: var(--color-primary);
 }
 
 .history-choice-text {
@@ -99,6 +33,12 @@
 
 .history-choice-title {
   font-size: var(--fs-input);
-  font-weight: 500;
+  font-weight: 600;
   color: var(--color-text);
+}
+
+/* Under the text of its choice, past the radio. */
+.history-app {
+  max-width: 280px;
+  padding: 0 0 var(--space-lg) calc(var(--space-20) + var(--space-lg));
 }

@@ -6,20 +6,33 @@
 }
 
 .field-label {
-  font-size: var(--fs-caption);
+  font-size: var(--fs-body);
   font-weight: 500;
-  color: var(--color-text-secondary);
 }
 
+/* The control lies in the field, whose text ends before it. */
 .field-row {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
 }
 
 .field-row .field-input {
   flex: 1;
   min-width: 0;
+  padding-right: var(--size-touch);
+}
+
+.field-row .button.icon-button {
+  position: absolute;
+  right: var(--space-xs);
+  width: 32px;
+  height: 32px;
+}
+
+/* Edge draws a second eye. */
+.field-input::-ms-reveal {
+  display: none;
 }
 
 .field-input {
@@ -30,6 +43,10 @@
 @media (pointer: coarse) {
   .field-input {
     height: 48px;
+  }
+
+  .field-row .button.icon-button::after {
+    inset: calc(-1 * var(--space-sm));
   }
 }
 

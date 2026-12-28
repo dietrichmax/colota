@@ -62,7 +62,7 @@ function LiveCard({ view, lastAt }: { view: LiveView; lastAt: number | null }) {
 
 function Message({ title, text }: { title: string; text: string }) {
   return (
-    <div className="page narrow">
+    <div className="page narrow gate">
       <Header />
       <main className="content">
         <PageHeading title={title} subtitle={text} />

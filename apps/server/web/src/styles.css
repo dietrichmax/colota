@@ -36,7 +36,7 @@ code {
 
 .page {
   box-sizing: border-box;
-  max-width: calc(880px + 2 * var(--space-xl));
+  max-width: calc(680px + 2 * var(--space-xl));
   margin: 0 auto;
   padding: var(--space-xxl) var(--space-xl) calc(var(--space-xxl) + var(--space-lg));
   display: flex;
@@ -48,27 +48,24 @@ code {
   max-width: calc(1440px + 2 * var(--space-xl));
 }
 
-/* The unlock page keeps the width of a plain page inside the wide one, so the account menu stays at the edge. */
+/* The unlock form: one column in the middle of the window, or of where the map was. */
 .locked {
   width: 100%;
-  max-width: 880px;
+  max-width: 420px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   justify-content: center;
+  gap: var(--space-xl);
 }
 
-/* The unlock page sits in the middle of the window, as in the mockup. */
-.content:has(> .locked) {
-  flex: 1;
-}
-
-.content:has(> .locked) > .locked {
+.content:has(> .locked),
+.content > .locked {
   flex: 1;
 }
 
 .page.narrow {
-  max-width: calc(460px + 2 * var(--space-xl));
+  max-width: calc(420px + 2 * var(--space-xl));
 }
 
 /* A surface over the map tiles. */
@@ -92,16 +89,6 @@ code {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-md);
-}
-
-.fields {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-lg);
-}
-
-.fields > * {
-  flex: 1 1 240px;
 }
 
 /* A form's fields, notes and actions under each other. */
@@ -238,10 +225,6 @@ code {
   font-size: var(--fs-description);
 }
 
-.link-text a {
-  color: var(--color-link);
-}
-
 [tabindex="-1"]:focus {
   outline: none;
 }
@@ -263,44 +246,6 @@ code {
 
 .pressable:focus-visible {
   outline: 2px solid var(--color-primary);
-}
-
-.split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-20) var(--space-xl);
-}
-
-.split > .card {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  font-size: var(--fs-card-title);
-  font-weight: 600;
-}
-
-/* Heading and facts stay together, as tall as they are, beside the card. */
-.unlock-intro {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-20);
-}
-
-.split .subtitle {
-  overflow-wrap: anywhere;
-}
-
-.alone {
-  max-width: 460px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xl);
 }
 
 .shell {
@@ -331,12 +276,6 @@ code {
 }
 
 @media (max-width: 700px) {
-  .split {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-  }
-
   .shell > .page {
     padding-bottom: calc(var(--space-xxl) * 3);
   }
@@ -347,5 +286,62 @@ code {
   .shell h1 {
     font-size: var(--fs-card-title);
     font-weight: 600;
+  }
+}
+
+/* Setup, sign-in, the forms a link opens and unlock: fields and rows on the page's own ground. */
+.page.gate {
+  gap: var(--space-xxl);
+}
+
+@media (min-width: 701px) {
+  .page.gate {
+    padding-top: calc(var(--space-xxl) + var(--space-xl));
+  }
+
+  /* A fixed top, so nothing moves when the form grows. */
+  .page.gate.narrow {
+    padding-top: 15vh;
+  }
+}
+
+.gate .form-stack {
+  max-width: 420px;
+  gap: var(--space-20);
+}
+
+.gate .subtitle {
+  overflow-wrap: anywhere;
+}
+
+/* A word on a line of its own, which brings the height of a button. */
+.gate > .content > .button.plain,
+.locked > .button.plain {
+  align-self: flex-start;
+  margin-block: calc(-1 * var(--space-sm));
+}
+
+@media (max-width: 700px) {
+  .locked {
+    justify-content: flex-start;
+  }
+
+  .gate h1 {
+    font-size: var(--fs-stat-value);
+    font-weight: 700;
+  }
+
+  .gate .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  /* Under a button as wide as the screen, the other one needs an edge. */
+  .gate .actions > .button.plain {
+    text-decoration: none;
+  }
+
+  .gate .actions > .button.plain:not(:disabled) {
+    box-shadow: inset 0 0 0 1.5px var(--color-border);
   }
 }

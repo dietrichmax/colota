@@ -83,7 +83,7 @@ The last step asks where your older locations are:
 | ----------------------------------------------- | ----------------------------------------------------------------- |
 | [Google Timeline](../guides/google-timeline.md) | In the app                                                        |
 | GPX, GeoJSON, KML or CSV files                  | In the app, see [Data import](../guides/data-import.md)           |
-| Dawarich, called **Another app** there          | In the browser, now or later under **Settings › Export & import** |
+| Dawarich, under **From another app** there      | In the browser, now or later under **Settings › Export & import** |
 
 ## Another phone
 

@@ -9,7 +9,7 @@ import "./TextField.css"
 type Props = InputHTMLAttributes<HTMLInputElement> & {
   label: string
   hint?: ReactNode
-  /** A control beside the input, as the show-password button. */
+  /** A control in the input, as the show-password button. */
   trailing?: ReactNode
 }
 

@@ -11,8 +11,8 @@ const OLDEST_POSTGRES = 16
 const CLOCK_TOLERANCE_MS = 5 * 60_000
 
 /**
- * `ok` is missing when the check couldn't tell, so it counts neither way. A failure says what it breaks. `off` marks
- * something not set up on purpose, which the count leaves out.
+ * `ok` is missing when the check couldn't tell. A failure says what it breaks. `off` marks something not set up on
+ * purpose, which the count leaves out. What passed or is off says so in a few words, which stand beside the title.
  */
 export type CheckResult = { title: string; detail: string; fix?: { text: string; code: string } } & (
   { ok?: true; off?: true } | { ok: false; consequence: string }
@@ -29,12 +29,13 @@ type Input = {
 
 const SHARED_LIMIT = "so everyone who signs in through it shares one limit for wrong passwords."
 const LOCKED_OUT = "Wrong passwords from anyone lock out everyone behind your proxy."
-const nginx = (code: string) => ({ text: "If you use nginx, add this line to your site config and check again:", code })
+const nginx = (code: string) => ({ text: "With nginx, add this line to your site config and check again:", code })
 
 function secureConnection({ origin, local }: Input): CheckResult {
   const title = "Secure connection"
-  if (local) return { title, detail: `${origin} only works on this computer. Phones need its HTTPS address.`, ok: true }
-  if (origin.startsWith("https:")) return { title, detail: `${origin} uses HTTPS`, ok: true }
+  const { host, protocol } = new URL(origin)
+  if (local) return { title, detail: `${host} only works on this computer`, ok: true }
+  if (protocol === "https:") return { title, detail: `${host} uses HTTPS`, ok: true }
   return {
     title,
     detail: "Phones need an HTTPS address.",
@@ -45,7 +46,7 @@ function secureConnection({ origin, local }: Input): CheckResult {
 
 function reverseProxy({ local, server }: Input): CheckResult {
   const title = "Reverse proxy"
-  if (server.proxy === "trusted") return { title, detail: "Set up correctly", ok: true }
+  if (server.proxy === "trusted") return { title, detail: "set up correctly", ok: true }
   if (server.proxy === "untrusted") {
     // Docker hands out addresses from 172.16.0.0/12 at start, so a recreated proxy container may get another one.
     const docker = /^172\.(1[6-9]|2\d|3[01])\./.test(server.proxyAddress ?? "")
@@ -62,7 +63,7 @@ function reverseProxy({ local, server }: Input): CheckResult {
       }
     }
   }
-  if (local) return { title, detail: "Not used", ok: true }
+  if (local) return { title, detail: "not used", ok: true }
   return {
     title,
     detail: `Your reverse proxy doesn't tell Colota Server who connects, ${SHARED_LIMIT}`,
@@ -74,12 +75,12 @@ function reverseProxy({ local, server }: Input): CheckResult {
 
 function uploadLimit({ upload }: Input): CheckResult {
   const title = "Upload limit"
-  const why = "Phones send up to 4 MB at a time, for example when they catch up after days offline."
+  const why = "Phones send that much when they catch up after days offline."
   const fix = nginx("client_max_body_size 5m;")
   const consequence = "Phones can't catch up until you raise the limit."
   switch (upload) {
     case "ok":
-      return { title, detail: "Phones can send 4 MB at a time", ok: true }
+      return { title, detail: "4 MB pass through", ok: true }
     case "tooLarge":
       return { title, detail: `Your reverse proxy refuses uploads of 4 MB. ${why}`, ok: false, consequence, fix }
     case "cutOff":
@@ -110,7 +111,7 @@ function database({ server }: Input): CheckResult {
 
 function serverClock({ clockOffsetMs }: Input): CheckResult {
   const title = "Server clock"
-  if (Math.abs(clockOffsetMs) <= CLOCK_TOLERANCE_MS) return { title, detail: "Matches this computer's", ok: true }
+  if (Math.abs(clockOffsetMs) <= CLOCK_TOLERANCE_MS) return { title, detail: "matches this computer's", ok: true }
   const minutes = Math.round(Math.abs(clockOffsetMs) / 60_000)
   return {
     title,
@@ -123,7 +124,7 @@ function serverClock({ clockOffsetMs }: Input): CheckResult {
 function backupFolder({ server }: Input): CheckResult {
   const title = "Backups"
   const { dir, writable } = server.backups
-  if (writable) return { title, detail: `Made every day in ${dir}`, ok: true }
+  if (writable) return { title, detail: `every day, in ${dir}`, ok: true }
   return {
     title,
     detail: `Colota Server can't write to ${dir}, so it makes no backups.`,
@@ -145,14 +146,9 @@ function email({ mail }: Input): CheckResult {
   const title = "Email"
   if (!mail) return { title, detail: "The email check didn't work. Check again." }
   if (mail.mail === "off") {
-    return {
-      title,
-      detail:
-        "Off. Set COLOTA_SMTP_HOST to get an email when a phone is paired with your account, and with COLOTA_URL for Forgot password? to mail reset links.",
-      off: true
-    }
+    return { title, detail: "off, set COLOTA_SMTP_HOST", off: true }
   }
-  if (mail.mail === "ok") return { title, detail: "Colota Server can sign in to the mail server", ok: true }
+  if (mail.mail === "ok") return { title, detail: "the mail server takes the login", ok: true }
   return {
     title,
     detail:
@@ -174,6 +170,15 @@ export function checkNote(checks: CheckResult[]): string | undefined {
 export function countChecks(checks: CheckResult[]): { passed: number; total: number } {
   const counted = checks.filter((check) => !("off" in check))
   return { passed: counted.filter((check) => check.ok === true).length, total: counted.length }
+}
+
+/** The result as the page's title. */
+export function checksTitle(checks: CheckResult[]): string {
+  const failed = checks.filter((check) => check.ok === false).length
+  if (failed) return failed === 1 ? "One thing to fix" : `${failed} things to fix`
+  const { passed, total } = countChecks(checks)
+  if (passed === total) return "Your setup works"
+  return total - passed === 1 ? "One check didn't run" : `${total - passed} checks didn't run`
 }
 
 export function setupChecks(input: Input): CheckResult[] {

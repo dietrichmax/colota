@@ -3,30 +3,20 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { useState } from "react"
+import type { ComponentProps } from "react"
 import { MIN_PASSWORD_LENGTH } from "../../password/rules.ts"
-import { IconButton } from "./IconButton.tsx"
-import { EyeIcon } from "./icons.tsx"
-import { TextField } from "./TextField.tsx"
+import { PasswordField } from "./PasswordField.tsx"
 
-/** A new password, with a button that shows it instead of a field to type it again. */
-export function NewPasswordField({ name, autoFocus }: { name: string; autoFocus?: boolean }) {
-  const [shown, setShown] = useState(false)
+type Props = ComponentProps<typeof PasswordField> & { hint?: string }
+
+export function NewPasswordField({ label = "New password", hint, ...input }: Props) {
   return (
-    <TextField
-      label="New password"
-      name={name}
-      type={shown ? "text" : "password"}
+    <PasswordField
+      label={label}
       autoComplete="new-password"
-      required
-      autoFocus={autoFocus}
       minLength={MIN_PASSWORD_LENGTH}
-      hint={`At least ${MIN_PASSWORD_LENGTH} characters.`}
-      trailing={
-        <IconButton label="Show password" aria-pressed={shown} onClick={() => setShown(!shown)}>
-          <EyeIcon />
-        </IconButton>
-      }
+      hint={`At least ${MIN_PASSWORD_LENGTH} characters.${hint ? ` ${hint}` : ""}`}
+      {...input}
     />
   )
 }

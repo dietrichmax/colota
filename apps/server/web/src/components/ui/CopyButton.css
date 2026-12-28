@@ -1,3 +1,8 @@
+/* Keeps the button as wide as its word in a column. */
+.copy {
+  display: flex;
+}
+
 /* The text a failed copy leaves to select by hand, as the error report shows its details. */
 .copy-text {
   margin: 0;

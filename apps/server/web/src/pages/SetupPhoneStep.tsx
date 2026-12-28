@@ -3,16 +3,16 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { useEffect, useRef, useState } from "react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import { type Account, cancelPairing, createPairing, type Device, readAccount } from "../api.ts"
 import { Button } from "../components/ui/Button.tsx"
-import { Card } from "../components/ui/Card.tsx"
-import { CheckRows } from "../components/features/setup/CheckRows.tsx"
+import { CheckIcon } from "../components/ui/icons.tsx"
 import { InstallLinks } from "../components/features/devices/InstallLinks.tsx"
 import { LoopbackNote } from "../components/features/devices/LoopbackNote.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"
 import { PairingCard } from "../components/features/devices/PairingCard.tsx"
 import { PasswordForm } from "../components/ui/PasswordForm.tsx"
+import { Row, Rows } from "../components/ui/Rows.tsx"
 import { Steps } from "../components/ui/Steps.tsx"
 import { loginKey } from "../password/index.ts"
 import { onlyThisComputer, pairingLink } from "../utils/pairingLink.ts"
@@ -20,6 +20,7 @@ import { passwordMessage } from "../utils/passwordMessage.ts"
 import { withLoginKey } from "../utils/signIn.ts"
 import type { Waiting } from "../hooks/useNewPhone.ts"
 import { usePoll } from "../hooks/usePoll.ts"
+import "./SetupPhoneStep.css"
 
 // Slower than the device list, since the session's reads are limited to 300 in 15 minutes.
 const ACCOUNT_POLL_MS = 10_000
@@ -68,6 +69,27 @@ export function SetupPhoneStep({ email, takeKey, steps, onDone }: Props) {
     else setAsking("")
   }, [local, takeKey])
 
+  const status = (
+    <>
+      {!paired && (
+        <p className="card-text">
+          No Colota yet? Install it from <InstallLinks />.
+        </p>
+      )}
+      <Rows label="Status">
+        <Status label="Phone" done={paired !== null}>
+          {paired ? `${paired.name} is paired` : "waiting"}
+        </Status>
+        <Status label="Recovery key" done={Boolean(account)}>
+          {account ? "created on the phone" : "not yet"}
+        </Status>
+        <Status label="Password unlock" done={ready}>
+          {ready ? "ready" : "not yet"}
+        </Status>
+      </Rows>
+    </>
+  )
+
   return (
     <div className="content">
       <Steps label="Setup steps" steps={steps} current={steps.indexOf("Phone")} />
@@ -78,49 +100,30 @@ export function SetupPhoneStep({ email, takeKey, steps, onDone }: Props) {
       />
       {local ? (
         <LoopbackNote />
+      ) : code && !paired ? (
+        <PairingCard
+          link={code.link}
+          waiting={code.waiting}
+          onPaired={setPaired}
+          onNewCode={() => {
+            setCode(null)
+            setAsking("")
+          }}
+        >
+          {status}
+        </PairingCard>
       ) : (
         <>
-          {!paired && (
-            <p className="card-text">
-              You need the Colota app on your phone. Install it from <InstallLinks />.
-            </p>
-          )}
-          {!paired && asking !== false && (
-            <Card tight>
-              <p className="card-text">{asking || "Enter your password to show a new code."}</p>
-              <PasswordForm email={email} submit="Show code" busy="Creating…" onSubmit={createWithPassword} />
-            </Card>
-          )}
-          {!paired && asking === false && !code && (
-            <Card tight>
+          {!paired &&
+            (asking === false ? (
               <p role="status">Creating the code…</p>
-            </Card>
-          )}
-          {!paired && asking === false && code && (
-            <PairingCard
-              link={code.link}
-              waiting={code.waiting}
-              onPaired={setPaired}
-              onNewCode={() => {
-                setCode(null)
-                setAsking("")
-              }}
-            />
-          )}
-          <CheckRows
-            label="Status"
-            checks={[
-              paired
-                ? { label: "Phone", value: `${paired.name} is paired`, ok: true }
-                : { label: "Phone", value: "Waiting" },
-              account
-                ? { label: "Recovery key", value: "Created on the phone", ok: true }
-                : { label: "Recovery key", value: "Not yet" },
-              ready
-                ? { label: "Password unlock", value: "Ready", ok: true }
-                : { label: "Password unlock", value: "Not yet" }
-            ]}
-          />
+            ) : (
+              <>
+                <p className="card-text">{asking || "Enter your password to show a new code."}</p>
+                <PasswordForm email={email} submit="Show code" busy="Creating…" onSubmit={createWithPassword} />
+              </>
+            ))}
+          {status}
         </>
       )}
       <div className="actions">
@@ -129,5 +132,15 @@ export function SetupPhoneStep({ email, takeKey, steps, onDone }: Props) {
         </Button>
       </div>
     </div>
+  )
+}
+
+function Status({ label, done, children }: { label: string; done: boolean; children: ReactNode }) {
+  return (
+    <Row label={label}>
+      <span className={done ? "row-value setup-done" : "row-value"}>
+        {done && <CheckIcon />} {children}
+      </span>
+    </Row>
   )
 }
