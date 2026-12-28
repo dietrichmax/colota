@@ -1,7 +1,9 @@
 package com.Colota.util
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.BatteryManager
 import io.mockk.*
 import org.junit.Assert.*
@@ -35,6 +37,20 @@ class DeviceInfoHelperTest {
     @After
     fun tearDown() {
         unmockkObject(AppLogger)
+    }
+
+    // --- hasLocationPermission ---
+
+    /** Tracking goes on with the approximate location, so taking away only the precise one must not stop it. */
+    @Test
+    fun `the approximate location counts as a location permission, none doesn't`() {
+        every { context.checkPermission(any(), any(), any()) } returns PackageManager.PERMISSION_DENIED
+        assertFalse(helper.hasLocationPermission())
+
+        every {
+            context.checkPermission(Manifest.permission.ACCESS_COARSE_LOCATION, any(), any())
+        } returns PackageManager.PERMISSION_GRANTED
+        assertTrue(helper.hasLocationPermission())
     }
 
     // --- isBatteryCritical ---

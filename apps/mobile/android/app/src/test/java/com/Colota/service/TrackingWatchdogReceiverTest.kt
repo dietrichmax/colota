@@ -8,11 +8,14 @@ package com.Colota.service
 import android.Manifest
 import android.app.AlarmManager
 import android.app.Application
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
+import com.Colota.R
 import com.Colota.bridge.LocationServiceModule
+import com.Colota.colotaserver.status.StatusWorker
 import com.Colota.data.DatabaseHelper
 import com.Colota.data.SettingsKeys
 import com.Colota.util.AppLogger
@@ -60,12 +63,17 @@ class TrackingWatchdogReceiverTest {
 
         mockkObject(LocationServiceModule)
         every { LocationServiceModule.sendTrackingStartedEvent(any()) } returns true
+        every { LocationServiceModule.sendTrackingStoppedEvent(any()) } returns true
+
+        mockkObject(StatusWorker.Companion)
+        every { StatusWorker.enqueue(any()) } just Runs
     }
 
     @After
     fun tearDown() {
         unmockkObject(AppLogger)
         unmockkObject(LocationServiceModule)
+        unmockkObject(StatusWorker.Companion)
     }
 
     @Test
@@ -192,6 +200,49 @@ class TrackingWatchdogReceiverTest {
 
         assertNull("Restarting without permission would fail every tick", shadowOf(app).nextStartedService)
         assertTrue(shadowOf(alarmManager).scheduledAlarms.isEmpty())
+    }
+
+    /** Nobody opens the app on a phone that looks fine, so the user and the server have to hear it from here. */
+    @Test
+    fun `a missing location permission turns tracking off and tells the user and the server`() {
+        db.saveSetting(SettingsKeys.TRACKING_ENABLED, "true")
+        shadowOf(app).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        StationaryHeartbeatScheduler.schedule(app, 1_800_000L)
+        GeofenceHeartbeatScheduler.schedule(app, 900_000L)
+        var trackingWhenQueued: String? = null
+        every { StatusWorker.enqueue(any()) } answers {
+            trackingWhenQueued = db.getSetting(SettingsKeys.TRACKING_ENABLED, "")
+        }
+
+        fire()
+
+        val posted = shadowOf(notificationManager).allNotifications.single()
+        assertEquals("A stop nobody asked for alerts", NotificationHelper.STOPPED_CHANNEL_ID, posted.channelId)
+        val text = posted.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+        assertTrue("The user has to know what to fix: $text", text.contains(app.getString(R.string.stop_reason_permission)))
+        verify { LocationServiceModule.sendTrackingStoppedEvent("PERMISSION") }
+        assertEquals("The status worker sends nothing while tracking is on", "false", trackingWhenQueued)
+        assertTrue("A left heartbeat would clear the notification", shadowOf(alarmManager).scheduledAlarms.isEmpty())
+    }
+
+    /** Android can recreate the killed service without starting it, with its old tracking notification. */
+    @Test
+    fun `a missing location permission also stops an instance that never started`() {
+        db.saveSetting(SettingsKeys.TRACKING_ENABLED, "true")
+        shadowOf(app).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+
+        mockkObject(LocationForegroundService.Companion)
+        try {
+            every { LocationForegroundService.isRunning } returns true
+            every { LocationForegroundService.isStarted } returns false
+
+            fire()
+
+            val stopped = shadowOf(app).nextStoppedService
+            assertEquals(LocationForegroundService::class.java.name, stopped?.component?.className)
+        } finally {
+            unmockkObject(LocationForegroundService.Companion)
+        }
     }
 
     @Test

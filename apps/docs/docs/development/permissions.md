@@ -127,4 +127,4 @@ Lets Colota briefly hold the CPU awake when a heartbeat alarm fires during Doze.
 
 ## Revoking permissions
 
-You can revoke any permission at any time through Android Settings › Apps › Colota › Permissions. Revoking a location permission stops the tracking service, and Colota turns the tracking toggle off the next time you open the app. Other permissions can be toggled without affecting the core tracking functionality.
+You can revoke any permission at any time through Android Settings › Apps › Colota › Permissions. Revoking the location permission stops the tracking service. Colota then turns tracking off and notifies you, right away when Android restarts the service and otherwise usually within 15 to 30 minutes, or turns it off when you open the app before that. Other permissions can be toggled without affecting the core tracking functionality.

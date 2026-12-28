@@ -473,6 +473,21 @@ describe("useTracking", () => {
     expect(result.current.activeProfileName).toBeNull()
     expect(result.current.activeProfileId).toBeNull()
   })
+
+  it("stops the service when the precise location is gone, so it never records while the app shows tracking off", async () => {
+    const check = jest.spyOn(PermissionsAndroid, "check").mockResolvedValue(false)
+    mockGetAllSettings.mockResolvedValueOnce({ interval: "5000", tracking_enabled: "true" })
+
+    renderHook(() => useTracking(), { wrapper })
+
+    await act(async () => {
+      await new Promise<void>((resolve) => setTimeout(resolve, 100))
+    })
+    check.mockRestore()
+
+    expect(NativeLocationService.stop).toHaveBeenCalled()
+    expect(mockReconnect).not.toHaveBeenCalled()
+  })
 })
 
 describe("parseRawSettings", () => {

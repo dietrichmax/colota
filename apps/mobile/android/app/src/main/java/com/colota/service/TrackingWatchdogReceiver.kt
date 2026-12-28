@@ -5,17 +5,17 @@
 
 package com.Colota.service
 
-import android.Manifest
 import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
+import com.Colota.bridge.LocationServiceModule
+import com.Colota.colotaserver.status.StatusWorker
 import com.Colota.data.DatabaseHelper
 import com.Colota.data.SettingsKeys
 import com.Colota.util.AppLogger
+import com.Colota.util.DeviceInfoHelper
 
 /**
  * Periodic check that the service the user asked for is actually alive.
@@ -42,12 +42,9 @@ class TrackingWatchdogReceiver : BroadcastReceiver() {
                 return
             }
 
-            val granted = ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.ACCESS_FINE_LOCATION
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) {
-                AppLogger.w(TAG, "Service is down but location permission is missing - watchdog disarmed")
+            if (!DeviceInfoHelper(context).hasLocationPermission()) {
+                AppLogger.w(TAG, "Service is down but location permission is missing - turning tracking off")
+                stopForMissingPermission(context, dbHelper)
                 return
             }
 
@@ -63,7 +60,7 @@ class TrackingWatchdogReceiver : BroadcastReceiver() {
                 // Tracking can run with notifications denied, so the tap-to-resume fallback
                 // is not always available. Say so rather than assume the user was told.
                 if (canPromptToResume(context)) {
-                    notifyTapToResume(context)
+                    notifyStopped(context, NotificationHelper.StopReason.KILLED)
                 } else {
                     AppLogger.w(TAG, "Cannot prompt to resume either - notifications are denied")
                 }
@@ -75,6 +72,19 @@ class TrackingWatchdogReceiver : BroadcastReceiver() {
         }
     }
 
+    /** Not left to the service, since Android can refuse to start it from here. */
+    private fun stopForMissingPermission(context: Context, dbHelper: DatabaseHelper) {
+        dbHelper.saveSetting(SettingsKeys.TRACKING_ENABLED, "false")
+        // An instance that never started still shows its tracking notification.
+        context.stopService(Intent(context, LocationForegroundService::class.java))
+        // A heartbeat of the killed process would wake the service, which clears the notification below.
+        StationaryHeartbeatScheduler.cancel(context)
+        GeofenceHeartbeatScheduler.cancel(context)
+        LocationServiceModule.sendTrackingStoppedEvent(NotificationHelper.StopReason.PERMISSION.name)
+        notifyStopped(context, NotificationHelper.StopReason.PERMISSION)
+        StatusWorker.enqueue(context)
+    }
+
     /** App permission is not enough: the stop notification has its own channel, blockable alone. */
     private fun canPromptToResume(context: Context): Boolean {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
@@ -83,14 +93,14 @@ class TrackingWatchdogReceiver : BroadcastReceiver() {
         return channel == null || channel.importance != NotificationManager.IMPORTANCE_NONE
     }
 
-    private fun notifyTapToResume(context: Context) {
+    private fun notifyStopped(context: Context, reason: NotificationHelper.StopReason) {
         val notificationManager =
             context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         NotificationHelper(context, notificationManager).let {
             it.createChannel()
             notificationManager.notify(
                 NotificationHelper.STOPPED_NOTIFICATION_ID,
-                it.buildStoppedNotification(NotificationHelper.StopReason.KILLED, unexpected = true)
+                it.buildStoppedNotification(reason, unexpected = true)
             )
         }
     }

@@ -417,9 +417,13 @@ class LocationForegroundService : Service() {
         } catch (e: Exception) {
             val locationOff = e is SecurityException && !deviceInfoHelper.isLocationEnabled()
             AppLogger.e(TAG, "Cannot start foreground service (${if (locationOff) "location services are off" else deniedStartCause(e)})", e)
-            // The user's intent survives a denied start; the watchdog retries it out of process.
+            // The user's intent survives a denied start, unless the permission is gone; the watchdog retries it out of process.
             // An explicit start is intent too, even before the bridge's async flag write lands.
             if (shouldBeTracking || !isLightweight) {
+                if (!deviceInfoHelper.hasLocationPermission()) {
+                    stopForegroundServiceWithReason(NotificationHelper.StopReason.PERMISSION)
+                    return START_NOT_STICKY
+                }
                 if (locationOff) {
                     // Nothing wakes a dead app when Location comes back on, so the user is told and the retry is short.
                     TrackingWatchdogScheduler.scheduleLocationOffRetry(this)
@@ -588,6 +592,13 @@ class LocationForegroundService : Service() {
     }
 
     private fun setupLocationUpdates(skipEntryDelay: Boolean = false) {
+        // Not left to the request below: Play services report a missing permission through its Task, not by throwing.
+        if (!deviceInfoHelper.hasLocationPermission()) {
+            AppLogger.e(TAG, "Location permission missing")
+            stopForegroundServiceWithReason(NotificationHelper.StopReason.PERMISSION)
+            return
+        }
+
         if (isWifiPaused || isMotionlessPaused) return  // GPS intentionally stopped by a zone pause hold
 
         // The resume paths reach here without a stop, and the assignment below would orphan the old
@@ -1683,7 +1694,7 @@ class LocationForegroundService : Service() {
     }
 
     private fun cancelStationaryHeartbeat() {
-        if (!stationaryHeartbeatArmed) return
+        // Unconditional, like cancelHeartbeat: the old process's alarm would wake a stopped service
         stationaryHeartbeatArmed = false
         StationaryHeartbeatScheduler.cancel(this)
     }

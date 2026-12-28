@@ -64,12 +64,12 @@ class StatusSender(
         internal fun facts(context: Context): PhoneFacts {
             fun granted(permission: String) =
                 ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+            val device = DeviceInfoHelper(context)
             val always = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
             } else {
-                granted(Manifest.permission.ACCESS_FINE_LOCATION) || granted(Manifest.permission.ACCESS_COARSE_LOCATION)
+                device.hasLocationPermission()
             }
-            val device = DeviceInfoHelper(context)
             return PhoneFacts(
                 Build.MODEL, Build.VERSION.RELEASE, BuildConfig.VERSION_NAME,
                 locationOn = device.isLocationEnabled(),

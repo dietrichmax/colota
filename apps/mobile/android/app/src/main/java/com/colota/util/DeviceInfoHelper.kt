@@ -4,15 +4,18 @@
  */
 package com.Colota.util
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.core.content.ContextCompat
 import com.Colota.util.AppLogger
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.WritableMap
@@ -90,6 +93,11 @@ class DeviceInfoHelper(private val context: Context) {
     fun isIgnoringBatteryOptimizations(): Boolean {
         return powerManager.isIgnoringBatteryOptimizations(context.packageName)
     }
+
+    /** Precise or approximate: Android starts the location service with either. */
+    fun hasLocationPermission(): Boolean =
+        listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            .any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
 
     /** Whether the system location toggle is on. App permission is separate. */
     fun isLocationEnabled(): Boolean {
