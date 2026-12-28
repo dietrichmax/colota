@@ -1,0 +1,39 @@
+.silent-phone {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin: 0 calc(-1 * var(--space-md));
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  text-decoration: none;
+}
+
+.silent-phone > svg {
+  flex: none;
+}
+
+.silent-phone > svg:first-child {
+  color: var(--color-warning);
+}
+
+.silent-phone-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  overflow-wrap: anywhere;
+  font-size: var(--fs-description);
+}
+
+.silent-phone-title {
+  color: var(--color-text);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+/* Where both sentences don't fit on one line, the second starts the next. */
+.silent-phone-sentence {
+  display: inline-block;
+}

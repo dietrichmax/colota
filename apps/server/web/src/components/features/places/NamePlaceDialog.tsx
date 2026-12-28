@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type FormEvent, lazy, Suspense, useLayoutEffect, useRef, useState } from "react"
+import { type FormEvent, useLayoutEffect, useRef, useState } from "react"
 import { newPlaceId } from "../../../places/placeList.ts"
 import {
   DEFAULT_RADIUS,
@@ -15,14 +15,11 @@ import {
 import { Button } from "../../ui/Button.tsx"
 import { Choices } from "../../ui/Choices.tsx"
 import { Dialog } from "../../ui/Dialog.tsx"
-import { ErrorBoundary } from "../../ui/ErrorBoundary.tsx"
 import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
 import { Note } from "../../ui/Note.tsx"
 import { TextField } from "../../ui/TextField.tsx"
+import { LazyPlaceMap } from "../map/LazyPlaceMap.tsx"
 import { elsewhereText, saveProblem } from "./placeText.ts"
-import "../map/PlaceMapFrame.css"
-
-const PlaceMap = lazy(() => import("../map/PlaceMap.tsx").then(({ PlaceMap }) => ({ default: PlaceMap })))
 
 type Props = {
   /** Where a new place goes: the stay it is named from, with the name a place already gives it. */
@@ -105,14 +102,10 @@ export function NamePlaceDialog({ at, place, onSave, onClose }: Props) {
             onPick={setRadius}
           />
         </div>
-        <ErrorBoundary fallback={null}>
-          <Suspense fallback={<div className="place-map-canvas" />}>
-            <PlaceMap
-              places={[{ latitude, longitude, radius }]}
-              label={`Map of the place with a circle of ${radius} m`}
-            />
-          </Suspense>
-        </ErrorBoundary>
+        <LazyPlaceMap
+          places={[{ latitude, longitude, radius }]}
+          label={`Map of the place with a circle of ${radius} m`}
+        />
         <Note>Your browser encrypts the name before it leaves. The server can't read it.</Note>
         {error && <ErrorMessage>{error}</ErrorMessage>}
         <div className="actions">

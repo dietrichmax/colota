@@ -24,7 +24,7 @@
 }
 
 .day-entry-time {
-  width: 40px;
+  width: var(--time-width);
   flex: none;
   font-size: var(--fs-description);
   font-variant-numeric: tabular-nums;
@@ -33,7 +33,13 @@
 
 /* After the time, the mark and their gaps. */
 .day-entries {
-  --text-start: calc(40px + 20px + 2 * var(--space-md));
+  --time-width: 40px;
+  --text-start: calc(var(--time-width) + 20px + 2 * var(--space-md));
+}
+
+/* "10:48 p.m." needs more room than "22:48". */
+.day-entries[data-hour12="true"] {
+  --time-width: 68px;
 }
 
 .day-entries .history-row-actions {

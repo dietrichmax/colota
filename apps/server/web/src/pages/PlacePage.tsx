@@ -3,7 +3,8 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { lazy, type MouseEvent, type ReactNode, Suspense, useEffect, useMemo, useState } from "react"
+import { type MouseEvent, type ReactNode, useEffect, useMemo, useState } from "react"
+import { LazyPlaceMap } from "../components/features/map/LazyPlaceMap.tsx"
 import { NamePlaceDialog } from "../components/features/places/NamePlaceDialog.tsx"
 import { SamePlaceCard } from "../components/features/places/SamePlaceCard.tsx"
 import { PlacesStatus } from "../components/features/places/PlacesStatus.tsx"
@@ -19,7 +20,6 @@ import { BackLink } from "../components/ui/BackLink.tsx"
 import { Button } from "../components/ui/Button.tsx"
 import { Card } from "../components/ui/Card.tsx"
 import { ConfirmDialog } from "../components/ui/ConfirmDialog.tsx"
-import { ErrorBoundary } from "../components/ui/ErrorBoundary.tsx"
 import { ChevronRightIcon, RenameIcon, TrashIcon } from "../components/ui/icons.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"
 import type { HistoryStays } from "../hooks/useHistoryStays.ts"
@@ -29,14 +29,9 @@ import { withoutPlace, withPlace } from "../../../../../packages/shared/src/plac
 import { samePlaceAs } from "../places/mergePlaces.ts"
 import { type Visit, visitsOf } from "../places/visits.ts"
 import { today } from "../utils/dates.ts"
-import "../components/features/map/PlaceMapFrame.css"
 import "./PlacesPage.css"
 import "./detail.css"
 import "./PlacePage.css"
-
-const PlaceMap = lazy(() =>
-  import("../components/features/map/PlaceMap.tsx").then(({ PlaceMap }) => ({ default: PlaceMap }))
-)
 
 const PAGE = 20
 
@@ -169,14 +164,10 @@ export function PlacePage({
           </div>
           <div className="detail-side place-side">
             <Card aria-label="Location" id="place-location" tabIndex={-1}>
-              <ErrorBoundary fallback={null}>
-                <Suspense fallback={<div className="place-map-canvas" />}>
-                  <PlaceMap
-                    places={[{ latitude: place.latitude, longitude: place.longitude, radius: place.radius }]}
-                    label={`Map of ${place.name} with a circle of ${place.radius} m`}
-                  />
-                </Suspense>
-              </ErrorBoundary>
+              <LazyPlaceMap
+                places={[{ latitude: place.latitude, longitude: place.longitude, radius: place.radius }]}
+                label={`Map of ${place.name} with a circle of ${place.radius} m`}
+              />
               <p className="place-note">Counts as a visit within {place.radius} m</p>
             </Card>
             {same && list && (

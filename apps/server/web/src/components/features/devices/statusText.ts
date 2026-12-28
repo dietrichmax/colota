@@ -7,7 +7,8 @@ import type { Device } from "../../../api.ts"
 import type { DeviceStatus } from "../../../history/deviceStatus.ts"
 import { isoTime } from "../../../history/exportText.ts"
 import { type Point, UNKNOWN } from "../../../history/points.ts"
-import { ago } from "../../../utils/dates.ts"
+import type { DateRange } from "../../../history/range.ts"
+import { ago, viewerDate } from "../../../utils/dates.ts"
 
 /** `fix` is the docs page that solves it. */
 export type Problem = { title: string; text: string; fix?: string }
@@ -30,6 +31,10 @@ const RESTING_MS = 3_600_000
  */
 export const isSilent = ({ recording, lastUsedAt }: Device, status: DeviceStatus | null, now = Date.now()) =>
   recording && lastUsedAt !== null && now - Date.parse(lastUsedAt) >= SILENT_MS && status?.tracking !== false
+
+/** Whether a silent phone's points can be missing in a range: only from the day of its last contact on. */
+export const mayLackPoints = ({ lastUsedAt }: Device, { to }: DateRange) =>
+  lastUsedAt !== null && viewerDate(new Date(lastUsedAt)) <= to
 
 /**
  * What keeps the phone from tracking, worst first, since nothing records while tracking is off, then its silence, which

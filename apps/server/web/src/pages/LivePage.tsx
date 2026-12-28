@@ -3,8 +3,8 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { lazy, Suspense, useMemo, useState } from "react"
-import { ErrorBoundary } from "../components/ui/ErrorBoundary.tsx"
+import { useMemo, useState } from "react"
+import { LazyDayMap } from "../components/features/map/LazyDayMap.tsx"
 import { Header } from "../components/ui/Header.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"
 import { type LiveLink, liveLinkFrom } from "../live/liveLink.ts"
@@ -12,10 +12,7 @@ import { untilText, updatedText } from "../live/liveText.ts"
 import { liveTrack } from "../live/liveTrack.ts"
 import { type LiveView, useLiveView } from "../hooks/useLiveView.ts"
 import "../components/features/map/MapCard.css"
-import "../components/features/map/MapFrame.css"
 import "./LivePage.css"
-
-const DayMap = lazy(() => import("../components/features/map/DayMap.tsx").then(({ DayMap }) => ({ default: DayMap })))
 
 const NOTHING_SELECTED: number[] = []
 const ignore = () => {}
@@ -33,31 +30,19 @@ function LiveMap({ link }: { link: LiveLink }) {
   const entries = useMemo(() => liveTrack(points), [points])
   if (view.ended) return <Message title="This live link has ended" text="Ask whoever shared it for a new link." />
   const last = points.at(-1)
-  const card = <LiveCard view={view} lastAt={last?.at ?? null} />
   return (
     <main className="live">
-      <ErrorBoundary
-        fallback={
-          <div className="day-map day-map-failed" role="alert">
-            The map couldn't load. Reload the page to try again.
-            {card}
-          </div>
-        }
+      <LazyDayMap
+        entries={entries}
+        selected={NOTHING_SELECTED}
+        oneColor
+        fitOnce
+        position={last ? [last.lon / 1e7, last.lat / 1e7] : null}
+        label="Map of the shared location"
+        onSelect={ignore}
       >
-        <Suspense fallback={<div className="day-map">{card}</div>}>
-          <DayMap
-            entries={entries}
-            selected={NOTHING_SELECTED}
-            oneColor
-            fitOnce
-            position={last ? [last.lon / 1e7, last.lat / 1e7] : null}
-            label="Map of the shared location"
-            onSelect={ignore}
-          >
-            {card}
-          </DayMap>
-        </Suspense>
-      </ErrorBoundary>
+        <LiveCard view={view} lastAt={last?.at ?? null} />
+      </LazyDayMap>
     </main>
   )
 }
