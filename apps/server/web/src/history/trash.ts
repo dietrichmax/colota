@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { moveToTrash, readTrash, type StoredTrash } from "../api.ts"
+import { moveToTrash, readTrash, type StoredTrash } from "../api/history.ts"
 import { blockKeyOf } from "./keys.ts"
 import { countOf, dateReader, type Point } from "./points.ts"
 import { openJson, sealJson } from "./sealedJson.ts"

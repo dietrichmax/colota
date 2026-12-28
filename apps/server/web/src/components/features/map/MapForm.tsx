@@ -4,7 +4,7 @@
  */
 
 import { type FormEvent, type ReactNode, useState } from "react"
-import { type MapStoreResult } from "../../../api.ts"
+import type { MapStoreResult } from "../../../api/map.ts"
 import { useMounted } from "../../../hooks/useMounted.ts"
 import { tooManyAttempts } from "../../../utils/tooManyAttempts.ts"
 import { Button } from "../../ui/Button.tsx"

@@ -4,7 +4,7 @@
  */
 
 import { type ReactNode, useCallback, useState } from "react"
-import type { Me } from "../api.ts"
+import type { Me } from "../api/request.ts"
 import { AccountSection } from "../components/features/account/AccountSection.tsx"
 import { problemsOf } from "../components/features/devices/statusText.ts"
 import { focusTitle, type SectionHead, SettingsHead } from "../components/features/settings/SettingsHead.tsx"

@@ -4,7 +4,7 @@
  */
 
 import { useEffect } from "react"
-import { readAccount } from "../api.ts"
+import { readAccount } from "../api/account.ts"
 import { pointsText } from "../components/features/history/pointText.ts"
 import { ImportMonths } from "../components/features/import/ImportMonths.tsx"
 import { ImportProgress } from "../components/features/import/ImportProgress.tsx"

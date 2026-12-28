@@ -4,7 +4,7 @@
  */
 
 import { useState } from "react"
-import { deleteMapLayer, type MapLayer, storeMapLayer } from "../../../api.ts"
+import { deleteMapLayer, type MapLayer, storeMapLayer } from "../../../api/map.ts"
 import { useMounted } from "../../../hooks/useMounted.ts"
 import { Button } from "../../ui/Button.tsx"
 import { Choices } from "../../ui/Choices.tsx"

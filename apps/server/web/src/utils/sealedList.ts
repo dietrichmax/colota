@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type ListAddress, readList, type StoredList, writeList } from "../api.ts"
+import { type ListAddress, readList, type StoredList, writeList } from "../api/history.ts"
 import { openJson, sealJson } from "../history/sealedJson.ts"
 
 const MAX_PLAINTEXT = 256 * 1024

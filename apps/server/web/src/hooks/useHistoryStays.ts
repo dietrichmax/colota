@@ -4,7 +4,8 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { readAccount, readDays, readList } from "../api.ts"
+import { readAccount } from "../api/account.ts"
+import { readDays, readList } from "../api/history.ts"
 import { blockKeyOf } from "../history/keys.ts"
 import { STEP_DAYS, type StepProgress } from "../history/readHistory.ts"
 import { readOpenTrash } from "../history/trash.ts"

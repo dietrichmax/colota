@@ -4,7 +4,7 @@
  */
 
 import { type FormEvent, useEffect, useRef, useState } from "react"
-import { setUp, type SetupResult } from "../api.ts"
+import { setUp, type SetupResult } from "../api/setup.ts"
 import { AccountFields, readAccount } from "../components/features/account/AccountFields.tsx"
 import { Button } from "../components/ui/Button.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"

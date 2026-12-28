@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { Backups } from "../api.ts"
+import type { Backups } from "../api/backups.ts"
 import { whenText } from "../components/features/backups/backupText.ts"
 import type { SectionHead } from "../components/features/settings/SettingsHead.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"

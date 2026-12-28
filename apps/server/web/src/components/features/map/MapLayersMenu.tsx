@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { MapLayer } from "../../../api.ts"
+import type { MapLayer } from "../../../api/map.ts"
 import { IconButton } from "../../ui/IconButton.tsx"
 import { LayersIcon, MapIcon, SettingsIcon } from "../../ui/icons.tsx"
 import { Menu } from "../../ui/Menu.tsx"

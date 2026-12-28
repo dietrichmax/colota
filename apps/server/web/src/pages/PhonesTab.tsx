@@ -4,7 +4,8 @@
  */
 
 import { useEffect, useState } from "react"
-import type { Device, Me } from "../api.ts"
+import type { Device } from "../api/devices.ts"
+import type { Me } from "../api/request.ts"
 import { LoopbackNote } from "../components/features/devices/LoopbackNote.tsx"
 import { PhoneDetail } from "../components/features/devices/PhoneDetail.tsx"
 import { focusTitle, type SectionHead } from "../components/features/settings/SettingsHead.tsx"

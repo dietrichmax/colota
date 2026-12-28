@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useState } from "react"
-import { type Device, removeDevice } from "../../../api.ts"
+import { type Device, removeDevice } from "../../../api/devices.ts"
 import { type OpenedStatus, readable } from "../../../history/deviceStatus.ts"
 import { readLastPoint } from "../../../history/lastPoint.ts"
 import { useLoad } from "../../../hooks/useLoad.ts"

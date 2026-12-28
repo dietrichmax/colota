@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { StoredDay } from "../api.ts"
+import type { StoredDay } from "../api/history.ts"
 import { retryOnLimit } from "../utils/wait.ts"
 import { openDays } from "./day.ts"
 import type { Point } from "./points.ts"

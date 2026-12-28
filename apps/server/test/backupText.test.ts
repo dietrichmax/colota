@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import type { Backups } from "../web/src/api.ts"
+import type { Backups } from "../web/src/api/backups.ts"
 import {
   fileWhenText,
   kindText,

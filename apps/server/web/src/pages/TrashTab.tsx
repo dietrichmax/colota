@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useState } from "react"
-import { emptyTrash, restoreTrash, type StoredTrash } from "../api.ts"
+import { emptyTrash, restoreTrash, type StoredTrash } from "../api/history.ts"
 import { entriesText, trashRows } from "../components/features/history/trashText.ts"
 import { focusTitle, type SectionHead } from "../components/features/settings/SettingsHead.tsx"
 import { Button } from "../components/ui/Button.tsx"

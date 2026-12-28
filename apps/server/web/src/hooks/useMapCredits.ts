@@ -5,7 +5,7 @@
 
 import type { Map as MapLibre } from "maplibre-gl"
 import { useCallback, useState } from "react"
-import type { MapLayer } from "../api.ts"
+import type { MapLayer } from "../api/map.ts"
 import { type Credit, creditsFrom } from "../components/features/map/credits.ts"
 import { typedCredits } from "../components/features/map/mapSetup.ts"
 

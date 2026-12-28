@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import type { StoredList } from "../web/src/api.ts"
+import type { StoredList } from "../web/src/api/history.ts"
 import { blockKeyOf } from "../web/src/history/keys.ts"
 import { newPlaceId, PLACE_LIST } from "../web/src/places/placeList.ts"
 import { changeList, openList, sealList, UnreadableList } from "../web/src/utils/sealedList.ts"

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { RequestError } from "../web/src/api.ts"
+import { RequestError } from "../web/src/api/request.ts"
 import { retryOnLimit, wait } from "../web/src/utils/wait.ts"
 
 test("a wait whose signal aborted already rejects at once, so a Pause during a 429 doesn't sit out its wait", async () => {

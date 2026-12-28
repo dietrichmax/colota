@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type Account, fetchWrappedKey, readAccount, type WrappedKeyResult } from "../api.ts"
+import { type Account, fetchWrappedKey, readAccount, type WrappedKeyResult } from "../api/account.ts"
 import type { PasswordKeys } from "../password/derive.ts"
 import { passwordMessage } from "../utils/passwordMessage.ts"
 import { fromBase64 } from "./bytes.ts"

@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { DiskSpace } from "../api.ts"
+import type { DiskSpace } from "../api/history.ts"
 
 /** From this share on a bar warns. */
 const NEARLY_FULL = 0.9

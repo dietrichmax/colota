@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useRef, useState } from "react"
-import { readLiveBlocks } from "../api.ts"
+import { readLiveBlocks } from "../api/devices.ts"
 import { fromBase64 } from "../history/bytes.ts"
 import { openBlock, type Point } from "../history/points.ts"
 import { usePageVisible } from "./usePageVisible.ts"

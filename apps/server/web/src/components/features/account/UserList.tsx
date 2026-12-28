@@ -4,7 +4,8 @@
  */
 
 import { useState } from "react"
-import { createPasswordReset, type Usage, type User } from "../../../api.ts"
+import type { Usage } from "../../../api/history.ts"
+import { createPasswordReset, type User } from "../../../api/users.ts"
 import { loginKey } from "../../../password/index.ts"
 import { passwordMessage } from "../../../utils/passwordMessage.ts"
 import { withLoginKey } from "../../../utils/signIn.ts"

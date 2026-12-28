@@ -4,7 +4,7 @@
  */
 
 import { type FormEvent, useLayoutEffect, useRef, useState } from "react"
-import { rename } from "../../../api.ts"
+import { rename } from "../../../api/account.ts"
 import { tooManyAttempts } from "../../../utils/tooManyAttempts.ts"
 import { Button } from "../../ui/Button.tsx"
 import { Dialog } from "../../ui/Dialog.tsx"

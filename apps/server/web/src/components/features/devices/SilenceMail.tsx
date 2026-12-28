@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useState } from "react"
-import { type Device, setMailWhenSilent } from "../../../api.ts"
+import { type Device, setMailWhenSilent } from "../../../api/devices.ts"
 import { Switch } from "../../ui/Switch.tsx"
 import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
 

@@ -4,7 +4,7 @@
  */
 
 import { useState } from "react"
-import { type Basemap, storeBasemap } from "../../../api.ts"
+import { type Basemap, storeBasemap } from "../../../api/map.ts"
 import { TextField } from "../../ui/TextField.tsx"
 import { MapForm, type MapFormProps, MapFormSection } from "./MapForm.tsx"
 

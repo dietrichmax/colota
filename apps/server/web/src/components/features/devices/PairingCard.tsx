@@ -4,7 +4,7 @@
  */
 
 import { type ReactNode, useEffect, useState } from "react"
-import type { Device } from "../../../api.ts"
+import type { Device } from "../../../api/devices.ts"
 import { TOUCH, useMediaQuery } from "../../../hooks/useMediaQuery.ts"
 import { useNewPhone, type Waiting } from "../../../hooks/useNewPhone.ts"
 import { Button } from "../../ui/Button.tsx"

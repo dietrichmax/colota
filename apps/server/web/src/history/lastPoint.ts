@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { readDays, type StoredDay } from "../api.ts"
+import { readDays, type StoredDay } from "../api/history.ts"
 import { openDays } from "./day.ts"
 import type { Point } from "./points.ts"
 import { readOpenTrash, type Trashed, withoutTrash } from "./trash.ts"

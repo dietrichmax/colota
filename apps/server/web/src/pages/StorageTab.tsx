@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { Storage } from "../api.ts"
+import type { Storage } from "../api/history.ts"
 import { pointCountingText, unreadablePointsText } from "../components/features/history/pointText.ts"
 import type { SectionHead } from "../components/features/settings/SettingsHead.tsx"
 import { Bar } from "../components/ui/Bar.tsx"

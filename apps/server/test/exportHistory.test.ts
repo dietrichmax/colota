@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
-import { RequestError } from "../web/src/api.ts"
+import { RequestError } from "../web/src/api/request.ts"
 import { fromBase64 } from "../web/src/history/bytes.ts"
 import { exportHistory, exportName, type ExportProgress } from "../web/src/history/exportHistory.ts"
 import { STEP_DAYS } from "../web/src/history/readHistory.ts"

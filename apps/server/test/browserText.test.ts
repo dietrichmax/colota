@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import type { BrowserSession } from "../web/src/api.ts"
+import type { BrowserSession } from "../web/src/api/account.ts"
 import { browserName, browserStatus } from "../web/src/components/features/account/browserText.ts"
 import { dayOf } from "../web/src/utils/dates.ts"
 

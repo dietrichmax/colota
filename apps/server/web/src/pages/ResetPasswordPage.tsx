@@ -4,7 +4,7 @@
  */
 
 import { useCallback } from "react"
-import { readResetEmail, type ResetRefusal, resetPassword } from "../api.ts"
+import { readResetEmail, type ResetRefusal, resetPassword } from "../api/users.ts"
 import { Button } from "../components/ui/Button.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
 import { Note } from "../components/ui/Note.tsx"

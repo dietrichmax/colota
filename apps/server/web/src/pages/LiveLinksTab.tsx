@@ -4,7 +4,7 @@
  */
 
 import { useState } from "react"
-import { endLiveLink, type LiveLinkRow } from "../api.ts"
+import { endLiveLink, type LiveLinkRow } from "../api/devices.ts"
 import type { SectionHead } from "../components/features/settings/SettingsHead.tsx"
 import { Button } from "../components/ui/Button.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"

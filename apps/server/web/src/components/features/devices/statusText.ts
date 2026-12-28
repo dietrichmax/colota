@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { Device } from "../../../api.ts"
+import type { Device } from "../../../api/devices.ts"
 import type { DeviceStatus } from "../../../history/deviceStatus.ts"
 import { isoTime } from "../../../history/exportText.ts"
 import { type Point, UNKNOWN } from "../../../history/points.ts"

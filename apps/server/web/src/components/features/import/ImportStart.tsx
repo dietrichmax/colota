@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { Account } from "../../../api.ts"
+import type { Account } from "../../../api/account.ts"
 import { datesOf } from "../../../history/range.ts"
 import { NOT_SET_UP } from "../../../history/unlock.ts"
 import type { Survey } from "../../../import/run.ts"

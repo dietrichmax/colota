@@ -4,7 +4,8 @@
  */
 
 import { useEffect, useRef, useState } from "react"
-import { type Backups, type DiskSpace, type RestoreState, startBackup, type Storage } from "../api.ts"
+import { type Backups, type RestoreState, startBackup } from "../api/backups.ts"
+import type { DiskSpace, Storage } from "../api/history.ts"
 import { BackupList } from "../components/features/backups/BackupList.tsx"
 import { BackupSchedule } from "../components/features/backups/BackupSchedule.tsx"
 import { restoreText, whenText } from "../components/features/backups/backupText.ts"

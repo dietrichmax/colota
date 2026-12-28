@@ -4,7 +4,8 @@
  */
 
 import { useEffect, useId, useRef, useState } from "react"
-import { cancelInvite, createInvite, listInvites, type Storage, type User } from "../api.ts"
+import type { Storage } from "../api/history.ts"
+import { cancelInvite, createInvite, listInvites, type User } from "../api/users.ts"
 import { UserList } from "../components/features/account/UserList.tsx"
 import type { SectionHead } from "../components/features/settings/SettingsHead.tsx"
 import { Button } from "../components/ui/Button.tsx"

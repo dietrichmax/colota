@@ -4,7 +4,7 @@
  */
 
 import { useState } from "react"
-import { listSessions, signOutSession } from "../../../api.ts"
+import { listSessions, signOutSession } from "../../../api/account.ts"
 import { useLoad } from "../../../hooks/useLoad.ts"
 import { browserName, browserStatus } from "./browserText.ts"
 import { Button } from "../../ui/Button.tsx"

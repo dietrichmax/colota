@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { Account } from "../../../api.ts"
+import type { Account } from "../../../api/account.ts"
 import { TOUCH, useMediaQuery } from "../../../hooks/useMediaQuery.ts"
 import { usePhoneCode } from "../../../hooks/usePhoneCode.ts"
 import { Button } from "../../ui/Button.tsx"

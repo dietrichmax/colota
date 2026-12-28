@@ -4,7 +4,7 @@
  */
 
 import { useMemo, useRef } from "react"
-import { restoreTrash } from "../api.ts"
+import { restoreTrash } from "../api/history.ts"
 import { type TrashContent, type TrashEntry, trashMover } from "../history/trash.ts"
 import type { EditNote } from "./useTripEdits.ts"
 

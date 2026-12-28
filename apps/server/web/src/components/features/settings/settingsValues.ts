@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { Me } from "../../../api.ts"
+import type { Me } from "../../../api/request.ts"
 import type { SettingsData } from "../../../hooks/useSettingsData.ts"
 import type { SettingsTab } from "../../../utils/route.ts"
 import { sizeText } from "../../../utils/sizeText.ts"

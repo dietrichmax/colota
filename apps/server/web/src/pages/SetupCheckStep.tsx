@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { checkMail, checkUpload, readChecks } from "../api.ts"
+import { checkMail, checkUpload, readChecks } from "../api/setup.ts"
 import { Button } from "../components/ui/Button.tsx"
 import { CheckResults } from "../components/features/setup/CheckResults.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"

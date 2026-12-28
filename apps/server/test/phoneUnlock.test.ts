@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { fromBase64 } from "../web/src/history/bytes.ts"
-import type { UnlockAnswer } from "../web/src/api.ts"
+import type { UnlockAnswer } from "../web/src/api/account.ts"
 import { codeText, newPhoneCode, openPhoneAnswer, waitForAnswer } from "../web/src/history/phoneUnlock.ts"
 
 const fixture = JSON.parse(readFileSync(new URL("../../../fixtures/server/v2.json", import.meta.url), "utf8"))
