@@ -23,7 +23,7 @@ import kotlin.coroutines.cancellation.CancellationException
 /**
  * Runs [ColotaSync] on a paired phone, beside any endpoint, keeps how each pass ended and holds the next periodic pass
  * after a failed one, then syncs the account's trash, sends a change of the [places] list, syncs the [tripEdits] and
- * sends the phone's [status]. [onPass] runs after each pass.
+ * sends the phone's [status]; a server that answers nothing ends the pass. [onPass] runs after each pass.
  */
 class ColotaUploads(
     private val sync: ColotaSync,
@@ -87,6 +87,8 @@ class ColotaUploads(
                 Answer.Retry(0)
             }
             synced.also {
+                // Each further request to a server out of reach would wait for its own timeout
+                if (it is Answer.Retry && !client.answered) return@also
                 syncTrash(client)
                 if (it !is Answer.RateLimited) {
                     places.push(client)

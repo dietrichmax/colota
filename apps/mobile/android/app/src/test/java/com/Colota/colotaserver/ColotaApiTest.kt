@@ -383,6 +383,19 @@ class ColotaApiTest {
     }
 
     @Test
+    fun `a client knows whether the server answered at all, an error counting as an answer`() = runBlocking {
+        val nobodyListens = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).use { it.localPort }
+        val unreachable = ColotaApi("http://127.0.0.1:$nobodyListens", "device-token")
+        unreachable.device()
+        assertFalse(unreachable.answered)
+
+        reply = Reply(503)
+        val reached = ColotaApi(baseUrl, "device-token")
+        reached.device()
+        assertTrue(reached.answered)
+    }
+
+    @Test
     fun `a day as large as the server allows can be read, a larger answer is retried`() = runBlocking {
         val fullDay = 8 * 1024 * 1024
         reply = Reply(200, page(20425, "null", block = b64(ByteArray(fullDay))))

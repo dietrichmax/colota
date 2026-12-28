@@ -53,6 +53,7 @@ class ColotaUploadsTest {
         every { AppLogger.e(any(), any(), any()) } just Runs
         coEvery { sync.sync(any(), any()) } returns Answer.Ok(Unit)
         coEvery { sync.syncTrash(any(), any()) } returns Answer.Ok(Unit)
+        every { api.answered } returns true
     }
 
     @After
@@ -146,6 +147,25 @@ class ColotaUploadsTest {
             coVerify(exactly = 3) { status.send(any(), any()) }
             coVerify(exactly = 3) { places.push(any()) }
             coVerify(exactly = 3) { tripEdits.sync(any()) }
+        }
+
+    @Test
+    fun `a server that answers nothing is asked for nothing more, and the pass still counts as failed`() =
+        runBlocking {
+            val status = statusSender(newest = 41)
+            val uploads = ColotaUploads(sync, storage, { _, _ -> api }, status, places, tripEdits) { now }
+            pair()
+            coEvery { sync.sync(any(), any()) } returns Answer.Retry(0)
+            every { api.answered } returns false
+
+            uploads.run(userAsked = true)
+
+            coVerify(exactly = 0) { sync.syncTrash(any(), any()) }
+            coVerify(exactly = 0) { places.push(any()) }
+            coVerify(exactly = 0) { tripEdits.sync(any()) }
+            coVerify(exactly = 0) { status.send(any(), any()) }
+            verify { sync.recordOutcome(Answer.Retry(0), false) }
+            assertTrue(uploads.willRetry)
         }
 
     @Test
