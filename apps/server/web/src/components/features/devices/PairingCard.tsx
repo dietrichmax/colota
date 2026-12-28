@@ -5,7 +5,7 @@
 
 import { type ReactNode, useEffect, useState } from "react"
 import type { Device } from "../../../api.ts"
-import { useMediaQuery } from "../../../hooks/useMediaQuery.ts"
+import { TOUCH, useMediaQuery } from "../../../hooks/useMediaQuery.ts"
 import { useNewPhone, type Waiting } from "../../../hooks/useNewPhone.ts"
 import { Button } from "../../ui/Button.tsx"
 import { CopyButton } from "../../ui/CopyButton.tsx"
@@ -25,7 +25,7 @@ type Props = {
 /** The pairing link as a code to scan. A phone can't scan its own screen, so there it is a button first. */
 export function PairingCard({ link, waiting, onPaired, onNewCode, children }: Props) {
   const phone = useNewPhone(waiting)
-  const touch = useMediaQuery("(pointer: coarse)")
+  const touch = useMediaQuery(TOUCH)
   const [shown, setShown] = useState(false)
 
   useEffect(() => {

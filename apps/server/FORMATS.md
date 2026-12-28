@@ -48,7 +48,7 @@ A wrapped seed opens only with the password and email it was made with, so chang
 
 ## Phone Unlock
 
-A phone of the account opens the history in a browser without the password. The browser draws a random 32-byte one-time key and shows a QR code with the link `colota://unlock?id=<id>&key=<key>`, which the phone's camera opens in the app: `id` is the request ID the server gave, URL-encoded, `key` the one-time key as base64url without padding. The key stays in the browser and the QR code, so the server never sees it.
+A phone of the account opens the history in a browser without the password. The browser draws a random 32-byte one-time key and puts it into the link `colota://unlock?id=<id>&key=<key>`, which opens the app from a QR code through the phone's camera or, in a browser on the phone itself, from a button: `id` is the request ID the server gave, URL-encoded, `key` the one-time key as base64url without padding. Only the browser and the link hold the key, so the server never sees it.
 
 The answer is 60 bytes: a random 12-byte IV, the seed encrypted with AES-256-GCM under the one-time key and the 16-byte tag. The additional data is `frame(["colota/phone-unlock/v2", id])` with the request ID as UTF-8, so an answer moved to another request doesn't open. The browser drops a seed whose `keyCheck` isn't the account's.
 

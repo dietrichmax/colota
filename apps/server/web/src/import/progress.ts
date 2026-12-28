@@ -6,8 +6,7 @@
 import { formatDate } from "../history/range.ts"
 import type { Tally } from "./run.ts"
 
-/** `short` once the import ended without all of the month's points on the server. */
-export type MonthRow = { month: string; inFile: number; onServer: number; short: boolean }
+export type MonthRow = { month: string; inFile: number; onServer: number }
 
 /** Each file's latest tally, by entry index. */
 export type Tallies = Map<number, Map<string, Tally>>
@@ -26,17 +25,14 @@ export function afterPause(before: Map<string, Tally> | undefined, now: Map<stri
 }
 
 /** The export's months, newest first, with how many of their points Colota Server holds so far. */
-export function monthRows(inFile: Map<string, number>, tallies: Tallies, finished: boolean): MonthRow[] {
+export function monthRows(inFile: Map<string, number>, tallies: Tallies): MonthRow[] {
   const onServer = new Map<string, number>()
   for (const months of tallies.values()) {
     for (const [month, { held, imported }] of months) onServer.set(month, (onServer.get(month) ?? 0) + held + imported)
   }
   return [...inFile]
     .sort(([a], [b]) => b.localeCompare(a))
-    .map(([month, count]) => {
-      const server = onServer.get(month) ?? 0
-      return { month, inFile: count, onServer: server, short: finished && server < count }
-    })
+    .map(([month, count]) => ({ month, inFile: count, onServer: onServer.get(month) ?? 0 }))
 }
 
 /** Points of all files that Colota Server held already and that this import stored. */

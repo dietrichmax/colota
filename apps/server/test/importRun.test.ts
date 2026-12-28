@@ -287,7 +287,7 @@ test("the test run counts per month what the import then reports, one point a se
   assert.equal(counted.skipped, 1)
   assert.equal(counted.repeated, 1)
   assert.equal(counted.days, 2)
-  assert.ok(monthRows(counted.months, reports, true).every((row) => row.onServer === row.inFile))
+  assert.ok(monthRows(counted.months, reports).every((row) => row.onServer === row.inFile))
 })
 
 test("the test run counts days by the browser's time zone, in which the history will show the points", async (t) => {

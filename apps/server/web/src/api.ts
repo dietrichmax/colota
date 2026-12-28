@@ -343,17 +343,18 @@ export async function forgetKeptKey(): Promise<void> {
   await accepted("DELETE /api/session/kept-key", res)
 }
 
-/** Opens this session's QR code for a phone, replacing the one it had. */
+/** Opens this session's request for a phone to unlock it, replacing the one it had. */
 export async function openUnlockRequest(): Promise<{ id: string }> {
-  const res = await sendJson("/api/unlock-request", {})
+  const res = await sendForDialog("/api/unlock-request", jsonInit({}))
   return bodyOf<{ id: string }>("POST /api/unlock-request", res, (body) => typeof body?.id === "string")
 }
 
 /** The phone's sealed answer, which the server hands over once; `gone` once the code expired or another replaced it. */
-type UnlockAnswer = { kind: "sealed"; sealed: string } | { kind: "waiting" } | { kind: "gone" }
+export type UnlockAnswer = { kind: "sealed"; sealed: string } | { kind: "waiting" } | { kind: "gone" }
 
 export async function readUnlockAnswer(id: string): Promise<UnlockAnswer> {
-  const res = await send(`/api/unlock-request/${encodeURIComponent(id)}`)
+  // A read left hanging would hold up every later one.
+  const res = await send(`/api/unlock-request/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(10_000) })
   if (res?.status === 404) return { kind: "gone" }
   if (res?.status === 204) return { kind: "waiting" }
   const { sealed } = await bodyOf<{ sealed: string }>(

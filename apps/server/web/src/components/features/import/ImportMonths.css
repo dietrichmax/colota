@@ -29,12 +29,3 @@
 .import-months tbody > tr {
   border-top: 1px solid var(--color-divider);
 }
-
-.import-months .short {
-  color: var(--color-warning);
-}
-
-.import-months .short > svg {
-  margin-right: var(--space-xs);
-  vertical-align: text-bottom;
-}
