@@ -28,7 +28,7 @@
     "ts-node": "10.9.2",
     "tsx": "4.23.16",
     "typescript": "6.0.3",
-    "webpack": "5.114.1",
-    "webpack-cli": "7.3.3"
+    "webpack": "5.114.3",
+    "webpack-cli": "7.3.4"
   }
 }
