@@ -199,7 +199,8 @@ export function TrackingProvider({ children }: { children: React.ReactNode }) {
           const perms = await checkPermissions()
           if (!perms.location) {
             logger.warn("[TrackingContext] Location permission lost, clearing stale tracking state")
-            await NativeLocationService.saveSetting("tracking_enabled", "false")
+            // Not just the setting: with the approximate location left the service still records.
+            NativeLocationService.stop()
             return
           }
 

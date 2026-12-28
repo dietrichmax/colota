@@ -94,6 +94,7 @@ class LocationForegroundServiceTest {
         every { deviceInfoHelper.isBatteryCritical(any()) } returns false
         every { deviceInfoHelper.isBatteryCritical() } returns false
         every { deviceInfoHelper.isLocationEnabled() } returns true
+        every { deviceInfoHelper.hasLocationPermission() } returns true
         every { geofenceHelper.getPauseZone(any()) } returns null
         // A row with another circle, as the relaxed mock hands out, is an edited zone.
         every { geofenceHelper.getGeofenceById(homeGeofence.id) } returns homeGeofence
@@ -1204,6 +1205,29 @@ class LocationForegroundServiceTest {
     @Test
     fun `setupLocationUpdates stops service on SecurityException`() {
         every { locationProvider.requestLocationUpdates(any(), any(), any(), any(), any()) } throws SecurityException("no permission")
+
+        invokeSetupLocationUpdates()
+
+        verify { service.stopSelf() }
+    }
+
+    /** Play services don't throw for it, so without the check the service runs on and records nothing. */
+    @Test
+    fun `setupLocationUpdates stops service when the location permission is missing`() {
+        every { deviceInfoHelper.hasLocationPermission() } returns false
+
+        invokeSetupLocationUpdates()
+
+        verify(exactly = 0) { locationProvider.requestLocationUpdates(any(), any(), any(), any(), any()) }
+        verify { LocationServiceModule.sendTrackingStoppedEvent("PERMISSION") }
+        verify { service.stopSelf() }
+    }
+
+    /** Under a hold nothing asks for a position, so the missing permission would only show once the hold ends. */
+    @Test
+    fun `a missing location permission stops the service during a pause hold too`() {
+        setField("isMotionlessPaused", true)
+        every { deviceInfoHelper.hasLocationPermission() } returns false
 
         invokeSetupLocationUpdates()
 
@@ -2486,6 +2510,20 @@ class LocationForegroundServiceTest {
         )
 
         assertEquals(0f, getField<ServiceConfig>("config").minUpdateDistance)
+    }
+
+    /** The alarm outlives a killed process, and a stopped service it wakes would clear the stop notification. */
+    @Test
+    fun `a stop cancels the stationary heartbeat a killed process left armed`() {
+        mockkObject(StationaryHeartbeatScheduler)
+        every { StationaryHeartbeatScheduler.cancel(any()) } just Runs
+        try {
+            invokeOnDestroy()
+
+            verify { StationaryHeartbeatScheduler.cancel(any()) }
+        } finally {
+            unmockkObject(StationaryHeartbeatScheduler)
+        }
     }
 
     @Test
@@ -4659,6 +4697,25 @@ class LocationForegroundServiceTest {
         assertEquals(android.app.Service.START_NOT_STICKY, result)
         verify { androidNotificationManager.notify(NotificationHelper.STOPPED_NOTIFICATION_ID, stopped) }
         verify { TrackingWatchdogScheduler.scheduleLocationOffRetry(any()) }
+        verify(exactly = 0) { TrackingWatchdogScheduler.schedule(any()) }
+        verify { service.stopSelf() }
+    }
+
+    /** Only the user can grant it again, so retrying in silence would leave the phone dead without a word. */
+    @Test
+    fun `a start refused without the location permission turns tracking off and says why`() = runServiceTest {
+        makeCold()
+        every { deviceInfoHelper.hasLocationPermission() } returns false
+        refuseStartForeground()
+        val stopped = mockk<android.app.Notification>(relaxed = true)
+        every { notificationHelper.buildStoppedNotification(NotificationHelper.StopReason.PERMISSION, true) } returns stopped
+
+        val result = service.onStartCommand(null, 0, 1)
+        advanceUntilIdle()
+
+        assertEquals(android.app.Service.START_NOT_STICKY, result)
+        verify { dbHelper.saveSetting(SettingsKeys.TRACKING_ENABLED, "false") }
+        verify { androidNotificationManager.notify(NotificationHelper.STOPPED_NOTIFICATION_ID, stopped) }
         verify(exactly = 0) { TrackingWatchdogScheduler.schedule(any()) }
         verify { service.stopSelf() }
     }
