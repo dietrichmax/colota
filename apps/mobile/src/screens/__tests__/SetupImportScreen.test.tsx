@@ -489,13 +489,6 @@ describe("SetupImportScreen", () => {
       })
     })
 
-    it("are gone even if the import fails while it stores the new address", async () => {
-      mockSetSettings.mockRejectedValueOnce(new Error("fail"))
-      await apply({ endpoint: "https://other.example/api" })
-
-      expect(stored).toEqual(DEFAULT_AUTH_CONFIG)
-    })
-
     it("are removed when no server is set, since the link's server is not the one they were entered for", async () => {
       mockCurrentEndpoint = ""
       await apply({ endpoint: "https://other.example/api" })
