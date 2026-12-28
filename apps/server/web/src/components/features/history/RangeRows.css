@@ -2,19 +2,20 @@
   flex: 1;
   min-width: 0;
   display: grid;
-  grid-template: "name value" "text text" / 1fr auto;
+  grid-template: "name value" "text value" / 1fr auto;
   gap: var(--space-xxs) var(--space-md);
   font-size: var(--fs-body);
 }
 
 .range-row-name {
   grid-area: name;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .range-row-value {
   grid-area: value;
-  text-align: right;
+  align-self: center;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
@@ -23,7 +24,7 @@
   display: flex;
   gap: var(--space-xs);
   min-width: 0;
-  font-size: var(--fs-caption);
+  font-size: var(--fs-description);
   color: var(--color-text-secondary);
   overflow-wrap: anywhere;
 }
@@ -32,17 +33,9 @@
   flex: none;
 }
 
-.range-rows [data-picked="true"] :is(.range-row-name, .range-row-value) {
-  font-weight: 600;
-}
-
 .range-rows[data-one-line="true"] {
-  .history-row > button {
-    padding-block: var(--space-md);
-  }
-
   .range-row {
-    grid-template: "name text value" / 48px 1fr auto;
+    grid-template: "name text value" / 56px 1fr auto;
     align-items: baseline;
   }
 
@@ -54,6 +47,6 @@
 
   /* From where the places start. */
   .history-row-actions {
-    width: calc(100% - 48px - var(--space-md));
+    width: calc(100% - 56px - var(--space-md));
   }
 }

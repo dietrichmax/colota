@@ -77,7 +77,7 @@ test("points gone from the middle of a drive leave a straight line, and two trip
 })
 
 test("a day reads as stays and the trips between them, in order, from the first point to the last", () => {
-  const { entries, moving, points } = timelineOf(day())
+  const { entries, moving } = timelineOf(day())
 
   assert.deepEqual(
     entries.map((entry) => entry.kind),
@@ -88,7 +88,6 @@ test("a day reads as stays and the trips between them, in order, from the first 
   assert.equal(trip.kind === "trip" && trip.trip.index, 1)
   assert.deepEqual([(office as Stay).start, (office as Stay).end], [START + 90 * 60, START + 130 * 60])
   assert.equal(moving, 30 * 60)
-  assert.equal(points, 36)
 })
 
 test("a stay sits where its points were and counts nothing as distance, so standing still isn't travel", () => {
@@ -109,7 +108,7 @@ test("a day without movement is one stay, and a day without points has no entrie
     timelineOf(quiet).entries.map((entry) => entry.kind),
     ["stay"]
   )
-  assert.deepEqual(timelineOf([]), { entries: [], distance: 0, moving: 0, points: 0, track: [], edits: new Map() })
+  assert.deepEqual(timelineOf([]), { entries: [], distance: 0, moving: 0, track: [], edits: new Map() })
 })
 
 test("a stay ends in the zone of the point that ends it, so the times match the next trip after crossing zones", () => {
@@ -137,7 +136,7 @@ test("coming back to a place gives the stay the place's number again, so home re
   )
 })
 
-test("a stay within a named place's radius takes its name, one beyond it keeps only its number", () => {
+test("a stay within a named place's radius takes its name and no number, one beyond it keeps its number", () => {
   const named = (name: string, [latitude, longitude]: number[], radius: number) => ({
     id: "AAAAAAAAAAAAAAAAAAAAAA",
     name,
@@ -154,12 +153,25 @@ test("a stay within a named place's radius takes its name, one beyond it keeps o
 
   assert.deepEqual(stays(75), [
     [1, null],
-    [2, "Office"]
+    [null, "Office"]
   ])
   assert.deepEqual(stays(10), [
     [1, null],
     [2, null]
   ])
+})
+
+test("only places without a name are counted, so the first one of a day is Place 1 also after a named one", () => {
+  const home = { id: "A", name: "Home", latitude: HOME[0], longitude: HOME[1], radius: 75, added: START }
+  const stays = timelineOf(day(), [home]).entries.filter((entry): entry is Stay => entry.kind === "stay")
+
+  assert.deepEqual(
+    stays.map((stay) => [stay.name, stay.place]),
+    [
+      ["Home", null],
+      [null, 1]
+    ]
+  )
 })
 
 test("a stay a few hundred metres away is a new place, so the café next to the office keeps its own number", () => {

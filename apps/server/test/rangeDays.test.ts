@@ -78,7 +78,7 @@ test("a trip over local midnight counts in part on each day, as the app's summar
   )
 })
 
-test("places count across the range from its oldest day, so a number on the map is the same place on every day", () => {
+test("places without a name count across the range from its oldest day, so one visited on two days counts once", () => {
   // Wednesday goes the other way, so the day view would number the office 1 there and home 2.
   const { entries } = rangeDaysOf([...commute("2026-11-30", 6), ...commute("2026-12-02", 6, OFFICE, HOME)])
 
@@ -86,5 +86,17 @@ test("places count across the range from its oldest day, so a number on the map 
   assert.deepEqual(
     entries.flatMap((entry) => (entry.kind === "stay" ? [entry.place] : [])),
     [2, 1, 1, 2]
+  )
+  const home = { id: "A", name: "Home", latitude: HOME[0], longitude: HOME[1], radius: 75, added: 0 }
+  const named = rangeDaysOf([...commute("2026-11-30", 6), ...commute("2026-12-02", 6, OFFICE, HOME)], [home])
+  assert.deepEqual(
+    named.entries.flatMap((entry) => (entry.kind === "stay" ? [[entry.name, entry.place]] : [])),
+    [
+      [null, 1],
+      ["Home", null],
+      ["Home", null],
+      [null, 1]
+    ],
+    "a place with a name takes no number"
   )
 })

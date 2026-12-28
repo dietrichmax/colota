@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { countOf, type Point, zoneOf } from "./points.ts"
+import { type Point, zoneOf } from "./points.ts"
 import type { NamedPlace } from "../../../../../packages/shared/src/places.ts"
 import { dayEntriesOf, placeAt, placeNumbers } from "../../../../../packages/shared/src/stays.ts"
 import { type TripEdit, withListEdits } from "../../../../../packages/shared/src/tripEdits.ts"
@@ -27,10 +27,10 @@ export type Stay = {
   endZone: string
   latitude: number
   longitude: number
-  /** Numbers the day's places from 1 in order of the first visit; stays at the same place share it. */
-  place: number
-  /** The named place it is at, which titles it instead of its number. */
+  /** The named place it is at. */
   name: string | null
+  /** Numbers the places without a name from 1 in order of the first visit; stays at the same one share it. */
+  place: number | null
 }
 export type TripEntry = { kind: "trip"; trip: Trip<TrackPoint> }
 export type Entry = Stay | TripEntry
@@ -43,7 +43,6 @@ export type Timeline = {
   entries: Entry[]
   distance: number
   moving: number
-  points: number
   track: TrackPoint[]
   edits: Map<string, BoundaryAction>
 }
@@ -88,6 +87,7 @@ export function timelineOf(
       continue
     }
     const { from, to, latitude, longitude } = entry.stay
+    const name = placeAt(entry.stay, named)?.name ?? null
     entries.push({
       kind: "stay",
       start: from.timestamp,
@@ -96,15 +96,14 @@ export function timelineOf(
       endZone: zoneOf(to.point),
       latitude,
       longitude,
-      place: numberOf(entry.stay),
-      name: placeAt(entry.stay, named)?.name ?? null
+      name,
+      place: name === null ? numberOf(entry.stay) : null
     })
   }
   return {
     entries,
     distance: trips.reduce((sum, trip) => sum + trip.distance, 0),
     moving: trips.reduce((sum, trip) => sum + trip.endTime - trip.startTime, 0),
-    points: countOf(points),
     track,
     edits
   }

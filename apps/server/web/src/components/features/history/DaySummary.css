@@ -1,13 +1,6 @@
-.day-summary h2 {
-  margin: 0;
-  font-size: var(--fs-body);
-  font-weight: 600;
-  color: var(--color-text-secondary);
-}
-
 .day-stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(min-content, 1fr));
+  grid-template-columns: repeat(2, minmax(min-content, 1fr)) minmax(min-content, 0.7fr);
   gap: var(--space-md);
   margin: 0;
 }
@@ -18,7 +11,7 @@
 }
 
 .day-stats dt {
-  font-size: var(--fs-caption);
+  font-size: var(--fs-description);
   color: var(--color-text-secondary);
 }
 
@@ -30,22 +23,17 @@
   font-weight: 600;
 }
 
-.day-subtitle {
-  font-size: var(--fs-description);
-  color: var(--color-text-secondary);
-}
-
 .day-entry-time {
-  width: 48px;
+  width: 40px;
   flex: none;
-  font-size: var(--fs-caption);
+  font-size: var(--fs-description);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-secondary);
 }
 
 /* After the time, the mark and their gaps. */
 .day-entries {
-  --text-start: calc(48px + 28px + 2 * var(--space-md));
+  --text-start: calc(40px + 20px + 2 * var(--space-md));
 }
 
 .day-entries .history-row-actions {
@@ -58,11 +46,11 @@
   display: flex;
   flex-direction: column;
   font-size: var(--fs-body);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .day-entry-text span + span {
-  font-size: var(--fs-caption);
+  font-size: var(--fs-description);
   font-weight: 400;
   color: var(--color-text-secondary);
 }

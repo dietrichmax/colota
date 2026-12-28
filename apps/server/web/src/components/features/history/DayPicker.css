@@ -1,45 +1,35 @@
-/* A range across two years takes two lines. */
-.day-picker {
+.day-title {
   flex: 1;
   min-width: 0;
-  display: flex;
-  align-items: center;
 }
 
-/* Wide enough for any day, so stepping through days doesn't move the arrow after it. */
-.day-picker-date {
-  min-width: 176px;
+/* A range over two years takes two lines. */
+.day-title button {
+  min-height: 40px;
+  max-width: calc(100% + var(--space-sm));
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: var(--space-xs);
-  height: 40px;
-  padding: 0 var(--space-xs);
+  margin-left: calc(-1 * var(--space-sm));
+  padding: 0 var(--space-xs) 0 var(--space-sm);
   border: 0;
   border-radius: var(--radius-sm);
   background-color: transparent;
   color: var(--color-text);
-  font: 600 var(--fs-label) / 1.2 var(--font);
+  font: 600 var(--fs-heading) / 1.2 var(--font);
+  text-align: left;
   text-wrap: balance;
   cursor: pointer;
-  outline-offset: 2px;
 }
 
-.day-picker-date svg {
+.day-title svg {
   flex: none;
   color: var(--color-text-secondary);
 }
 
 @media (pointer: coarse) {
-  .day-picker-date {
-    height: 48px;
-  }
-}
-
-/* Under the title on a phone the arrows sit at the edges. */
-@media (max-width: 700px) {
-  .day-picker-date {
-    flex: 1;
+  .day-title button {
+    min-height: 48px;
   }
 }
 

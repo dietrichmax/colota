@@ -6,7 +6,7 @@
 import type { Stay, TripEntry } from "../../../history/timeline.ts"
 import type { SplitBlocked } from "../../../../../../../packages/shared/src/trips.ts"
 import { ListTooLong, UnreadableList } from "../../../utils/sealedList.ts"
-import { distance, duration, endOf, startOf, stayTitle } from "./entryText.ts"
+import { distance, duration, stayTitle, timesOf } from "./entryText.ts"
 
 /** A speed in m/s as whole km/h, since the web UI is metric. */
 export const speed = (metersPerSecond: number) => `${Math.round(metersPerSecond * 3.6).toLocaleString()} km/h`
@@ -26,7 +26,7 @@ export function tripTitle({ trip }: TripEntry, from: Stay | null, to: Stay | nul
 
 /** "07:58–08:31 · 24.6 km · 33 min · avg 45 km/h" */
 export const tripLine = (entry: TripEntry) =>
-  `${startOf(entry)}–${endOf(entry)} · ${distance(entry.trip.distance)} · ${duration(entry.trip.endTime - entry.trip.startTime)} · avg ${speed(averageSpeed(entry))}`
+  `${timesOf(entry)} · ${distance(entry.trip.distance)} · ${duration(entry.trip.endTime - entry.trip.startTime)} · avg ${speed(averageSpeed(entry))}`
 
 /** Why a split or merge wasn't saved. */
 export function editProblem(error: unknown): string {

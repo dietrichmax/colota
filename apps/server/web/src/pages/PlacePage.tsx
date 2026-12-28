@@ -27,7 +27,7 @@ import { useMounted } from "../hooks/useMounted.ts"
 import { usePlaces } from "../hooks/usePlaces.ts"
 import { withoutPlace, withPlace } from "../../../../../packages/shared/src/places.ts"
 import { samePlaceAs } from "../places/mergePlaces.ts"
-import { type HistoryStay, visitsOf } from "../places/visits.ts"
+import { type Visit, visitsOf } from "../places/visits.ts"
 import { today } from "../utils/dates.ts"
 import "../components/features/map/PlaceMapFrame.css"
 import "./PlacesPage.css"
@@ -48,7 +48,7 @@ type Props = {
   onRetry: () => void
   backLabel: string
   onBack: () => void
-  onOpenVisit: (visit: HistoryStay) => void
+  onOpenVisit: (visit: Visit) => void
 }
 
 /** One named place: its numbers, its visits newest first and its circle, with Rename and Delete, and Merge for a place it overlaps. */
@@ -83,7 +83,7 @@ export function PlacePage({
   const same = place && list && samePlaceAs(place, list)
   const now = today()
   const stats = visits && placeStats(visits, now)
-  const open = (visit: HistoryStay) => (event: MouseEvent) => {
+  const open = (visit: Visit) => (event: MouseEvent) => {
     event.preventDefault()
     onOpenVisit(visit)
   }
@@ -143,7 +143,7 @@ export function PlacePage({
                   <Card aria-label="Visits, newest first">
                     <ol className="place-visits">
                       {visits.slice(0, shown).map((visit) => {
-                        const { day, time, length, from } = visitText(visit, places!, now)
+                        const { day, time, length, from } = visitText(visit, now)
                         return (
                           <li key={visit.start}>
                             <a href="#history" onClick={open(visit)}>

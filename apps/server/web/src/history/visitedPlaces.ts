@@ -34,7 +34,7 @@ export function usualPlace(days: RangeDay[]): string | null {
 /** The places of some of a range's days, whose place numbers count across the range. */
 export function visitedPlaces(days: RangeDay[], usual: string | null): VisitedPlaces {
   const named = new Map<string, number>()
-  const unnamed = new Set<number>()
+  const unnamed = new Set<number | null>()
   for (const { name, place, start, end } of staysOf(days)) {
     if (name === null) unnamed.add(place)
     else named.set(name, (named.get(name) ?? 0) + end - start)

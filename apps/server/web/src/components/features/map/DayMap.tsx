@@ -13,11 +13,11 @@ import {
   addLayers,
   coordinatesOf,
   dotsOf,
-  featuresOf,
   highlight,
   type LngLat,
   nameDrawnRings,
-  positionOf
+  positionOf,
+  showEntries
 } from "./dayLayers.ts"
 import { CompassButton } from "./CompassButton.tsx"
 import { FullScreenButton } from "./FullScreenButton.tsx"
@@ -38,23 +38,23 @@ const CARD_PADDING = { ...MAP_PADDING, bottom: 200 }
 const REACH = 8
 
 // Beside a trip its label leaves the line in sight; this near an edge MapLibre finds the side with room.
-const LABEL_ROOM = { width: 240, height: 80 }
+const LABEL_ROOM = { width: 272, height: 80 }
 
-// Clear of a stay's ring, and under it also of its name.
+// Clear of the circle around a picked stay, and under it also of its name.
 const STAY_OFFSET: Offset = {
   center: [0, 0],
-  bottom: [0, -16],
-  "bottom-left": [0, -16],
-  "bottom-right": [0, -16],
-  top: [0, 40],
-  "top-left": [0, 40],
-  "top-right": [0, 40],
-  left: [16, 0],
-  right: [-16, 0]
+  bottom: [0, -32],
+  "bottom-left": [0, -32],
+  "bottom-right": [0, -32],
+  top: [0, 52],
+  "top-left": [0, 52],
+  "top-right": [0, 52],
+  left: [32, 0],
+  right: [-32, 0]
 }
 
 /** Where the map was clicked to pick an entry. */
-type Spot = { at: LngLat; anchor?: "right" }
+type Spot = { at: LngLat; anchor?: "right"; offset: Offset }
 
 function boundsOf(entries: Entry[], position: LngLat | null): LngLatBounds | null {
   const all = [...entries.flatMap(coordinatesOf), ...(position ? [position] : [])]
@@ -73,10 +73,10 @@ function fitTo(map: MapLibre, entries: Entry[], selected: number[], position: Ln
 }
 
 function spotOf(map: MapLibre, entry: Entry, { point, lngLat }: MapMouseEvent): Spot {
-  if (entry.kind === "stay") return { at: coordinatesOf(entry)[0] }
+  if (entry.kind === "stay") return { at: coordinatesOf(entry)[0], offset: STAY_OFFSET }
   const { width, height } = LABEL_ROOM
   const room = point.x > width && point.y > height && point.y < map.getContainer().clientHeight - height
-  return { at: [lngLat.lng, lngLat.lat], anchor: room ? "right" : undefined }
+  return { at: [lngLat.lng, lngLat.lat], anchor: room ? "right" : undefined, offset: 16 }
 }
 
 type Props = {
@@ -86,7 +86,7 @@ type Props = {
   /** Names the selection at the spot that was clicked, except on a phone, where a card in `children` does. */
   spotLabel?: ReactNode
   children?: ReactNode
-  /** Draws every trip in one colour, for a range whose entries come from many days. */
+  /** Draws every trip in one colour and names only named stays, for a range whose entries come from many days. */
   oneColor?: boolean
   label: string
   onSelect: (entry: number | null) => void
@@ -146,7 +146,7 @@ export function DayMap({
     created.on("style.load", () => {
       addLayers(created)
       const { entries, selected, oneColor, position, dots } = latest.current
-      ;(created.getSource("day") as GeoJSONSource).setData(featuresOf(entries, oneColor))
+      showEntries(created, entries, oneColor)
       ;(created.getSource("position") as GeoJSONSource).setData(positionOf(position))
       ;(created.getSource("dots") as GeoJSONSource).setData(dotsOf(dots))
       highlight(created, entries, selected, !oneColor)
@@ -196,7 +196,7 @@ export function DayMap({
   const [longitude, latitude] = position ?? []
   useEffect(() => {
     const current = map.current!
-    ;(current.getSource("day") as GeoJSONSource | undefined)?.setData(featuresOf(entries, oneColor))
+    showEntries(current, entries, oneColor)
     if ((!entries.length && !position) || (fitOnce && fitted.current) || (spot && selected.length)) return
     // A named place changes the entries but not the pick, so the map stays on it.
     fitTo(current, entries, selected, position, false)
@@ -232,7 +232,8 @@ export function DayMap({
       closeOnClick: false,
       focusAfterOpen: false,
       maxWidth: "none",
-      offset: spot.anchor ? 6 : STAY_OFFSET
+      offset: spot.offset,
+      padding: MAP_PADDING
     })
     popup.setLngLat(spot.at).setDOMContent(spotBox).addTo(map.current!)
     return () => void popup.remove()

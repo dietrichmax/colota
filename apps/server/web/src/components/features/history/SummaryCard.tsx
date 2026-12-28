@@ -10,17 +10,15 @@ import "./DaySummary.css"
 type Props = {
   id: string
   label: string
-  subtitle: string | null
   /** Null while loading, which shows placeholder lines. */
   children: ReactNode | null
 }
 
 /** The list beside the map: the stats and entries of the dates above it, or placeholder lines while they load. */
-export function SummaryCard({ id, label, subtitle, children }: Props) {
+export function SummaryCard({ id, label, children }: Props) {
   return (
     <aside className="day-summary" id={id} aria-label={label}>
       <Card>
-        {subtitle && <p className="day-subtitle">{subtitle}</p>}
         {children ?? (
           <div className="day-skeleton" aria-hidden="true">
             {Array.from({ length: 6 }, (_, i) => (

@@ -41,12 +41,6 @@ export function startOfWeek(date: string): string {
   return addDays(date, -((noon(date).getUTCDay() + 6) % 7))
 }
 
-/** The ISO week, which counts from the one that holds the year's first Thursday. */
-export function weekNumber(date: string): number {
-  const thursday = addDays(startOfWeek(date), 3)
-  return Math.floor(daysBetween(startOfYear(thursday), thursday) / 7) + 1
-}
-
 export const startOfMonth = (date: string) => `${date.slice(0, 7)}-01`
 
 export function endOfMonth(date: string): string {
@@ -175,10 +169,6 @@ export function kindOf(range: DateRange): string {
   return unit === "days" ? `${lengthOf(range)} days` : unit
 }
 
-/** The days of a range up to today, the ones that can hold points. */
-export const daysSoFar = (range: DateRange, today: string) =>
-  range.from > today ? 0 : lengthOf({ from: range.from, to: range.to < today ? range.to : today })
-
 const yearOf = (date: string) => date.slice(0, 4)
 
 /** "30 Nov - 6 Dec", with the year when the range leaves this one; "November 2025" for a whole month, "2025" for a year. */
@@ -192,7 +182,7 @@ export function spanOf(range: DateRange, today: string): string {
 }
 
 /** "This week" for a range a preset gives today, else null. */
-export function presetLabel(range: DateRange, today: string): string | null {
+function presetLabel(range: DateRange, today: string): string | null {
   const preset = presetOf(range, today)
   return preset && PRESETS.find((entry) => entry.preset === preset)!.label
 }

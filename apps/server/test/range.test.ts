@@ -2,9 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
   datesOf,
-  weekNumber,
   anchorOf,
-  daysSoFar,
   presetOf,
   presetRange,
   rangeAround,
@@ -73,12 +71,6 @@ test("the arrows keep the kind of range: a week steps by a week, a month by a wh
   assert.equal(stepLabel({ from: "2026-03-01", to: "2026-03-31" }, 1), "Next month")
 })
 
-test("active days count only the days up to today, so this month isn't measured against days still to come", () => {
-  assert.equal(daysSoFar(presetRange("thisMonth", SUNDAY), SUNDAY), 6)
-  assert.equal(daysSoFar(presetRange("lastMonth", SUNDAY), SUNDAY), 30)
-  assert.equal(daysSoFar({ from: "2026-12-07", to: "2026-12-09" }, SUNDAY), 0)
-})
-
 test("the picker names a preset with its dates, and a range no preset gives by its dates alone", () => {
   assert.match(rangeName(presetRange("thisWeek", SUNDAY), SUNDAY), /^This week · /)
   assert.match(rangeName(presetRange("lastMonth", SUNDAY), SUNDAY), /^Last month · /)
@@ -101,14 +93,6 @@ test("the picker's dates always carry the year, a month or year stands without d
   assert.match(turn, /2026/)
   assert.doesNotMatch(datesOf({ from: "2026-11-01", to: "2026-11-30" }), /30/)
   assert.equal(datesOf({ from: "2026-01-01", to: "2026-12-31" }), "2026")
-})
-
-test("a week is numbered as ISO calendars do, by the year that holds its Thursday", () => {
-  assert.equal(weekNumber("2026-12-07"), 50)
-  assert.equal(weekNumber("2025-12-29"), 1)
-  assert.equal(weekNumber("2026-12-28"), 53)
-  assert.equal(weekNumber("2027-01-03"), 53)
-  assert.equal(weekNumber("2027-01-04"), 1)
 })
 
 test("the span switch keeps the date in view: Week opens the week around it, Month the month, Day the day itself", () => {

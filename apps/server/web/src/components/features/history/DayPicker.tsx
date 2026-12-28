@@ -29,7 +29,7 @@ import "./DayPicker.css"
 
 type Props = { range: DateRange; today: string; onChange: (range: DateRange) => void }
 
-/** The shown day or range between previous and next, as in the app; it opens the presets and a calendar. */
+/** The shown day or range as the page's title, which opens the presets and a calendar, with previous and next. */
 export function DayPicker({ range, today, onChange }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const closeBeside = useCloseBeside(dialog)
@@ -72,29 +72,33 @@ export function DayPicker({ range, today, onChange }: Props) {
   }
 
   return (
-    <div className="day-picker">
-      <IconButton label={stepLabel(range, -1)} onClick={() => onChange(stepRange(range, -1))}>
-        <ChevronLeftIcon />
-      </IconButton>
-      <button
-        ref={date}
-        type="button"
-        id="day-picker-date"
-        className="pressable day-picker-date"
-        aria-haspopup="dialog"
-        aria-label={`Choose dates, ${name}`}
-        onClick={show}
-      >
-        <span>{single ? name : datesOf(range)}</span>
-        <ChevronDownIcon size={16} />
-      </button>
-      <IconButton
-        label={stepLabel(range, 1)}
-        onClick={() => onChange(stepRange(range, 1))}
-        disabled={range.to >= today}
-      >
-        <ChevronRightIcon />
-      </IconButton>
+    <>
+      <h1 className="day-title" id="day-title" tabIndex={-1}>
+        <button
+          ref={date}
+          type="button"
+          id="day-picker-date"
+          className="pressable"
+          aria-haspopup="dialog"
+          aria-label={`${name}, choose dates`}
+          onClick={show}
+        >
+          <span>{single ? name : datesOf(range)}</span>
+          <ChevronDownIcon size={16} />
+        </button>
+      </h1>
+      <div className="day-steps">
+        <IconButton label={stepLabel(range, -1)} onClick={() => onChange(stepRange(range, -1))}>
+          <ChevronLeftIcon />
+        </IconButton>
+        <IconButton
+          label={stepLabel(range, 1)}
+          onClick={() => onChange(stepRange(range, 1))}
+          disabled={range.to >= today}
+        >
+          <ChevronRightIcon />
+        </IconButton>
+      </div>
       <dialog ref={dialog} className="day-picker-dialog floating" aria-label="Choose dates" {...closeBeside}>
         <div className="day-picker-body" key={opens}>
           <div className="day-picker-presets">
@@ -146,6 +150,6 @@ export function DayPicker({ range, today, onChange }: Props) {
           </div>
         </div>
       </dialog>
-    </div>
+    </>
   )
 }

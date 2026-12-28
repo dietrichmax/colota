@@ -2,18 +2,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-md);
+  gap: var(--space-xs);
 }
 
-.day-header > .span-switch {
-  flex: 1 1 100%;
-}
-
-.day-actions {
+:is(.day-actions, .day-steps) {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
-  margin-left: auto;
 }
 
 /* The figures beside the map say it; on a phone the map stands alone, so the date carries it. */
@@ -22,13 +16,28 @@
 }
 
 @media (min-width: 701px) {
-  .day-header h1 {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  .day-header > .span-switch {
+    flex: 1 1 100%;
+  }
+
+  /* The last glyph ends where the list does. */
+  .day-actions {
+    margin-right: calc(-1 * var(--space-sm));
+  }
+}
+
+/* Two months and a year fit beside the four buttons on one line. */
+@media (min-width: 701px) and (pointer: fine) {
+  :is(.day-actions, .day-steps) .button.icon-button {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* Side by side, a finger's target only grows up and down. */
+@media (min-width: 701px) and (pointer: coarse) {
+  :is(.day-actions, .day-steps) .button.icon-button::after {
+    inset-inline: 0;
   }
 }
 
@@ -36,7 +45,7 @@
 @media (min-width: 701px) and (min-height: 500px) {
   /* A row reached by keyboard or picked on the map stops below the header. */
   .day-header ~ * :is(li, a, button) {
-    scroll-margin-top: 132px;
+    scroll-margin-top: 116px;
   }
 
   .day-header {
@@ -49,18 +58,38 @@
   }
 }
 
-/* The dates and the spans each take a row under the title. */
 @media (max-width: 700px) {
-  .day-header > :is(.day-picker, .day-glance, .span-switch) {
-    order: 1;
-    flex: 1 1 100%;
+  .day-header {
+    display: grid;
+    grid-template: "title actions actions" "glance glance glance" "spans spans steps" / 1fr auto auto;
+  }
+
+  .day-title {
+    grid-area: title;
+  }
+
+  :is(.day-actions, .day-steps) {
+    gap: var(--space-sm);
+  }
+
+  .day-actions {
+    grid-area: actions;
+    justify-self: end;
   }
 
   .day-glance {
+    grid-area: glance;
     display: block;
-    margin-top: calc(-1 * var(--space-sm));
-    text-align: center;
     font-size: var(--fs-description);
     color: var(--color-text-secondary);
+  }
+
+  .day-header > .span-switch {
+    grid-area: spans;
+  }
+
+  .day-steps {
+    grid-area: steps;
+    justify-self: end;
   }
 }

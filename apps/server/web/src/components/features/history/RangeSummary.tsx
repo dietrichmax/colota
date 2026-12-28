@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { daysBetween, type DateRange, daysSoFar, presetLabel, unitOf, weekNumber } from "../../../history/range.ts"
+import { daysBetween, type DateRange, unitOf } from "../../../history/range.ts"
 import type { RangeDays } from "../../../history/rangeDays.ts"
 import { Button } from "../../ui/Button.tsx"
 import { distance, duration } from "./entryText.ts"
@@ -14,7 +14,6 @@ import { Stats, SummaryCard } from "./SummaryCard.tsx"
 type Props = {
   id: string
   range: DateRange
-  today: string
   found: RangeDays | null
   selected: string | null
   onSelect: (date: string | null) => void
@@ -23,48 +22,34 @@ type Props = {
 }
 
 /** The totals of a range, as the app's summary shows a period, over its days, or a year's months. */
-export function RangeSummary({ id, range, today, found, selected, onSelect, onOpenDay, onOpenMonth }: Props) {
+export function RangeSummary({ id, range, found, selected, onSelect, onOpenDay, onOpenMonth }: Props) {
   const unit = unitOf(range)
   const oneLine = daysBetween(range.from, range.to) >= 7
   return (
-    <SummaryCard
-      id={id}
-      label="Summary"
-      subtitle={unit === "week" ? `Week ${weekNumber(range.from)}` : presetLabel(range, today)}
-    >
+    <SummaryCard id={id} label="Summary">
       {found && (
         <>
           <Stats
             stats={[
               { value: distance(found.distance), label: "distance" },
               { value: duration(found.moving), label: "on trips" },
-              // A phone in a zone ahead of the browser can already have points on the browser's tomorrow.
-              {
-                value: `${found.days.length} of ${Math.max(found.days.length, daysSoFar(range, today))}`,
-                label: "active days"
-              }
+              { value: found.days.length.toLocaleString(), label: found.days.length === 1 ? "day" : "days" }
             ]}
           />
           {unit === "year" ? (
-            <>
-              <h2>Months</h2>
-              <RangeRows rows={monthRows(range, found)} onPress={onOpenMonth} />
-            </>
+            <RangeRows rows={monthRows(range, found)} onPress={onOpenMonth} />
           ) : (
-            <>
-              <h2>Days</h2>
-              <RangeRows
-                rows={dayRows(range, found, oneLine)}
-                oneLine={oneLine}
-                picked={selected}
-                onPress={(date) => onSelect(date === selected ? null : date)}
-                actions={
-                  <Button variant="plain" onClick={() => onOpenDay(selected!)}>
-                    Open day
-                  </Button>
-                }
-              />
-            </>
+            <RangeRows
+              rows={dayRows(range, found, oneLine)}
+              oneLine={oneLine}
+              picked={selected}
+              onPress={(date) => onSelect(date === selected ? null : date)}
+              actions={
+                <Button variant="plain" onClick={() => onOpenDay(selected!)}>
+                  Open day
+                </Button>
+              }
+            />
           )}
         </>
       )}
