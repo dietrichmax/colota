@@ -52,6 +52,11 @@
   cursor: pointer;
 }
 
+.menu li button:disabled {
+  color: var(--color-text-secondary);
+  cursor: default;
+}
+
 .menu li svg {
   flex: none;
   color: var(--color-text-secondary);

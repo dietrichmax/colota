@@ -4,7 +4,7 @@
  */
 
 import { type Point, UNKNOWN } from "./points.ts"
-import type { DateRange } from "./range.ts"
+import { type DateRange, unitOf } from "./range.ts"
 import { colorAt, type TrackPoint } from "./timeline.ts"
 import type { ExportFormat, ExportRow } from "./exportText.ts"
 import { convertTrips } from "./tripExport.ts"
@@ -50,6 +50,12 @@ export const EXPORT_FORMATS: {
 ]
 
 const scaled = (value: number, by: number) => (value === UNKNOWN ? null : value / by)
+
+/** Why a year can't be exported and what to do instead. */
+export const yearNote = (range: DateRange) =>
+  unitOf(range) === "year"
+    ? "A year shows fewer points. Export your whole history under Settings › Export & import."
+    : undefined
 
 /** A point in the units of the app's export, from those of FORMATS.md. */
 export const exportRow = (point: Point): ExportRow => ({

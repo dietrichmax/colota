@@ -4,7 +4,7 @@
  */
 
 import { formatDate, spanOf } from "../../../history/range.ts"
-import { viewerDate } from "../../../utils/dates.ts"
+import { viewerDate, weekdayDate } from "../../../utils/dates.ts"
 import { ListTooLong, UnreadableList } from "../../../utils/sealedList.ts"
 import type { StepProgress } from "../../../history/readHistory.ts"
 import type { NamedPlace } from "../../../../../../../packages/shared/src/places.ts"
@@ -23,15 +23,16 @@ export const addedText = (place: NamedPlace, today: string) => dayText(addedOn(p
 export const elsewhereText = (name: string) =>
   `Every stay within the distance below gets this name, on every day. ${name} keeps the stays nearer to it.`
 
+export const countText = (places: number) => (places === 1 ? "1 place" : `${places.toLocaleString()} places`)
+
 export const countingText = (progress: StepProgress | null) =>
   `Counting visits in your history${progress?.total ? `, ${Math.floor((progress.done / progress.total) * 100)}%` : ""}`
 
 /** A visit's row: its day, its time and length, and where the trip there started, if that day shows it. */
 export function visitText(visit: Visit, today: string) {
   const { date, before } = visit
-  const year = date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric"
   return {
-    day: formatDate(date, { weekday: "short", day: "numeric", month: "short", year }),
+    day: weekdayDate(date, today),
     time: timesOf(visit),
     length: duration(visit.end - visit.start),
     from: before && `from ${stayTitle(before)}`

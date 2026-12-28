@@ -14,6 +14,7 @@ type MenuItem = {
   icon: ReactNode
   /** Set on the items of a choice, true on the one that holds. */
   current?: boolean
+  disabled?: boolean
   onSelect: () => void
 }
 
@@ -50,12 +51,13 @@ export function Menu({ label, trigger, head, items }: Props) {
         <div className="menu-body">
           {head}
           <ul>
-            {items.map(({ label, sub, icon, current, onSelect }, index) => (
+            {items.map(({ label, sub, icon, current, disabled, onSelect }, index) => (
               <li key={index}>
                 <button
                   type="button"
                   className="pressable"
                   aria-pressed={current}
+                  disabled={disabled}
                   onClick={() => {
                     close()
                     onSelect()

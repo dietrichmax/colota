@@ -10,10 +10,13 @@ import { MAP_ANIMATION_DURATION_MS } from "../../../../../../../packages/shared/
 import { circleOf } from "../../../places/circle.ts"
 import { mapName } from "../history/entryText.ts"
 import { CompassButton } from "./CompassButton.tsx"
+import { FloatingCredits } from "./FloatingCredits.tsx"
 import { MapCredits } from "./MapCredits.tsx"
 import { useMapCredits } from "../../../hooks/useMapCredits.ts"
 import { useMapProblem } from "../../../hooks/useMapProblem.ts"
-import { DARK, MAP_PADDING, styleOf, token, transformRequest } from "./mapSetup.ts"
+import { useSheetPan } from "../../../hooks/useSheetPan.ts"
+import type { SheetPosition } from "../../ui/sheetPosition.ts"
+import { DARK, paddingOver, styleOf, token, transformRequest } from "./mapSetup.ts"
 import { MapUnavailable } from "./MapUnavailable.tsx"
 import { ZoomButtons } from "./ZoomButtons.tsx"
 import "./DayMap.css"
@@ -28,6 +31,8 @@ type Props = {
   label: string
   /** Lets the map be moved and zoomed, with its buttons and credits on it; without it the map only shows. */
   interactive?: boolean
+  /** Where a phone's sheet over an interactive map stands; left out without one. */
+  sheet?: SheetPosition
   /** The place whose circle an interactive map draws; the others show their pin alone. */
   marked?: string | null
   onMark?: (id: string | null) => void
@@ -103,11 +108,14 @@ function addLayers(map: MapLibre, places: MapPlace[]) {
   })
 }
 
-function fit(map: MapLibre, places: MapPlace[], interactive: boolean, animate: boolean) {
+type Shown = Pick<Props, "places" | "interactive" | "sheet">
+
+function fit(map: MapLibre, { places, interactive, sheet }: Shown, animate: boolean) {
   const ring = places.flatMap(({ latitude, longitude, radius }) => circleOf(latitude, longitude, radius))
   const bounds = ring.reduce((box, point) => box.extend(point), new LngLatBounds(ring[0], ring[0]))
   map.fitBounds(bounds, {
-    padding: interactive ? MAP_PADDING : 32,
+    padding: interactive ? paddingOver(map, sheet) : 32,
+    absolutePadding: true,
     maxZoom: 17,
     animate,
     duration: MAP_ANIMATION_DURATION_MS
@@ -115,7 +123,7 @@ function fit(map: MapLibre, places: MapPlace[], interactive: boolean, animate: b
 }
 
 /** Places with the circles within which a stay takes their names, fitted to show them all. */
-export function PlaceMap({ places, label, interactive = false, marked = null, onMark, onOpen }: Props) {
+export function PlaceMap({ places, label, interactive = false, sheet, marked = null, onMark, onOpen }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibre | null>(null)
   const [shownMap, setShownMap] = useState<MapLibre | null>(null)
@@ -138,7 +146,7 @@ export function PlaceMap({ places, label, interactive = false, marked = null, on
     setShownMap(created)
     watch(created)
     watchProblem(created)
-    fit(created, places, interactive, false)
+    fit(created, { places, interactive, sheet }, false)
     created.on("style.load", () => {
       const { places, marked } = latest.current
       addLayers(created, places)
@@ -164,11 +172,13 @@ export function PlaceMap({ places, label, interactive = false, marked = null, on
     }
   }, [interactive])
 
+  useSheetPan(map, sheet)
+
   const shape = JSON.stringify(places)
   useEffect(() => {
     const current = map.current!
     ;(current.getSource("place") as GeoJSONSource | undefined)?.setData(featuresOf(places))
-    fit(current, places, interactive, true)
+    fit(current, { places, interactive, sheet }, true)
   }, [shape])
 
   useEffect(() => {
@@ -192,11 +202,12 @@ export function PlaceMap({ places, label, interactive = false, marked = null, on
       )}
       {interactive && !problem && (
         <div className="day-map-controls">
-          <ZoomButtons map={map} />
+          {sheet === undefined && <ZoomButtons map={map} />}
           {shownMap && <CompassButton map={shownMap} />}
         </div>
       )}
-      {!problem && credits.length > 0 && (
+      {!problem && interactive && <FloatingCredits credits={credits} />}
+      {!problem && !interactive && credits.length > 0 && (
         <figcaption>
           <MapCredits credits={credits} />
         </figcaption>

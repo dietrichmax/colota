@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { exportFile, exportRow } from "../web/src/history/exportFile.ts"
+import { exportFile, exportRow, yearNote } from "../web/src/history/exportFile.ts"
 import { type Point, UNKNOWN } from "../web/src/history/points.ts"
 import { timelineOf, type TripEntry } from "../web/src/history/timeline.ts"
 
@@ -98,4 +98,9 @@ test("a trip's page saves its trip under the trip's number and date, as the app'
     exportFile("gpx", [second], { from: "2026-11-16", to: "2026-11-16" }, true).name,
     "colota_trip2_2026-11-16.gpx"
   )
+})
+
+test("a year, whose points are thinned, says where the whole history can be exported", () => {
+  assert.match(yearNote({ from: "2026-01-01", to: "2026-12-31" })!, /Export your whole history/)
+  assert.equal(yearNote({ from: "2026-11-01", to: "2026-11-30" }), undefined)
 })

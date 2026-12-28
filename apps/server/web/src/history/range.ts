@@ -154,9 +154,11 @@ export function rangeAround(range: DateRange, date: string): DateRange {
   return spanRange(unit === "days" ? "day" : unit, date)
 }
 
+export const holds = ({ from, to }: DateRange, date: string) => from <= date && date <= to
+
 /** The date a switch to another span keeps: the picked day, else today while the range holds it, else its last day. */
 export const anchorOf = (range: DateRange, today: string, picked: string | null) =>
-  picked ?? (range.from <= today && today <= range.to ? today : range.to)
+  picked ?? (holds(range, today) ? today : range.to)
 
 /** "Previous week", "Next 10 days": what the arrows beside the picker do. */
 export function stepLabel(range: DateRange, direction: -1 | 1): string {

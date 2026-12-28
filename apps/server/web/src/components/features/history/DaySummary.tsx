@@ -12,7 +12,6 @@ import { HistoryRow } from "./HistoryRow.tsx"
 import { Stats, SummaryCard } from "./SummaryCard.tsx"
 
 type Props = {
-  id: string
   timeline: Timeline | null
   selected: number | null
   onSelect: (entry: number | null) => void
@@ -20,20 +19,11 @@ type Props = {
   actions: ReactNode
 }
 
-export function DaySummary({ id, timeline, ...list }: Props) {
-  return (
-    <SummaryCard id={id} label="Day summary">
-      {timeline && <DayEntries timeline={timeline} {...list} />}
-    </SummaryCard>
-  )
+export function DaySummary({ timeline, ...list }: Props) {
+  return <SummaryCard label="Day summary">{timeline && <DayEntries timeline={timeline} {...list} />}</SummaryCard>
 }
 
-function DayEntries({
-  timeline,
-  selected,
-  onSelect,
-  actions
-}: Omit<Props, "id" | "timeline"> & { timeline: Timeline }) {
+function DayEntries({ timeline, selected, onSelect, actions }: Omit<Props, "timeline"> & { timeline: Timeline }) {
   const trips = timeline.entries.filter((entry) => entry.kind === "trip").length
   const stats = [
     { value: distance(timeline.distance), label: "distance" },

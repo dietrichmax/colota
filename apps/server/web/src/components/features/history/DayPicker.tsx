@@ -14,6 +14,8 @@ import {
   PRESETS,
   datesOf,
   rangeName,
+  type Span,
+  spanOf,
   stepLabel,
   stepRange
 } from "../../../history/range.ts"
@@ -22,15 +24,22 @@ import { Button } from "../../ui/Button.tsx"
 import { Calendar } from "./Calendar.tsx"
 import { RangeFields } from "./RangeFields.tsx"
 import { useCloseBeside } from "../../../hooks/useCloseBeside.ts"
-import { shortDate } from "../../../utils/dates.ts"
+import { weekdayDate, shortDate } from "../../../utils/dates.ts"
 import { IconButton } from "../../ui/IconButton.tsx"
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "../../ui/icons.tsx"
+import { SpanSwitch } from "./SpanSwitch.tsx"
 import "./DayPicker.css"
 
-type Props = { range: DateRange; today: string; onChange: (range: DateRange) => void }
+type Props = {
+  range: DateRange
+  today: string
+  onChange: (range: DateRange) => void
+  /** Day, Week, Month and Year in the dialog, on a phone, whose header is one line with this year left out. */
+  onSpan?: (span: Span) => void
+}
 
 /** The shown day or range as the page's title, which opens the presets and a calendar, with previous and next. */
-export function DayPicker({ range, today, onChange }: Props) {
+export function DayPicker({ range, today, onChange, onSpan }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const closeBeside = useCloseBeside(dialog)
   const date = useRef<HTMLButtonElement>(null)
@@ -41,6 +50,7 @@ export function DayPicker({ range, today, onChange }: Props) {
   const [shown, setShown] = useState(today)
   const single = range.from === range.to
   const name = single ? shortDate(range.from) : rangeName(range, today)
+  const brief = single ? weekdayDate(range.from, today) : spanOf(range, today)
   const current = presetOf(range, today)
   const ready = custom && appliable(custom, today)
   const error = custom && rangeError(custom, today)
@@ -83,7 +93,7 @@ export function DayPicker({ range, today, onChange }: Props) {
           aria-label={`${name}, choose dates`}
           onClick={show}
         >
-          <span>{single ? name : datesOf(range)}</span>
+          <span>{onSpan ? brief : single ? name : datesOf(range)}</span>
           <ChevronDownIcon size={16} />
         </button>
       </h1>
@@ -101,6 +111,15 @@ export function DayPicker({ range, today, onChange }: Props) {
       </div>
       <dialog ref={dialog} className="day-picker-dialog floating" aria-label="Choose dates" {...closeBeside}>
         <div className="day-picker-body" key={opens}>
+          {onSpan && (
+            <SpanSwitch
+              range={range}
+              onPick={(span) => {
+                onSpan(span)
+                close()
+              }}
+            />
+          )}
           <div className="day-picker-presets">
             {PRESETS.map(({ preset, label }) => (
               <button

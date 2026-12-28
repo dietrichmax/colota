@@ -11,7 +11,8 @@ type Props = {
   text?: string
   /** While it loads again. The button stays pressable, so it keeps the focus. */
   busy?: boolean
-  onRetry: () => void
+  /** Left out where trying again would cost more than the map is worth. */
+  onRetry?: () => void
 }
 
 /** Covers the box of a map that couldn't load. */
@@ -20,9 +21,11 @@ export function MapUnavailable({ text, busy = false, onRetry }: Props) {
     <div className="map-unavailable" role="alert">
       <p className="map-unavailable-title">Map unavailable</p>
       {text && <p>{text}</p>}
-      <Button variant="secondary" onClick={onRetry}>
-        {busy ? "Trying…" : "Try again"}
-      </Button>
+      {onRetry && (
+        <Button variant="secondary" onClick={onRetry}>
+          {busy ? "Trying…" : "Try again"}
+        </Button>
+      )}
     </div>
   )
 }

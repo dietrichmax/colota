@@ -20,21 +20,18 @@ import {
   showEntries
 } from "./dayLayers.ts"
 import { CompassButton } from "./CompassButton.tsx"
+import { FloatingCredits } from "./FloatingCredits.tsx"
 import { FullScreenButton } from "./FullScreenButton.tsx"
-import { MapCredits } from "./MapCredits.tsx"
 import { MapLayersMenu } from "./MapLayersMenu.tsx"
 import { MapUnavailable } from "./MapUnavailable.tsx"
-import { DARK, LAYERS, MAP_PADDING, PHONE, styleOf, transformRequest } from "./mapSetup.ts"
+import { DARK, LAYERS, MAP_PADDING, paddingOver, styleOf, transformRequest } from "./mapSetup.ts"
 import { keepPicked, pickedLayer } from "./pickedLayer.ts"
 import { useMapCredits } from "../../../hooks/useMapCredits.ts"
 import { useMapProblem } from "../../../hooks/useMapProblem.ts"
-import { IconButton } from "../../ui/IconButton.tsx"
-import { InfoIcon } from "../../ui/icons.tsx"
+import { useSheetPan } from "../../../hooks/useSheetPan.ts"
+import type { SheetPosition } from "../../ui/sheetPosition.ts"
 import { ZoomButtons } from "./ZoomButtons.tsx"
 import "./DayMap.css"
-
-// Keeps the selected entry clear of the card at the bottom that names it on a phone.
-const CARD_PADDING = { ...MAP_PADDING, bottom: 200 }
 
 // A click picks what is this many pixels around it, since the dots and lines are thin.
 const REACH = 8
@@ -64,14 +61,22 @@ function boundsOf(entries: Entry[], position: LngLat | null): LngLatBounds | nul
   return all.reduce((bounds, point) => bounds.extend(point), new LngLatBounds(all[0], all[0]))
 }
 
+type Shown = Pick<Props, "entries" | "selected" | "position" | "sheet">
+
 /** Fits the map to the picked entries, or else to all of them and the position. */
-function fitTo(map: MapLibre, entries: Entry[], selected: number[], position: LngLat | null, animate: boolean) {
+function fitTo(map: MapLibre, { entries, selected, position = null, sheet }: Shown, animate: boolean) {
   const picked = selected.flatMap((index) => entries[index] ?? [])
   const bounds = picked.length ? boundsOf(picked, null) : boundsOf(entries, position)
-  if (bounds) {
-    const padding = picked.length && PHONE.matches ? CARD_PADDING : MAP_PADDING
-    map.fitBounds(bounds, { padding, maxZoom: 16, animate, duration: MAP_FLY_DURATION_MS })
-  }
+  if (!bounds) return
+  // MapLibre only hears later that the box around it changed, as when a phone's sheet comes or goes.
+  map.resize()
+  map.fitBounds(bounds, {
+    padding: paddingOver(map, sheet),
+    absolutePadding: true,
+    maxZoom: 16,
+    animate,
+    duration: MAP_FLY_DURATION_MS
+  })
 }
 
 function spotOf(map: MapLibre, entry: Entry, { point, lngLat }: MapMouseEvent): Spot {
@@ -85,8 +90,10 @@ type Props = {
   entries: Entry[]
   /** The entries to bring forward; the rest dim. The map zooms to them unless a click on it picked them. */
   selected: number[]
-  /** Names the selection at the spot that was clicked, except on a phone, where a card in `children` does. */
+  /** Names the selection at the spot that was clicked, except beside a `sheet`, whose row does. */
   spotLabel?: ReactNode
+  /** Where a phone's sheet over the map stands, null while none does; left out on a page without one. */
+  sheet?: SheetPosition | null
   children?: ReactNode
   /** Draws every trip in one colour and names only named stays, for a range whose entries come from many days. */
   oneColor?: boolean
@@ -109,6 +116,7 @@ export function DayMap({
   entries,
   selected,
   spotLabel,
+  sheet,
   children,
   oneColor = false,
   label,
@@ -124,7 +132,6 @@ export function DayMap({
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibre | null>(null)
   const [shownMap, setShownMap] = useState<MapLibre | null>(null)
-  const [creditsOpen, setCreditsOpen] = useState(false)
   const [layer, setLayer] = useState(() => pickedLayer(LAYERS))
   const { credits, watch } = useMapCredits(layer)
   const { problem, watch: watchProblem, retry } = useMapProblem(map)
@@ -133,8 +140,8 @@ export function DayMap({
   const [spotBox] = useState(() => document.createElement("div"))
   // The entry the last click on the map picked, null for an empty spot, until the selection follows.
   const clicked = useRef<number | null>(undefined)
-  const latest = useRef({ entries, selected, oneColor, onSelect, position, dots, onDot, layer })
-  latest.current = { entries, selected, oneColor, onSelect, position, dots, onDot, layer }
+  const latest = useRef({ entries, selected, oneColor, onSelect, position, dots, onDot, layer, sheet })
+  latest.current = { entries, selected, oneColor, onSelect, position, dots, onDot, layer, sheet }
 
   useEffect(() => {
     const created = new MapLibre({
@@ -162,7 +169,7 @@ export function DayMap({
     created.on("click", (event) => {
       // Before the style is there, asking for these layers is an error.
       if (!created.getLayer("stay")) return
-      const { entries, dots, onDot, onSelect } = latest.current
+      const { entries, dots, onDot, onSelect, sheet } = latest.current
       const { x, y } = event.point
       const around: [LngLat, LngLat] = [
         [x - REACH, y - REACH],
@@ -184,7 +191,8 @@ export function DayMap({
       const index = hit?.properties.entry as number
       const picked = entries[index]
       const entry = picked ? index : null
-      if (!PHONE.matches) {
+      // The whole screen shows the map without the sheet.
+      if (sheet === undefined || document.fullscreenElement) {
         clicked.current = entry
         setSpot(picked ? spotOf(created, picked, event) : null)
       }
@@ -202,13 +210,16 @@ export function DayMap({
     }
   }, [])
 
+  // Before the effects that fit the map, whose move ends this one.
+  useSheetPan(map, sheet)
+
   const [longitude, latitude] = position ?? []
   useEffect(() => {
     const current = map.current!
     showEntries(current, entries, oneColor)
     if ((!entries.length && !position) || (fitOnce && fitted.current) || (spot && selected.length)) return
     // A named place changes the entries but not the pick, so the map stays on it.
-    fitTo(current, entries, selected, position, false)
+    fitTo(current, latest.current, false)
     fitted.current = true
   }, [entries, oneColor])
 
@@ -228,7 +239,7 @@ export function DayMap({
     clicked.current = undefined
     if (entry === null ? !selected.length : entry !== undefined && selected.includes(entry)) return
     setSpot(null)
-    fitTo(current, entries, selected, position, true)
+    fitTo(current, latest.current, true)
   }, [selectedKey])
 
   const labelled = spot !== null && Boolean(spotLabel)
@@ -251,9 +262,9 @@ export function DayMap({
   const refit = useCallback(() => {
     const current = map.current
     if (!current) return
-    const { entries, selected, position } = latest.current
-    current.resize()
-    fitTo(current, entries, selected, position, false)
+    fitTo(current, latest.current, false)
+    // Back from the whole screen, the sheet names the pick again.
+    if (latest.current.sheet !== undefined) setSpot(null)
   }, [])
 
   function pickLayer(picked: MapLayer | null) {
@@ -274,26 +285,12 @@ export function DayMap({
         {(entries.length > 0 || position) && <FullScreenButton target={frame} onChange={refit} />}
         {!problem && (
           <>
-            <ZoomButtons map={map} />
+            {sheet === undefined && <ZoomButtons map={map} />}
             {shownMap && <CompassButton map={shownMap} />}
           </>
         )}
       </div>
-      {!problem && credits.length > 0 && (
-        <div className={creditsOpen ? "day-map-credits open" : "day-map-credits"}>
-          <p id="day-map-credits">
-            <MapCredits credits={credits} />
-          </p>
-          <IconButton
-            label="Map credits"
-            aria-expanded={creditsOpen}
-            aria-controls="day-map-credits"
-            onClick={() => setCreditsOpen(!creditsOpen)}
-          >
-            <InfoIcon />
-          </IconButton>
-        </div>
-      )}
+      {!problem && <FloatingCredits credits={credits} />}
       {createPortal(spotLabel, spotBox)}
       {children}
     </section>

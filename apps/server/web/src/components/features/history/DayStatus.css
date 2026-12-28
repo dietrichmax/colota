@@ -3,6 +3,8 @@
   inset: 0;
   width: min(460px, calc(100% - 2 * var(--space-lg)));
   height: fit-content;
+  max-height: calc(100% - 2 * var(--space-lg));
+  overflow-y: auto;
   margin: auto;
   box-sizing: border-box;
   display: flex;
@@ -60,4 +62,13 @@
   padding: var(--space-xs) var(--space-md);
   border-radius: var(--radius-sm);
   font-size: var(--fs-caption);
+}
+
+/* The sheet lies over the bottom of a phone's map. */
+@media (max-width: 700px) {
+  .workspace-map .day-status-loading {
+    inset: var(--space-lg) 0 auto;
+    width: fit-content;
+    margin: auto;
+  }
 }
