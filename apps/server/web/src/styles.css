@@ -98,6 +98,42 @@ code {
   gap: var(--space-md);
 }
 
+/* Steps to follow, one under the other with a line between them. */
+.numbered {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  font-size: var(--fs-input);
+  line-height: 1.5;
+}
+
+.numbered a {
+  color: var(--color-link);
+}
+
+.numbered > li {
+  display: flex;
+  gap: var(--space-lg);
+  padding: var(--space-md) 0;
+  counter-increment: step;
+}
+
+.numbered > li:first-child {
+  padding-top: 0;
+}
+
+.numbered > li + li {
+  border-top: 1px solid var(--color-divider);
+}
+
+.numbered > li::before {
+  content: counter(step);
+  flex: none;
+  width: 1ch;
+  color: var(--color-text-secondary);
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -337,11 +373,11 @@ code {
   }
 
   /* Under a button as wide as the screen, the other one needs an edge. */
-  .gate .actions > .button.plain {
+  :is(.gate, .import-stage) .actions > .button.plain {
     text-decoration: none;
   }
 
-  .gate .actions > .button.plain:not(:disabled) {
+  :is(.gate, .import-stage) .actions > .button.plain:not(:disabled) {
     box-shadow: inset 0 0 0 1.5px var(--color-border);
   }
 }

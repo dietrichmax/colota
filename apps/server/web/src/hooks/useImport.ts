@@ -10,7 +10,7 @@ import { passwordKeys } from "../password/index.ts"
 import { passwordMessage } from "../utils/passwordMessage.ts"
 import { wait } from "../utils/wait.ts"
 import { NotDawarich, openExport } from "../import/dawarich.ts"
-import { type Tallies, totalOf } from "../import/progress.ts"
+import { afterPause, type Tallies, totalOf } from "../import/progress.ts"
 import { ImportStopped, type ImportTarget, runImport, survey, type Survey, type Tally } from "../import/run.ts"
 import type { ZipEntry } from "../import/zip.ts"
 
@@ -78,6 +78,11 @@ export function useImport(email: string) {
       target.current = null
     }
   }, [])
+
+  function choose(chosen: File) {
+    setFile(chosen)
+    setStage({ kind: "choose", problem: null })
+  }
 
   function begin() {
     running.current?.abort()
@@ -150,8 +155,10 @@ export function useImport(email: string) {
     const controller = begin()
     setStage({ kind: "running", waitSeconds: null, pausing: false })
     setProgress((now) => ({ ...now, start: { at: Date.now(), done: doneOf(now.tallies) } }))
-    const report = (at: number, months: Map<string, Tally>) => {
+    const before = progress.tallies.get(from)
+    const report = (at: number, read: Map<string, Tally>) => {
       entry.current = at
+      const months = at === from ? afterPause(before, read) : read
       setProgress((now) => ({ ...now, tallies: new Map(now.tallies).set(at, months) }))
     }
     try {
@@ -182,7 +189,7 @@ export function useImport(email: string) {
 
   return {
     file,
-    setFile,
+    choose,
     stage,
     tested,
     progress,

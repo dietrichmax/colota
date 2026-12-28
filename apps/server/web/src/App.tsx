@@ -15,7 +15,6 @@ import { AccountMenu } from "./components/features/account/AccountMenu.tsx"
 import { NavRail } from "./components/ui/NavRail.tsx"
 import { AcceptInvitePage } from "./pages/AcceptInvitePage.tsx"
 import { DayPage, type DayPlace } from "./pages/DayPage.tsx"
-import { ImportPage } from "./pages/ImportPage.tsx"
 import { PlacePage } from "./pages/PlacePage.tsx"
 import { PlacesPage } from "./pages/PlacesPage.tsx"
 import { forget, keepUnlocked } from "./history/keepUnlocked.ts"
@@ -234,19 +233,20 @@ export function App() {
         <div className="page wide">
           <main className="content" id="main" tabIndex={-1}>
             {signOutFailed && <ErrorMessage>Signing out didn't work. Try again.</ErrorMessage>}
-            {(page === "settings" || page === "addPhone") && (
+            {(page === "settings" || page === "addPhone" || page === "import") && (
               <SettingsPage
                 me={me}
-                tab={page === "addPhone" ? "phones" : tab}
+                tab={{ settings: tab, addPhone: "phones" as const, import: "transfer" as const }[page]}
                 adding={page === "addPhone"}
+                importing={page === "import"}
                 accountMenu={pageAccount}
                 recoveryKey={recoveryKey}
                 history={historyStays}
                 onTab={(tab) => open("settings", tab)}
-                onBack={() => back({ page: "settings", tab: null })}
+                onBack={(tab) => back({ page: "settings", tab })}
                 onAddPhone={addPhone}
-                onPhones={() => back({ page: "settings", tab: "phones" })}
                 onImport={() => open("import")}
+                onOpenHistory={() => open("history")}
                 onLockHere={() => stopKeeping().then(lock)}
                 onRenamed={refresh}
                 onLoginChanged={loginChanged}
@@ -254,14 +254,6 @@ export function App() {
                   open("history")
                   unlockFor.current = tab
                 }}
-              />
-            )}
-            {page === "import" && (
-              <ImportPage
-                email={me.email}
-                accountMenu={pageAccount}
-                onAddPhone={addPhone}
-                onOpenHistory={() => open("history")}
               />
             )}
             {page === "history" && !recoveryKey && place && (

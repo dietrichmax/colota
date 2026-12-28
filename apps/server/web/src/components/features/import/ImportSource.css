@@ -1,25 +1,25 @@
-.import-steps {
-  margin: 0;
-  padding-left: var(--space-20);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-  font-size: var(--fs-body);
-  line-height: 1.5;
-}
-
 .import-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-lg);
+}
+
+.import-file > .button {
+  flex: none;
+}
+
+.import-file > .button.plain {
+  text-decoration-color: transparent;
+}
+
+.import-file-name {
+  min-width: 0;
   overflow-wrap: anywhere;
-  font-size: var(--fs-body);
+  font-size: var(--fs-input);
+  font-weight: 600;
 }
 
-.import-file-size,
-.import-source-note {
-  font-size: var(--fs-description);
-  color: var(--color-text-secondary);
-}
-
-.import-source-note {
-  margin: 0;
-  line-height: 1.45;
+.import-file-name > .side-note {
+  font-weight: 400;
 }

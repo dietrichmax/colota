@@ -19,6 +19,7 @@ import type { SettingsTab } from "../utils/route.ts"
 import { settingsGroups } from "../utils/settingsGroups.ts"
 import { AddPhonePage } from "./AddPhonePage.tsx"
 import { BackupsTab, type StartedRestore } from "./BackupsTab.tsx"
+import { ImportPage } from "./ImportPage.tsx"
 import { LiveLinksTab } from "./LiveLinksTab.tsx"
 import { MapTab } from "./MapTab.tsx"
 import { PhonesTab } from "./PhonesTab.tsx"
@@ -35,18 +36,19 @@ type Props = {
   tab: SettingsTab | null
   /** Whether Add a phone is open in Phones. */
   adding: boolean
+  /** Whether the import is open in Export & import. */
+  importing: boolean
   accountMenu: ReactNode
   /** Null while the history is locked. */
   recoveryKey: Uint8Array | null
   /** The whole history's read, which Storage counts the points of. */
   history: { stays: HistoryStays; retry: () => void }
   onTab: (tab: SettingsTab) => void
-  /** Back from a section to the menu, on a phone. */
-  onBack: () => void
+  /** Back to a section from a page in it, or to the menu, on a phone. */
+  onBack: (tab: SettingsTab | null) => void
   onAddPhone: () => void
-  /** Back from Add a phone to Phones. */
-  onPhones: () => void
   onImport: () => void
+  onOpenHistory: () => void
   onLockHere: () => Promise<void>
   onUnlock: () => void
   onRenamed: () => void
@@ -59,14 +61,15 @@ export function SettingsPage({
   me,
   tab,
   adding,
+  importing,
   accountMenu,
   recoveryKey,
   history,
   onTab,
   onBack,
   onAddPhone,
-  onPhones,
   onImport,
+  onOpenHistory,
   onLockHere,
   onUnlock,
   onRenamed,
@@ -98,7 +101,7 @@ export function SettingsPage({
   const menu = {
     label: "Settings",
     onClick: () => {
-      onBack()
+      onBack(null)
       // The menu and the section swap on a phone, so focus moves once the new one shows.
       requestAnimationFrame(() => document.getElementById(settingsItemId(shown))?.focus())
     }
@@ -106,6 +109,15 @@ export function SettingsPage({
   const head: SectionHead = ({ title = SECTION_TITLES[shown], back = narrow ? menu : undefined, action } = {}) => (
     <SettingsHead title={title} back={back} action={action} />
   )
+
+  const backToSection = () => {
+    onBack(shown)
+    focusTitle()
+  }
+  const addPhone = () => {
+    onAddPhone()
+    focusTitle()
+  }
 
   return (
     <div className="settings">
@@ -135,14 +147,7 @@ export function SettingsPage({
           )}
           {shown === "phones" &&
             (adding ? (
-              <AddPhonePage
-                email={me.email}
-                head={head}
-                onBack={() => {
-                  onPhones()
-                  focusTitle()
-                }}
-              />
+              <AddPhonePage email={me.email} head={head} onBack={backToSection} />
             ) : (
               <PhonesTab
                 me={me}
@@ -150,10 +155,7 @@ export function SettingsPage({
                 devices={data.devices}
                 statuses={statuses}
                 recoveryKey={recoveryKey}
-                onAddPhone={() => {
-                  onAddPhone()
-                  focusTitle()
-                }}
+                onAddPhone={addPhone}
                 onUnlock={onUnlock}
               />
             ))}
@@ -168,9 +170,18 @@ export function SettingsPage({
               onUnlock={onUnlock}
             />
           )}
-          {shown === "transfer" && (
-            <TransferTab head={head} recoveryKey={recoveryKey} onUnlock={onUnlock} onImport={onImport} />
-          )}
+          {shown === "transfer" &&
+            (importing ? (
+              <ImportPage
+                email={me.email}
+                head={head}
+                onBack={backToSection}
+                onAddPhone={addPhone}
+                onOpenHistory={onOpenHistory}
+              />
+            ) : (
+              <TransferTab head={head} recoveryKey={recoveryKey} onUnlock={onUnlock} onImport={onImport} />
+            ))}
           {shown === "trash" && (
             <TrashTab email={me.email} head={head} trash={data.trash} recoveryKey={recoveryKey} onUnlock={onUnlock} />
           )}
