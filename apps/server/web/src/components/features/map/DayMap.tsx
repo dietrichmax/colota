@@ -4,9 +4,8 @@
  */
 
 import { type GeoJSONSource, LngLatBounds, type MapMouseEvent, Map as MapLibre, type Offset, Popup } from "maplibre-gl"
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
+import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import type { MapLayer } from "../../../api.ts"
 import { MAP_FLY_DURATION_MS } from "../../../../../../../packages/shared/src/map.ts"
 import type { Entry, TripEntry } from "../../../history/timeline.ts"
 import {
@@ -19,18 +18,15 @@ import {
   positionOf,
   showEntries
 } from "./dayLayers.ts"
-import { CompassButton } from "./CompassButton.tsx"
 import { FloatingCredits } from "./FloatingCredits.tsx"
-import { FullScreenButton } from "./FullScreenButton.tsx"
-import { MapLayersMenu } from "./MapLayersMenu.tsx"
+import { MapControls } from "./MapControls.tsx"
 import { MapUnavailable } from "./MapUnavailable.tsx"
-import { DARK, LAYERS, MAP_PADDING, paddingOver, styleOf, transformRequest } from "./mapSetup.ts"
-import { keepPicked, pickedLayer } from "./pickedLayer.ts"
+import { DARK, MAP_PADDING, paddingOver, styleOf, transformRequest } from "./mapSetup.ts"
 import { useMapCredits } from "../../../hooks/useMapCredits.ts"
+import { useMapLayer } from "../../../hooks/useMapLayer.ts"
 import { useMapProblem } from "../../../hooks/useMapProblem.ts"
 import { useSheetPan } from "../../../hooks/useSheetPan.ts"
 import type { SheetPosition } from "../../ui/sheetPosition.ts"
-import { ZoomButtons } from "./ZoomButtons.tsx"
 import "./DayMap.css"
 
 // A click picks what is this many pixels around it, since the dots and lines are thin.
@@ -110,6 +106,8 @@ type Props = {
   onDot?: (index: number) => void
   /** Opens the layers in Settings, for an admin. */
   onManageLayers?: () => void
+  /** What goes on the whole screen in place of the map alone. */
+  screen?: RefObject<HTMLElement | null>
 }
 
 export function DayMap({
@@ -126,13 +124,14 @@ export function DayMap({
   fitOnce = false,
   dots = null,
   onDot,
-  onManageLayers
+  onManageLayers,
+  screen
 }: Props) {
   const frame = useRef<HTMLElement>(null)
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibre | null>(null)
   const [shownMap, setShownMap] = useState<MapLibre | null>(null)
-  const [layer, setLayer] = useState(() => pickedLayer(LAYERS))
+  const [layer, pickLayer] = useMapLayer(map)
   const { credits, watch } = useMapCredits(layer)
   const { problem, watch: watchProblem, retry } = useMapProblem(map)
   const fitted = useRef(false)
@@ -267,29 +266,20 @@ export function DayMap({
     if (latest.current.sheet !== undefined) setSpot(null)
   }, [])
 
-  function pickLayer(picked: MapLayer | null) {
-    if (picked?.id === layer?.id) return
-    setLayer(picked)
-    keepPicked(picked)
-    map.current!.setStyle(styleOf(picked), { diff: false })
-  }
-
   return (
     <section ref={frame} className="day-map" aria-label={label}>
       <div ref={container} className="day-map-canvas" inert={problem !== null} />
       {problem && (
         <MapUnavailable text={unavailableText} busy={problem === "retrying"} onRetry={() => retry(styleOf(layer))} />
       )}
-      <div className="day-map-controls">
-        <MapLayersMenu layer={layer} onPick={pickLayer} onManage={onManageLayers} />
-        {(entries.length > 0 || position) && <FullScreenButton target={frame} onChange={refit} />}
-        {!problem && (
-          <>
-            {sheet === undefined && <ZoomButtons map={map} />}
-            {shownMap && <CompassButton map={shownMap} />}
-          </>
-        )}
-      </div>
+      <MapControls
+        map={problem ? null : shownMap}
+        frame={entries.length > 0 || position ? (screen ?? frame) : undefined}
+        onFullScreen={refit}
+        layer={layer}
+        onPick={pickLayer}
+        onManage={onManageLayers}
+      />
       {!problem && <FloatingCredits credits={credits} />}
       {createPortal(spotLabel, spotBox)}
       {children}

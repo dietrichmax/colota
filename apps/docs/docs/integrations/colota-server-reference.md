@@ -187,7 +187,7 @@ An admin can add up to 20 more maps, such as OpenFreeMap or aerial images. Every
 | Map style | A MapLibre style JSON, whose tiles, fonts and icons come from its own host | `https://tiles.openfreemap.org/styles/liberty` |
 | Raster tiles | Tiles of 256 px, with `{z}`, `{x}` and `{y}` in the URL | `https://tiles.example.org/{z}/{x}/{y}.png` |
 
-The layers button on the history's map then switches between the basemap and the layers. Each browser remembers its own choice. A live link's map has the button too, and the maps under **Places** always show the basemap.
+The layers button on the maps of the history, your places and a live link then switches between the basemap and the layers. Each browser remembers its own choice. The small map you name or edit a place on always shows the basemap.
 
 The map's server has to allow requests from other sites (CORS). It sees the address of your Colota Server as the `Referer`, which providers such as OpenStreetMap require. A layer's address is visible to every visitor, like the basemap's.
 

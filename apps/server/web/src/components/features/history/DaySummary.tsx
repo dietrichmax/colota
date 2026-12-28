@@ -6,10 +6,11 @@
 import type { ReactNode } from "react"
 import type { Timeline } from "../../../history/timeline.ts"
 import { CheckIcon } from "../../ui/icons.tsx"
+import { Stats } from "../../ui/Stats.tsx"
 import { EntryMark } from "./EntryMark.tsx"
 import { describe, distance, duration, HOUR12, line } from "./entryText.ts"
 import { HistoryRow } from "./HistoryRow.tsx"
-import { Stats, SummaryCard } from "./SummaryCard.tsx"
+import { SummaryCard } from "./SummaryCard.tsx"
 
 type Props = {
   timeline: Timeline | null
@@ -41,7 +42,7 @@ function DayEntries({ timeline, selected, onSelect, actions }: Omit<Props, "time
             <HistoryRow key={i} picked={picked} onPress={() => onSelect(picked ? null : i)} actions={actions}>
               <span className="day-entry-time">{time}</span>
               <EntryMark entry={entry} picked={picked} />
-              <span className="day-entry-text">
+              <span className="history-row-text">
                 <span>{title}</span>
                 <span>{line(...sub)}</span>
               </span>

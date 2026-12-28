@@ -1,0 +1,24 @@
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(min-content, 1fr)) minmax(min-content, 0.7fr);
+  gap: var(--space-md);
+  margin: 0;
+}
+
+.stats div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.stats dt {
+  font-size: var(--fs-description);
+  color: var(--color-text-secondary);
+}
+
+.stats dd {
+  margin: 0;
+  white-space: nowrap;
+  font-size: var(--fs-card-title);
+  line-height: 1.2;
+  font-weight: 600;
+}

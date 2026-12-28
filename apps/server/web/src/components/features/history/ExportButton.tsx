@@ -9,8 +9,6 @@ import type { ExportFormat } from "../../../history/exportText.ts"
 import { type DateRange, kindOf } from "../../../history/range.ts"
 import type { TrackPoint } from "../../../history/timeline.ts"
 import type { Trip } from "../../../../../../../packages/shared/src/trips.ts"
-import { useMediaQuery } from "../../../hooks/useMediaQuery.ts"
-import { Button } from "../../ui/Button.tsx"
 import { IconButton } from "../../ui/IconButton.tsx"
 import { rangeText } from "../../../utils/dates.ts"
 import { distance, tripsText } from "./entryText.ts"
@@ -48,23 +46,18 @@ export function ExportDialog({
 /** Export beside the dates. A year shows thinned points, so it points to the history export instead. */
 export function ExportButton(props: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const wide = useMediaQuery("(min-width: 701px)")
   const note = yearNote(props.range)
-  const trigger = { disabled: Boolean(note) || !props.trips.length, onClick: () => dialog.current!.showModal() }
 
   return (
     <>
       <span title={note ?? "Export"}>
-        {props.alone && wide ? (
-          <Button variant="plain" {...trigger}>
-            <UploadIcon />
-            Export
-          </Button>
-        ) : (
-          <IconButton label="Export" {...trigger}>
-            <UploadIcon />
-          </IconButton>
-        )}
+        <IconButton
+          label="Export"
+          disabled={Boolean(note) || !props.trips.length}
+          onClick={() => dialog.current!.showModal()}
+        >
+          <UploadIcon />
+        </IconButton>
       </span>
       <ExportDialog ref={dialog} {...props} />
     </>

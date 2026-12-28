@@ -283,6 +283,7 @@ export function App() {
                 onRetry={historyStays.retry}
                 onOpen={(placeId) => go({ page: "places", tab: null, placeId })}
                 onOpenHistory={() => open("history")}
+                onManageLayers={manageLayers}
               />
             )}
             {page === "places" && recoveryKey && route.placeId && (
@@ -299,6 +300,7 @@ export function App() {
                   setPlace({ from: visit.date, to: visit.date, selected: visit.start, day: null })
                   open("history")
                 }}
+                onManageLayers={manageLayers}
               />
             )}
             {page === "history" && recoveryKey && place && (

@@ -59,11 +59,12 @@ export function Sheet({ position, onMove, children }: Props) {
   const room = () => sheet.current!.closest(".workspace")!.querySelector(".workspace-map")!.clientHeight
 
   function start(event: PointerEvent) {
-    const grip = (event.target as Element).closest("[data-grip]")
+    // A button or link inside a grip is pressed, not dragged.
+    const grip = (event.target as Element).closest("[data-grip], button, a")
     // None on a wider screen, where there is no sheet to pull.
     const height = sheet.current!.offsetHeight
     dragged.current = false
-    if (!position || !grip || !height || event.button !== 0) return
+    if (!position || !grip?.matches("[data-grip]") || !height || event.button !== 0) return
     grip.setPointerCapture(event.pointerId)
     drag.current = { fromY: event.clientY, fromHeight: height, y: event.clientY, at: event.timeStamp, speed: 0 }
   }

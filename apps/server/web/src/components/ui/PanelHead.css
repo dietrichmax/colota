@@ -1,32 +1,62 @@
-.day-header {
+.panel-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-xs);
 }
 
-:is(.day-actions, .day-steps) {
+:is(.panel-actions, .day-steps) {
   display: flex;
   align-items: center;
 }
 
+.panel-actions {
+  margin-left: auto;
+}
+
+.panel-head h1 {
+  font-size: var(--fs-card-title);
+  font-weight: 600;
+}
+
+/* The back glyph starts about where the text does, and a long name wraps beside it. */
+.detail-head {
+  flex-wrap: nowrap;
+}
+
+.detail-head > .icon-button {
+  flex: none;
+  margin: 0 calc(-1 * var(--space-xs)) 0 calc(-1 * var(--space-md));
+}
+
+.detail-head > h1 {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 @media (min-width: 701px) {
-  .day-spans {
+  .panel-choices {
     flex: 1 1 100%;
     display: flex;
     align-items: center;
     justify-content: space-between;
   }
 
+  .detail-head > h1 {
+    font-size: var(--fs-stat-value);
+    font-weight: 700;
+  }
+
   /* The last glyph ends where the list does. */
-  .day-actions {
+  .panel-actions {
     margin-right: calc(-1 * var(--space-sm));
   }
 }
 
 /* Two months and a year fit beside the four buttons on one line. */
 @media (min-width: 701px) and (pointer: fine) {
-  :is(.day-actions, .day-steps) .button.icon-button {
+  :is(.panel-actions, .day-steps, .detail-head) .button.icon-button {
     width: 36px;
     height: 36px;
   }
@@ -34,7 +64,7 @@
 
 /* Side by side, a finger's target only grows up and down. */
 @media (min-width: 701px) and (pointer: coarse) {
-  :is(.day-actions, .day-steps) .button.icon-button::after {
+  :is(.panel-actions, .day-steps) .button.icon-button::after {
     inset-inline: 0;
   }
 }
@@ -42,11 +72,11 @@
 /* The dates stay while the list scrolls, as wide as a picked row, unless the window is too low for both. */
 @media (min-width: 701px) and (min-height: 500px) {
   /* A row reached by keyboard or picked on the map stops below the header. */
-  .day-header ~ * :is(li, a, button) {
+  .workspace .panel-head ~ * :is(li, a, button) {
     scroll-margin-top: 116px;
   }
 
-  .day-header {
+  .workspace .panel-head {
     position: sticky;
     top: calc(-1 * var(--space-xl));
     z-index: 1;
@@ -56,9 +86,9 @@
   }
 }
 
-/* One line over the map and its sheet. */
+/* One line over the map, which stays while a page scrolls under it. */
 @media (max-width: 700px) {
-  .day-header {
+  .workspace .panel-head {
     box-sizing: border-box;
     flex-wrap: nowrap;
     gap: var(--space-sm);
@@ -66,11 +96,26 @@
     padding: var(--space-xs) var(--space-lg);
   }
 
-  :is(.day-actions, .day-steps) {
-    gap: var(--space-sm);
+  .workspace .detail-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--color-background);
   }
 
-  .day-actions {
-    margin-left: auto;
+  /* What the keyboard reaches stops below the head. */
+  .detail-head ~ * :is(a, button) {
+    scroll-margin-top: var(--size-row);
+  }
+
+  .detail-head > h1 {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  :is(.panel-actions, .day-steps) {
+    gap: var(--space-sm);
   }
 }

@@ -3,42 +3,37 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { FailureCard, StatusCard } from "../components/features/history/DayStatus.tsx"
-import { clock, distance, duration, endOf, startOf, stayTitle } from "../components/features/history/entryText.ts"
+import { distance, duration } from "../components/features/history/entryText.ts"
 import { ExportButton } from "../components/features/history/ExportButton.tsx"
-import { SpeedChart } from "../components/features/history/SpeedChart.tsx"
-import { PointCard } from "../components/features/history/PointCard.tsx"
+import { TripDetails } from "../components/features/history/TripDetails.tsx"
+import { TripSpeed } from "../components/features/history/TripSpeed.tsx"
 import { UnreadableNote } from "../components/features/history/UnreadableNote.tsx"
-import { averageSpeed, SPLIT_BLOCKED, speed, tripLine, tripTitle } from "../components/features/history/tripText.ts"
+import { averageSpeed, speed, tripLine } from "../components/features/history/tripText.ts"
 import { LazyDayMap } from "../components/features/map/LazyDayMap.tsx"
-import { BackLink } from "../components/ui/BackLink.tsx"
 import { Button } from "../components/ui/Button.tsx"
-import { Card } from "../components/ui/Card.tsx"
+import { DetailHead } from "../components/ui/DetailHead.tsx"
 import { CalendarIcon } from "../components/ui/icons.tsx"
-import { LinkButton } from "../components/ui/LinkButton.tsx"
-import { PageHeading } from "../components/ui/PageHeading.tsx"
-import { Row, Rows } from "../components/ui/Rows.tsx"
 import { Snackbar } from "../components/ui/Snackbar.tsx"
+import { Stats } from "../components/ui/Stats.tsx"
 import { useDay } from "../hooks/useDay.ts"
 import { usePlaces } from "../hooks/usePlaces.ts"
 import { useTrash } from "../hooks/useTrash.ts"
 import { type EditNote, storeWithUndo, useTripEdits } from "../hooks/useTripEdits.ts"
-import { countOf, zoneOf } from "../history/points.ts"
 import { pointAt, speedProfile } from "../history/speedProfile.ts"
-import { type Entry, type Stay, timelineOf, tripAt, tripWith } from "../history/timeline.ts"
+import { type Entry, timelineOf, tripAt, tripWith } from "../history/timeline.ts"
 import { timesOf, withoutTrash } from "../history/trash.ts"
 import { splitAt } from "../history/tripEditing.ts"
 import type { NamedPlace } from "../../../../../packages/shared/src/places.ts"
 import { splitBlockedReason } from "../../../../../packages/shared/src/trips.ts"
 import { longDate, shortDate, today } from "../utils/dates.ts"
-import "./detail.css"
 import "./TripPage.css"
 
 const SAMPLES = 120
 const NO_ENTRIES: Entry[] = []
 const NO_PLACES: NamedPlace[] = []
-// Nothing dims, and the fit leaves no room for a card, so the point card can cover the start of the route.
+// Nothing dims.
 const NO_SELECTION: number[] = []
 
 type Props = {
@@ -57,7 +52,7 @@ type Props = {
   onManageLayers?: () => void
 }
 
-/** One trip of a day, read as the day view reads its day: the route between the stays it joins, its speed and its numbers. */
+/** One trip of a day, read as the day view reads its day: its numbers beside its route between the stays it joins, with its speed under it. */
 export function TripPage({
   recoveryKey,
   version,
@@ -104,6 +99,7 @@ export function TripPage({
   const latest = useRef(found)
   latest.current = found
   const chart = useRef<HTMLDivElement>(null)
+  const side = useRef<HTMLDivElement>(null)
   const hasChart = speeds !== null && speeds.values.length > 0 && speeds.max > 0
 
   useEffect(() => heading.current?.focus(), [])
@@ -112,10 +108,6 @@ export function TripPage({
     timeline && shown && pinned !== null
       ? splitBlockedReason(timeline.track, shown.entry.trip.startIndex + pinned, timeline.edits)
       : null
-  const pinTime = pinned === null ? null : clock(points![pinned].timestamp, zoneOf(points![pinned].point))
-  const pinSpeed = pinned === null ? null : speeds?.speeds[pinned]
-  const pinSpeedText = pinSpeed == null ? null : speed(pinSpeed)
-  const pinBlocked = blocked && SPLIT_BLOCKED[blocked]
 
   async function split() {
     if (tripEdits.storing) return
@@ -152,48 +144,55 @@ export function TripPage({
     heading.current?.focus()
   }
 
-  // The card goes, so the focus stays on the map it was over, which may be on the whole screen.
-  function unpin() {
-    setPinnedAt(null)
-    ;(
-      document.querySelector<HTMLElement>(".day-map-canvas:not([inert]) canvas") ??
-      chart.current ??
-      heading.current
-    )?.focus()
-  }
-
   const pin = (index: number | null) => setPinnedAt(index === null ? null : points![index].timestamp)
 
-  const pointCard = pinTime && (
-    <PointCard
-      time={pinTime}
-      sub={pinBlocked || pinSpeedText}
-      onSplit={tripEdits.ready && !blocked ? split : undefined}
-      onTrash={trashPoint}
-      onClose={unpin}
-    />
-  )
+  function unpinOnEscape({ key, target }: KeyboardEvent<HTMLElement>) {
+    if (key !== "Escape" || pinned === null || (target as Element).closest("dialog")) return
+    pin(null)
+    // The buttons go with the point.
+    if ((target as Element).closest(".trip-point")) (chart.current ?? heading.current)?.focus()
+  }
 
   return (
     <>
-      <div className="detail-head">
-        <BackLink label={shortDate(date)} onClick={onBack} />
-        <div className="detail-title">
-          <PageHeading
+      <div className="workspace detail">
+        <div className="workspace-panel">
+          <DetailHead
             ref={heading}
-            title={shown ? tripTitle(shown.entry, shown.from, shown.to) : "Trip"}
-            subtitle={shown ? tripLine(shown.entry) : undefined}
-          />
-          <ExportButton trips={shown ? [shown.entry.trip] : []} range={range} today={now} alone />
-          {accountMenu}
+            back={shortDate(date)}
+            onBack={onBack}
+            title={shown ? `Trip ${shown.entry.trip.index}` : "Trip"}
+          >
+            <ExportButton trips={shown ? [shown.entry.trip] : []} range={range} today={now} alone />
+            {accountMenu}
+          </DetailHead>
+          <p className="visually-hidden" role="status">
+            {state.kind === "loading" ? `Loading ${longDate(date)}` : ""}
+          </p>
+          {shown && <p className="side-note detail-line">{tripLine(date, shown.from, shown.to)}</p>}
+          <UnreadableNote count={unreadable} single />
+          {shown && (
+            <Stats
+              stats={[
+                { value: distance(shown.entry.trip.distance), label: "distance" },
+                { value: duration(shown.entry.trip.endTime - shown.entry.trip.startTime), label: "duration" },
+                { value: speed(averageSpeed(shown.entry)), label: "on average" }
+              ]}
+            />
+          )}
+          {shown && speeds && (
+            <TripDetails
+              trip={shown}
+              entries={timeline!.entries}
+              maxSpeed={speeds.max}
+              hasChart={hasChart}
+              editsFailed={tripEdits.failed}
+              onOpenStay={onOpenDay}
+              onTrash={tripEdits.ready || tripEdits.failed ? trashTrip : undefined}
+            />
+          )}
         </div>
-      </div>
-      <p className="visually-hidden" role="status">
-        {state.kind === "loading" ? `Loading ${longDate(date)}` : ""}
-      </p>
-      <UnreadableNote count={unreadable} single />
-      <div className="detail">
-        <div className="detail-main">
+        <div ref={side} className="workspace-map trip-side" onKeyDown={unpinOnEscape}>
           <div className="trip-map">
             <LazyDayMap
               entries={entries}
@@ -205,9 +204,8 @@ export function TripPage({
               dots={shown?.entry ?? null}
               onDot={pin}
               onManageLayers={onManageLayers}
-            >
-              {pointCard}
-            </LazyDayMap>
+              screen={side}
+            />
             {state.kind === "loading" && (
               <p className="day-status-loading floating" aria-hidden="true">
                 Loading {longDate(date)}
@@ -232,69 +230,20 @@ export function TripPage({
               </StatusCard>
             )}
           </div>
-          {shown && speeds && hasChart && (
-            <SpeedChart
-              ref={chart}
+          {shown && speeds && (
+            <TripSpeed
               entry={shown.entry}
               speeds={speeds}
+              hasChart={hasChart}
               hovered={sample}
               onHover={setSample}
               pinned={pinned}
               onPin={pin}
-              pinText={pinTime && [pinTime, pinSpeedText, pinBlocked].filter(Boolean).join(", ")}
+              blocked={blocked}
+              onSplit={tripEdits.ready ? split : undefined}
+              onTrash={trashPoint}
+              chart={chart}
             />
-          )}
-        </div>
-        <div className="detail-side trip-side">
-          {shown && speeds && (
-            <Rows titled label="Details">
-              <Row label="From">
-                <span>
-                  {shown.from && <StayLink stay={shown.from} onOpen={onOpenDay} />}
-                  {shown.from && " · "}
-                  {startOf(shown.entry)}
-                </span>
-              </Row>
-              <Row label="To">
-                <span>
-                  {shown.to && <StayLink stay={shown.to} onOpen={onOpenDay} />}
-                  {shown.to && " · "}
-                  {endOf(shown.entry)}
-                </span>
-              </Row>
-              <Row label="Distance">
-                <span>{distance(shown.entry.trip.distance)}</span>
-              </Row>
-              <Row label="Duration">
-                <span>{duration(shown.entry.trip.endTime - shown.entry.trip.startTime)}</span>
-              </Row>
-              <Row label="Avg speed">
-                <span>{speed(averageSpeed(shown.entry))}</span>
-              </Row>
-              {speeds.max > 0 && (
-                <Row label="Max speed">
-                  <span>{speed(speeds.max)}</span>
-                </Row>
-              )}
-              <Row label="Points">
-                <span>{countOf(shown.entry.trip.locations.map(({ point }) => point)).toLocaleString()}</span>
-              </Row>
-            </Rows>
-          )}
-          {shown && (
-            <Card tight aria-labelledby="trip-edit-title">
-              <h2 id="trip-edit-title">Not right?</h2>
-              <p>
-                {tripEdits.failed
-                  ? "Your trip edits couldn't be read, so this trip can't be split here."
-                  : `Pick a point on the route${hasChart ? " or the speed chart" : ""} to split the trip there or to move a wrong point to the trash. If the trip belongs with the one before or after, open the stay between them under From or To and merge there.`}
-              </p>
-              {(tripEdits.ready || tripEdits.failed) && (
-                <Button variant="plain" onClick={trashTrip}>
-                  Move trip to trash
-                </Button>
-              )}
-            </Card>
           )}
         </div>
       </div>
@@ -308,9 +257,4 @@ export function TripPage({
       )}
     </>
   )
-}
-
-/** A stay's name that opens the day with the stay picked, where it can be named and the trips around it merged. */
-function StayLink({ stay, onOpen }: { stay: Stay; onOpen: (selected: number) => void }) {
-  return <LinkButton onClick={() => onOpen(stay.start)}>{stayTitle(stay)}</LinkButton>
 }

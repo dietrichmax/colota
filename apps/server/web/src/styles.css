@@ -190,9 +190,52 @@ code {
   }
 }
 
+.detail h2 {
+  font-size: var(--fs-label);
+}
+
+/* The line under a name belongs to it. */
+@media (min-width: 701px) {
+  .detail-line {
+    margin-top: calc(-1 * var(--space-lg));
+  }
+}
+
+/* One place and one trip scroll as a page on a phone: the head, the map, then what is said about it. */
+@media (max-width: 700px) {
+  .content:has(> .workspace.detail) {
+    height: auto;
+    padding-bottom: calc(var(--bar-height) + var(--space-xl));
+  }
+
+  .workspace.detail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xl);
+  }
+
+  .detail > .workspace-panel > :not(.panel-head) {
+    order: 1;
+    margin-inline: var(--space-lg);
+  }
+
+  :is(.detail > .workspace-map:not(.trip-side), .trip-side:not(:fullscreen) > .trip-map) {
+    flex: none;
+    height: 40dvh;
+    min-height: 200px;
+    margin-top: calc(-1 * var(--space-xl));
+  }
+}
+
 .link-text {
   overflow-wrap: anywhere;
   font-size: var(--fs-body);
+}
+
+/* Small grey text around a list or a chart. */
+.side-note {
+  color: var(--color-text-secondary);
+  font-size: var(--fs-description);
 }
 
 .link-text a {

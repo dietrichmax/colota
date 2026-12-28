@@ -39,7 +39,7 @@ import { rangeDaysOf } from "../history/rangeDays.ts"
 import { type Entry, indexAt, type Stay, startTime, timelineOf, type TripEntry } from "../history/timeline.ts"
 import { placeAt } from "../../../../../packages/shared/src/stays.ts"
 import { routeHash } from "../utils/route.ts"
-import "../components/features/history/DayHeader.css"
+import "../components/ui/PanelHead.css"
 
 /**
  * The open days, the start time of the selected entry on a single day and the selected day of a range, which outlive
@@ -213,9 +213,9 @@ export function DayPage({
     <>
       <div className="workspace">
         <div className="workspace-panel">
-          <div className="day-header">
+          <div className="panel-head">
             <DayPicker range={named} today={now} onChange={pick} onSpan={phone ? switchSpan : undefined} />
-            <div className="day-actions">
+            <div className="panel-actions">
               {!phone && <ExportButton trips={trips} range={range} today={now} />}
               <DayMenu
                 range={range}
@@ -229,7 +229,7 @@ export function DayPage({
               {accountMenu}
             </div>
             {!phone && (
-              <div className="day-spans">
+              <div className="panel-choices">
                 <SpanSwitch range={range} onPick={switchSpan} />
                 {!holds(range, now) && (
                   <Button variant="plain" onClick={openToday}>

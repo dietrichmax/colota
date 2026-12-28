@@ -24,7 +24,7 @@ import { elsewhereText, saveProblem } from "./placeText.ts"
 type Props = {
   /** Where a new place goes: the stay it is named from, with the name a place already gives it. */
   at: { latitude: number; longitude: number; name?: string | null }
-  /** The named place to rename; null names a new place `at`. */
+  /** The named place to edit; null names a new place `at`. */
   place: NamedPlace | null
   /** Stores the place; throws when that fails. */
   onSave: (place: NamedPlace) => Promise<void>
@@ -32,7 +32,7 @@ type Props = {
 }
 
 /**
- * Names the place a stay is at, or renames a place, with the distance within which a stay counts as there. Open while
+ * Names the place a stay is at, or edits a place, with the distance within which a stay counts as there. Open while
  * mounted: it shows before the map inside it starts, so the map fits the circle on a dialog that has a size.
  */
 export function NamePlaceDialog({ at, place, onSave, onClose }: Props) {
@@ -73,7 +73,7 @@ export function NamePlaceDialog({ at, place, onSave, onClose }: Props) {
   return (
     <Dialog
       ref={ref}
-      title={place ? "Rename place" : "Name this place"}
+      title={place ? "Edit place" : "Name this place"}
       subtitle={
         !place && at.name
           ? elsewhereText(at.name)

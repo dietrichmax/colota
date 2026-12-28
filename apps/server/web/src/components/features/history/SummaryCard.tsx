@@ -29,17 +29,3 @@ export function SummaryCard({ label, children }: Props) {
     </aside>
   )
 }
-
-/** Three numbers side by side, which stay in sight and can be pulled when a phone's sheet is down. */
-export function Stats({ stats }: { stats: { value: string; label: string }[] }) {
-  return (
-    <dl className="day-stats" data-grip>
-      {stats.map(({ value, label }) => (
-        <div key={label}>
-          <dt>{label}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-    </dl>
-  )
-}

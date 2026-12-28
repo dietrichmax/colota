@@ -6,10 +6,11 @@
 import { daysBetween, type DateRange, unitOf } from "../../../history/range.ts"
 import type { RangeDays } from "../../../history/rangeDays.ts"
 import { Button } from "../../ui/Button.tsx"
+import { Stats } from "../../ui/Stats.tsx"
 import { distance, duration } from "./entryText.ts"
 import { RangeRows } from "./RangeRows.tsx"
 import { dayRows, monthRows } from "./rangeRowsOf.ts"
-import { Stats, SummaryCard } from "./SummaryCard.tsx"
+import { SummaryCard } from "./SummaryCard.tsx"
 
 type Props = {
   range: DateRange

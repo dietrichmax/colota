@@ -9,6 +9,7 @@ import { formatDate } from "../../../history/range.ts"
 import { Button } from "../../ui/Button.tsx"
 import { type EntryActionProps, MainAction } from "./EntryActions.tsx"
 import { describe, distance, line, timesOf, tripsText } from "./entryText.ts"
+import "../map/MapCard.css"
 
 function MapLabel({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
   return (

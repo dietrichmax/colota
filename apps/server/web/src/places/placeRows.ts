@@ -4,41 +4,33 @@
  */
 
 import type { NamedPlace } from "../../../../../packages/shared/src/places.ts"
+import type { Visit } from "./visits.ts"
 
-export type SortKey = "name" | "visits" | "radius" | "added"
+export type PlaceSort = "visits" | "recent" | "name"
 
-export type Sort = { key: SortKey; direction: "ascending" | "descending" }
-
-export const BY_NAME: Sort = { key: "name", direction: "ascending" }
-
-/** A place and its visits over the whole history, null while they are counted. */
-export type PlaceRow = { place: NamedPlace; visits: number | null }
+/** A place and its visits over the whole history, newest first, null while they are counted. */
+export type PlaceRow = { place: NamedPlace; visits: readonly Visit[] | null }
 
 const names = new Intl.Collator(undefined, { sensitivity: "base", numeric: true })
 
 // Café matches cafe, as a search box in any app does.
 const folded = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase()
 
-/** The column clicked again turns around; another starts with A to Z for names and the most first for numbers. */
-export const nextSort = (sort: Sort, key: SortKey): Sort =>
-  sort.key === key
-    ? { key, direction: sort.direction === "ascending" ? "descending" : "ascending" }
-    : { key, direction: key === "name" ? "ascending" : "descending" }
+/** The places whose name holds `query`, in the order they came. */
+export function findPlaces(places: readonly NamedPlace[], query: string): NamedPlace[] {
+  const wanted = folded(query.trim())
+  return places.filter((place) => folded(place.name).includes(wanted))
+}
 
-/** The places whose name holds `query`, in the order of `sort`, ties by name. */
+/** The places with the most visits or the latest one first, ties and places still being counted by name. */
 export function placeRows(
   places: readonly NamedPlace[],
-  visits: ReadonlyMap<string, unknown[]> | null,
-  query: string,
-  sort: Sort
+  visits: ReadonlyMap<string, readonly Visit[]> | null,
+  sort: PlaceSort
 ): PlaceRow[] {
-  const wanted = folded(query.trim())
-  const value = (row: PlaceRow) =>
-    sort.key === "visits" ? (row.visits ?? 0) : sort.key === "radius" ? row.place.radius : row.place.added
-  const order = (a: PlaceRow, b: PlaceRow) =>
-    (sort.key === "name" ? 0 : value(a) - value(b)) || names.compare(a.place.name, b.place.name)
+  const rank = ({ visits }: PlaceRow) =>
+    !visits || sort === "name" ? 0 : sort === "visits" ? visits.length : (visits[0]?.start ?? 0)
   return places
-    .filter((place) => folded(place.name).includes(wanted))
-    .map((place) => ({ place, visits: visits ? (visits.get(place.id)?.length ?? 0) : null }))
-    .sort((a, b) => (sort.direction === "ascending" ? order(a, b) : order(b, a)))
+    .map((place) => ({ place, visits: visits ? (visits.get(place.id) ?? []) : null }))
+    .sort((a, b) => rank(b) - rank(a) || names.compare(a.place.name, b.place.name))
 }
