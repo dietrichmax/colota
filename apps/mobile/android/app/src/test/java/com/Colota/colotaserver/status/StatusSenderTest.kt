@@ -36,7 +36,7 @@ import org.robolectric.Shadows.shadowOf
 import java.util.Base64
 import kotlin.random.Random
 
-/** What Devices & access shows about the phone: sealed for this device and sent only when it changes. */
+/** What the Phones page shows about the phone: sealed for this device and sent only when it changes. */
 @RunWith(RobolectricTestRunner::class)
 class StatusSenderTest {
 

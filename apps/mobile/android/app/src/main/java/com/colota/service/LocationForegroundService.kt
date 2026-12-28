@@ -1125,7 +1125,7 @@ class LocationForegroundService : Service() {
         val zone = pauseZoneAt(location)
         if (zone != null && insidePauseZone && zone.id == currentZoneGeofence?.id) {
             if (pendingPauseZone != null) cancelEntryDelay()
-            AppLogger.d(TAG, "Location dropped: inside active pause zone '$currentZoneName'")
+            AppLogger.d(TAG, "Location not saved: paused in zone '$currentZoneName'")
             // Send position to UI so the map stays current while paused
             val (bat, batStatus) = deviceInfoHelper.getCachedBatteryStatus()
             LocationServiceModule.sendLocationEvent(location, bat, batStatus)

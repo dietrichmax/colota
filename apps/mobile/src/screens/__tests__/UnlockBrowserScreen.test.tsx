@@ -1,4 +1,5 @@
 import React from "react"
+import { BackHandler } from "react-native"
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react-native"
 import { lightColors } from "@colota/shared"
 import en from "../../i18n/locales/en.json"
@@ -92,8 +93,41 @@ describe("UnlockBrowserScreen", () => {
 
     expect(mockUnlockBrowser).toHaveBeenCalledWith(ID, KEY, en["colotaServer.unlock"])
     expect(screen.getByText(en["unlockBrowser.done"])).toBeTruthy()
-    fireEvent.press(screen.getByTestId("close-btn"))
-    expect(mockNavigation.popTo).toHaveBeenCalledWith("Dashboard")
+  })
+
+  // The browser waits for its owner to come back, so the app steps aside and is on the Dashboard when next opened.
+  it("goes back to the browser on Done and on Cancel", async () => {
+    const exitApp = jest.spyOn(BackHandler, "exitApp").mockImplementation(() => {})
+    const cancelled = renderScreen()
+    await waitFor(() => cancelled.getByTestId("cancel-btn"))
+    fireEvent.press(cancelled.getByTestId("cancel-btn"))
+    expect(exitApp).toHaveBeenCalledTimes(1)
+    expect(mockUnlockBrowser).not.toHaveBeenCalled()
+    cancelled.unmount()
+
+    const done = renderScreen()
+    await waitFor(() => done.getByTestId("unlock-btn"))
+    await act(async () => fireEvent.press(done.getByTestId("unlock-btn")))
+    expect(exitApp).toHaveBeenCalledTimes(1)
+    fireEvent.press(done.getByTestId("close-btn"))
+    expect(exitApp).toHaveBeenCalledTimes(2)
+    expect(mockNavigation.popTo.mock.calls).toEqual([["Dashboard"], ["Dashboard"]])
+  })
+
+  // The key is on its way by then, so leaving would look like a stop that it isn't.
+  it("takes no Cancel while the browser is being unlocked", async () => {
+    const exitApp = jest.spyOn(BackHandler, "exitApp").mockImplementation(() => {})
+    let answered = () => {}
+    mockUnlockBrowser.mockReturnValue(new Promise<void>((resolve) => (answered = resolve)))
+    const screen = renderScreen()
+    await waitFor(() => screen.getByTestId("unlock-btn"))
+
+    fireEvent.press(screen.getByTestId("unlock-btn"))
+    fireEvent.press(screen.getByTestId("cancel-btn"))
+    expect(exitApp).not.toHaveBeenCalled()
+
+    await act(async () => answered())
+    expect(screen.getByText(en["unlockBrowser.done"])).toBeTruthy()
   })
 
   // Read at a glance, a done and a failed unlock must not differ only in their words.
@@ -174,13 +208,26 @@ describe("UnlockBrowserScreen", () => {
     expect(mockReadUnlockRequest).not.toHaveBeenCalled()
   })
 
-  it("asks for a new code once this one is gone, since trying it again can't help", async () => {
+  it("sends the owner back to the browser once the code is gone, since trying it again can't help", async () => {
     mockReadUnlockRequest.mockRejectedValue({ code: "E_REFUSED", message: "404" })
     const screen = renderScreen()
 
     await waitFor(() => expect(screen.getByText(en["unlockBrowser.err.gone"])).toBeTruthy())
     expect(screen.queryByTestId("retry-btn")).toBeNull()
     expect(screen.getByTestId("unlock-result").props.caption).toBeUndefined()
+  })
+
+  // "Try again in the browser" asks for it, so Close leads there too.
+  it("goes back to the browser on Close after a failure", async () => {
+    const exitApp = jest.spyOn(BackHandler, "exitApp").mockImplementation(() => {})
+    mockReadUnlockRequest.mockRejectedValue({ code: "E_REFUSED", message: "404" })
+    const screen = renderScreen()
+    await waitFor(() => screen.getByTestId("close-btn"))
+
+    fireEvent.press(screen.getByTestId("close-btn"))
+
+    expect(mockNavigation.popTo).toHaveBeenCalledWith("Dashboard")
+    expect(exitApp).toHaveBeenCalledTimes(1)
   })
 
   it("offers to try again when the server didn't answer, and reads the code again", async () => {

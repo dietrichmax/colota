@@ -1344,6 +1344,8 @@
   "unit.points": "点",
   "unit.s": "秒",
   "unit.thousand": "千",
+  "unlockBrowser.err.gone": "此二维码或链接已过期或已被使用。请在浏览器中重试。",
+  "unlockBrowser.warning": "请仅在你刚刚在自己的屏幕上扫描了此二维码，或在自己的 Colota Server 上点按了“Open in Colota”时解锁。使用该浏览器的人随后可以读取你的全部历史记录。",
   "validation.atLeast": "至少 {{min}} {{unit}}",
   "validation.setTo": "设置为 {{value}} {{unit}}",
   "validation.wholeNumber": "整数",
