@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { openUnlockRequest, type UnlockAnswer } from "../api.ts"
+import { openUnlockRequest, type UnlockAnswer } from "../api/account.ts"
 import { fromBase64, text, toBase64Url } from "./bytes.ts"
 import { openSeed } from "./keys.ts"
 

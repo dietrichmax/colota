@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { Me } from "../../../api.ts"
+import type { Me } from "../../../api/request.ts"
 import { LockIcon, PhoneIcon, SignOutIcon } from "../../ui/icons.tsx"
 import { Menu } from "../../ui/Menu.tsx"
 import "./AccountMenu.css"

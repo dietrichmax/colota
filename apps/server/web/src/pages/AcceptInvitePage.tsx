@@ -4,7 +4,7 @@
  */
 
 import { type FormEvent, useState } from "react"
-import { acceptInvite, type AcceptResult } from "../api.ts"
+import { acceptInvite, type AcceptResult } from "../api/users.ts"
 import { AccountFields, readAccount } from "../components/features/account/AccountFields.tsx"
 import { Button } from "../components/ui/Button.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"

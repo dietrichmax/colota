@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
-import type { Device } from "../web/src/api.ts"
+import type { Device } from "../web/src/api/devices.ts"
 import type { DeviceStatus } from "../web/src/history/deviceStatus.ts"
 import { UNKNOWN } from "../web/src/history/points.ts"
 import {

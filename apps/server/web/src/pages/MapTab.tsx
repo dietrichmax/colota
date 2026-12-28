@@ -5,7 +5,7 @@
 
 import { useCallback, useState } from "react"
 import { flushSync } from "react-dom"
-import type { MapLayer, MapSource } from "../api.ts"
+import type { MapLayer, MapSource } from "../api/map.ts"
 import { basemapHost } from "../components/features/map/basemapHost.ts"
 import { BasemapForm } from "../components/features/map/BasemapForm.tsx"
 import { MapLayerForm } from "../components/features/map/MapLayerForm.tsx"

@@ -4,7 +4,8 @@
  */
 
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
-import { listDevices, readAccount } from "../api.ts"
+import { readAccount } from "../api/account.ts"
+import { listDevices } from "../api/devices.ts"
 import { Button } from "../components/ui/Button.tsx"
 import { Header } from "../components/ui/Header.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"

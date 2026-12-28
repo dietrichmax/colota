@@ -2,55 +2,52 @@ import assert from "node:assert/strict"
 import { test, type TestContext } from "node:test"
 import { setImmediate } from "node:timers/promises"
 import {
-  acceptInvite,
-  cancelInvite,
-  cancelPairing,
   changeLogin,
-  checkMail,
-  checkUpload,
-  createImport,
-  createInvite,
-  createPairing,
-  createPasswordReset,
-  deleteMapLayer,
-  emptyTrash,
   fetchWrappedKey,
   forgetKeptKey,
-  listDevices,
-  listInvites,
-  listLiveLinks,
   listSessions,
-  listSetupBackups,
-  listUsers,
   logIn,
   logOut,
-  moveToTrash,
-  onSessionEnd,
   readAccount,
-  readDays,
   readKeptKey,
-  readList,
-  readMe,
-  readResetEmail,
-  readSetupStatus,
   readUnlockAnswer,
-  removeDevice,
   rename,
-  restoreTrash,
-  RequestError,
-  requestReset,
-  resetPassword,
-  saveSchedule,
-  setUp,
   signOutSession,
-  startBackup,
-  startRestore,
-  startSetupRestore,
-  storeBasemap,
-  storeKeptKey,
+  storeKeptKey
+} from "../web/src/api/account.ts"
+import { saveSchedule, startBackup, startRestore } from "../web/src/api/backups.ts"
+import { cancelPairing, createPairing, listDevices, listLiveLinks, removeDevice } from "../web/src/api/devices.ts"
+import {
+  createImport,
+  emptyTrash,
+  moveToTrash,
+  readDays,
+  readList,
+  restoreTrash,
   uploadImportBatch,
   writeList
-} from "../web/src/api.ts"
+} from "../web/src/api/history.ts"
+import { deleteMapLayer, storeBasemap } from "../web/src/api/map.ts"
+import { onSessionEnd, readMe, RequestError } from "../web/src/api/request.ts"
+import {
+  checkMail,
+  checkUpload,
+  listSetupBackups,
+  readSetupStatus,
+  setUp,
+  startSetupRestore
+} from "../web/src/api/setup.ts"
+import {
+  acceptInvite,
+  cancelInvite,
+  createInvite,
+  createPasswordReset,
+  listInvites,
+  listUsers,
+  readResetEmail,
+  requestReset,
+  resetPassword
+} from "../web/src/api/users.ts"
 
 function answer(t: TestContext, response: Response | Error) {
   const calls: { url: string; init?: RequestInit }[] = []

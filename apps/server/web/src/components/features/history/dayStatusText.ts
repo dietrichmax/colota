@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { Problem } from "../../../api.ts"
+import type { Problem } from "../../../api/request.ts"
 
 type Failure = {
   status: number | null

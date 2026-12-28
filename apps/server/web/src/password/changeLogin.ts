@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { changeLogin, type LoginChangeResult } from "../api.ts"
+import { changeLogin, type LoginChangeResult } from "../api/account.ts"
 import { fromBase64, toBase64 } from "../history/bytes.ts"
 import { wrapSeed } from "../history/keys.ts"
 import { unlockWith } from "../history/unlock.ts"

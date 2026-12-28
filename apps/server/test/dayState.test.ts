@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { type Account, RequestError } from "../web/src/api.ts"
+import type { Account } from "../web/src/api/account.ts"
+import { RequestError } from "../web/src/api/request.ts"
 import { loadDay, nearestDates } from "../web/src/history/dayState.ts"
 import { localDate, type Point } from "../web/src/history/points.ts"
 

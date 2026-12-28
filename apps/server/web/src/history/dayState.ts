@@ -3,7 +3,8 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type Account, type Problem, RequestError } from "../api.ts"
+import type { Account } from "../api/account.ts"
+import { type Problem, RequestError } from "../api/request.ts"
 import type { LocalDay } from "./day.ts"
 import { type DateRange, dateOf, dayNumber } from "./range.ts"
 

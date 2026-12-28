@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { readList } from "../api.ts"
+import { readList } from "../api/history.ts"
 import { blockKeyOf } from "../history/keys.ts"
 import { type AnyList, changeList, type ListKind, openList } from "../utils/sealedList.ts"
 

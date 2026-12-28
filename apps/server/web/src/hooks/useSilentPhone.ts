@@ -4,7 +4,7 @@
  */
 
 import { useCallback } from "react"
-import { listDevices } from "../api.ts"
+import { listDevices } from "../api/devices.ts"
 import { isSilent, mayLackPoints } from "../components/features/devices/statusText.ts"
 import { openStatuses, readable } from "../history/deviceStatus.ts"
 import type { DateRange } from "../history/range.ts"

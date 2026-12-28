@@ -4,7 +4,7 @@
  */
 
 import { useState } from "react"
-import type { Me } from "../../../api.ts"
+import type { Me } from "../../../api/request.ts"
 import { Button } from "../../ui/Button.tsx"
 import { Row, Rows } from "../../ui/Rows.tsx"
 import { BrowserList } from "./BrowserList.tsx"

@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { BackupFile, Backups, BackupSchedule, RestoreState } from "../../../api.ts"
+import type { BackupFile, Backups, BackupSchedule, RestoreState } from "../../../api/backups.ts"
 import { dayOf } from "../../../utils/dates.ts"
 
 const KINDS: Record<string, string | undefined> = {

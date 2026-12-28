@@ -5,7 +5,7 @@
 
 import type { Map as MapLibre } from "maplibre-gl"
 import { type RefObject, useState } from "react"
-import type { MapLayer } from "../api.ts"
+import type { MapLayer } from "../api/map.ts"
 import { LAYERS, styleOf } from "../components/features/map/mapSetup.ts"
 import { keepPicked, pickedLayer } from "../components/features/map/pickedLayer.ts"
 

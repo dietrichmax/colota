@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useState } from "react"
-import { type Account, readUnlockAnswer } from "../api.ts"
+import { type Account, readUnlockAnswer } from "../api/account.ts"
 import { newPhoneCode, openPhoneAnswer, type PhoneCode, waitForAnswer } from "../history/phoneUnlock.ts"
 import { keyCheckOf } from "../history/unlock.ts"
 import { usePageVisible } from "./usePageVisible.ts"

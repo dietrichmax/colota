@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { Device } from "../../../api.ts"
+import type { Device } from "../../../api/devices.ts"
 import { ago } from "../../../utils/dates.ts"
 import { routeHash } from "../../../utils/route.ts"
 import { ChevronRightIcon, WarningIcon } from "../../ui/icons.tsx"

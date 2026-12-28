@@ -4,7 +4,7 @@
  */
 
 import { useEffect } from "react"
-import { readKeptKey } from "../api.ts"
+import { readKeptKey } from "../api/account.ts"
 
 /**
  * While the history is open, asks the server for the kept key every minute and when the tab shows again. An ended

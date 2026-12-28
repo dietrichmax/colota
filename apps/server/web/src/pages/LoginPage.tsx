@@ -4,7 +4,8 @@
  */
 
 import { type FormEvent, useState } from "react"
-import { type LoginResult, readSetupStatus } from "../api.ts"
+import type { LoginResult } from "../api/account.ts"
+import { readSetupStatus } from "../api/setup.ts"
 import { ResetByMail, ResetHint } from "../components/features/account/ForgotPassword.tsx"
 import { KeepUnlocked } from "../components/features/history/KeepUnlocked.tsx"
 import { Button } from "../components/ui/Button.tsx"

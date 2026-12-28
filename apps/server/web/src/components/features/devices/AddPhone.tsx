@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react"
-import { cancelPairing, createPairing, type Device, listDevices } from "../../../api.ts"
+import { cancelPairing, createPairing, type Device, listDevices } from "../../../api/devices.ts"
 import { loginKey } from "../../../password/index.ts"
 import { passwordMessage } from "../../../utils/passwordMessage.ts"
 import { pairingLink } from "../../../utils/pairingLink.ts"

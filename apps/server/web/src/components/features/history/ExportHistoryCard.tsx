@@ -4,7 +4,8 @@
  */
 
 import { useEffect, useRef, useState } from "react"
-import { readAccount, readDays } from "../../../api.ts"
+import { readAccount } from "../../../api/account.ts"
+import { readDays } from "../../../api/history.ts"
 import { saveFile } from "../../../history/exportFile.ts"
 import { exportHistory, type ExportProgress } from "../../../history/exportHistory.ts"
 import type { ExportFormat } from "../../../history/exportText.ts"

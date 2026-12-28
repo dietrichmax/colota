@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
-import type { StoredDay } from "../web/src/api.ts"
+import type { StoredDay } from "../web/src/api/history.ts"
 import { fromBase64, toBase64 } from "../web/src/history/bytes.ts"
 import { blockKeyOf } from "../web/src/history/keys.ts"
 import type { Trashed } from "../web/src/history/trash.ts"

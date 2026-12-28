@@ -3,7 +3,11 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { listDevices, listLiveLinks, listUsers, readBackups, readMap, readStorage, readTrash } from "../api.ts"
+import { readBackups } from "../api/backups.ts"
+import { listDevices, listLiveLinks } from "../api/devices.ts"
+import { readStorage, readTrash } from "../api/history.ts"
+import { readMap } from "../api/map.ts"
+import { listUsers } from "../api/users.ts"
 import { useLoad } from "./useLoad.ts"
 
 const notForUsers = () => Promise.resolve(null)

@@ -4,7 +4,8 @@
  */
 
 import { type ReactNode, useEffect, useRef, useState } from "react"
-import { type Account, cancelPairing, createPairing, type Device, readAccount } from "../api.ts"
+import { type Account, readAccount } from "../api/account.ts"
+import { cancelPairing, createPairing, type Device } from "../api/devices.ts"
 import { Button } from "../components/ui/Button.tsx"
 import { CheckIcon } from "../components/ui/icons.tsx"
 import { InstallLinks } from "../components/features/devices/InstallLinks.tsx"

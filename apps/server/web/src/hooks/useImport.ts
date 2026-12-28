@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useRef, useState } from "react"
-import { createImport, readDays, uploadImportBatch } from "../api.ts"
+import { createImport, readDays, uploadImportBatch } from "../api/history.ts"
 import { unlockMessage, unlockWith } from "../history/unlock.ts"
 import { passwordKeys } from "../password/index.ts"
 import { passwordMessage } from "../utils/passwordMessage.ts"

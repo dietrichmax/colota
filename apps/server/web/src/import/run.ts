@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { StoredDay, UploadResult } from "../api.ts"
+import type { StoredDay, UploadResult } from "../api/history.ts"
 import { toBase64 } from "../history/bytes.ts"
 import { openDays } from "../history/day.ts"
 import { blockKeyOf } from "../history/keys.ts"

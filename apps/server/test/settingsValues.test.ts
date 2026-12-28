@@ -1,6 +1,10 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import type { BackupFile, Backups, Device, LiveLinkRow, MapSource, Me, Storage } from "../web/src/api.ts"
+import type { BackupFile, Backups } from "../web/src/api/backups.ts"
+import type { Device, LiveLinkRow } from "../web/src/api/devices.ts"
+import type { Storage } from "../web/src/api/history.ts"
+import type { MapSource } from "../web/src/api/map.ts"
+import type { Me } from "../web/src/api/request.ts"
 import { settingsValues } from "../web/src/components/features/settings/settingsValues.ts"
 
 const me = { email: "anna@example.com", version: "0.1.0" } as Me

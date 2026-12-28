@@ -4,7 +4,7 @@
  */
 
 import { useState } from "react"
-import { type Backups, type BackupSchedule as Schedule, saveSchedule } from "../../../api.ts"
+import { type Backups, type BackupSchedule as Schedule, saveSchedule } from "../../../api/backups.ts"
 import { loginKey } from "../../../password/index.ts"
 import { passwordMessage } from "../../../utils/passwordMessage.ts"
 import { withLoginKey } from "../../../utils/signIn.ts"

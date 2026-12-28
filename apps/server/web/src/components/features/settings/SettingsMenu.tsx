@@ -4,7 +4,7 @@
  */
 
 import type { ReactNode } from "react"
-import type { Me } from "../../../api.ts"
+import type { Me } from "../../../api/request.ts"
 import { opensElsewhere, routeHash, type SettingsTab } from "../../../utils/route.ts"
 import { settingsGroups } from "../../../utils/settingsGroups.ts"
 import { ChevronRightIcon, WarningIcon } from "../../ui/icons.tsx"

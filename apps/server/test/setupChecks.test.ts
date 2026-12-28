@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { PHONE_BODY_BYTES } from "../src/routes/phone.ts"
-import type { MailCheck } from "../web/src/api.ts"
+import type { MailCheck } from "../web/src/api/setup.ts"
 import {
   checkNote,
   checksTitle,

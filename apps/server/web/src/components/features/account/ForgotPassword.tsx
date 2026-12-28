@@ -4,7 +4,7 @@
  */
 
 import { type FormEvent, useState } from "react"
-import { requestReset } from "../../../api.ts"
+import { requestReset } from "../../../api/users.ts"
 import { tooManyAttempts } from "../../../utils/tooManyAttempts.ts"
 import { Button } from "../../ui/Button.tsx"
 import { CopyBox } from "../../ui/CopyBox.tsx"

@@ -4,7 +4,7 @@
  */
 
 import type { TripEdit } from "../../../../../packages/shared/src/tripEdits.ts"
-import type { StoredDay } from "../api.ts"
+import type { StoredDay } from "../api/history.ts"
 import { dateOf, dayNumber } from "../history/range.ts"
 import { type HistorySources, readHistory, type StepProgress } from "../history/readHistory.ts"
 import type { Trashed } from "../history/trash.ts"

@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { forgetKeptKey, readKeptKey, storeKeptKey } from "../api.ts"
+import { forgetKeptKey, readKeptKey, storeKeptKey } from "../api/account.ts"
 import { fromBase64 } from "./bytes.ts"
 import { openSealedKey, sealKey } from "./keptKey.ts"
 

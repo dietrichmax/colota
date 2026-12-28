@@ -4,7 +4,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { type Account, readAccount, readDays } from "../api.ts"
+import { type Account, readAccount } from "../api/account.ts"
+import { readDays } from "../api/history.ts"
 import { pointsOf } from "../history/day.ts"
 import { type DayState, loadDay } from "../history/dayState.ts"
 import { countOf } from "../history/points.ts"

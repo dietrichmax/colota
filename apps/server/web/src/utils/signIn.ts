@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { logIn, type LoginResult } from "../api.ts"
+import { logIn, type LoginResult } from "../api/account.ts"
 import { unlockWith } from "../history/unlock.ts"
 import type { PasswordKeys } from "../password/derive.ts"
 

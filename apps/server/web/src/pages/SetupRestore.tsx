@@ -4,15 +4,15 @@
  */
 
 import { useEffect, useRef, useState } from "react"
+import type { BackupFile } from "../api/backups.ts"
 import {
-  type BackupFile,
   listSetupBackups,
   readSetupStatus,
   type SetupBackups,
   type SetupRefusal,
   type SetupStatus,
   startSetupRestore
-} from "../api.ts"
+} from "../api/setup.ts"
 import { BackupRow } from "../components/features/backups/BackupList.tsx"
 import { restoredText, restoreText } from "../components/features/backups/backupText.ts"
 import { BackLink } from "../components/ui/BackLink.tsx"

@@ -4,7 +4,10 @@
  */
 
 import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react"
-import { cancelPairing, logOut, type Me, onSessionEnd, readMe, readSetupStatus } from "./api.ts"
+import { logOut } from "./api/account.ts"
+import { cancelPairing } from "./api/devices.ts"
+import { type Me, onSessionEnd, readMe } from "./api/request.ts"
+import { readSetupStatus } from "./api/setup.ts"
 import { Button } from "./components/ui/Button.tsx"
 import { Card } from "./components/ui/Card.tsx"
 import { today } from "./utils/dates.ts"

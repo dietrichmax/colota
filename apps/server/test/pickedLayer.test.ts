@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { type TestContext, test } from "node:test"
-import type { MapLayer } from "../web/src/api.ts"
+import type { MapLayer } from "../web/src/api/map.ts"
 import { keepPicked, pickedLayer } from "../web/src/components/features/map/pickedLayer.ts"
 
 const layer = (id: string): MapLayer => ({

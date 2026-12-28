@@ -13,7 +13,7 @@ import {
 import "maplibre-gl/dist/maplibre-gl.css"
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"
 import { MAP_CREDITS, MAP_STYLE_URL_DARK, MAP_STYLE_URL_LIGHT } from "../../../../../../../packages/shared/src/map.ts"
-import { type MapLayer, type MapSource, readMap } from "../../../api.ts"
+import { type MapLayer, type MapSource, readMap } from "../../../api/map.ts"
 import { mapPolicy } from "../../../utils/trustedTypes.ts"
 import { clearOf, type SheetPosition } from "../../ui/sheetPosition.ts"
 import type { Credit } from "./credits.ts"
