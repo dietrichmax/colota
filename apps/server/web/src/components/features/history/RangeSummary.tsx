@@ -12,7 +12,6 @@ import { dayRows, monthRows } from "./rangeRowsOf.ts"
 import { Stats, SummaryCard } from "./SummaryCard.tsx"
 
 type Props = {
-  id: string
   range: DateRange
   found: RangeDays | null
   selected: string | null
@@ -22,11 +21,11 @@ type Props = {
 }
 
 /** The totals of a range, as the app's summary shows a period, over its days, or a year's months. */
-export function RangeSummary({ id, range, found, selected, onSelect, onOpenDay, onOpenMonth }: Props) {
+export function RangeSummary({ range, found, selected, onSelect, onOpenDay, onOpenMonth }: Props) {
   const unit = unitOf(range)
   const oneLine = daysBetween(range.from, range.to) >= 7
   return (
-    <SummaryCard id={id} label="Summary">
+    <SummaryCard label="Summary">
       {found && (
         <>
           <Stats

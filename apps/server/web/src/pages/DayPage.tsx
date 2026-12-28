@@ -6,11 +6,12 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { rangeText, today } from "../utils/dates.ts"
 import { DayPicker } from "../components/features/history/DayPicker.tsx"
-import { daySub } from "../components/features/history/entryText.ts"
 import { DayStatus } from "../components/features/history/DayStatus.tsx"
 import { DaySummary } from "../components/features/history/DaySummary.tsx"
-import { DayTabs, type DayView } from "../components/features/history/DayTabs.tsx"
+import { Button } from "../components/ui/Button.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
+import { Sheet } from "../components/ui/Sheet.tsx"
+import { type SheetPosition, underSheet } from "../components/ui/sheetPosition.ts"
 import { DayMenu } from "../components/features/history/DayMenu.tsx"
 import { ExportButton } from "../components/features/history/ExportButton.tsx"
 import { Snackbar } from "../components/ui/Snackbar.tsx"
@@ -18,8 +19,6 @@ import { SpanSwitch } from "../components/features/history/SpanSwitch.tsx"
 import { RangeSummary } from "../components/features/history/RangeSummary.tsx"
 import { EntryActions, type EntryActionProps } from "../components/features/history/EntryActions.tsx"
 import { DayLabel, EntryLabel } from "../components/features/history/MapLabel.tsx"
-import { SelectedDay } from "../components/features/history/SelectedDay.tsx"
-import { SelectedEntry } from "../components/features/history/SelectedEntry.tsx"
 import { SilentPhone } from "../components/features/devices/SilentPhone.tsx"
 import { TimeSpanDialog } from "../components/features/history/TimeSpanDialog.tsx"
 import { UnreadableNote } from "../components/features/history/UnreadableNote.tsx"
@@ -35,13 +34,12 @@ import { countOf } from "../history/points.ts"
 import { type TimeSpan, visitSpan, WHOLE_DAY } from "../history/timeSpan.ts"
 import { mergeTrips } from "../history/tripEditing.ts"
 import { type NamedPlace, newPlaceTakes, withPlace } from "../../../../../packages/shared/src/places.ts"
-import { anchorOf, type DateRange, type Span, spanRange, unitOf } from "../history/range.ts"
+import { anchorOf, type DateRange, holds, rangeAround, type Span, spanRange } from "../history/range.ts"
 import { rangeDaysOf } from "../history/rangeDays.ts"
 import { type Entry, indexAt, type Stay, startTime, timelineOf, type TripEntry } from "../history/timeline.ts"
 import { placeAt } from "../../../../../packages/shared/src/stays.ts"
 import { routeHash } from "../utils/route.ts"
 import "../components/features/history/DayHeader.css"
-import "./DayPage.css"
 
 /**
  * The open days, the start time of the selected entry on a single day and the selected day of a range, which outlive
@@ -51,11 +49,7 @@ export type DayPlace = DateRange & { selected: number | null; day: string | null
 
 const NO_ENTRIES: Entry[] = []
 
-/** The picked entry's or day's row, or a phone's card where the map hides the list; the hidden one takes no focus. */
-function focusPicked() {
-  document.getElementById("picked-row")?.focus()
-  document.getElementById("selected-entry")?.focus()
-}
+const focusPicked = () => document.getElementById("picked-row")?.focus()
 const NO_PLACES: NamedPlace[] = []
 
 type Props = {
@@ -93,9 +87,8 @@ export function DayPage({
   const single = from === to
   const now = today()
   const { state, retry, hide, show, unreadable } = useDay(recoveryKey, range)
-  const [view, setView] = useState<DayView>("map")
   const phone = useMediaQuery("(max-width: 700px)")
-  const movedToMap = useRef(false)
+  const [sheet, setSheet] = useState<SheetPosition>("half")
   const savedPlace = useRef(false)
   const [note, setNote] = useState<EditNote | null>(null)
   // A merge that ends after the user moved on leaves the day and the pick they moved to.
@@ -115,12 +108,6 @@ export function DayPage({
     // The button that opened the dialog can give way to another once the place is saved.
     if (document.activeElement === document.body) focusPicked()
   }, [naming])
-
-  useEffect(() => {
-    if (view !== "map" || !movedToMap.current) return
-    movedToMap.current = false
-    focusPicked()
-  }, [view])
 
   const found = state.kind === "points" ? state.day : null
   const timeline = useMemo(
@@ -148,36 +135,26 @@ export function DayPage({
   const shownDay = days?.days.findIndex((day) => day.date === place.day) ?? -1
   const unavailableText = found ? "Your trips are still in the list." : undefined
   const listed = found !== null || state.kind === "loading"
+  const position = listed ? sheet : null
+  const over = phone ? position : undefined
 
   const pick = (next: DateRange) => onPlace({ ...next, selected: null, day: null })
   const openDay = (date: string) => pick({ from: date, to: date })
   const switchSpan = (span: Span) => pick(spanRange(span, anchorOf(range, now, place.day)))
-  const select = (entry: number | null) =>
+  // Half open, a phone's sheet shows a pick both in its row and on the map.
+  function select(entry: number | null) {
     onPlace({ ...place, selected: entry === null ? null : startTime(timeline.entries[entry]) })
-  const selectDay = (date: string | null) => onPlace({ ...place, day: date })
-  const selectOnMap = (entry: number | null) => selectDay(entry === null ? null : days!.days[days!.dayOf[entry]].date)
-  function selectInList(entry: number | null) {
-    select(entry)
-    if (entry === null) return
-    showOnMap()
+    if (entry !== null) setSheet("half")
   }
-  function selectDayInList(date: string | null) {
-    selectDay(date)
-    if (date === null) return
-    showOnMap()
+  function selectDay(date: string | null) {
+    onPlace({ ...place, day: date })
+    if (date !== null) setSheet("half")
   }
   const focusTitle = () => document.getElementById("day-title")?.focus({ preventScroll: true })
   function focusMap() {
     const map = document.querySelector<HTMLElement>(".day-map-canvas:not([inert]) canvas")
     if (map) map.focus()
     else focusTitle()
-  }
-  /** The actions that held the focus went with what they moved: a phone's card from the map, else the row from the list. */
-  const focusAfterMove = () => (phone && view === "map" ? focusMap() : focusTitle())
-  function showOnMap() {
-    // Under 700px the list hides the map; the move tells a screen reader where the entry went.
-    movedToMap.current = view === "trips"
-    setView("map")
   }
   /** Joins the trips on both sides of the picked stop and picks the trip they make. */
   async function merge([earlier, later]: readonly [TripEntry, TripEntry]) {
@@ -188,16 +165,17 @@ export function DayPage({
     // The button goes with the stop, so the focus moves to the trip that took its place.
     requestAnimationFrame(focusPicked)
   }
+  // The button that opens other dates leaves with the old ones, so the focus moves to the dates.
+  const focusDates = () => document.getElementById("day-picker-date")?.focus()
   function openPickedDay() {
     openDay(place.day!)
-    // The button leaves with the range, so the focus moves to the dates, which now name the day.
-    document.getElementById("day-picker-date")?.focus()
+    focusDates()
+  }
+  function openToday() {
+    pick(rangeAround(range, now))
+    focusDates()
   }
   const letGo = () => onPlace({ ...place, selected: null, day: null })
-  function closeCard() {
-    focusMap()
-    letGo()
-  }
   useEffect(() => {
     if (!picked && shownDay < 0) return
     function letGoOnEscape(event: KeyboardEvent) {
@@ -205,8 +183,8 @@ export function DayPage({
       // A dialog's button that is disabled while it saves leaves the focus on the page behind it.
       if (event.key !== "Escape" || target.closest("dialog") || document.querySelector("dialog[open]")) return
       // What holds the focus can go with the pick.
-      if (target.closest(".history-row")) document.getElementById("picked-row")?.focus()
-      else if (target.closest(".day-stage")) focusMap()
+      if (target.closest(".history-row")) focusPicked()
+      else if (target.closest(".workspace-map")) focusMap()
       letGo()
     }
     document.addEventListener("keydown", letGoOnEscape)
@@ -233,67 +211,64 @@ export function DayPage({
 
   return (
     <>
-      <div className="workspace" data-view={listed ? view : "map"}>
+      <div className="workspace">
         <div className="workspace-panel">
           <div className="day-header">
-            <DayPicker range={named} today={now} onChange={pick} />
-            {single && (
-              // Held empty while a day loads or has no points, so stepping days doesn't move the page.
-              <p className="day-glance">
-                {found ? daySub(timeline.distance, trips.length, timeline.moving) : "\u00a0"}
-              </p>
-            )}
+            <DayPicker range={named} today={now} onChange={pick} onSpan={phone ? switchSpan : undefined} />
             <div className="day-actions">
-              <ExportButton trips={trips} range={range} today={now} />
+              {!phone && <ExportButton trips={trips} range={range} today={now} />}
               <DayMenu
                 range={range}
                 today={now}
                 points={found ? countOf(found.points) : 0}
+                trips={phone ? trips : undefined}
                 send={trash.send}
                 onMoved={(entry) => trash.moved(entry, single ? "Day moved to trash" : "Days moved to trash")}
                 onTimeSpan={() => setSpan(WHOLE_DAY)}
               />
               {accountMenu}
             </div>
-            <SpanSwitch range={range} onPick={switchSpan} />
+            {!phone && (
+              <div className="day-spans">
+                <SpanSwitch range={range} onPick={switchSpan} />
+                {!holds(range, now) && (
+                  <Button variant="plain" onClick={openToday}>
+                    Today
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
           <p className="visually-hidden" role="status">
             {state.kind === "loading" ? `Loading ${rangeText(range, now)}` : ""}
           </p>
-          {silentPhone && <SilentPhone phone={silentPhone} />}
-          <UnreadableNote count={unreadable} single={single} />
-          {tripEdits.failed && (
-            <ErrorMessage>Your trip edits couldn't be read, so the trips show as they were recorded.</ErrorMessage>
-          )}
-          {listed && (
-            <DayTabs
-              view={view}
-              listLabel={single ? "Trips" : unitOf(range) === "year" ? "Months" : "Days"}
-              onChange={setView}
-            />
-          )}
-          {listed &&
-            (single ? (
-              <DaySummary
-                id="day-view-trips"
-                timeline={found && timeline}
-                selected={shown}
-                onSelect={selectInList}
-                actions={actions && <EntryActions {...actions} />}
-              />
-            ) : (
-              <RangeSummary
-                id="day-view-trips"
-                range={range}
-                found={days}
-                selected={shownDay >= 0 ? place.day : null}
-                onSelect={selectDayInList}
-                onOpenDay={openPickedDay}
-                onOpenMonth={(month) => pick(spanRange("month", month))}
-              />
-            ))}
+          <Sheet position={position} onMove={setSheet}>
+            {silentPhone && <SilentPhone phone={silentPhone} />}
+            <UnreadableNote count={unreadable} single={single} />
+            {tripEdits.failed && (
+              <ErrorMessage>Your trip edits couldn't be read, so the trips show as they were recorded.</ErrorMessage>
+            )}
+            {listed &&
+              (single ? (
+                <DaySummary
+                  timeline={found && timeline}
+                  selected={shown}
+                  onSelect={select}
+                  actions={actions && <EntryActions {...actions} />}
+                />
+              ) : (
+                <RangeSummary
+                  range={range}
+                  found={days}
+                  selected={shownDay >= 0 ? place.day : null}
+                  onSelect={selectDay}
+                  onOpenDay={openPickedDay}
+                  onOpenMonth={(month) => pick(spanRange("month", month))}
+                />
+              ))}
+          </Sheet>
         </div>
-        <div className="day-stage workspace-map" id="day-view-map">
+        <div className="workspace-map" {...underSheet(over)}>
           {single ? (
             <LazyDayMap
               entries={timeline.entries}
@@ -302,10 +277,9 @@ export function DayPage({
               unavailableText={unavailableText}
               onSelect={select}
               onManageLayers={onManageLayers}
-              spotLabel={!phone && actions && <EntryLabel {...actions} />}
-            >
-              {phone && actions && <SelectedEntry {...actions} onClose={closeCard} />}
-            </LazyDayMap>
+              spotLabel={actions && <EntryLabel {...actions} />}
+              sheet={over}
+            />
           ) : (
             <LazyDayMap
               entries={days?.entries ?? NO_ENTRIES}
@@ -313,14 +287,11 @@ export function DayPage({
               oneColor
               label="Map of these days"
               unavailableText={unavailableText}
-              onSelect={selectOnMap}
+              onSelect={(entry) => selectDay(entry === null ? null : days!.days[days!.dayOf[entry]].date)}
               onManageLayers={onManageLayers}
-              spotLabel={!phone && shownDay >= 0 && <DayLabel day={days!.days[shownDay]} onOpen={openPickedDay} />}
-            >
-              {phone && shownDay >= 0 && (
-                <SelectedDay day={days!.days[shownDay]} onOpen={openPickedDay} onClose={closeCard} />
-              )}
-            </LazyDayMap>
+              spotLabel={shownDay >= 0 && <DayLabel day={days!.days[shownDay]} onOpen={openPickedDay} />}
+              sheet={over}
+            />
           )}
           {state.kind !== "points" && (
             <DayStatus
@@ -359,7 +330,7 @@ export function DayPage({
           onMoved={(entry) => {
             if (picked) {
               select(null)
-              focusAfterMove()
+              focusTitle()
             }
             trash.moved(entry, span.visit ? "Visit moved to trash" : "Time span moved to trash")
           }}

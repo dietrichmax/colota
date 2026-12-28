@@ -8,16 +8,15 @@ import { Card } from "../../ui/Card.tsx"
 import "./DaySummary.css"
 
 type Props = {
-  id: string
   label: string
   /** Null while loading, which shows placeholder lines. */
   children: ReactNode | null
 }
 
 /** The list beside the map: the stats and entries of the dates above it, or placeholder lines while they load. */
-export function SummaryCard({ id, label, children }: Props) {
+export function SummaryCard({ label, children }: Props) {
   return (
-    <aside className="day-summary" id={id} aria-label={label}>
+    <aside aria-label={label}>
       <Card>
         {children ?? (
           <div className="day-skeleton" aria-hidden="true">
@@ -31,10 +30,10 @@ export function SummaryCard({ id, label, children }: Props) {
   )
 }
 
-/** Three numbers side by side. */
+/** Three numbers side by side, which stay in sight and can be pulled when a phone's sheet is down. */
 export function Stats({ stats }: { stats: { value: string; label: string }[] }) {
   return (
-    <dl className="day-stats">
+    <dl className="day-stats" data-grip>
       {stats.map(({ value, label }) => (
         <div key={label}>
           <dt>{label}</dt>

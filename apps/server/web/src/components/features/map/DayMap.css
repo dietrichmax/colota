@@ -62,12 +62,24 @@
   }
 }
 
+/* The corner a sheet leaves free, above everything the map is fitted to. */
+@media (max-width: 700px) {
+  .workspace-map .day-map-credits {
+    top: var(--space-sm);
+    bottom: auto;
+    align-items: flex-start;
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+  }
+}
+
 .day-map-credits .button.icon-button {
   background-color: var(--color-background);
   box-shadow: var(--shadow-floating);
 }
 
 .day-map:fullscreen {
+  --covered: 0px;
   border-radius: 0;
 }
 

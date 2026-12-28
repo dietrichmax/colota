@@ -34,6 +34,7 @@ const NAMES = [
   "pencil",
   "plus",
   "refresh-cw",
+  "search",
   "settings",
   "smartphone",
   "trash-2",

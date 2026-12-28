@@ -11,12 +11,13 @@ import "./PlaceMapFrame.css"
 const PlaceMap = lazy(() => import("./PlaceMap.tsx").then(({ PlaceMap }) => ({ default: PlaceMap })))
 
 /** `PlaceMap`, loaded once a page or a dialog shows it. A browser keeps a failed import, so then only a reload helps. */
-export function LazyPlaceMap(props: ComponentProps<typeof PlaceMap>) {
+export function LazyPlaceMap({ inDialog, ...props }: ComponentProps<typeof PlaceMap> & { inDialog?: boolean }) {
   return (
     <ErrorBoundary
       fallback={
         <div className="place-map-canvas">
-          <MapUnavailable onRetry={() => location.reload()} />
+          {/* A reload would lose what was typed in the dialog, which works without the map. */}
+          <MapUnavailable onRetry={inDialog ? undefined : () => location.reload()} />
         </div>
       }
     >

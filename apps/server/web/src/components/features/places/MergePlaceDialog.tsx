@@ -33,6 +33,7 @@ export function MergePlaceDialog({ keep, other, radius, counts, onMerge, onClose
     >
       <p className="card-text">{mergeText(keep, other, radius, counts)}</p>
       <LazyPlaceMap
+        inDialog
         places={[{ ...keep, radius }, other, ...(counts?.losing.map(({ place }) => place) ?? [])]}
         label={`Map of ${keep.name} with a circle of ${radius} m and ${other.name} with ${other.radius} m`}
       />

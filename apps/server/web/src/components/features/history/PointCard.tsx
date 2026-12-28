@@ -5,7 +5,9 @@
 
 import { useId } from "react"
 import { Button } from "../../ui/Button.tsx"
-import { MapCard } from "../map/MapCard.tsx"
+import { CloseIcon } from "../../ui/icons.tsx"
+import { IconButton } from "../../ui/IconButton.tsx"
+import "../map/MapCard.css"
 
 type Props = {
   time: string
@@ -21,23 +23,12 @@ type Props = {
 export function PointCard({ time, sub, onSplit, onTrash, onClose }: Props) {
   const id = useId()
   return (
-    <MapCard
+    <div
+      className="map-card floating"
       role="group"
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-sub`}
-      onClose={onClose}
-      actions={
-        <>
-          {onSplit && (
-            <Button variant="plain" onClick={onSplit}>
-              Start a new trip here
-            </Button>
-          )}
-          <Button variant="plain" onClick={onTrash}>
-            Move point to trash
-          </Button>
-        </>
-      }
+      onKeyDown={(event) => event.key === "Escape" && onClose()}
     >
       <div className="map-card-text">
         <p className="map-card-title" id={`${id}-title`}>
@@ -47,6 +38,19 @@ export function PointCard({ time, sub, onSplit, onTrash, onClose }: Props) {
           {sub}
         </p>
       </div>
-    </MapCard>
+      <IconButton label="Close" onClick={onClose}>
+        <CloseIcon />
+      </IconButton>
+      <div className="map-card-actions">
+        {onSplit && (
+          <Button variant="plain" onClick={onSplit}>
+            Start a new trip here
+          </Button>
+        )}
+        <Button variant="plain" onClick={onTrash}>
+          Move point to trash
+        </Button>
+      </div>
+    </div>
   )
 }

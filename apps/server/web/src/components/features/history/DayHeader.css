@@ -10,14 +10,12 @@
   align-items: center;
 }
 
-/* The figures beside the map say it; on a phone the map stands alone, so the date carries it. */
-.day-glance {
-  display: none;
-}
-
 @media (min-width: 701px) {
-  .day-header > .span-switch {
+  .day-spans {
     flex: 1 1 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
   }
 
   /* The last glyph ends where the list does. */
@@ -58,14 +56,14 @@
   }
 }
 
+/* One line over the map and its sheet. */
 @media (max-width: 700px) {
   .day-header {
-    display: grid;
-    grid-template: "title actions actions" "glance glance glance" "spans spans steps" / 1fr auto auto;
-  }
-
-  .day-title {
-    grid-area: title;
+    box-sizing: border-box;
+    flex-wrap: nowrap;
+    gap: var(--space-sm);
+    min-height: var(--size-row);
+    padding: var(--space-xs) var(--space-lg);
   }
 
   :is(.day-actions, .day-steps) {
@@ -73,23 +71,6 @@
   }
 
   .day-actions {
-    grid-area: actions;
-    justify-self: end;
-  }
-
-  .day-glance {
-    grid-area: glance;
-    display: block;
-    font-size: var(--fs-description);
-    color: var(--color-text-secondary);
-  }
-
-  .day-header > .span-switch {
-    grid-area: spans;
-  }
-
-  .day-steps {
-    grid-area: steps;
-    justify-self: end;
+    margin-left: auto;
   }
 }

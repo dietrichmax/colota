@@ -1,0 +1,99 @@
+.sheet,
+.sheet-body {
+  display: contents;
+}
+
+.sheet-handle {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .sheet {
+    grid-area: 2 / 1;
+    align-self: end;
+    z-index: 1;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    background: var(--color-background);
+    box-shadow: var(--shadow-floating);
+    transition: height 250ms ease-out;
+  }
+
+  .sheet[data-dragging] {
+    transition: none;
+  }
+
+  .sheet[data-position="up"] {
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .sheet[data-position="none"] {
+    grid-row: 3;
+    padding-top: var(--space-md);
+  }
+
+  .sheet:has(> .sheet-body:empty) {
+    display: none;
+  }
+
+  .sheet-handle {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    background-color: transparent;
+    cursor: grab;
+  }
+
+  .sheet-handle::before {
+    content: "";
+    width: 32px;
+    height: 4px;
+    border-radius: var(--radius-pill);
+    background: var(--color-border);
+  }
+
+  /* A finger here moves the sheet instead of the list or the page. */
+  .sheet [data-grip] {
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .sheet-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-lg);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 var(--space-lg) var(--space-lg);
+  }
+}
+
+/* Down, only what can be pulled is left: the figures. */
+@media (max-width: 700px) {
+  .sheet[data-position="down"] > .sheet-body {
+    overflow: hidden;
+  }
+
+  .sheet[data-position="down"] > .sheet-body > :not([data-grip], :has([data-grip])) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    transition: none;
+  }
+}

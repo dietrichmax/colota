@@ -43,7 +43,7 @@ function NameButton({ entry, onName }: Pick<EntryActionProps, "entry" | "onName"
   )
 }
 
-/** Every action, for the entry's row and a phone's card. */
+/** Every action, for the entry's row. */
 export function EntryActions({ entry, details, onName, onMerge, onTrash }: EntryActionProps) {
   return (
     <>

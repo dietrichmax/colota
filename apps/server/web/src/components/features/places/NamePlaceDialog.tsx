@@ -103,6 +103,7 @@ export function NamePlaceDialog({ at, place, onSave, onClose }: Props) {
           />
         </div>
         <LazyPlaceMap
+          inDialog
           places={[{ latitude, longitude, radius }]}
           label={`Map of the place with a circle of ${radius} m`}
         />

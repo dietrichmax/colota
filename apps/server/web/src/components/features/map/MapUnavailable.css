@@ -1,6 +1,7 @@
 .map-unavailable {
   position: absolute;
-  inset: 0;
+  /* Above a phone's sheet. */
+  inset: 0 0 var(--covered, 0px);
   display: flex;
   flex-direction: column;
   align-items: center;

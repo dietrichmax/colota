@@ -60,9 +60,4 @@
   .locked-list {
     display: none;
   }
-
-  .locked-map {
-    min-height: max(420px, calc(100dvh - 240px));
-    border-radius: var(--radius-lg);
-  }
 }

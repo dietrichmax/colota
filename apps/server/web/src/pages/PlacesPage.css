@@ -32,10 +32,39 @@
   }
 }
 
+/* One line over the map and its sheet. */
 @media (max-width: 700px) {
-  .places-map .place-map-canvas {
-    height: 360px;
-    border-radius: var(--radius-md);
+  .places-title {
+    align-items: center;
+    gap: var(--space-sm);
+  }
+
+  .places-title > div {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .workspace .places-title {
+    box-sizing: border-box;
+    min-height: var(--size-row);
+    padding: var(--space-xs) var(--space-lg);
+  }
+
+  .places-search .field-input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border-color: transparent;
+    outline: none;
+  }
+
+  /* The page's own glyph closes the search. */
+  .places-search .field-input::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  .places-visits::first-letter {
+    text-transform: uppercase;
   }
 }
 

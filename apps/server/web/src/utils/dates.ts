@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type DateRange, noon, spanOf } from "../history/range.ts"
+import { type DateRange, formatDate, noon, spanOf } from "../history/range.ts"
 
 /** The viewer's date at a time, as `2026-12-31`. */
 export const viewerDate = (at: Date) => at.toLocaleDateString("en-CA")
@@ -17,6 +17,15 @@ export const shortDate = (date: string) =>
     month: "short",
     year: "numeric",
     timeZone: "UTC"
+  })
+
+/** "Fri, 11 Dec", with the year only when it isn't this one. */
+export const weekdayDate = (date: string, today: string) =>
+  formatDate(date, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric"
   })
 
 export const longDate = (date: string) =>

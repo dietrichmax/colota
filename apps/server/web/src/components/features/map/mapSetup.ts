@@ -3,12 +3,19 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type RequestParameters, setTrustedTypesPolicy, setWorkerUrl, type StyleSpecification } from "maplibre-gl"
+import {
+  type Map as MapLibre,
+  type RequestParameters,
+  setTrustedTypesPolicy,
+  setWorkerUrl,
+  type StyleSpecification
+} from "maplibre-gl"
 import "maplibre-gl/dist/maplibre-gl.css"
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"
 import { MAP_CREDITS, MAP_STYLE_URL_DARK, MAP_STYLE_URL_LIGHT } from "../../../../../../../packages/shared/src/map.ts"
 import { type MapLayer, type MapSource, readMap } from "../../../api.ts"
 import { mapPolicy } from "../../../utils/trustedTypes.ts"
+import { clearOf, type SheetPosition } from "../../ui/sheetPosition.ts"
 import type { Credit } from "./credits.ts"
 
 setTrustedTypesPolicy(mapPolicy)
@@ -37,12 +44,17 @@ export function typedCredits(layer: MapLayer | null): Credit[] | null {
 }
 
 export const DARK = matchMedia("(prefers-color-scheme: dark)")
-export const PHONE = matchMedia("(max-width: 700px)")
 export const BASEMAP_HOST = new URL(STYLES.light).host
 export const LAYERS = layers
 
 /** Keeps what a map is fitted to clear of its edges and of the buttons on its right. */
 export const MAP_PADDING = { top: 48, right: 72, bottom: 48, left: 48 }
+
+/** `MAP_PADDING` above a phone's sheet, which the whole screen shows the map without. */
+export const paddingOver = (map: MapLibre, sheet: SheetPosition | null = null) => ({
+  ...MAP_PADDING,
+  ...clearOf(document.fullscreenElement ? null : sheet, map.getContainer().clientHeight, MAP_PADDING.top)
+})
 
 // Without `glyphs`, MapLibre draws the stays' names in the browser's own font.
 const rasterStyle = ({ url, minZoom, maxZoom }: MapLayer): StyleSpecification => ({
