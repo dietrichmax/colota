@@ -1,27 +1,21 @@
 .phone-unlock {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-20);
+  gap: var(--space-lg);
+  padding-top: var(--space-xl);
+  border-top: 1px solid var(--color-divider);
 }
 
 .phone-unlock-code {
   flex: none;
-  width: 140px;
-  height: 140px;
+  width: 132px;
+  height: 132px;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-sm);
   background: var(--color-well);
-}
-
-.phone-unlock.compact {
-  gap: var(--space-lg);
-}
-
-.phone-unlock.compact .phone-unlock-code {
-  width: 112px;
-  height: 112px;
 }
 
 .phone-unlock-code .qr-code {
@@ -30,6 +24,7 @@
 }
 
 .phone-unlock-text {
+  flex: 1 1 120px;
   min-width: 0;
   display: flex;
   flex-direction: column;

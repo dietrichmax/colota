@@ -4,7 +4,13 @@
   gap: var(--space-md);
 }
 
+.header .logo {
+  width: 36px;
+  height: 36px;
+}
+
 .header-title {
+  flex: 1;
   font-size: var(--fs-heading);
   font-weight: 600;
 }

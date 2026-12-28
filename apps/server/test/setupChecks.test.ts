@@ -2,7 +2,13 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { PHONE_BODY_BYTES } from "../src/routes/phone.ts"
 import type { MailCheck } from "../web/src/api.ts"
-import { checkNote, countChecks, PHONE_BODY_BYTES as BROWSER_BYTES, setupChecks } from "../web/src/utils/setupChecks.ts"
+import {
+  checkNote,
+  checksTitle,
+  countChecks,
+  PHONE_BODY_BYTES as BROWSER_BYTES,
+  setupChecks
+} from "../web/src/utils/setupChecks.ts"
 
 const healthy = {
   origin: "https://colota.example.com",
@@ -73,6 +79,17 @@ test("one failed check says beside the buttons what it breaks, several share one
   assert.equal(note({ upload: "tooLarge" }), "Phones can't catch up until you raise the limit.")
   assert.equal(note({ upload: "limited" }), undefined, "a check that couldn't tell breaks nothing yet")
   assert.equal(note({ upload: "tooLarge", clockOffsetMs: 7_200_000 }), "Phones may not sync until these are fixed.")
+})
+
+test("the title says what is left to do: failures first, then checks that didn't run, and mail left off is neither", () => {
+  const title = (input: object) => checksTitle(setupChecks({ ...healthy, ...input }))
+
+  assert.equal(title({}), "Your setup works")
+  assert.equal(title({ mail: { mail: "off" } }), "Your setup works")
+  assert.equal(title({ upload: "tooLarge" }), "One thing to fix")
+  assert.equal(title({ upload: "tooLarge", clockOffsetMs: 7_200_000, mail: null }), "2 things to fix")
+  assert.equal(title({ mail: null }), "One check didn't run", "nobody has checked it, so the setup isn't said to work")
+  assert.equal(title({ upload: "limited", mail: null }), "2 checks didn't run")
 })
 
 test("the clock row itself says what an hour off breaks, since the note only names it when the clock fails alone", () => {

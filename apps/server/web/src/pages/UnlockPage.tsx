@@ -3,13 +3,10 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { listDevices, readAccount } from "../api.ts"
 import { Button } from "../components/ui/Button.tsx"
-import { Card } from "../components/ui/Card.tsx"
-import { Facts } from "../components/ui/Facts.tsx"
-import { LockIcon } from "../components/ui/icons.tsx"
-import { Logo } from "../components/ui/Logo.tsx"
+import { Header } from "../components/ui/Header.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"
 import { PasswordForm } from "../components/ui/PasswordForm.tsx"
 import { KeepUnlocked } from "../components/features/history/KeepUnlocked.tsx"
@@ -22,20 +19,17 @@ import { useMounted } from "../hooks/useMounted.ts"
 
 const SERVER_CAN_READ = "https://colota.app/docs/integrations/colota-server-reference/#what-the-server-can-read"
 
-const FORGOT = "Forgot your password? Unlock with your phone, or ask an admin of this server for a reset link."
-
 type Props = {
   email: string
-  /**
-   * Whether this tab showed a day before it locked, which shows the dialog over the locked history; which day stays
-   * unsaid to whoever sits at it now.
-   */
+  /** Whether this tab showed a day before it locked; which day stays unsaid to whoever sits at it now. */
   returning: boolean
+  /** On a phone, beside the logo. */
+  accountMenu?: ReactNode
   onUnlocked: (recoveryKey: Uint8Array, kept: boolean) => void
   onAddPhone: () => void
 }
 
-export function UnlockPage({ email, returning, onUnlocked, onAddPhone }: Props) {
+export function UnlockPage({ email, returning, accountMenu, onUnlocked, onAddPhone }: Props) {
   // A failed load shows the form, which tells the reason when it is used.
   const { data: account, failed, reload } = useLoad(readAccount)
   const mounted = useMounted()
@@ -73,76 +67,11 @@ export function UnlockPage({ email, returning, onUnlocked, onAddPhone }: Props) 
     return result.kind === "ok" ? finish(result.recoveryKey) : unlockMessage(result)
   }
 
-  if (reopening || (account === undefined && !failed)) return null
-
-  const checkbox = (
-    <KeepUnlocked
-      checked={keep}
-      onChange={(checked) => {
-        keepRef.current = checked
-        setKeep(checked)
-      }}
-    />
-  )
   // A failed account read shows the password form alone, which tells the reason when it is used.
-  const form = (
-    <>
-      <PasswordForm email={email} submit="Unlock" busy="Unlocking…" onSubmit={submit} inline>
-        {account && (
-          <PhoneUnlock
-            account={account}
-            phone={devices?.find((device) => device.recording)?.name ?? null}
-            onUnlocked={finish}
-            compact={returning}
-          />
-        )}
-        {checkbox}
-      </PasswordForm>
-      <p className="card-text">{FORGOT}</p>
-    </>
-  )
-
-  if (returning) {
-    return (
-      <Card role="region" aria-labelledby="locked-title">
-        <div className="locked-title">
-          <span className="locked-badge">
-            <LockIcon size={24} />
-          </span>
-          <div>
-            <h2 id="locked-title">Your history is locked</h2>
-            <p className="card-text">Signed in as {email}</p>
-          </div>
-        </div>
-        {account === null ? (
-          <>
-            <p className="card-text">
-              Your history comes from Colota on your phone. Pairing it creates the keys that encrypt your history.
-            </p>
-            <div className="actions">
-              <Button onClick={onAddPhone}>Add a phone</Button>
-            </div>
-          </>
-        ) : account && !account.unlockable ? (
-          <>
-            <p className="card-text">{NOT_SET_UP}</p>
-            <div className="actions">
-              <Button onClick={reload}>Check again</Button>
-            </div>
-          </>
-        ) : (
-          <>
-            <p className="card-text">Your phone keeps recording. After unlocking you are back where you were.</p>
-            {form}
-          </>
-        )}
-      </Card>
-    )
-  }
-
-  if (account === null) {
-    return (
-      <div className="alone">
+  const title = returning ? "Your history is locked" : "Unlock your history"
+  const page =
+    reopening || (account === undefined && !failed) ? null : account === null ? (
+      <>
         <PageHeading
           title="Connect your phone"
           subtitle="Your history comes from Colota on your phone. Pairing it creates the keys that encrypt your history."
@@ -150,43 +79,51 @@ export function UnlockPage({ email, returning, onUnlocked, onAddPhone }: Props) 
         <div className="actions">
           <Button onClick={onAddPhone}>Add a phone</Button>
         </div>
-      </div>
-    )
-  }
-
-  if (account && !account.unlockable) {
-    return (
-      <div className="alone">
-        <PageHeading title="Unlock your history" subtitle={NOT_SET_UP} />
+      </>
+    ) : account && !account.unlockable ? (
+      <>
+        <PageHeading title={title} subtitle={NOT_SET_UP} />
         <div className="actions">
           <Button onClick={reload}>Check again</Button>
         </div>
-      </div>
+      </>
+    ) : (
+      <>
+        <PageHeading
+          title={title}
+          subtitle={`Signed in as ${email}. ${returning ? "After unlocking you are back where you were." : "Your phone keeps recording while your history is locked."}`}
+        />
+        <PasswordForm email={email} submit="Unlock" busy="Unlocking…" onSubmit={submit} page>
+          <KeepUnlocked
+            checked={keep}
+            onChange={(checked) => {
+              keepRef.current = checked
+              setKeep(checked)
+            }}
+          />
+        </PasswordForm>
+        {account && (
+          <PhoneUnlock
+            account={account}
+            phone={devices?.find((device) => device.recording)?.name ?? null}
+            onUnlocked={finish}
+          />
+        )}
+        <p className="side-note">
+          Forgot your password? Unlock with your phone, or ask an admin of this server for a reset link.
+        </p>
+        {!returning && (
+          <a className="button plain" href={SERVER_CAN_READ} target="_blank" rel="noreferrer">
+            What the server can read
+          </a>
+        )}
+      </>
     )
-  }
 
   return (
-    <div className="split">
-      <div className="unlock-intro">
-        <div className="brand">
-          <Logo />
-          <span>Colota Server</span>
-        </div>
-        <PageHeading
-          title="Unlock your history"
-          subtitle={`Signed in as ${email}. Your history is locked. Unlock it to see your map.`}
-        />
-        <Facts>
-          {"Your phone keeps recording while your history is locked."}
-          <>
-            Your history is stored encrypted on the server.{" "}
-            <a href={SERVER_CAN_READ} target="_blank" rel="noreferrer">
-              What the server can read
-            </a>
-          </>
-        </Facts>
-      </div>
-      <Card>{form}</Card>
+    <div className="locked gate">
+      {!returning && (page || accountMenu) && <Header>{accountMenu}</Header>}
+      {page}
     </div>
   )
 }

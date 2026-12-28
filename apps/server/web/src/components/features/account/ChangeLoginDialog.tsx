@@ -11,6 +11,7 @@ import { Dialog } from "../../ui/Dialog.tsx"
 import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
 import { NewPasswordField } from "../../ui/NewPasswordField.tsx"
 import { Note } from "../../ui/Note.tsx"
+import { PasswordField } from "../../ui/PasswordField.tsx"
 import { TextField } from "../../ui/TextField.tsx"
 import { type LoginField, loginChangeMessage, loginChangeProblem } from "./loginChangeText.ts"
 
@@ -53,12 +54,8 @@ export function ChangeLoginDialog({ field, email, onChanged, onClose }: Props) {
   }
 
   const current = (
-    <TextField
+    <PasswordField
       label={field === "email" ? "Password" : "Current password"}
-      name="password"
-      type="password"
-      autoComplete="current-password"
-      required
       autoFocus={field === "password"}
       hint={field === "email" ? "Your password stays the same." : undefined}
     />

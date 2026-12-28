@@ -6,9 +6,7 @@
 import { useCallback } from "react"
 import { readResetEmail, type ResetRefusal, resetPassword } from "../api.ts"
 import { Button } from "../components/ui/Button.tsx"
-import { Card } from "../components/ui/Card.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
-import { Facts } from "../components/ui/Facts.tsx"
 import { Note } from "../components/ui/Note.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"
 import { PasswordForm } from "../components/ui/PasswordForm.tsx"
@@ -47,7 +45,7 @@ export function ResetPasswordPage({ token, signedInAs, onDone, onCancel }: Props
 
   if (found.kind !== "ok") {
     return (
-      <div className="alone">
+      <>
         <PageHeading title="Set a new password" />
         <ErrorMessage>{messageFor(found, "Opening the reset link")}</ErrorMessage>
         <div className="actions">
@@ -56,40 +54,38 @@ export function ResetPasswordPage({ token, signedInAs, onDone, onCancel }: Props
             Close
           </Button>
         </div>
-      </div>
+      </>
     )
   }
 
   return (
-    <div className="split">
+    <>
       <PageHeading
         title="Set a new password"
         subtitle={`For ${found.email}. Every browser signed in to this account is signed out.`}
       />
-      <Card>
-        {signedInAs && signedInAs !== found.email && (
-          <Note>
-            This browser is signed in as {signedInAs}. Continuing signs it in to {found.email} instead.
-          </Note>
-        )}
-        {!window.isSecureContext && (
-          <ErrorMessage>Setting a password needs HTTPS. Open the link through your HTTPS address.</ErrorMessage>
-        )}
-        <p className="card-text">Afterwards, check Settings › Phones and remove any phone you don't know.</p>
-        <PasswordForm
-          email={found.email}
-          submit="Set password"
-          busy="Setting password…"
-          onSubmit={submit}
-          onCancel={onCancel}
-          newPassword
-          disabled={!window.isSecureContext}
-        />
-      </Card>
-      <Facts>
-        {"Your phone keeps recording, and your history stays."}
-        {"To read your history in the browser again, open Colota on your phone. It asks for the new password once."}
-      </Facts>
-    </div>
+      {signedInAs && signedInAs !== found.email && (
+        <Note>
+          This browser is signed in as {signedInAs}. Continuing signs it in to {found.email} instead.
+        </Note>
+      )}
+      {!window.isSecureContext && (
+        <ErrorMessage>Setting a password needs HTTPS. Open the link through your HTTPS address.</ErrorMessage>
+      )}
+      <PasswordForm
+        email={found.email}
+        submit="Set password"
+        busy="Setting password…"
+        onSubmit={submit}
+        onCancel={onCancel}
+        page
+        newPassword
+        disabled={!window.isSecureContext}
+      />
+      <p className="side-note">
+        Your phone keeps recording, and your history stays. To read it in the browser again, open Colota on your phone,
+        which asks for the new password once. Afterwards, check Settings › Phones and remove any phone you don't know.
+      </p>
+    </>
   )
 }

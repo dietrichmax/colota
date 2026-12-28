@@ -5,7 +5,7 @@
 
 import { type FormEvent, useState } from "react"
 import { acceptInvite, type AcceptResult } from "../api.ts"
-import { AccountCards, readAccount } from "../components/features/account/AccountCards.tsx"
+import { AccountFields, readAccount } from "../components/features/account/AccountFields.tsx"
 import { Button } from "../components/ui/Button.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
 import { Note } from "../components/ui/Note.tsx"
@@ -60,11 +60,11 @@ export function AcceptInvitePage({ token, signedInAs, onDone, onCancel }: Props)
       {signedInAs && (
         <Note>This browser is signed in as {signedInAs}. Continuing signs it in to the new account instead.</Note>
       )}
-      <AccountCards title="Your account" />
+      <AccountFields />
       {message && <ErrorMessage>{message}</ErrorMessage>}
       <div className="actions">
         <Button type="submit" disabled={busy || !window.isSecureContext}>
-          {busy ? "Creating account…" : "Continue"}
+          {busy ? "Creating account…" : "Create account"}
         </Button>
         <Button variant="plain" onClick={onCancel} disabled={busy}>
           Cancel

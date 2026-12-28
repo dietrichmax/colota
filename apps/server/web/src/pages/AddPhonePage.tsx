@@ -28,7 +28,7 @@ export function AddPhonePage({ email, head, onBack }: Props) {
               </span>
             </li>
             <li>
-              Scan the code with the phone's camera or open the link on the phone. Colota opens and asks to pair with
+              Scan the code with the phone's camera, or tap Open in Colota on the phone itself. Colota asks to pair with
               this server.
             </li>
             <li>

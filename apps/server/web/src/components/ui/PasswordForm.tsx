@@ -7,8 +7,7 @@ import { type FormEvent, type ReactNode, useState } from "react"
 import { Button } from "./Button.tsx"
 import { ErrorMessage } from "./ErrorMessage.tsx"
 import { NewPasswordField } from "./NewPasswordField.tsx"
-import { TextField } from "./TextField.tsx"
-import "./PasswordForm.css"
+import { PasswordField } from "./PasswordField.tsx"
 
 type Props = {
   email: string
@@ -18,12 +17,13 @@ type Props = {
   onSubmit: (password: string) => Promise<string | null>
   onCancel?: () => void
   danger?: boolean
-  inline?: boolean
+  /** On a page the button comes before Cancel, and `children` between the password and the button. */
+  page?: boolean
   /** Asks for a new password instead of the current one, with a button that shows it. */
   newPassword?: boolean
   /** Keeps the submit button off, as over plain HTTP. */
   disabled?: boolean
-  /** Above the password, or under it when `inline`. */
+  /** Above the password, unless `page`. */
   children?: ReactNode
 }
 
@@ -34,7 +34,7 @@ export function PasswordForm({
   onSubmit,
   onCancel,
   danger,
-  inline,
+  page,
   newPassword,
   disabled,
   children
@@ -52,41 +52,26 @@ export function PasswordForm({
     setMessage(failed)
   }
 
-  const field = newPassword ? (
-    <NewPasswordField name="password" autoFocus />
-  ) : (
-    <TextField label="Password" name="password" type="password" autoComplete="current-password" required autoFocus />
-  )
-  const button = (
-    <Button type="submit" variant={danger ? "danger" : "primary"} disabled={working || disabled}>
-      {working ? busy : submit}
+  const cancel = onCancel && (
+    <Button variant="plain" onClick={onCancel} disabled={working}>
+      Cancel
     </Button>
   )
 
   return (
     <form className="form-stack" onSubmit={send}>
       <input type="hidden" name="username" autoComplete="username" value={email} />
-      {!inline && children}
-      {inline ? (
-        <div className="password-inline">
-          {field}
-          {button}
-        </div>
-      ) : (
-        field
-      )}
-      {inline && children}
+      {!page && children}
+      {newPassword ? <NewPasswordField autoFocus /> : <PasswordField autoFocus />}
+      {page && children}
       {message && <ErrorMessage>{message}</ErrorMessage>}
-      {!inline && (
-        <div className="actions">
-          {onCancel && (
-            <Button variant="plain" onClick={onCancel} disabled={working}>
-              Cancel
-            </Button>
-          )}
-          {button}
-        </div>
-      )}
+      <div className="actions">
+        {!page && cancel}
+        <Button type="submit" variant={danger ? "danger" : "primary"} disabled={working || disabled}>
+          {working ? busy : submit}
+        </Button>
+        {page && cancel}
+      </div>
     </form>
   )
 }

@@ -18,46 +18,41 @@
   background: var(--color-divider);
 }
 
+.locked-lines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
 .locked-bar {
-  height: 12px;
+  height: 10px;
   border-radius: var(--radius-pill);
   background: var(--color-divider);
 }
 
-/* The auto margins centre the card and still let a short window scroll to its top. */
+/* The auto margins centre the form and still let a short window scroll to its top. */
 .locked-map {
   box-sizing: border-box;
   display: flex;
   overflow: auto;
-  padding: var(--space-lg);
-  background: var(--color-well);
-}
-
-/* A dialog over the placeholders, so it keeps a dialog's corner. */
-.locked-map > .card {
-  width: 460px;
-  max-width: 100%;
-  margin: auto;
   padding: var(--space-xl);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-raised);
-  box-shadow: var(--shadow-floating);
 }
 
-.locked-title {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-md);
-}
-
-.locked-badge {
-  flex: none;
-  display: flex;
-  color: var(--color-text-secondary);
+.locked-map > .locked {
+  margin: auto;
 }
 
 @media (max-width: 700px) {
   .locked-list {
     display: none;
+  }
+
+  .locked-map {
+    padding: var(--space-sm) var(--space-lg) var(--space-xl);
+  }
+
+  .locked-map > .locked {
+    margin: 0 auto;
   }
 }

@@ -40,12 +40,6 @@
   color: var(--color-text-secondary);
 }
 
-/* Over a page without a header row of its own. */
-.account-row {
-  display: flex;
-  justify-content: flex-end;
-}
-
 /* The app bar's size on a phone; the coarse target around it stays 48px. */
 @media (max-width: 700px) {
   .account-button {

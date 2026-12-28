@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { useId, useState } from "react"
+import { useState } from "react"
 import { type Backups, type BackupSchedule as Schedule, saveSchedule } from "../../../api.ts"
 import { loginKey } from "../../../password/index.ts"
 import { passwordMessage } from "../../../utils/passwordMessage.ts"
@@ -11,6 +11,7 @@ import { withLoginKey } from "../../../utils/signIn.ts"
 import { Button } from "../../ui/Button.tsx"
 import { PasswordDialog } from "../../ui/PasswordDialog.tsx"
 import { Row } from "../../ui/Rows.tsx"
+import { SelectField } from "../../ui/SelectField.tsx"
 import { TextField } from "../../ui/TextField.tsx"
 import { hourText, scheduleText, spanText, WEEKDAYS } from "./backupText.ts"
 import "./BackupSchedule.css"
@@ -69,18 +70,18 @@ function ScheduleDialog({ email, backups, onSaved, onClose }: Props & { onClose:
       onSubmit={save}
       onClose={onClose}
     >
-      <Choice
+      <SelectField
         label="How often"
         value={every}
         options={EVERY}
         onChange={(value) => setEvery(value as Schedule["every"])}
       />
       {every === "week" && (
-        <Choice label="Day" value={weekday} options={DAYS} onChange={(value) => setWeekday(Number(value))} />
+        <SelectField label="Day" value={weekday} options={DAYS} onChange={(value) => setWeekday(Number(value))} />
       )}
       {every !== "off" && (
         <div className="backup-schedule-pair">
-          <Choice
+          <SelectField
             label="Time"
             value={hour}
             options={HOURS}
@@ -100,42 +101,5 @@ function ScheduleDialog({ email, backups, onSaved, onClose }: Props & { onClose:
         </div>
       )}
     </PasswordDialog>
-  )
-}
-
-type ChoiceProps = {
-  label: string
-  value: string | number
-  options: readonly (readonly [string | number, string])[]
-  hint?: string
-  onChange: (value: string) => void
-}
-
-function Choice({ label, value, options, hint, onChange }: ChoiceProps) {
-  const id = useId()
-  return (
-    <div className="field">
-      <label className="field-label" htmlFor={id}>
-        {label}
-      </label>
-      <select
-        id={id}
-        className="field-input"
-        aria-describedby={hint && `${id}-hint`}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        {options.map(([option, text]) => (
-          <option key={option} value={option}>
-            {text}
-          </option>
-        ))}
-      </select>
-      {hint && (
-        <span id={`${id}-hint`} className="field-hint">
-          {hint}
-        </span>
-      )}
-    </div>
   )
 }

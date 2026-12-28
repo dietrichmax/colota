@@ -4,43 +4,50 @@
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-sm) var(--space-20);
+  gap: var(--space-sm) var(--space-xl);
 }
 
 .step {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
+  gap: var(--space-xs);
+  padding-bottom: var(--space-6);
+  border-bottom: 2px solid transparent;
   font-size: var(--fs-body);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--color-text-secondary);
 }
 
-.step.current,
-.step.done {
+.step[aria-current] {
+  border-color: var(--color-text);
   color: var(--color-text);
 }
 
-.step-mark {
-  box-sizing: border-box;
-  width: 26px;
-  height: 26px;
-  border: 2px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--fs-description);
+@media (max-width: 700px) {
+  .steps {
+    flex-wrap: nowrap;
+    box-shadow: inset 0 -1px var(--color-divider);
+  }
+
+  .step {
+    font-size: var(--fs-label);
+  }
+
+  .step:not([aria-current]) > .step-name {
+    position: absolute;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
-.step.current .step-mark {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-  font-weight: 700;
-}
+/* Forced colours paint a transparent border too. */
+@media (forced-colors: active) {
+  .step {
+    border-color: Canvas;
+  }
 
-.step.done .step-mark {
-  border-color: var(--color-primary);
-  background-color: var(--color-primary);
-  color: var(--color-text-on-primary);
+  .step[aria-current] {
+    border-color: Highlight;
+  }
 }

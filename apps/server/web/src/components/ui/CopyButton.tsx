@@ -15,7 +15,7 @@ export function CopyButton({ text, variant, label = "Copy link", showOnFail }: P
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle")
   return (
     <>
-      <div className="actions">
+      <div className="copy">
         <Button
           variant={variant}
           onClick={() =>

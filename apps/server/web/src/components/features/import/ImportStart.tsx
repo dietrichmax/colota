@@ -42,7 +42,7 @@ export function ImportStart({ email, points, account, onAddPhone, onStart }: Pro
             Your password opens the key this browser encrypts the points with. A point is left out when Colota Server
             already has one at the same second.
           </p>
-          <PasswordForm email={email} submit="Start import" busy="Starting…" inline onSubmit={onStart} />
+          <PasswordForm email={email} submit="Start import" busy="Starting…" onSubmit={onStart} />
         </>
       )}
     </Card>

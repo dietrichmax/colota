@@ -8,9 +8,9 @@ import { type LoginResult, readSetupStatus } from "../api.ts"
 import { ResetByMail, ResetHint } from "../components/features/account/ForgotPassword.tsx"
 import { KeepUnlocked } from "../components/features/history/KeepUnlocked.tsx"
 import { Button } from "../components/ui/Button.tsx"
-import { Card } from "../components/ui/Card.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"
+import { PasswordField } from "../components/ui/PasswordField.tsx"
 import { TextField } from "../components/ui/TextField.tsx"
 import { keepUnlocked } from "../history/keepUnlocked.ts"
 import { useMounted } from "../hooks/useMounted.ts"
@@ -77,35 +77,33 @@ export function LoginPage({ onSignedIn }: Props) {
 
   return (
     <>
-      <PageHeading title="Sign in" />
+      <PageHeading title="Sign in" subtitle={location.host} />
       {!window.isSecureContext && (
         <ErrorMessage>Signing in needs HTTPS. Open this page through your HTTPS address.</ErrorMessage>
       )}
-      <form onSubmit={submit}>
-        <Card>
-          <TextField
-            label="Email"
-            name="email"
-            type="email"
-            autoComplete="username"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-          <TextField label="Password" name="password" type="password" autoComplete="current-password" required />
-          <KeepUnlocked checked={keep} onChange={setKeep} disabled={busy} />
-          {message && <ErrorMessage>{message}</ErrorMessage>}
-          <div className="actions">
-            <Button type="submit" disabled={busy}>
-              {busy ? "Signing in…" : "Sign in"}
-            </Button>
-            <Button variant="plain" aria-expanded={forgot === "hint"} onClick={openForgot}>
-              Forgot password?
-            </Button>
-          </div>
-          {forgot === "hint" && <ResetHint email={email} />}
-        </Card>
+      <form className="form-stack" onSubmit={submit}>
+        <TextField
+          label="Email"
+          name="email"
+          type="email"
+          autoComplete="username"
+          required
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+        />
+        <PasswordField />
+        <KeepUnlocked checked={keep} onChange={setKeep} disabled={busy} />
+        {message && <ErrorMessage>{message}</ErrorMessage>}
+        <div className="actions">
+          <Button type="submit" disabled={busy}>
+            {busy ? "Signing in…" : "Sign in"}
+          </Button>
+        </div>
       </form>
+      <Button variant="plain" aria-expanded={forgot === "hint"} onClick={openForgot}>
+        Forgot password?
+      </Button>
+      {forgot === "hint" && <ResetHint email={email} />}
     </>
   )
 }
