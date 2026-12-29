@@ -19,10 +19,12 @@ import type { SettingsTab } from "../utils/route.ts"
 import { settingsGroups } from "../utils/settingsGroups.ts"
 import { AddPhonePage } from "./AddPhonePage.tsx"
 import { BackupsTab, type StartedRestore } from "./BackupsTab.tsx"
+import { ImmichTab } from "./ImmichTab.tsx"
 import { ImportPage } from "./ImportPage.tsx"
 import { LiveLinksTab } from "./LiveLinksTab.tsx"
 import { MapTab } from "./MapTab.tsx"
 import { PhonesTab } from "./PhonesTab.tsx"
+import { PhotosTab } from "./PhotosTab.tsx"
 import { StorageTab } from "./StorageTab.tsx"
 import { TransferTab } from "./TransferTab.tsx"
 import { TrashTab } from "./TrashTab.tsx"
@@ -77,7 +79,7 @@ export function SettingsPage({
 }: Props) {
   const admin = me.role === "admin"
   const narrow = useMediaQuery("(max-width: 1000px)")
-  const data = useSettingsData(admin)
+  const data = useSettingsData(admin, recoveryKey)
   // Here, so that opening another section meanwhile doesn't forget it.
   const [startedRestore, setStartedRestore] = useState<StartedRestore | null>(null)
   const phones = data.devices.data
@@ -89,7 +91,10 @@ export function SettingsPage({
   // A lock hides them at once, before the read that follows it.
   const statuses = { ...opened, data: recoveryKey ? opened.data : null }
 
-  const ids = settingsGroups(admin).flatMap(({ tabs }) => tabs)
+  // The address of Photos can be open before the server has said whether there is an Immich.
+  const immich = data.immich.data === undefined ? tab === "photos" : data.immich.data !== null
+  const groups = settingsGroups(admin, immich)
+  const ids = groups.flatMap(({ tabs }) => tabs)
   const shown = ids.find((id) => id === tab) ?? ids[0]
   const alone = narrow && tab === null
 
@@ -124,6 +129,7 @@ export function SettingsPage({
       {(alone || !narrow) && (
         <SettingsMenu
           me={me}
+          groups={groups}
           current={alone ? null : shown}
           values={values}
           phoneProblem={phoneProblem ?? false}
@@ -160,6 +166,15 @@ export function SettingsPage({
               />
             ))}
           {shown === "live-links" && <LiveLinksTab head={head} links={data.links} />}
+          {shown === "photos" && (
+            <PhotosTab
+              head={head}
+              immich={data.immich}
+              photos={data.photos}
+              recoveryKey={recoveryKey}
+              onUnlock={onUnlock}
+            />
+          )}
           {shown === "storage" && (
             <StorageTab
               head={head}
@@ -187,6 +202,7 @@ export function SettingsPage({
           )}
           {shown === "users" && <UsersTab email={me.email} head={head} users={data.users} storage={data.storage} />}
           {shown === "map" && <MapTab head={head} map={data.map} />}
+          {shown === "immich" && <ImmichTab head={head} immich={data.immich} />}
           {shown === "backups" && (
             <BackupsTab
               email={me.email}

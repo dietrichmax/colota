@@ -18,6 +18,7 @@ const NAMES = [
   "circle-x",
   "clock",
   "ellipsis-vertical",
+  "external-link",
   "eye",
   "image",
   "info",

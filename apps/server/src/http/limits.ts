@@ -23,6 +23,8 @@ const CHECK_UPLOADS_PER_USER = 10
 const IMPORT_UPLOADS_PER_USER = 180
 // A browser waiting for its phone asks every 2 s, apart from its history reads.
 const UNLOCK_POLLS_PER_USER = 600
+// Some fifty days of history with dozens of thumbnails each, apart from the history reads.
+const PHOTO_READS_PER_USER = 3000
 // Enough for a mail that went to spam and one more try, few enough that nobody fills an inbox.
 const RESET_MAILS_PER_EMAIL = 3
 // Ten people on one network watching a live link, each page asking every 30 s.
@@ -97,6 +99,11 @@ export function countSessionRead(pool: Pool, userId: string): Promise<void> {
 
 export function countUnlockPoll(pool: Pool, userId: string): Promise<void> {
   return count(pool, keyOf("unlock poll", userId), UNLOCK_POLLS_PER_USER)
+}
+
+/** Everything a browser asks of Immich: what a key may do, the months searched and each picture. */
+export function countPhotoRead(pool: Pool, userId: string): Promise<void> {
+  return count(pool, keyOf("photo read", userId), PHOTO_READS_PER_USER)
 }
 
 export function countCheckUpload(pool: Pool, userId: string): Promise<void> {

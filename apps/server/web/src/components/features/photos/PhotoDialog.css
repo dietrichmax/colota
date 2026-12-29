@@ -1,0 +1,147 @@
+/* Stops a swipe to the previous photo from also going back in the browser. That only works on the page itself. */
+html:has(.photo-dialog) {
+  overscroll-behavior-x: none;
+}
+
+/* Black in both themes, so the page around a photo doesn't tint it. */
+.photo-dialog {
+  --color-text: white;
+  --color-text-secondary: color-mix(in srgb, white 70%, black);
+  --color-primary: white;
+  --photo-side: 96px;
+  --photo-top: 72px;
+  box-sizing: border-box;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  outline: none;
+  overflow: hidden;
+  background: black;
+  color: var(--color-text);
+  color-scheme: dark;
+}
+
+.photo-dialog figure {
+  box-sizing: border-box;
+  height: 100%;
+  margin: 0;
+  padding: var(--photo-top) var(--photo-side) var(--space-xxl);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-content: center;
+  align-content: center;
+  gap: var(--space-lg);
+}
+
+.photo-frame {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: 100%;
+  place-items: center;
+}
+
+.photo-frame img {
+  display: block;
+  max-width: calc(100vw - 2 * var(--photo-side));
+  max-height: 100%;
+  border-radius: var(--radius-sm);
+}
+
+/* As wide as the photo, and never too narrow for its line. */
+.photo-dialog figcaption {
+  width: 0;
+  min-width: max(100%, min(480px, calc(100vw - 2 * var(--photo-side))));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md) var(--space-xl);
+}
+
+.photo-taken {
+  font-size: var(--fs-label);
+  font-weight: 600;
+}
+
+.photo-during {
+  font-size: var(--fs-description);
+  color: var(--color-text-secondary);
+}
+
+.photo-dialog .photo-open {
+  margin: 0 calc(-1 * var(--space-md));
+  padding: 0 var(--space-md);
+  color: var(--color-text);
+}
+
+.photo-close {
+  position: absolute;
+  top: var(--space-xl);
+  right: var(--space-xl);
+}
+
+.photo-step {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: var(--photo-side);
+  margin: auto;
+  height: 50%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.photo-step:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -4px;
+}
+
+.photo-step.previous {
+  left: 0;
+}
+
+.photo-step.next {
+  right: 0;
+}
+
+/* The photo takes the whole width; a swipe or a press on its left or right third goes on, so the arrows don't cover it. */
+@media (max-width: 700px) {
+  .photo-dialog {
+    --photo-side: 0px;
+  }
+
+  .photo-dialog figure {
+    padding: 0 0 var(--space-xl);
+    justify-content: stretch;
+  }
+
+  .photo-frame img {
+    border-radius: 0;
+  }
+
+  .photo-dialog figcaption {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 0 var(--space-20);
+  }
+
+  .photo-step {
+    width: 33%;
+  }
+
+  .photo-step svg {
+    display: none;
+  }
+
+  .photo-close {
+    top: var(--space-md);
+    right: var(--space-md);
+  }
+}

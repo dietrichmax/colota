@@ -290,6 +290,16 @@ const tripEdits = Buffer.concat([
   encrypt(blockKey, tripEditsIv, tripEditsPlaintext, frame([Buffer.from("colota/trip-edits/v1")]))
 ])
 
+// The account's Immich API key. `photos` has no entries yet.
+const photosFields = { key: fixed("photos/key", 32).toString("base64url"), photos: [] }
+const photosPlaintext = Buffer.alloc(1024, " ")
+photosPlaintext.write(JSON.stringify(photosFields))
+const photosIv = fixed("photos/iv", 12)
+const photos = Buffer.concat([
+  photosIv,
+  encrypt(blockKey, photosIv, photosPlaintext, frame([Buffer.from("colota/photos/v1")]))
+])
+
 // The browser moved the day's second point to the trash, and with another entry the whole date, which its last point lies after.
 const trash = [
   { id: "5d0c7a4e-1b7f-4c36-9a52-6e8d3f2b1c90", kind: "point", zone: ZONES[0], ranges: [[28_860, 28_860].map(sealed)] },
@@ -332,6 +342,7 @@ const fixture = {
   status: { id: statusId, fields: statusFields, plaintext: base64(statusPlaintext), bytes: base64(status) },
   places: { fields: placesFields, plaintext: base64(placesPlaintext), bytes: base64(places) },
   tripEdits: { fields: tripEditsFields, plaintext: base64(tripEditsPlaintext), bytes: base64(tripEdits) },
+  photos: { fields: photosFields, plaintext: base64(photosPlaintext), bytes: base64(photos) },
   trash
 }
 

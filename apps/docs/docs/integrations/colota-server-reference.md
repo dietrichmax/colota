@@ -1,6 +1,6 @@
 ---
 title: "Colota Server reference"
-description: "Environment variables, reverse proxies, limits, the map, backups, updates and what Colota Server can read"
+description: "Environment variables, reverse proxies, limits, the map, photos, backups, updates and what Colota Server can read"
 draft: true
 ---
 
@@ -56,6 +56,7 @@ Without `TRUST_PROXY` the server sees the proxy's address on every request, so a
 | History and place reads per phone | 300 in 15 minutes |
 | Import uploads per signed-in user | 180 in 15 minutes, 4 MiB each |
 | History reads, the user list, name changes, browser sign-outs, live links and places per signed-in user | 300 in 15 minutes |
+| Photo requests per signed-in user | 3000 in 15 minutes |
 | Stored per user and day | 8 MiB |
 | Upload checks of the setup per admin | 10 in 15 minutes, 4 MiB each |
 | Live link views per network | 300 in 15 minutes |
@@ -193,9 +194,37 @@ The map's server has to allow requests from other sites (CORS). It sees the addr
 
 If the map says **Map unavailable**, the browser couldn't load its style. Check the address, that its server answers and that it allows those requests, then select **Try again**. With layers, the layers button still switches to another map.
 
+## Photos from Immich
+
+With [Immich](https://immich.app) 3.2 or newer connected, a day in the history shows the photos you took at its visits and on its trips. The page of a trip shows them too. Photos stay in Immich.
+
+An admin connects Immich once for everyone:
+
+1. Open **Settings**, **Immich** and select **Connect Immich**.
+2. Enter the **Address Colota uses**, where the server reaches Immich, such as `http://immich:2283`. Outside your own network it needs HTTPS.
+3. Enter the **Address for opening Immich**, where a browser reaches it. Without one, a photo has no **Open in Immich** link.
+4. Select **Connect**.
+
+Then each user connects their own account:
+
+1. In Immich, open **Account Settings**, **API Keys** and create a key with the permissions `asset.read`, `asset.view` and `user.read`.
+2. In Colota, open **Settings**, **Photos** and select **Connect Immich**.
+3. Paste the key and select **Connect**.
+
+A photo shows at a visit or trip when the time on the camera's clock and the place fit:
+
+| Photo              | Shows                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------- |
+| With a location    | Up to 100 m outside a named place, 200 m from a place without a name or 500 m from the trip |
+| Without a location | When it names the camera that took it. Screenshots usually name none                        |
+
+Only your own photos show, without archived and deleted ones, videos and those a partner shares with you.
+
+**Disconnect** under **Settings**, **Photos** deletes your key from Colota. **Remove** under **Settings**, **Immich** turns photos off for everyone.
+
 ## What the server can read
 
-The phone encrypts the history before it uploads it, and so does the browser for an import, so the server never sees a position or an exact time. The status each phone shows in **Settings**, **Phones**, such as its app version and whether it tracks, is encrypted the same way. The server does see:
+The phone encrypts the history before it uploads it, and so does the browser for an import, so the server never sees a position or an exact time of it. The status each phone shows in **Settings**, **Phones**, such as its app version and whether it tracks, is encrypted the same way. The server does see:
 
 - each user's email and name, their phones' names and when each phone was paired and last used
 - each signed-in browser's kind, like Firefox on Linux, and the day it was last used, but not its full User-Agent
@@ -204,6 +233,7 @@ The phone encrypts the history before it uploads it, and so does the browser for
 - which live links run, from which phone and until when, and how many encrypted blocks each holds and when they arrive, but not the key in the link, so no position
 - which blocks an import in the browser wrote and, until that browser signs out, which browser started it
 - roughly how many places each user named, from the size of their encrypted list, and how often it changed, but no name and no position
+- each user's Immich API key while a request passes it on, with the photos, their times and locations and the months that are opened. The key is stored encrypted like the history, and the server neither stores nor logs the photos
 - the IP address of every request, also the phone's on each upload, which tells roughly where it is, and that of everyone who opens a live link. Colota Server writes no access log, but a reverse proxy in front of it may
 
 For reading in the browser the server also keeps each user's recovery key, encrypted with a key derived from their password. Anyone with a copy of the database can try passwords against it offline. A long password makes that slow, and the browser asks for at least 12 characters for every new password.

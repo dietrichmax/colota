@@ -169,6 +169,18 @@ test("the block key opens the account's trip edits under their own label, as JSO
   assert.throws(() => openUnder("colota/places/v1"))
 })
 
+test("the block key opens the account's photos list under its own label, as JSON padded with spaces to 1 KiB", () => {
+  const { fields, plaintext } = fixture.photos
+  const bytes = base64(fixture.photos.bytes)
+  const openUnder = (label: string) =>
+    open(base64(fixture.seed.block), bytes.subarray(0, 12), bytes.subarray(12), frame([Buffer.from(label)]))
+  assert.equal(bytes.length, 12 + 1024 + 16)
+  const opened = openUnder("colota/photos/v1")
+  assert.equal(opened.toString("base64"), plaintext)
+  assert.deepEqual(JSON.parse(opened.toString()), fields)
+  assert.throws(() => openUnder("colota/places/v1"))
+})
+
 test("the block key opens each trash entry for its own ID only, as JSON padded with spaces to 1 KiB", () => {
   const [first, second] = fixture.trash
   const openAs = (bytes: Buffer, id: string) =>
@@ -231,6 +243,13 @@ test("the server takes the account, every block, the status, the lists and the t
     payload: { version: 0, edits: fixture.tripEdits.bytes }
   })
   assert.equal(tripEdits.statusCode, 200)
+  const photos = await server.app.inject({
+    method: "PUT",
+    url: "/api/photos",
+    cookies: { "__Host-session": server.session },
+    payload: { version: 0, photos: fixture.photos.bytes }
+  })
+  assert.equal(photos.statusCode, 200)
   for (const { id, bytes } of fixture.trash) {
     const moved = await server.app.inject({
       method: "POST",

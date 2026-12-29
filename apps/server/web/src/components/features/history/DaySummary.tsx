@@ -4,7 +4,7 @@
  */
 
 import type { ReactNode } from "react"
-import type { Timeline } from "../../../history/timeline.ts"
+import type { Entry, Timeline } from "../../../history/timeline.ts"
 import { CheckIcon } from "../../ui/icons.tsx"
 import { Stats } from "../../ui/Stats.tsx"
 import { EntryMark } from "./EntryMark.tsx"
@@ -18,13 +18,21 @@ type Props = {
   onSelect: (entry: number | null) => void
   /** What the selected entry's row holds. */
   actions: ReactNode
+  /** What an entry's row shows under its text, such as photos. */
+  below: (entry: Entry) => ReactNode
 }
 
 export function DaySummary({ timeline, ...list }: Props) {
   return <SummaryCard label="Day summary">{timeline && <DayEntries timeline={timeline} {...list} />}</SummaryCard>
 }
 
-function DayEntries({ timeline, selected, onSelect, actions }: Omit<Props, "timeline"> & { timeline: Timeline }) {
+function DayEntries({
+  timeline,
+  selected,
+  onSelect,
+  actions,
+  below
+}: Omit<Props, "timeline"> & { timeline: Timeline }) {
   const trips = timeline.entries.filter((entry) => entry.kind === "trip").length
   const stats = [
     { value: distance(timeline.distance), label: "distance" },
@@ -39,7 +47,13 @@ function DayEntries({ timeline, selected, onSelect, actions }: Omit<Props, "time
           const { time, title, sub } = describe(entry)
           const picked = i === selected
           return (
-            <HistoryRow key={i} picked={picked} onPress={() => onSelect(picked ? null : i)} actions={actions}>
+            <HistoryRow
+              key={i}
+              picked={picked}
+              onPress={() => onSelect(picked ? null : i)}
+              below={below(entry)}
+              actions={actions}
+            >
               <span className="day-entry-time">{time}</span>
               <EntryMark entry={entry} picked={picked} />
               <span className="history-row-text">

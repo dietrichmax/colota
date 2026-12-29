@@ -19,12 +19,14 @@ import { SpanSwitch } from "../components/features/history/SpanSwitch.tsx"
 import { RangeSummary } from "../components/features/history/RangeSummary.tsx"
 import { EntryActions, type EntryActionProps } from "../components/features/history/EntryActions.tsx"
 import { DayLabel, EntryLabel } from "../components/features/history/MapLabel.tsx"
+import { EntryPhotos } from "../components/features/photos/EntryPhotos.tsx"
 import { SilentPhone } from "../components/features/devices/SilentPhone.tsx"
 import { TimeSpanDialog } from "../components/features/history/TimeSpanDialog.tsx"
 import { UnreadableNote } from "../components/features/history/UnreadableNote.tsx"
 import { LazyDayMap } from "../components/features/map/LazyDayMap.tsx"
 import { NamePlaceDialog } from "../components/features/places/NamePlaceDialog.tsx"
 import { useDay } from "../hooks/useDay.ts"
+import { useDayPhotos } from "../hooks/useDayPhotos.ts"
 import { useMediaQuery } from "../hooks/useMediaQuery.ts"
 import { usePlaces } from "../hooks/usePlaces.ts"
 import { useSilentPhone } from "../hooks/useSilentPhone.ts"
@@ -38,6 +40,7 @@ import { anchorOf, type DateRange, holds, rangeAround, type Span, spanRange } fr
 import { rangeDaysOf } from "../history/rangeDays.ts"
 import { type Entry, indexAt, type Stay, startTime, timelineOf, type TripEntry } from "../history/timeline.ts"
 import { placeAt } from "../../../../../packages/shared/src/stays.ts"
+import { photosByEntry } from "../photos/photosByEntry.ts"
 import { routeHash } from "../utils/route.ts"
 import "../components/ui/PanelHead.css"
 
@@ -124,6 +127,12 @@ export function DayPage({
         .flatMap((entry) => (entry.kind === "trip" ? [entry.trip] : []))
         .sort((a, b) => a.startTime - b.startTime),
     [single, timeline, days]
+  )
+  // Asked for once the day shows, so the history never waits for Immich.
+  const photos = useDayPhotos(recoveryKey, single && found ? from : null)
+  const entryPhotos = useMemo(
+    () => photosByEntry(timeline.entries, places ?? NO_PLACES, photos.data?.photos ?? []),
+    [timeline, places, photos.data]
   )
   const shown = indexAt(timeline.entries, selected)
   const picked = shown === null ? null : timeline.entries[shown]
@@ -248,6 +257,7 @@ export function DayPage({
             {tripEdits.failed && (
               <ErrorMessage>Your trip edits couldn't be read, so the trips show as they were recorded.</ErrorMessage>
             )}
+            {photos.failed && <ErrorMessage onRetry={photos.reload}>Photos couldn't be loaded.</ErrorMessage>}
             {listed &&
               (single ? (
                 <DaySummary
@@ -255,6 +265,15 @@ export function DayPage({
                   selected={shown}
                   onSelect={select}
                   actions={actions && <EntryActions {...actions} />}
+                  below={(entry) => {
+                    const taken = entryPhotos.get(entry)
+                    return (
+                      taken && (
+                        // The rows' own keys are indexes, which shift when trips are merged.
+                        <EntryPhotos key={startTime(entry)} entry={entry} photos={taken} source={photos.data!.source} />
+                      )
+                    )
+                  }}
                 />
               ) : (
                 <RangeSummary

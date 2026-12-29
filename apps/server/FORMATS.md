@@ -234,6 +234,26 @@ The list is sealed as the places are, with the additional data `frame(["colota/t
 
 A reader takes for each boundary the entry with the latest `at`, and of two with the same `at` the later in the list. It applies the entry as a block's trip edit is applied, only where the two points are next to each other, and in place of any edit a block lists for that boundary; `2` removes that one too. A reader skips an entry that isn't an object or breaks a rule of this table and every field it doesn't know. A writer replaces the readable entries of each boundary it edits with one and keeps everything else as it was, so the list holds one entry per edited boundary. Undoing an edit writes the boundary's action from before it, `2` where there was none. As for the places, every number is one a 64-bit float holds exactly, and the server keeps only the list stored last.
 
+## Photos
+
+What the account needs to show photos from the user's Immich is one list, which only the browser reads and replaces, at `GET` and `PUT /api/photos`. The browser sends the API key in it to Colota Server with each photo request, which passes it on to Immich and doesn't store it, so neither the database nor a backup holds a readable key.
+
+The list is sealed as the places are, with the additional data `frame(["colota/photos/v1"])` and the same sizes.
+
+```json
+{
+  "key": "…",
+  "photos": []
+}
+```
+
+| Field    | Meaning                                                                                                |
+| -------- | ------------------------------------------------------------------------------------------------------ |
+| `key`    | The API key of the user's Immich account, 1 to 200 printable ASCII characters without spaces, optional |
+| `photos` | Entries about single photos. None are defined yet                                                      |
+
+Without a `key`, or with one that breaks its rule, the user isn't connected. A list without `photos` isn't one. A writer keeps every entry and field it doesn't know, and disconnecting removes only `key`. The server keeps only the list stored last.
+
 ## Trash
 
 A trash entry says which points every reader hides until the user restores them or the recording phone removes them for good (API.md, Trash). Each entry is an object of its own, which the browser or the recording phone seals. The server sees when it was moved and roughly how large it is, but not which points it hides.

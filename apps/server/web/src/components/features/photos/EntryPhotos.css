@@ -1,0 +1,13 @@
+/* Under the row's text, 8px from it, picked or not. */
+.entry-photos {
+  margin-top: calc(-1 * var(--space-xs));
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 48px));
+  gap: var(--space-6);
+  padding: 0 var(--space-md) var(--space-md) calc(var(--space-md) + var(--text-start));
+}
+
+[data-picked="true"] > .entry-photos {
+  margin-top: var(--space-xs);
+  padding-bottom: var(--space-xs);
+}

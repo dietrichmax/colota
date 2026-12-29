@@ -152,6 +152,7 @@ Access, the backup schedule and the maps come back as they were then too: a phon
 
 - Which days have points and how much data each day holds, but no positions
 - When a live link runs and how often its phone sends, but not where it is, and the address of everyone who opens the link
+- With Immich connected, each user's Immich API key and their photos with times and locations while they pass through. The server stores the key only encrypted, and it neither stores nor logs the photos
 - The web UI is served by the server. Whoever takes over the server can change it and catch the password at the next sign-in or unlock in the browser. The app is not affected
 - The map in the browser loads tiles from `maps.mxd.codes` or the basemap or layer an admin set, which sees the viewer's address and the areas shown
 

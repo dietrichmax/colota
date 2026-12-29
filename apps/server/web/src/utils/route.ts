@@ -10,11 +10,13 @@ export const SETTINGS_TABS = [
   "account",
   "phones",
   "live-links",
+  "photos",
   "storage",
   "transfer",
   "trash",
   "users",
   "map",
+  "immich",
   "backups",
   "updates"
 ] as const

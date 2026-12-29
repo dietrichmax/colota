@@ -6,7 +6,7 @@
 import type { ReactNode } from "react"
 import type { Me } from "../../../api/request.ts"
 import { opensElsewhere, routeHash, type SettingsTab } from "../../../utils/route.ts"
-import { settingsGroups } from "../../../utils/settingsGroups.ts"
+import type { SettingsGroup } from "../../../utils/settingsGroups.ts"
 import { ChevronRightIcon, WarningIcon } from "../../ui/icons.tsx"
 import "./SettingsMenu.css"
 
@@ -14,11 +14,13 @@ export const SECTION_TITLES: Record<SettingsTab, string> = {
   account: "Account",
   phones: "Phones",
   "live-links": "Live links",
+  photos: "Photos",
   storage: "Storage",
   transfer: "Export & import",
   trash: "Trash",
   users: "Users",
   map: "Map",
+  immich: "Immich",
   backups: "Backups",
   updates: "Updates"
 }
@@ -27,6 +29,7 @@ export const settingsItemId = (tab: SettingsTab) => `settings-item-${tab}`
 
 type Props = {
   me: Me
+  groups: SettingsGroup[]
   /** The section open beside the menu, null where the menu stands alone. */
   current: SettingsTab | null
   values: Partial<Record<SettingsTab, string>>
@@ -38,7 +41,7 @@ type Props = {
 }
 
 /** The sections, each with its current value. */
-export function SettingsMenu({ me, current, values, phoneProblem, accountMenu, onTab }: Props) {
+export function SettingsMenu({ me, groups, current, values, phoneProblem, accountMenu, onTab }: Props) {
   const admin = me.role === "admin"
   const alone = current === null
   // Alone it is the page; beside a section that one has the page's title.
@@ -49,7 +52,7 @@ export function SettingsMenu({ me, current, values, phoneProblem, accountMenu, o
         <Title>Settings</Title>
         {accountMenu}
       </div>
-      {settingsGroups(admin).map(({ label, tabs }) => (
+      {groups.map(({ label, tabs }) => (
         <div key={label}>
           <Group className="settings-menu-group">{label}</Group>
           <ul className="settings-menu-list">

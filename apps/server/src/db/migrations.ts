@@ -435,5 +435,26 @@ export const migrations = [
     drop column if exists name,
     drop column if exists created_at;
   alter table replaced_hashes drop column if exists day;
+  `,
+  `
+  -- The Immich an admin connected for everyone: the address this server calls, and the one browsers open it at.
+  alter table setup
+    add column if not exists immich_address text,
+    add column if not exists immich_open_address text;
+  -- The account's Immich API key and photo choices, sealed by the browser (FORMATS.md) and replaced whole.
+  create table if not exists photos (
+    user_id uuid primary key,
+    household_id uuid not null,
+    version int not null check (version >= 1),
+    photos bytea not null,
+    foreign key (household_id, user_id) references users (household_id, id) on delete cascade
+  );
+  alter table photos enable row level security;
+  alter table photos force row level security;
+  drop policy if exists household on photos;
+  create policy household on photos
+    using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
+  drop policy if exists backup on photos;
+  create policy backup on photos for select using (current_setting('app.backup', true) = 'on');
   `
 ]

@@ -3,6 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
+import type { ReactNode } from "react"
 import { countOf } from "../../../history/points.ts"
 import type { Entry, Stay, tripAt } from "../../../history/timeline.ts"
 import { Button } from "../../ui/Button.tsx"
@@ -23,13 +24,16 @@ type Props = {
   onOpenStay: (start: number) => void
   /** Left out until the trip edits are read. */
   onTrash?: () => void
+  /** Shown above the details. */
+  children?: ReactNode
 }
 
 /** Where a trip starts and ends and what was recorded, with the ways to correct it. */
-export function TripDetails({ trip, entries, maxSpeed, hasChart, editsFailed, onOpenStay, onTrash }: Props) {
+export function TripDetails({ trip, entries, maxSpeed, hasChart, editsFailed, onOpenStay, onTrash, children }: Props) {
   const { entry, from, to } = trip
   return (
     <div className="trip-rows">
+      {children}
       <Rows label="Details">
         <Row label="From">
           <StayAt stay={from} time={startOf(entry)} onOpen={onOpenStay} />

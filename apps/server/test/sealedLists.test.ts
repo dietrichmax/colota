@@ -206,6 +206,23 @@ for (const list of LISTS) {
   })
 }
 
+test("only the browser reads and replaces the photos list, which holds the Immich API key", async (t) => {
+  const server = await start(t)
+  const photos = { path: "photos", field: "photos" }
+  const first = sealed()
+
+  assert.deepEqual((await browser(server, photos).write(0, first)).json(), { version: 1 })
+  assert.equal((await browser(server, photos).write(0)).statusCode, 409)
+  assert.deepEqual((await browser(server, photos).read()).json(), { version: 1, photos: first })
+  const phoneRoute = { url: "/v1/photos", cookies: { "__Host-session": server.session } }
+  assert.equal((await server.app.inject(phoneRoute)).statusCode, 404)
+  assert.equal((await server.app.inject({ ...phoneRoute, method: "PUT" })).statusCode, 404)
+
+  const session = await inviteBen(server)
+  await pairBen(server, session)
+  assert.deepEqual((await browser(server, photos, session).read()).json(), { version: 0, photos: null })
+})
+
 test("the places and the trip edits are lists of their own", async (t) => {
   const server = await start(t)
   const [places, edits] = LISTS

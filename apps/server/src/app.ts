@@ -11,6 +11,7 @@ import { accountRoutes } from "./routes/accounts.ts"
 import { checkRoutes } from "./routes/checks.ts"
 import { deviceRoutes } from "./routes/devices.ts"
 import { historyRoutes } from "./routes/history.ts"
+import { immichRoutes } from "./routes/immich.ts"
 import { importRoutes } from "./routes/imports.ts"
 import { inviteRoutes } from "./routes/invites.ts"
 import { keptKeyRoutes } from "./routes/keptKey.ts"
@@ -57,6 +58,7 @@ export function buildApp(pool: Pool, settings: Settings = {}, web?: WebFiles, ma
   storageRoutes(app, pool, userLimit, backupDir)
   trashRoutes(app, pool)
   sealedListRoutes(app, pool)
+  immichRoutes(app, pool)
   keptKeyRoutes(app, pool)
   unlockRoutes(app, pool)
   liveLinkRoutes(app, pool)
