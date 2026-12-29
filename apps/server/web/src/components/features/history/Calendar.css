@@ -153,3 +153,10 @@
   color: var(--color-text-disabled);
   cursor: default;
 }
+
+/* In dark the disabled color is too faint on the picked range. */
+@media (prefers-color-scheme: dark) {
+  .calendar td.in-range button[aria-disabled="true"] {
+    color: var(--color-text-secondary);
+  }
+}
