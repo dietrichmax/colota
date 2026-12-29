@@ -23,6 +23,8 @@ concurrency:
 jobs:
   build:
     name: Build
+    # Pages can keep serving the first of two deployments of one commit, so a release deploys from its tag only.
+    if: github.ref_type == 'tag' || !startsWith(github.event.head_commit.message, 'chore(release)')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
