@@ -8,4 +8,4 @@ import packageJson from "../package.json" with { type: "json" }
 export const VERSION = packageJson.version
 
 /** The lowest `versionCode` of the app this server works with. Raise it with a change an older app can't take. */
-export const MIN_APP = 57
+export const MIN_APP = 58
