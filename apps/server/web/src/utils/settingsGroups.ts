@@ -5,14 +5,17 @@
 
 import type { SettingsTab } from "./route.ts"
 
-type Group = { label: string; tabs: SettingsTab[] }
+export type SettingsGroup = { label: string; tabs: SettingsTab[] }
 
-const PERSONAL: Group = {
-  label: "Personal",
-  tabs: ["account", "phones", "live-links", "storage", "transfer", "trash"]
+const PERSONAL: SettingsTab[] = ["account", "phones", "live-links", "photos", "storage", "transfer", "trash"]
+
+const ADMINISTRATION: SettingsGroup = {
+  label: "Administration",
+  tabs: ["users", "map", "immich", "backups", "updates"]
 }
 
-const ADMINISTRATION: Group = { label: "Administration", tabs: ["users", "map", "backups", "updates"] }
-
-/** The sections a role sees, as the settings menu groups them. */
-export const settingsGroups = (admin: boolean): Group[] => (admin ? [PERSONAL, ADMINISTRATION] : [PERSONAL])
+/** The sections a role sees, as the settings menu groups them. Photos needs the Immich an admin connects. */
+export function settingsGroups(admin: boolean, immich: boolean): SettingsGroup[] {
+  const personal = { label: "Personal", tabs: PERSONAL.filter((tab) => tab !== "photos" || immich) }
+  return admin ? [personal, ADMINISTRATION] : [personal]
+}

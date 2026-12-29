@@ -4,7 +4,7 @@ description: "What location data Colota stores on your phone, where it sends it 
 search: false
 ---
 
-**Last updated: December 11, 2026**
+**Last updated: December 29, 2026**
 
 Colota ("the App") is a self-hosted GPS tracking application for Android, developed by Max Dietrich. This privacy policy explains what data the App collects, how it is used, and your rights regarding that data.
 
@@ -110,6 +110,10 @@ The GMS variant of the App is distributed via Google Play, which may collect dat
 The App displays maps using a self-hosted tile server at [maps.mxd.codes](https://maps.mxd.codes), operated by the developer on a VPS provided by [netcup](https://www.netcup.de). No CDN, proxy or other external service (e.g. Cloudflare) sits in front of the server. When the map is visible or offline map packs are downloaded, your device makes requests to this server to fetch vector tiles. Downloaded tiles are cached in the app's local database for offline use. Requests identify the App by name and version (for example `Colota/1.14.0`) so that app traffic can be told apart from unknown bulk callers when logging is switched on. No device, install or user identifier is sent, and the value is the same for every install of a given version. Access logging is disabled for all requests by default. Logging may be enabled temporarily to investigate abuse or operational issues. No cookies or tracking are used. A custom tile server URL can be configured in Settings and receives the same requests. See the [tile server guide](/docs/guides/tile-server) for more details.
 
 The web interface of Colota Server shows maps from the same tile server unless an admin of that server set another one or added map layers. The tile server of the map you view then receives these requests instead. Your browser loads the tiles, fonts and map icons from it directly, so these requests carry your IP address, the address of your Colota Server and the map areas you view. The same logging rules apply.
+
+### Photos from Immich
+
+The web interface of Colota Server can show your own photos from an Immich server that an admin of that Colota Server connected. This is off until you enter an API key from your Immich account. Your browser then asks for the photos of the month you open, and Colota Server passes these requests and your key on to that Immich server. The photos, their times and locations pass through Colota Server on the way back. Colota Server stores the key encrypted by your browser, and neither stores nor logs the photos. The App itself does not contact Immich.
 
 ### No Other Third Parties
 

@@ -6,6 +6,7 @@ import assert from "node:assert/strict"
 import { randomBytes, randomUUID } from "node:crypto"
 import type { TestContext } from "node:test"
 import { mailSilentPhones } from "../src/devices/silentPhones.ts"
+import { storeImmich } from "../src/immich/immichAddress.ts"
 import type { Mail } from "../src/mail/mail.ts"
 import { loginKey } from "./loginKey.ts"
 import { anna, makeBlock, makeLiveBlock, nextPhone, start, TODAY } from "./phone.ts"
@@ -70,6 +71,15 @@ export async function wholeHistory(t: TestContext) {
     payload: { version: 0, edits: base64(randomBytes(1052)) }
   })
   assert.equal(tripEdits.statusCode, 200)
+  const photos = await server.app.inject({
+    method: "PUT",
+    url: "/api/photos",
+    cookies: { "__Host-session": server.session },
+    payload: { version: 0, photos: base64(randomBytes(1052)) }
+  })
+  assert.equal(photos.statusCode, 200)
+  // The route would ask an Immich at the address.
+  await storeImmich(server.pool, { address: "http://immich:2283", openAddress: "https://photos.example.org" })
   const map = await server.app.inject({
     method: "PUT",
     url: "/api/map",

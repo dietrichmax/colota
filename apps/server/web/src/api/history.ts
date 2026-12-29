@@ -66,7 +66,7 @@ export async function emptyTrash(loginKey: string): Promise<{ kind: "ok" } | Pas
 }
 
 /** A list the browser seals and replaces whole (FORMATS.md), and the field the server carries it in. */
-export type ListAddress = { path: "places" | "trip-edits"; field: "places" | "edits" }
+export type ListAddress = { path: "places" | "trip-edits" | "photos"; field: "places" | "edits" | "photos" }
 
 /** A sealed list and how many writes it has seen: 0 and null before the first. */
 export type StoredList = { version: number; sealed: string | null }

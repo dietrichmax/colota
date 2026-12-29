@@ -107,13 +107,15 @@ function simplify(points: ThinPoint[], first: number, last: number, keep: Set<nu
   }
 }
 
+export type LatLon = { latitude: number; longitude: number }
+
 const METERS_PER_DEGREE = (6_371_000 * Math.PI) / 180
 
 /** How far `point` lies from the segment from `a` to `b`, in meters, on a plane around `a`. */
-function offLine(point: ThinPoint, a: ThinPoint, b: ThinPoint): number {
+export function offLine(point: LatLon, a: LatLon, b: LatLon): number {
   const scale = Math.cos((a.latitude * Math.PI) / 180)
-  const x = (p: ThinPoint) => (p.longitude - a.longitude) * scale * METERS_PER_DEGREE
-  const y = (p: ThinPoint) => (p.latitude - a.latitude) * METERS_PER_DEGREE
+  const x = (p: LatLon) => (p.longitude - a.longitude) * scale * METERS_PER_DEGREE
+  const y = (p: LatLon) => (p.latitude - a.latitude) * METERS_PER_DEGREE
   const [px, py, bx, by] = [x(point), y(point), x(b), y(b)]
   const length = bx * bx + by * by
   const t = length ? Math.max(0, Math.min(1, (px * bx + py * by) / length)) : 0

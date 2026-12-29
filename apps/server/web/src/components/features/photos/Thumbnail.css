@@ -1,0 +1,30 @@
+.thumbnail {
+  position: relative;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--color-well);
+  outline-offset: 2px;
+  cursor: pointer;
+}
+
+.thumbnail img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* White on a dark layer in both themes, since a photo lies under it. */
+.thumbnail-more {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, black 60%, transparent);
+  color: white;
+  font-size: var(--fs-body);
+  font-weight: 600;
+}

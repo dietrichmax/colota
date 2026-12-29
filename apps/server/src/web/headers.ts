@@ -7,7 +7,7 @@
 export function webHeaders(connect: string[]) {
   return {
     "content-security-policy":
-      `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src ${["'self'", ...connect].join(" ")}; ` +
+      `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src ${["'self'", ...connect].join(" ")}; ` +
       "frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     "content-security-policy-report-only": "require-trusted-types-for 'script'; trusted-types colota",
     "cross-origin-opener-policy": "same-origin",

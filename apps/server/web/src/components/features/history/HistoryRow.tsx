@@ -13,12 +13,14 @@ type Props = {
   disabled?: boolean
   onPress: () => void
   children: ReactNode
-  /** What the picked row holds under its line. */
+  /** Shown under the row's text, picked or not. */
+  below?: ReactNode
+  /** Shown at the end of the picked row. */
   actions?: ReactNode
 }
 
 /** A row of the list beside the map; picked, there or on the map, it scrolls into view and opens on its actions. */
-export function HistoryRow({ picked, label, disabled, onPress, children, actions }: Props) {
+export function HistoryRow({ picked, label, disabled, onPress, children, below, actions }: Props) {
   const row = useRef<HTMLLIElement>(null)
   useEffect(() => {
     if (picked) row.current!.scrollIntoView({ block: "nearest" })
@@ -36,6 +38,7 @@ export function HistoryRow({ picked, label, disabled, onPress, children, actions
       >
         {children}
       </button>
+      {below}
       {picked && <div className="history-row-actions">{actions}</div>}
     </li>
   )

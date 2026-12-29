@@ -3,9 +3,11 @@ import { test } from "node:test"
 import type { BackupFile, Backups } from "../web/src/api/backups.ts"
 import type { Device, LiveLinkRow } from "../web/src/api/devices.ts"
 import type { Storage } from "../web/src/api/history.ts"
+import type { Immich } from "../web/src/api/immich.ts"
 import type { MapSource } from "../web/src/api/map.ts"
 import type { Me } from "../web/src/api/request.ts"
 import { settingsValues } from "../web/src/components/features/settings/settingsValues.ts"
+import { PHOTO_LIST, withKey } from "../web/src/photos/photoList.ts"
 
 const me = { email: "anna@example.com", version: "0.1.0" } as Me
 const phone = (name: string) => ({ name }) as Device
@@ -38,6 +40,23 @@ test("Map shows the host of the basemap, also the one every server starts with",
   assert.equal(settingsValues(me, { map: { data: { map: null, layers: [] } } }).map, "maps.mxd.codes")
   const own = { map: { style: "https://tiles.example.org/style.json" }, layers: [] } as unknown as MapSource
   assert.equal(settingsValues(me, { map: { data: own } }).map, "tiles.example.org")
+})
+
+test("Immich shows the host people open, and the one the server calls while there is no other", () => {
+  const immichOf = (data: Immich | null) => settingsValues(me, { immich: { data } }).immich
+  const address = "http://immich:2283"
+  assert.equal(immichOf({ address, openAddress: "https://photos.example.org" }), "photos.example.org")
+  assert.equal(immichOf({ address, openAddress: null }), "immich:2283")
+  assert.equal(immichOf(null), "not connected")
+  // What a user who is no admin gets while no address for opening it is set.
+  assert.equal(immichOf({ openAddress: null }), undefined)
+})
+
+test("Photos says whether the user is connected, and nothing while the history is locked", () => {
+  const { empty } = PHOTO_LIST
+  assert.equal(settingsValues(me, { photos: { data: withKey(empty, "abc") } }).photos, "Immich connected")
+  assert.equal(settingsValues(me, { photos: { data: empty } }).photos, "not connected")
+  assert.equal(settingsValues(me, { photos: { data: null } }).photos, undefined)
 })
 
 test("Backups shows the newest one the server can read, since a damaged file is no backup to rely on", () => {

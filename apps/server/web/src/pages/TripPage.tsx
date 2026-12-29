@@ -12,12 +12,15 @@ import { TripSpeed } from "../components/features/history/TripSpeed.tsx"
 import { UnreadableNote } from "../components/features/history/UnreadableNote.tsx"
 import { averageSpeed, speed, tripLine } from "../components/features/history/tripText.ts"
 import { LazyDayMap } from "../components/features/map/LazyDayMap.tsx"
+import { TripPhotos } from "../components/features/photos/TripPhotos.tsx"
 import { Button } from "../components/ui/Button.tsx"
 import { DetailHead } from "../components/ui/DetailHead.tsx"
+import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
 import { CalendarIcon } from "../components/ui/icons.tsx"
 import { Snackbar } from "../components/ui/Snackbar.tsx"
 import { Stats } from "../components/ui/Stats.tsx"
 import { useDay } from "../hooks/useDay.ts"
+import { useDayPhotos } from "../hooks/useDayPhotos.ts"
 import { usePlaces } from "../hooks/usePlaces.ts"
 import { useTrash } from "../hooks/useTrash.ts"
 import { type EditNote, storeWithUndo, useTripEdits } from "../hooks/useTripEdits.ts"
@@ -25,6 +28,7 @@ import { pointAt, speedProfile } from "../history/speedProfile.ts"
 import { type Entry, timelineOf, tripAt, tripWith } from "../history/timeline.ts"
 import { timesOf, withoutTrash } from "../history/trash.ts"
 import { splitAt } from "../history/tripEditing.ts"
+import { photosByEntry } from "../photos/photosByEntry.ts"
 import type { NamedPlace } from "../../../../../packages/shared/src/places.ts"
 import { splitBlockedReason } from "../../../../../packages/shared/src/trips.ts"
 import { longDate, shortDate, today } from "../utils/dates.ts"
@@ -77,6 +81,15 @@ export function TripPage({
   const entries = useMemo(
     () => (shown ? [shown.from, shown.entry, shown.to].filter((entry) => entry !== null) : NO_ENTRIES),
     [shown]
+  )
+  // Asked for at once, since they push the details down when they come.
+  const photos = useDayPhotos(recoveryKey, date)
+  const taken = useMemo(
+    () =>
+      timeline && shown && photos.data
+        ? photosByEntry(timeline.entries, places ?? NO_PLACES, photos.data.photos).get(shown.entry)
+        : undefined,
+    [timeline, shown, places, photos.data]
   )
   const speeds = useMemo(() => (shown ? speedProfile(shown.entry.trip.locations, SAMPLES) : null), [shown])
   const [sample, setSample] = useState<number | null>(null)
@@ -189,7 +202,10 @@ export function TripPage({
               editsFailed={tripEdits.failed}
               onOpenStay={onOpenDay}
               onTrash={tripEdits.ready || tripEdits.failed ? trashTrip : undefined}
-            />
+            >
+              {photos.failed && <ErrorMessage onRetry={photos.reload}>Photos couldn't be loaded.</ErrorMessage>}
+              {taken && <TripPhotos entry={shown.entry} photos={taken} source={photos.data!.source} />}
+            </TripDetails>
           )}
         </div>
         <div ref={side} className="workspace-map trip-side" onKeyDown={unpinOnEscape}>

@@ -25,10 +25,10 @@ const isLoopback = (host: string) => host === "localhost" || host === "[::1]" ||
 export const browserLoads = (url: URL) =>
   url.protocol === "https:" || (url.protocol === "http:" && isLoopback(url.hostname))
 
-/** The origin, or undefined when it isn't one: only HTTPS, or HTTP to this machine, and nothing after the host. */
-function originOf(value: string): string | undefined {
+/** The origin of an http:// or https:// address, or undefined when anything follows its host. */
+export function originOf(value: string): string | undefined {
   const url = URL.parse(value)
-  return url && url.href === `${url.origin}/` && browserLoads(url) ? url.origin : undefined
+  return url && /^https?:$/.test(url.protocol) && url.href === `${url.origin}/` ? url.origin : undefined
 }
 
 export type Settings = {
@@ -55,7 +55,7 @@ export function readSettings(settings: Settings) {
     throw new Error(`COLOTA_SETUP_TOKEN can have at most ${SETUP_TOKEN_MAX} characters`)
   }
   const url = COLOTA_URL ? originOf(COLOTA_URL) : undefined
-  if (COLOTA_URL && !url) {
+  if (COLOTA_URL && !(url && browserLoads(new URL(url)))) {
     throw new Error(
       "COLOTA_URL needs an https:// address without a path, such as https://colota.example.com, or http:// to this machine"
     )
