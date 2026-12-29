@@ -14,8 +14,8 @@ Two cases the gap threshold gets wrong:
 
 {{< screenshots "MergeTrips|Two trips selected" >}}
 
-1. Go to **Location History › Timeline**
-2. Long-press a trip to enter selection mode
+1. Open the **History** tab
+2. Long-press a trip in the list to enter selection mode
 3. Tap the other trips you want to join
 4. Tap the merge icon in the selection header and confirm
 
@@ -25,7 +25,7 @@ No points are moved or deleted. Trips are renumbered afterwards, so a day with f
 
 ## Splitting a trip
 
-Split from the map on **Trip Detail**; the Location History map shows a point's details but does not split.
+Split from the map on **Trip Detail**. The map in Location History shows a point's details but does not split.
 
 {{< screenshots "SplitTrip|Point selected on Trip detail" >}}
 
@@ -43,7 +43,7 @@ Zoom in first where points are bunched together, which happens wherever you move
 
 A split makes two trips and each needs at least two points. So the first two and last two points of a trip are unavailable, and a trip with fewer than **four points** cannot be split at all.
 
-The Map tab also draws points that belong to no trip, from runs that never travelled far enough to count as one. Those cannot be split either.
+The map in Location History also draws points that belong to no trip, from runs that never travelled far enough to count as one. Those cannot be split either.
 
 Colota says which case applies instead of doing nothing.
 

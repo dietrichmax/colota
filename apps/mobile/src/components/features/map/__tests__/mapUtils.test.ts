@@ -296,6 +296,17 @@ describe("buildTrackPointsGeoJSON", () => {
     expect(result.features[0].properties?.color).toBe("#AAAAAA")
     expect(result.features[1].properties?.color).toBe("#BBBBBB")
   })
+
+  it("adds each point's trip index, -1 without a trip", () => {
+    const locs = [
+      { latitude: 52.52, longitude: 13.405 },
+      { latitude: 52.53, longitude: 13.406 }
+    ]
+    const trips = (result: GeoJSON.FeatureCollection) => result.features.map((f) => f.properties?.tripIndex)
+
+    expect(trips(buildTrackPointsGeoJSON(locs, colors, undefined, [7, -1]))).toEqual([7, -1])
+    expect(trips(buildTrackPointsGeoJSON(locs, colors))).toEqual([-1, -1])
+  })
 })
 
 // ============================================================================
@@ -427,23 +438,18 @@ describe("buildTripTerminalsGeoJSON", () => {
     ])
   })
 
-  it("leaves out an end a stay's ring covers, but not on the focused trip, whose ends are drawn above the rings", () => {
+  it("skips ends in `covered`, focused or not", () => {
     const first = trip(1, "#111", 2)
     const second = trip(2, "#222", 2)
     const covered = new Set([first.locations[1], second.locations[0]])
 
-    const overview = buildTripTerminalsGeoJSON([first, second], null, covered)
-    const focused = buildTripTerminalsGeoJSON([first, second], 2, covered)
-
-    expect(overview.features.map((f: any) => [f.properties.kind, f.properties.trip])).toEqual([
-      ["start", 1],
-      ["end", 2]
-    ])
-    expect(focused.features.map((f: any) => [f.properties.kind, f.properties.trip])).toEqual([
-      ["start", 1],
-      ["start", 2],
-      ["end", 2]
-    ])
+    for (const focused of [null, 2]) {
+      const fc = buildTripTerminalsGeoJSON([first, second], focused, covered)
+      expect(fc.features.map((f: any) => [f.properties.kind, f.properties.trip])).toEqual([
+        ["start", 1],
+        ["end", 2]
+      ])
+    }
   })
 })
 

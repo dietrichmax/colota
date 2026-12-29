@@ -223,35 +223,6 @@ describe("LocationTable", () => {
     expect(onSelectPoint).toHaveBeenCalledTimes(2)
   })
 
-  it("fills the selected point's row in both panes and never a border", () => {
-    const { getAllByLabelText } = renderTable({ selectedPointId: 2 })
-
-    const rows = getAllByLabelText(rowLabel)
-    const filled = rows.filter((r) => StyleSheet.flatten(r.props.style)?.backgroundColor === colors.primaryContainer)
-    expect(filled).toHaveLength(2)
-    filled.forEach((r) => {
-      expect(r.props.accessibilityLabel).toMatch(/^00:17:10/)
-      expect(r.props.accessibilityState).toEqual({ selected: true })
-      expect(StyleSheet.flatten(r.props.style).borderWidth).toBeUndefined()
-    })
-    expect(rows.filter((r) => r.props.accessibilityState.selected)).toHaveLength(2)
-  })
-
-  it("weights the selected time and recolours the row's text, so the tint is never the only cue", () => {
-    const { getByText, getAllByText } = renderTable({ selectedPointId: 2 })
-
-    const selectedTime = StyleSheet.flatten(getByText("00:17:10").props.style)
-    expect(selectedTime.fontWeight).toBe("bold")
-    expect(selectedTime.fontFamily).toBe("monospace")
-    expect(selectedTime.color).toBe(colors.onPrimaryContainer)
-    expect(StyleSheet.flatten(getByText("48.20000").props.style).color).toBe(colors.onPrimaryContainer)
-
-    const otherTime = StyleSheet.flatten(getByText("00:17:40").props.style)
-    expect(otherTime.fontWeight).toBeUndefined()
-    expect(otherTime.color).toBe(colors.text)
-    expect(getAllByText(/^\d\d:\d\d:\d\d$/)).toHaveLength(3)
-  })
-
   it("hides the time pane from a screen reader, since the data row already speaks the time and the action", () => {
     const { getByTestId, getAllByLabelText } = renderTable()
 

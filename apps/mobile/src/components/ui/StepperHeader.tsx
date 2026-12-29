@@ -5,7 +5,7 @@
 
 import React from "react"
 import { View, Text, Pressable, StyleSheet } from "react-native"
-import { ChevronLeft, ChevronRight, ChevronDown } from "lucide-react-native"
+import { ChevronLeft, ChevronRight } from "lucide-react-native"
 import { useTheme } from "../../hooks/useTheme"
 import { fontSizes, fonts, lineHeights } from "../../styles/typography"
 import { size, space, STATE_LAYER_ALPHA } from "../../constants"
@@ -21,17 +21,10 @@ type StepperHeaderProps = {
   nextLabel: string
   previousDisabled?: boolean
   nextDisabled?: boolean
-  /** Makes the title a button, with a chevron saying it opens something. */
-  onPress?: () => void
-  accessibilityLabel?: string
-  accessibilityHint?: string
   testID: string
 }
 
-/**
- * The History family's spine: what you are looking at between two chevrons that step it, with one
- * caption saying what it holds. A day, a trip or a period.
- */
+/** Title and caption between a previous and a next button, for a trip or a period. */
 export function StepperHeader({
   title,
   caption,
@@ -42,29 +35,10 @@ export function StepperHeader({
   nextLabel,
   previousDisabled = false,
   nextDisabled = false,
-  onPress,
-  accessibilityLabel,
-  accessibilityHint,
   testID
 }: StepperHeaderProps) {
   const { colors } = useTheme()
-  const ripple = { color: colors.text + STATE_LAYER_ALPHA }
-  const chevronRipple = { ...ripple, borderless: true, radius: size.touch / 2 }
-
-  const centre = (
-    <>
-      <View style={styles.titleRow}>
-        {leading}
-        <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
-          {title}
-        </Text>
-        {onPress && <ChevronDown size={size.icon.sm} color={colors.textSecondary} />}
-      </View>
-      <Text style={[styles.caption, { color: colors.textSecondary }]} numberOfLines={2}>
-        {caption}
-      </Text>
-    </>
-  )
+  const chevronRipple = { color: colors.text + STATE_LAYER_ALPHA, borderless: true, radius: size.touch / 2 }
 
   return (
     <View style={[styles.row, { backgroundColor: colors.background }]} testID={`${testID}-header`}>
@@ -81,28 +55,22 @@ export function StepperHeader({
         <ChevronLeft size={size.icon.md} color={previousDisabled ? colors.textDisabled : colors.text} />
       </Pressable>
 
-      {onPress ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={accessibilityLabel ?? `${title}, ${caption}`}
-          accessibilityHint={accessibilityHint}
-          onPress={onPress}
-          android_ripple={ripple}
-          style={styles.centre}
-          testID={`${testID}-title`}
-        >
-          {centre}
-        </Pressable>
-      ) : (
-        <View
-          accessibilityRole="header"
-          accessibilityLabel={accessibilityLabel ?? `${title}, ${caption}`}
-          style={styles.centre}
-          testID={`${testID}-title`}
-        >
-          {centre}
+      <View
+        accessibilityRole="header"
+        accessibilityLabel={`${title}, ${caption}`}
+        style={styles.centre}
+        testID={`${testID}-title`}
+      >
+        <View style={styles.titleRow}>
+          {leading}
+          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+            {title}
+          </Text>
         </View>
-      )}
+        <Text style={[styles.caption, { color: colors.textSecondary }]} numberOfLines={2}>
+          {caption}
+        </Text>
+      </View>
 
       <Pressable
         accessibilityRole="button"

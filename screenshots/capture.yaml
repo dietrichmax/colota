@@ -257,13 +257,8 @@ ${DRIVE}
     id: "day-previous"
 - extendedWaitUntil:
     visible:
-      id: "dock-legend"
+      id: "day-summary"
     timeout: 30000
-- tapOn: "Timeline"
-- extendedWaitUntil:
-    visible:
-      id: "stay-row-.*"
-    timeout: 10000
 - tapOn:
     id: "stay-row-.*"
     index: 1
@@ -276,23 +271,19 @@ ${DRIVE}
 - tapOn:
     id: "place-save-btn"
 - tapOn:
-    id: "stay-close"
-- extendedWaitUntil:
-    visible:
-      id: "dock-legend"
-    timeout: 10000
+    id: "stay-row-.*"
+    index: 1
 - swipe:
-    start: 40%, 50%
-    end: 50%, 50%
+    start: 40%, 25%
+    end: 50%, 25%
     duration: 2000
 - waitForAnimationToEnd:
     timeout: 10000
 - takeScreenshot: LocationHistory
-- tapOn: "Timeline"
-- extendedWaitUntil:
-    visible:
-      id: "trip-row-.*"
-    timeout: 10000
+- tapOn:
+    id: "sheet-handle"
+- waitForAnimationToEnd:
+    timeout: 5000
 - takeScreenshot: Trips
 - longPressOn:
     id: "trip-row-.*"
@@ -308,6 +299,8 @@ ${DRIVE}
 - tapOn:
     id: "trip-row-.*"
     index: 0
+- tapOn:
+    id: "trip-details"
 - waitForAnimationToEnd:
     timeout: 10000
 - takeScreenshot: TripDetails
@@ -591,7 +584,6 @@ ${DRIVE}
     timeout: 10000
 - takeScreenshot: DashboardDark
 - tapOn: "History"
-- tapOn: "Map"
 - extendedWaitUntil:
     visible: "Today|Yesterday"
     timeout: 30000
@@ -603,20 +595,19 @@ ${DRIVE}
           id: "day-previous"
 - extendedWaitUntil:
     visible:
-      id: "dock-legend"
+      id: "day-summary"
     timeout: 30000
 - swipe:
-    start: 40%, 50%
-    end: 50%, 50%
+    start: 40%, 25%
+    end: 50%, 25%
     duration: 2000
 - waitForAnimationToEnd:
     timeout: 10000
 - takeScreenshot: LocationHistoryDark
-- tapOn: "Timeline"
-- extendedWaitUntil:
-    visible:
-      id: "trip-row-.*"
-    timeout: 10000
+- tapOn:
+    id: "sheet-handle"
+- waitForAnimationToEnd:
+    timeout: 5000
 - takeScreenshot: TripsDark
 - longPressOn:
     id: "trip-row-.*"
@@ -632,6 +623,8 @@ ${DRIVE}
 - tapOn:
     id: "trip-row-.*"
     index: 0
+- tapOn:
+    id: "trip-details"
 - waitForAnimationToEnd:
     timeout: 10000
 - takeScreenshot: TripDetailsDark

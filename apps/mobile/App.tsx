@@ -36,6 +36,7 @@ import {
   DataManagementScreen,
   LocationHistoryScreen,
   LocationSummaryScreen,
+  PointsScreen,
   ExportImportScreen,
   ImportAppsScreen,
   ImportAppScreen,
@@ -126,6 +127,11 @@ const SCREEN_CONFIG: readonly ScreenConfig[] = [
     name: "Location History",
     component: LocationHistoryScreen,
     titleKey: "screen.locationHistory"
+  },
+  {
+    name: "Points",
+    component: PointsScreen,
+    titleKey: "screen.points"
   },
   {
     name: "Location Summary",

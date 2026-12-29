@@ -10,6 +10,7 @@ import { DialogShell } from "../../ui/DialogShell"
 import { Button } from "../../ui/Button"
 import { CalendarPicker } from "./CalendarPicker"
 import { t } from "../../../i18n/t"
+import { dayKey } from "../../../utils/inspectorDay"
 
 interface DayPickerModalProps {
   visible: boolean
@@ -33,6 +34,7 @@ export function DayPickerModal({
   onPrefetchMonth
 }: DayPickerModalProps) {
   const { colors } = useTheme()
+  const today = new Date()
 
   const handleSelect = useCallback(
     (selected: Date) => {
@@ -48,7 +50,12 @@ export function DayPickerModal({
       onRequestClose={onRequestClose}
       gutter="picker"
       footer={
-        <Button variant="ghost" title={t("common.close")} onPress={onRequestClose} testID="day-picker-close-btn" />
+        <>
+          {dayKey(date) !== dayKey(today) && (
+            <Button variant="ghost" title={t("day.today")} onPress={() => handleSelect(today)} testID="today-btn" />
+          )}
+          <Button variant="ghost" title={t("common.close")} onPress={onRequestClose} testID="day-picker-close-btn" />
+        </>
       }
     >
       <CalendarPicker

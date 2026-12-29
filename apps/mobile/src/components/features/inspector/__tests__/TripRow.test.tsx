@@ -53,15 +53,24 @@ function renderRow(props: Partial<React.ComponentProps<typeof TripRow>> = {}) {
   return render(
     <TripRow
       trip={makeTrip()}
-      index={2}
       selected={false}
       selecting={false}
+      open={false}
       onPress={jest.fn()}
       onLongPress={jest.fn()}
-      testID="trip-row"
+      onOpenDetail={jest.fn()}
       {...props}
     />
   )
+}
+
+type Node = { parent: Node | null; props: { style?: unknown } }
+
+/** Style of the box around the row and its button. */
+const boxOf = (row: unknown) => {
+  let node: Node | null = row as Node
+  while (node && StyleSheet.flatten(node.props.style as any)?.marginHorizontal === undefined) node = node.parent
+  return StyleSheet.flatten(node?.props.style as any) as Record<string, unknown>
 }
 
 describe("TripRow", () => {
@@ -80,13 +89,13 @@ describe("TripRow", () => {
     expect(getByText("1.7 km · 6min · 17.0 km/h")).toBeTruthy()
   })
 
-  it("speaks the whole row with units a screen reader can say, and offers the details it opens", () => {
+  it("has spoken units in its label and a hint about the map", () => {
     const { getByTestId } = renderRow()
-    const row = getByTestId("trip-row")
+    const row = getByTestId("trip-row-2")
 
     expect(row.props.accessibilityRole).toBe("button")
     expect(row.props.accessibilityLabel).toBe("Trip 2, 08:12 to 08:18, 1.7 kilometres, 6 minutes")
-    expect(row.props.accessibilityHint).toBe("Opens trip details")
+    expect(row.props.accessibilityHint).toBe("Shows the trip on the map")
   })
 
   it("puts the time range in the trailing slot with tabular figures, so rows line up down the card", () => {
@@ -94,7 +103,7 @@ describe("TripRow", () => {
     const time = getByText("08:12 - 08:18")
 
     expect(StyleSheet.flatten(time.props.style).fontVariant).toEqual(["tabular-nums"])
-    expect(StyleSheet.flatten(time.props.style).color).toBe(lightColors.textSecondary)
+    expect(StyleSheet.flatten(time.props.style).color).toBe(lightColors.text)
   })
 
   it("leads with the trip's map colour, so the row doubles as the legend", () => {
@@ -106,14 +115,14 @@ describe("TripRow", () => {
     expect(StyleSheet.flatten(swatch?.props.style).backgroundColor).toBe(
       require("../../../../utils/trips").getTripColor(2)
     )
-    expect(getByTestId("trip-row").props.accessibilityState.selected).toBe(false)
+    expect(getByTestId("trip-row-2").props.accessibilityState.selected).toBe(false)
   })
 
   it("marks a selected trip with a fill and a check, never a border that comes and goes", () => {
     const { getByTestId, getByText } = renderRow({ selected: true })
-    const row = getByTestId("trip-row")
+    const row = getByTestId("trip-row-2")
 
-    expect(StyleSheet.flatten(row.props.style).backgroundColor).toBe(lightColors.primaryContainer)
+    expect(boxOf(row).backgroundColor).toBe(lightColors.primaryContainer)
     expect(getByText("Check")).toBeTruthy()
     expect(StyleSheet.flatten(getByText("Trip 2").props.style).color).toBe(lightColors.onPrimaryContainer)
     expect(StyleSheet.flatten(getByText("08:12 - 08:18").props.style).color).toBe(lightColors.onPrimaryContainer)
@@ -125,18 +134,36 @@ describe("TripRow", () => {
     const onLongPress = jest.fn()
     const { getByTestId } = renderRow({ onPress, onLongPress })
 
-    fireEvent.press(getByTestId("trip-row"))
+    fireEvent.press(getByTestId("trip-row-2"))
     expect(onPress).toHaveBeenCalledTimes(1)
     expect(onLongPress).not.toHaveBeenCalled()
 
-    fireEvent(getByTestId("trip-row"), "longPress")
+    fireEvent(getByTestId("trip-row-2"), "longPress")
     expect(onLongPress).toHaveBeenCalledTimes(1)
   })
 
-  it("drops the details hint while selecting, because a tap then toggles the row instead", () => {
+  it("shows the Trip Detail button and the trip colour when open", () => {
+    const onOpenDetail = jest.fn()
+    const onPress = jest.fn()
+    const { getByTestId, queryByText } = renderRow({ open: true, onOpenDetail, onPress })
+
+    fireEvent.press(getByTestId("trip-details"))
+
+    expect(onOpenDetail).toHaveBeenCalledTimes(1)
+    expect(onPress).not.toHaveBeenCalled()
+    expect(queryByText("Check")).toBeNull()
+    expect(boxOf(getByTestId("trip-row-2")).backgroundColor).toBe(lightColors.primaryContainer)
+    expect(getByTestId("trip-row-2").props.accessibilityState.expanded).toBe(true)
+  })
+
+  it("shows no button in a closed row", () => {
+    expect(renderRow().queryByTestId("trip-details")).toBeNull()
+  })
+
+  it("has no map hint while selecting", () => {
     const { getByTestId } = renderRow({ selecting: true })
 
-    expect(getByTestId("trip-row").props.accessibilityHint).toBeUndefined()
+    expect(getByTestId("trip-row-2").props.accessibilityHint).toBeUndefined()
   })
 
   it("wraps the time under the title at a large font scale rather than clipping either", () => {
@@ -150,13 +177,12 @@ describe("TripRow", () => {
     expect(StyleSheet.flatten(getByText("Trip 2").props.style).flexShrink).toBeUndefined()
   })
 
-  it("cancels the card's inset and reapplies it, so the ripple spans the card and text starts at 36", () => {
-    const { getByTestId } = renderRow()
-    const style = StyleSheet.flatten(getByTestId("trip-row").props.style)
+  it.each([false, true])("keeps the text aligned whether open or not (%s)", (open) => {
+    const { getByTestId } = renderRow({ open })
+    const row = StyleSheet.flatten(getByTestId("trip-row-2").props.style)
 
-    expect(style.marginHorizontal).toBe(-space.lg)
-    expect(style.paddingHorizontal).toBe(space.lg)
-    expect(style.gap).toBe(space.lg)
-    expect(style.minHeight).toBe(size.row)
+    expect((boxOf(getByTestId("trip-row-2")).marginHorizontal as number) + row.paddingHorizontal).toBe(0)
+    expect(row.gap).toBe(space.lg)
+    expect(row.minHeight).toBe(size.row)
   })
 })

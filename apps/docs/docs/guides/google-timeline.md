@@ -53,5 +53,5 @@ Tap **Start tracking** on the Dashboard. [Quick start](/docs/getting-started/qui
 
 ## What is different
 
-- **Views** - Each day has a map, a timeline and a table of its points. The summary covers a week or a month, with no year or all-time view. See [Location history](./location-history)
+- **Views** - Each day has a map with its trips and stays in a list, and a table of its points. The summary covers a week or a month, with no year or all-time view. See [Location history](./location-history)
 - **Browser** - Colota has no web interface. To see your history in a browser, send it to a [server you run](/docs/integrations/overview)

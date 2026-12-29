@@ -8,15 +8,12 @@ import { AccessibilityInfo, View, StyleSheet, BackHandler, useWindowDimensions }
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useFocusEffect } from "@react-navigation/native"
 import {
-  CalendarCheck,
   ChartNoAxesColumn,
   CirclePause,
   EllipsisVertical,
   Merge,
   RotateCcwClock,
-  Route,
   Upload,
-  Table,
   Trash2,
   X
 } from "lucide-react-native"
@@ -24,20 +21,18 @@ import {
   Container,
   DayHeader,
   DayPickerModal,
-  Divider,
-  EmptyState,
   InspectorDock,
   SpinningLoader,
   TrackMap,
   HeaderAction
 } from "../components"
 import type { DockContent } from "../components/features/inspector/InspectorDock"
-import { dayLongDate, dayTitle, type DayStats } from "../components/features/inspector/DayHeader"
-import { Tab } from "../components/ui/Tab"
-import { TimelineList } from "../components/features/inspector/TimelineList"
+import { dayLongDate, dayTitle } from "../components/features/inspector/DayHeader"
+import { DaySheet } from "../components/features/inspector/DaySheet"
+import { stayRowKey, tripRowKey } from "../components/features/inspector/TimelineList"
 import { ExportFormatDialog } from "../components/ui/ExportFormatDialog"
-import { LocationTable } from "../components/features/inspector/LocationTable"
 import { useTheme } from "../hooks/useTheme"
+import { useMapSheet } from "../hooks/useMapSheet"
 import { useTimeout } from "../hooks/useTimeout"
 import { usePlaces } from "../hooks/usePlaces"
 import { useTracking } from "../contexts/TrackingProvider"
@@ -70,9 +65,10 @@ import { useTranslation } from "../i18n/useTranslation"
 import { t as translate } from "../i18n/t"
 import { LOADING_INDICATOR_DELAY_MS, size, space } from "../constants"
 
-type TabType = "map" | "timeline" | "data"
-
 const NO_SELECTION = new Set<number>()
+
+/** `id` is a point's id, a stay's key or a trip's start time, because an edit changes the trip numbers. */
+type Picked = { kind: "point" | "trip" | "stay"; id: number }
 
 type ExportRequest = { title: string; message: string; resolve: (format: ExportFormat | null) => void }
 
@@ -82,7 +78,8 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
   const { settings, tracking } = useTracking()
   const insets = useSafeAreaInsets()
   const { height: windowHeight } = useWindowDimensions()
-  const [activeTab, setActiveTab] = useState<TabType>(route?.params?.initialTab ?? "map")
+  const sheet = useMapSheet("historySheet")
+  const { setPosition: setSheetPosition } = sheet
 
   const [mapDate, setMapDate] = useState(() => {
     const initialDate = route?.params?.initialDate
@@ -105,9 +102,7 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
   const [showSpinner, setShowSpinner] = useState(false)
   const [lastDay, setLastDay] = useState<LastDay | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
-  const [selectedPointId, setSelectedPointId] = useState<number | null>(null)
-  const [focusedTripIndex, setFocusedTripIndex] = useState<number | null>(null)
-  const [pickedStayKey, setPickedStayKey] = useState<number | null>(null)
+  const [picked, setPicked] = useState<Picked | null>(null)
   const [selected, setSelected] = useState(NO_SELECTION)
   const [dockHeight, setDockHeight] = useState(0)
 
@@ -123,16 +118,14 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
   const places = usePlaces()
   const timeline = useMemo(() => timelineOf(trackLocations, trips, places ?? []), [trackLocations, trips, places])
   const stays = useMemo(() => timeline.flatMap((entry) => (entry.kind === "stay" ? [entry.stay] : [])), [timeline])
-  const pickedStay = pickedStayKey == null ? undefined : stays.find((stay) => stay.key === pickedStayKey)
-  // A stay an edit took away lets go, or the same key coming back later would show it again unasked.
+  const selectedPoint = picked?.kind === "point" ? trackLocations.find((l) => l.id === picked.id) : undefined
+  const focusedTrip = picked?.kind === "trip" ? trips.find((trip) => trip.startTime === picked.id) : undefined
+  const pickedStay = picked?.kind === "stay" ? stays.find((stay) => stay.key === picked.id) : undefined
+  // Clear a pick that is gone after an edit, or it would be picked again if the same trip comes back.
   useEffect(() => {
-    if (pickedStayKey != null && !pickedStay) setPickedStayKey(null)
-  }, [pickedStayKey, pickedStay])
+    if (picked && !selectedPoint && !focusedTrip && !pickedStay) setPicked(null)
+  }, [picked, selectedPoint, focusedTrip, pickedStay])
   const dayDistanceMeters = useMemo(() => trips.reduce((sum, trip) => sum + trip.distance, 0), [trips])
-  const dayStats: DayStats | null =
-    trackLocations.length === 0
-      ? null
-      : { points: trackLocations.length, trips: trips.length, distanceMeters: dayDistanceMeters }
   const isToday = dayKey(mapDate) === dayKey(new Date())
   const hasEndpoint = settings.endpoint.trim().length > 0
   const selecting = selected.size > 0
@@ -212,14 +205,18 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
         NativeLocationService.getBoundaryOverrides()
       ])
       const locations: LocationCoords[] = result || []
-      const last = locations.length === 0 ? await findLastDayWithData(mapDate, prefetchMonth) : null
+      let last: LastDay | null = null
+      if (locations.length === 0) {
+        if (id !== fetchTrackIdRef.current) return
+        // Clear the old day first, because the search can read many months.
+        setTrackLocations([])
+        last = await findLastDayWithData(mapDate, prefetchMonth)
+      }
       if (id !== fetchTrackIdRef.current) return
       setTrackLocations(locations)
       setBoundaryOverrides(buildBoundaryOverrideMap(overrides))
       setNoteOverrides({})
       setLastDay(last)
-      setSelectedPointId(null)
-      setFocusedTripIndex(null)
       setFitVersion((v) => v + 1)
       setLoading(false)
     } catch (err) {
@@ -229,8 +226,6 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
       setBoundaryOverrides(new Map())
       setNoteOverrides({})
       setLastDay(null)
-      setSelectedPointId(null)
-      setFocusedTripIndex(null)
       setFitVersion((v) => v + 1)
       setLoading(false)
       // The non-hook t, so a language change never refetches the day and drops the selection.
@@ -267,30 +262,14 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
 
   const exitSelection = useCallback(() => setSelected(NO_SELECTION), [])
 
-  const changeDay = useCallback(
-    (date: Date) => {
-      setMapDate(date)
-      setFocusedTripIndex(null)
-      setSelectedPointId(null)
-      setPickedStayKey(null)
-      exitSelection()
-    },
-    [exitSelection]
-  )
+  const changeDay = useCallback((date: Date) => {
+    setMapDate(date)
+    setPicked(null)
+  }, [])
 
   const stepDay = useCallback(
     (delta: number) => changeDay(new Date(mapDate.getFullYear(), mapDate.getMonth(), mapDate.getDate() + delta)),
     [mapDate, changeDay]
-  )
-
-  const goToToday = useCallback(() => changeDay(new Date()), [changeDay])
-
-  const changeTab = useCallback(
-    (tab: TabType) => {
-      setActiveTab(tab)
-      exitSelection()
-    },
-    [exitSelection]
   )
 
   // Trip Detail renders what it is handed, so notes saved this visit have to travel with it.
@@ -471,7 +450,10 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
     })
   }, [])
 
-  const enterSelection = useCallback((index: number) => setSelected(new Set([index])), [])
+  const enterSelection = useCallback((index: number) => {
+    setSelected(new Set([index]))
+    setPicked(null)
+  }, [])
 
   // The title carries the count, and a title change is silent for a screen reader.
   useEffect(() => {
@@ -480,14 +462,22 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
     wasSelectingRef.current = selecting
   }, [selecting, selected.size, t])
 
-  useEffect(() => {
-    if (!selecting) return
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      exitSelection()
-      return true
-    })
-    return () => subscription.remove()
-  }, [selecting, exitSelection])
+  const hasDay = trackLocations.length > 0
+  const showsSheet = hasDay && !selectedPoint
+  const listUp = showsSheet && sheet.position === "up"
+  // A focus effect, so Back isn't caught here while another screen is on top.
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+        if (selecting) exitSelection()
+        else if (picked) setPicked(null)
+        else if (listUp) setSheetPosition("half")
+        else return false
+        return true
+      })
+      return () => subscription.remove()
+    }, [selecting, exitSelection, picked, listUp, setSheetPosition])
+  )
 
   const renderExitSelection = useCallback(
     () => (
@@ -550,9 +540,6 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
   const renderDayActions = useCallback(
     () => (
       <View style={styles.headerRow}>
-        {!isToday && (
-          <HeaderAction icon={CalendarCheck} label={t("history.action.today")} onPress={goToToday} testID="today-btn" />
-        )}
         {trips.length > 0 && (
           <HeaderAction
             icon={Upload}
@@ -569,7 +556,20 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
         />
       </View>
     ),
-    [isToday, trips.length, goToToday, handleExportDay, navigation, t]
+    [trips.length, handleExportDay, navigation, t]
+  )
+
+  const renderDay = useCallback(
+    () => (
+      <DayHeader
+        date={mapDate}
+        onPrevious={() => stepDay(-1)}
+        onNext={() => stepDay(1)}
+        onOpenPicker={() => setPickerOpen(true)}
+        nextDisabled={isToday}
+      />
+    ),
+    [mapDate, stepDay, isToday]
   )
 
   useLayoutEffect(() => {
@@ -584,12 +584,21 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
     }
     navigation.setOptions({
       headerLeft: undefined,
-      // setOptions cannot unset a key, so leaving selection writes the SCREEN_CONFIG title back.
-      headerTitle: t("screen.locationHistory"),
+      headerTitle: renderDay,
       headerStyle: undefined,
       headerRight: renderDayActions
     })
-  }, [navigation, colors, selecting, selected.size, renderExitSelection, renderSelectionActions, renderDayActions, t])
+  }, [
+    navigation,
+    colors,
+    selecting,
+    selected.size,
+    renderExitSelection,
+    renderSelectionActions,
+    renderDay,
+    renderDayActions,
+    t
+  ])
 
   const handlePointDelete = useCallback(
     async (id: number) => {
@@ -642,47 +651,40 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
     [t]
   )
 
-  // A point, a trip and a stay each take the dock, so picking one lets go of the others.
-  const selectPoint = useCallback((id: number | null) => {
-    setSelectedPointId(id)
-    if (id != null) setPickedStayKey(null)
-  }, [])
+  const showOnMap = useCallback(() => {
+    setSheetPosition("half")
+    setFitVersion((v) => v + 1)
+  }, [setSheetPosition])
 
-  const focusTrip = useCallback((index: number | null) => {
-    setFocusedTripIndex(index)
-    if (index != null) setPickedStayKey(null)
-  }, [])
-
-  const focusTripFromDock = useCallback(
-    (index: number | null) => {
-      focusTrip(index)
-      setFitVersion((v) => v + 1)
+  const pick = useCallback(
+    (kind: Picked["kind"], id: number | null) => {
+      const at = kind === "trip" ? trips.find(({ index }) => index === id)?.startTime : id
+      setPicked(at == null ? null : { kind, id: at })
+      if (at == null) return
+      exitSelection()
+      // Half open shows both the opened row and the map.
+      if (kind !== "point") showOnMap()
     },
-    [focusTrip]
+    [trips, exitSelection, showOnMap]
   )
+  const selectPoint = useCallback((id: number | null) => pick("point", id), [pick])
+  const focusTrip = useCallback((index: number | null) => pick("trip", index), [pick])
+  const pickStay = useCallback((key: number | null) => pick("stay", key), [pick])
 
-  const pickStay = useCallback((key: number | null) => {
-    setPickedStayKey(key)
-    if (key == null) return
-    setSelectedPointId(null)
-    setFocusedTripIndex(null)
-  }, [])
+  const pickInList = (kind: Picked["kind"], id: number | null) => {
+    pick(kind, id)
+    // A second press on a row clears the pick and shows the whole day.
+    if (id === null) showOnMap()
+  }
 
-  const pickStayFromDock = useCallback(
-    (key: number | null) => {
-      pickStay(key)
-      setFitVersion((v) => v + 1)
-    },
-    [pickStay]
-  )
-
-  const showStay = useCallback(
-    (key: number) => {
-      pickStayFromDock(key)
-      changeTab("map")
-    },
-    [pickStayFromDock, changeTab]
-  )
+  // Set by the points page. The day reloads on return, which fits the map to the point.
+  const pointId = route?.params?.pointId
+  useEffect(() => {
+    if (pointId == null) return
+    selectPoint(pointId)
+    setSheetPosition("half")
+    navigation.setParams({ pointId: undefined })
+  }, [pointId, selectPoint, setSheetPosition, navigation])
 
   const stayActions = (stay: Stay) => {
     if (!places) return {}
@@ -695,27 +697,32 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
     }
   }
 
-  const selectPointFromTable = useCallback(
-    (id: number) => {
-      selectPoint(id)
-      changeTab("map")
-    },
-    [selectPoint, changeTab]
+  const openPoints = useCallback(
+    () =>
+      navigation.navigate("Points", {
+        date: mapDate.getTime(),
+        locations: withNotes(trackLocations)
+      }),
+    [navigation, mapDate, withNotes, trackLocations]
   )
-
-  const tableLocations = useMemo(() => withNotes(trackLocations), [trackLocations, withNotes])
 
   const edgeStart = space.lg + insets.left
   const edgeEnd = space.lg + insets.right
-  const controlsBottom = space.lg + dockHeight + space.sm
+  // While another day loads, the old one is still shown.
+  const shownDate = new Date((trackLocations[0]?.timestamp ?? 0) * 1000)
+  const controlsBottom = showsSheet ? sheet.covered + space.sm : space.lg + dockHeight + space.sm
+  // The point's card replaces the sheet, but the padding stays so the map doesn't move.
+  const mapCovered = hasDay ? sheet.covered : space.lg + dockHeight
+  // Room for a stay's name under its ring, capped so a low window keeps enough map.
+  const nameRoom = Math.min(space.xxl, (sheet.heights.up - mapCovered) / 8)
   const cameraPadding = useMemo(
     () => ({
       top: space.lg,
-      bottom: dockHeight + space.lg + space.lg,
+      bottom: mapCovered + space.lg + nameRoom,
       left: edgeStart,
       right: edgeEnd + size.iconColumn + space.lg
     }),
-    [dockHeight, edgeStart, edgeEnd]
+    [mapCovered, nameRoom, edgeStart, edgeEnd]
   )
 
   const empty = emptyDayVariant({ isToday, tracking, longDate: dayLongDate(mapDate), hasLastDay: lastDay !== null })
@@ -735,65 +742,25 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
             onPress: () => navigation.popTo("Dashboard")
           }
         : undefined
-  const emptyAction = dockEmptyAction && { label: dockEmptyAction.label, onPress: dockEmptyAction.onPress }
 
-  const selectedPoint = selectedPointId == null ? undefined : trackLocations.find((l) => l.id === selectedPointId)
-  const stayCard = pickedStay && {
-    stay: pickedStay,
-    onClose: () => pickStayFromDock(null),
-    ...stayActions(pickedStay)
-  }
-  let dockContent: DockContent
-  if (selectedPoint && selectedPointId != null) {
-    const id = selectedPointId
+  let dockContent: DockContent | undefined
+  if (selectedPoint?.id != null) {
+    const { id } = selectedPoint
     dockContent = {
       kind: "point",
       point: selectedPoint,
       note: id in noteOverrides ? noteOverrides[id] : selectedPoint.note,
       hasEndpoint,
       onDelete: () => handlePointDelete(id),
-      onClose: () => setSelectedPointId(null),
+      onClose: () => selectPoint(null),
       onSaveNote: (note) => handlePointNoteChange(id, note)
     }
-  } else if (trackLocations.length === 0) {
+  } else if (!hasDay && !loading) {
     dockContent = { kind: "empty", title: empty.title, hint: empty.hint, action: dockEmptyAction }
-  } else if (trips.length === 0) {
-    dockContent = stayCard
-      ? { kind: "stay", ...stayCard }
-      : {
-          kind: "points",
-          count: trackLocations.length,
-          startTime: trackLocations[0].timestamp ?? 0,
-          endTime: trackLocations[trackLocations.length - 1].timestamp ?? 0
-        }
-  } else {
-    dockContent = {
-      kind: "legend",
-      entries: timeline,
-      focusedTripIndex,
-      onFocusTrip: focusTripFromDock,
-      pickedStay: stayCard ?? null,
-      onPickStay: pickStayFromDock
-    }
   }
-
-  const spinner = showSpinner ? (
-    <View style={styles.spinner} pointerEvents="none" testID="day-loading">
-      <SpinningLoader size={size.icon.lg} color={colors.primary} />
-    </View>
-  ) : null
 
   return (
     <Container>
-      <DayHeader
-        date={mapDate}
-        stats={dayStats}
-        loading={loading}
-        onPrevious={() => stepDay(-1)}
-        onNext={() => stepDay(1)}
-        onOpenPicker={() => setPickerOpen(true)}
-        nextDisabled={isToday}
-      />
       <DayPickerModal
         visible={pickerOpen}
         date={mapDate}
@@ -805,93 +772,66 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
         onPrefetchMonth={prefetchMonth}
       />
 
-      <View style={[styles.tabBar, { backgroundColor: colors.background }]}>
-        <Tab
-          label={t("history.tab.map")}
-          active={activeTab === "map"}
-          onPress={() => changeTab("map")}
-          colors={colors}
-        />
-        <Tab
-          label={t("history.tab.timeline")}
-          active={activeTab === "timeline"}
-          onPress={() => changeTab("timeline")}
-          colors={colors}
-        />
-        <Tab
-          label={t("history.tab.data")}
-          active={activeTab === "data"}
-          onPress={() => changeTab("data")}
-          colors={colors}
-        />
-      </View>
-      <Divider tight />
-
-      <View style={styles.content}>
-        {activeTab === "map" && (
-          <>
-            <TrackMap
-              locations={trackLocations}
-              colors={colors}
-              noteOverrides={noteOverrides}
-              trips={trips}
-              trackColor={colors.primary}
-              fitVersion={fitVersion}
-              selectedPointId={selectedPointId}
-              onSelectPoint={selectPoint}
-              focusedTripIndex={focusedTripIndex}
-              onFocusTrip={focusTrip}
-              stays={stays}
-              pickedStayKey={pickedStay?.key ?? null}
-              onPickStay={pickStay}
-              cameraPadding={cameraPadding}
-              controlsBottom={controlsBottom}
-              controlsEnd={edgeEnd}
-            />
-            {loading ? (
-              spinner
-            ) : (
-              <InspectorDock
-                content={dockContent}
-                left={edgeStart}
-                right={edgeEnd}
-                maxHeight={windowHeight / 2}
-                onLayout={(e) => setDockHeight(e.nativeEvent.layout.height)}
-              />
-            )}
-          </>
+      <View
+        style={styles.content}
+        onLayout={(e) => sheet.setRoom(e.nativeEvent.layout.height)}
+        testID="history-content"
+      >
+        <View style={styles.content} importantForAccessibility={listUp ? "no-hide-descendants" : "auto"}>
+          <TrackMap
+            locations={trackLocations}
+            colors={colors}
+            noteOverrides={noteOverrides}
+            trips={trips}
+            trackColor={colors.primary}
+            fitVersion={fitVersion}
+            selectedPointId={selectedPoint?.id ?? null}
+            onSelectPoint={selectPoint}
+            focusedTripIndex={focusedTrip?.index ?? null}
+            onFocusTrip={focusTrip}
+            stays={stays}
+            pickedStayKey={pickedStay?.key ?? null}
+            onPickStay={pickStay}
+            cameraPadding={cameraPadding}
+            controlsBottom={controlsBottom}
+            controlsEnd={edgeEnd}
+          />
+        </View>
+        {showsSheet && sheet.ready && (
+          <DaySheet
+            key={dayKey(shownDate)}
+            sheet={sheet}
+            date={shownDate}
+            trips={trips.length}
+            distance={dayDistanceMeters}
+            points={trackLocations.length}
+            onOpenPoints={openPoints}
+            busy={loading}
+            entries={timeline}
+            openKey={focusedTrip ? tripRowKey(focusedTrip.index) : pickedStay ? stayRowKey(pickedStay.key) : null}
+            onFocusTrip={(index) => pickInList("trip", index)}
+            onPickStay={(key) => pickInList("stay", key)}
+            onOpenTrip={openTrip}
+            stayActions={stayActions}
+            selected={selected}
+            onToggle={toggleTrip}
+            onEnterSelection={enterSelection}
+          />
         )}
-
-        {activeTab === "timeline" &&
-          (loading ? (
-            spinner
-          ) : trackLocations.length === 0 ? (
-            <EmptyState icon={Route} title={empty.title} hint={empty.hint} action={emptyAction} />
-          ) : (
-            <TimelineList
-              entries={timeline}
-              selected={selected}
-              onToggle={toggleTrip}
-              onEnterSelection={enterSelection}
-              onOpenTrip={openTrip}
-              onPickStay={showStay}
-            />
-          ))}
-
-        {activeTab === "data" &&
-          (loading ? (
-            spinner
-          ) : trackLocations.length === 0 ? (
-            <EmptyState icon={Table} title={empty.title} hint={empty.hint} action={emptyAction} />
-          ) : (
-            <LocationTable
-              locations={tableLocations}
-              colors={colors}
-              hasEndpoint={hasEndpoint}
-              selectedPointId={selectedPointId ?? undefined}
-              onSelectPoint={selectPointFromTable}
-            />
-          ))}
+        {dockContent && (
+          <InspectorDock
+            content={dockContent}
+            left={edgeStart}
+            right={edgeEnd}
+            maxHeight={windowHeight / 2}
+            onLayout={(e) => setDockHeight(e.nativeEvent.layout.height)}
+          />
+        )}
+        {showSpinner && (
+          <View style={[styles.spinner, { bottom: mapCovered }]} pointerEvents="none" testID="day-loading">
+            <SpinningLoader size={size.icon.lg} color={colors.primary} />
+          </View>
+        )}
       </View>
       <ExportFormatDialog
         visible={exportRequest !== null}
@@ -908,16 +848,12 @@ const styles = StyleSheet.create({
   headerRow: {
     flexDirection: "row"
   },
-  tabBar: {
-    flexDirection: "row"
-  },
   content: {
     flex: 1
   },
   spinner: {
     position: "absolute",
     top: 0,
-    bottom: 0,
     left: 0,
     right: 0,
     alignItems: "center",

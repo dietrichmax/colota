@@ -3,32 +3,29 @@ title: "Location history"
 description: "Days, trips, stays, named places, points, exports and the summary"
 ---
 
-The **History** tab shows one day of recordings at a time: the track on a map, the day's trips and stays and every point. It reads the database on the phone, so it works without a server.
+The **History** tab shows one day of recordings at a time: the track on a map with the day's trips and stays in a list over it. It reads the database on the phone, so it works without a server.
 
-{{< screenshots "LocationHistory|Location history" "Trips|Timeline" "TripDetails|Trip detail" >}}
+{{< screenshots "LocationHistory|Location history" "Trips|Trips and stays" "TripDetails|Trip detail" >}}
 
 ## Picking a day
 
 - **Chevrons** - Step one day back or forward
-- **Calendar** - Tap the date to open it. A day with data carries a dot under its number. Tap the calendar's header to pick a year, then a month
-- **Go to today** - In the app bar on any other day
+- **Calendar** - Tap the date in the app bar to open it. A day with data carries a dot under its number. Tap the calendar's header to pick a year, then a month. **Today** brings you back to the current day
 - **Last day with data** - Offered on a day with nothing recorded
 
-## Views
+## Map and list
 
-Three tabs sit under the date:
+The day's track is on the map, with one colour per trip. Each trip starts at a solid disc and ends at a ring. A stay is a numbered ring in place of the trip ends it sits between, with its name under it once you name the place. Where two rings would overlap, one of them shows until you zoom in: the one you picked, then the ones at either end of the trip you picked, then the lower number.
 
-| View | Shows |
-| --- | --- |
-| **Map** | The day's track, one colour per trip. Each trip starts at a solid disc and ends at a ring. Each stay is a numbered ring in place of the trip ends it sits between, with its name under it once you name the place. Where two rings would overlap, the one you picked or else the lower number shows until you zoom in |
-| **Timeline** | The day in order: a row per stay with its place and how long it lasted, and a row per trip with its start and end time, distance and duration |
-| **Data** | Every point as a table row: time, coordinates, accuracy, altitude, speed, bearing, battery, power, time since the previous fix, sync and note |
+A sheet over the map lists the day in order: a row per trip with its start and end time, distance, duration and speed, and a row per stay with its place and how long it lasted. Pull the sheet up for the whole list or down for the map, or tap its top to move it. The next time you open **History**, the list is half open or all up, whichever you last moved it to.
 
-On the map, the strip at the bottom lists the day's trips and stays in order. Tap one to highlight it and tap it again to show the whole day. A stay's ring on the map or its row in the Timeline highlights it too. In the Data view, tap a row's time to show that point on the map.
+Tap a trip or a stay, in the list or on the map, to zoom to it and open its row. Tap the row again, or the button that appears on the map, to show the whole day. Android's Back closes the open row or point card, then lowers a list that is all up, then leaves **History**.
+
+The point count at the top right of the sheet opens the day's points as a table: time, coordinates, accuracy, altitude, speed, bearing, battery, power, time since the previous fix, sync and note. Tap a row to show that point on the map.
 
 ## Points
 
-Tap a point on the map to open its card:
+The day's map shows its points once you zoom in, and those with a note always. Tap a point to open its card:
 
 - **Coordinates** - Tap to copy them
 - **Speed**, **Accuracy** and **Altitude** - Shown when the fix carried them
@@ -40,7 +37,7 @@ Tap a point on the map to open its card:
 
 A new trip starts after 15 minutes or more without a fix. A day whose points never spread more than 100 m has no trips and shows as one stay.
 
-Tap a trip in the Timeline to open **Trip detail**:
+Tap a trip, then **Trip detail** in its row, for:
 
 - The trip on its own map, with chevrons to the previous and next trip
 - Distance, duration, average speed and the point count, plus elevation gain and loss when the trip climbed or descended
@@ -57,14 +54,14 @@ A stay is the time between two trips, plus the time before the first trip and af
 
 To name a place:
 
-1. Tap a stay on the map, in the strip under it or in the Timeline
-2. Tap **Name this place**
+1. Tap a stay on the map or in the list
+2. Tap **Name this place** in its row
 3. Enter a name and pick how far from the stay still counts as this place: 25, 50, 100 or 200 m
 4. Tap **Save**
 
 Every stay within that distance takes the name, on every day. Where two places reach a stay, the nearer one names it.
 
-At a named place, **More** (⋮) on the card holds **Edit Office**, to rename it, change the distance or delete it, and **This wasn't Office**, for a visit to the café next door that shows as the office. The café then gets a name of its own and the office keeps its other visits. Deleting a place leaves the history as it is, and its stays show as numbered places again.
+At a named place, **More** (⋮) in the open row holds **Edit Office**, to rename it, change the distance or delete it, and **This wasn't Office**, for a visit to the café next door that shows as the office. The café then gets a name of its own and the office keeps its other visits. Deleting a place leaves the history as it is, and its stays show as numbered places again.
 
 Places are stored on the phone and are part of a backup.
 

@@ -24,7 +24,14 @@ import {
 } from "../map/mapUtils"
 import type { Stay } from "../../../utils/timeline"
 import { STAY_TOP_LAYER, StayLayers } from "./StayLayers"
-import { DEFAULT_MAP_ZOOM, MAP_FLY_DURATION_MS, WORLD_MAP_ZOOM, size, space } from "../../../constants"
+import {
+  DEFAULT_MAP_ZOOM,
+  MAP_ANIMATION_DURATION_MS,
+  MAP_FLY_DURATION_MS,
+  WORLD_MAP_ZOOM,
+  size,
+  space
+} from "../../../constants"
 import { t } from "../../../i18n/t"
 import { logger } from "../../../utils/logger"
 
@@ -44,13 +51,8 @@ export const POINT_HITBOX: ViewPadding = {
 }
 
 const HAS_NOTE = ["!=", ["get", "note"], ""]
-const trackPointStyle: any = {
-  circleRadius: ["case", HAS_NOTE, 5, 4],
-  circleColor: ["get", "color"],
-  circleOpacity: ["case", HAS_NOTE, 1, 0.4],
-  circleStrokeColor: ["get", "color"],
-  circleStrokeWidth: ["case", HAS_NOTE, 2, 1.5]
-}
+// Points take taps from the line under them, so a day shows them only one level above a picked stay's zoom.
+const DAY_POINTS_ZOOM = DEFAULT_MAP_ZOOM + 1
 
 type Bounds = NonNullable<ReturnType<typeof computeTrackBounds>>
 
@@ -62,8 +64,9 @@ interface Props {
   colors: ThemeColors
   trips?: Trip[]
   trackColor: string
+  /** A new value fits the map to the picked point, stay or trip, or to the whole day. */
   fitVersion?: number
-  /** Notes saved this session, by id. Held by the parent because the tabs unmount this map. */
+  /** Notes saved this session, by id. */
   noteOverrides?: Record<number, string | undefined>
   selectedPointId?: number | null
   onSelectPoint: (id: number | null) => void
@@ -98,7 +101,7 @@ export function TrackMap({
   controlsEnd
 }: Props) {
   const mapRef = useRef<ColotaMapRef>(null)
-  const [isCentered, setIsCentered] = useState(true)
+  const [showsDay, setShowsDay] = useState(true)
   const [mapReady, setMapReady] = useState(false)
   const [drawnStays, setDrawnStays] = useState<number[]>([])
 
@@ -110,8 +113,10 @@ export function TrackMap({
     () => (pickedStayKey == null ? undefined : stays?.find((stay) => stay.key === pickedStayKey)),
     [stays, pickedStayKey]
   )
+  const selectedIndex = selectedPointId == null ? -1 : locations.findIndex((l) => l.id === selectedPointId)
   const dayBounds = useMemo(() => computeTrackBounds(locations), [locations])
   const fitTarget = useMemo(() => {
+    if (selectedIndex >= 0) return computeTrackBounds([locations[selectedIndex]])
     if (pickedStay) return computeTrackBounds([pickedStay])
     if (focusedTrip) {
       return computeTrackBounds(
@@ -119,18 +124,21 @@ export function TrackMap({
       )
     }
     return dayBounds
-  }, [pickedStay, focusedTrip, locations, dayBounds])
+  }, [selectedIndex, pickedStay, focusedTrip, locations, dayBounds])
   const fittedVersionRef = useRef(-1)
+  // Bounds of the last fit, null once the user moves the map.
+  const fittedRef = useRef<Bounds | null>(null)
 
   // Zero-extent bounds would make fitBounds zoom past the deepest tile level
   const fitCamera = useCallback(
-    (camera: NonNullable<ColotaMapRef["camera"]>, bounds: Bounds) => {
+    (camera: NonNullable<ColotaMapRef["camera"]>, bounds: Bounds, duration = MAP_FLY_DURATION_MS) => {
+      fittedRef.current = bounds
       if (bounds.sw[0] === bounds.ne[0] && bounds.sw[1] === bounds.ne[1]) {
         camera.setStop({
           center: bounds.sw,
           zoom: DEFAULT_MAP_ZOOM,
           padding: cameraPadding,
-          duration: MAP_FLY_DURATION_MS,
+          duration,
           easing: "fly"
         })
       } else {
@@ -139,53 +147,47 @@ export function TrackMap({
         if (widen > 0) [west, east] = [west - widen, east + widen]
         camera.fitBounds([west, bounds.sw[1], east, bounds.ne[1]], {
           padding: cameraPadding,
-          duration: MAP_FLY_DURATION_MS
+          duration
         })
       }
     },
     [cameraPadding]
   )
 
-  const selectedIndex = selectedPointId == null ? -1 : locations.findIndex((l) => l.id === selectedPointId)
-  const mountTargetRef = useRef<[number, number] | null>(
-    selectedIndex >= 0 ? [locations[selectedIndex].longitude, locations[selectedIndex].latitude] : null
-  )
+  // Fit the same bounds again when the padding changes, for example after the sheet moved.
+  useEffect(() => {
+    const camera = mapRef.current?.camera
+    if (camera && fittedRef.current) fitCamera(camera, fittedRef.current, MAP_ANIMATION_DURATION_MS)
+  }, [fitCamera])
 
   useEffect(() => {
     if (!fitTarget || !mapReady || !mapRef.current?.camera) return
     if (fitVersion === fittedVersionRef.current) return
+    setShowsDay(fitTarget === dayBounds)
     // Defer to next frame so the map's GL context is fully ready after onDidFinishLoadingMap
     requestAnimationFrame(() => {
       const camera = mapRef.current?.camera
       if (!camera) return
       fittedVersionRef.current = fitVersion ?? 0
-      const target = mountTargetRef.current
-      if (target) {
-        mountTargetRef.current = null
-        camera.easeTo({
-          center: target,
-          zoom: DEFAULT_MAP_ZOOM,
-          padding: cameraPadding,
-          duration: MAP_FLY_DURATION_MS
-        })
-        return
-      }
       fitCamera(camera, fitTarget)
     })
-  }, [fitTarget, mapReady, fitVersion, fitCamera, cameraPadding])
+  }, [fitTarget, dayBounds, mapReady, fitVersion, fitCamera])
 
   const handleMapReady = useCallback(() => setMapReady(true), [])
 
-  const handleFitDay = useCallback(() => {
+  const handleFitDay = () => {
     if (dayBounds && mapRef.current?.camera) {
       fitCamera(mapRef.current.camera, dayBounds)
-      setIsCentered(true)
+      setShowsDay(true)
+      if (focusedTripIndex != null) onFocusTrip(null)
+      if (pickedStay) onPickStay?.(null)
     }
-  }, [dayBounds, fitCamera])
+  }
 
   const handleRegionChange = useCallback((payload: { isUserInteraction: boolean }) => {
     if (payload.isUserInteraction) {
-      setIsCentered(false)
+      fittedRef.current = null
+      setShowsDay(false)
     }
   }, [])
 
@@ -236,8 +238,8 @@ export function TrackMap({
       !noteOverrides || Object.keys(noteOverrides).length === 0
         ? locations
         : locations.map((l) => (l.id != null && l.id in noteOverrides ? { ...l, note: noteOverrides[l.id] } : l))
-    return buildTrackPointsGeoJSON(locs, colors, locationColors)
-  }, [locations, colors, locationColors, noteOverrides])
+    return buildTrackPointsGeoJSON(locs, colors, locationColors, locationTrips)
+  }, [locations, colors, locationColors, locationTrips, noteOverrides])
 
   const hasFocus = focusedTripIndex != null || pickedStay != null
   const lineStyles = useMemo(() => {
@@ -250,6 +252,22 @@ export function TrackMap({
       lineFocused: { ...TRACK_LINE_STYLE, lineWidth: 5 }
     }
   }, [hasFocus, colors.card])
+
+  const pointStyle = useMemo((): any => {
+    const lit: unknown[] = ["any", !hasFocus]
+    if (focusedTripIndex != null) lit.push(["==", ["get", "tripIndex"], focusedTripIndex])
+    const dimmed = (opacity: number) => ["case", lit, opacity, opacity * 0.4]
+    return {
+      // Set only with a focused trip, because equal sort keys reverse the draw order.
+      ...(focusedTripIndex != null && { circleSortKey: ["case", lit, 1, 0] }),
+      circleRadius: ["case", HAS_NOTE, 5, 4],
+      circleColor: ["get", "color"],
+      circleOpacity: ["case", HAS_NOTE, dimmed(1), dimmed(0.4)],
+      circleStrokeColor: ["get", "color"],
+      circleStrokeWidth: ["case", HAS_NOTE, 2, 1.5],
+      circleStrokeOpacity: dimmed(1)
+    }
+  }, [hasFocus, focusedTripIndex])
 
   const terminalsGeoJSON = useMemo(() => {
     const terminalTrips = trips
@@ -327,9 +345,7 @@ export function TrackMap({
     (event: NativeSyntheticEvent<PressEventWithFeatures>) => {
       const hits = event.nativeEvent.features
       // Where two trips share a road, the point of the trip drawn on top is the one the finger meant.
-      const focusedColor = focusedTripIndex != null ? getTripColor(focusedTripIndex) : null
-      const hit = (focusedColor && hits.find((f) => f.properties?.color === focusedColor)) || hits[0]
-      const id = hit?.properties?.id
+      const id = (hits.find((f) => f.properties?.tripIndex === focusedTripIndex) ?? hits[0])?.properties?.id
       if (typeof id !== "number" || id < 0) return
       // A stay's ring is drawn over the points, so a tap on both is the ring's.
       if (Date.now() - lastStayPressRef.current < FEATURE_PRESS_WINDOW_MS) return
@@ -363,7 +379,8 @@ export function TrackMap({
 
   const handleLinePress = useCallback(
     (event: NativeSyntheticEvent<PressEventWithFeatures>) => {
-      const tripIndex = event.nativeEvent.features[0]?.properties?.tripIndex
+      const hits = event.nativeEvent.features
+      const tripIndex = (hits.find((f) => f.properties?.focused) ?? hits[0])?.properties?.tripIndex
       if (typeof tripIndex !== "number" || tripIndex < 0) return
       lastFeaturePressRef.current = Date.now()
       if (Date.now() - lastPointPressRef.current < FEATURE_PRESS_WINDOW_MS) return
@@ -438,7 +455,13 @@ export function TrackMap({
           />
         </GeoJSONSource>
         <GeoJSONSource id="track-points" data={pointsGeoJSON} onPress={handlePointPress} hitbox={POINT_HITBOX}>
-          <Layer id="track-point-circles" type="circle" afterId="track-line-focused" style={trackPointStyle} />
+          <Layer
+            id="track-point-circles"
+            type="circle"
+            afterId="track-line-focused"
+            filter={["any", HAS_NOTE, [">=", ["zoom"], trips ? DAY_POINTS_ZOOM : 0]] as any}
+            style={pointStyle}
+          />
         </GeoJSONSource>
         <GeoJSONSource id="trip-terminals" data={terminalsGeoJSON}>
           <Layer
@@ -454,6 +477,7 @@ export function TrackMap({
           <StayLayers
             stays={stays}
             pickedKey={pickedStay?.key ?? null}
+            focusedTrip={focusedTrip}
             dimmed={hasFocus}
             colors={colors}
             drawnKeys={drawnStays}
@@ -482,7 +506,7 @@ export function TrackMap({
         </GeoJSONSource>
       </ColotaMapView>
 
-      {hasPoints && !isCentered && (
+      {hasPoints && !showsDay && (
         <MapActionButton
           onPress={handleFitDay}
           anchored={false}

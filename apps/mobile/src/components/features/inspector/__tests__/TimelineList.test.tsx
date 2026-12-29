@@ -1,7 +1,5 @@
 import React from "react"
 import { render, fireEvent } from "@testing-library/react-native"
-import { ScrollView, StyleSheet } from "react-native"
-import { space } from "../../../../constants"
 import type { LocationCoords, Trip } from "../../../../types/global"
 import type { Stay, TimelineEntry } from "../../../../utils/timeline"
 
@@ -25,7 +23,7 @@ jest.mock("../../../../utils/trips", () => ({
 jest.mock("lucide-react-native", () => {
   const R = require("react")
   const { Text } = require("react-native")
-  return { Check: (_props: any) => R.createElement(Text, null, "Check") }
+  return { Check: (_props: any) => R.createElement(Text, null, "Check"), EllipsisVertical: () => null }
 })
 
 import { TimelineList } from "../TimelineList"
@@ -69,8 +67,24 @@ function makeDay(): TimelineEntry[] {
 }
 
 function renderList(props: Partial<React.ComponentProps<typeof TimelineList>> = {}) {
-  const handlers = { onToggle: jest.fn(), onEnterSelection: jest.fn(), onOpenTrip: jest.fn(), onPickStay: jest.fn() }
-  const utils = render(<TimelineList entries={makeDay()} selected={new Set<number>()} {...handlers} {...props} />)
+  const handlers = {
+    onFocusTrip: jest.fn(),
+    onPickStay: jest.fn(),
+    onOpenTrip: jest.fn(),
+    onToggle: jest.fn(),
+    onEnterSelection: jest.fn(),
+    onRowLayout: jest.fn()
+  }
+  const utils = render(
+    <TimelineList
+      entries={makeDay()}
+      openKey={null}
+      stayActions={() => ({ onName: jest.fn() })}
+      selected={new Set<number>()}
+      {...handlers}
+      {...props}
+    />
+  )
   return { ...utils, ...handlers }
 }
 
@@ -99,13 +113,51 @@ describe("TimelineList", () => {
     expect(getByTestId("stay-row-200").props.accessibilityLabel).toMatch(/^Place 2,/)
   })
 
-  it("shows a stay on the map on tap by its key, which outlives a reload of the day", () => {
-    const { getByTestId, onPickStay, onOpenTrip } = renderList()
+  it("picks a trip by index and a stay by key on tap", () => {
+    const { getByTestId, onPickStay, onFocusTrip, onOpenTrip } = renderList()
 
     fireEvent.press(getByTestId("stay-row-200"))
+    fireEvent.press(getByTestId("trip-row-2"))
 
     expect(onPickStay).toHaveBeenCalledWith(200)
+    expect(onFocusTrip).toHaveBeenCalledWith(2)
     expect(onOpenTrip).not.toHaveBeenCalled()
+  })
+
+  it("opens one row and clears the pick on a second tap", () => {
+    const { getByTestId, queryAllByTestId, onFocusTrip, onOpenTrip } = renderList({ openKey: "trip-2" })
+
+    expect(getByTestId("trip-row-2").props.accessibilityState.expanded).toBe(true)
+    expect(getByTestId("trip-row-1").props.accessibilityState.expanded).toBe(false)
+    expect(queryAllByTestId("trip-details")).toHaveLength(1)
+
+    fireEvent.press(getByTestId("trip-details"))
+    expect(onOpenTrip).toHaveBeenCalledWith(2)
+    fireEvent.press(getByTestId("trip-row-2"))
+    expect(onFocusTrip).toHaveBeenCalledWith(null)
+  })
+
+  it("clears an open stay on a second tap", () => {
+    const { getByTestId, onPickStay } = renderList({ openKey: "stay-200" })
+
+    expect(getByTestId("stay-name")).toBeTruthy()
+    fireEvent.press(getByTestId("stay-row-200"))
+
+    expect(onPickStay).toHaveBeenCalledWith(null)
+  })
+
+  it("draws no divider next to the open row", () => {
+    const { UNSAFE_getAllByType } = renderList({ openKey: "trip-1" })
+
+    expect(UNSAFE_getAllByType(Divider)).toHaveLength(2)
+  })
+
+  it("reports the position of each row", () => {
+    const { getByTestId, onRowLayout } = renderList()
+
+    fireEvent(getByTestId("trip-row-1"), "layout", { nativeEvent: { layout: { y: 57, height: 64 } } })
+
+    expect(onRowLayout).toHaveBeenCalledWith("trip-1", { top: 57, bottom: 121 })
   })
 
   it("turns the stays off while trips are selected, since a stay can't join a merge or a delete", () => {
@@ -117,49 +169,27 @@ describe("TimelineList", () => {
     expect(getByTestId("stay-row-200").props.accessibilityState.disabled).toBe(true)
   })
 
-  it("scrolls with the screen skeleton's insets, so the card lands where every other screen's does", () => {
-    const { UNSAFE_getByType } = renderList()
-    const content = StyleSheet.flatten(UNSAFE_getByType(ScrollView).props.contentContainerStyle)
-
-    expect(content).toEqual({ paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.xxl })
-  })
-
   it("starts selecting on a long press, so a row is picked without opening it", () => {
-    const { getByTestId, onEnterSelection, onToggle, onOpenTrip } = renderList()
+    const { getByTestId, onEnterSelection, onToggle, onFocusTrip } = renderList()
 
     fireEvent(getByTestId("trip-row-2"), "longPress")
 
     expect(onEnterSelection).toHaveBeenCalledWith(2)
     expect(onToggle).not.toHaveBeenCalled()
-    expect(onOpenTrip).not.toHaveBeenCalled()
+    expect(onFocusTrip).not.toHaveBeenCalled()
   })
 
-  it("toggles a row on tap while selecting and marks the picked ones, so the tap never navigates away", () => {
-    const { getByTestId, onToggle, onOpenTrip, onEnterSelection } = renderList({ selected: new Set([1]) })
+  it("toggles a trip on tap while selecting, without moving the map", () => {
+    const { getByTestId, onToggle, onFocusTrip, onEnterSelection } = renderList({ selected: new Set([1]) })
 
     fireEvent.press(getByTestId("trip-row-2"))
     fireEvent(getByTestId("trip-row-1"), "longPress")
 
     expect(onToggle.mock.calls).toEqual([[2], [1]])
-    expect(onOpenTrip).not.toHaveBeenCalled()
+    expect(onFocusTrip).not.toHaveBeenCalled()
     expect(onEnterSelection).not.toHaveBeenCalled()
     expect(getByTestId("trip-row-1").props.accessibilityState.selected).toBe(true)
     expect(getByTestId("trip-row-2").props.accessibilityState.selected).toBe(false)
     expect(getByTestId("trip-row-2").props.accessibilityHint).toBeUndefined()
-  })
-
-  it("opens a trip on tap when nothing is selected", () => {
-    const { getByTestId, onOpenTrip, onToggle } = renderList()
-
-    fireEvent.press(getByTestId("trip-row-2"))
-
-    expect(onOpenTrip).toHaveBeenCalledWith(2)
-    expect(onToggle).not.toHaveBeenCalled()
-  })
-
-  it("renders nothing on an empty day, leaving the empty composition to the screen", () => {
-    const { toJSON } = renderList({ entries: [] })
-
-    expect(toJSON()).toBeNull()
   })
 })
