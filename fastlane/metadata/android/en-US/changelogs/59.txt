@@ -1,0 +1,1 @@
+- Points no longer count as sent when the server redirects to a login page. Colota doesn't follow redirects anymore, so enter the final address

@@ -340,7 +340,6 @@ class ColotaApi(
             try {
                 connection = RequestBuilder.open(URL(url), body == null, headers + auth, clientCert)
                 connection.requestMethod = method
-                connection.instanceFollowRedirects = false
                 if (body != null) RequestBuilder.writeBody(connection, body)
                 val status = connection.responseCode
                 answered = true

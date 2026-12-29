@@ -8,6 +8,7 @@ import com.Colota.util.AppLogger
 import io.mockk.*
 import org.junit.After
 import org.junit.Before
+import com.Colota.colotaserver.LocalServer
 import com.Colota.network.NetworkMonitor
 import com.Colota.sync.ApiFormat
 
@@ -163,6 +164,26 @@ class NetworkManagerTest {
         assertEquals(BatchResult.ClientError(400), exchange("400 Bad Request", send).first)
         assertEquals(BatchResult.RateLimited(30), exchange("429 Too Many Requests\r\nRetry-After: 30", send).first)
         assertEquals(BatchResult.ServerError(503), exchange("503 Service Unavailable", send).first)
+    }
+
+    @Test
+    fun `a point redirected to a login page is not sent, although that page answers 200`() {
+        val asked = java.util.concurrent.CopyOnWriteArrayList<String>()
+        LocalServer { request ->
+            asked += request.target.substringBefore('?')
+            if (asked.last() == "/login") LocalServer.reply(200) else LocalServer.reply(302, headers = "Location: /login\r\n")
+        }.use { server ->
+            val monitor = mockk<NetworkMonitor>()
+            every { monitor.isNetworkAvailable() } returns true
+
+            val result = kotlinx.coroutines.runBlocking {
+                NetworkManager(mockk<Context>(relaxed = true), monitor)
+                    .sendToEndpoint(JSONObject().put("lat", 52.0), "${server.url}/points", httpMethod = "GET")
+            }
+
+            assertEquals(BatchResult.ServerError(302), result)
+            assertEquals(listOf("/points"), asked.toList())
+        }
     }
 
     /** The JSON a server receives from [send], which has to succeed. */
