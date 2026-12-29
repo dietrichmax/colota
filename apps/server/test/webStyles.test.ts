@@ -2,7 +2,8 @@ import assert from "node:assert/strict"
 import { readdirSync, readFileSync } from "node:fs"
 import { join, relative } from "node:path"
 import { test } from "node:test"
-import { serverDark, serverLight } from "../web/scripts/tokens.ts"
+import { darkColors } from "../../../packages/shared/src/colors.ts"
+import { serverLight } from "../web/scripts/tokens.ts"
 
 const webSrc = join(import.meta.dirname, "../web/src")
 const sharedCss = join(import.meta.dirname, "../../../packages/shared/src/css")
@@ -103,8 +104,8 @@ function contrast(...colors: [number[], number[]]): number {
   return (high + 0.05) / (low + 0.05)
 }
 
-test("text keeps 4.5:1 and a field's outline 3:1 on the grays of the web UI, in both themes", () => {
-  for (const colors of [serverLight, serverDark]) {
+test("text keeps 4.5:1 and a field's outline 3:1 in the web UI, in both themes", () => {
+  for (const colors of [serverLight, darkColors]) {
     const { background, surfaceRaised, well, primaryContainer } = colors
     const pairs: [number, string, string[]][] = [
       [4.5, colors.text, [background, surfaceRaised, well, primaryContainer]],
@@ -129,7 +130,7 @@ test("a danger button's label keeps 4.5:1 at rest, on hover and while pressed, i
   )
   assert.equal(layers.length, 2, "both layers of the danger button were found")
 
-  for (const colors of [serverLight, serverDark]) {
+  for (const colors of [serverLight, darkColors]) {
     const [fill, text, label] = [colors.error, colors.text, colors.textOnPrimary].map(channels)
     for (const share of [0, ...layers]) {
       const shown = fill.map((value, i) => value + ((text[i] - value) * share) / 100)
