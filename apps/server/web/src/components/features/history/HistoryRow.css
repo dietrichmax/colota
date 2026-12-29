@@ -93,6 +93,13 @@
   white-space: nowrap;
 }
 
+/* In dark the usual line stays under 3:1 on a picked row. */
+@media (prefers-color-scheme: dark) {
+  .history-row-actions .button.plain {
+    text-decoration-color: var(--color-text-secondary);
+  }
+}
+
 @media (pointer: coarse) {
   .history-row-actions .button {
     height: 48px;
