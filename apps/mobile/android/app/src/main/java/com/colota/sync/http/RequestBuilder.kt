@@ -38,6 +38,8 @@ internal object RequestBuilder {
         connectTimeout = CONNECTION_TIMEOUT
         readTimeout = READ_TIMEOUT
         useCaches = false
+        // Android follows a redirected POST with a GET that has no body, so a login page's 200 would count as sent.
+        instanceFollowRedirects = false
         if (this is HttpsURLConnection) {
             clientCertFactory()?.let { sslSocketFactory = it }
         }

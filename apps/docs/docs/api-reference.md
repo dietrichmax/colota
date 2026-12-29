@@ -204,7 +204,7 @@ Status: 200–299
 Body: Any (ignored by Colota)
 ```
 
-Your server only needs to return a 2xx status code. The response body is not read.
+Your server only needs to return a 2xx status code. The response body is not read. Colota doesn't follow redirects and treats them as a failed upload, so enter the final address. A server that stores a point and then redirects gets that point again.
 
 ## Error handling
 
@@ -212,10 +212,10 @@ Your server only needs to return a 2xx status code. The response body is not rea
 | --- | --- |
 | **429 Too Many Requests** | The sync pass stops and nothing is sent until the `Retry-After` wait is over (60 seconds without the header, at most 15 minutes). The points stay queued in their place |
 | **502, 503, 504 or a network error** | The point stays queued in its place. The pass stops when a group of 10 points got nothing through (10s connection, 10s read timeout) |
-| **Other 5xx** | The point stays queued and moves behind the others. The pass stops when a group of 10 points got nothing through |
+| **Other 5xx or a redirect (3xx)** | The point stays queued and moves behind the others. The pass stops when a group of 10 points got nothing through |
 | **Other 4xx** | The point stays queued and moves behind the others |
 
-Failed points are retried indefinitely and stay in the queue until they succeed. With a batch API (Overland, Dawarich batch) a rejected batch is split to find the point the server refuses, while a 429, a 5xx or a network error stops the pass instead.
+Failed points are retried indefinitely and stay in the queue until they succeed. With a batch API (Overland, Dawarich batch) a rejected batch is split to find the point the server refuses, while a 429, a 5xx, a redirect or a network error stops the pass instead.
 
 Clearing the queue in **Settings › Data management** deletes those locations outright, not just their place in the queue, so anything not yet sent is lost.
 

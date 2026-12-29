@@ -79,6 +79,7 @@ If **Test connection** reads **Not reachable**, the sentence under it points at 
 | `Server rejected the client certificate` | TLS layer: cert was sent but rejected (wrong CA, expired, revoked) | Verify the cert matches what your reverse proxy expects |
 | `Incorrect password for client certificate` | Import-time: the password doesn't unlock the `.p12` | Re-import with the correct password |
 | `Hostname not verified` | TLS layer: server cert doesn't list the hostname/IP you connected to | Reissue the server cert with a SAN that includes your hostname/IP |
+| `Server returned 302: ...` (or 301, 303, 307, 308) | HTTP layer: the address redirects, for example to the login page of a proxy. Colota doesn't follow redirects | If it leads to a login page, let Colota's requests through the proxy, for example with a [custom header](/docs/configuration/authentication#custom-http-headers). Otherwise enter the address it redirects to |
 | `Server returned <code>: ...` | HTTP layer: TLS succeeded, but the server returned a 4xx/5xx | Check your auth headers, field mapping, and server logs |
 | `Connection timed out` | Network layer: the server didn't respond in time | Check connectivity, firewall, server availability |
 | `Local network access denied` | Permission: Android 16+ blocked the connection to a private IP | Grant Local Network Access (Settings › Apps › Colota › Permissions) |
