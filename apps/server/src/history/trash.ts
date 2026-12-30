@@ -12,6 +12,8 @@ import { failure } from "../errors.ts"
 /** Days an entry can be restored before the recording phone removes its points for good. */
 const TRASH_DAYS = 30
 const MAX_ENTRIES = 1000
+/** Sealed bytes of a user's entries, so the list stays under the 12 MiB a phone reads of one answer. */
+const MAX_BYTES = 8 * 1024 * 1024
 
 type Owner = { householdId: string; id: string }
 
@@ -41,10 +43,13 @@ async function storeEntry(client: PoolClient, user: Owner, id: string, sealed: B
     client.query<Stored<TrashEntry>>(`select ${COLUMNS} from trash where id = $1 and user_id = $2`, [id, user.id])
   const { rows: earlier } = await stored()
   if (earlier.length) return answerOf(earlier[0])
-  const { rows: count } = await client.query<{ n: string }>("select count(*) as n from trash where user_id = $1", [
-    user.id
-  ])
-  if (Number(count[0].n) >= MAX_ENTRIES) throw failure(409, "The trash is full. Empty it first")
+  const { rows: held } = await client.query<{ entries: string; bytes: string }>(
+    "select count(*) as entries, coalesce(sum(octet_length(sealed)), 0) as bytes from trash where user_id = $1",
+    [user.id]
+  )
+  if (Number(held[0].entries) >= MAX_ENTRIES || Number(held[0].bytes) + sealed.length > MAX_BYTES) {
+    throw failure(409, "The trash is full. Empty it first")
+  }
   await client.query(
     `insert into trash (id, user_id, household_id, sealed, purge_at)
      values ($1, $2, $3, $4, now() + make_interval(days => $5)) on conflict (id) do nothing`,

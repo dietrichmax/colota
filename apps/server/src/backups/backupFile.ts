@@ -74,6 +74,9 @@ export async function backupTables(client: PoolClient): Promise<(BackupTable & {
 
 export const cutOff = () => new Error("The backup is cut off or damaged")
 
+/** The longest line a backup holds is a block of 2 MiB as hex. A file without line ends would else fill the memory. */
+const MAX_LINE = 64 * 1024 * 1024
+
 /** The lines of a gzipped file without their ends. A cut or damaged file throws, also after the lines it read. */
 export async function* gzipLines(file: string): AsyncGenerator<string> {
   const input = createReadStream(file)
@@ -82,6 +85,7 @@ export async function* gzipLines(file: string): AsyncGenerator<string> {
   input.pipe(text).setEncoding("utf8")
   // A row can be megabytes long, so its pieces are joined once instead of at every chunk.
   let pieces: string[] = []
+  let waiting = 0
   try {
     for await (const chunk of text as AsyncIterable<string>) {
       let start = 0
@@ -89,9 +93,12 @@ export async function* gzipLines(file: string): AsyncGenerator<string> {
         pieces.push(chunk.slice(start, end))
         yield pieces.join("")
         pieces = []
+        waiting = 0
         start = end + 1
       }
       if (start < chunk.length) pieces.push(chunk.slice(start))
+      waiting += chunk.length - start
+      if (waiting > MAX_LINE) throw cutOff()
     }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code?.startsWith("Z_")) throw cutOff()

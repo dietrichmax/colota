@@ -91,6 +91,10 @@ test("the server keeps working after it loses a connection in the middle of a tr
   assert.equal(rowCount, 1)
 })
 
+test("a request that gets no connection fails after ten seconds, so it doesn't wait behind slow ones without an end", () => {
+  assert.equal(pool.options.connectionTimeoutMillis, 10_000)
+})
+
 test("the server refuses a role that skips row-level security", async (t) => {
   await assert.rejects(migrate(superuser), /must not be a superuser/)
 

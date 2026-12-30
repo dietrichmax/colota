@@ -128,6 +128,25 @@ test("the trash takes 1000 entries, and a try that got lost still finds its own"
   assert.equal((await trash.move(id)).statusCode, 201)
 })
 
+test("the trash takes 8 MiB, so a phone can read its list in one answer", async (t) => {
+  const server = await start(t)
+  const trash = browser(server)
+  const { list, move } = phone(server)
+  await trash.move(randomUUID(), sealedOf(16))
+  // 511 entries of 16 KiB are 2076 bytes short of 8 MiB.
+  await server.superuser.query(
+    `insert into trash (id, user_id, household_id, sealed, purge_at)
+     select gen_random_uuid(), user_id, household_id, sealed, purge_at from trash, generate_series(1, 510)`
+  )
+
+  assert.equal((await trash.move(randomUUID(), sealedOf(4))).statusCode, 409)
+  assert.equal((await move(randomUUID(), sealedOf(4))).statusCode, 409)
+  assert.equal((await trash.move(randomUUID(), sealedOf(2))).statusCode, 201)
+  assert.equal((await trash.move()).statusCode, 409)
+  // ColotaApi.MAX_ANSWER_BYTES in the app.
+  assert.ok((await list()).body.length < 12 * 1024 * 1024)
+})
+
 test("a phone that has the trash gets 304 until an entry comes, goes or falls due", async (t) => {
   const server = await start(t)
   const trash = browser(server)

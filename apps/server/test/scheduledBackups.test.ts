@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { type TestContext, test } from "node:test"
 import { gzipSync } from "node:zlib"
-import { schemaHash } from "../src/backups/backupFile.ts"
+import { gzipLines, schemaHash } from "../src/backups/backupFile.ts"
 import { BackupJobs } from "../src/backups/backupJobs.ts"
 import { type BackupFile, isScheduled, listBackups } from "../src/backups/backupList.ts"
 import { type BackupSchedule, lastBackupTime, readSchedule, storeSchedule } from "../src/backups/backupSchedule.ts"
@@ -246,6 +246,8 @@ test("the list shows every backup newest first, why the server can't read one, a
   const older = await writeBackup(server.pool, dir, "by-hand")
   const newer = await writeBackup(server.pool, dir, "scheduled")
   await writeFile(join(dir, "notes.backup"), gzipSync('{"colota":"export"}\n'))
+  // One line that never ends, which the server must not read into memory whole.
+  await writeFile(join(dir, "endless.backup"), gzipSync(Buffer.alloc(65 * 1024 * 1024, "a")))
   await writeFile(join(dir, "copied.backup"), "", { mode: 0o200 })
   await writeFile(join(dir, "colota-2026-12-13-030000-000.backup.partial"), "")
   // Deleted between reading the folder and reading the file, as the turnover of scheduled backups can.
@@ -254,15 +256,27 @@ test("the list shows every backup newest first, why the server can't read one, a
   const files = await listBackups(dir)
   const byName = new Map(files.map((file) => [file.name, kindOf(file)]))
 
-  assert.equal(files.length, 4)
+  assert.equal(files.length, 5)
   assert.deepEqual(
     files.filter((file) => "kind" in file).map(({ name }) => join(dir, name)),
     [newer, older]
   )
   assert.equal(byName.get("notes.backup"), "This file is not a Colota Server backup")
+  assert.equal(byName.get("endless.backup"), "The backup is cut off or damaged")
   assert.match(byName.get("copied.backup")!, /It has to belong to user 65532/)
   assert.equal(byName.get(newer.split("/").pop()!), "scheduled")
   assert.ok(files.every((file) => !("restoreWith" in file)))
+})
+
+test("long lines one after the other all read, since the limit is for one line and not for the file", async (t) => {
+  const dir = await backupDir(t)
+  const line = "a".repeat(33 * 1024 * 1024)
+  await writeFile(join(dir, "long.backup"), gzipSync(`${line}\n${line}\n`))
+
+  const lengths: number[] = []
+  for await (const read of gzipLines(join(dir, "long.backup"))) lengths.push(read.length)
+
+  assert.deepEqual(lengths, [line.length, line.length])
 })
 
 test("a header whose step count isn't a whole number from 1 on is no backup, so no restore takes it as one", async (t) => {

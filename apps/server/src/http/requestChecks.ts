@@ -12,6 +12,7 @@ import { readCookie, SESSION_COOKIE, setCookie } from "./cookies.ts"
 import { type Device, findDevice } from "../devices/devices.ts"
 import { type Failure, failure } from "../errors.ts"
 import { countRead, countUpload } from "./limits.ts"
+import { browserLoads } from "../settings.ts"
 
 declare module "fastify" {
   interface FastifyContextConfig {
@@ -25,11 +26,17 @@ declare module "fastify" {
   }
 }
 
-// SameSite cookies don't stop other apps on the same domain.
-function isFromOtherSite({ method, headers }: FastifyRequest): boolean {
-  if (["GET", "HEAD", "OPTIONS"].includes(method)) return false
+// SameSite cookies don't stop other apps on the same domain. A read of the page's own files needs no check, since a
+// link from another site has to open the page.
+function isFromOtherSite({ method, headers }: FastifyRequest, read: boolean): boolean {
+  if (["GET", "HEAD", "OPTIONS"].includes(method)) {
+    return read && ["same-site", "cross-site"].includes(String(headers["sec-fetch-site"]))
+  }
   if (headers["sec-fetch-site"]) return headers["sec-fetch-site"] !== "same-origin"
-  return headers.origin !== undefined && URL.parse(headers.origin)?.host !== headers.host
+  if (headers.origin === undefined) return false
+  // The page itself is served over HTTPS or on this machine, so plain HTTP under the same name is another page.
+  const origin = URL.parse(headers.origin)
+  return !origin || origin.host !== headers.host || !browserLoads(origin)
 }
 
 /** Problem details for every error, and the login or device token check every route goes through. */
@@ -70,8 +77,11 @@ export function checkRequests(app: FastifyInstance, pool: Pool) {
           "but if it was your reverse proxy, everyone behind it shares one login limit"
       )
     }
-    if (isFromOtherSite(request)) throw failure(403, "Requests from other sites are not allowed")
-    const limit = request.routeOptions.config?.device
+    const { device: limit, public: open } = request.routeOptions.config ?? {}
+    // Before anything is counted, or another site's page could use up the user's limits, or without a login those of
+    // a live link's viewers.
+    const read = !limit && (!open || request.url.startsWith("/api/"))
+    if (isFromOtherSite(request, read)) throw failure(403, "Requests from other sites are not allowed")
     if (limit) {
       const token = request.headers.authorization?.match(/^Bearer ([\w-]{1,64})$/i)?.[1]
       const device = token ? await findDevice(pool, token) : undefined
@@ -81,7 +91,7 @@ export function checkRequests(app: FastifyInstance, pool: Pool) {
       await (limit === "upload" ? countUpload : countRead)(pool, device.id)
       return
     }
-    if (request.routeOptions.config?.public) return
+    if (open) return
 
     const token = readCookie(request, SESSION_COOKIE)
     const session = token ? await findSession(pool, token) : undefined

@@ -10,6 +10,8 @@ import { migrations } from "./migrations.ts"
 export function connect(url: string): Pool {
   const pool = new pg.Pool({
     connectionString: url,
+    // A request that gets no connection fails, since waiting ones would pile up behind a few slow ones.
+    connectionTimeoutMillis: 10_000,
     statement_timeout: 30_000,
     idle_in_transaction_session_timeout: 30_000
   })
