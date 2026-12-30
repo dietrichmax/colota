@@ -1,0 +1,55 @@
+.all-photos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+}
+
+.all-photos > .button {
+  align-self: flex-start;
+}
+
+.all-photos > .side-note:empty {
+  display: none;
+}
+
+.all-photos h3 {
+  margin-bottom: var(--space-sm);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.all-photos h3 > span {
+  margin-left: var(--space-sm);
+  color: var(--color-text-secondary);
+  font-weight: 400;
+}
+
+.all-photos-visit {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+
+/* In place of the map, with a scrollbar of its own. */
+@media (min-width: 701px) {
+  .workspace-map:has(> .all-photos) {
+    overflow-y: auto;
+  }
+
+  .all-photos {
+    box-sizing: border-box;
+    max-width: calc(900px + 2 * var(--space-xl));
+    margin: 0 auto;
+    padding: var(--space-xl);
+  }
+
+  .all-photos h2 {
+    font-size: var(--fs-stat-value);
+    font-weight: 700;
+  }
+
+  .all-photos-visit {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: var(--space-sm);
+  }
+}

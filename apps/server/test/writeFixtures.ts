@@ -300,6 +300,18 @@ const photos = Buffer.concat([
   encrypt(blockKey, photosIv, photosPlaintext, frame([Buffer.from("colota/photos/v1")]))
 ])
 
+// The user hid a photo in Colota and turned photos off at the first place.
+const photoChoicesFields = {
+  choices: [{ hidden: "8a3f5c1e-2b47-4d90-a6c8-1f7e9b0d2c34" }, { photosOff: placesFields.places[0].id }]
+}
+const photoChoicesPlaintext = Buffer.alloc(1024, " ")
+photoChoicesPlaintext.write(JSON.stringify(photoChoicesFields))
+const photoChoicesIv = fixed("photo-choices/iv", 12)
+const photoChoices = Buffer.concat([
+  photoChoicesIv,
+  encrypt(blockKey, photoChoicesIv, photoChoicesPlaintext, frame([Buffer.from("colota/photo-choices/v1")]))
+])
+
 // The browser moved the day's second point to the trash, and with another entry the whole date, which its last point lies after.
 const trash = [
   { id: "5d0c7a4e-1b7f-4c36-9a52-6e8d3f2b1c90", kind: "point", zone: ZONES[0], ranges: [[28_860, 28_860].map(sealed)] },
@@ -343,6 +355,11 @@ const fixture = {
   places: { fields: placesFields, plaintext: base64(placesPlaintext), bytes: base64(places) },
   tripEdits: { fields: tripEditsFields, plaintext: base64(tripEditsPlaintext), bytes: base64(tripEdits) },
   photos: { fields: photosFields, plaintext: base64(photosPlaintext), bytes: base64(photos) },
+  photoChoices: {
+    fields: photoChoicesFields,
+    plaintext: base64(photoChoicesPlaintext),
+    bytes: base64(photoChoices)
+  },
   trash
 }
 

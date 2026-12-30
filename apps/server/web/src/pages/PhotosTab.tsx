@@ -6,6 +6,7 @@
 import { useCallback, useState } from "react"
 import { type Immich, readImmichAccount } from "../api/immich.ts"
 import { ApiKeyDialog } from "../components/features/photos/ApiKeyDialog.tsx"
+import { HiddenPhotosRow } from "../components/features/photos/HiddenPhotosRow.tsx"
 import { keyState, mayDoEverything, NEEDED_TEXT } from "../components/features/photos/keyText.ts"
 import { focusTitle, type SectionHead } from "../components/features/settings/SettingsHead.tsx"
 import { Button } from "../components/ui/Button.tsx"
@@ -24,11 +25,12 @@ type Props = {
   photos: Load<(PhotoList & { connection: string }) | null>
   /** Null while the history is locked. */
   recoveryKey: Uint8Array | null
+  onHidden: () => void
   onUnlock: () => void
 }
 
 /** The user's own connection to Immich. */
-export function PhotosTab({ head, immich, photos, recoveryKey, onUnlock }: Props) {
+export function PhotosTab({ head, immich, photos, recoveryKey, onHidden, onUnlock }: Props) {
   // An admin may have connected another Immich since the menu loaded, so both are read again.
   useFresh(immich)
   useFresh(photos)
@@ -108,6 +110,7 @@ export function PhotosTab({ head, immich, photos, recoveryKey, onUnlock }: Props
               Change
             </Button>
           </Row>
+          {recoveryKey && <HiddenPhotosRow recoveryKey={recoveryKey} onShow={onHidden} />}
         </Rows>
       )}
       {(check.failed || (check.data && !state)) && (

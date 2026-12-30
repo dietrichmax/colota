@@ -1,0 +1,18 @@
+.hidden-photos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-lg) var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hidden-photos .thumbnail {
+  cursor: default;
+}
+
+@media (min-width: 701px) {
+  .hidden-photos {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+}

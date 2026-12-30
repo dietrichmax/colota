@@ -251,9 +251,30 @@ The list is sealed as the places are, with the additional data `frame(["colota/p
 | Field    | Meaning                                                                                                |
 | -------- | ------------------------------------------------------------------------------------------------------ |
 | `key`    | The API key of the user's Immich account, 1 to 200 printable ASCII characters without spaces, optional |
-| `photos` | Entries about single photos. None are defined yet                                                      |
+| `photos` | Always empty. What the user chose about photos is in Photo Choices, since this list goes with the key  |
 
 Without a `key`, or with one that breaks its rule, the user isn't connected. A list without `photos` isn't one. A writer keeps every entry and field it doesn't know, and disconnecting removes only `key`. The server keeps only the list stored last, and it could hand out an older one. It deletes every user's list when an admin changes or removes the address it reaches Immich at, so no key is sent to an Immich other than the one it was made for. Backups leave the lists out and a restore deletes them, so no key moves to another server either.
+
+## Photo Choices
+
+Which photos the user hid in Colota and which named places show none is a list of its own, which only the browser reads and replaces, at `GET` and `PUT /api/photo-choices`. It holds no key, so it survives disconnecting and a change of the Immich address, and backups contain it.
+
+The list is sealed as the places are, with the additional data `frame(["colota/photo-choices/v1"])` and the same sizes.
+
+```json
+{
+  "choices": [{ "hidden": "8a3f5c1e-2b47-4d90-a6c8-1f7e9b0d2c34" }, { "photosOff": "…" }]
+}
+```
+
+Each entry has one of the two fields:
+
+| Field       | Meaning                                                                    |
+| ----------- | -------------------------------------------------------------------------- |
+| `hidden`    | Immich's ID of a hidden photo, a UUID in lowercase                         |
+| `photosOff` | The `id` of a place in the places list whose stays and page show no photos |
+
+The order is the order the choices were made in, the latest last. A list without `choices` isn't one. A reader skips an entry it can't read, and an ID that no photo or place has is no error, since a deleted photo or place keeps its entry. A writer keeps every entry and field it doesn't know. Showing a photo again, or photos at a place, removes the entry. The server keeps only the list stored last.
 
 ## Trash
 

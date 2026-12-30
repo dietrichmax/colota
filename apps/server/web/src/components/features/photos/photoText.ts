@@ -5,8 +5,9 @@
 
 import type { Photo } from "../../../api/immich.ts"
 import type { Entry } from "../../../history/timeline.ts"
+import type { Visit } from "../../../places/visits.ts"
 import { dateOf, formatDate } from "../../../history/range.ts"
-import { clock, timesOf } from "../history/entryText.ts"
+import { clock, duration, timesOf } from "../history/entryText.ts"
 
 /** The camera's clock time, which `takenAt` holds as UTC. */
 export const timeText = ({ takenAt }: Photo) => clock(takenAt, "UTC")
@@ -17,6 +18,19 @@ export function takenText(photo: Photo): string {
   const day = formatDate(date, { weekday: "short", day: "numeric", month: "long", year: "numeric" })
   return `${day}, ${timeText(photo)}`
 }
+
+export const countText = (photos: number) => (photos === 1 ? "1 photo" : `${photos.toLocaleString()} photos`)
+
+/** "Fri, 11 December", with the year only when it isn't this one, and "35 min", over the photos of a visit. */
+export const visitTexts = ({ date, start, end }: Visit, today: string) => ({
+  day: formatDate(date, {
+    weekday: "short",
+    day: "numeric",
+    month: "long",
+    year: date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric"
+  }),
+  length: duration(end - start)
+})
 
 export const duringText = (entry: Entry) =>
   `Taken ${entry.kind === "stay" ? "during your visit" : "on your trip"}, ${timesOf(entry)}`

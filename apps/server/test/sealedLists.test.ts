@@ -206,22 +206,28 @@ for (const list of LISTS) {
   })
 }
 
-test("only the browser reads and replaces the photos list, which holds the Immich API key", async (t) => {
-  const server = await start(t)
-  const photos = { path: "photos", field: "photos" }
-  const first = sealed()
+const PHOTO_LISTS = [
+  { path: "photos", field: "photos", about: "the photos list, which holds the Immich API key" },
+  { path: "photo-choices", field: "choices", about: "the photo choices, since the phone shows no photos" }
+]
 
-  assert.deepEqual((await browser(server, photos).write(0, first)).json(), { version: 1 })
-  assert.equal((await browser(server, photos).write(0)).statusCode, 409)
-  assert.deepEqual((await browser(server, photos).read()).json(), { version: 1, photos: first })
-  const phoneRoute = { url: "/v1/photos", cookies: { "__Host-session": server.session } }
-  assert.equal((await server.app.inject(phoneRoute)).statusCode, 404)
-  assert.equal((await server.app.inject({ ...phoneRoute, method: "PUT" })).statusCode, 404)
+for (const list of PHOTO_LISTS) {
+  test(`only the browser reads and replaces ${list.about}`, async (t) => {
+    const server = await start(t)
+    const first = sealed()
 
-  const session = await inviteBen(server)
-  await pairBen(server, session)
-  assert.deepEqual((await browser(server, photos, session).read()).json(), { version: 0, photos: null })
-})
+    assert.deepEqual((await browser(server, list).write(0, first)).json(), { version: 1 })
+    assert.equal((await browser(server, list).write(0)).statusCode, 409)
+    assert.deepEqual((await browser(server, list).read()).json(), { version: 1, [list.field]: first })
+    const phoneRoute = { url: `/v1/${list.path}`, cookies: { "__Host-session": server.session } }
+    assert.equal((await server.app.inject(phoneRoute)).statusCode, 404)
+    assert.equal((await server.app.inject({ ...phoneRoute, method: "PUT" })).statusCode, 404)
+
+    const session = await inviteBen(server)
+    await pairBen(server, session)
+    assert.deepEqual((await browser(server, list, session).read()).json(), { version: 0, [list.field]: null })
+  })
+}
 
 test("the places and the trip edits are lists of their own", async (t) => {
   const server = await start(t)

@@ -82,21 +82,21 @@ export function TripPage({
     () => (shown ? [shown.from, shown.entry, shown.to].filter((entry) => entry !== null) : NO_ENTRIES),
     [shown]
   )
-  // Asked for at once, since they push the details down when they come.
-  const photos = useDayPhotos(recoveryKey, date)
-  const taken = useMemo(
-    () =>
-      timeline && shown && photos.data
-        ? photosByEntry(timeline.entries, places ?? NO_PLACES, photos.data.photos).get(shown.entry)
-        : undefined,
-    [timeline, shown, places, photos.data]
-  )
   const speeds = useMemo(() => (shown ? speedProfile(shown.entry.trip.locations, SAMPLES) : null), [shown])
   const [sample, setSample] = useState<number | null>(null)
   const [pinnedAt, setPinnedAt] = useState<number | null>(null)
   const [trashed, setTrashed] = useState<number | null>(null)
   const [note, setNote] = useState<EditNote | null>(null)
   const closeNote = useCallback(() => setNote(null), [])
+  // Asked for at once, since they push the details down when they come.
+  const photos = useDayPhotos(recoveryKey, date, setNote)
+  const taken = useMemo(
+    () =>
+      timeline && shown && photos.data
+        ? photosByEntry(timeline.entries, places ?? NO_PLACES, photos.data.photos, photos.choices).get(shown.entry)
+        : undefined,
+    [timeline, shown, places, photos.data, photos.choices]
+  )
   const trash = useTrash(recoveryKey, { hide, show }, setNote)
   const points = shown?.entry.trip.locations
   const pinIndex = points?.findIndex((point) => point.timestamp === pinnedAt) ?? -1
@@ -204,7 +204,9 @@ export function TripPage({
               onTrash={tripEdits.ready || tripEdits.failed ? trashTrip : undefined}
             >
               {photos.failed && <ErrorMessage onRetry={photos.reload}>Photos couldn't be loaded.</ErrorMessage>}
-              {taken && <TripPhotos entry={shown.entry} photos={taken} source={photos.data!.source} />}
+              {taken && (
+                <TripPhotos entry={shown.entry} photos={taken} source={photos.data!.source} onHide={photos.hide} />
+              )}
             </TripDetails>
           )}
         </div>

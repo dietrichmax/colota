@@ -20,6 +20,7 @@ const NAMES = [
   "ellipsis-vertical",
   "external-link",
   "eye",
+  "eye-off",
   "image",
   "info",
   "layers",

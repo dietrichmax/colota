@@ -1,0 +1,21 @@
+/* One large photo and four small ones beside it. */
+.place-photos {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+
+.place-photos > :first-child {
+  grid-area: span 2 / span 2;
+}
+
+/* All five make one picture with round corners. */
+.place-photos:has(> :nth-child(5)) {
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.place-photos:has(> :nth-child(5)) > .thumbnail {
+  border-radius: 0;
+  outline-offset: -4px;
+}

@@ -8,16 +8,24 @@ import type { Pool } from "pg"
 import { deviceHas } from "../http/etag.ts"
 import { sealedJson, strictObject } from "../http/schemas.ts"
 import { countSessionRead } from "../http/limits.ts"
-import { PHOTOS, PLACES, readList, type SealedList, storeList, TRIP_EDITS } from "../lists/sealedLists.ts"
+import {
+  PHOTO_CHOICES,
+  PHOTOS,
+  PLACES,
+  readList,
+  type SealedList,
+  storeList,
+  TRIP_EDITS
+} from "../lists/sealedLists.ts"
 
 const SEALED = sealedJson(1, 2, 4, 8, 16, 32, 64, 128, 256)
 
 /**
- * The account's named places, its trip edits and its photos, each one sealed list that the browser reads and replaces.
- * Every phone of the user reads the first two as well and the recording phone replaces them.
+ * The account's named places, its trip edits, its photos and its photo choices, each one sealed list that the browser
+ * reads and replaces. Every phone of the user reads the first two as well and the recording phone replaces them.
  */
 export function sealedListRoutes(app: FastifyInstance, pool: Pool) {
-  for (const list of [PLACES, TRIP_EDITS, PHOTOS]) listRoutes(app, pool, list)
+  for (const list of [PLACES, TRIP_EDITS, PHOTOS, PHOTO_CHOICES]) listRoutes(app, pool, list)
 }
 
 function listRoutes(app: FastifyInstance, pool: Pool, list: SealedList) {
@@ -45,7 +53,7 @@ function listRoutes(app: FastifyInstance, pool: Pool, list: SealedList) {
   })
 
   // The phone shows no photos.
-  if (list === PHOTOS) return
+  if (list === PHOTOS || list === PHOTO_CHOICES) return
 
   // The tag hashes the bytes, not the version, since a restore can bring a version back with another list.
   app.get(`/v1/${path}`, { config: { device: "read" } }, async (request, reply) => {

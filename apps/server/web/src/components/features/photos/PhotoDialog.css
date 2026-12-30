@@ -71,8 +71,14 @@ html:has(.photo-dialog) {
   color: var(--color-text-secondary);
 }
 
-.photo-dialog .photo-open {
+.photo-actions {
+  display: flex;
+  flex-wrap: wrap;
   margin: 0 calc(-1 * var(--space-md));
+}
+
+.photo-actions > .button {
+  background-color: transparent;
   padding: 0 var(--space-md);
   color: var(--color-text);
 }
@@ -108,6 +114,13 @@ html:has(.photo-dialog) {
 
 .photo-step.next {
   right: 0;
+}
+
+/* Above the date and the buttons. */
+.photo-dialog .snackbar {
+  --color-link: white;
+  bottom: calc(var(--space-xxl) * 5);
+  background: color-mix(in srgb, white 16%, black);
 }
 
 /* The photo takes the whole width; a swipe or a press on its left or right third goes on, so the arrows don't cover it. */

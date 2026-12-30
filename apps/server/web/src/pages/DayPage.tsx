@@ -129,10 +129,10 @@ export function DayPage({
     [single, timeline, days]
   )
   // Asked for once the day shows, so the history never waits for Immich.
-  const photos = useDayPhotos(recoveryKey, single && found ? from : null)
+  const photos = useDayPhotos(recoveryKey, single && found ? from : null, setNote)
   const entryPhotos = useMemo(
-    () => photosByEntry(timeline.entries, places ?? NO_PLACES, photos.data?.photos ?? []),
-    [timeline, places, photos.data]
+    () => photosByEntry(timeline.entries, places ?? NO_PLACES, photos.data?.photos ?? [], photos.choices),
+    [timeline, places, photos.data, photos.choices]
   )
   const shown = indexAt(timeline.entries, selected)
   const picked = shown === null ? null : timeline.entries[shown]
@@ -270,7 +270,13 @@ export function DayPage({
                     return (
                       taken && (
                         // The rows' own keys are indexes, which shift when trips are merged.
-                        <EntryPhotos key={startTime(entry)} entry={entry} photos={taken} source={photos.data!.source} />
+                        <EntryPhotos
+                          key={startTime(entry)}
+                          entry={entry}
+                          photos={taken}
+                          source={photos.data!.source}
+                          onHide={photos.hide}
+                        />
                       )
                     )
                   }}

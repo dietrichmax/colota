@@ -13,14 +13,20 @@ import type { Browser } from "../history/history.ts"
 /** A list its writers seal and replace whole (FORMATS.md), one row per user in `table`. */
 export type SealedList = {
   path: string
-  table: "places" | "trip_edits" | "photos"
-  column: "places" | "edits" | "photos"
+  table: "places" | "trip_edits" | "photos" | "photo_choices"
+  column: "places" | "edits" | "photos" | "choices"
   noun: string
 }
 
 export const PLACES: SealedList = { path: "places", table: "places", column: "places", noun: "places" }
 export const TRIP_EDITS: SealedList = { path: "trip-edits", table: "trip_edits", column: "edits", noun: "trip edits" }
 export const PHOTOS: SealedList = { path: "photos", table: "photos", column: "photos", noun: "photos" }
+export const PHOTO_CHOICES: SealedList = {
+  path: "photo-choices",
+  table: "photo_choices",
+  column: "choices",
+  noun: "photo choices"
+}
 
 async function needKeys(client: PoolClient, owner: Owner) {
   const { rowCount } = await client.query("select 1 from account_keys where user_id = $1", [owner.userId])

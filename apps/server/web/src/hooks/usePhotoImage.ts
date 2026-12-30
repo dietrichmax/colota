@@ -6,12 +6,16 @@
 import { useEffect, useState } from "react"
 import { type ImmichKey, readPhoto } from "../api/immich.ts"
 
-/** A photo as an address for an `img`, null while it loads. The picture is freed when the component unmounts. */
-export function usePhotoImage({ key, connection }: ImmichKey, id: string, size: "thumbnail" | "preview") {
+/**
+ * A photo as an address for an `img`, null while it loads, and without an `id`. The picture is freed when the component
+ * unmounts.
+ */
+export function usePhotoImage({ key, connection }: ImmichKey, id: string | null, size: "thumbnail" | "preview") {
   const [image, setImage] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
+    if (!id) return
     const request = new AbortController()
     let url: string | undefined
     setImage(null)
