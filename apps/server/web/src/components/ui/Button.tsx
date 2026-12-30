@@ -4,6 +4,8 @@
  */
 
 import type { ButtonHTMLAttributes } from "react"
+// Here and not only in main.tsx: a build puts this file's CSS into a chunk that loads before main.tsx's.
+import "../../../../../../packages/shared/src/css/controls.css"
 import "./Button.css"
 
 type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className"> & {
