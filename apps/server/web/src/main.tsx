@@ -12,15 +12,19 @@ import "./tokens.css"
 import "./fonts.css"
 import "./styles.css"
 
+const isLive = (hash: string) => hash.startsWith("#live=")
+const OPENED_LIVE = isLive(location.hash)
+
 /** A live link opens its page alone, so a viewer without an account never reaches sign-in or setup. */
 function Root() {
   const [hash, setHash] = useState(location.hash)
   useEffect(() => {
-    const update = () => setHash(location.hash)
+    // The maps read their layers once, by what the page opened as, so a change between live link and app reloads it.
+    const update = () => (isLive(location.hash) === OPENED_LIVE ? setHash(location.hash) : location.reload())
     addEventListener("hashchange", update)
     return () => removeEventListener("hashchange", update)
   }, [])
-  return hash.startsWith("#live=") ? <LivePage key={hash} hash={hash} /> : <App />
+  return OPENED_LIVE ? <LivePage key={hash} hash={hash} /> : <App />
 }
 
 createRoot(document.getElementById("root")!).render(

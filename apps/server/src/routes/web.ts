@@ -6,7 +6,7 @@
 import type { FastifyInstance } from "fastify"
 import { MAP_STYLE_URL_DARK, MAP_STYLE_URL_LIGHT } from "../../../../packages/shared/src/map.ts"
 import { acceptsEncoding } from "../http/encoding.ts"
-import { type WebFile, type WebFiles, withMapSource } from "../web/files.ts"
+import { type WebFile, type WebFiles, withBasemap } from "../web/files.ts"
 import { webHeaders } from "../web/headers.ts"
 import type { MapSource, MapSources } from "../web/mapSource.ts"
 
@@ -34,7 +34,7 @@ export function webRoutes(app: FastifyInstance, files: WebFiles, sources: MapSou
   async function pageForMap(): Promise<Answer> {
     const source = await sources.current()
     if (built?.source !== source) {
-      built = { source, file: withMapSource(html, source), headers: webHeaders(originsOf(source)) }
+      built = { source, file: withBasemap(html, source.map), headers: webHeaders(originsOf(source)) }
     }
     return built
   }

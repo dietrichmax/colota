@@ -33,12 +33,12 @@ A logged-in user creates a pairing code in the browser, valid for 10 minutes. Th
 POST /v1/pair {"code": "…", "name": "Pixel 7"}
 ```
 
-| Status | Meaning                                                                                 |
-| ------ | --------------------------------------------------------------------------------------- |
-| 201    | `{"id": "…", "token": "…"}`, the server device ID and its token                         |
-| 400    | `code` over 64 characters, or `name` not 1 to 100 characters without control characters |
-| 404    | The code is wrong, used or expired                                                      |
-| 429    | 30 tries per network in 15 minutes, shared with the browser's logins, setup and invites |
+| Status | Meaning                                                                                                    |
+| ------ | ---------------------------------------------------------------------------------------------------------- |
+| 201    | `{"id": "…", "token": "…"}`, the server device ID and its token                                            |
+| 400    | `code` over 64 characters, or `name` not 1 to 100 characters or with a control character, U+2028 or U+2029 |
+| 404    | The code is wrong, used or expired                                                                         |
+| 429    | 30 tries per network in 15 minutes, shared with the browser's logins, setup and invites                    |
 
 The token is the device's only credential. Send it as `Authorization: Bearer <token>` on every other route. It stays valid after a logout and stops working when the user removes the device, the phone unpairs or another phone takes over.
 
@@ -193,7 +193,7 @@ A browser shows a QR code or opens Colota on its own phone, for 2 minutes (`FORM
 
 A live link shows the phone's new points to anyone who holds it, without an account, until it ends (`FORMATS.md`, Live Link). Any device of the user may create one, and at most 3 of the user's links run at once.
 
-`POST /v1/live-links {"hours": 1}` creates a link for 1, 8 or 24 hours. It answers the link ID as base64url without padding and both times as ISO 8601. The phone draws the key and builds the link; the server never sees the key.
+`POST /v1/live-links {"hours": 1}` creates a link for 1, 8 or 24 hours. It answers the link ID as base64url without padding and both times as ISO 8601. The phone draws the key and builds the link; the server never sees the key. It stops sending after the hours it asked for by its own clock, whatever `endsAt` says.
 
 `POST /v1/live-links/:id/blocks {"blocks": […]}`, at most 100, answers like an upload. The phone sends the points recorded since its last block about once a minute, never one from before the link was created.
 

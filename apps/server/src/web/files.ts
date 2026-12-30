@@ -6,7 +6,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { extname, join, relative, sep } from "node:path"
 import { brotliCompressSync, gzipSync } from "node:zlib"
-import type { MapSource } from "./mapSource.ts"
+import type { Basemap } from "./mapSource.ts"
 
 const TYPES: Record<string, { type: string; compress: boolean }> = {
   ".html": { type: "text/html; charset=utf-8", compress: true },
@@ -48,8 +48,11 @@ const webFile = (kind: { type: string; compress: boolean }, raw: Buffer): WebFil
 const attribute = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
 
-/** The page with the admins' maps in its head, where the browser reads them before a map loads. */
-export function withMapSource(html: string, source: MapSource): WebFile {
-  const tag = `<meta name="colota-map" content="${attribute(JSON.stringify(source))}">`
+/**
+ * The page with the admins' basemap in its head, where the browser reads it before a map loads. Anyone can load the
+ * page, so it names no layer: a layer's address can carry a key.
+ */
+export function withBasemap(html: string, map: Basemap | null): WebFile {
+  const tag = `<meta name="colota-map" content="${attribute(JSON.stringify(map))}">`
   return webFile(TYPES[".html"], Buffer.from(html.replace("</head>", () => `${tag}</head>`)))
 }

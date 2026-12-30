@@ -21,7 +21,7 @@ export const strictObject = (required: Properties, optional?: Properties) => ({
   additionalProperties: { not: {} }
 })
 
-export const name = { type: "string", minLength: 1, maxLength: 100, pattern: "^\\P{Cc}*$" }
+export const name = { type: "string", minLength: 1, maxLength: 100, pattern: "^[^\\p{Cc}\\p{Zl}\\p{Zp}]*$" }
 export const email = { type: "string", format: "email", maxLength: 254 }
 export const idParams = { type: "object", properties: { id: { type: "string", format: "uuid" } } }
 

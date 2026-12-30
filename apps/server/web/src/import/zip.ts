@@ -91,6 +91,9 @@ function checked(checksum: number) {
   })
 }
 
+// A few bytes of a ZIP can inflate to any size, so a manifest or a line past this is refused before it is held whole.
+const MAX_HELD = 1024 * 1024
+
 /** An entry's bytes, inflated as they are read; they end in an error when the entry is damaged. */
 async function entryStream(file: Blob, entry: ZipEntry): Promise<ReadableStream<Uint8Array>> {
   const local = await bytesOf(file, entry.headerOffset, entry.headerOffset + 30)
@@ -115,6 +118,7 @@ export async function* entryLines(file: Blob, entry: ZipEntry, signal?: AbortSig
       signal?.throwIfAborted()
       const lines = (rest + decoder.decode(chunk.value, { stream: true })).split("\n")
       rest = lines.pop()!
+      if (rest.length > MAX_HELD) throw new Error("A line in the ZIP is too long")
       yield* lines
     }
     rest += decoder.decode()
@@ -126,5 +130,13 @@ export async function* entryLines(file: Blob, entry: ZipEntry, signal?: AbortSig
 
 /** A small entry's whole text. */
 export async function entryText(file: Blob, entry: ZipEntry): Promise<string> {
-  return new Response(await entryStream(file, entry)).text()
+  let size = 0
+  const limited = new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, out) {
+      size += chunk.byteLength
+      if (size > MAX_HELD) throw new Error("A file in the ZIP is too large")
+      out.enqueue(chunk)
+    }
+  })
+  return new Response((await entryStream(file, entry)).pipeThrough(limited)).text()
 }
