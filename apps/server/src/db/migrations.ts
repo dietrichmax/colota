@@ -465,5 +465,15 @@ export const migrations = [
   alter table setup add column if not exists immich_connection uuid not null default gen_random_uuid();
   -- Backups leave the photos lists out, so they need no policy to read them.
   drop policy if exists backup on photos;
+  `,
+  `
+  -- The cleanup deletes what expired in every household; nothing else sets this.
+  drop policy if exists expired_delete on unlock_requests;
+  create policy expired_delete on unlock_requests for delete
+    using (current_setting('app.expired_sweep', true) = 'on' and expires_at <= now());
+  drop policy if exists kept_over on sessions;
+  create policy kept_over on sessions for update
+    using (current_setting('app.expired_sweep', true) = 'on' and kept_until <= now())
+    with check (current_setting('app.expired_sweep', true) = 'on' and kept_key is null);
   `
 ]

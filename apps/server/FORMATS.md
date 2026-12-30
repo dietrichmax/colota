@@ -7,6 +7,7 @@ Colota Server stores location history that it cannot read. The phone encrypts ev
 - **Base64** - the standard alphabet with padding. A value must be canonical: decoding and encoding it again gives the same text.
 - **Frame** - parts joined with each part's length in front, as a 4-byte big-endian number.
 - **Exact JSON** - a block header holds the listed fields in the listed order, without spaces, with numbers as plain integers. The server refuses any other form, so two JSON parsers can never read the same header differently.
+- **JSON plaintext** - what a sealed status, list or trash entry holds: UTF-8 without a byte order mark. A reader takes any other bytes as a plaintext that doesn't open, and may do the same with JSON nested more than 64 deep.
 - **Days** - UTC days since 1970-01-01. The server accepts days from 2000-01-01 to tomorrow.
 - **Hash** - the SHA-256 of all bytes of a block.
 

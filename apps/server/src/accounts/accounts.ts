@@ -36,7 +36,6 @@ async function createSession(
 ): Promise<string> {
   const token = createToken()
   await client.query("delete from sessions where expires_at <= now()")
-  await client.query("update sessions set kept_key = null, kept_until = null where kept_until <= now()")
   await client.query(
     `insert into sessions (token_hash, household_id, user_id, expires_at, label)
      values (decode($1, 'hex'), $2, $3, now() + make_interval(days => $4), $5)`,

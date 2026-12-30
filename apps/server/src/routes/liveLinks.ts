@@ -6,7 +6,7 @@
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
 import { failure } from "../errors.ts"
-import { base64, object, strictObject } from "../http/schemas.ts"
+import { blockBytes, object, strictObject } from "../http/schemas.ts"
 import { countLiveRead, countSessionRead } from "../http/limits.ts"
 import {
   createLiveLink,
@@ -41,12 +41,11 @@ export function liveLinkRoutes(app: FastifyInstance, pool: Pool) {
       bodyLimit: PHONE_BODY_BYTES,
       schema: {
         params: linkParams,
-        body: strictObject({}, { blocks: { type: "array", maxItems: 100, items: base64 } })
+        body: strictObject({}, { blocks: { type: "array", maxItems: 100, items: { type: "string" } } })
       }
     },
     ({ device, params, body }) => {
-      const blocks = (body.blocks ?? []).map((block) => Buffer.from(block, "base64"))
-      return storeLiveBlocks(pool, device, linkOf(params.id), blocks)
+      return storeLiveBlocks(pool, device, linkOf(params.id), blockBytes(body.blocks))
     }
   )
 

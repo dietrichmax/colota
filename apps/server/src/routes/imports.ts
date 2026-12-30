@@ -8,7 +8,7 @@ import type { Pool } from "pg"
 import { failure } from "../errors.ts"
 import { readCookie, SESSION_COOKIE } from "../http/cookies.ts"
 import { needPassword } from "../http/loginLimits.ts"
-import { base64, loginKey, object } from "../http/schemas.ts"
+import { blockBytes, loginKey, object } from "../http/schemas.ts"
 import { createImport, storeImportBatch } from "../history/imports.ts"
 import { countImportUpload } from "../http/limits.ts"
 import { PHONE_BODY_BYTES } from "./phone.ts"
@@ -39,13 +39,13 @@ export function importRoutes(app: FastifyInstance, pool: Pool, userLimit: number
       schema: {
         body: object({
           token: { type: "string", maxLength: 64 },
-          blocks: { type: "array", maxItems: 100, items: base64 }
+          blocks: { type: "array", maxItems: 100, items: { type: "string" } }
         })
       }
     },
     (request) => {
       const { user, body } = request
-      const blocks = body.blocks.map((block) => Buffer.from(block, "base64"))
+      const blocks = blockBytes(body.blocks)
       return storeImportBatch(pool, user, readCookie(request, SESSION_COOKIE)!, body.token, blocks, userLimit)
     }
   )

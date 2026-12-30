@@ -115,7 +115,7 @@ To restore a backup on this server, pick it under **Settings**, **Backups** and 
    docker compose run --rm colota admin.cjs restore colota-2026-12-13-030000-000.backup
    ```
 
-The server then holds exactly what the backup holds, except live links. The server first saves the current state as a backup of its own, and a restore that fails changes nothing else. Requests to the server can fail while the restore runs, and it needs free disk space of about three times the database's size. A backup from an older version is brought up to date as it is restored. One from a newer version needs that version or a later one, and the list names it.
+The server then holds exactly what the backup holds, except live links and the trash. The trash comes back empty, so what lay in it at the backup shows in the history again. The server first saves the current state as a backup of its own, and a restore that fails changes nothing else. Requests to the server can fail while the restore runs, and it needs free disk space of about three times the database's size. A backup from an older version is brought up to date as it is restored. One from a newer version needs that version or a later one, and the list names it.
 
 Access, the backup schedule and the maps come back as they were at the backup. A phone or browser removed since then can get in again and a changed password is the old one again, so remove them and change it again after the restore. A phone paired since then has to be paired again. Every live link ends, so share a new one if you still need it. Backups don't contain Immich API keys, so everyone has to connect Immich again under **Settings**, **Photos**. The recording phone notices the restore at its next sync and sends the points the backup lacks again.
 
@@ -242,7 +242,7 @@ For reading in the browser the server also keeps each user's recovery key, encry
 
 Signing in also unlocks the history in that browser. It locks again after 30 minutes without use.
 
-A browser can keep the history unlocked for 7 days. The server then also keeps the recovery key for that browser's session, encrypted with a key that never leaves the browser. Lock and signing out delete it. After 7 days the server no longer hands it out and deletes it at the next login. Anyone who uses that browser in the meantime sees the whole history.
+A browser can keep the history unlocked for 7 days. The server then also keeps the recovery key for that browser's session, encrypted with a key that never leaves the browser. Lock and signing out delete it. After 7 days the server deletes it within a minute. Anyone who uses that browser in the meantime sees the whole history.
 
 The phone can also unlock a browser without the password. Scan the QR code on the unlock page with the phone's camera, or tap **Open in Colota** there if the browser runs on that phone. Colota opens, names the browser and asks for the screen lock, then sends the recovery key encrypted for that browser alone, so the server passes it on without reading it. A browser on the same phone opens your history once you go back to it. A code works once, for 2 minutes and only for a browser signed in to the same account. Confirm only after you scanned a code on your own screen or tapped the button on your own server, since someone who stole your session in another browser could send you theirs.
 

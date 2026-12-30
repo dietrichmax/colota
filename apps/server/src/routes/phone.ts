@@ -11,7 +11,7 @@ import { failure } from "../errors.ts"
 import { ownerOf, readAccount, readDays } from "../history/history.ts"
 import { type Registration, registerAccount } from "../accounts/keys.ts"
 import { withLoginLimits } from "../http/loginLimits.ts"
-import { base64, bytes, dayNumber, dayRange, loginKey, strictObject } from "../http/schemas.ts"
+import { blockBytes, bytes, dayNumber, dayRange, loginKey, strictObject } from "../http/schemas.ts"
 import { verifyPassword } from "../accounts/passwords.ts"
 import { MIN_APP, VERSION } from "../version.ts"
 import { switchPhone } from "../devices/switch.ts"
@@ -47,12 +47,9 @@ export function phoneRoutes(app: FastifyInstance, pool: Pool, userLimit: number)
     {
       config: { device: "upload" },
       bodyLimit: PHONE_BODY_BYTES,
-      schema: { body: strictObject({}, { blocks: { type: "array", maxItems: 100, items: base64 } }) }
+      schema: { body: strictObject({}, { blocks: { type: "array", maxItems: 100, items: { type: "string" } } }) }
     },
-    ({ device, body }) => {
-      const blocks = (body.blocks ?? []).map((block) => Buffer.from(block, "base64"))
-      return storeBatch(pool, device, blocks, userLimit)
-    }
+    ({ device, body }) => storeBatch(pool, device, blockBytes(body.blocks), userLimit)
   )
 
   app.post<{ Body: { from: number; to: number } }>(

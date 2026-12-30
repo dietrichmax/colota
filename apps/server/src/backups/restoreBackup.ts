@@ -123,6 +123,8 @@ export async function restoreBackup(
     if (!(await lines.next()).done) throw cutOff()
     // The backup may hold a link its user ended since, which would show their location again.
     await client.query("delete from live_links")
+    // It may also hold a trash entry its user restored since, whose points the phone would then delete.
+    await client.query("delete from trash")
     for (const { name } of forced) await client.query(`alter table "${name}" force row level security`)
     if (older) await runSteps(client, header.migrations, migrations.length)
     await markVersion(client)

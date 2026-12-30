@@ -3,9 +3,10 @@ import { randomBytes } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { fromBase64, jsonOf, toBase64, unframe } from "../web/src/history/bytes.ts"
-import { blockKeyOf } from "../web/src/history/keys.ts"
+import { blockKeyOf, wrapSeed } from "../web/src/history/keys.ts"
 import { decodePoints, openBlock } from "../web/src/history/points.ts"
 import { encodePoints, pack, sealBlock } from "../web/src/history/seal.ts"
+import { sealJson } from "../web/src/history/sealedJson.ts"
 
 const fixture = JSON.parse(readFileSync(new URL("../../../fixtures/server/v2.json", import.meta.url), "utf8"))
 const blockKey = () => blockKeyOf(fromBase64(fixture.seed.seed))
@@ -53,4 +54,26 @@ test("a block of the largest padded size goes to base64 and back, as a dense day
   const block = new Uint8Array(randomBytes(1024 * 1024))
 
   assert.deepEqual(fromBase64(toBase64(block)), block)
+})
+
+test("sealed text that isn't UTF-8 is refused, as the app refuses it, so both read the same list or neither", () => {
+  assert.deepEqual(jsonOf(new TextEncoder().encode('{"name":"Café"}')), { name: "Café" })
+  // In Latin-1 the é is one byte, which no UTF-8 text holds.
+  assert.throws(() => jsonOf(Uint8Array.from(Buffer.from('{"name":"Café"}', "latin1"))), TypeError)
+  assert.throws(() => jsonOf(new TextEncoder().encode("\uFEFF{}")), SyntaxError, "a byte order mark is no JSON")
+})
+
+test("every seal draws its own IV, since a key that used one twice would show what the two texts share", async () => {
+  const key = await blockKey()
+  const [header] = unframe(fromBase64(fixture.blocks[0].bytes), 3)
+  const plaintext = fromBase64(fixture.blocks[0].plaintext)
+  const [unlockKey, seed, account] = [32, 32, 16].map((length) => new Uint8Array(randomBytes(length)))
+  const ivs: Uint8Array[] = []
+  for (let seal = 0; seal < 2; seal++) {
+    ivs.push(unframe(await sealBlock(key, jsonOf(header), plaintext), 3)[1])
+    ivs.push(fromBase64((await sealJson(key, ["colota/test"], {}, 1024))!).subarray(0, 12))
+    ivs.push((await wrapSeed(unlockKey, seed, account)).subarray(0, 12))
+  }
+
+  assert.equal(new Set(ivs.map((iv) => toBase64(iv))).size, 6)
 })

@@ -527,6 +527,11 @@ test("setup and login take a login key, never a typed password, and any name wit
   assert.equal(await status({ password: "correct horse battery staple" }), 400)
   assert.equal(await status({ password: anna.password.slice(0, -1) }), 400)
   assert.equal(await status({ password: Buffer.alloc(33).toString("base64") }), 400)
+  // The same 32 bytes with a bit set after the last one: FORMATS.md gives every value one spelling.
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+  const loose = `${anna.password.slice(0, 42)}${alphabet[alphabet.indexOf(anna.password[42]) + 1]}=`
+  assert.deepEqual(Buffer.from(loose, "base64"), Buffer.from(anna.password, "base64"))
+  assert.equal(await status({ password: loose }), 400)
   assert.equal(await status({ name: "Anna\u0000" }), 400)
   assert.equal(await status({ name: "Änna 👋 O'Neil" }), 204)
   // Valid, so the server only refuses it because it is already set up.

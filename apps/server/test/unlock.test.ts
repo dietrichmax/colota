@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
 import { randomBytes } from "node:crypto"
 import { test } from "node:test"
+import { deleteExpiredSeeds } from "../src/accounts/expiredSeeds.ts"
+import { inScope } from "../src/db/database.ts"
 import { countRead, countSessionRead, countUnlockPoll, countUpload } from "../src/http/limits.ts"
 import { loginKey } from "./loginKey.ts"
 import { start, waitingFor } from "./phone.ts"
@@ -115,6 +117,24 @@ test("only the newest code of a session works, and none after it expires or the 
   const third = (await browser(server).open()).json().id
   await server.app.inject({ method: "POST", url: "/api/logout", cookies: { "__Host-session": server.session } })
   assert.equal((await phone(server).read(third)).statusCode, 404)
+})
+
+test("an answer no browser took is deleted once its code expired, so the sealed key stays in no database copy or backup", async (t) => {
+  const server = await start(t)
+  const { id } = (await browser(server).open()).json()
+  assert.equal((await phone(server).answer(id)).statusCode, 204)
+  const stored = async () => (await server.superuser.query("select 1 from unlock_requests")).rowCount
+
+  await deleteExpiredSeeds(server.pool)
+  assert.equal(await stored(), 1, "a code that is still good keeps its answer for the browser")
+
+  await server.superuser.query("update unlock_requests set expires_at = now() - interval '1 second'")
+  const read = await inScope(server.pool, "expired_sweep", "on", (client) =>
+    client.query("select 1 from unlock_requests")
+  )
+  assert.equal(read.rowCount, 0, "the cleanup deletes the answer without being able to read it")
+  await deleteExpiredSeeds(server.pool)
+  assert.equal(await stored(), 0)
 })
 
 test("only an answer of the exact size is taken, and an unknown field is refused, not dropped", async (t) => {
