@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import React, { useRef, useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import { StyleSheet, View } from "react-native"
 import { Button, Card, Description, FieldMessage, TextField } from "../../index"
 import { space } from "../../../constants"
@@ -48,6 +48,13 @@ export function RestoreForm({ wrappedKey, onRestored, onAccountChanged }: Props)
   // A check that comes back after a newer keystroke would show an old count.
   const latest = useRef("")
   const withWords = useWords || !wrappedKey
+
+  // Recents gets no picture of the words typed here.
+  useEffect(() => {
+    if (!withWords) return
+    ColotaServerService.hideFromRecents(true)
+    return () => ColotaServerService.hideFromRecents(false)
+  }, [withWords])
 
   const handleChange = async (value: string) => {
     setText(value)

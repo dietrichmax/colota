@@ -83,14 +83,16 @@ class LiveSharing(
         val key = ColotaObjects.randomBytes(ColotaObjects.KEY_BYTES)
         return when (val answer = client.createLiveLink(hours)) {
             is Answer.Ok -> {
-                val created = answer.value
+                val id = answer.value
+                // By this phone's clock, so the server's time can't keep a link running longer than the user chose.
+                val endsAt = createdAt + hours * 3600L
                 // Unpairing wipes the links under the same lock, so no key outlives it.
                 synchronized(LiveLinks.lock) {
                     check(storage.getString(KEY_COLOTA_SERVER_URL) == server) { "Not paired" }
-                    links.add(LiveLink(created.id, key, createdAt, created.endsAt, after))
+                    links.add(LiveLink(id, key, createdAt, endsAt, after))
                 }
                 onChange()
-                Answer.Ok(SharedLink(created.id, url(server, created.id, key), createdAt, created.endsAt))
+                Answer.Ok(SharedLink(id, url(server, id, key), createdAt, endsAt))
             }
             is Answer.Refused -> answer
             is Answer.RateLimited -> answer

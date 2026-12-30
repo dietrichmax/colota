@@ -50,6 +50,10 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
   // A removed phone can only unpair, an outdated app goes on under a note.
   const [pairing, setPairing] = useState<PairingState>("paired")
   const removed = pairing === "removed"
+  // The account the server paired this phone with, so the owner sees whose it is.
+  const [email, setEmail] = useState<string | null>(null)
+  // Bumped by every read of the server, so an answer that lands after a newer read is dropped.
+  const serverTurn = useRef(0)
   const [busy, setBusy] = useState(false)
   // A second tap before the re-render would otherwise clear `busy` while the first prompt is open.
   const busyRef = useRef(false)
@@ -99,6 +103,7 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
   }, [readStatus, readWrappedKey])
 
   const readServer = useCallback(async () => {
+    const turn = ++serverTurn.current
     try {
       const paired = await ColotaServerService.getServer()
       const hasAccount = paired
@@ -114,20 +119,24 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
               return null
             })
           : null
+      if (turn !== serverTurn.current) return
       setAccount(hasAccount ? "own" : keys ? "other" : "none")
       setServer(paired)
       readStatus()
       if (hasAccount) readWrappedKey()
       else putWrappedKey(keys?.wrappedKey ?? null)
       // Asked after the screen shows, so an offline phone doesn't wait for the server's timeout.
-      setPairing(
-        paired
-          ? await ColotaServerService.pairingState().catch((err) => {
-              logger.error("[ColotaServer] Failed to read the device:", err?.code)
-              return "paired" as const
-            })
-          : "paired"
-      )
+      const device = paired
+        ? await ColotaServerService.pairingState().catch((err) => {
+            logger.error("[ColotaServer] Failed to read the device:", err?.code)
+            return null
+          })
+        : null
+      if (turn !== serverTurn.current) return
+      setPairing(device?.state ?? "paired")
+      // A failed read keeps the last one, so the line doesn't change while the phone is offline.
+      if (!paired) setEmail(null)
+      else if (device) setEmail(device.email)
     } catch (err) {
       logger.error("[ColotaServer] Failed to read the pairing:", err)
       setServer(null)
@@ -233,7 +242,7 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
       icon={Server}
       iconColor={colors.textSecondary}
       label={host}
-      caption={server ?? ""}
+      caption={email ?? server ?? ""}
       testID="server-line"
     />
   )

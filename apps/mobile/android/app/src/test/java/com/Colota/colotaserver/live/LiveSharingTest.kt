@@ -46,6 +46,7 @@ class LiveSharingTest {
     /** The live links the server runs; a link ended or never created answers 404. */
     private val serverLinks = Collections.synchronizedSet(mutableSetOf<String>())
     @Volatile private var down = false
+    @Volatile private var ends = "2026-12-11T11:00:00Z"
     /** Answers block uploads in place of the usual results, as a refusal would. */
     @Volatile private var blocksReply: String? = null
     private val server = LocalServer(::answer)
@@ -79,7 +80,7 @@ class LiveSharingTest {
         return when {
             request.method == "POST" && path == "/v1/live-links" -> {
                 serverLinks += LINK
-                LocalServer.reply(201, """{"id":"$LINK","endsAt":"$ENDS"}""")
+                LocalServer.reply(201, """{"id":"$LINK","endsAt":"$ends"}""")
             }
             LINK !in serverLinks -> LocalServer.reply(404, """{"status":404}""", LocalServer.PROBLEM)
             request.method == "POST" && blocksReply != null -> blocksReply!!
@@ -115,8 +116,8 @@ class LiveSharingTest {
         return JSONObject(String(json)) to BlockPoints.decode(BlockPoints.unpack(plaintext))
     }
 
-    private fun create(): ByteArray {
-        val link = (runBlocking { sharing.create(1) } as Answer.Ok).value
+    private fun create(hours: Int = 1): ByteArray {
+        val link = (runBlocking { sharing.create(hours) } as Answer.Ok).value
         // The viewer's page takes exactly 43 characters of base64url after the ID.
         assertTrue(link.url, Regex("""\Q${server.url}\E/#live=$LINK\.[A-Za-z0-9_-]{43}""").matches(link.url))
         return Base64.getUrlDecoder().decode(link.url.substringAfterLast('.'))
@@ -208,6 +209,14 @@ class LiveSharingTest {
     }
 
     @Test
+    fun `a link ends after the hours the user chose by the phone's clock, so the server can't keep it sharing longer`() {
+        ends = "2026-12-12T10:00:00Z"
+        create(8)
+        assertEquals(START + 8 * 3600, sharing.runningUntil())
+        assertEquals(listOf(START + 8 * 3600), sharing.running().map { it.endsAt })
+    }
+
+    @Test
     fun `a phone removed in the browser stops sharing, since the server ended its links`() = runBlocking {
         create()
         save(START + 30)
@@ -276,9 +285,8 @@ class LiveSharingTest {
     }
 
     private companion object {
-        // 2026-12-11T10:00:00Z, the time the server created the link.
+        // 2026-12-11T10:00:00Z, the phone's clock when the link is made.
         const val START = 1796983200L
         const val END = START + 3600
-        const val ENDS = "2026-12-11T11:00:00Z"
     }
 }

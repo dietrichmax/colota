@@ -36,7 +36,8 @@ class ColotaApiTest {
         val path: String,
         val authorization: String?,
         val body: JSONObject?,
-        val ifNoneMatch: String? = null
+        val ifNoneMatch: String? = null,
+        val userAgent: String? = null
     )
     private class Reply(val status: Int, val body: String = "", val headers: Map<String, String> = emptyMap())
 
@@ -68,7 +69,7 @@ class ColotaApiTest {
             .associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
         val body = ByteArray(headers["content-length"]?.toInt() ?: 0).also { input.readFully(it) }.decodeToString()
         val json = body.takeIf { it.isNotEmpty() }?.let(::JSONObject)
-        requests += Request(method, path, headers["authorization"], json, headers["if-none-match"])
+        requests += Request(method, path, headers["authorization"], json, headers["if-none-match"], headers["user-agent"])
         val bytes = reply.body.toByteArray()
         val head = buildString {
             append("HTTP/1.1 ${reply.status} Status\r\nConnection: close\r\n")
@@ -81,6 +82,16 @@ class ColotaApiTest {
             try { write(bytes) } catch (e: SocketException) { }
             flush()
         }
+    }
+
+    @Test
+    fun `a request names only the app as its User-Agent, never the phone's model and build`() = runBlocking {
+        reply = Reply(201, """{"id":"3f2a","token":"$TOKEN"}""")
+        ColotaApi(baseUrl, null).pair("123456", "Pixel 7")
+        reply = Reply(204)
+        api.unpair()
+
+        assertEquals(listOf("Colota", "Colota"), requests.map { it.userAgent })
     }
 
     @Test
@@ -378,6 +389,8 @@ class ColotaApiTest {
         assertEquals(Answer.Retry(503), api.device())
         reply = Reply(200, "<html>proxy login</html>")
         assertEquals(Answer.Retry(200), api.device())
+        reply = Reply(200, """{"id":"dev","email":"anna@example.com","minApp":58}<html>proxy</html>""")
+        assertEquals(Answer.Retry(200), api.device())
         val nobodyListens = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).use { it.localPort }
         assertEquals(Answer.Retry(0), ColotaApi("http://127.0.0.1:$nobodyListens", "device-token").device())
     }
@@ -423,11 +436,8 @@ class ColotaApiTest {
     @Test
     fun `a live link is created for its hours and fed and ended under its ID, which only goes into the path`() =
         runBlocking {
-            val times = """"endsAt":"2026-12-11T11:00:00.123Z""""
-            reply = Reply(201, """{"id":"$LINK",$times}""")
-            val created = (api.createLiveLink(1) as Answer.Ok).value
-            assertEquals(LINK, created.id)
-            assertEquals(1796986800L, created.endsAt)
+            reply = Reply(201, """{"id":"$LINK","endsAt":"2026-12-11T11:00:00Z"}""")
+            assertEquals(Answer.Ok(LINK), api.createLiveLink(1))
             assertEquals("POST /v1/live-links", requests.last().let { "${it.method} ${it.path}" })
             assertEquals(1, requests.last().body!!.getInt("hours"))
 
@@ -449,9 +459,7 @@ class ColotaApiTest {
         }
         reply = Reply(201, """{"id":"../device","endsAt":"2026-12-11T11:00:00Z"}""")
         assertEquals(Answer.Retry(201), api.createLiveLink(1))
-        reply = Reply(201, """{"id":"$LINK","endsAt":"tomorrow"}""")
-        assertEquals(Answer.Retry(201), api.createLiveLink(1))
-        assertEquals(2, requests.size)
+        assertEquals(1, requests.size)
     }
 
     @Test

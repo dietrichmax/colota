@@ -1,5 +1,6 @@
 package com.Colota.bridge
 
+import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.os.Build
@@ -52,6 +53,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class ColotaServerModuleTest {
@@ -72,8 +74,9 @@ class ColotaServerModuleTest {
     private val placesApi = mockk<ColotaApi>()
     private val gate = mockk<SyncGate>(relaxed = true)
     private val name = ColotaServerModule.deviceName(Build.MODEL)
+    private val context = BridgeReactContext(ApplicationProvider.getApplicationContext<Context>())
     private val module = ColotaServerModule(
-        BridgeReactContext(ApplicationProvider.getApplicationContext<Context>()),
+        context,
         storage,
         { pairing },
         { restorer },
@@ -419,15 +422,36 @@ class ColotaServerModuleTest {
             ColotaUnpairing.State.OUTDATED to "outdated"
         )
         for ((state, wire) in outcomes) {
-            coEvery { unpairing.state(any()) } returns Answer.Ok(state)
+            val email = "anna@example.com".takeIf { state != ColotaUnpairing.State.REMOVED }
+            coEvery { unpairing.state(any()) } returns Answer.Ok(ColotaUnpairing.Pairing(state, email))
             val promise = mockk<Promise>(relaxed = true)
             module.pairingState(promise)
-            verify { promise.resolve(wire) }
+            verify { promise.resolve(JavaOnlyMap.of("state", wire, "email", email)) }
         }
         coEvery { unpairing.state(any()) } returns Answer.RateLimited(60)
         val limited = mockk<Promise>(relaxed = true)
         module.pairingState(limited)
         verify { limited.reject("E_RATE_LIMITED", any<String>()) }
+    }
+
+    @Test
+    fun `Recents gets no picture of the screen while the recovery words are open, and one again after`() {
+        val activity = mockk<Activity>(relaxed = true)
+        context.onHostResume(activity)
+
+        module.hideFromRecents(true)
+        verify { activity.setRecentsScreenshotEnabled(false) }
+        module.hideFromRecents(false)
+        verify { activity.setRecentsScreenshotEnabled(true) }
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun `Android 12 and older have no Recents switch, so asking for it calls nothing`() {
+        val activity = mockk<Activity>(relaxed = true)
+        context.onHostResume(activity)
+
+        module.hideFromRecents(true)
     }
 
     @Test

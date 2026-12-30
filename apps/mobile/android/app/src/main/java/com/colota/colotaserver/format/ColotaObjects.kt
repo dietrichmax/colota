@@ -8,7 +8,6 @@ package com.Colota.colotaserver.format
 import androidx.annotation.VisibleForTesting
 import com.Colota.colotaserver.keys.SeedKeys
 import org.json.JSONException
-import org.json.JSONObject
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.security.GeneralSecurityException
@@ -42,7 +41,7 @@ data class BlockHeader(
 
         /** The header only if `json` is its one exact form, so this phone reads a header as the server did. */
         fun fromJson(json: ByteArray): BlockHeader? = try {
-            val it = JSONObject(String(json))
+            val it = strictJson(String(json))
             val replaces = it.getJSONArray("replaces")
             BlockHeader(
                 it.getString("account"), it.getString("device"), it.getString("series"), it.getInt("day"),

@@ -7,6 +7,7 @@ package com.Colota
 
 import android.content.Intent
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.MotionEvent
@@ -25,6 +26,8 @@ class MainActivity : ReactActivity() {
     // RN outlives this activity while tracking runs; give it the current theme before super.onCreate mounts the app.
     reactHost?.currentReactContext?.getNativeModule(AppearanceModule::class.java)?.onConfigurationChanged(this)
     super.onCreate(null)
+    // The Recents switch of the recovery words page outlives the activity, and a new one never opens on that page.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(true)
     // RN takes display metrics from the phone's screen; use the screen this activity is on.
     DisplayMetricsHolder.initDisplayMetrics(this)
   }

@@ -3,8 +3,8 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import React, { useState } from "react"
-import { StyleSheet, Text, useWindowDimensions, View } from "react-native"
+import React, { useEffect, useState } from "react"
+import { AppState, StyleSheet, Text, useWindowDimensions, View } from "react-native"
 import { Eye, TriangleAlert } from "lucide-react-native"
 import { radius } from "@colota/shared"
 import { Button, Card, Intro, SectionTitle } from "../../index"
@@ -13,6 +13,7 @@ import { useTheme } from "../../../hooks/useTheme"
 import { fontSizes, fonts, lineHeights } from "../../../styles/typography"
 import { size, space } from "../../../constants"
 import { useTranslation } from "../../../i18n/useTranslation"
+import ColotaServerService from "../../../services/ColotaServerService"
 
 // As wide as a tabular digit, so the words after 1 to 9 line up with the words after 10 to 24.
 const FIGURE_SPACE = " "
@@ -31,6 +32,18 @@ export function RecoveryWordsView({ words, mustCheck, onDone }: Props) {
   const { t } = useTranslation()
   const [step, setStep] = useState<"hidden" | "shown" | "check">("hidden")
   const { fontScale } = useWindowDimensions()
+
+  // Recents gets no picture of this page, and the words hide again once the app leaves the foreground.
+  useEffect(() => {
+    ColotaServerService.hideFromRecents(true)
+    const leaving = AppState.addEventListener("change", (state) => {
+      if (state !== "active") setStep((now) => (now === "shown" ? "hidden" : now))
+    })
+    return () => {
+      leaving.remove()
+      ColotaServerService.hideFromRecents(false)
+    }
+  }, [])
 
   if (step === "check") {
     return <RecoveryWordCheck words={words} onPassed={onDone} onBack={() => setStep("shown")} />

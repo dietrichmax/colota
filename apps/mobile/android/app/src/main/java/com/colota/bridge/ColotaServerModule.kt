@@ -296,6 +296,16 @@ class ColotaServerModule internal constructor(
     }
 
     /**
+     * Keeps a picture of the screen out of Recents while [hide] is set, for the recovery words. Android offers this
+     * from 13, so an older one goes on showing its picture.
+     */
+    @ReactMethod
+    fun hideFromRecents(hide: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        reactApplicationContext.currentActivity?.setRecentsScreenshotEnabled(!hide)
+    }
+
+    /**
      * The name of the browser waiting on unlock request [id], null when its session has none. Rejects like [pair]
      * (`E_REFUSED` 404 for a code that is gone), or with `E_ACCOUNT`.
      */
@@ -332,12 +342,20 @@ class ColotaServerModule internal constructor(
         }
     }
 
-    /** `paired`, `removed` or `outdated`, as [ColotaUnpairing.State]; rejects like [pair], or with `E_ACCOUNT`. */
+    /**
+     * `state` (`paired`, `removed` or `outdated`, as [ColotaUnpairing.State]) and `email`, the account this phone is
+     * paired with, null for a removed phone; rejects like [pair], or with `E_ACCOUNT`.
+     */
     @ReactMethod
     fun pairingState(promise: Promise) {
         scope.launch {
             try {
-                settle(unpairing.state(), promise) { it.name.lowercase() }
+                settle(unpairing.state(), promise) {
+                    Arguments.createMap().apply {
+                        putString("state", it.state.name.lowercase())
+                        putString("email", it.email)
+                    }
+                }
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Reading the device failed", e)
                 promise.reject("E_ACCOUNT", e.message ?: "Could not read the device", e)

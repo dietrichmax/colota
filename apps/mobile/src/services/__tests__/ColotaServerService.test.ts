@@ -1,6 +1,7 @@
 const mockAccountKeys = jest.fn()
 const mockLive = { createLiveLink: jest.fn(), getLiveLinks: jest.fn(), endLiveLink: jest.fn(), endLiveLinks: jest.fn() }
 const mockSyncNow = jest.fn()
+const mockHideFromRecents = jest.fn()
 const mockMoveToTrash = jest.fn()
 const mockPlaces = { pullPlaces: jest.fn(), storePlaces: jest.fn(), keepSyncedPlaces: jest.fn() }
 jest.mock("react-native", () => ({
@@ -8,6 +9,7 @@ jest.mock("react-native", () => ({
     ColotaServerModule: {
       accountKeys: () => mockAccountKeys(),
       syncNow: () => mockSyncNow(),
+      hideFromRecents: (hide: boolean) => mockHideFromRecents(hide),
       moveToTrash: (kind: string, ranges: unknown) => mockMoveToTrash(kind, ranges),
       createLiveLink: (hours: number) => mockLive.createLiveLink(hours),
       getLiveLinks: () => mockLive.getLiveLinks(),
@@ -42,6 +44,13 @@ it("starts a sync through the module and passes a refused start on, so the scree
 
   await expect(ColotaServerService.syncNow()).resolves.toBeNull()
   await expect(ColotaServerService.syncNow()).rejects.toMatchObject({ code: "E_SYNC" })
+})
+
+it("hands the Recents switch to the module as it is, so the words page can turn its picture off and on again", () => {
+  ColotaServerService.hideFromRecents(true)
+  ColotaServerService.hideFromRecents(false)
+
+  expect(mockHideFromRecents.mock.calls).toEqual([[true], [false]])
 })
 
 it("hands deleted trips to the module as they are and passes a failure on, so the screen can say so", async () => {

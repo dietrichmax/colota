@@ -51,7 +51,7 @@ internal sealed class TrashContent {
 
         /** The content in [json], or null when it breaks a rule of FORMATS.md. */
         fun of(json: String): TrashContent? = try {
-            val fields = JSONObject(json)
+            val fields = strictJson(json)
             when {
                 wholeNumber(fields.opt("points"), 0) == null -> null
                 fields.opt("kind") == "days" -> daysOf(fields.opt("from"), fields.opt("to"))

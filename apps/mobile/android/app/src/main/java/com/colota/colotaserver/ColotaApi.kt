@@ -6,6 +6,7 @@
 package com.Colota.colotaserver
 
 import com.Colota.colotaserver.format.ColotaObjects
+import com.Colota.colotaserver.format.strictJson
 import com.Colota.sync.http.RequestBuilder
 import com.Colota.sync.http.ResponseReader
 import com.Colota.sync.http.UrlSafety
@@ -21,8 +22,6 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import java.time.DateTimeException
-import java.time.Instant
 import java.util.Base64
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLSocketFactory
@@ -103,9 +102,6 @@ class StoredTrash(val id: String, val sealed: ByteArray, val trashedAt: Long, va
 /** The account's trash; [tag] is the answer's `ETag`. */
 class TrashList(val tag: String?, val entries: List<StoredTrash>)
 
-/** A live link the server created: [id] in base64url, [endsAt] in Unix seconds. */
-class CreatedLiveLink(val id: String, val endsAt: Long)
-
 /** The account's sealed places or trip edits, null before the first write; [version] counts the writes. */
 class StoredList(val version: Long, val sealed: ByteArray?)
 
@@ -127,6 +123,8 @@ class ColotaApi(
         private val SERVER_ID = Regex("[0-9a-f-]{36}")
         // 16 bytes in base64url without padding, as the server takes a link ID.
         private val LINK_ID = Regex("[A-Za-z0-9_-]{21}[AQgw]")
+        // Android's own User-Agent names the phone's model and build.
+        private val USER_AGENT = mapOf("User-Agent" to "Colota")
     }
 
     /** Whether the server answered any request of this client, whatever the status. */
@@ -267,12 +265,10 @@ class ColotaApi(
         return call("/v1/account/switch", body, 200, 201) { }
     }
 
-    /** A live link for [hours] (1, 8 or 24); 409 while 3 of the user's links run. */
-    suspend fun createLiveLink(hours: Int): Answer<CreatedLiveLink> =
+    /** The ID of a new live link for [hours] (1, 8 or 24); 409 while 3 of the user's links run. */
+    suspend fun createLiveLink(hours: Int): Answer<String> =
         call("/v1/live-links", JSONObject().put("hours", hours), 201) { json ->
-            val id = json.getString("id")
-            require(id.matches(LINK_ID)) { "Not a link ID" }
-            CreatedLiveLink(id, instant(json.getString("endsAt")))
+            json.getString("id").also { require(it.matches(LINK_ID)) { "Not a link ID" } }
         }
 
     /** One result per block, in the order sent; 404 once the link ended. */
@@ -338,7 +334,7 @@ class ColotaApi(
             val auth = token?.let { mapOf("Authorization" to "Bearer $it") } ?: emptyMap()
             var connection: HttpURLConnection? = null
             try {
-                connection = RequestBuilder.open(URL(url), body == null, headers + auth, clientCert)
+                connection = RequestBuilder.open(URL(url), body == null, headers + auth + USER_AGENT, clientCert)
                 connection.requestMethod = method
                 if (body != null) RequestBuilder.writeBody(connection, body)
                 val status = connection.responseCode
@@ -370,7 +366,7 @@ class ColotaApi(
         val fromServer = connection.contentType?.startsWith("application/problem+json") == true
         return when {
             status in success -> try {
-                Answer.Ok(read(JSONObject(readBounded(connection).ifEmpty { "{}" })))
+                Answer.Ok(read(strictJson(readBounded(connection).ifEmpty { "{}" })))
             } catch (e: Exception) {
                 if (e !is JSONException && e !is IllegalArgumentException) throw e
                 AppLogger.e(TAG, "$status answer not readable: ${e.javaClass.simpleName}")
@@ -407,12 +403,6 @@ class ColotaApi(
             }
             UploadResult.of(answer.getString("result"))
         }
-    }
-
-    private fun instant(text: String): Long = try {
-        Instant.parse(text).epochSecond
-    } catch (e: DateTimeException) {
-        throw IllegalArgumentException("Not a time")
     }
 
     private fun dayOf(json: JSONObject): StoredDay {

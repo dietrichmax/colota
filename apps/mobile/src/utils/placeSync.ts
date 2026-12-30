@@ -64,8 +64,10 @@ async function syncOnce(): Promise<boolean> {
     if (!pulled) return false
     const local = await NativeLocationService.getPlaces()
     const server = listOf(pulled.list)
-    // A server behind the synced list was rolled back, so a place it lacks wasn't deleted.
-    const synced = pulled.synced === null || pulled.version < pulled.syncedVersion ? null : listOf(pulled.synced)
+    // A server behind the synced list was rolled back and one without a list holds none to delete from, so a place
+    // it lacks wasn't deleted.
+    const rolledBack = pulled.list === null || pulled.version < pulled.syncedVersion
+    const synced = pulled.synced === null || rolledBack ? null : listOf(pulled.synced)
     const merged = rebased(synced, listOf(local), server)
     const text = textOf(merged)
     const version = merged !== server && text !== pulled.list ? await stored(pulled.version, text) : pulled.version
