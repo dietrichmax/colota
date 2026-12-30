@@ -52,7 +52,7 @@ export async function reopen(email: string): Promise<Uint8Array | null> {
     if (!key) return null
     const sealed = await readKeptKey()
     if (sealed) return await openSealedKey(key, fromBase64(sealed))
-    // The server's half went with the 7 days or a sign-out elsewhere, so this half opens nothing any more.
+    // The server's half is gone after 7 days or a sign-out elsewhere, and this half opens nothing without it.
     await forgetHere(email)
     return null
   } catch {

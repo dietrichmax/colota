@@ -6,7 +6,7 @@
 import type { Pool } from "pg"
 import { inScope } from "../db/database.ts"
 
-/** Deletes the sealed seeds of every household whose time is over: unlock answers no browser took and kept keys. */
+/** Deletes the expired sealed seeds of every household: unlock answers no browser took and kept keys. */
 export async function deleteExpiredSeeds(pool: Pool): Promise<void> {
   await inScope(pool, "expired_sweep", "on", async (client) => {
     // The policies pick the rows, since a where would need a select policy and the cleanup reads nothing. Sessions

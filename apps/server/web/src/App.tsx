@@ -176,7 +176,7 @@ export function App() {
     // A pairing code on screen ends first: without the session it can't be withdrawn any more.
     const withdrawn = route.page === "addPhone" ? cancelPairing() : Promise.resolve()
     const email = state.kind === "signedIn" ? state.me.email : null
-    // Logout deletes the session and the kept key with it, and then this browser's half goes too.
+    // Logout deletes the session and the kept key with it, and this browser's half is deleted after it.
     withdrawn
       .then(logOut)
       .then(

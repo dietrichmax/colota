@@ -63,9 +63,6 @@ export function unframe(bytes: Bytes, expected: number): Bytes[] {
   return parts
 }
 
-/**
- * Refuses bytes that aren't UTF-8 and a leading byte order mark, as the app does, so both read the same sealed text
- * or neither.
- */
+/** Refuses bytes that aren't UTF-8 and a byte order mark, as the app does, so both read a sealed text or neither. */
 export const jsonOf = <T>(bytes: Uint8Array): T =>
   JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes))

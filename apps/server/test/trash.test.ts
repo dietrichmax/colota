@@ -257,7 +257,7 @@ test("a restore empties the trash, so an entry its user restored since the backu
 
   await restoreBackup(server.pool, file)
 
-  // The phone shows the points of an entry the server no longer lists, so what waited in the trash is back as well.
+  // The phone shows the points of an entry the server no longer lists, so the trashed points show again.
   assert.deepEqual((await phone(server).list()).json(), { trash: [] })
   assert.deepEqual((await browser(server).list()).json(), [])
 })
