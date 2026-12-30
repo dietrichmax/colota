@@ -57,6 +57,10 @@ export function withPlacePhotos(list: PhotoChoices, place: string, on: boolean):
   )
 }
 
+/** The list for the place `other` merged into `keep`: photos stay off when they were off at either. */
+export const withPhotosMerged = (list: PhotoChoices, keep: string, other: string) =>
+  list.placesOff.has(other) ? withPlacePhotos(list, keep, false) : list
+
 /** Throws `UnreadableList` for a list that doesn't open under this seed. */
 export async function readPhotoChoices(recoveryKey: Uint8Array): Promise<PhotoChoices> {
   const [blockKey, { sealed }] = await Promise.all([blockKeyOf(recoveryKey), readList(PHOTO_CHOICES)])

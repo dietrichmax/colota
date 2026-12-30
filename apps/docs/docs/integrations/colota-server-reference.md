@@ -225,7 +225,7 @@ The page of a place looks through the months you were there, newest first, until
 To leave photos out:
 
 - **Hide in Colota** below an open photo hides it everywhere in Colota. It stays in Immich. **Settings**, **Photos**, **Hidden photos** lists the hidden ones, and **Show again** brings one back.
-- **Edit** on the page of a place has **Show photos from Immich here**. Switched off, neither the page nor your visits there in the history show photos. Photos from trips still show.
+- **Edit** on the page of a place has **Show photos from Immich here**. Switched off, neither the page nor your visits there in the history show photos. Photos from trips still show. When you merge two places, photos stay off if they were off at either.
 
 Hidden photos and these switches stay when you disconnect Immich, and backups contain them. If you connect a different Immich, the same photos have new IDs there, so hidden ones show again.
 

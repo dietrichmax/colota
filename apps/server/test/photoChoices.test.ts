@@ -4,7 +4,13 @@ import { test } from "node:test"
 import { fromBase64 } from "../web/src/history/bytes.ts"
 import { blockKeyOf } from "../web/src/history/keys.ts"
 import { sealJson } from "../web/src/history/sealedJson.ts"
-import { PHOTO_CHOICES, withHidden, withPlacePhotos, withShown } from "../web/src/photos/photoChoices.ts"
+import {
+  PHOTO_CHOICES,
+  withHidden,
+  withPhotosMerged,
+  withPlacePhotos,
+  withShown
+} from "../web/src/photos/photoChoices.ts"
 import { openList, sealList } from "../web/src/utils/sealedList.ts"
 
 const blockKey = await blockKeyOf(new Uint8Array(32).fill(7))
@@ -44,6 +50,14 @@ test("a choice that is there already changes nothing, so no list is stored for i
   const off = withPlacePhotos(hidden, PLACE, false)
   assert.equal(withPlacePhotos(off, PLACE, false), off)
   assert.equal(withPlacePhotos(hidden, PLACE, true), hidden)
+})
+
+test("photos off at either of two merged places are off at the one that stays", () => {
+  const otherPlace = "AAAAAAAAAAAAAAAAAAAABA"
+  const off = withPlacePhotos(PHOTO_CHOICES.empty, PLACE, false)
+  assert.ok(withPhotosMerged(off, otherPlace, PLACE).placesOff.has(otherPlace))
+  assert.equal(withPhotosMerged(off, PLACE, otherPlace), off)
+  assert.equal(withPhotosMerged(PHOTO_CHOICES.empty, PLACE, otherPlace), PHOTO_CHOICES.empty)
 })
 
 test("an ID that isn't one is ignored, since a photo's goes into a request path", async () => {

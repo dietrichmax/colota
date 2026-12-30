@@ -37,8 +37,8 @@ import { usePlacePhotos } from "../hooks/usePlacePhotos.ts"
 import { usePlaces } from "../hooks/usePlaces.ts"
 import type { EditNote } from "../hooks/useTripEdits.ts"
 import { withoutPlace, withPlace } from "../../../../../packages/shared/src/places.ts"
-import { withPlacePhotos } from "../photos/photoChoices.ts"
-import { samePlaceAs } from "../places/mergePlaces.ts"
+import { type PhotoChoices, withPhotosMerged, withPlacePhotos } from "../photos/photoChoices.ts"
+import { merged, samePlaceAs } from "../places/mergePlaces.ts"
 import { type Visit, visitsOf } from "../places/visits.ts"
 import { today } from "../utils/dates.ts"
 
@@ -112,6 +112,12 @@ export function PlacePage({
     ;(showAll && !phone ? allHeading : heading).current?.focus()
     // Only opening and closing the photos moves the focus, not a window that got narrower.
   }, [Boolean(showAll)])
+
+  const changePhotos = (edit: (list: PhotoChoices) => PhotoChoices) =>
+    photos.change(edit).catch((cause) => {
+      // The dialogs' own texts for a full or unreadable list are about the places.
+      throw new Error("The photo choices weren't stored", { cause })
+    })
 
   const photosFailed = photos.failed && <ErrorMessage onRetry={photos.retry}>Photos couldn't be loaded.</ErrorMessage>
   const allPhotos = showAll && (
@@ -228,6 +234,10 @@ export function PlacePage({
               stays={stays.kind === "read" ? stays.stays : null}
               visits={byPlace}
               change={change}
+              onMerge={async () => {
+                await changePhotos((list) => withPhotosMerged(list, placeId, same.other.id))
+                await change((list) => merged(list, placeId, same.other.id))
+              }}
               onDone={() => setAnswered((count) => count + 1)}
             />
           )}
@@ -290,14 +300,7 @@ export function PlacePage({
           place={place}
           photos={source ? photos.on : undefined}
           onSave={async (edited, on) => {
-            if (on !== undefined) {
-              await photos
-                .change((list) => withPlacePhotos(list, placeId, on))
-                .catch((cause) => {
-                  // The dialog's own texts for a full or unreadable list are about the places.
-                  throw new Error("The photo choices weren't stored", { cause })
-                })
-            }
+            if (on !== undefined) await changePhotos((list) => withPlacePhotos(list, placeId, on))
             await change((list) => withPlace(list, edited))
           }}
           onClose={() => setDialog(null)}
