@@ -34,7 +34,8 @@
   list-style: none;
 }
 
-.menu li button {
+.menu li > :is(button, label) {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: var(--space-md);
@@ -85,7 +86,7 @@
 }
 
 @media (pointer: coarse) {
-  .menu li button {
+  .menu li > :is(button, label) {
     min-height: 48px;
   }
 }

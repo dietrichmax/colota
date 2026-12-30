@@ -22,19 +22,19 @@ export function EntryPhotos({ entry, photos, source, onHide }: Props) {
   const [opened, setOpened] = useState<number | null>(null)
   return (
     <div className="entry-photos">
-      {photos.slice(0, SHOWN).map((photo, i) => (
-        <Thumbnail
-          key={photo.id}
-          photo={photo}
-          source={source}
-          over={
-            i === SHOWN - 1 && more > 0
-              ? { text: `+${more}`, label: `Photo, ${timeText(photo)}, and ${more} more` }
-              : undefined
-          }
-          onOpen={() => setOpened(i)}
-        />
-      ))}
+      {photos.slice(0, SHOWN).map((photo, i) => {
+        const covered = i === SHOWN - 1 && more > 0
+        return (
+          <Thumbnail
+            key={photo.id}
+            photo={photo}
+            source={source}
+            over={covered ? `+${more}` : undefined}
+            label={covered ? `Photo, ${timeText(photo)}, and ${more} more` : undefined}
+            onOpen={() => setOpened(i)}
+          />
+        )
+      })}
       {opened !== null && (
         <PhotoDialog
           entryOf={() => entry}

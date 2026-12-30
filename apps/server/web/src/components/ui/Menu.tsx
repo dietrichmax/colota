@@ -6,6 +6,7 @@
 import { type ReactNode, useRef } from "react"
 import { useCloseBeside } from "../../hooks/useCloseBeside.ts"
 import { CheckIcon } from "./icons.tsx"
+import "./Switch.css"
 import "./Menu.css"
 
 type MenuItem = {
@@ -14,6 +15,8 @@ type MenuItem = {
   icon: ReactNode
   /** Set on the items of a choice, true on the one that holds. */
   current?: boolean
+  /** Set on an item that switches something on or off, which leaves the menu open. */
+  on?: boolean
   disabled?: boolean
   onSelect: () => void
 }
@@ -51,27 +54,41 @@ export function Menu({ label, trigger, head, items }: Props) {
         <div className="menu-body">
           {head}
           <ul>
-            {items.map(({ label, sub, icon, current, disabled, onSelect }, index) => (
-              <li key={index}>
-                <button
-                  type="button"
-                  className="pressable"
-                  aria-pressed={current}
-                  disabled={disabled}
-                  onClick={() => {
-                    close()
-                    onSelect()
-                  }}
-                >
+            {items.map(({ label, sub, icon, current, on, disabled, onSelect }, index) => {
+              const content = (
+                <>
                   {icon}
                   <span className="menu-text">
                     <span>{label}</span>
                     {sub && <span className="menu-sub">{sub}</span>}
                   </span>
-                  {current && <CheckIcon size={20} />}
-                </button>
-              </li>
-            ))}
+                </>
+              )
+              return (
+                <li key={index}>
+                  {on === undefined ? (
+                    <button
+                      type="button"
+                      className="pressable"
+                      aria-pressed={current}
+                      disabled={disabled}
+                      onClick={() => {
+                        close()
+                        onSelect()
+                      }}
+                    >
+                      {content}
+                      {current && <CheckIcon size={20} />}
+                    </button>
+                  ) : (
+                    <label className="pressable">
+                      {content}
+                      <input type="checkbox" role="switch" className="switch" checked={on} onChange={onSelect} />
+                    </label>
+                  )}
+                </li>
+              )
+            })}
           </ul>
         </div>
       </dialog>

@@ -302,6 +302,7 @@ export function DayPage({
               unavailableText={unavailableText}
               onSelect={select}
               onManageLayers={onManageLayers}
+              photos={photos.data ? { byEntry: entryPhotos, source: photos.data.source, onHide: photos.hide } : null}
               spotLabel={actions && <EntryLabel {...actions} />}
               sheet={over}
             />

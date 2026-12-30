@@ -9,7 +9,7 @@ import "./Snackbar.css"
 
 const SHOWN_MS = 8000
 
-const topElement = () => document.fullscreenElement ?? document.querySelector(".photo-dialog[open]") ?? document.body
+const topElement = () => document.querySelector(".photo-dialog[open]") ?? document.fullscreenElement ?? document.body
 
 function onTopElement(changed: () => void) {
   document.addEventListener("fullscreenchange", changed)

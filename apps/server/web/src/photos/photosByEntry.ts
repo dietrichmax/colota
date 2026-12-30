@@ -17,7 +17,7 @@ const PLACE_MARGIN_METERS = 100
 const UNNAMED_PLACE_METERS = 200
 const ROUTE_METERS = 500
 
-const isLocated = (photo: Photo): photo is Photo & LatLon => photo.latitude !== undefined
+export const isLocated = (photo: Photo): photo is Photo & LatLon => photo.latitude !== undefined
 
 const dayOf = (at: number) => Math.floor(at / 86_400)
 

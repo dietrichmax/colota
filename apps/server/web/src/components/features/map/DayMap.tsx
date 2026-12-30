@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { LngLatBounds, type MapMouseEvent, Map as MapLibre, type Offset, Popup } from "maplibre-gl"
+import { LngLatBounds, type MapMouseEvent, Map as MapLibre, type Offset, Popup, type PopupOptions } from "maplibre-gl"
 import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { MAP_FLY_DURATION_MS } from "../../../../../../../packages/shared/src/map.ts"
@@ -24,8 +24,10 @@ import {
 } from "./dayLayers.ts"
 import { FloatingCredits } from "./FloatingCredits.tsx"
 import { MapControls } from "./MapControls.tsx"
+import { type EntryPhotosOnMap, MapPhotos } from "./MapPhotos.tsx"
 import { MapUnavailable } from "./MapUnavailable.tsx"
 import { DARK, MAP_PADDING, paddingOver, styleOf, transformRequest } from "./mapSetup.ts"
+import { keepPhotosOnMap, photosOnMap } from "./pickedLayer.ts"
 import { useMapCredits } from "../../../hooks/useMapCredits.ts"
 import { useMapLayer } from "../../../hooks/useMapLayer.ts"
 import { useMapProblem } from "../../../hooks/useMapProblem.ts"
@@ -40,7 +42,7 @@ const REACH = 8
 const LABEL_ROOM = { width: 272, height: 80 }
 
 // Clear of the circle around a picked stay, and under it also of its name.
-const STAY_OFFSET: Offset = {
+const STAY_OFFSET = {
   center: [0, 0],
   bottom: [0, -32],
   "bottom-left": [0, -32],
@@ -50,7 +52,7 @@ const STAY_OFFSET: Offset = {
   "top-right": [0, 52],
   left: [32, 0],
   right: [-32, 0]
-}
+} satisfies Offset
 
 /** Where the map was clicked to pick an entry. */
 type Spot = { at: LngLat; anchor?: "right"; offset: Offset }
@@ -61,17 +63,23 @@ function boundsOf(entries: Entry[], position: LngLat | null): LngLatBounds | nul
   return all.reduce((bounds, point) => bounds.extend(point), new LngLatBounds(all[0], all[0]))
 }
 
-type Shown = Pick<Props, "entries" | "selected" | "position" | "sheet">
+// Times the usual edge, which leaves room for the photo of a stay at the top.
+const PHOTO_ROOM = 1.8
+
+type Shown = Pick<Props, "entries" | "selected" | "position" | "sheet"> & { shownPhotos: Props["photos"] }
 
 /** Fits the map to the picked entries, or else to all of them and the position. */
-function fitTo(map: MapLibre, { entries, selected, position = null, sheet }: Shown, animate: boolean) {
+function fitTo(map: MapLibre, { entries, selected, position = null, sheet, shownPhotos }: Shown, animate: boolean) {
   const picked = selected.flatMap((index) => entries[index] ?? [])
   const bounds = picked.length ? boundsOf(picked, null) : boundsOf(entries, position)
   if (!bounds) return
   // MapLibre only hears later that the box around it changed, as when a phone's sheet comes or goes.
   map.resize()
+  const padding = paddingOver(map, sheet)
+  // Also while the photos are still being read.
+  if (shownPhotos !== undefined) padding.top *= PHOTO_ROOM
   map.fitBounds(bounds, {
-    padding: paddingOver(map, sheet),
+    padding,
     absolutePadding: true,
     maxZoom: 16,
     animate,
@@ -84,6 +92,17 @@ function spotOf(map: MapLibre, entry: Entry, { point, lngLat }: MapMouseEvent): 
   const { width, height } = LABEL_ROOM
   const room = point.x > width && point.y > height && point.y < map.getContainer().clientHeight - height
   return { at: [lngLat.lng, lngLat.lat], anchor: room ? "right" : undefined, offset: 16 }
+}
+
+/** Puts the label of a stay under its ring, or left of it near the bottom, since its photos stand above. */
+function clearOfPhotos(map: MapLibre, at: LngLat): PopupOptions {
+  const { clientHeight } = map.getContainer()
+  const { x, y } = map.project(at)
+  // With no room left above, MapLibre goes below and still keeps off the sides.
+  if (y + STAY_OFFSET.top[1] + LABEL_ROOM.height < clientHeight) {
+    return { padding: { ...MAP_PADDING, top: clientHeight } }
+  }
+  return x > LABEL_ROOM.width ? { anchor: "right" } : {}
 }
 
 type Props = {
@@ -110,6 +129,8 @@ type Props = {
   onDot?: (index: number) => void
   /** Opens the layers in Settings, for an admin. */
   onManageLayers?: () => void
+  /** The photos the map can show, null until they are read or without Immich; left out on a map without photos. */
+  photos?: EntryPhotosOnMap | null
   /** What goes on the whole screen in place of the map alone. */
   screen?: RefObject<HTMLElement | null>
 }
@@ -129,6 +150,7 @@ export function DayMap({
   dots = null,
   onDot,
   onManageLayers,
+  photos,
   screen
 }: Props) {
   const frame = useRef<HTMLElement>(null)
@@ -140,11 +162,14 @@ export function DayMap({
   const { problem, watch: watchProblem, retry } = useMapProblem(map)
   const fitted = useRef(false)
   const [spot, setSpot] = useState<Spot | null>(null)
+  const [photosOn, setPhotosOn] = useState(photosOnMap)
+  const shownPhotos = photosOn ? photos : undefined
   const [spotBox] = useState(() => document.createElement("div"))
   // The entry the last click on the map picked, null for an empty spot, until the selection follows.
   const clicked = useRef<number | null>(undefined)
-  const latest = useRef({ entries, selected, oneColor, onSelect, position, dots, onDot, layer, sheet })
-  latest.current = { entries, selected, oneColor, onSelect, position, dots, onDot, layer, sheet }
+  const current = { entries, selected, oneColor, onSelect, position, dots, onDot, layer, sheet, shownPhotos }
+  const latest = useRef(current)
+  latest.current = current
 
   useEffect(() => {
     const created = new MapLibre({
@@ -246,6 +271,8 @@ export function DayMap({
   }, [selectedKey])
 
   const labelled = spot !== null && Boolean(spotLabel)
+  const pick = entries[selected[0]]
+  const underPhotos = pick?.kind === "stay" && Boolean(shownPhotos?.byEntry.has(pick))
   useEffect(() => {
     if (!labelled) return
     const popup = new Popup({
@@ -256,11 +283,17 @@ export function DayMap({
       focusAfterOpen: false,
       maxWidth: "none",
       offset: spot.offset,
-      padding: MAP_PADDING
+      padding: MAP_PADDING,
+      ...(underPhotos && clearOfPhotos(map.current!, spot.at))
     })
     popup.setLngLat(spot.at).setDOMContent(spotBox).addTo(map.current!)
     return () => void popup.remove()
-  }, [spot, labelled])
+  }, [spot, labelled, underPhotos])
+
+  function switchPhotos(on: boolean) {
+    setPhotosOn(on)
+    keepPhotosOnMap(on)
+  }
 
   const refit = useCallback(() => {
     const current = map.current
@@ -282,8 +315,10 @@ export function DayMap({
         onFullScreen={refit}
         layer={layer}
         onPick={pickLayer}
+        photos={photos ? { on: photosOn, onSwitch: switchPhotos } : undefined}
         onManage={onManageLayers}
       />
+      {shownPhotos && shownMap && !problem && <MapPhotos map={shownMap} {...shownPhotos} />}
       {!problem && <FloatingCredits credits={credits} />}
       {createPortal(spotLabel, spotBox)}
       {children}

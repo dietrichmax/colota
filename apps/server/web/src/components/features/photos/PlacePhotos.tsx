@@ -41,7 +41,8 @@ export function PlacePhotos({ photos, source, complete, reading, onOpen, onAll }
               photo={photo}
               source={source}
               size={i === 0 ? "preview" : "thumbnail"}
-              over={last ? all : undefined}
+              over={last ? all.text : undefined}
+              label={last ? all.label : undefined}
               onOpen={last ? onAll : () => onOpen(i)}
             />
           )
