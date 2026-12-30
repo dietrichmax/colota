@@ -356,6 +356,26 @@ class SecureStorageHelperTest {
     }
 
     @Test
+    fun `a restore stores only the keys a backup holds, so a backup file can't pair the phone or share its location`() {
+        val editor = mockk<SharedPreferences.Editor>(relaxed = true)
+        every { prefs.edit() } returns editor
+        every { editor.commit() } returns true
+        val released = listOf(
+            "auth_type", "auth_username", "auth_password", "auth_bearer_token", "custom_headers", "mtls_server_ca_b64"
+        )
+        val others = listOf(
+            SecureStorageHelper.KEY_COLOTA_SERVER_URL, SecureStorageHelper.KEY_COLOTA_DEVICE_TOKEN,
+            SecureStorageHelper.KEY_COLOTA_LIVE_LINKS, SecureStorageHelper.KEY_MTLS_KEYCHAIN_ALIAS, "unknown_key"
+        )
+
+        helper.importPlaintextFromBackup((released + others).associateWith { "value" })
+
+        released.forEach { key -> verify { editor.putString(key, "value") } }
+        verify(exactly = released.size) { editor.putString(any(), any()) }
+        verify { editor.commit() }
+    }
+
+    @Test
     fun `commitRemove removes every key in one commit and fails loudly, so an unpaired phone keeps no token`() {
         val editor = mockk<SharedPreferences.Editor>(relaxed = true)
         every { prefs.edit() } returns editor

@@ -23,6 +23,18 @@ class KmlParserTest {
     private val nowSec = 1_750_000_000L
 
     @Test
+    fun `a DOCTYPE is refused wherever it stands before the root, since its entities could fill the heap`() {
+        for (padding in listOf(0, 10_000)) {
+            val file = """<?xml version="1.0"?><!--${" ".repeat(padding)}--><!DOCTYPE kml [<!ENTITY a "aaaaaaaaaa">
+                <!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;">]><kml><name>&b;</name></kml>"""
+            val refused = assertThrows(UnsupportedFormatException::class.java) {
+                KmlParser.parse(file.byteInputStream(), cancelled, nowSec)
+            }
+            assertTrue(refused.message!!.contains("DOCTYPE"))
+        }
+    }
+
+    @Test
     fun `parses Colota KML export Point Placemark with TimeStamp`() {
         val kml = """
             <?xml version="1.0" encoding="UTF-8"?>

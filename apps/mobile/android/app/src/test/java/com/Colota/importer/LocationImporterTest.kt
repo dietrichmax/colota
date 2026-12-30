@@ -95,24 +95,6 @@ class LocationImporterTest {
     }
 
     @Test
-    fun `detectFormat rejects XML files with DOCTYPE declarations`() {
-        val gpxWithDoctype = """
-            <?xml version="1.0"?>
-            <!DOCTYPE gpx [
-              <!ENTITY lol "lol">
-              <!ENTITY lol2 "&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;">
-            ]>
-            <gpx version="1.1"></gpx>
-        """.trimIndent()
-        try {
-            LocationImporter.detectFormat(gpxWithDoctype)
-            throw AssertionError("expected UnsupportedFormatException for DOCTYPE")
-        } catch (e: UnsupportedFormatException) {
-            assertTrue(e.message!!.contains("DOCTYPE"))
-        }
-    }
-
-    @Test
     fun `detectFormat identifies GPX by root element`() {
         val sniff = """<?xml version="1.0"?><gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1">"""
         assertEquals(ImportFormat.GPX, LocationImporter.detectFormat(sniff))

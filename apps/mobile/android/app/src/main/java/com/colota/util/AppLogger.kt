@@ -62,13 +62,15 @@ object AppLogger {
     }
 
     /**
-     * Masks sensitive query parameter values and token-like path segments inside a URL before logging.
+     * Masks a user and password, sensitive query parameter values and token-like path segments inside a URL before
+     * logging.
      * Returns the input unchanged if the URL can't be parsed.
      */
     fun maskSensitiveUrlValues(url: String): String {
         return try {
             val uri = android.net.Uri.parse(url)
             val builder = uri.buildUpon()
+            uri.encodedAuthority?.let { if ('@' in it) builder.encodedAuthority("***@" + it.substringAfterLast('@')) }
             uri.encodedPath?.let { path ->
                 builder.encodedPath(path.split("/").joinToString("/") { if (opaquePathSegmentRegex.matches(it)) maskValue(it) else it })
             }

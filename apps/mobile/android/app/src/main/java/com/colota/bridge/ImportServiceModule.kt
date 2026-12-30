@@ -126,8 +126,10 @@ class ImportServiceModule(reactContext: ReactApplicationContext) :
                 AppLogger.w(TAG, "Unsupported import format: ${e.message}")
                 promise.reject("E_IMPORT_UNSUPPORTED", e.message ?: "Unsupported file format")
             } catch (e: Exception) {
-                AppLogger.e(TAG, "Import preview failed", e)
-                promise.reject("E_IMPORT_FAILED", e.message ?: "Import failed", e)
+                // A parser's message quotes the file, so the log and JS get the failure's type and place only.
+                val failure = "${e.javaClass.simpleName} at ${e.stackTrace.firstOrNull()}"
+                AppLogger.e(TAG, "Import preview failed: $failure")
+                promise.reject("E_IMPORT_FAILED", failure)
             } catch (e: OutOfMemoryError) {
                 AppLogger.e(TAG, "Not enough memory to read the file")
                 promise.reject("E_IMPORT_FAILED", "Not enough memory", e)

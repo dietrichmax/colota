@@ -349,6 +349,35 @@ class BackupRestorerTest {
     }
 
     @Test
+    fun `a restore stops before the storage is full and replaces nothing, as a small archive can unpack to any size`() {
+        seedDatabase(latPrefix = 51.0)
+        // Larger than the pipe between decryptor and reader, as real backups are, so the decryptor is still writing.
+        val random = java.util.Random(1)
+        val sqlite = db.writableDatabase
+        repeat(1_000) { i ->
+            val note = ByteArray(3_000).also(random::nextBytes).joinToString("") { "%02x".format(it) }
+            sqlite.execSQL(
+                "INSERT INTO locations (latitude, longitude, timestamp, created_at, note) VALUES (51.0, 13.4, ?, 0, ?)",
+                arrayOf<Any>(1_700_000_000L + i, note)
+            )
+        }
+        val originalCount = countLocations()
+        val backup = backupBytes()
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+
+        try {
+            BackupRestorer(context, secureStorage, freeBytes = { 50L * 1024 * 1024 })
+                .restore(ByteArrayInputStream(backup), password)
+            fail("Expected NO_SPACE")
+        } catch (e: BackupException) {
+            assertEquals(BackupError.NO_SPACE, e.error)
+        }
+
+        assertEquals(originalCount, countLocations())
+        assertTrue(!java.io.File(context.cacheDir, "restore_temp").exists())
+    }
+
+    @Test
     fun `bad magic is rejected before any DB swap`() {
         seedDatabase(latPrefix = 51.0)
         val originalCount = countLocations()

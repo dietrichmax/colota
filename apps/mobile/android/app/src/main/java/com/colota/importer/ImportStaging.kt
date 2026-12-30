@@ -8,23 +8,29 @@ package com.Colota.importer
 import android.database.Cursor
 import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteFullException
 import android.database.sqlite.SQLiteStatement
 import java.io.Closeable
 import java.io.File
 
 /** One import's rows between preview and commit, in a database file of their own, so a file of millions of points never sits in memory. */
-class ImportStaging private constructor(private val file: File) : Closeable {
+class ImportStaging private constructor(
+    private val file: File,
+    private val freeBytes: () -> Long,
+) : Closeable {
 
     companion object {
         const val PAGE_ROWS = 5_000
 
         /** A new staging file in [cacheDir]; whatever a killed process left there goes first. */
-        fun create(cacheDir: File): ImportStaging {
+        fun create(cacheDir: File, freeBytes: () -> Long = cacheDir::getUsableSpace): ImportStaging {
             val dir = File(cacheDir, "import")
             dir.deleteRecursively()
             dir.mkdirs()
-            return ImportStaging(File(dir, "rows.db"))
+            return ImportStaging(File(dir, "rows.db"), freeBytes)
         }
+
+        private const val MIN_FREE_BYTES = 50L * 1024 * 1024
     }
 
     private val db = SQLiteDatabase.openOrCreateDatabase(file, null).apply {
@@ -47,7 +53,8 @@ class ImportStaging private constructor(private val file: File) : Closeable {
                 read { row ->
                     bind(insert, row)
                     insert.executeInsert()
-                    offered++
+                    // A small archive can unpack to any number of rows, so staging stops before storage is full.
+                    if (++offered % PAGE_ROWS == 0 && freeBytes() < MIN_FREE_BYTES) throw SQLiteFullException()
                 }
                 db.setTransactionSuccessful()
             } finally {

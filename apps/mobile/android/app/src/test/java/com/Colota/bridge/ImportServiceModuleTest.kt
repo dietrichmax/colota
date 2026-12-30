@@ -28,11 +28,13 @@ import kotlinx.coroutines.sync.Mutex
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowLog
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
@@ -163,6 +165,24 @@ class ImportServiceModuleTest {
             unmockkObject(LocationImporter)
         }
         assertEquals(3, stage().getInt("newRows"))
+    }
+
+    @Test
+    fun `a file that can't be parsed fails with the exception's class and place, as its message quotes the file`() {
+        awaitUnlock()
+        val broken = """<?xml version="1.0"?><gpx><wpt lat="48.1" lon="11.5"><name>x</annas-home></wpt></gpx>"""
+        val file = File(context.cacheDir, "broken.gpx").apply { writeBytes(broken.toByteArray()) }
+        val promise = mockk<Promise>(relaxed = true)
+
+        module.importLocationsFromFile(Uri.fromFile(file).toString(), promise)
+
+        val message = slot<String>()
+        verify(timeout = 5_000) { promise.reject("E_IMPORT_FAILED", capture(message)) }
+        assertTrue(message.captured, message.captured.startsWith("XmlPullParserException at "))
+        // The log file is what people share, and a throwable handed to the logger would put its message there.
+        val logged = ShadowLog.getLogs().single { it.msg.startsWith("Import preview failed") }
+        assertEquals("Import preview failed: ${message.captured}", logged.msg)
+        assertNull(logged.throwable)
     }
 
     @Test

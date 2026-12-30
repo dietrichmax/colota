@@ -5,11 +5,26 @@
 
 package com.Colota.importer
 
+import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
+import java.io.InputStream
 
 /** [truncated] is true when the file ends before its root element does, so rows may be missing. */
 data class XmlReadResult(val invalid: Int, val truncated: Boolean)
+
+/** A parser at the root element of [input]. A DOCTYPE before it is refused, since its entities could fill the heap. */
+internal fun xmlParser(input: InputStream): XmlPullParser = Xml.newPullParser().apply {
+    setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
+    setInput(input, null)
+    var event = nextToken()
+    while (event != XmlPullParser.START_TAG && event != XmlPullParser.END_DOCUMENT) {
+        if (event == XmlPullParser.DOCDECL) {
+            throw UnsupportedFormatException("XML files with DOCTYPE declarations are not supported")
+        }
+        event = nextToken()
+    }
+}
 
 internal fun XmlPullParser.readTextOrNull(): String? {
     val event = next()

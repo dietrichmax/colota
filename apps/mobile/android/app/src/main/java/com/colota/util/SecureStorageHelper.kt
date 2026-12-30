@@ -142,7 +142,7 @@ class SecureStorageHelper private constructor(context: Context) {
         val editor = prefs.edit()
         BACKED_UP_KEYS.forEach { editor.remove(it) }
         secrets.forEach { (key, value) ->
-            if (value.isNotEmpty()) editor.putString(key, value)
+            if (key in BACKED_UP_KEYS && value.isNotEmpty()) editor.putString(key, value)
         }
         if (!editor.commit()) {
             throw IllegalStateException("EncryptedSharedPreferences.commit() returned false")

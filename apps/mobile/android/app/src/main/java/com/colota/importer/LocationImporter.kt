@@ -161,10 +161,6 @@ object LocationImporter {
 
     private fun detectXmlFormat(sniff: String): ImportFormat? {
         val lower = sniff.lowercase()
-        // No legitimate GPX/KML in the wild ships a DOCTYPE; refuse to dodge billion-laughs.
-        if ("<!doctype" in lower) {
-            throw UnsupportedFormatException("XML files with DOCTYPE declarations are not supported")
-        }
         val afterDecl = lower.substringAfter("?>", lower)
         return when {
             Regex("<gpx[\\s>]").containsMatchIn(afterDecl) -> ImportFormat.GPX
