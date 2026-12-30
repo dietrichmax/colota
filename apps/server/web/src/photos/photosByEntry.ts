@@ -11,7 +11,7 @@ import { zoneOf } from "../history/points.ts"
 import { type LatLon, offLine } from "../history/thin.ts"
 import type { Entry, TripEntry } from "../history/timeline.ts"
 
-/** How far outside a named place's circle a photo may be, for its own GPS error. */
+/** How far outside a named place's circle a photo may be, to allow for the photo's own GPS error. */
 const PLACE_MARGIN_METERS = 100
 const UNNAMED_PLACE_METERS = 200
 const ROUTE_METERS = 500

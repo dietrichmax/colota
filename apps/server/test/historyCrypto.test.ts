@@ -147,7 +147,7 @@ test("a range left before its blocks are opened stops there instead of opening t
 
 test("a block of another account doesn't open, and the header can't be changed without the block failing", async () => {
   const block = fromBase64(fixture.blocks[0].bytes)
-  await assert.rejects(openBlock(await blockKeyOf(new Uint8Array(32)), block))
+  await assert.rejects(openBlock(await blockKeyOf(new Uint8Array(32).fill(1)), block))
 
   // The server reads the header; moving a block to another day must not move its points there.
   const [header, iv, sealed] = unframe(block, 3)

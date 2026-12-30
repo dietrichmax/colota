@@ -4,10 +4,10 @@
  */
 
 import { useEffect, useState } from "react"
-import { readPhoto } from "../api/immich.ts"
+import { type ImmichKey, readPhoto } from "../api/immich.ts"
 
-/** A photo as an address for an `img`, null while it loads. The picture leaves the memory with the component. */
-export function usePhotoImage(key: string, id: string, size: "thumbnail" | "preview") {
+/** A photo as an address for an `img`, null while it loads. The picture is freed when the component unmounts. */
+export function usePhotoImage({ key, connection }: ImmichKey, id: string, size: "thumbnail" | "preview") {
   const [image, setImage] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
 
@@ -16,7 +16,7 @@ export function usePhotoImage(key: string, id: string, size: "thumbnail" | "prev
     let url: string | undefined
     setImage(null)
     setFailed(false)
-    readPhoto(key, id, size, request.signal).then(
+    readPhoto({ key, connection }, id, size, request.signal).then(
       (blob) => {
         if (request.signal.aborted) return
         url = URL.createObjectURL(blob)
@@ -28,6 +28,6 @@ export function usePhotoImage(key: string, id: string, size: "thumbnail" | "prev
       request.abort()
       if (url) URL.revokeObjectURL(url)
     }
-  }, [key, id, size])
+  }, [key, connection, id, size])
   return { image, failed }
 }

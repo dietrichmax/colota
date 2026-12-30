@@ -49,7 +49,11 @@ export function ImmichDialog({ immich, onStored, onClose }: Props) {
           autoFocus
           autoComplete="off"
           placeholder="http://immich:2283"
-          hint="Where this server reaches Immich 3.2 or newer. Outside your own network it needs https://."
+          hint={`Where this server reaches Immich 3.2 or newer. Outside your own network it needs https://.${
+            immich
+              ? " Changing it deletes every user's API key from this server, so everyone has to connect again."
+              : ""
+          }`}
           onChange={(event) => setAddress(event.target.value)}
         />
         <TextField

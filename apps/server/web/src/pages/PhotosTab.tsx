@@ -20,7 +20,8 @@ const PASS_THROUGH = "Photos stay in Immich. They only pass through this server 
 type Props = {
   head: SectionHead
   immich: Load<Immich | null>
-  photos: Load<PhotoList | null>
+  /** With the `connection` the list was read for. */
+  photos: Load<(PhotoList & { connection: string }) | null>
   /** Null while the history is locked. */
   recoveryKey: Uint8Array | null
   onUnlock: () => void
@@ -28,11 +29,21 @@ type Props = {
 
 /** The user's own connection to Immich. */
 export function PhotosTab({ head, immich, photos, recoveryKey, onUnlock }: Props) {
+  // An admin may have connected another Immich since the menu loaded, so both are read again.
+  useFresh(immich)
   useFresh(photos)
   const [open, setOpen] = useState<"key" | "disconnect" | null>(null)
   const close = () => setOpen(null)
   const key = photos.data?.key ?? null
-  const check = useLoad(useCallback(() => (key ? readImmichAccount(key) : Promise.resolve(null)), [key]))
+  // The stored key is checked with the `connection` its list was read for. A typed key goes to the Immich of now.
+  const readFor = photos.data?.connection
+  const connection = immich.data?.connection
+  const check = useLoad(
+    useCallback(
+      () => (key && readFor ? readImmichAccount({ key, connection: readFor }) : Promise.resolve(null)),
+      [key, readFor]
+    )
+  )
   const account = key && check.data?.kind === "ok" ? check.data.account : null
   const state = check.data && keyState(check.data)
 
@@ -43,7 +54,8 @@ export function PhotosTab({ head, immich, photos, recoveryKey, onUnlock }: Props
     if (!key || !next) focusTitle()
   }
 
-  if (immich.failed || photos.failed) {
+  // A failed read of the server's Immich keeps what is shown, the key dialog above all, while there is something.
+  if ((immich.failed && !immich.data) || photos.failed) {
     return (
       <>
         {head()}
@@ -73,7 +85,7 @@ export function PhotosTab({ head, immich, photos, recoveryKey, onUnlock }: Props
       )}
       {photos.data && !key && (
         <>
-          <p className="rows-text">Shows your photos from Immich at your visits and trips. {PASS_THROUGH}</p>
+          <p className="rows-text">Shows your photos from Immich with your visits and trips. {PASS_THROUGH}</p>
           <div className="actions">
             <Button onClick={() => setOpen("key")}>Connect Immich</Button>
           </div>
@@ -99,9 +111,25 @@ export function PhotosTab({ head, immich, photos, recoveryKey, onUnlock }: Props
         </Rows>
       )}
       {(check.failed || (check.data && !state)) && (
-        <ErrorMessage onRetry={check.reload}>Checking your API key didn't work.</ErrorMessage>
+        <ErrorMessage
+          onRetry={() => {
+            immich.reload()
+            check.reload()
+          }}
+        >
+          Checking your API key didn't work.
+        </ErrorMessage>
       )}
-      {open === "key" && <ApiKeyDialog change={key !== null} onKey={store} onClose={close} />}
+      {/* Locking the history closes the dialog, with the key typed into it. */}
+      {open === "key" && recoveryKey && connection && (
+        <ApiKeyDialog
+          change={key !== null}
+          connection={connection}
+          onKey={store}
+          onFailed={immich.reload}
+          onClose={close}
+        />
+      )}
       {open === "disconnect" && (
         <ConfirmDialog
           title="Disconnect Immich?"
@@ -113,6 +141,7 @@ export function PhotosTab({ head, immich, photos, recoveryKey, onUnlock }: Props
           onClose={close}
         >
           <p>This server deletes your API key and shows no more photos. Your photos stay in Immich.</p>
+          <p>The key still works in Immich, so delete it there too.</p>
         </ConfirmDialog>
       )}
     </>

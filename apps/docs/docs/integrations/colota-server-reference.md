@@ -117,7 +117,7 @@ To restore a backup on this server, pick it under **Settings**, **Backups** and 
 
 The server then holds exactly what the backup holds, except live links. The server first saves the current state as a backup of its own, and a restore that fails changes nothing else. Requests to the server can fail while the restore runs, and it needs free disk space of about three times the database's size. A backup from an older version is brought up to date as it is restored. One from a newer version needs that version or a later one, and the list names it.
 
-Access, the backup schedule and the maps come back as they were at the backup. A phone or browser removed since then can get in again and a changed password is the old one again, so remove them and change it again after the restore. A phone paired since then has to be paired again. Every live link ends, so share a new one if you still need it. The recording phone notices the restore at its next sync and sends the points the backup lacks again.
+Access, the backup schedule and the maps come back as they were at the backup. A phone or browser removed since then can get in again and a changed password is the old one again, so remove them and change it again after the restore. A phone paired since then has to be paired again. Every live link ends, so share a new one if you still need it. Backups don't contain Immich API keys, so everyone has to connect Immich again under **Settings**, **Photos**. The recording phone notices the restore at its next sync and sends the points the backup lacks again.
 
 > [!WARNING]
 >
@@ -220,7 +220,9 @@ A photo shows at a visit or trip when the time on the camera's clock and the pla
 
 Only your own photos show, without archived and deleted ones, videos and those a partner shares with you.
 
-**Disconnect** under **Settings**, **Photos** deletes your key from Colota. **Remove** under **Settings**, **Immich** turns photos off for everyone.
+**Disconnect** under **Settings**, **Photos** deletes your key from Colota. It still works in Immich, so delete it there too. **Remove** under **Settings**, **Immich** turns photos off for everyone and deletes every user's key from Colota. Changing the **Address Colota uses** deletes the keys too, since they belong to the Immich at the old address. So does restoring a backup, since backups don't contain the keys. Everyone then has to connect again under **Settings**, **Photos**.
+
+An admin chooses the address every user's key is sent to, so don't leave a browser signed in as admin where others can use it.
 
 ## What the server can read
 
@@ -233,7 +235,7 @@ The phone encrypts the history before it uploads it, and so does the browser for
 - which live links run, from which phone and until when, and how many encrypted blocks each holds and when they arrive, but not the key in the link, so no position
 - which blocks an import in the browser wrote and, until that browser signs out, which browser started it
 - roughly how many places each user named, from the size of their encrypted list, and how often it changed, but no name and no position
-- each user's Immich API key while a request passes it on, with the photos, their times and locations and the months that are opened. The key is stored encrypted like the history, and the server neither stores nor logs the photos
+- each user's Immich API key while a request passes it on, with the photos, their times and locations and the months that are opened. The key is stored encrypted like the history, so anyone who unlocks the history with the password or the recovery key can read it too. The server neither stores nor logs the photos
 - the IP address of every request, also the phone's on each upload, which tells roughly where it is, and that of everyone who opens a live link. Colota Server writes no access log, but a reverse proxy in front of it may
 
 For reading in the browser the server also keeps each user's recovery key, encrypted with a key derived from their password. Anyone with a copy of the database can try passwords against it offline. A long password makes that slow, and the browser asks for at least 12 characters for every new password.

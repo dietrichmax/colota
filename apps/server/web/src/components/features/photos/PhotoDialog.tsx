@@ -30,7 +30,7 @@ export function PhotoDialog({ entry, photos, first, source, onClose }: Props) {
   const [index, setIndex] = useState(first)
   // Fewer photos can match once the places have loaded.
   const photo = photos[Math.min(index, photos.length - 1)]
-  const { image, failed } = usePhotoImage(source.key, photo.id, "preview")
+  const { image, failed } = usePhotoImage(source, photo.id, "preview")
   const touchedAt = useRef<number | null>(null)
 
   useLayoutEffect(() => ref.current?.showModal(), [])
@@ -90,7 +90,7 @@ export function PhotoDialog({ entry, photos, first, source, onClose }: Props) {
           {source.openAddress && (
             <a
               className="button photo-open"
-              href={`${source.openAddress}/photos/${photo.id}`}
+              href={`${source.openAddress}/photos/${encodeURIComponent(photo.id)}`}
               target="_blank"
               rel="noreferrer"
             >

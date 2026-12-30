@@ -44,7 +44,8 @@ export const restorable = (header: BackupHeader) => header.schema === schemaHash
 
 /**
  * The tables a backup holds, each after the tables it references, without the login attempts, which are unlogged,
- * and the migrations, which the header names. `forced` says whether row-level security applies to the owner.
+ * the migrations, which the header names, and the photos lists, so no Immich API key leaves the server it was stored
+ * on. `forced` says whether row-level security applies to the owner.
  */
 export async function backupTables(client: PoolClient): Promise<(BackupTable & { forced: boolean })[]> {
   const { rows } = await client.query<BackupTable & { forced: boolean; parents: string[] }>(
@@ -55,7 +56,7 @@ export async function backupTables(client: PoolClient): Promise<(BackupTable & {
          where f.conrelid = c.oid and f.contype = 'f' and f.confrelid <> c.oid) as parents
      from pg_class c
      where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relpersistence = 'p'
-       and c.relname <> 'migrations'
+       and c.relname not in ('migrations', 'photos')
      order by c.relname`
   )
   const ordered: (BackupTable & { forced: boolean })[] = []

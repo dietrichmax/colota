@@ -15,7 +15,7 @@ const SHOWN = 5
 
 type Props = { entry: Entry; photos: Photo[]; source: PhotoSource }
 
-/** The first photos of a stay or trip in its row. A press opens one large, and from there all of them. */
+/** The first photos of a stay or trip, in its row. A click opens one large, where the arrows go through all of them. */
 export function EntryPhotos({ entry, photos, source }: Props) {
   const [opened, setOpened] = useState<number | null>(null)
   return (
@@ -24,7 +24,7 @@ export function EntryPhotos({ entry, photos, source }: Props) {
         <Thumbnail
           key={photo.id}
           photo={photo}
-          apiKey={source.key}
+          source={source}
           more={i === SHOWN - 1 ? photos.length - SHOWN : 0}
           onOpen={() => setOpened(i)}
         />

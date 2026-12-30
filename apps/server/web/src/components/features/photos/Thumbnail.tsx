@@ -3,22 +3,22 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { Photo } from "../../../api/immich.ts"
+import type { ImmichKey, Photo } from "../../../api/immich.ts"
 import { usePhotoImage } from "../../../hooks/usePhotoImage.ts"
 import { timeText } from "./photoText.ts"
 import "./Thumbnail.css"
 
 type Props = {
   photo: Photo
-  apiKey: string
+  source: ImmichKey
   /** How many photos come after this one, shown over it. */
   more?: number
   onOpen: () => void
 }
 
-/** A photo cut to a square, which opens it large. */
-export function Thumbnail({ photo, apiKey, more = 0, onOpen }: Props) {
-  const { image } = usePhotoImage(apiKey, photo.id, "thumbnail")
+/** A square thumbnail that opens the photo large. */
+export function Thumbnail({ photo, source, more = 0, onOpen }: Props) {
+  const { image } = usePhotoImage(source, photo.id, "thumbnail")
   const label = `Photo, ${timeText(photo)}`
   return (
     <button

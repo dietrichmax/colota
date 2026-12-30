@@ -236,7 +236,7 @@ A reader takes for each boundary the entry with the latest `at`, and of two with
 
 ## Photos
 
-What the account needs to show photos from the user's Immich is one list, which only the browser reads and replaces, at `GET` and `PUT /api/photos`. The browser sends the API key in it to Colota Server with each photo request, which passes it on to Immich and doesn't store it, so neither the database nor a backup holds a readable key.
+What the account needs to show photos from the user's Immich is one list, which only the browser reads and replaces, at `GET` and `PUT /api/photos`. The browser sends the API key in it to Colota Server with each photo request, which passes it on to Immich and doesn't store it, so the database holds the key only sealed. Whoever has the seed, through the recovery words or the password and the wrapped seed, reads it.
 
 The list is sealed as the places are, with the additional data `frame(["colota/photos/v1"])` and the same sizes.
 
@@ -252,7 +252,7 @@ The list is sealed as the places are, with the additional data `frame(["colota/p
 | `key`    | The API key of the user's Immich account, 1 to 200 printable ASCII characters without spaces, optional |
 | `photos` | Entries about single photos. None are defined yet                                                      |
 
-Without a `key`, or with one that breaks its rule, the user isn't connected. A list without `photos` isn't one. A writer keeps every entry and field it doesn't know, and disconnecting removes only `key`. The server keeps only the list stored last.
+Without a `key`, or with one that breaks its rule, the user isn't connected. A list without `photos` isn't one. A writer keeps every entry and field it doesn't know, and disconnecting removes only `key`. The server keeps only the list stored last, and it could hand out an older one. It deletes every user's list when an admin changes or removes the address it reaches Immich at, so no key is sent to an Immich other than the one it was made for. Backups leave the lists out and a restore deletes them, so no key moves to another server either.
 
 ## Trash
 

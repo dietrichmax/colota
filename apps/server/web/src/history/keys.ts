@@ -15,10 +15,12 @@ const derived = (seed: Uint8Array, info: string) => concat(hkdf(sha256, seed, un
 const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((byte, i) => byte === b[i])
 
 /** The key every block is encrypted under, as FORMATS.md derives it from the seed. */
-export function blockKeyOf(seed: Uint8Array): Promise<CryptoKey> {
+export async function blockKeyOf(seed: Uint8Array): Promise<CryptoKey> {
+  // Locking fills the seed with zeros, and anyone could open what a key made from zeros seals.
+  if (!seed.some(Boolean)) throw new Error("The history is locked")
   const raw = derived(seed, "colota/block/v2")
   try {
-    return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt", "encrypt"])
+    return await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt", "encrypt"])
   } finally {
     raw.fill(0)
   }

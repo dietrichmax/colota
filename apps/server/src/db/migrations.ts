@@ -456,5 +456,14 @@ export const migrations = [
     using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
   drop policy if exists backup on photos;
   create policy backup on photos for select using (current_setting('app.backup', true) = 'on');
+  `,
+  `
+  -- A change of Immich's address deletes every user's photos list, so no stored API key is sent to another Immich.
+  drop policy if exists immich_change on photos;
+  create policy immich_change on photos for delete using (current_setting('app.immich_change', true) = 'on');
+  -- A random ID for the address in use, which changes with the address.
+  alter table setup add column if not exists immich_connection uuid not null default gen_random_uuid();
+  -- Backups leave the photos lists out, so they need no policy to read them.
+  drop policy if exists backup on photos;
   `
 ]
