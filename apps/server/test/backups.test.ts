@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { randomBytes } from "node:crypto"
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -79,8 +80,10 @@ test("a backup brings every row back on an empty server, where its sessions and 
   assert.ok(size > 6_000_000, `${size}`)
   const source = await everyRow(server.superuser)
   for (const { name, rows } of header.tables) assert.equal(rows, source.tables.get(name)!.length, name)
-  // A restore ends the live links.
-  for (const name of ["live_links", "live_blocks"]) source.tables.set(name, [])
+  assert.ok(!header.tables.some(({ name }) => name === "photos"))
+  assert.ok(source.tables.get("photos")!.length)
+  // A restore ends the live links, and no Immich API key leaves the server it was stored on.
+  for (const name of ["live_links", "live_blocks", "photos"]) source.tables.set(name, [])
   assert.deepEqual(await everyRow(target.superuser), source)
   assert.ok(header.tables.find(({ name }) => name === "blocks")!.rows > 40)
 
@@ -122,6 +125,24 @@ test("a restore over a running server puts back the state of the backup and drop
   )
   const removed = await server.app.inject({ url: "/v1/device", headers: { authorization: `Bearer ${secondPhone}` } })
   assert.equal(removed.statusCode, 401)
+})
+
+test("a restore in place deletes every photos list, so no Immich API key stays behind", async (t) => {
+  const server = await start(t)
+  const stored = await server.app.inject({
+    method: "PUT",
+    url: "/api/photos",
+    cookies: { "__Host-session": server.session },
+    payload: { version: 0, photos: randomBytes(1052).toString("base64") }
+  })
+  assert.equal(stored.statusCode, 200)
+  const file = await writeBackup(server.pool, await backupDir(t), "by-hand")
+
+  await restoreBackup(server.pool, file)
+
+  assert.equal((await server.superuser.query("select from photos")).rowCount, 0)
+  const me = await server.app.inject({ url: "/api/me", cookies: { "__Host-session": server.session } })
+  assert.equal(me.statusCode, 200)
 })
 
 test("every restore gives the server a new restore ID, also a backup restored twice, so phones know to check their days", async (t) => {

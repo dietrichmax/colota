@@ -71,6 +71,8 @@ export async function wholeHistory(t: TestContext) {
     payload: { version: 0, edits: base64(randomBytes(1052)) }
   })
   assert.equal(tripEdits.statusCode, 200)
+  // Before the list, since a change of address deletes it. Past the route, which would ask an Immich at the address.
+  await storeImmich(server.pool, { address: "http://immich:2283", openAddress: "https://photos.example.org" })
   const photos = await server.app.inject({
     method: "PUT",
     url: "/api/photos",
@@ -78,8 +80,6 @@ export async function wholeHistory(t: TestContext) {
     payload: { version: 0, photos: base64(randomBytes(1052)) }
   })
   assert.equal(photos.statusCode, 200)
-  // The route would ask an Immich at the address.
-  await storeImmich(server.pool, { address: "http://immich:2283", openAddress: "https://photos.example.org" })
   const map = await server.app.inject({
     method: "PUT",
     url: "/api/map",

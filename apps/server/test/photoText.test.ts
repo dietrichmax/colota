@@ -18,7 +18,7 @@ test("a photo shows the time on the camera's clock, whatever time zone the brows
   else process.env.TZ = TZ
 })
 
-test("the permissions a key lacks are named, and a key with all rights lacks none", () => {
+test("the permissions a key is missing are named, and a key with all rights is missing none", () => {
   assert.equal(missingText(keyWith("asset.read")), "asset.view and user.read")
   assert.equal(missingText(keyWith()), NEEDED_TEXT)
   assert.equal(missingText(keyWith("asset.read", "asset.view", "user.read")), "")
@@ -28,9 +28,9 @@ test("the permissions a key lacks are named, and a key with all rights lacks non
 
 test("only a key that works with every permission shows no warning", () => {
   const good = { kind: "ok", account: keyWith("asset.read", "asset.view", "user.read") } as const
-  assert.deepEqual(keyState(good), { text: "may view", warning: false })
+  assert.deepEqual(keyState(good), { text: "can view photos", warning: false })
   const short = keyState({ kind: "ok", account: keyWith("asset.read", "asset.view") })
-  assert.deepEqual(short, { text: "lacks user.read", warning: true })
+  assert.deepEqual(short, { text: "missing user.read", warning: true })
   assert.equal(keyState({ kind: "refused" })!.warning, true)
   assert.equal(keyState({ kind: "failed" }), null)
 })

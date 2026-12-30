@@ -15,6 +15,9 @@ const PHOTO = "2aa45787-dc5d-4002-88a1-2a22797a003f"
 const asset = (id: string, fields: object = {}) => ({
   id,
   ownerId: ANNA,
+  type: "IMAGE",
+  visibility: "timeline",
+  isTrashed: false,
   originalFileName: "IMG_2041.jpg",
   localDateTime: "2026-12-11T08:44:00.000Z",
   exifInfo: { latitude: 48.13, longitude: 11.59, make: "Google", model: "Pixel 7", city: "Munich" },
@@ -55,13 +58,17 @@ async function fakeImmich(t: TestContext, routes: Record<string, Handler> = {}) 
 async function startWith(t: TestContext, routes?: Record<string, Handler>) {
   const server = await start(t)
   const immich = await fakeImmich(t, routes)
-  const as = (method: "GET" | "PUT" | "DELETE", url: string, payload?: object, session = server.session) =>
+  const as = (method: "GET" | "POST" | "PUT" | "DELETE", url: string, payload?: object, session = server.session) =>
     server.app.inject({ method, url, payload, cookies: { "__Host-session": session } })
   const connect = (fields: object = {}, session?: string) =>
     as("PUT", "/api/immich", { address: immich.address, openAddress: "", ...fields }, session)
   const read = async (session?: string) => (await as("GET", "/api/immich", undefined, session)).json().immich
-  const ask = (url: string, key = KEY) =>
-    server.app.inject({ url, headers: { "x-immich-key": key }, cookies: { "__Host-session": server.session } })
+  /** The `connection` of the address in use, read from the database, since the route counts its requests. */
+  const connection = async () =>
+    (await server.superuser.query("select immich_connection as name from setup")).rows[0].name as string
+  /** As the browser asks: with the key and the `connection` it read the key for. */
+  const ask = async (url: string, fields: object = {}) =>
+    as("POST", url, { key: KEY, connection: await connection(), ...fields })
   const addBen = async () => {
     const { token } = (
       await server.app.inject({ method: "POST", url: "/api/invites", cookies: { "__Host-session": server.session } })
@@ -74,11 +81,11 @@ async function startWith(t: TestContext, routes?: Record<string, Handler>) {
     })
     return accepted.cookies.find((cookie) => cookie.name === "__Host-session")!.value
   }
-  return { ...server, immich, as, connect, read, ask, addBen }
+  return { ...server, immich, as, connect, read, connection, ask, addBen }
 }
 
 test("an admin connects Immich, and others see only where it opens", async (t) => {
-  const { immich, connect, read, addBen } = await startWith(t)
+  const { immich, connect, read, connection, addBen } = await startWith(t)
   const ben = await addBen()
   const openAddress = "https://photos.example.com"
 
@@ -87,11 +94,44 @@ test("an admin connects Immich, and others see only where it opens", async (t) =
   assert.equal(await read(), null)
 
   assert.equal((await connect({ openAddress: ` ${openAddress}/ ` })).statusCode, 204)
-  assert.deepEqual(await read(), { address: immich.address, openAddress })
-  assert.deepEqual(await read(ben), { openAddress })
+  const name = await connection()
+  assert.deepEqual(await read(), { address: immich.address, openAddress, connection: name })
+  assert.deepEqual(await read(ben), { openAddress, connection: name })
 
+  // The same address keeps its `connection`, so keys read for it still work.
   assert.equal((await connect()).statusCode, 204)
-  assert.deepEqual(await read(), { address: immich.address, openAddress: null })
+  assert.deepEqual(await read(), { address: immich.address, openAddress: null, connection: name })
+})
+
+test("a key stored or read for one Immich address is never sent to another", async (t) => {
+  const { superuser, as, connect, connection, ask } = await startWith(t)
+  const other = await fakeImmich(t)
+  const lists = async () => (await superuser.query("select from photos")).rowCount
+  const storeList = () =>
+    superuser.query(
+      "insert into photos (user_id, household_id, version, photos) select id, household_id, 1, '' from users"
+    )
+  await connect()
+  await storeList()
+
+  // The address for opening Immich gets no key, so changing it keeps the lists.
+  assert.equal((await connect({ openAddress: "https://photos.example.com" })).statusCode, 204)
+  assert.equal(await lists(), 1)
+
+  const before = await connection()
+  assert.equal((await connect({ address: other.address })).statusCode, 204)
+  assert.equal(await lists(), 0)
+  // A page that was open during the change still holds the key.
+  assert.equal((await ask("/api/immich/photos", { month: "2026-12", connection: before })).statusCode, 409)
+  assert.ok(!other.asked.some(({ key }) => key))
+
+  await storeList()
+  assert.equal((await as("DELETE", "/api/immich")).statusCode, 204)
+  assert.equal(await lists(), 0)
+  // A list stored while no Immich was connected belongs to none, so it is deleted too.
+  await storeList()
+  assert.equal((await connect()).statusCode, 204)
+  assert.equal(await lists(), 0)
 })
 
 test("only an admin removes Immich", async (t) => {
@@ -102,7 +142,7 @@ test("only an admin removes Immich", async (t) => {
   assert.equal((await as("DELETE", "/api/immich", undefined, ben)).statusCode, 403)
   assert.equal((await as("DELETE", "/api/immich")).statusCode, 204)
   assert.equal(await read(), null)
-  assert.equal((await ask("/api/immich/photos?month=2026-12")).statusCode, 404)
+  assert.equal((await ask("/api/immich/photos", { month: "2026-12" })).statusCode, 404)
 })
 
 test("an address that isn't an Immich this server can use is not stored", async (t) => {
@@ -158,7 +198,7 @@ test("a month's photos come from every page, cut down, without a partner's", asy
   })
   await connect()
 
-  const res = await ask("/api/immich/photos?month=2026-12")
+  const res = await ask("/api/immich/photos", { month: "2026-12" })
 
   assert.deepEqual(res.json(), [
     { id: PHOTO, takenAt: Date.UTC(2026, 11, 11, 8, 44) / 1000, latitude: 48.13, longitude: 11.59, camera: true },
@@ -197,34 +237,35 @@ test("a picture passes through with its type, and anything else is refused", asy
   })
   await connect()
 
-  const res = await ask(`/api/immich/photos/${PHOTO}?size=preview`)
+  const res = await ask(`/api/immich/photos/${PHOTO}`, { size: "preview" })
   assert.equal(res.headers["content-type"], "image/webp")
   assert.equal(res.headers["cache-control"], "no-store")
   assert.equal(res.headers["x-content-type-options"], "nosniff")
   assert.deepEqual(res.rawPayload, image)
   assert.deepEqual(immich.asked.at(-1), {
-    path: `/api/assets/${PHOTO}/thumbnail?size=preview`,
+    // With the edits, or what the user cut away in Immich would show here.
+    path: `/api/assets/${PHOTO}/thumbnail?size=preview&edited=true`,
     key: KEY,
     body: undefined
   })
 
   const errors = t.mock.method(console, "error", () => {})
-  assert.equal((await ask(`/api/immich/photos/${svg}?size=thumbnail`)).statusCode, 502)
-  assert.equal((await ask(`/api/immich/photos/${moved}?size=thumbnail`)).statusCode, 502)
-  assert.equal((await ask(`/api/immich/photos/${deleted}?size=thumbnail`)).statusCode, 404)
+  assert.equal((await ask(`/api/immich/photos/${svg}`, { size: "thumbnail" })).statusCode, 502)
+  assert.equal((await ask(`/api/immich/photos/${moved}`, { size: "thumbnail" })).statusCode, 502)
+  assert.equal((await ask(`/api/immich/photos/${deleted}`, { size: "thumbnail" })).statusCode, 404)
   assert.equal(errors.mock.callCount(), 2)
   assert.ok(!errors.mock.calls.some(({ arguments: [line] }) => line.includes(KEY)))
 
   const before = immich.asked.length
-  assert.equal((await ask(`/api/immich/photos/${PHOTO}?size=fullsize`)).statusCode, 400)
-  assert.equal((await ask("/api/immich/photos/..%2F..%2Fusers?size=preview")).statusCode, 400)
-  assert.equal((await ask("/api/immich/photos?month=2026-13")).statusCode, 400)
+  assert.equal((await ask(`/api/immich/photos/${PHOTO}`, { size: "fullsize" })).statusCode, 400)
+  assert.equal((await ask("/api/immich/photos/..%2F..%2Fusers", { size: "preview" })).statusCode, 400)
+  assert.equal((await ask("/api/immich/photos", { month: "2026-13" })).statusCode, 400)
   assert.equal(immich.asked.length, before)
 })
 
 test("the key's account and permissions are read, also when it may not read the account", async (t) => {
   let permissions = ["asset.read", "asset.view", "user.read"]
-  const { connect, ask } = await startWith(t, {
+  const { as, connect, connection, ask } = await startWith(t, {
     "/api/api-keys/me": (_, response) => void response.end(JSON.stringify({ permissions }))
   })
   await connect()
@@ -234,29 +275,105 @@ test("the key's account and permissions are read, also when it may not read the 
   assert.equal((await ask("/api/immich/account")).json().email, "anna@photos.example")
   permissions = ["asset.read"]
   assert.deepEqual((await ask("/api/immich/account")).json(), { email: null, permissions })
-  assert.equal((await ask("/api/immich/account", "")).statusCode, 400)
+  assert.equal((await ask("/api/immich/account", { key: "" })).statusCode, 400)
+  assert.equal((await as("POST", "/api/immich/account", { connection: await connection() })).statusCode, 400)
+})
+
+test("a key that passed through is in no table and no log line", async (t) => {
+  const { superuser, connect, ask } = await startWith(t, {
+    "/api/search/metadata": (_, response) => void response.writeHead(500).end()
+  })
+  await connect()
+  const lines: string[] = []
+  for (const method of ["log", "warn", "error"] as const) {
+    t.mock.method(console, method, (...parts: unknown[]) => void lines.push(parts.join(" ")))
+  }
+
+  assert.equal((await ask("/api/immich/account")).statusCode, 200)
+  assert.equal((await ask("/api/immich/photos", { month: "2026-12" })).statusCode, 502)
+  assert.equal((await ask(`/api/immich/photos/${PHOTO}`, { size: "preview" })).statusCode, 404)
+
+  assert.equal(lines.length, 1)
+  assert.ok(!lines.join().includes(KEY))
+  const { rows: tables } = await superuser.query("select tablename from pg_tables where schemaname = 'public'")
+  for (const { tablename } of tables) {
+    const { rows } = await superuser.query(`select t::text as row from "${tablename}" t`)
+    assert.ok(!rows.some(({ row }) => row.includes(KEY)), tablename)
+  }
+})
+
+test("videos, hidden photos and photos whose ID isn't a UUID don't reach the browser", async (t) => {
+  const id = (start: string) => `${start}-dc5d-4002-88a1-2a22797a003f`
+  const { connect, ask } = await startWith(t, {
+    "/api/search/metadata": (_, response) => {
+      const items = [
+        asset(PHOTO),
+        // A browser would put this ID into a request path on its own server.
+        asset("../../me"),
+        asset(id("11110000"), { type: "VIDEO" }),
+        asset(id("22220000"), { visibility: "archive" }),
+        asset(id("33330000"), { isTrashed: true })
+      ]
+      response.end(JSON.stringify({ assets: { items, nextCursor: null } }))
+    }
+  })
+  await connect()
+
+  const photos = (await ask("/api/immich/photos", { month: "2026-12" })).json()
+  assert.deepEqual(
+    photos.map((photo: { id: string }) => photo.id),
+    [PHOTO]
+  )
+})
+
+test("an answer from Immich that never ends is cut off", async (t) => {
+  let pages = 0
+  let items: object[] | null = null
+  const { connect, ask } = await startWith(t, {
+    "/api/search/metadata": (_, response) => {
+      pages++
+      if (items) return void response.end(JSON.stringify({ assets: { items, nextCursor: "next" } }))
+      // More than the server reads of one answer, and it never ends.
+      for (let part = 0; part < 17; part++) response.write("x".repeat(1 << 20))
+    }
+  })
+  await connect()
+  t.mock.method(console, "error", () => {})
+
+  assert.equal((await ask("/api/immich/photos", { month: "2026-12" })).statusCode, 502)
+  items = []
+  pages = 0
+  assert.equal((await ask("/api/immich/photos", { month: "2026-12" })).statusCode, 502)
+  assert.equal(pages, 100)
+  // More photos in a page than the server asked for.
+  items = Array.from({ length: 1001 }, () => asset(PHOTO))
+  pages = 0
+  assert.equal((await ask("/api/immich/photos", { month: "2026-12" })).statusCode, 502)
+  assert.equal(pages, 1)
 })
 
 test("a key Immich refuses answers 403, since a 401 would sign the browser out", async (t) => {
+  let status = 401
   const { connect, ask } = await startWith(t, {
-    "/api/api-keys/me": (_, response) => void response.writeHead(401).end()
+    "/api/api-keys/me": (_, response) => void response.writeHead(status).end()
   })
   await connect()
 
   const res = await ask("/api/immich/account")
   assert.equal(res.statusCode, 403)
   assert.equal(res.json().detail, "Immich doesn't accept this API key")
+  status = 403
+  assert.equal((await ask("/api/immich/account")).json().detail, "This API key is missing a permission")
 })
 
-test("an answer of another shape than Immich's is a 502", async (t) => {
+test("an answer that doesn't have the shape of Immich's is a 502", async (t) => {
   const other: Handler = (_, response) => void response.end("{}")
   const { connect, ask } = await startWith(t, { "/api/api-keys/me": other, "/api/search/metadata": other })
   await connect()
   t.mock.method(console, "error", () => {})
 
-  for (const url of ["/api/immich/account", "/api/immich/photos?month=2026-12"]) {
-    assert.equal((await ask(url)).statusCode, 502, url)
-  }
+  assert.equal((await ask("/api/immich/account")).statusCode, 502)
+  assert.equal((await ask("/api/immich/photos", { month: "2026-12" })).statusCode, 502)
 })
 
 test("looking at photos doesn't use up the limit for history reads", async (t) => {
@@ -269,16 +386,13 @@ test("looking at photos doesn't use up the limit for history reads", async (t) =
     })
 
   await exhaust(() => countSessionRead(pool, rows[0].id))
-  assert.equal((await ask("/api/immich/photos?month=2026-12")).statusCode, 200)
+  assert.equal((await ask("/api/immich/photos", { month: "2026-12" })).statusCode, 200)
   assert.equal((await as("GET", "/api/immich")).statusCode, 429)
   assert.equal((await connect()).statusCode, 429)
   assert.equal((await as("DELETE", "/api/immich")).statusCode, 429)
 
   await exhaust(() => countPhotoRead(pool, rows[0].id))
-  for (const url of [
-    "/api/immich/account",
-    "/api/immich/photos?month=2026-12",
-    `/api/immich/photos/${PHOTO}?size=preview`
-  ])
-    assert.equal((await ask(url)).statusCode, 429, url)
+  assert.equal((await ask("/api/immich/account")).statusCode, 429)
+  assert.equal((await ask("/api/immich/photos", { month: "2026-12" })).statusCode, 429)
+  assert.equal((await ask(`/api/immich/photos/${PHOTO}`, { size: "preview" })).statusCode, 429)
 })

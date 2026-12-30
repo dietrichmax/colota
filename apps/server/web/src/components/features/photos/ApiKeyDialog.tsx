@@ -4,7 +4,7 @@
  */
 
 import { type FormEvent, useLayoutEffect, useRef, useState } from "react"
-import { readImmichAccount } from "../../../api/immich.ts"
+import { type ImmichKey, readImmichAccount } from "../../../api/immich.ts"
 import { tooManyAttempts } from "../../../utils/tooManyAttempts.ts"
 import { Button } from "../../ui/Button.tsx"
 import { Dialog } from "../../ui/Dialog.tsx"
@@ -13,19 +13,30 @@ import { TextField } from "../../ui/TextField.tsx"
 import { missingText, NEEDED_TEXT } from "./keyText.ts"
 
 /** Null when the key can show photos, else what to fix. */
-async function problemOf(key: string): Promise<string | null> {
+async function problemOf(key: ImmichKey, onFailed: () => void): Promise<string | null> {
   const check = await readImmichAccount(key)
   if (check.kind === "refused") return "Immich doesn't accept this API key."
   if (check.kind === "limited") return tooManyAttempts(check.retryAfterSeconds)
-  if (check.kind === "failed") return "Checking didn't work. Try again."
+  if (check.kind === "failed") {
+    onFailed()
+    return "Checking didn't work. Try again."
+  }
   const missing = missingText(check.account)
-  return missing && `This API key lacks ${missing}. Change its permissions in Immich and try again.`
+  return missing && `This API key is missing ${missing}. Change its permissions in Immich and try again.`
 }
 
-type Props = { change: boolean; onKey: (key: string) => Promise<void>; onClose: () => void }
+type Props = {
+  change: boolean
+  /** The server's `connection`, which tells it which Immich the key is for. */
+  connection: string
+  onKey: (key: string) => Promise<void>
+  /** Called when a check fails, so the page reads the server's Immich again. An admin may have changed it. */
+  onFailed: () => void
+  onClose: () => void
+}
 
-/** Asks for the user's Immich API key and stores it once Immich took it. */
-export function ApiKeyDialog({ change, onKey, onClose }: Props) {
+/** Asks for the user's Immich API key and stores it once Immich has accepted it. */
+export function ApiKeyDialog({ change, connection, onKey, onFailed, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -38,7 +49,7 @@ export function ApiKeyDialog({ change, onKey, onClose }: Props) {
     setChecking(true)
     setError(null)
     try {
-      const problem = await problemOf(key)
+      const problem = await problemOf({ key, connection }, onFailed)
       if (!problem) {
         await onKey(key)
         ref.current?.close()

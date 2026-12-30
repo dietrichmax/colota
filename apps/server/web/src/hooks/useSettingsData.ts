@@ -21,11 +21,13 @@ const notForUsers = () => Promise.resolve(null)
  */
 export function useSettingsData(admin: boolean, recoveryKey: Uint8Array | null) {
   const immich = useLoad(readImmich)
-  const connected = Boolean(immich.data)
+  // A change of Immich's address deletes the list, so it is read again then. The list keeps the `connection` read
+  // before it, so its key is never sent to an Immich an admin connected since.
+  const connection = immich.data?.connection
   const photos = useLoad(
     useCallback(
-      () => (connected && recoveryKey ? readPhotoList(recoveryKey) : Promise.resolve(null)),
-      [connected, recoveryKey]
+      async () => (connection && recoveryKey ? { ...(await readPhotoList(recoveryKey)), connection } : null),
+      [connection, recoveryKey]
     )
   )
   return {

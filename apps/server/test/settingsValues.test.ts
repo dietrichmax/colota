@@ -45,17 +45,22 @@ test("Map shows the host of the basemap, also the one every server starts with",
 test("Immich shows the host people open, and the one the server calls while there is no other", () => {
   const immichOf = (data: Immich | null) => settingsValues(me, { immich: { data } }).immich
   const address = "http://immich:2283"
-  assert.equal(immichOf({ address, openAddress: "https://photos.example.org" }), "photos.example.org")
-  assert.equal(immichOf({ address, openAddress: null }), "immich:2283")
+  const connection = "an-id"
+  assert.equal(immichOf({ address, openAddress: "https://photos.example.org", connection }), "photos.example.org")
+  assert.equal(immichOf({ address, openAddress: null, connection }), "immich:2283")
   assert.equal(immichOf(null), "not connected")
   // What a user who is no admin gets while no address for opening it is set.
-  assert.equal(immichOf({ openAddress: null }), undefined)
+  assert.equal(immichOf({ openAddress: null, connection }), undefined)
 })
 
 test("Photos says whether the user is connected, and nothing while the history is locked", () => {
   const { empty } = PHOTO_LIST
-  assert.equal(settingsValues(me, { photos: { data: withKey(empty, "abc") } }).photos, "Immich connected")
-  assert.equal(settingsValues(me, { photos: { data: empty } }).photos, "not connected")
+  const connection = "an-id"
+  assert.equal(
+    settingsValues(me, { photos: { data: { ...withKey(empty, "abc"), connection } } }).photos,
+    "Immich connected"
+  )
+  assert.equal(settingsValues(me, { photos: { data: { ...empty, connection } } }).photos, "not connected")
   assert.equal(settingsValues(me, { photos: { data: null } }).photos, undefined)
 })
 

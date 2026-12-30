@@ -85,8 +85,8 @@ export function ImmichTab({ head, immich }: Props) {
           onClose={close}
         >
           <p>
-            Photos no longer show for anyone on this server. Everyone's API key stays saved and works again once Immich
-            is connected.
+            Nobody on this server sees photos any more. Every user's API key is deleted from this server, so everyone
+            has to connect again once Immich is back.
           </p>
         </ConfirmDialog>
       ) : (

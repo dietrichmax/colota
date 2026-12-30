@@ -35,7 +35,7 @@ export function TripPhotos({ entry, photos, source }: Props) {
     >
       <div className="trip-photos">
         {photos.slice(0, all ? undefined : FIRST).map((photo, i) => (
-          <Thumbnail key={photo.id} photo={photo} apiKey={source.key} onOpen={() => setOpened(i)} />
+          <Thumbnail key={photo.id} photo={photo} source={source} onOpen={() => setOpened(i)} />
         ))}
       </div>
       {opened !== null && (

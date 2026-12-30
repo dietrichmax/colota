@@ -122,7 +122,7 @@ test("every table with household data has forced row-level security and a househ
   )
 })
 
-test("a backup reads every table with row-level security and writes none", async () => {
+test("a backup reads every table with row-level security but the photos lists and writes none", async () => {
   const { rows } = await superuser.query<{ name: string }>(
     `select c.relname as name from pg_class c
      where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relrowsecurity
@@ -131,7 +131,8 @@ test("a backup reads every table with row-level security and writes none", async
   )
   const writing = await superuser.query("select 1 from pg_policy where polname = 'backup' and polcmd <> 'r'")
 
-  assert.deepEqual(rows, [])
+  // Their Immich API keys stay on the server they were stored on.
+  assert.deepEqual(rows, [{ name: "photos" }])
   assert.equal(writing.rowCount, 0)
 })
 

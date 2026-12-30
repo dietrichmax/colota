@@ -4,20 +4,20 @@
  */
 
 import { useCallback, useRef } from "react"
-import { type Photo, readImmich, readPhotos } from "../api/immich.ts"
+import { type ImmichKey, type Photo, readImmich, readPhotos } from "../api/immich.ts"
 import { readPhotoList } from "../photos/photoList.ts"
 import { readOnce } from "../utils/readOnce.ts"
 import { useLoad } from "./useLoad.ts"
 
-/** The user's connection to Immich, with where the browser opens it, null when admins named no address for that. */
-export type PhotoSource = { key: string; openAddress: string | null }
+/** The user's key for Immich and the address the browser opens Immich at, null when an admin gave none. */
+export type PhotoSource = ImmichKey & { openAddress: string | null }
 
 /** Null when the server or the user isn't connected. */
 async function readSource(recoveryKey: Uint8Array): Promise<PhotoSource | null> {
   const immich = await readImmich()
   if (!immich) return null
   const { key } = await readPhotoList(recoveryKey)
-  return key ? { key, openAddress: immich.openAddress } : null
+  return key ? { key, connection: immich.connection, openAddress: immich.openAddress } : null
 }
 
 type Read<T> = { current: Promise<T> | null }
@@ -34,7 +34,14 @@ export function useDayPhotos(recoveryKey: Uint8Array, date: string | null) {
     if (!connected) return null
     const kept = months.current.get(month) ?? { current: null }
     months.current.set(month, kept)
-    return { source: connected, photos: await readOnce(kept, () => readPhotos(connected.key, month)) }
+    try {
+      return { source: connected, photos: await readOnce(kept, () => readPhotos(connected, month)) }
+    } catch (error) {
+      // An admin may have connected another Immich, so Try again reads the server's Immich and the key again.
+      source.current = { current: null }
+      months.current.clear()
+      throw error
+    }
   }, [recoveryKey, month])
   return useLoad(read)
 }

@@ -14,13 +14,17 @@ import {
   refusal,
   resultOf,
   send,
-  sendForDialog
+  sendForDialog,
+  sendJson
 } from "./request.ts"
 
-/** Where admins connected Immich; `address`, which the server calls, comes only to admins. */
-export type Immich = { address?: string; openAddress: string | null }
+/** The Immich an admin connected. Only admins get `address`, the one the server uses. */
+export type Immich = { address?: string; openAddress: string | null; connection: string }
 
-/** `takenAt` is the camera's local clock read as UTC seconds, since many name no time zone. */
+/** A user's API key and the server's `connection` when the browser read the key. The server refuses an older one. */
+export type ImmichKey = { key: string; connection: string }
+
+/** `takenAt` is the camera's local time read as UTC seconds, as many store no time zone. */
 export type Photo = { id: string; takenAt: number; latitude?: number; longitude?: number; camera: boolean }
 
 export type ImmichAccount = { email: string | null; permissions: string[] }
@@ -44,34 +48,35 @@ export async function removeImmich(): Promise<void> {
   await accepted("DELETE /api/immich", await sendForDialog("/api/immich", { method: "DELETE" }))
 }
 
-const withKey = (key: string): RequestInit => ({ headers: { "x-immich-key": key } })
-
 export type ImmichAccountResult =
   { kind: "ok"; account: ImmichAccount } | { kind: "refused" } | Limited | { kind: "failed" }
 
-/** Whose the key is and what it may do, or `refused` when Immich doesn't know it. */
-export async function readImmichAccount(key: string): Promise<ImmichAccountResult> {
-  const res = await sendForDialog("/api/immich/account", withKey(key))
+/** The key's user and permissions, or `refused` when Immich doesn't accept the key. */
+export async function readImmichAccount({ key, connection }: ImmichKey): Promise<ImmichAccountResult> {
+  const res = await sendForDialog("/api/immich/account", jsonInit({ key, connection }))
   if (!res?.ok) return kindOf(res, { 400: "refused", 403: "refused" })
   const valid = (body: ImmichAccount) => isObject(body) && Array.isArray(body.permissions)
-  return { kind: "ok", account: await bodyOf("GET /api/immich/account", res, valid) }
+  return { kind: "ok", account: await bodyOf("POST /api/immich/account", res, valid) }
 }
 
-/** The user's photos of a month, such as `2026-12`, and of the day before and after it, by time. */
-export const readPhotos = async (key: string, month: string) =>
+/** The user's photos of a month, such as `2026-12`, and of the day before and after it, sorted by time. */
+export const readPhotos = async ({ key, connection }: ImmichKey, month: string) =>
   bodyOf<Photo[]>(
-    "GET /api/immich/photos",
-    await send(`/api/immich/photos?month=${month}`, withKey(key)),
+    "POST /api/immich/photos",
+    await sendJson("/api/immich/photos", { key, connection, month }),
     Array.isArray
   )
 
 /** Immich's smaller copy of a photo. */
 export async function readPhoto(
-  key: string,
+  { key, connection }: ImmichKey,
   id: string,
   size: "thumbnail" | "preview",
   signal: AbortSignal
 ): Promise<Blob> {
-  const res = await send(`/api/immich/photos/${id}?size=${size}`, { ...withKey(key), signal })
-  return (await accepted("GET /api/immich/photos/:id", res)).blob()
+  const res = await send(`/api/immich/photos/${encodeURIComponent(id)}`, {
+    ...jsonInit({ key, connection, size }),
+    signal
+  })
+  return (await accepted("POST /api/immich/photos/:id", res)).blob()
 }

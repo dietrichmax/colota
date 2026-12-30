@@ -4,7 +4,7 @@ import { test } from "node:test"
 import { fromBase64 } from "../web/src/history/bytes.ts"
 import { blockKeyOf } from "../web/src/history/keys.ts"
 import { sealJson } from "../web/src/history/sealedJson.ts"
-import { PHOTO_LIST, withKey } from "../web/src/photos/photoList.ts"
+import { PHOTO_LIST, storeKey, withKey } from "../web/src/photos/photoList.ts"
 import { openList, sealList } from "../web/src/utils/sealedList.ts"
 
 const blockKey = await blockKeyOf(new Uint8Array(32).fill(7))
@@ -31,6 +31,13 @@ test("connecting stores the API key and disconnecting removes only that", async 
 
   const disconnected = withKey(stored!, null)
   assert.deepEqual(disconnected, { fields: later, entries: later.photos, key: null })
+})
+
+test("no key is stored with a seed that locking filled with zeros", async (t) => {
+  // With no list to open first, a first list would be sealed under a key anyone can derive.
+  const sent = t.mock.method(globalThis, "fetch", async () => Response.json({ version: 0, photos: null }))
+  await assert.rejects(storeKey(new Uint8Array(32), KEY), /locked/)
+  assert.equal(sent.mock.callCount(), 0)
 })
 
 test("a key with characters a request header can't hold is ignored, and a list without photos doesn't open", async () => {
