@@ -1332,6 +1332,7 @@
   "transfer.err.busy": "Már fut egy másik importálás.",
   "transfer.err.expired": "A kiválasztott fájl elérése lejárt. Válaszd ki újra.",
   "transfer.err.noServer": "Nincs szerver, amelyre sorba állíthatná. Importálj sorba állítás nélkül, vagy előbb állíts be szervert a Kapcsolat oldalon.",
+  "transfer.err.noSpace": "Nincs elég szabad hely a fájl importálásához.",
   "transfer.err.stopped": "Az importálás megszakadt. Válaszd ki újra a fájlt a többi pont hozzáadásához. A már importált pontokat kihagyja.",
   "transfer.err.unreadable": "A fájlt nem sikerült beolvasni.",
   "transfer.err.unsupported": "A Colota nem ismerte fel ezt a fájlt. Ezeket olvassa: {{formats}}; a DOCTYPE-ot tartalmazó XML-fájlokat elutasítja.",

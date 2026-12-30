@@ -1,6 +1,7 @@
 package com.Colota.bridge
 
 import android.content.Context
+import android.database.sqlite.SQLiteFullException
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import com.Colota.data.DatabaseHelper
@@ -165,6 +166,22 @@ class ImportServiceModuleTest {
             unmockkObject(LocationImporter)
         }
         assertEquals(3, stage().getInt("newRows"))
+    }
+
+    @Test
+    fun `a preview stopped for lack of storage says so, as the file itself is readable`() {
+        mockkObject(LocationImporter)
+        try {
+            every { LocationImporter.preview(any(), any(), any(), any(), any(), any()) } throws SQLiteFullException()
+            val file = File(context.cacheDir, "large.csv").apply { writeBytes(THREE_CSV.toByteArray()) }
+            val promise = mockk<Promise>(relaxed = true)
+
+            module.importLocationsFromFile(Uri.fromFile(file).toString(), promise)
+
+            verify(timeout = 5_000) { promise.reject("E_IMPORT_NO_SPACE", any<String>()) }
+        } finally {
+            unmockkObject(LocationImporter)
+        }
     }
 
     @Test

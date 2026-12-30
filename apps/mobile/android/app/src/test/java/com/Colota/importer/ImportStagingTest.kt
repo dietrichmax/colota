@@ -104,6 +104,21 @@ class ImportStagingTest {
     }
 
     @Test
+    fun `staging also leaves room for its own size, since the commit writes the staged rows again`() {
+        val free = 51L * 1024 * 1024
+        staging.close()
+        staging = ImportStaging.create(cacheDir) { free }
+        val page = ImportStaging.PAGE_ROWS
+        val note = "n".repeat(3_000)
+
+        // A page of plain rows stays under the 1 MB above the floor, a page with these notes takes 15 MB.
+        assertEquals(page, staging.fill { out -> repeat(page) { out(row(it.toLong())) } })
+        assertThrows(SQLiteFullException::class.java) {
+            staging.fill { out -> repeat(page) { out(row(100_000L + it).copy(note = note)) } }
+        }
+    }
+
+    @Test
     fun `closing deletes the file, and a new staging clears what a killed process left`() {
         val dir = File(cacheDir, "import")
         staging.close()

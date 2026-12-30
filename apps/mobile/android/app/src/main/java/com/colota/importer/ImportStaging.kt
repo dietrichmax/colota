@@ -53,8 +53,10 @@ class ImportStaging private constructor(
                 read { row ->
                     bind(insert, row)
                     insert.executeInsert()
-                    // A small archive can unpack to any number of rows, so staging stops before storage is full.
-                    if (++offered % PAGE_ROWS == 0 && freeBytes() < MIN_FREE_BYTES) throw SQLiteFullException()
+                    // A small archive can unpack to any number of rows, and the commit writes them a second time.
+                    if (++offered % PAGE_ROWS == 0 && freeBytes() < MIN_FREE_BYTES + file.length()) {
+                        throw SQLiteFullException()
+                    }
                 }
                 db.setTransactionSuccessful()
             } finally {

@@ -5,6 +5,7 @@
 
 package com.Colota.bridge
 
+import android.database.sqlite.SQLiteFullException
 import android.net.Uri
 import com.Colota.data.DatabaseHelper
 import com.Colota.importer.CommitOptions
@@ -125,6 +126,9 @@ class ImportServiceModule(reactContext: ReactApplicationContext) :
             } catch (e: UnsupportedFormatException) {
                 AppLogger.w(TAG, "Unsupported import format: ${e.message}")
                 promise.reject("E_IMPORT_UNSUPPORTED", e.message ?: "Unsupported file format")
+            } catch (e: SQLiteFullException) {
+                AppLogger.w(TAG, "Import preview stopped: not enough free storage")
+                promise.reject("E_IMPORT_NO_SPACE", "Not enough free storage")
             } catch (e: Exception) {
                 // A parser's message quotes the file, so the log and JS get the failure's type and place only.
                 val failure = "${e.javaClass.simpleName} at ${e.stackTrace.firstOrNull()}"
