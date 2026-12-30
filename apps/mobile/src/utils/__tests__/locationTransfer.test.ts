@@ -218,7 +218,7 @@ describe("importErrorMessage", () => {
     expect(importErrorMessage("E_BUSY")).toBe("Another import is already running.")
   })
 
-  it("tells a preview stopped for lack of storage apart from a file that can't be read", () => {
+  it("tells an import stopped for lack of storage apart from a file that can't be read", () => {
     expect(importErrorMessage("E_IMPORT_NO_SPACE")).toBe("There is not enough free space to import this file.")
   })
 

@@ -176,7 +176,8 @@ class ImportServiceModule(reactContext: ReactApplicationContext) :
                 // Pages commit one by one, so the staged rows go after any failure; a new pick dedups what went in.
                 clearStash()
                 AppLogger.e(TAG, "commitImport failed", e)
-                promise.reject("E_IMPORT_COMMIT_FAILED", e.message ?: "Import commit failed", e)
+                val code = if (e is SQLiteFullException) "E_IMPORT_NO_SPACE" else "E_IMPORT_COMMIT_FAILED"
+                promise.reject(code, e.message ?: "Import commit failed", e)
             } finally {
                 operationMutex.unlock()
             }

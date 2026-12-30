@@ -109,6 +109,21 @@ class ImportServiceModuleTest {
     }
 
     @Test
+    fun `a commit that fills the storage says so, since choosing the file again would fill it again`() {
+        stage()
+        mockkObject(LocationImporter)
+        try {
+            every { LocationImporter.commit(any(), any(), any()) } throws SQLiteFullException()
+
+            val failed = commit()
+
+            verify(timeout = 5_000) { failed.reject("E_IMPORT_NO_SPACE", any<String>(), any<Throwable>()) }
+        } finally {
+            unmockkObject(LocationImporter)
+        }
+    }
+
+    @Test
     fun `queueing without a server keeps the staged file, so the import can go in without queueing`() {
         stage()
 

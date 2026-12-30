@@ -104,17 +104,22 @@ class ImportStagingTest {
     }
 
     @Test
-    fun `staging also leaves room for its own size, since the commit writes the staged rows again`() {
-        val free = 51L * 1024 * 1024
+    fun `staging leaves room for twice its own size, since the commit's copy of the rows is larger`() {
+        var free = Long.MAX_VALUE
         staging.close()
         staging = ImportStaging.create(cacheDir) { free }
         val page = ImportStaging.PAGE_ROWS
         val note = "n".repeat(3_000)
+        staging.fill { out -> repeat(page) { out(row(it.toLong()).copy(note = note)) } }
+        val staged = File(cacheDir, "import/rows.db").length()
+        val needed = 50L * 1024 * 1024 + 2 * staged
 
-        // A page of plain rows stays under the 1 MB above the floor, a page with these notes takes 15 MB.
-        assertEquals(page, staging.fill { out -> repeat(page) { out(row(it.toLong())) } })
+        // A page of plain rows adds far less than the megabyte of slack.
+        free = needed + 1024 * 1024
+        assertEquals(page, staging.fill { out -> repeat(page) { out(row(100_000L + it)) } })
+        free = needed - 1
         assertThrows(SQLiteFullException::class.java) {
-            staging.fill { out -> repeat(page) { out(row(100_000L + it).copy(note = note)) } }
+            staging.fill { out -> repeat(page) { out(row(200_000L + it)) } }
         }
     }
 

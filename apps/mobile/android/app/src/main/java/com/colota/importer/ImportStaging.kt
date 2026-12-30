@@ -53,8 +53,8 @@ class ImportStaging private constructor(
                 read { row ->
                     bind(insert, row)
                     insert.executeInsert()
-                    // A small archive can unpack to any number of rows, and the commit writes them a second time.
-                    if (++offered % PAGE_ROWS == 0 && freeBytes() < MIN_FREE_BYTES + file.length()) {
+                    // A small archive can unpack to any number of rows, and the commit's copy with its index is larger.
+                    if (++offered % PAGE_ROWS == 0 && freeBytes() < MIN_FREE_BYTES + 2 * file.length()) {
                         throw SQLiteFullException()
                     }
                 }
