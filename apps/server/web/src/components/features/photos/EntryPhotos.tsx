@@ -6,17 +6,19 @@
 import { useState } from "react"
 import type { Photo } from "../../../api/immich.ts"
 import type { Entry } from "../../../history/timeline.ts"
-import type { PhotoSource } from "../../../hooks/useDayPhotos.ts"
+import type { PhotoSource } from "../../../photos/photoAccess.ts"
 import { PhotoDialog } from "./PhotoDialog.tsx"
 import { Thumbnail } from "./Thumbnail.tsx"
+import { timeText } from "./photoText.ts"
 import "./EntryPhotos.css"
 
 const SHOWN = 5
 
-type Props = { entry: Entry; photos: Photo[]; source: PhotoSource }
+type Props = { entry: Entry; photos: Photo[]; source: PhotoSource; onHide: (photo: Photo) => Promise<boolean> }
 
 /** The first photos of a stay or trip, in its row. A click opens one large, where the arrows go through all of them. */
-export function EntryPhotos({ entry, photos, source }: Props) {
+export function EntryPhotos({ entry, photos, source, onHide }: Props) {
+  const more = photos.length - SHOWN
   const [opened, setOpened] = useState<number | null>(null)
   return (
     <div className="entry-photos">
@@ -25,12 +27,23 @@ export function EntryPhotos({ entry, photos, source }: Props) {
           key={photo.id}
           photo={photo}
           source={source}
-          more={i === SHOWN - 1 ? photos.length - SHOWN : 0}
+          over={
+            i === SHOWN - 1 && more > 0
+              ? { text: `+${more}`, label: `Photo, ${timeText(photo)}, and ${more} more` }
+              : undefined
+          }
           onOpen={() => setOpened(i)}
         />
       ))}
       {opened !== null && (
-        <PhotoDialog entry={entry} photos={photos} first={opened} source={source} onClose={() => setOpened(null)} />
+        <PhotoDialog
+          entryOf={() => entry}
+          photos={photos}
+          first={opened}
+          source={source}
+          onHide={onHide}
+          onClose={() => setOpened(null)}
+        />
       )}
     </div>
   )

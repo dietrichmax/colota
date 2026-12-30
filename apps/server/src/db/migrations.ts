@@ -475,5 +475,23 @@ export const migrations = [
   create policy kept_over on sessions for update
     using (current_setting('app.expired_sweep', true) = 'on' and kept_until <= now())
     with check (current_setting('app.expired_sweep', true) = 'on' and kept_key is null);
+  `,
+  `
+  -- Which photos the account hides and at which places it shows none, sealed by the browser (FORMATS.md) and replaced
+  -- whole. A table of its own, so it is in the backups and outlives the Immich API key in photos.
+  create table if not exists photo_choices (
+    user_id uuid primary key,
+    household_id uuid not null,
+    version int not null check (version >= 1),
+    choices bytea not null,
+    foreign key (household_id, user_id) references users (household_id, id) on delete cascade
+  );
+  alter table photo_choices enable row level security;
+  alter table photo_choices force row level security;
+  drop policy if exists household on photo_choices;
+  create policy household on photo_choices
+    using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
+  drop policy if exists backup on photo_choices;
+  create policy backup on photo_choices for select using (current_setting('app.backup', true) = 'on');
   `
 ]

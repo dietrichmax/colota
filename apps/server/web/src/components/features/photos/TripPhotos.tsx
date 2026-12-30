@@ -6,7 +6,7 @@
 import { useState } from "react"
 import type { Photo } from "../../../api/immich.ts"
 import type { TripEntry } from "../../../history/timeline.ts"
-import type { PhotoSource } from "../../../hooks/useDayPhotos.ts"
+import type { PhotoSource } from "../../../photos/photoAccess.ts"
 import { Button } from "../../ui/Button.tsx"
 import { Rows } from "../../ui/Rows.tsx"
 import { PhotoDialog } from "./PhotoDialog.tsx"
@@ -15,10 +15,10 @@ import "./TripPhotos.css"
 
 const FIRST = 8
 
-type Props = { entry: TripEntry; photos: Photo[]; source: PhotoSource }
+type Props = { entry: TripEntry; photos: Photo[]; source: PhotoSource; onHide: (photo: Photo) => Promise<boolean> }
 
 /** The photos of a trip on its page. */
-export function TripPhotos({ entry, photos, source }: Props) {
+export function TripPhotos({ entry, photos, source, onHide }: Props) {
   const [all, setAll] = useState(false)
   const [opened, setOpened] = useState<number | null>(null)
   return (
@@ -39,7 +39,14 @@ export function TripPhotos({ entry, photos, source }: Props) {
         ))}
       </div>
       {opened !== null && (
-        <PhotoDialog entry={entry} photos={photos} first={opened} source={source} onClose={() => setOpened(null)} />
+        <PhotoDialog
+          entryOf={() => entry}
+          photos={photos}
+          first={opened}
+          source={source}
+          onHide={onHide}
+          onClose={() => setOpened(null)}
+        />
       )}
     </Rows>
   )

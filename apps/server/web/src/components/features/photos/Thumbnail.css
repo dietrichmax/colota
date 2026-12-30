@@ -18,7 +18,7 @@
 }
 
 /* White on a dark layer in both themes, since a photo lies under it. */
-.thumbnail-more {
+.thumbnail-over {
   position: absolute;
   inset: 0;
   display: grid;

@@ -117,7 +117,7 @@ To restore a backup on this server, pick it under **Settings**, **Backups** and 
 
 The server then holds exactly what the backup holds, except live links and the trash. The trash comes back empty, so what lay in it at the backup shows in the history again. The server first saves the current state as a backup of its own, and a restore that fails changes nothing else. Requests to the server can fail while the restore runs, and it needs free disk space of about three times the database's size. A backup from an older version is brought up to date as it is restored. One from a newer version needs that version or a later one, and the list names it.
 
-Access, the backup schedule and the maps come back as they were at the backup. A phone or browser removed since then can get in again and a changed password is the old one again, so remove them and change it again after the restore. A phone paired since then has to be paired again. Every live link ends, so share a new one if you still need it. Backups don't contain Immich API keys, so everyone has to connect Immich again under **Settings**, **Photos**. The recording phone notices the restore at its next sync and sends the points the backup lacks again.
+Access, the backup schedule and the maps come back as they were at the backup. A phone or browser removed since then can get in again and a changed password is the old one again, so remove them and change it again after the restore. A phone paired since then has to be paired again. Every live link ends, so share a new one if you still need it. Backups don't contain Immich API keys, so everyone has to connect Immich again under **Settings**, **Photos**. Hidden photos are the ones hidden at the backup. The recording phone notices the restore at its next sync and sends the points the backup lacks again.
 
 > [!WARNING]
 >
@@ -196,7 +196,7 @@ If the map says **Map unavailable**, the browser couldn't load its style. Check 
 
 ## Photos from Immich
 
-With [Immich](https://immich.app) 3.2 or newer connected, a day in the history shows the photos you took at its visits and on its trips. The page of a trip shows them too. Photos stay in Immich.
+With [Immich](https://immich.app) 3.2 or newer connected, a day in the history shows the photos you took at its visits and on its trips. The page of a trip shows them too, and the page of a named place the photos from all your visits there. Photos stay in Immich.
 
 An admin connects Immich once for everyone:
 
@@ -220,6 +220,15 @@ A photo shows at a visit or trip when the time on the camera's clock and the pla
 
 Only your own photos show, without archived and deleted ones, videos and those a partner shares with you.
 
+The page of a place looks through the months you were there, newest first, until it has found five photos or searched twelve months. **All** or the number on the last photo opens the photos by visit, and **Show older photos** there loads the next twelve months.
+
+To leave photos out:
+
+- **Hide in Colota** below an open photo hides it everywhere in Colota. It stays in Immich. **Settings**, **Photos**, **Hidden photos** lists the hidden ones, and **Show again** brings one back.
+- **Edit** on the page of a place has **Show photos from Immich here**. Switched off, neither the page nor your visits there in the history show photos. Photos from trips still show. When you merge two places, photos stay off if they were off at either.
+
+Hidden photos and these switches stay when you disconnect Immich, and backups contain them. If you connect a different Immich, the same photos have new IDs there, so hidden ones show again.
+
 **Disconnect** under **Settings**, **Photos** deletes your key from Colota. It still works in Immich, so delete it there too. **Remove** under **Settings**, **Immich** turns photos off for everyone and deletes every user's key from Colota. Changing the **Address Colota uses** deletes the keys too, since they belong to the Immich at the old address. So does restoring a backup, since backups don't contain the keys. Everyone then has to connect again under **Settings**, **Photos**.
 
 An admin chooses the address every user's key is sent to, so don't leave a browser signed in as admin where others can use it.
@@ -235,7 +244,8 @@ The phone encrypts the history before it uploads it, and so does the browser for
 - which live links run, from which phone and until when, and how many encrypted blocks each holds and when they arrive, but not the key in the link, so no position
 - which blocks an import in the browser wrote and, until that browser signs out, which browser started it
 - roughly how many places each user named, from the size of their encrypted list, and how often it changed, but no name and no position
-- each user's Immich API key while a request passes it on, with the photos, their times and locations and the months that are opened. The key is stored encrypted like the history, so anyone who unlocks the history with the password or the recovery key can read it too. The server neither stores nor logs the photos
+- roughly how many photos each user hid and how many places show none, from the size of their encrypted list, and how often it changed. The list doesn't tell the server which ones, but it sees which photos **Hidden photos** loads
+- each user's Immich API key while a request passes it on, with the photos, their times and locations and the months your browser asks for. The page of a place asks only for months you were there, without naming the place. The key is stored encrypted like the history, so anyone who unlocks the history with the password or the recovery key can read it too. The server neither stores nor logs the photos
 - the IP address of every request, also the phone's on each upload, which tells roughly where it is, and that of everyone who opens a live link. Colota Server writes no access log, but a reverse proxy in front of it may
 
 For reading in the browser the server also keeps each user's recovery key, encrypted with a key derived from their password. Anyone with a copy of the database can try passwords against it offline. A long password makes that slow, and the browser asks for at least 12 characters for every new password.

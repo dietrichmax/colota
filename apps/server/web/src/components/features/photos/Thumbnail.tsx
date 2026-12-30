@@ -3,32 +3,38 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
+import { useRef } from "react"
 import type { ImmichKey, Photo } from "../../../api/immich.ts"
 import { usePhotoImage } from "../../../hooks/usePhotoImage.ts"
+import { useSeen } from "../../../hooks/useSeen.ts"
 import { timeText } from "./photoText.ts"
 import "./Thumbnail.css"
 
 type Props = {
   photo: Photo
   source: ImmichKey
-  /** How many photos come after this one, shown over it. */
-  more?: number
+  /** `preview` for a tile larger than Immich's thumbnails. */
+  size?: "thumbnail" | "preview"
+  /** A text over the photo, such as "+3", with what the button is then called. */
+  over?: { text: string; label: string }
   onOpen: () => void
 }
 
-/** A square thumbnail that opens the photo large. */
-export function Thumbnail({ photo, source, more = 0, onOpen }: Props) {
-  const { image } = usePhotoImage(source, photo.id, "thumbnail")
-  const label = `Photo, ${timeText(photo)}`
+/** A square thumbnail that opens the photo large. It loads once it comes into view. */
+export function Thumbnail({ photo, source, size = "thumbnail", over, onOpen }: Props) {
+  const ref = useRef<HTMLButtonElement>(null)
+  const seen = useSeen(ref)
+  const { image } = usePhotoImage(source, seen ? photo.id : null, size)
   return (
     <button
+      ref={ref}
       type="button"
       className="thumbnail pressable"
-      aria-label={more ? `${label}, and ${more} more` : label}
+      aria-label={over?.label ?? `Photo, ${timeText(photo)}`}
       onClick={onOpen}
     >
       {image && <img src={image} alt="" />}
-      {more > 0 && <span className="thumbnail-more">+{more}</span>}
+      {over && <span className="thumbnail-over">{over.text}</span>}
     </button>
   )
 }

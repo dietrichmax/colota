@@ -7,10 +7,12 @@ test("every page and settings section reads back from its own address, so a relo
     { page: "history", tab: null },
     { page: "places", tab: null },
     { page: "places", tab: null, placeId: "AAAAAAAAAAAAAAAAAAAAAg" },
+    { page: "places", tab: null, placeId: "AAAAAAAAAAAAAAAAAAAAAg", photos: true },
     { page: "settings", tab: null },
     ...SETTINGS_TABS.map((tab): Route => ({ page: "settings", tab })),
     { page: "addPhone", tab: null },
     { page: "import", tab: null },
+    { page: "hiddenPhotos", tab: null },
     { page: "trip", tab: null, date: "2026-12-13", start: 1_797_142_680 }
   ]
   for (const route of routes) assert.deepEqual(routeFrom(routeHash(route)), route)

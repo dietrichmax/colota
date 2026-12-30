@@ -6,40 +6,55 @@
 import { type KeyboardEvent, type TouchEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { Photo } from "../../../api/immich.ts"
 import type { Entry } from "../../../history/timeline.ts"
-import type { PhotoSource } from "../../../hooks/useDayPhotos.ts"
 import { usePhotoImage } from "../../../hooks/usePhotoImage.ts"
+import type { PhotoSource } from "../../../photos/photoAccess.ts"
+import { Button } from "../../ui/Button.tsx"
 import { IconButton } from "../../ui/IconButton.tsx"
-import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, ExternalLinkIcon } from "../../ui/icons.tsx"
+import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, ExternalLinkIcon, HideIcon } from "../../ui/icons.tsx"
 import { duringText, takenText } from "./photoText.ts"
 import "./PhotoDialog.css"
 
 const SWIPE_PX = 50
 
 type Props = {
-  entry: Entry
+  /** The visit or trip a photo was taken on. */
+  entryOf: (photo: Photo) => Entry
   photos: Photo[]
   /** The photo to start with, by its place in `photos`. */
   first: number
   source: PhotoSource
+  /** Takes the photo out of `photos`, false when that failed. */
+  onHide: (photo: Photo) => Promise<boolean>
   onClose: () => void
 }
 
 /** One photo on the whole window. The arrow buttons and keys and a swipe go through the others. Open while mounted. */
-export function PhotoDialog({ entry, photos, first, source, onClose }: Props) {
+export function PhotoDialog({ entryOf, photos, first, source, onHide, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
-  const [index, setIndex] = useState(first)
-  // Fewer photos can match once the places have loaded.
-  const photo = photos[Math.min(index, photos.length - 1)]
+  const [picked, setPicked] = useState(first)
+  // Hiding a photo leaves fewer, as can the places once they have loaded.
+  const index = Math.min(picked, photos.length - 1)
+  const photo = photos[index]
   const { image, failed } = usePhotoImage(source, photo.id, "preview")
   const touchedAt = useRef<number | null>(null)
+  const hiding = useRef(false)
 
   useLayoutEffect(() => ref.current?.showModal(), [])
   // The arrow button goes away at the first and last photo. Without its focus the arrow keys would stop working.
   useEffect(() => {
     if (!ref.current?.contains(document.activeElement)) ref.current?.focus()
-  }, [index])
+  }, [photo.id])
 
-  const step = (by: number) => setIndex((index) => Math.max(0, Math.min(photos.length - 1, index + by)))
+  const step = (by: number) => setPicked(Math.max(0, Math.min(photos.length - 1, index + by)))
+
+  // The button isn't disabled meanwhile, which would take the focus and with it the arrow keys out of the dialog.
+  async function hide() {
+    if (hiding.current) return
+    hiding.current = true
+    const hidden = await onHide(photo)
+    hiding.current = false
+    if (hidden && photos.length === 1) onClose()
+  }
 
   function onKeyDown({ key }: KeyboardEvent) {
     if (key === "ArrowLeft") step(-1)
@@ -85,19 +100,25 @@ export function PhotoDialog({ entry, photos, first, source, onClose }: Props) {
             <p className="photo-taken" aria-live="polite">
               {taken}
             </p>
-            <p className="photo-during">{duringText(entry)}</p>
+            <p className="photo-during">{duringText(entryOf(photo))}</p>
           </div>
-          {source.openAddress && (
-            <a
-              className="button photo-open"
-              href={`${source.openAddress}/photos/${encodeURIComponent(photo.id)}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <ExternalLinkIcon />
-              Open in Immich
-            </a>
-          )}
+          <div className="photo-actions">
+            <Button onClick={hide}>
+              <HideIcon />
+              Hide in Colota
+            </Button>
+            {source.openAddress && (
+              <a
+                className="button"
+                href={`${source.openAddress}/photos/${encodeURIComponent(photo.id)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <ExternalLinkIcon />
+                Open in Immich
+              </a>
+            )}
+          </div>
         </figcaption>
       </figure>
       {index > 0 && (

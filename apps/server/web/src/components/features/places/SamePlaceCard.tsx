@@ -24,6 +24,8 @@ type Props = {
   stays: readonly HistoryStay[] | null
   visits: Map<string, Visit[]> | null
   change: (edit: (list: PlaceList) => PlaceList) => Promise<void>
+  /** Merges `other` into `place`; throws when that fails. */
+  onMerge: () => Promise<void>
   /** Called once the two are merged or kept apart. */
   onDone: () => void
 }
@@ -31,7 +33,7 @@ type Props = {
 const countIn = (visits: Map<string, Visit[]>, id: string) => visits.get(id)?.length ?? 0
 
 /** Asks whether `other` is the same place as `place`, with Merge and Keep apart. */
-export function SamePlaceCard({ place, other, distance, list, stays, visits, change, onDone }: Props) {
+export function SamePlaceCard({ place, other, distance, list, stays, visits, change, onMerge, onDone }: Props) {
   const titleId = useId()
   const [asking, setAsking] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -88,7 +90,7 @@ export function SamePlaceCard({ place, other, distance, list, stays, visits, cha
           radius={mergedRadius(place, other)}
           counts={counts}
           onMerge={async () => {
-            await change((list) => merged(list, place.id, other.id))
+            await onMerge()
             onDone()
           }}
           onClose={() => setAsking(false)}

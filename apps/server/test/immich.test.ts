@@ -134,6 +134,18 @@ test("a key stored or read for one Immich address is never sent to another", asy
   assert.equal(await lists(), 0)
 })
 
+test("hidden photos stay hidden when an admin changes or removes the address of Immich", async (t) => {
+  const { superuser, as, connect } = await startWith(t)
+  const other = await fakeImmich(t)
+  await connect()
+  await superuser.query(
+    "insert into photo_choices (user_id, household_id, version, choices) select id, household_id, 1, '' from users"
+  )
+  assert.equal((await connect({ address: other.address })).statusCode, 204)
+  assert.equal((await as("DELETE", "/api/immich")).statusCode, 204)
+  assert.equal((await superuser.query("select from photo_choices")).rowCount, 1)
+})
+
 test("only an admin removes Immich", async (t) => {
   const { as, connect, read, ask, addBen } = await startWith(t)
   const ben = await addBen()

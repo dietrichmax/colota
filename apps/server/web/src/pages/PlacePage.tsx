@@ -3,9 +3,13 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react"
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { HistoryRow } from "../components/features/history/HistoryRow.tsx"
 import { LazyPlaceMap } from "../components/features/map/LazyPlaceMap.tsx"
+import { AllPlacePhotos } from "../components/features/photos/AllPlacePhotos.tsx"
+import { PhotoDialog } from "../components/features/photos/PhotoDialog.tsx"
+import { countText } from "../components/features/photos/photoText.ts"
+import { PlacePhotos } from "../components/features/photos/PlacePhotos.tsx"
 import { NamePlaceDialog } from "../components/features/places/NamePlaceDialog.tsx"
 import { PlacesStatus } from "../components/features/places/PlacesStatus.tsx"
 import {
@@ -20,15 +24,21 @@ import { SamePlaceCard } from "../components/features/places/SamePlaceCard.tsx"
 import { Button } from "../components/ui/Button.tsx"
 import { ConfirmDialog } from "../components/ui/ConfirmDialog.tsx"
 import { DetailHead } from "../components/ui/DetailHead.tsx"
+import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
 import { IconButton } from "../components/ui/IconButton.tsx"
 import { RenameIcon, TrashIcon } from "../components/ui/icons.tsx"
 import { Rows } from "../components/ui/Rows.tsx"
+import { Snackbar } from "../components/ui/Snackbar.tsx"
 import { Stats } from "../components/ui/Stats.tsx"
 import type { HistoryStays } from "../hooks/useHistoryStays.ts"
+import { useMediaQuery } from "../hooks/useMediaQuery.ts"
 import { useMounted } from "../hooks/useMounted.ts"
+import { usePlacePhotos } from "../hooks/usePlacePhotos.ts"
 import { usePlaces } from "../hooks/usePlaces.ts"
+import type { EditNote } from "../hooks/useTripEdits.ts"
 import { withoutPlace, withPlace } from "../../../../../packages/shared/src/places.ts"
-import { samePlaceAs } from "../places/mergePlaces.ts"
+import { type PhotoChoices, withPhotosMerged, withPlacePhotos } from "../photos/photoChoices.ts"
+import { merged, samePlaceAs } from "../places/mergePlaces.ts"
 import { type Visit, visitsOf } from "../places/visits.ts"
 import { today } from "../utils/dates.ts"
 
@@ -44,11 +54,14 @@ type Props = {
   backLabel: string
   onBack: () => void
   onOpenVisit: (visit: Visit) => void
+  /** Whether all photos of the place are open, in place of the map or on a phone of the page. */
+  photosOpen: boolean
+  onPhotos: (open: boolean) => void
   /** Opens the map layers in Settings, for an admin. */
   onManageLayers?: () => void
 }
 
-/** One named place: its numbers and its visits, newest first, beside a map of its circle, with Edit and Delete, and Merge for a place it overlaps. */
+/** One named place: its numbers and its visits, newest first, beside a map of its circle, with Edit and Delete, and Merge for a place it overlaps. Its photos from Immich show between the two. */
 export function PlacePage({
   placeId,
   recoveryKey,
@@ -58,6 +71,8 @@ export function PlacePage({
   backLabel,
   onBack,
   onOpenVisit,
+  photosOpen,
+  onPhotos,
   onManageLayers
 }: Props) {
   const { places, list, failed, change } = usePlaces(recoveryKey)
@@ -67,8 +82,6 @@ export function PlacePage({
   const heading = useRef<HTMLHeadingElement>(null)
   // A delete that ends after the page was left doesn't pull the user back to the list.
   const here = useMounted()
-
-  useEffect(() => heading.current?.focus(), [])
 
   // The button that was pressed goes with the card once two places are merged or kept apart.
   useEffect(() => {
@@ -81,15 +94,102 @@ export function PlacePage({
     [places, stays]
   )
   const visits = byPlace && (byPlace.get(placeId) ?? [])
+  const phone = useMediaQuery("(max-width: 700px)")
+  const [note, setNote] = useState<EditNote | null>(null)
+  const closeNote = useCallback(() => setNote(null), [])
+  const photos = usePlacePhotos(recoveryKey, placeId, places, visits, setNote)
+  const { source } = photos
+  const [opened, setOpened] = useState<number | null>(null)
+  const showAll = photosOpen && source && (photos.photos.length > 0 || !photos.complete)
+  const allHeading = useRef<HTMLHeadingElement>(null)
+  const photosTitle = photos.complete ? countText(photos.photos.length) : "Photos"
   const same = place && list && samePlaceAs(place, list)
   const now = today()
   const stats = visits && placeStats(visits)
+
+  useEffect(() => {
+    if (showAll && phone) scrollTo(0, 0)
+    ;(showAll && !phone ? allHeading : heading).current?.focus()
+    // Only opening and closing the photos moves the focus, not a window that got narrower.
+  }, [Boolean(showAll)])
+
+  const changePhotos = (edit: (list: PhotoChoices) => PhotoChoices) =>
+    photos.change(edit).catch((cause) => {
+      // The dialogs' own texts for a full or unreadable list are about the places.
+      throw new Error("The photo choices weren't stored", { cause })
+    })
+
+  const photosFailed = photos.failed && <ErrorMessage onRetry={photos.retry}>Photos couldn't be loaded.</ErrorMessage>
+  const allPhotos = showAll && (
+    <AllPlacePhotos
+      groups={photos.groups}
+      source={source}
+      reading={photos.reading}
+      onOlder={photos.complete || photos.failed ? undefined : photos.older}
+      onOpen={(photo) => setOpened(photos.photos.indexOf(photo))}
+    >
+      {!phone && (
+        <h2 ref={allHeading} tabIndex={-1}>
+          {photosTitle}
+        </h2>
+      )}
+    </AllPlacePhotos>
+  )
+  const overlays = (
+    <>
+      {source && opened !== null && photos.photos.length > 0 && (
+        <PhotoDialog
+          entryOf={(photo) => photos.groups.find((group) => group.photos.includes(photo))!.visit}
+          photos={photos.photos}
+          first={opened}
+          source={source}
+          onHide={photos.hide}
+          onClose={() => setOpened(null)}
+        />
+      )}
+      {note && (
+        <Snackbar
+          key={note.key}
+          message={note.message}
+          action={note.undo ? { label: "Undo", onClick: note.undo } : undefined}
+          onClose={closeNote}
+        />
+      )}
+    </>
+  )
+
+  if (allPhotos && phone) {
+    return (
+      <>
+        <div className="workspace detail">
+          <div className="workspace-panel">
+            <DetailHead
+              ref={heading}
+              back={place?.name ?? "the place"}
+              onBack={() => onPhotos(false)}
+              title={photosTitle}
+            >
+              {accountMenu}
+            </DetailHead>
+            {photosFailed}
+            {allPhotos}
+          </div>
+        </div>
+        {overlays}
+      </>
+    )
+  }
 
   return (
     <>
       <div className="workspace detail">
         <div className="workspace-panel">
-          <DetailHead ref={heading} back={backLabel} onBack={onBack} title={place?.name ?? "Place"}>
+          <DetailHead
+            ref={heading}
+            back={allPhotos ? "the map" : backLabel}
+            onBack={allPhotos ? () => onPhotos(false) : onBack}
+            title={place?.name ?? "Place"}
+          >
             {place && (
               <>
                 <IconButton label="Edit" title="Edit" aria-haspopup="dialog" onClick={() => setDialog("edit")}>
@@ -113,6 +213,17 @@ export function PlacePage({
             </p>
           )}
           {place && stats && <Stats stats={stats} />}
+          {photosFailed}
+          {source && photos.photos.length > 0 && (
+            <PlacePhotos
+              photos={photos.photos}
+              source={source}
+              complete={photos.complete}
+              reading={photos.reading}
+              onOpen={setOpened}
+              onAll={() => onPhotos(true)}
+            />
+          )}
           {same && list && (
             <SamePlaceCard
               key={same.other.id}
@@ -123,6 +234,10 @@ export function PlacePage({
               stays={stays.kind === "read" ? stays.stays : null}
               visits={byPlace}
               change={change}
+              onMerge={async () => {
+                await changePhotos((list) => withPhotosMerged(list, placeId, same.other.id))
+                await change((list) => merged(list, placeId, same.other.id))
+              }}
               onDone={() => setAnswered((count) => count + 1)}
             />
           )}
@@ -162,7 +277,12 @@ export function PlacePage({
             </Rows>
           )}
         </div>
-        {place && (
+        {allPhotos && (
+          <section className="workspace-map" aria-label="Photos">
+            {allPhotos}
+          </section>
+        )}
+        {place && !allPhotos && (
           <section className="workspace-map" aria-label="Location">
             <LazyPlaceMap
               places={[{ id: place.id, latitude: place.latitude, longitude: place.longitude, radius: place.radius }]}
@@ -178,7 +298,11 @@ export function PlacePage({
         <NamePlaceDialog
           at={place}
           place={place}
-          onSave={(edited) => change((list) => withPlace(list, edited))}
+          photos={source ? photos.on : undefined}
+          onSave={async (edited, on) => {
+            if (on !== undefined) await changePhotos((list) => withPlacePhotos(list, placeId, on))
+            await change((list) => withPlace(list, edited))
+          }}
           onClose={() => setDialog(null)}
         />
       )}
@@ -198,6 +322,7 @@ export function PlacePage({
           <p className="card-text">{deleteText(visits?.length ?? null)}</p>
         </ConfirmDialog>
       )}
+      {overlays}
     </>
   )
 }

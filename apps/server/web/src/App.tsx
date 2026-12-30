@@ -218,6 +218,13 @@ export function App() {
   if (!showLink && state.kind === "signedIn") {
     const { me } = state
     const { page, tab, date, start } = route
+    const section: Partial<Record<Page, SettingsTab>> = {
+      addPhone: "phones",
+      import: "transfer",
+      hiddenPhotos: "photos"
+    }
+    // The settings section on screen, also while a page opened from it shows.
+    const settingsTab = section[page] ?? tab
     const lockedHere = (page === "history" && !place) || page === "places" || page === "trip"
     const manageLayers = me.role === "admin" ? () => open("settings", "map") : undefined
     const account = (
@@ -238,12 +245,13 @@ export function App() {
         <div className="page wide">
           <main className="content" id="main" tabIndex={-1}>
             {signOutFailed && <ErrorMessage>Signing out didn't work. Try again.</ErrorMessage>}
-            {(page === "settings" || page === "addPhone" || page === "import") && (
+            {(page === "settings" || section[page]) && (
               <SettingsPage
                 me={me}
-                tab={{ settings: tab, addPhone: "phones" as const, import: "transfer" as const }[page]}
+                tab={settingsTab}
                 adding={page === "addPhone"}
                 importing={page === "import"}
+                hiddenPhotos={page === "hiddenPhotos"}
                 accountMenu={pageAccount}
                 recoveryKey={recoveryKey}
                 history={historyStays}
@@ -251,13 +259,14 @@ export function App() {
                 onBack={(tab) => back({ page: "settings", tab })}
                 onAddPhone={addPhone}
                 onImport={() => open("import")}
+                onHiddenPhotos={() => open("hiddenPhotos")}
                 onOpenHistory={() => open("history")}
                 onLockHere={() => stopKeeping().then(lock)}
                 onRenamed={refresh}
                 onLoginChanged={loginChanged}
                 onUnlock={() => {
                   open("history")
-                  unlockFor.current = tab
+                  unlockFor.current = settingsTab
                 }}
               />
             )}
@@ -299,6 +308,12 @@ export function App() {
                 onOpenVisit={(visit) => {
                   setPlace({ from: visit.date, to: visit.date, selected: visit.start, day: null })
                   open("history")
+                }}
+                photosOpen={route.photos ?? false}
+                onPhotos={(open) => {
+                  const here: Route = { page: "places", tab: null, placeId: route.placeId }
+                  if (open) go({ ...here, photos: true })
+                  else back(here)
                 }}
                 onManageLayers={manageLayers}
               />

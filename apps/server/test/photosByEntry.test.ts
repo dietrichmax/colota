@@ -4,6 +4,7 @@ import type { NamedPlace } from "../../../packages/shared/src/places.ts"
 import type { Photo } from "../web/src/api/immich.ts"
 import type { Point } from "../web/src/history/points.ts"
 import { timelineOf } from "../web/src/history/timeline.ts"
+import { PHOTO_CHOICES, withHidden, withPlacePhotos } from "../web/src/photos/photoChoices.ts"
 import { photosByEntry } from "../web/src/photos/photosByEntry.ts"
 
 const HOME = [48.13, 11.59]
@@ -31,9 +32,9 @@ const photo = (time: string, [latitude, longitude]: number[] = [], camera = true
 })
 
 /** The times of the photos each entry of the day got. */
-function matched(photos: Photo[], named: NamedPlace[] = []) {
+function matched(photos: Photo[], named: NamedPlace[] = [], choices = PHOTO_CHOICES.empty) {
   const { entries } = timelineOf(points, named)
-  const found = photosByEntry(entries, named, photos)
+  const found = photosByEntry(entries, named, photos, choices)
   assert.deepEqual(
     entries.map((entry) => entry.kind),
     ["stay", "trip", "stay"]
@@ -92,7 +93,8 @@ test("a trip into another time zone takes photos by both clocks, and the stay af
   const found = photosByEntry(
     entries,
     [],
-    [photo("08:30", HOME), photo("09:10", north(HOME, 1000)), photo("09:11", OFFICE)]
+    [photo("08:30", HOME), photo("09:10", north(HOME, 1000)), photo("09:11", OFFICE)],
+    PHOTO_CHOICES.empty
   )
   assert.deepEqual(
     entries.map((entry) => found.get(entry)?.map(({ id }) => id)),
@@ -106,5 +108,19 @@ test("a stay in the hour the clocks go back keeps its photos", () => {
   const night = Array.from({ length: 6 }, (_, i) => ({ ...point(0, HOME), at: start + i * 600 }))
   const { entries } = timelineOf(night, [])
   const taken = [40, 10].map((minute) => ({ ...photo("08:30"), takenAt: Date.UTC(2026, 9, 25, 2, minute) / 1000 }))
-  assert.deepEqual([...photosByEntry(entries, [], taken).values()], [taken])
+  assert.deepEqual([...photosByEntry(entries, [], taken, PHOTO_CHOICES.empty).values()], [taken])
+})
+
+test("a photo the user hid shows nowhere", () => {
+  const hidden = "8a3f5c1e-2b47-4d90-a6c8-1f7e9b0d2c34"
+  const photos = [{ ...photo("08:20", HOME), id: hidden }, photo("08:30", HOME)]
+  assert.deepEqual(matched(photos, [], withHidden(PHOTO_CHOICES.empty, hidden)), [["08:30"], [], []])
+})
+
+test("a place without photos shows none at its stays, and the trips and other places keep theirs", () => {
+  const choices = withPlacePhotos(PHOTO_CHOICES.empty, home(50).id, false)
+  // Taken as the trip starts, which is still at home.
+  const leaving = photo("09:00", HOME)
+  const photos = [photo("08:30", HOME), leaving, photo("09:10", north(HOME, 1000)), photo("10:30", OFFICE)]
+  assert.deepEqual(matched(photos, [home(50)], choices), [[], ["09:10"], ["10:30"]])
 })

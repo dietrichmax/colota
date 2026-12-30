@@ -19,6 +19,7 @@ import type { SettingsTab } from "../utils/route.ts"
 import { settingsGroups } from "../utils/settingsGroups.ts"
 import { AddPhonePage } from "./AddPhonePage.tsx"
 import { BackupsTab, type StartedRestore } from "./BackupsTab.tsx"
+import { HiddenPhotosPage } from "./HiddenPhotosPage.tsx"
 import { ImmichTab } from "./ImmichTab.tsx"
 import { ImportPage } from "./ImportPage.tsx"
 import { LiveLinksTab } from "./LiveLinksTab.tsx"
@@ -40,6 +41,8 @@ type Props = {
   adding: boolean
   /** Whether the import is open in Export & import. */
   importing: boolean
+  /** Whether the hidden photos are open in Photos. */
+  hiddenPhotos: boolean
   accountMenu: ReactNode
   /** Null while the history is locked. */
   recoveryKey: Uint8Array | null
@@ -50,6 +53,7 @@ type Props = {
   onBack: (tab: SettingsTab | null) => void
   onAddPhone: () => void
   onImport: () => void
+  onHiddenPhotos: () => void
   onOpenHistory: () => void
   onLockHere: () => Promise<void>
   onUnlock: () => void
@@ -64,6 +68,7 @@ export function SettingsPage({
   tab,
   adding,
   importing,
+  hiddenPhotos,
   accountMenu,
   recoveryKey,
   history,
@@ -71,6 +76,7 @@ export function SettingsPage({
   onBack,
   onAddPhone,
   onImport,
+  onHiddenPhotos,
   onOpenHistory,
   onLockHere,
   onUnlock,
@@ -96,6 +102,7 @@ export function SettingsPage({
   const groups = settingsGroups(admin, immich)
   const ids = groups.flatMap(({ tabs }) => tabs)
   const shown = ids.find((id) => id === tab) ?? ids[0]
+  const photoKey = data.photos.data?.key ? { key: data.photos.data.key, connection: data.photos.data.connection } : null
   const alone = narrow && tab === null
 
   const values = settingsValues(me, data)
@@ -166,15 +173,22 @@ export function SettingsPage({
               />
             ))}
           {shown === "live-links" && <LiveLinksTab head={head} links={data.links} />}
-          {shown === "photos" && (
-            <PhotosTab
-              head={head}
-              immich={data.immich}
-              photos={data.photos}
-              recoveryKey={recoveryKey}
-              onUnlock={onUnlock}
-            />
-          )}
+          {shown === "photos" &&
+            (hiddenPhotos && recoveryKey && photoKey ? (
+              <HiddenPhotosPage head={head} source={photoKey} recoveryKey={recoveryKey} onBack={backToSection} />
+            ) : (
+              <PhotosTab
+                head={head}
+                immich={data.immich}
+                photos={data.photos}
+                recoveryKey={recoveryKey}
+                onHidden={() => {
+                  onHiddenPhotos()
+                  focusTitle()
+                }}
+                onUnlock={onUnlock}
+              />
+            ))}
           {shown === "storage" && (
             <StorageTab
               head={head}

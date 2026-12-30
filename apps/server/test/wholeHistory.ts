@@ -80,6 +80,13 @@ export async function wholeHistory(t: TestContext) {
     payload: { version: 0, photos: base64(randomBytes(1052)) }
   })
   assert.equal(photos.statusCode, 200)
+  const choices = await server.app.inject({
+    method: "PUT",
+    url: "/api/photo-choices",
+    cookies: { "__Host-session": server.session },
+    payload: { version: 0, choices: base64(randomBytes(1052)) }
+  })
+  assert.equal(choices.statusCode, 200)
   const map = await server.app.inject({
     method: "PUT",
     url: "/api/map",
