@@ -5,6 +5,7 @@
 
 package com.Colota.bridge
 
+import android.database.sqlite.SQLiteFullException
 import android.net.Uri
 import com.Colota.data.DatabaseHelper
 import com.Colota.importer.CommitOptions
@@ -125,9 +126,14 @@ class ImportServiceModule(reactContext: ReactApplicationContext) :
             } catch (e: UnsupportedFormatException) {
                 AppLogger.w(TAG, "Unsupported import format: ${e.message}")
                 promise.reject("E_IMPORT_UNSUPPORTED", e.message ?: "Unsupported file format")
+            } catch (e: SQLiteFullException) {
+                AppLogger.w(TAG, "Import preview stopped: not enough free storage")
+                promise.reject("E_IMPORT_NO_SPACE", "Not enough free storage")
             } catch (e: Exception) {
-                AppLogger.e(TAG, "Import preview failed", e)
-                promise.reject("E_IMPORT_FAILED", e.message ?: "Import failed", e)
+                // A parser's message quotes the file, so the log and JS get the failure's type and place only.
+                val failure = "${e.javaClass.simpleName} at ${e.stackTrace.firstOrNull()}"
+                AppLogger.e(TAG, "Import preview failed: $failure")
+                promise.reject("E_IMPORT_FAILED", failure)
             } catch (e: OutOfMemoryError) {
                 AppLogger.e(TAG, "Not enough memory to read the file")
                 promise.reject("E_IMPORT_FAILED", "Not enough memory", e)
@@ -170,7 +176,8 @@ class ImportServiceModule(reactContext: ReactApplicationContext) :
                 // Pages commit one by one, so the staged rows go after any failure; a new pick dedups what went in.
                 clearStash()
                 AppLogger.e(TAG, "commitImport failed", e)
-                promise.reject("E_IMPORT_COMMIT_FAILED", e.message ?: "Import commit failed", e)
+                val code = if (e is SQLiteFullException) "E_IMPORT_NO_SPACE" else "E_IMPORT_COMMIT_FAILED"
+                promise.reject(code, e.message ?: "Import commit failed", e)
             } finally {
                 operationMutex.unlock()
             }

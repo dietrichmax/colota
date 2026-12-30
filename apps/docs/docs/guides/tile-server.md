@@ -54,7 +54,7 @@ For a light/dark pair, use `bright` or `liberty` for light mode and `fiord` for 
 
 > [!NOTE] Attribution
 >
-> When using the default server, the map shows **© OpenMapTiles · © OpenStreetMap contributors · © maps.mxd.codes** attribution. With a custom server, the credits come from its style JSON or from the TileJSON a source points to. A server that publishes none is credited with its host name.
+> When using the default server, the map shows **© OpenMapTiles · © OpenStreetMap contributors · © maps.mxd.codes** attribution. With a custom server, the credits come from its style JSON or from the TileJSON a source points to. A server that publishes none is credited with its host name. A credit opens its link only when the link starts with `https://`, any other credit shows as text.
 
 ## Self-hosting tileserver-gl
 

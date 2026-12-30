@@ -13,6 +13,7 @@ import com.Colota.util.SecureStorageHelper
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
+import java.io.OutputStream
 import java.io.PipedInputStream
 import java.io.PipedOutputStream
 import java.util.zip.ZipInputStream
@@ -23,6 +24,7 @@ class BackupRestorer @JvmOverloads constructor(
     private val context: Context,
     private val secureStorageHelper: SecureStorageHelper = SecureStorageHelper.getInstance(context),
     private val crypto: BackupCrypto = BackupCrypto(),
+    private val freeBytes: () -> Long = context.cacheDir::getUsableSpace,
 ) {
 
     fun restore(input: InputStream, password: CharArray) {
@@ -167,7 +169,8 @@ class BackupRestorer @JvmOverloads constructor(
             }
         } catch (e: Exception) {
             decryptThread.join()
-            decryptError?.let { throw it }
+            // Stopping for space closes the pipe under the decryptor, whose error would hide the reason.
+            if ((e as? BackupException)?.error != BackupError.NO_SPACE) decryptError?.let { throw it }
             throw e
         }
 
@@ -190,7 +193,7 @@ class BackupRestorer @JvmOverloads constructor(
                     SECRETS_ENTRY -> secrets = readBoundedZipEntry(zip, SECRETS_ENTRY, MAX_SECRETS_BYTES)
                     DB_ENTRY -> {
                         val outFile = File(destDir, "extracted_db.sqlite")
-                        outFile.outputStream().use { out -> zip.copyTo(out) }
+                        outFile.outputStream().use { out -> copyWhileSpace(zip, out) }
                         dbFile = outFile
                     }
                     else -> { /* unknown entries ignored for forward compatibility */ }
@@ -199,6 +202,19 @@ class BackupRestorer @JvmOverloads constructor(
             entry = zip.nextEntry
         }
         return ExtractedEntries(manifest, secrets, dbFile)
+    }
+
+    // A small archive can unpack to any size, so the copy stops before the storage is full.
+    private fun copyWhileSpace(zip: ZipInputStream, out: OutputStream) {
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val read = zip.read(buffer)
+            if (read < 0) return
+            if (freeBytes() - read < MIN_FREE_BYTES) {
+                throw BackupException(BackupError.NO_SPACE, "Not enough free space to unpack the backup.")
+            }
+            out.write(buffer, 0, read)
+        }
     }
 
     // Cap guards against zip-bomb-style entries within an authenticated bundle.
@@ -264,5 +280,6 @@ class BackupRestorer @JvmOverloads constructor(
         private const val DB_ENTRY = "db/colota.sqlite"
         private const val MAX_MANIFEST_BYTES = 256 * 1024
         private const val MAX_SECRETS_BYTES = 64 * 1024
+        private const val MIN_FREE_BYTES = 50L * 1024 * 1024
     }
 }

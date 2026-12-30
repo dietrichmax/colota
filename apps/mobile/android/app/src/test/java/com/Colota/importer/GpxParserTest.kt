@@ -23,6 +23,18 @@ class GpxParserTest {
     private val nowSec = 1_750_000_000L
 
     @Test
+    fun `a DOCTYPE is refused wherever it stands before the root, since its entities could fill the heap`() {
+        for (padding in listOf(0, 10_000)) {
+            val file = """<?xml version="1.0"?><!--${" ".repeat(padding)}--><!DOCTYPE gpx [<!ENTITY a "aaaaaaaaaa">
+                <!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;">]><gpx><name>&b;</name></gpx>"""
+            val refused = assertThrows(UnsupportedFormatException::class.java) {
+                GpxParser.parse(file.byteInputStream(), cancelled, nowSec)
+            }
+            assertTrue(refused.message!!.contains("DOCTYPE"))
+        }
+    }
+
+    @Test
     fun `parses Colota GPX export with track-points and extensions`() {
         val gpx = """
             <?xml version="1.0" encoding="UTF-8"?>

@@ -124,7 +124,7 @@ class LiveSharingTest {
     }
 
     @Test
-    fun `a link shares only what is recorded after it was made, without notes`() = runBlocking {
+    fun `a link shares only the time and position of what is recorded after it was made`() = runBlocking {
         save(START - 60)
         val key = create()
         assertEquals(1, changes)
@@ -140,10 +140,15 @@ class LiveSharingTest {
         assertEquals(Base64.getEncoder().encodeToString(Base64.getUrlDecoder().decode(LINK)), header.getString("link"))
         assertEquals((START / 86_400).toInt(), header.getInt("day"))
         assertEquals(START, header.getLong("sealed"))
-        val point = points.single()
-        assertEquals((START + 30) % 86_400, point.time.toLong())
-        assertNull("A live link shares no notes", point.note)
-        assertEquals(BlockPoint.UNKNOWN, point.upload)
+        val none = BlockPoint.UNKNOWN
+        assertEquals(
+            "The viewer's page shows nothing else, so no note, battery, speed, height, accuracy or time zone goes out",
+            BlockPoint(
+                ((START + 30) % 86_400).toInt(), 481_000_000, 115_000_000,
+                none, none, none, none, none, none, "UTC", null, none
+            ),
+            points.single()
+        )
 
         sharing.run(online = true)
         assertEquals("Points already sent go out once", 1, blocksSent().size)

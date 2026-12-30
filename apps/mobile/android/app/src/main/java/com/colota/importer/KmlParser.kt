@@ -5,7 +5,6 @@
 
 package com.Colota.importer
 
-import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
 import java.io.InputStream
 import java.util.concurrent.atomic.AtomicBoolean
@@ -24,10 +23,7 @@ object KmlParser {
         var kept = 0
         var untimedVertices = 0
 
-        val parser = Xml.newPullParser().apply {
-            setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
-            setInput(input, null)
-        }
+        val parser = xmlParser(input)
 
         var event = parser.eventType
         while (event != XmlPullParser.END_DOCUMENT) {

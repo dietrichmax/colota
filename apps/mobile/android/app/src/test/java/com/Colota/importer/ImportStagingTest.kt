@@ -2,11 +2,13 @@ package com.Colota.importer
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteFullException
 import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -83,6 +85,42 @@ class ImportStagingTest {
         }
 
         assertEquals(1_000L..3_000L, staging.range())
+    }
+
+    @Test
+    fun `staging stops once the storage is nearly full, since a small archive can unpack to any size`() {
+        var free = 60L * 1024 * 1024
+        staging.close()
+        staging = ImportStaging.create(cacheDir) { free }
+        val page = ImportStaging.PAGE_ROWS
+
+        // The space runs out while the second page of a file is read, and is still short for the next file.
+        assertThrows(SQLiteFullException::class.java) {
+            staging.fill { out -> repeat(2 * page) { if (it == page) free = 40L * 1024 * 1024; out(row(it.toLong())) } }
+        }
+        assertThrows(SQLiteFullException::class.java) {
+            staging.fill { out -> repeat(page) { out(row(100_000L + it)) } }
+        }
+    }
+
+    @Test
+    fun `staging leaves room for twice its own size, since the commit's copy of the rows is larger`() {
+        var free = Long.MAX_VALUE
+        staging.close()
+        staging = ImportStaging.create(cacheDir) { free }
+        val page = ImportStaging.PAGE_ROWS
+        val note = "n".repeat(3_000)
+        staging.fill { out -> repeat(page) { out(row(it.toLong()).copy(note = note)) } }
+        val staged = File(cacheDir, "import/rows.db").length()
+        val needed = 50L * 1024 * 1024 + 2 * staged
+
+        // A page of plain rows adds far less than the megabyte of slack.
+        free = needed + 1024 * 1024
+        assertEquals(page, staging.fill { out -> repeat(page) { out(row(100_000L + it)) } })
+        free = needed - 1
+        assertThrows(SQLiteFullException::class.java) {
+            staging.fill { out -> repeat(page) { out(row(200_000L + it)) } }
+        }
     }
 
     @Test

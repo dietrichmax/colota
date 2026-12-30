@@ -218,6 +218,10 @@ describe("importErrorMessage", () => {
     expect(importErrorMessage("E_BUSY")).toBe("Another import is already running.")
   })
 
+  it("tells an import stopped for lack of storage apart from a file that can't be read", () => {
+    expect(importErrorMessage("E_IMPORT_NO_SPACE")).toBe("There is not enough free space to import this file.")
+  })
+
   it("has a sentence for an expired stash and a fallback for anything else", () => {
     expect(importErrorMessage("E_IMPORT_NO_PENDING")).toContain("expired")
     expect(importErrorMessage("E_IMPORT_COMMIT_FAILED")).toContain("Choose the file again")

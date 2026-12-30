@@ -1332,6 +1332,7 @@
   "transfer.err.busy": "다른 가져오기가 이미 진행 중이에요.",
   "transfer.err.expired": "선택한 파일이 만료됐어요. 다시 선택해 주세요.",
   "transfer.err.noServer": "대기열에 추가할 서버가 없어요. 대기열 없이 가져오거나, 먼저 연결에서 서버를 설정해 주세요.",
+  "transfer.err.noSpace": "이 파일을 가져올 여유 공간이 부족해요.",
   "transfer.err.stopped": "가져오기가 중단됐어요. 나머지를 추가하려면 파일을 다시 선택해 주세요. 이미 가져온 위치는 건너뛰어요.",
   "transfer.err.unreadable": "파일을 읽을 수 없어요.",
   "transfer.err.unsupported": "Colota가 이 파일을 인식하지 못했어요. {{formats}} 형식을 읽을 수 있으며, DOCTYPE을 선언한 XML 파일은 거부해요.",

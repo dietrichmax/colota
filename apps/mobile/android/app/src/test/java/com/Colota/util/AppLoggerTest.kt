@@ -72,6 +72,13 @@ class AppLoggerTest {
     }
 
     @Test
+    fun `maskSensitiveUrlValues masks the user and password before the host`() {
+        val masked = AppLogger.maskSensitiveUrlValues("https://anna:secret@example.com:8443/data?lat=1.23")
+        assertEquals("https://***@example.com:8443/data?lat=1.23", masked)
+        assertEquals("https://***@example.com/", AppLogger.maskSensitiveUrlValues("https://anna:p@ss@example.com/"))
+    }
+
+    @Test
     fun `maskSensitiveUrlValues preserves non-sensitive params`() {
         val masked = AppLogger.maskSensitiveUrlValues("https://example.com/x?lat=1.23&lon=4.56")
         assertEquals("https://example.com/x?lat=1.23&lon=4.56", masked)

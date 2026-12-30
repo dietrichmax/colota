@@ -13,6 +13,7 @@ import { MapActionButton } from "./MapActionButton"
 import { DialogShell } from "../../ui/DialogShell"
 import { Divider } from "../../ui/Divider"
 import { ListItem } from "../../ui/ListItem"
+import { SettingRow } from "../../ui/SettingRow"
 import { Button } from "../../ui/Button"
 import { t } from "../../../i18n/t"
 import { useTranslation } from "../../../i18n/useTranslation"
@@ -151,13 +152,20 @@ export function MapAttribution({ styleUrl, style }: Props) {
           {links.map((link, i) => (
             <React.Fragment key={link.url}>
               {i > 0 && <Divider tight />}
-              <ListItem
-                label={link.label}
-                sub={attributionRole(link.url)}
-                trailingIcon={ExternalLink}
-                accessibilityRole="link"
-                onPress={() => Linking.openURL(link.url)}
-              />
+              {/* A map style can name any link, and Android would start any scheme. */}
+              {/^https:\/\//i.test(link.url) ? (
+                <ListItem
+                  label={link.label}
+                  sub={attributionRole(link.url)}
+                  trailingIcon={ExternalLink}
+                  accessibilityRole="link"
+                  onPress={() => Linking.openURL(link.url)}
+                />
+              ) : (
+                <SettingRow label={link.label} hint={attributionRole(link.url)}>
+                  {null}
+                </SettingRow>
+              )}
             </React.Fragment>
           ))}
         </View>

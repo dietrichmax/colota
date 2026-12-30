@@ -166,6 +166,33 @@ describe("MapAttribution credits from the loaded style", () => {
     openURL.mockRestore()
   })
 
+  it("opens only the https links a style names and shows its other credits as text, since Android starts any scheme", async () => {
+    serve({
+      [CUSTOM_STYLE]: {
+        sources: {
+          tiles: {
+            type: "vector",
+            attribution:
+              '<a href="colota://pair?server=https://other.example&code=123456">&copy; OpenStreetMap contributors</a> ' +
+              '<a href="http://tiles.example.com/about">About</a> <a href="https://tiles.example.com/">Tiles</a>'
+          }
+        },
+        layers: []
+      }
+    })
+    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined)
+    const { findByText, getByText, getAllByRole } = openCredits()
+
+    fireEvent.press(await findByText("© OpenStreetMap contributors"))
+    fireEvent.press(getByText("About"))
+    expect(openURL).not.toHaveBeenCalled()
+    expect(getAllByRole("link")).toHaveLength(1)
+
+    fireEvent.press(getByText("Tiles"))
+    expect(openURL).toHaveBeenCalledWith("https://tiles.example.com/")
+    openURL.mockRestore()
+  })
+
   it("keeps the default server's own credits when its style cannot be read", async () => {
     serve({})
     const { getAllByRole, getByText } = openCredits(MAP_STYLE_URL_LIGHT)
