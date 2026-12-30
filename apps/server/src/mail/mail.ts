@@ -30,7 +30,7 @@ export function smtpMailer({ host, port, security, auth, from }: MailSettings): 
 const utcTime = (at: Date) => at.toLocaleString("en-GB", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" })
 const phonesPage = (url: string | undefined) => (url ? `${url}, Settings › Phones` : "Settings › Phones")
 
-// Whoever pairs a phone names it, so a quotation mark in the name must not end the quote and pass for the mail's text.
+// A quotation mark in a phone's name must not end the quote and pass for the mail's text.
 const quoted = (name: string) => `"${name.replaceAll('"', "'")}"`
 
 /** The owner's warning that a phone joined the account, which only someone with the password can make happen. */
@@ -38,8 +38,9 @@ export function newPhoneMail(to: string, phone: string, at: Date, url: string | 
   return {
     to,
     subject: "New phone on your Colota Server",
+    // Whoever pairs the phone names it. The `name` schema refuses line breaks, so the name stays on its labelled line.
     text:
-      `${quoted(phone)} was paired with your account on ${utcTime(at)} UTC.\n\n` +
+      `A phone was paired with your account on ${utcTime(at)} UTC.\n\nIts name: ${phone}\n\n` +
       `If this wasn't you, remove it in ${phonesPage(url)}. Pairing needs your password, so also ask an admin for a password reset.\n`
   }
 }
