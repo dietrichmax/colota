@@ -40,8 +40,10 @@ import { MapSources } from "./web/mapSource.ts"
 export function buildApp(pool: Pool, settings: Settings = {}, web?: WebFiles, mailer?: Mailer, backups?: BackupJobs) {
   const { trustProxy, setupToken, userLimit, url, backupDir } = readSettings(settings)
 
-  // Fastify's request log would write URLs and client addresses.
-  const app = Fastify({ logger: false, trustProxy })
+  // Fastify's request log would write URLs and client addresses. A connection that sends and reads nothing for 90
+  // seconds is closed, which is longer than the Immich search waits, and a request has 20 minutes to arrive, which
+  // 4 MiB take at 28 kbit/s, so half a request or an unread answer leaves the memory.
+  const app = Fastify({ logger: false, trustProxy, connectionTimeout: 90_000, requestTimeout: 1_200_000 })
   checkRequests(app, pool)
 
   app.get("/health", { config: { public: true } }, async () => ({ status: "ok" }))

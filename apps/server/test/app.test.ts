@@ -402,23 +402,55 @@ test("other sites can't send changes with the user's cookie", async (t) => {
   assert.equal(await logout({ "sec-fetch-site": "same-site", origin: "https://other.example.com" }), 403)
   assert.equal(await logout({ origin: "https://other.example.com" }), 403)
   assert.equal(await logout({ origin: "null" }), 403)
+  // The same name over plain HTTP, where anyone on the network can serve a page.
+  assert.equal(await logout({ origin: "http://colota.example.com" }), 403)
   assert.equal(await logout({ origin: "https://colota.example.com" }), 204)
 })
 
-test("the user's own browser can send changes, and links from other sites still open", async (t) => {
+test("the user's own browser can send changes, also on this machine without HTTPS", async (t) => {
   const { app, post } = await start(t)
   const cookies = { "__Host-session": sessionOf(await post("/api/setup", anna))! }
+  const rename = async (headers: Record<string, string>) =>
+    (await app.inject({ method: "PATCH", url: "/api/me", cookies, payload: { name: "Anna" }, headers })).statusCode
 
-  const link = await app.inject({ url: "/api/me", cookies, headers: { "sec-fetch-site": "cross-site" } })
-  const logout = await app.inject({
-    method: "POST",
-    url: "/api/logout",
-    cookies,
-    headers: { "sec-fetch-site": "same-origin" }
-  })
+  assert.equal(await rename({ "sec-fetch-site": "same-origin" }), 204)
+  assert.equal(await rename({ host: "localhost:3000", origin: "http://localhost:3000" }), 204)
+  assert.equal(await rename({ host: "127.0.0.1:3000", origin: "http://127.0.0.1:3000" }), 204)
+})
 
-  assert.equal(link.statusCode, 200)
-  assert.equal(logout.statusCode, 204)
+test("another site's page can't read with the user's cookie, so it can't use up the user's read limit", async (t) => {
+  const { app, post } = await start(t)
+  const cookies = { "__Host-session": sessionOf(await post("/api/setup", anna))! }
+  const read = async (site?: string) =>
+    (await app.inject({ url: "/api/sessions", cookies, headers: site ? { "sec-fetch-site": site } : {} })).statusCode
+
+  // One more than the reads a user has in 15 minutes.
+  for (let i = 0; i <= 300; i++) assert.equal(await read(i % 2 ? "same-site" : "cross-site"), 403)
+
+  // The page's own request, an address typed into the browser and a client that names no site.
+  for (const site of ["same-origin", "none", undefined]) assert.equal(await read(site), 200)
+  const link = await app.inject({ url: "/health", headers: { "sec-fetch-site": "cross-site" } })
+  assert.equal(link.statusCode, 200, "a route without a login still answers a link from another site")
+})
+
+test("another site's page can't read a live link, so it can't use up the limit its viewers share", async (t) => {
+  const { app } = await start(t)
+  const read = async (site: string) =>
+    (await app.inject({ url: "/api/live/AAAAAAAAAAAAAAAAAAAAAA", headers: { "sec-fetch-site": site } })).statusCode
+
+  // One more than the reads a network has in 15 minutes.
+  for (let i = 0; i <= 300; i++) assert.equal(await read(i % 2 ? "same-site" : "cross-site"), 403)
+
+  assert.equal(await read("same-origin"), 404)
+})
+
+test("a connection that sends and reads nothing is closed, and a request can't take forever to arrive", async (t) => {
+  const { app } = await start(t)
+
+  // Longer than the 60 s the Immich search waits, so that request still gets its own answer.
+  assert.equal(app.server.timeout, 90_000)
+  // A phone on a throttled connection sends its 4 MiB at 64 kbit/s in about 9 minutes.
+  assert.equal(app.server.requestTimeout, 1_200_000)
 })
 
 test("a login, session or browser check only opens its own row, and can't change it", async (t) => {

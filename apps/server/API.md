@@ -11,6 +11,7 @@ Two IDs name a phone. The **server device ID** is a UUID from `/v1/pair` and `GE
 | 400    | The body or the query is not valid. The same request again gets the same answer             |
 | 401    | The token is unknown: the user or the phone removed the device, or another phone took over  |
 | 403    | The device may not do this, see each route                                                  |
+| 408    | The request took over 20 minutes to arrive and nothing of it was kept. No problem detail    |
 | 413    | The body is over the route's limit: 4 MiB on `/v1/batches` and live blocks, 1 MiB elsewhere |
 | 415    | A body without `Content-Type: application/json`                                             |
 | 429    | Too many requests. `Retry-After` gives the seconds to wait                                  |
@@ -140,7 +141,7 @@ A phone without an answer reads the list first. An entry in it is stored, any ot
 | --- | --- |
 | 400 | The ID is not a lowercase UUID, or `sealed` is not of a size `FORMATS.md` allows |
 | 403 | The device is not the recording phone |
-| 409 | The trash holds 1000 entries, or the ID is another user's. The phone keeps the points hidden and tries again |
+| 409 | The trash holds 1000 entries or 8 MiB, or the ID is another user's. The phone keeps the points hidden and tries again |
 
 The recording phone removes each due entry for good:
 

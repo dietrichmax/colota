@@ -129,10 +129,12 @@ async function storeBlock(client: PoolClient, owner: Owner, block: Block, space:
 
   const series = Buffer.from(header.series, "base64")
   const identity = Buffer.from(header.device, "base64")
+  // One block more than the header names already refuses it, and a day can hold tens of thousands.
   const { rows: overlapping } = await client.query<{ hash: Buffer; first: number; last: number; size: number }>(
     `select hash, first, last, octet_length(block) as size from blocks
-     where user_id = $1 and day = $2 and device_identity = $3 and series = $4 and first <= $6 and last >= $5`,
-    [user, header.day, identity, series, header.first, header.last]
+     where user_id = $1 and day = $2 and device_identity = $3 and series = $4 and first <= $6 and last >= $5
+     limit $7`,
+    [user, header.day, identity, series, header.first, header.last, header.replaces.length + 1]
   )
   // A block may only replace blocks inside its own range, and exactly the ones its header names.
   const inside = overlapping.every((row) => row.first >= header.first && row.last <= header.last)

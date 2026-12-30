@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { randomBytes } from "node:crypto"
 import { test } from "node:test"
+import pg from "pg"
 import { buildApp } from "../src/app.ts"
 import { frame } from "../src/history/bytes.ts"
 import { countRead, countUpload } from "../src/http/limits.ts"
@@ -123,6 +124,26 @@ test("a block replaces exactly the blocks inside its range that it names, and th
     { first: 1, last: 2 },
     { first: 1, last: 5 }
   ])
+})
+
+test("an upload reads one stored block more than its block names, since a day can hold tens of thousands", async (t) => {
+  const { phone, results } = await start(t)
+  const stored = Array.from({ length: 20 }, (_, i) => makeBlock(phone, { first: i + 1 }))
+  await results(stored)
+  const read: number[] = []
+  const query = pg.Client.prototype.query
+  t.mock.method(pg.Client.prototype, "query", function (this: pg.Client, ...args: unknown[]) {
+    const result = Reflect.apply(query, this, args)
+    if (String(args[0]).includes("first <= $6")) result.then(({ rows }: { rows: unknown[] }) => read.push(rows.length))
+    return result
+  })
+
+  const overAll = makeBlock(phone, { first: 1, last: 20 })
+  const overAllNamingTwo = makeBlock(phone, { first: 1, last: 20, replaces: [hashOf(stored[0]), hashOf(stored[1])] })
+  const overTwo = makeBlock(phone, { first: 1, last: 2, replaces: [hashOf(stored[0]), hashOf(stored[1])] })
+
+  assert.deepEqual(await results([overAll, overAllNamingTwo, overTwo]), ["overlap", "overlap", "stored"])
+  assert.deepEqual(read, [1, 3, 2])
 })
 
 test("a stored block can't be replaced by one that also reaches past it", async (t) => {
