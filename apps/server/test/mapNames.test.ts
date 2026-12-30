@@ -101,7 +101,7 @@ test("a style that brings sources and layers named like the page's gets nothing 
     written.filter((name) => styles.has(name)),
     []
   )
-  // The day is on the map all the same, in sources only the page's own layers read.
+  // The day is still drawn, from sources that only the page's own layers read.
   const filled = [...sources].filter(([, data]) => (data as { features: unknown[] } | null)?.features.length)
   assert.equal(filled.length, 3)
   for (const [id, { source }] of layers) {
