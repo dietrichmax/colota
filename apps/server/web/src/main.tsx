@@ -19,7 +19,7 @@ const OPENED_LIVE = isLive(location.hash)
 function Root() {
   const [hash, setHash] = useState(location.hash)
   useEffect(() => {
-    // The maps read their layers once, by what the page opened as, so going between a live link and the app loads anew.
+    // The maps read their layers once, by what the page opened as, so a change between live link and app reloads it.
     const update = () => (isLive(location.hash) === OPENED_LIVE ? setHash(location.hash) : location.reload())
     addEventListener("hashchange", update)
     return () => removeEventListener("hashchange", update)
