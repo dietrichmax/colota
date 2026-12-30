@@ -170,7 +170,7 @@ The maps load from `maps.mxd.codes` until an admin sets another basemap.
 3. Leave **Attribution** empty to show the credits the style names, or enter your own to replace them.
 4. Select **Save**. A map already open stays as it is until its page loads again.
 
-The style's tiles, fonts and icons must come from its own host. Place names use Noto Sans Bold and may look different or be missing without it. Every page names the address to its visitors, so restrict an API key in it to your server's address. To go back to `maps.mxd.codes`, empty both addresses.
+The style's tiles, fonts and icons must come from its own host. Place names use Noto Sans Bold and may look different or be missing without it. Font files a style names under `font-faces` are not used. Every page names the address to its visitors, so restrict an API key in it to your server's address. To go back to `maps.mxd.codes`, empty both addresses.
 
 ### Map layers
 
@@ -252,6 +252,6 @@ A browser is signed out after 30 days without use and 90 days after signing in a
 >
 > The encryption protects the history from anyone with a copy of the server's data, such as a backup or a stolen disk. It doesn't fully protect it from whoever runs the server or breaks into it: they control the web page you sign in on and can change it to capture your password and read your history. In a browser kept unlocked they don't even need the password. If you run the server, that's you, so keep it updated. If someone invited you, you trust them with your history.
 
-The browser loads the map tiles, fonts and icons straight from `maps.mxd.codes`, or from the basemap or layer an admin set, so Colota Server never learns which areas are viewed. The tile server sees the viewer's IP address, the address of your Colota Server and the areas around the shown day and your named places.
+The browser loads the map tiles, fonts and icons straight from `maps.mxd.codes`, or from the basemap or layer an admin set, so Colota Server never learns which areas are viewed. The tile server sees the viewer's IP address, the address of your Colota Server and the areas around the shown day and your named places. The font requests also tell it which blocks of 256 characters the names on the map use, so roughly their script.
 
 See [Using your own PostgreSQL](colota-server-postgres.md) for the database.
