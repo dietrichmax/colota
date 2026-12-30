@@ -73,6 +73,3 @@ export function styleOf(layer: MapLayer | null) {
  * host sees no more than in `Origin`, which the browser sends with these requests anyway.
  */
 export const transformRequest = (url: string): RequestParameters => ({ url, referrerPolicy: "strict-origin" })
-
-/** A colour token as the page has it now, for layers, which take no CSS variables. */
-export const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()

@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { type GeoJSONSource, LngLatBounds, type MapMouseEvent, Map as MapLibre, type Offset, Popup } from "maplibre-gl"
+import { LngLatBounds, type MapMouseEvent, Map as MapLibre, type Offset, Popup } from "maplibre-gl"
 import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { MAP_FLY_DURATION_MS } from "../../../../../../../packages/shared/src/map.ts"
@@ -11,12 +11,16 @@ import type { Entry, TripEntry } from "../../../history/timeline.ts"
 import {
   addLayers,
   coordinatesOf,
-  dotsOf,
+  DOTS,
   highlight,
   type LngLat,
   nameDrawnRings,
-  positionOf,
-  showEntries
+  showDots,
+  showEntries,
+  showPosition,
+  STAY,
+  STAY_NAME,
+  TRIP_LINE
 } from "./dayLayers.ts"
 import { FloatingCredits } from "./FloatingCredits.tsx"
 import { MapControls } from "./MapControls.tsx"
@@ -155,19 +159,19 @@ export function DayMap({
     setShownMap(created)
     watch(created)
     watchProblem(created)
-    const pickable = ["stay", "stay-name", "trip-line"]
+    const pickable = [STAY, STAY_NAME, TRIP_LINE]
     created.on("style.load", () => {
       addLayers(created)
       const { entries, selected, oneColor, position, dots } = latest.current
       showEntries(created, entries, oneColor)
-      ;(created.getSource("position") as GeoJSONSource).setData(positionOf(position))
-      ;(created.getSource("dots") as GeoJSONSource).setData(dotsOf(dots))
+      showPosition(created, position)
+      showDots(created, dots)
       highlight(created, entries, selected, !oneColor)
     })
     created.on("idle", () => nameDrawnRings(created))
     created.on("click", (event) => {
       // Before the style is there, asking for these layers is an error.
-      if (!created.getLayer("stay")) return
+      if (!created.getLayer(STAY)) return
       const { entries, dots, onDot, onSelect, sheet } = latest.current
       const { x, y } = event.point
       const around: [LngLat, LngLat] = [
@@ -175,7 +179,7 @@ export function DayMap({
         [x + REACH, y + REACH]
       ]
       if (onDot && dots) {
-        if (created.queryRenderedFeatures(around, { layers: ["dots", "trip-line"] }).length) {
+        if (created.queryRenderedFeatures(around, { layers: [DOTS, TRIP_LINE] }).length) {
           const points = coordinatesOf(dots)
           const away = (i: number) => created.project(points[i]).dist(event.point)
           onDot(points.reduce((best, _, i) => (away(i) < away(best) ? i : best), 0))
@@ -184,7 +188,7 @@ export function DayMap({
       }
       const [hit] = [
         ...created.queryRenderedFeatures(event.point, { layers: pickable }),
-        ...created.queryRenderedFeatures(around, { layers: ["trip-line"] })
+        ...created.queryRenderedFeatures(around, { layers: [TRIP_LINE] })
       ]
       // Right after a day change the map can still show the old day's features.
       const index = hit?.properties.entry as number
@@ -223,17 +227,17 @@ export function DayMap({
   }, [entries, oneColor])
 
   useEffect(() => {
-    ;(map.current!.getSource("position") as GeoJSONSource | undefined)?.setData(positionOf(position))
+    showPosition(map.current!, position)
   }, [longitude, latitude])
 
   useEffect(() => {
-    ;(map.current!.getSource("dots") as GeoJSONSource | undefined)?.setData(dotsOf(dots))
+    showDots(map.current!, dots)
   }, [dots])
 
   const selectedKey = selected.join()
   useEffect(() => {
     const current = map.current!
-    if (current.getLayer("stay")) highlight(current, entries, selected, !oneColor)
+    if (current.getLayer(STAY)) highlight(current, entries, selected, !oneColor)
     const entry = clicked.current
     clicked.current = undefined
     if (entry === null ? !selected.length : entry !== undefined && selected.includes(entry)) return

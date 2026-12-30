@@ -3,18 +3,10 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { FeatureCollection } from "geojson"
-import {
-  type ExpressionSpecification,
-  type FilterSpecification,
-  type GeoJSONSource,
-  LngLatBounds,
-  Map as MapLibre
-} from "maplibre-gl"
+import { LngLatBounds, Map as MapLibre } from "maplibre-gl"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { MAP_ANIMATION_DURATION_MS } from "../../../../../../../packages/shared/src/map.ts"
 import { circleOf } from "../../../places/circle.ts"
-import { mapName } from "../history/entryText.ts"
 import { FloatingCredits } from "./FloatingCredits.tsx"
 import { MapControls } from "./MapControls.tsx"
 import { MapCredits } from "./MapCredits.tsx"
@@ -23,15 +15,12 @@ import { useMapLayer } from "../../../hooks/useMapLayer.ts"
 import { useMapProblem } from "../../../hooks/useMapProblem.ts"
 import { useSheetPan } from "../../../hooks/useSheetPan.ts"
 import type { SheetPosition } from "../../ui/sheetPosition.ts"
-import { NAME_SIZE, PICKED_NAME_SIZE } from "./dayLayers.ts"
-import { DARK, paddingOver, styleOf, token, transformRequest } from "./mapSetup.ts"
+import { DARK, paddingOver, styleOf, transformRequest } from "./mapSetup.ts"
 import { MapUnavailable } from "./MapUnavailable.tsx"
+import { addLayers, type MapPlace, mark, PINS, showPlaces } from "./placeLayers.ts"
 import "./DayMap.css"
 import "./PlaceMap.css"
 import "./PlaceMapFrame.css"
-
-/** A place to draw: its circle, its centre and, given a name, a label under it. */
-type MapPlace = { id?: string; latitude: number; longitude: number; radius: number; name?: string }
 
 type Props = {
   places: MapPlace[]
@@ -46,78 +35,6 @@ type Props = {
   onOpen?: (id: string) => void
   /** Opens the layers in Settings, for an admin. */
   onManageLayers?: () => void
-}
-
-function featuresOf(places: MapPlace[]): FeatureCollection {
-  return {
-    type: "FeatureCollection",
-    features: places.flatMap(({ id, latitude, longitude, radius, name }) => [
-      {
-        type: "Feature" as const,
-        properties: { id },
-        geometry: { type: "Polygon" as const, coordinates: [circleOf(latitude, longitude, radius)] }
-      },
-      {
-        type: "Feature" as const,
-        properties: { id, name: name === undefined ? "" : mapName(name) },
-        geometry: { type: "Point" as const, coordinates: [longitude, latitude] }
-      }
-    ])
-  }
-}
-
-const PINS = ["place-centre", "place-name"]
-
-/** Shows the circle of the marked place alone, fills its pin and enlarges its name. */
-function mark(map: MapLibre, marked: string | null) {
-  const area: FilterSpecification = ["all", ["==", ["geometry-type"], "Polygon"], ["==", ["get", "id"], marked]]
-  for (const layer of ["place-area", "place-edge"]) map.setFilter(layer, area)
-  const [card, primary] = [token("--color-card"), token("--color-primary")]
-  const isMarked: ExpressionSpecification = ["==", ["get", "id"], marked]
-  map.setPaintProperty("place-centre", "circle-color", ["case", isMarked, primary, card])
-  map.setPaintProperty("place-centre", "circle-stroke-color", ["case", isMarked, card, primary])
-  map.setLayoutProperty("place-name", "text-size", ["case", isMarked, PICKED_NAME_SIZE, NAME_SIZE])
-}
-
-function addLayers(map: MapLibre, places: MapPlace[]) {
-  const [card, primary, text] = [token("--color-card"), token("--color-primary"), token("--color-text")]
-  map.addSource("place", { type: "geojson", data: featuresOf(places) })
-  map.addLayer({
-    id: "place-area",
-    type: "fill",
-    source: "place",
-    filter: ["==", ["geometry-type"], "Polygon"],
-    paint: { "fill-color": primary, "fill-opacity": 0.12 }
-  })
-  map.addLayer({
-    id: "place-edge",
-    type: "line",
-    source: "place",
-    filter: ["==", ["geometry-type"], "Polygon"],
-    paint: { "line-color": primary, "line-width": 2, "line-dasharray": [3, 2] }
-  })
-  map.addLayer({
-    id: "place-centre",
-    type: "circle",
-    source: "place",
-    filter: ["==", ["geometry-type"], "Point"],
-    paint: { "circle-radius": 7, "circle-color": card, "circle-stroke-color": primary, "circle-stroke-width": 3 }
-  })
-  map.addLayer({
-    id: "place-name",
-    type: "symbol",
-    source: "place",
-    filter: ["==", ["geometry-type"], "Point"],
-    layout: {
-      "text-field": ["get", "name"],
-      // maps.mxd.codes serves only Noto Sans glyphs.
-      "text-font": ["Noto Sans Bold"],
-      "text-size": NAME_SIZE,
-      "text-anchor": "top",
-      "text-offset": [0, 0.8]
-    },
-    paint: { "text-color": text, "text-halo-color": card, "text-halo-width": 2 }
-  })
 }
 
 type Shown = Pick<Props, "places" | "interactive" | "sheet">
@@ -202,12 +119,12 @@ export function PlaceMap({
   const shape = JSON.stringify(places)
   useEffect(() => {
     const current = map.current!
-    ;(current.getSource("place") as GeoJSONSource | undefined)?.setData(featuresOf(places))
+    showPlaces(current, places)
     fit(current, latest.current, true)
   }, [shape])
 
   useEffect(() => {
-    if (interactive && map.current!.getLayer("place-centre")) mark(map.current!, marked)
+    if (interactive) mark(map.current!, marked)
   }, [marked])
 
   const refit = useCallback(() => {
