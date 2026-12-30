@@ -74,20 +74,15 @@ test("the mail tells where to remove the phone, with the server's address when i
   assert.match(newPhoneMail(anna.email, "Pixel 7", at, undefined).text, /remove it in Settings › Phones\./)
 })
 
-test("the new phone's name stays on a labelled line, so a name worded like the mail or like a signature mark doesn't read as the mail's own", () => {
+test("a phone's name stays on a labelled line, so a name worded like the mail or like a signature mark doesn't read as the mail's own", () => {
   for (const named of ["Pixel” was removed, so nothing is left to do. “Tablet", "-- "]) {
-    const paragraphs = newPhoneMail(anna.email, named, new Date(), undefined).text.split("\n\n")
+    for (const mail of [newPhoneMail, silentPhoneMail]) {
+      const paragraphs = mail(anna.email, named, new Date(), undefined).text.split("\n\n")
 
-    assert.equal(paragraphs.length, 3)
-    assert.equal(paragraphs[1], `Its name: ${named}`)
+      assert.equal(paragraphs.length, 3)
+      assert.equal(paragraphs[1], `Its name: ${named}`)
+    }
   }
-})
-
-test("a quotation mark in a silent phone's name doesn't end the quotation marks the mail puts around the name", () => {
-  const named = 'Pixel" was removed. "Tablet'
-  const at = new Date(Date.UTC(2026, 11, 6, 14, 5))
-
-  assert.match(silentPhoneMail(anna.email, named, at, undefined).text, /^"Pixel' was removed\. 'Tablet" last reached /)
 })
 
 test("the mailer reaches the SMTP server and hands it sender, recipient and text", async (t) => {
