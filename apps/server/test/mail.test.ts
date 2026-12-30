@@ -24,7 +24,7 @@ test("every paired phone mails the account's owner, so a phone paired with a sto
       [anna.email, "New phone on your Colota Server"]
     ]
   )
-  assert.match(sent[1].text, /^"Work phone" was paired with your account on /)
+  assert.match(sent[1].text, /\n\nIts name: Work phone\n\n/)
 })
 
 test("the phone's answer stays the same, so the account's email reaches the phone only through /v1/device", async (t) => {
@@ -67,19 +67,22 @@ test("the mail tells where to remove the phone, with the server's address when i
 
   assert.equal(
     mail.text,
-    '"Pixel 7" was paired with your account on 6 Dec 2026, 14:05 UTC.\n\n' +
+    "A phone was paired with your account on 6 Dec 2026, 14:05 UTC.\n\nIts name: Pixel 7\n\n" +
       "If this wasn't you, remove it in https://colota.example.com, Settings › Phones. Pairing needs your " +
       "password, so also ask an admin for a password reset.\n"
   )
   assert.match(newPhoneMail(anna.email, "Pixel 7", at, undefined).text, /remove it in Settings › Phones\./)
 })
 
-test("a quotation mark in a phone's name doesn't end the quotation marks the mail puts around the name", () => {
-  const named = 'Pixel" was removed. "Tablet'
-  const at = new Date(Date.UTC(2026, 11, 6, 14, 5))
+test("a phone's name stays on a labelled line, so a name worded like the mail or like a signature mark doesn't read as the mail's own", () => {
+  for (const named of ["Pixel” was removed, so nothing is left to do. “Tablet", "-- "]) {
+    for (const mail of [newPhoneMail, silentPhoneMail]) {
+      const paragraphs = mail(anna.email, named, new Date(), undefined).text.split("\n\n")
 
-  assert.match(newPhoneMail(anna.email, named, at, undefined).text, /^"Pixel' was removed\. 'Tablet" was paired /)
-  assert.match(silentPhoneMail(anna.email, named, at, undefined).text, /^"Pixel' was removed\. 'Tablet" last reached /)
+      assert.equal(paragraphs.length, 3)
+      assert.equal(paragraphs[1], `Its name: ${named}`)
+    }
+  }
 })
 
 test("the mailer reaches the SMTP server and hands it sender, recipient and text", async (t) => {
