@@ -65,8 +65,8 @@ The next step shows a QR code for your phone.
 
 1. Install [Colota](/install) on the phone
 2. Scan the QR code with the phone's camera. If the setup is open on that phone, tap **Open in Colota** instead
-3. Tap **Pair**, then **Create account**
-4. Tap **Show words** and write the 24 recovery words down. Colota asks for some of them
+3. Tap **Pair**. Colota shows the server with the email of your account. Then tap **Create account**
+4. Tap **Show words** and write the 24 recovery words down. They hide again when you leave the app or the screen turns off. Colota asks for some of them
 5. Enter the password of your account under **Password unlock** and tap **Set up**. The browser can then open your history with it
 
 > [!WARNING]

@@ -37,11 +37,17 @@ function failure(err: unknown): { message: TranslationKey; retry: boolean } | nu
  * Opened by the browser's `colota://unlock` link, from its QR code or its Open in Colota button on this phone: names the
  * browser and sends it the recovery key once the owner confirms, so it reads the history without the password.
  */
-export function UnlockBrowserScreen({ route, navigation }: RootScreenProps<"Unlock Browser">) {
+export function UnlockBrowserScreen(props: RootScreenProps<"Unlock Browser">) {
+  const { id, key } = props.route.params ?? {}
+  // A new link starts the page over, so nothing read or sent for the link before shows under it.
+  return <UnlockRequest key={`${id}.${key}`} {...props} />
+}
+
+function UnlockRequest({ route, navigation }: RootScreenProps<"Unlock Browser">) {
   const { colors } = useTheme()
   const { t } = useTranslation()
   const [state, setState] = useState<State>({ kind: "loading" })
-  // The name the browser sent with its request, null until a read brings one; Try again keeps it.
+  // The name the browser sent with its request, null until a read of this link brings one; Try again keeps it.
   const [browser, setBrowser] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   // A second tap before the re-render would otherwise open a second unlock prompt.

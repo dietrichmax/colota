@@ -233,6 +233,18 @@ describe("syncPlaces", () => {
     expect(mockKeep).toHaveBeenCalledWith(4, both)
   })
 
+  it("keeps the phone's places when the server names no list, since only a list can say a place was deleted", async () => {
+    const both = text({ id: HOME, name: "Home" }, { id: WORK, name: "Work" })
+    mockPull.mockResolvedValue(pulled(6, null, 5, both))
+    mockGetPlaces.mockResolvedValue(both)
+    mockStore.mockResolvedValue(7)
+
+    await expect(syncPlaces()).resolves.toBe(false)
+
+    expect(mockStore).toHaveBeenCalledWith(6, both)
+    expect(mockSavePlaces).not.toHaveBeenCalled()
+  })
+
   it("gives up after three rounds when the list keeps changing under it", async () => {
     const home = text({ id: HOME, name: "Home" })
     mockPull.mockResolvedValue(pulled(5, text({ id: HOME, name: "Zuhause" }), 4, home))

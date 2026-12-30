@@ -159,10 +159,19 @@ class ColotaServerService {
   }
 
   /**
-   * Whether the server still takes this phone. Rejects like `pair`, or with `E_ACCOUNT`, so no network or a rate limit
-   * never reads as removed.
+   * Keeps a picture of the screen out of Android's Recents while `hide` is set, for the recovery words. Only Android
+   * 13 and later can do this, so older versions still show the picture.
    */
-  static async pairingState(): Promise<PairingState> {
+  static hideFromRecents(hide: boolean): void {
+    this.ensureModule()
+    ColotaServerModule.hideFromRecents(hide)
+  }
+
+  /**
+   * Whether the server still takes this phone, and the email of the account it is paired with, null for a removed
+   * phone. Rejects like `pair`, or with `E_ACCOUNT`, so no network or a rate limit never reads as removed.
+   */
+  static async pairingState(): Promise<{ state: PairingState; email: string | null }> {
     this.ensureModule()
     return ColotaServerModule.pairingState()
   }

@@ -50,7 +50,7 @@ class TripEditList private constructor(private val fields: JSONObject, private v
         fun of(text: String?): TripEditList? {
             if (text == null) return of("""{"edits":[]}""")
             return try {
-                val fields = JSONObject(text)
+                val fields = strictJson(text)
                 TripEditList(fields, fields.optJSONArray("edits") ?: return null)
             } catch (e: JSONException) {
                 null

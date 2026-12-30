@@ -72,6 +72,9 @@ class TripEditListTest {
         assertNull(TripEditList.of("""{"edits":{}}"""))
         assertNull(TripEditList.of("[]"))
         assertNull(TripEditList.of("not json"))
+        // Android's parser reads both, the browser neither.
+        assertNull(TripEditList.of("""{"edits":[]} x"""))
+        assertNull(TripEditList.of("{'edits':[]}"))
         assertEquals(emptyList<ListEdit>(), TripEditList.of(null)!!.edits)
     }
 }

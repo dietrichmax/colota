@@ -186,6 +186,76 @@ describe("UnlockBrowserScreen", () => {
     expect(screen.getByTestId("unlock-result").props.caption).toBe("Firefox on Linux")
   })
 
+  it("names no browser for a second link whose browser gave no name, not the one of the link before", async () => {
+    const screen = renderScreen()
+    await waitFor(() => expect(screen.getByText("Firefox on Linux")).toBeTruthy())
+    mockReadUnlockRequest.mockResolvedValue(null)
+
+    const other = "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+    screen.rerender(
+      <UnlockBrowserScreen navigation={mockNavigation as any} route={{ params: { id: other, key: KEY } } as any} />
+    )
+
+    await waitFor(() => expect(mockReadUnlockRequest).toHaveBeenLastCalledWith(other))
+    await waitFor(() => expect(screen.queryByText("Firefox on Linux")).toBeNull())
+    expect(within(screen.getByTestId("unlock-request")).getByText(en["unlockBrowser.unnamed"])).toBeTruthy()
+  })
+
+  it("names no browser for a second link that couldn't be read, since the name belongs to the link before", async () => {
+    const screen = renderScreen()
+    await waitFor(() => expect(screen.getByText("Firefox on Linux")).toBeTruthy())
+    mockReadUnlockRequest.mockRejectedValue({ code: "E_REFUSED", message: "404" })
+
+    const other = "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+    screen.rerender(
+      <UnlockBrowserScreen navigation={mockNavigation as any} route={{ params: { id: other, key: KEY } } as any} />
+    )
+
+    await waitFor(() => expect(mockReadUnlockRequest).toHaveBeenLastCalledWith(other))
+    await waitFor(() => expect(screen.getByTestId("unlock-result")).toBeTruthy())
+    expect(screen.getByTestId("unlock-result").props.caption).toBeUndefined()
+  })
+
+  it("drops an answer for the link before that lands late, so the page never names one browser and unlocks another", async () => {
+    let answer: (name: string) => void = () => {}
+    mockReadUnlockRequest.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const screen = renderScreen()
+    await waitFor(() => expect(mockReadUnlockRequest).toHaveBeenCalledWith(ID))
+    mockReadUnlockRequest.mockRejectedValue({ code: "E_REFUSED", message: "404" })
+
+    screen.rerender(
+      <UnlockBrowserScreen
+        navigation={mockNavigation as any}
+        route={{ params: { id: "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f", key: KEY } } as any}
+      />
+    )
+    await waitFor(() => expect(screen.getByTestId("unlock-result")).toBeTruthy())
+    await act(async () => answer("Firefox on Linux"))
+
+    expect(screen.getByTestId("unlock-result").props.caption).toBeUndefined()
+    expect(screen.queryByTestId("unlock-request")).toBeNull()
+  })
+
+  it("keeps a second link's request when the unlock of the link before ends late, since only that one was unlocked", async () => {
+    let unlocked: () => void = () => {}
+    mockUnlockBrowser.mockReturnValueOnce(new Promise<void>((resolve) => (unlocked = resolve)))
+    const screen = renderScreen()
+    fireEvent.press(await screen.findByTestId("unlock-btn"))
+    mockReadUnlockRequest.mockResolvedValue("Chrome on Windows")
+
+    screen.rerender(
+      <UnlockBrowserScreen
+        navigation={mockNavigation as any}
+        route={{ params: { id: "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f", key: KEY } } as any}
+      />
+    )
+    await waitFor(() => expect(screen.getByText("Chrome on Windows")).toBeTruthy())
+    await act(async () => unlocked())
+
+    expect(screen.getByTestId("unlock-request")).toBeTruthy()
+    expect(mockUnlockBrowser).toHaveBeenCalledTimes(1)
+  })
+
   it("asks the server nothing for a link that isn't an unlock code", async () => {
     const screen = renderScreen({ id: "../device", key: KEY })
 

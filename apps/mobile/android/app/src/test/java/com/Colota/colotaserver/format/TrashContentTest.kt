@@ -57,4 +57,11 @@ class TrashContentTest {
         }
         for (text in listOf("", "[]", "null", "not JSON")) assertNull(text, TrashContent.of(text))
     }
+
+    @Test
+    fun `an entry the browser can't parse hides nothing here either, or the two would show different points`() {
+        val entry = """{"kind":"days","from":"2026-11-30","to":"2026-11-30","points":1}"""
+        assertNotNull(TrashContent.of(entry))
+        for (text in listOf("$entry x", entry.replace('"', '\''))) assertNull(text, TrashContent.of(text))
+    }
 }

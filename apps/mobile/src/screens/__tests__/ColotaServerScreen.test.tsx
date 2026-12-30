@@ -28,6 +28,7 @@ const mockShowWords = jest.fn()
 const mockCheckWords = jest.fn()
 const mockRestore = jest.fn()
 const mockPairingState = jest.fn()
+const mockHideFromRecents = jest.fn()
 const mockUnpair = jest.fn()
 const mockGetStatus = jest.fn()
 const mockSyncNow = jest.fn()
@@ -48,6 +49,7 @@ jest.mock("../../services/ColotaServerService", () => ({
     checkWords: (text: string) => mockCheckWords(text),
     restore: (text: string, password: string, title: string) => mockRestore(text, password, title),
     pairingState: () => mockPairingState(),
+    hideFromRecents: (hide: boolean) => mockHideFromRecents(hide),
     unpair: () => mockUnpair(),
     getStatus: () => mockGetStatus(),
     syncNow: () => mockSyncNow(),
@@ -187,7 +189,7 @@ beforeEach(() => {
     return { count: typed.length, unknown, valid: typed.length === 24 && unknown.length === 0 }
   })
   mockRestore.mockResolvedValue(undefined)
-  mockPairingState.mockResolvedValue("paired")
+  mockPairingState.mockResolvedValue({ state: "paired", email: "anna@example.com" })
   mockUnpair.mockResolvedValue(true)
   mockGetStatus.mockResolvedValue(null)
   mockHasWrappedKey.mockResolvedValue(true)
@@ -217,6 +219,83 @@ it("pairs with a pasted link only after the user saw the host and pressed Pair",
   expect(mockPair).toHaveBeenCalledWith(server, "token_123")
   expect(within(screen.getByTestId("server-line")).getByText("colota.example.org")).toBeTruthy()
   expect(screen.queryByTestId("pair-btn")).toBeNull()
+})
+
+it("names the account a new pairing belongs to, since a link can pair the phone with someone else's", async () => {
+  const screen = await renderScreen()
+  fireEvent.changeText(screen.getByTestId("link-input"), link)
+  await act(async () => fireEvent.press(screen.getByTestId("continue-btn")))
+  mockGetServer.mockResolvedValue(server)
+  await act(async () => fireEvent.press(screen.getByTestId("pair-btn")))
+
+  await waitFor(() => expect(within(screen.getByTestId("server-line")).getByText("anna@example.com")).toBeTruthy())
+})
+
+describe("the account's email after the pairing changed", () => {
+  const other = "https://other.example.net"
+  const noAnswer = () => Object.assign(new Error("0"), { code: "E_RETRY" })
+
+  async function unpair(screen: Awaited<ReturnType<typeof renderScreen>>) {
+    mockGetServer.mockResolvedValue(null)
+    mockShowConfirm.mockResolvedValueOnce(true)
+    await act(async () => fireEvent.press(screen.getByTestId("unpair-btn")))
+    await waitFor(() => expect(screen.getByTestId("link-input")).toBeTruthy())
+  }
+
+  async function pairWithOther(screen: Awaited<ReturnType<typeof renderScreen>>) {
+    fireEvent.changeText(
+      screen.getByTestId("link-input"),
+      `colota://pair?server=${encodeURIComponent(other)}&code=token_456`
+    )
+    await act(async () => fireEvent.press(screen.getByTestId("continue-btn")))
+    mockGetServer.mockResolvedValue(other)
+    await act(async () => fireEvent.press(screen.getByTestId("pair-btn")))
+    return within(screen.getByTestId("server-line"))
+  }
+
+  it("shows the new server's address while it gives no answer, never the account of the pairing before", async () => {
+    mockGetServer.mockResolvedValue(server)
+    const screen = await renderScreen()
+    await waitFor(() => expect(within(screen.getByTestId("server-line")).getByText("anna@example.com")).toBeTruthy())
+
+    await unpair(screen)
+    mockPairingState.mockRejectedValue(noAnswer())
+    const line = await pairWithOther(screen)
+
+    expect(line.getByText(other)).toBeTruthy()
+    expect(line.queryByText("anna@example.com")).toBeNull()
+  })
+
+  it("drops a device's answer that lands after unpairing, so it can't name the old account under the next pairing", async () => {
+    mockGetServer.mockResolvedValue(server)
+    let answer: (value: unknown) => void = () => {}
+    mockPairingState.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const screen = await renderScreen()
+    await waitFor(() => expect(screen.getByTestId("unpair-btn")).toBeTruthy())
+
+    await unpair(screen)
+    await act(async () => answer({ state: "removed", email: "anna@example.com" }))
+    mockPairingState.mockRejectedValue(noAnswer())
+    const line = await pairWithOther(screen)
+
+    expect(line.getByText(other)).toBeTruthy()
+    expect(line.queryByText("anna@example.com")).toBeNull()
+    expect(screen.getByTestId("create-btn")).toBeTruthy()
+  })
+
+  it("keeps the email when a later read of the device fails, so the line doesn't change while the phone is offline", async () => {
+    mockGetServer.mockResolvedValue(server)
+    const screen = await renderScreen()
+    await waitFor(() => expect(within(screen.getByTestId("server-line")).getByText("anna@example.com")).toBeTruthy())
+
+    // Unpair reads the server again. Here the phone is still paired, as on a second focus.
+    mockPairingState.mockRejectedValue(noAnswer())
+    mockShowConfirm.mockResolvedValueOnce(true)
+    await act(async () => fireEvent.press(screen.getByTestId("unpair-btn")))
+
+    await waitFor(() => expect(mockPairingState).toHaveBeenCalledTimes(2))
+    expect(within(screen.getByTestId("server-line")).getByText("anna@example.com")).toBeTruthy()
+  })
 })
 
 it("pairs once on two presses inside one render, since the code works only once", async () => {
@@ -324,7 +403,7 @@ it.each([
     () => {
       mockGetServer.mockResolvedValue(server)
       mockHasAccount.mockResolvedValue(true)
-      mockPairingState.mockResolvedValue("removed")
+      mockPairingState.mockResolvedValue({ state: "removed", email: null })
     },
     undefined,
     "removed-line"
@@ -364,6 +443,51 @@ describe("on a paired phone", () => {
 
     fireEvent.press(screen.getByTestId("reveal-btn"))
     expect(screen.getByText("word24")).toBeTruthy()
+  })
+
+  const leaveForeground = () =>
+    act(async () => {
+      const { AppState } = require("react-native")
+      const listeners = (AppState.addEventListener as jest.Mock).mock.calls
+      listeners
+        .filter((call: unknown[]) => call[0] === "change")
+        .at(-1)[1]("background")
+    })
+
+  it("hides the words again when the app leaves the foreground, so they aren't open when it comes back", async () => {
+    const screen = await createAccount()
+    fireEvent.press(screen.getByTestId("reveal-btn"))
+    expect(screen.getByText("word24")).toBeTruthy()
+
+    await leaveForeground()
+
+    expect(screen.queryByTestId("words")).toBeNull()
+    expect(screen.getByTestId("reveal-btn")).toBeTruthy()
+  })
+
+  it("keeps the check and its answers when the app leaves the foreground, and Recents still gets no picture", async () => {
+    const screen = await createAccount()
+    fireEvent.press(screen.getByTestId("reveal-btn"))
+    fireEvent.press(screen.getByTestId("written-btn"))
+    fireEvent.changeText(screen.getByTestId("check-input-0"), "word1")
+
+    await leaveForeground()
+
+    expect(screen.getByTestId("check-input-0").props.value).toBe("word1")
+    expect(mockHideFromRecents.mock.calls).toEqual([[true]])
+  })
+
+  it("keeps a picture of the words page out of Recents until it closes, since Recents would show the words", async () => {
+    mockHasAccount.mockResolvedValue(true)
+    const screen = await renderScreen()
+    await waitFor(() => expect(screen.getByTestId("show-words-row")).toBeTruthy())
+    expect(mockHideFromRecents).not.toHaveBeenCalled()
+
+    await act(async () => fireEvent.press(screen.getByTestId("show-words-row")))
+    expect(mockHideFromRecents).toHaveBeenLastCalledWith(true)
+
+    fireEvent.press(screen.getByTestId("done-btn"))
+    expect(mockHideFromRecents).toHaveBeenLastCalledWith(false)
   })
 
   // People copy two columns top to bottom, so 1 and 2 side by side would put 1, 3, 5 down the left.
@@ -473,6 +597,14 @@ describe("on a paired phone", () => {
         fireEvent.changeText(screen.getByTestId("restore-input"), text)
       })
     }
+
+    it("keeps a picture of the typed words out of Recents while the words field shows", async () => {
+      const screen = await renderTakeover()
+      expect(mockHideFromRecents.mock.calls).toEqual([[true]])
+
+      screen.unmount()
+      expect(mockHideFromRecents).toHaveBeenLastCalledWith(false)
+    })
 
     it("asks for the words with the password on opening, so the owner never makes words for an account in use", async () => {
       const screen = await renderTakeover()
@@ -612,6 +744,25 @@ describe("on a paired phone", () => {
       expect(mockShowAlert).not.toHaveBeenCalled()
     })
 
+    it("drops an account answer that lands after unpairing, so an unpaired phone shows no takeover", async () => {
+      mockRestore.mockRejectedValue(Object.assign(new Error("404"), { code: "E_REFUSED" }))
+      const screen = await renderTakeover()
+      await type(screen, words.join(" "))
+      await typePassword(screen)
+      let answer: (value: unknown) => void = () => {}
+      mockAccountKeys.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      await act(async () => fireEvent.press(screen.getByTestId("restore-btn")))
+
+      mockGetServer.mockResolvedValue(null)
+      mockShowConfirm.mockResolvedValueOnce(true)
+      await act(async () => fireEvent.press(screen.getByTestId("unpair-btn")))
+      await waitFor(() => expect(screen.getByTestId("link-input")).toBeTruthy())
+      await act(async () => answer({ wrappedKey: false }))
+
+      expect(screen.getByTestId("link-input")).toBeTruthy()
+      expect(screen.queryByTestId("restore-input")).toBeNull()
+    })
+
     it("offers to create the account when it turns out to have no phone after all", async () => {
       mockRestore.mockRejectedValue(Object.assign(new Error("404"), { code: "E_REFUSED" }))
       const screen = await renderTakeover()
@@ -639,6 +790,7 @@ describe("on a paired phone", () => {
       const screen = await renderTakeover()
       expect(screen.getByText(en["colotaServer.restore.hint"])).toBeTruthy()
       expect(screen.queryByTestId("restore-input")).toBeNull()
+      expect(mockHideFromRecents).not.toHaveBeenCalled()
       expect(screen.getByTestId("restore-btn").props.accessibilityState.disabled).toBe(true)
 
       await typePassword(screen)
@@ -1078,7 +1230,7 @@ describe("on a paired phone", () => {
     }
 
     it("shows a phone the server no longer accepts why, and offers to unpair instead of syncing", async () => {
-      mockPairingState.mockResolvedValue("removed")
+      mockPairingState.mockResolvedValue({ state: "removed", email: null })
       mockHasAccount.mockResolvedValue(true)
       const screen = await renderScreen()
       await waitFor(() => expect(screen.getByText(en["colotaServer.removed"])).toBeTruthy())
@@ -1092,7 +1244,7 @@ describe("on a paired phone", () => {
     })
 
     it("offers a removed phone without an account no way to create or take one over", async () => {
-      mockPairingState.mockResolvedValue("removed")
+      mockPairingState.mockResolvedValue({ state: "removed", email: null })
       const screen = await renderScreen()
       await waitFor(() => expect(screen.getByText(en["colotaServer.removed"])).toBeTruthy())
 
@@ -1134,7 +1286,7 @@ describe("on a paired phone", () => {
     })
 
     it("tells a removed phone only why it was removed, not a second stop line", async () => {
-      mockPairingState.mockResolvedValue("removed")
+      mockPairingState.mockResolvedValue({ state: "removed", email: null })
       mockHasAccount.mockResolvedValue(true)
       mockGetStatus.mockResolvedValue({
         uploadedAt: null,
@@ -1149,7 +1301,7 @@ describe("on a paired phone", () => {
     })
 
     it("asks an app the server finds too old to update, and still lets it sync, show its words and unpair", async () => {
-      mockPairingState.mockResolvedValue("outdated")
+      mockPairingState.mockResolvedValue({ state: "outdated", email: "anna@example.com" })
       const screen = await renderOwn()
       await waitFor(() => expect(screen.getByText(en["colotaServer.outdated"])).toBeTruthy())
 
@@ -1160,7 +1312,7 @@ describe("on a paired phone", () => {
     })
 
     it("keeps the update card off the recovery words, which need the whole screen", async () => {
-      mockPairingState.mockResolvedValue("outdated")
+      mockPairingState.mockResolvedValue({ state: "outdated", email: "anna@example.com" })
       const screen = await renderOwn()
       await waitFor(() => expect(screen.getByTestId("outdated-line")).toBeTruthy())
 
@@ -1176,6 +1328,12 @@ describe("on a paired phone", () => {
       const screen = await renderOwn()
       expect(screen.queryByText(en["colotaServer.removed"])).toBeNull()
       expect(screen.getByTestId("sync-now-row")).toBeTruthy()
+    })
+
+    it("shows the server's address in place of the account while the server gives no answer", async () => {
+      mockPairingState.mockRejectedValue(Object.assign(new Error("0"), { code: "E_RETRY" }))
+      const screen = await renderOwn()
+      expect(within(screen.getByTestId("server-line")).getByText(server)).toBeTruthy()
     })
 
     it("offers the words before deleting them and unpairs only on Unpair", async () => {

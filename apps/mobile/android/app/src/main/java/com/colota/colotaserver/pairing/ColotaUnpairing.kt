@@ -36,11 +36,16 @@ class ColotaUnpairing(
      */
     enum class State { PAIRED, REMOVED, OUTDATED }
 
-    suspend fun state(version: Int = BuildConfig.VERSION_CODE): Answer<State> {
+    /** [email] is the account this phone is paired with, null once the server no longer knows the phone. */
+    data class Pairing(val state: State, val email: String?)
+
+    suspend fun state(version: Int = BuildConfig.VERSION_CODE): Answer<Pairing> {
         val client = checkNotNull(storage.pairedClient(api)) { "Not paired" }
         return when (val answer = client.device()) {
-            is Answer.Ok -> Answer.Ok(if (version < answer.value.minApp) State.OUTDATED else State.PAIRED)
-            is Answer.Refused -> if (answer.status == 401) Answer.Ok(State.REMOVED) else answer
+            is Answer.Ok -> Answer.Ok(
+                Pairing(if (version < answer.value.minApp) State.OUTDATED else State.PAIRED, answer.value.email)
+            )
+            is Answer.Refused -> if (answer.status == 401) Answer.Ok(Pairing(State.REMOVED, null)) else answer
             is Answer.RateLimited -> answer
             is Answer.Retry -> answer
         }
