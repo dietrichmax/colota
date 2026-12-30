@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { createServer } from "node:net"
 import { test } from "node:test"
 import { setImmediate } from "node:timers/promises"
-import { type Mail, newPhoneMail, smtpMailer } from "../src/mail/mail.ts"
+import { type Mail, newPhoneMail, silentPhoneMail, smtpMailer } from "../src/mail/mail.ts"
 import { readMailSettings } from "../src/mail/mailSettings.ts"
 import { anna, newPhone, start } from "./phone.ts"
 
@@ -72,6 +72,14 @@ test("the mail tells where to remove the phone, with the server's address when i
       "password, so also ask an admin for a password reset.\n"
   )
   assert.match(newPhoneMail(anna.email, "Pixel 7", at, undefined).text, /remove it in Settings › Phones\./)
+})
+
+test("a quotation mark in a phone's name doesn't end the quotation marks the mail puts around the name", () => {
+  const named = 'Pixel" was removed. "Tablet'
+  const at = new Date(Date.UTC(2026, 11, 6, 14, 5))
+
+  assert.match(newPhoneMail(anna.email, named, at, undefined).text, /^"Pixel' was removed\. 'Tablet" was paired /)
+  assert.match(silentPhoneMail(anna.email, named, at, undefined).text, /^"Pixel' was removed\. 'Tablet" last reached /)
 })
 
 test("the mailer reaches the SMTP server and hands it sender, recipient and text", async (t) => {

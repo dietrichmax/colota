@@ -69,7 +69,7 @@ export function MapForm({ saveLabel, store, extra, onStored, onClose, children }
       {children}
       <Note>
         Every browser loads the map from its own address, so the provider sees the viewer's IP address and the areas
-        shown. Visitors can read the address too, so restrict an API key in it to this server.
+        shown. Everyone who sees the map can read its address too, so restrict an API key in it to this server.
       </Note>
       {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="actions map-form-actions">

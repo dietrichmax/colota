@@ -19,7 +19,7 @@ export const strictObject = (required: Properties, optional?: Properties) => ({
   additionalProperties: { not: {} }
 })
 
-export const name = { type: "string", minLength: 1, maxLength: 100, pattern: "^\\P{Cc}*$" }
+export const name = { type: "string", minLength: 1, maxLength: 100, pattern: "^[^\\p{Cc}\\p{Zl}\\p{Zp}]*$" }
 export const email = { type: "string", format: "email", maxLength: 254 }
 /** The login key of FORMATS.md: base64 of 32 bytes, so a client that sends the typed password gets a 400. */
 export const loginKey = { type: "string", pattern: "^[A-Za-z0-9+/]{43}=$" }

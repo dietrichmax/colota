@@ -172,13 +172,16 @@ test("only a valid device token gets in, and a device token is not a login", asy
   assert.equal(meWithToken.statusCode, 401)
 })
 
-test("only logged-in people can create codes and see devices, and a name can't hold control characters", async (t) => {
+test("only logged-in people can create codes and see devices, and a name can't hold control characters or line breaks", async (t) => {
   const { as, code, pair } = await start(t)
 
   assert.equal((await as(undefined, "POST", "/api/pairings")).statusCode, 401)
   assert.equal((await as(undefined, "GET", "/api/devices")).statusCode, 401)
   const { code: value } = await code()
   assert.equal((await pair(value, "Pixel\u0000")).statusCode, 400)
+  // The mail about a new phone carries the name, and mail programs break a line at these two.
+  assert.equal((await pair(value, "Pixel\u2028Removed")).statusCode, 400)
+  assert.equal((await pair(value, "Pixel\u2029Removed")).statusCode, 400)
   assert.equal((await pair(value, "")).statusCode, 400)
   assert.equal((await pair(value, "Pixel 7")).statusCode, 201)
 })

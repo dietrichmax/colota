@@ -140,7 +140,7 @@ A live block is `frame([header, iv, ciphertext])` like a block, encrypted under 
 | `day` | The UTC day of its points, from the day before the link was created to tomorrow |
 | `sealed` | Unix seconds when the phone sealed the block, within one day of the server's clock |
 
-Its points are encoded and padded as in [Points](#points), without trip edits. The note list is empty and every `note` is 0, and every `upload` is -2^31, so a link shares where the phone is but not its notes or the history's numbering. The phone sends only points recorded after the link was created. The server numbers the blocks in the order they arrive, and a reader takes them in that order and sorts the points by time.
+Its points are encoded and padded as in [Points](#points), without trip edits. The note list is empty and every `note` is 0, and every `upload` is -2^31, so a link shares where the phone is but not its notes or the history's numbering. The phone also leaves every `accuracy`, `altitude`, `speed`, `bearing`, `battery` and `batteryStatus` unknown and names `UTC` as every point's zone, since the viewer's page shows only where the phone is and when. The phone sends only points recorded after the link was created. The server numbers the blocks in the order they arrive, and a reader takes them in that order and sorts the points by time.
 
 ## Device Status
 

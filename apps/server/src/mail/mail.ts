@@ -30,13 +30,16 @@ export function smtpMailer({ host, port, security, auth, from }: MailSettings): 
 const utcTime = (at: Date) => at.toLocaleString("en-GB", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" })
 const phonesPage = (url: string | undefined) => (url ? `${url}, Settings › Phones` : "Settings › Phones")
 
+// Whoever pairs a phone names it, so a quotation mark in the name must not end the quote and pass for the mail's text.
+const quoted = (name: string) => `"${name.replaceAll('"', "'")}"`
+
 /** The owner's warning that a phone joined the account, which only someone with the password can make happen. */
 export function newPhoneMail(to: string, phone: string, at: Date, url: string | undefined): Mail {
   return {
     to,
     subject: "New phone on your Colota Server",
     text:
-      `"${phone}" was paired with your account on ${utcTime(at)} UTC.\n\n` +
+      `${quoted(phone)} was paired with your account on ${utcTime(at)} UTC.\n\n` +
       `If this wasn't you, remove it in ${phonesPage(url)}. Pairing needs your password, so also ask an admin for a password reset.\n`
   }
 }
@@ -47,7 +50,7 @@ export function silentPhoneMail(to: string, phone: string, lastContact: Date, ur
     to,
     subject: "A phone stopped sending to your Colota Server",
     text:
-      `"${phone}" last reached your Colota Server on ${utcTime(lastContact)} UTC and has sent nothing since.\n\n` +
+      `${quoted(phone)} last reached your Colota Server on ${utcTime(lastContact)} UTC and has sent nothing since.\n\n` +
       "If it should be recording, open Colota on it and check that tracking is on and that it is online. " +
       `To stop these emails, turn them off in ${phonesPage(url)}.\n`
   }

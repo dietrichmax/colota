@@ -51,7 +51,7 @@ async function mapAdmin(app: FastifyInstance) {
   }
 }
 
-/** What the page's tag names, read the way a browser unescapes an attribute. */
+/** The basemap the page's tag names, read the way a browser unescapes an attribute. */
 function mapIn(body: string) {
   const [, content] = /<meta name="colota-map" content="([^"]*)"><\/head>/.exec(body)!
   const unescaped = content.replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">")
@@ -66,7 +66,7 @@ test("a browser gets the web UI without a login, under a CSP that allows only th
   const res = await app.inject("/")
 
   assert.equal(res.statusCode, 200)
-  assert.deepEqual(mapIn(res.body), { map: null, layers: [] })
+  assert.equal(mapIn(res.body), null)
   assert.equal(res.headers["content-type"], "text/html; charset=utf-8")
   assert.equal(
     res.headers["content-security-policy"],
@@ -110,14 +110,14 @@ test("an admin's basemap reaches the page and the CSP, so no browser loads maps.
   const res = await app.inject({ url: "/", headers: { "accept-encoding": "br" } })
 
   const body = brotliDecompressSync(res.rawPayload).toString()
-  assert.deepEqual(mapIn(body).map, ownTiles)
+  assert.deepEqual(mapIn(body), ownTiles)
   assert.ok(!body.includes("<Example>"))
   const csp = String(res.headers["content-security-policy"])
   assert.match(csp, /connect-src 'self' https:\/\/tiles\.example\.org https:\/\/dark\.example\.org;/)
   assert.doesNotMatch(csp, /maps\.mxd\.codes/)
 })
 
-test("an added layer reaches the page and the CSP beside the basemap, its host named once", async (t) => {
+test("an added layer reaches the CSP, its host named once, but not the page, which anyone can load", async (t) => {
   const app = await start(t, built)
   const { addLayer } = await mapAdmin(app)
   const aerial = {
@@ -133,11 +133,8 @@ test("an added layer reaches the page and the CSP beside the basemap, its host n
 
   const res = await app.inject("/")
 
-  const { layers } = mapIn(res.body)
-  assert.deepEqual(
-    layers.map(({ id, ...layer }: { id: string }) => layer),
-    [aerial, { ...aerial, name: "Aerial 2" }]
-  )
+  assert.equal(mapIn(res.body), null)
+  assert.ok(!res.body.includes("aerial.example.org"), "a layer's address can carry a key")
   assert.match(
     String(res.headers["content-security-policy"]),
     /connect-src 'self' https:\/\/maps\.mxd\.codes https:\/\/aerial\.example\.org;/
@@ -148,12 +145,12 @@ test("an empty style brings maps.mxd.codes back", async (t) => {
   const app = await start(t, built)
   const { storeMap } = await mapAdmin(app)
   await storeMap(ownTiles)
-  assert.ok(mapIn((await app.inject("/")).body).map)
+  assert.ok(mapIn((await app.inject("/")).body))
   await storeMap({ style: "", dark: "", attribution: "" })
 
   const res = await app.inject("/")
 
-  assert.equal(mapIn(res.body).map, null)
+  assert.equal(mapIn(res.body), null)
   assert.match(String(res.headers["content-security-policy"]), /connect-src 'self' https:\/\/maps\.mxd\.codes;/)
 })
 
@@ -164,7 +161,7 @@ test("a $ in a style URL is written as it is, so it can't pull the rest of the p
 
   const res = await app.inject("/")
 
-  assert.equal(mapIn(res.body).map.style, "https://tiles.example.org/s.json?k=a$`b$&")
+  assert.equal(mapIn(res.body).style, "https://tiles.example.org/s.json?k=a$`b$&")
   assert.equal(res.body.split("<title>").length, 2)
   // Without a style for dark mode the one above serves both.
   assert.match(String(res.headers["content-security-policy"]), /connect-src 'self' https:\/\/tiles\.example\.org;/)

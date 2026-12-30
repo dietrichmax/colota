@@ -31,6 +31,22 @@ test("a stored entry reads as it was written, and a last line without a line bre
   assert.deepEqual(read, ["one", "two"])
 })
 
+test("a manifest or a line that inflates past 1 MiB is refused, since a few bytes of a ZIP inflate to any size", async () => {
+  const MIB = 1024 * 1024
+  const file = zipOf([
+    { name: "manifest.json", text: " ".repeat(MIB) },
+    { name: "large.json", text: " ".repeat(MIB + 1) },
+    { name: "points/a.jsonl", text: "{}\n" + "x".repeat(2 * MIB) }
+  ])
+  const [manifest, large, points] = await zipEntries(file)
+
+  assert.equal((await entryText(file, manifest)).length, MIB)
+  await assert.rejects(entryText(file, large), /too large/)
+  await assert.rejects(async () => {
+    for await (const _ of entryLines(file, points));
+  }, /too long/)
+})
+
 test("a ZIP with a comment after its directory still opens", async () => {
   const file = zipOf([{ name: "a.txt", text: "a" }], "written by an archiver")
 
