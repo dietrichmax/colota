@@ -50,7 +50,7 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
   // A removed phone can only unpair, an outdated app goes on under a note.
   const [pairing, setPairing] = useState<PairingState>("paired")
   const removed = pairing === "removed"
-  // The account the server paired this phone with, so the owner sees whose it is.
+  // The email of the account this phone is paired with, as the server names it.
   const [email, setEmail] = useState<string | null>(null)
   // Bumped by every read of the server, so an answer that lands after a newer read is dropped.
   const serverTurn = useRef(0)

@@ -159,8 +159,8 @@ class ColotaServerService {
   }
 
   /**
-   * Keeps a picture of the screen out of Android's Recents while `hide` is set, for the recovery words. Android offers
-   * this from 13, so an older one goes on showing its picture.
+   * Keeps a picture of the screen out of Android's Recents while `hide` is set, for the recovery words. Only Android
+   * 13 and later can do this, so older versions still show the picture.
    */
   static hideFromRecents(hide: boolean): void {
     this.ensureModule()
