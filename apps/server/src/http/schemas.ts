@@ -3,6 +3,8 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
+import { failure } from "../errors.ts"
+
 type Properties = Record<string, object>
 
 /** For the browser's routes and pairing: drops a field it doesn't know. */
@@ -21,9 +23,6 @@ export const strictObject = (required: Properties, optional?: Properties) => ({
 
 export const name = { type: "string", minLength: 1, maxLength: 100, pattern: "^\\P{Cc}*$" }
 export const email = { type: "string", format: "email", maxLength: 254 }
-/** The login key of FORMATS.md: base64 of 32 bytes, so a client that sends the typed password gets a 400. */
-export const loginKey = { type: "string", pattern: "^[A-Za-z0-9+/]{43}=$" }
-export const base64 = { type: "string", pattern: "^[A-Za-z0-9+/]*={0,2}$" }
 export const idParams = { type: "object", properties: { id: { type: "string", format: "uuid" } } }
 
 /** Canonical base64 of exactly `length` bytes: the bits after the last byte are zero, so one value has one form. */
@@ -31,6 +30,18 @@ export function bytes(length: number) {
   const last = ["", "[AQgw]==", "[AEIMQUYcgkosw048]="][length % 3]
   const full = Math.floor(length / 3) * 4 + [0, 1, 2][length % 3]
   return { type: "string", pattern: `^[A-Za-z0-9+/]{${full}}${last}$` }
+}
+
+/** The login key of FORMATS.md: 32 bytes, so a client that sends the typed password gets a 400. */
+export const loginKey = bytes(32)
+
+/** Uploaded blocks as bytes. A pattern can't hold text of any length to one form, so each is compared with its own. */
+export function blockBytes(blocks: string[] = []): Buffer[] {
+  return blocks.map((text) => {
+    const block = Buffer.from(text, "base64")
+    if (block.toString("base64") !== text) throw failure(400, "A block isn't canonical base64")
+    return block
+  })
 }
 
 /** What the browser and the phone seal: a 12-byte IV and a 16-byte tag around JSON padded to a power of two (FORMATS.md). */

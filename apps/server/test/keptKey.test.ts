@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
 import { randomBytes } from "node:crypto"
 import { test, type TestContext } from "node:test"
+import { deleteExpiredSeeds } from "../src/accounts/expiredSeeds.ts"
+import { inScope } from "../src/db/database.ts"
 import { countSessionRead } from "../src/http/limits.ts"
 import { anna, start } from "./phone.ts"
 
@@ -59,8 +61,10 @@ test("the key stays with the session that kept it, so another browser of the sam
 })
 
 test("a browser stays unlocked for 7 days, not for the session's 30", async (t) => {
-  const { keep, read, superuser, logIn } = await keeping(t)
+  const { keep, read, superuser, pool } = await keeping(t)
   await keep()
+  await deleteExpiredSeeds(pool)
+  assert.equal((await read()).statusCode, 200, "the cleanup leaves a key whose 7 days still run")
   const { rows } = await superuser.query(
     "select kept_until - now() between interval '6 days 23 hours' and interval '7 days' as week from sessions"
   )
@@ -69,9 +73,23 @@ test("a browser stays unlocked for 7 days, not for the session's 30", async (t) 
   await superuser.query("update sessions set kept_until = now() - interval '1 second'")
 
   assert.equal((await read()).statusCode, 404)
-  await logIn()
+  await deleteExpiredSeeds(pool)
   const kept = await superuser.query("select 1 from sessions where kept_key is not null")
-  assert.equal(kept.rowCount, 0, "the next login deletes the ended key, so its bytes don't stay with a live session")
+  assert.equal(kept.rowCount, 0, "the cleanup deletes the ended key, so its bytes stay in no database copy or backup")
+  assert.equal((await read()).statusCode, 404, "the session itself stays signed in")
+})
+
+test("the cleanup's scope reads no session and can only empty an ended key, never write one", async (t) => {
+  const { keep, superuser, pool } = await keeping(t)
+  await keep()
+  await superuser.query("update sessions set kept_until = now() - interval '1 second'")
+
+  const read = await inScope(pool, "expired_sweep", "on", (client) => client.query("select 1 from sessions"))
+  assert.equal(read.rowCount, 0)
+  await assert.rejects(
+    inScope(pool, "expired_sweep", "on", (client) => client.query("update sessions set kept_key = '\\x00'")),
+    /row-level security/
+  )
 })
 
 test("only a sealed key of 60 bytes is kept, so the browser never gets one it can't open", async (t) => {

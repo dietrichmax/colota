@@ -47,6 +47,7 @@ type Scope =
   | "live_link"
   | "live_sweep"
   | "silence_sweep"
+  | "expired_sweep"
   | "backup"
   | "immich_change"
 

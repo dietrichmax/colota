@@ -82,8 +82,8 @@ test("a backup brings every row back on an empty server, where its sessions and 
   for (const { name, rows } of header.tables) assert.equal(rows, source.tables.get(name)!.length, name)
   assert.ok(!header.tables.some(({ name }) => name === "photos"))
   assert.ok(source.tables.get("photos")!.length)
-  // A restore ends the live links, and no Immich API key leaves the server it was stored on.
-  for (const name of ["live_links", "live_blocks", "photos"]) source.tables.set(name, [])
+  // A restore ends the live links and empties the trash, and no Immich API key leaves the server it was stored on.
+  for (const name of ["live_links", "live_blocks", "photos", "trash"]) source.tables.set(name, [])
   assert.deepEqual(await everyRow(target.superuser), source)
   assert.ok(header.tables.find(({ name }) => name === "blocks")!.rows > 40)
 

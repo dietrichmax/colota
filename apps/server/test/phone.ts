@@ -64,6 +64,12 @@ export function makeLiveBlock(
   return frame([Buffer.from(JSON.stringify(header)), randomBytes(12), randomBytes(fields.size ?? 64)])
 }
 
+/** Base64 that decodes to `bytes` but isn't their one canonical spelling. */
+export function looseBase64(bytes: Buffer): string {
+  const text = bytes.toString("base64")
+  return text.endsWith("=") ? text.replace(/=+$/, "") : `${text}=`
+}
+
 export const SERIES = randomBytes(16).toString("base64")
 export const hashOf = (bytes: Buffer) => createHash("sha256").update(bytes).digest()
 

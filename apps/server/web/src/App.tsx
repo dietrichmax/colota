@@ -20,7 +20,7 @@ import { AcceptInvitePage } from "./pages/AcceptInvitePage.tsx"
 import { DayPage, type DayPlace } from "./pages/DayPage.tsx"
 import { PlacePage } from "./pages/PlacePage.tsx"
 import { PlacesPage } from "./pages/PlacesPage.tsx"
-import { forget, keepUnlocked } from "./history/keepUnlocked.ts"
+import { forget, forgetHere, keepUnlocked } from "./history/keepUnlocked.ts"
 import { LoginPage } from "./pages/LoginPage.tsx"
 import { ResetPasswordPage } from "./pages/ResetPasswordPage.tsx"
 import { SettingsPage } from "./pages/SettingsPage.tsx"
@@ -175,11 +175,13 @@ export function App() {
     setSignOutFailed(false)
     // A pairing code on screen ends first: without the session it can't be withdrawn any more.
     const withdrawn = route.page === "addPhone" ? cancelPairing() : Promise.resolve()
-    // Logout deletes the session and the kept key with it.
+    const email = state.kind === "signedIn" ? state.me.email : null
+    // Logout deletes the session and the kept key with it, and then this browser's half goes too.
     withdrawn
       .then(logOut)
       .then(
         () => {
+          if (email) forgetHere(email).catch(() => {})
           lock()
           setPlace(null)
           unlockFor.current = null

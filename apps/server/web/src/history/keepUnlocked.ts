@@ -17,10 +17,12 @@ function inStore<T>(mode: IDBTransactionMode, use: (store: IDBObjectStore) => ID
     opening.onerror = () => reject(opening.error)
     opening.onsuccess = () => {
       const database = opening.result
-      const request = use(database.transaction(STORE, mode).objectStore(STORE))
-      request.onsuccess = () => resolve(request.result)
-      request.onerror = () => reject(request.error)
-      request.transaction!.oncomplete = () => database.close()
+      const transaction = database.transaction(STORE, mode)
+      const request = use(transaction.objectStore(STORE))
+      // A request that worked can still be lost, as on a full disk, so only the committed transaction counts.
+      transaction.oncomplete = () => resolve(request.result)
+      transaction.onabort = () => reject(transaction.error)
+      database.close()
     }
   })
 }
@@ -49,7 +51,10 @@ export async function reopen(email: string): Promise<Uint8Array | null> {
     const key = await inStore<CryptoKey | undefined>("readonly", (store) => store.get(idOf(email)))
     if (!key) return null
     const sealed = await readKeptKey()
-    return sealed ? await openSealedKey(key, fromBase64(sealed)) : null
+    if (sealed) return await openSealedKey(key, fromBase64(sealed))
+    // The server's half went with the 7 days or a sign-out elsewhere, so this half opens nothing any more.
+    await forgetHere(email)
+    return null
   } catch {
     return null
   }
@@ -57,5 +62,8 @@ export async function reopen(email: string): Promise<Uint8Array | null> {
 
 /** Ends keeping unlocked; the sealed key is useless without this browser's key, so either half is enough. */
 export async function forget(email: string): Promise<void> {
-  await Promise.allSettled([inStore("readwrite", (store) => store.delete(idOf(email))), forgetKeptKey()])
+  await Promise.allSettled([forgetHere(email), forgetKeptKey()])
 }
+
+/** Deletes this browser's half alone, for when the server's half is gone already. */
+export const forgetHere = (email: string) => inStore("readwrite", (store) => store.delete(idOf(email)))

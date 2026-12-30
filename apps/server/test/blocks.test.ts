@@ -4,7 +4,18 @@ import { test } from "node:test"
 import { buildApp } from "../src/app.ts"
 import { frame } from "../src/history/bytes.ts"
 import { countRead, countUpload } from "../src/http/limits.ts"
-import { anna, hashOf, makeBlock, newPhone, SERIES, start, TODAY, waitingFor } from "./phone.ts"
+import {
+  anna,
+  hashOf,
+  looseBase64,
+  makeBlock,
+  makeLiveBlock,
+  newPhone,
+  SERIES,
+  start,
+  TODAY,
+  waitingFor
+} from "./phone.ts"
 
 test("a block is stored, and sending it again is safe", async (t) => {
   const { phone, send, results, superuser } = await start(t)
@@ -381,4 +392,31 @@ test("a removed phone can't register again; only a switch brings a phone back in
   })
 
   assert.equal(again.statusCode, 409)
+})
+
+test("a block in another base64 spelling of its bytes is refused on every upload route, so a block has one text", async (t) => {
+  const { app, phone, token, session, results } = await start(t)
+  const asPhone = { headers: { authorization: `Bearer ${token}` } }
+  const asBrowser = { cookies: { "__Host-session": session } }
+  const post = (url: string, payload: object, as: object) => app.inject({ method: "POST", url, payload, ...as })
+  const imported = (await post("/api/imports", { password: anna.password }, asBrowser)).json()
+  const link = (await post("/v1/live-links", { hours: 1 }, asPhone)).json().id
+  const block = makeBlock(phone)
+  assert.deepEqual(Buffer.from(looseBase64(block), "base64"), block)
+
+  const sent = [
+    await post("/v1/batches", { blocks: [looseBase64(block)] }, asPhone),
+    await post(
+      "/api/imports/batches",
+      { token: imported.token, blocks: [looseBase64(makeBlock({ ...phone, device: imported.id }, { kind: "day" }))] },
+      asBrowser
+    ),
+    await post(`/v1/live-links/${link}/blocks`, { blocks: [looseBase64(makeLiveBlock(link))] }, asPhone)
+  ]
+
+  assert.deepEqual(
+    sent.map((res) => res.statusCode),
+    [400, 400, 400]
+  )
+  assert.deepEqual(await results([block]), ["stored"])
 })

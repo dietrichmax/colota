@@ -86,7 +86,7 @@ After the first phone only a switch brings in a phone.
 
 ### Uploading
 
-`POST /v1/batches {"blocks": […]}`, at most 100 blocks. Base64 makes the JSON about 4/3 of the raw bytes, so 4 MiB of body carry about 3 MiB. The whole batch is one transaction.
+`POST /v1/batches {"blocks": […]}`, at most 100 blocks. Base64 makes the JSON about 4/3 of the raw bytes, so 4 MiB of body carry about 3 MiB. The whole batch is one transaction. A block that isn't canonical base64 (`FORMATS.md`) makes the whole request a 400.
 
 ```json
 { "blocks": [{ "hash": "…", "result": "stored" }] }

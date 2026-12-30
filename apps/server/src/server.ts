@@ -10,6 +10,7 @@ import { backUpBeforeUpdate } from "./backups/beforeUpdate.ts"
 import { connect, migrate } from "./db/database.ts"
 import { deleteEndedAttempts } from "./http/limits.ts"
 import { deleteEndedLiveLinks } from "./liveLinks/liveLinks.ts"
+import { deleteExpiredSeeds } from "./accounts/expiredSeeds.ts"
 import { smtpMailer } from "./mail/mail.ts"
 import { readSettings } from "./settings.ts"
 import { afterAWholeInterval, mailSilentPhones } from "./devices/silentPhones.ts"
@@ -38,6 +39,10 @@ async function start() {
     deleteEndedLiveLinks(pool).catch((error: Error) => console.error(`Live link cleanup failed: ${error.message}`))
   void endLiveLinks()
   setInterval(endLiveLinks, 60 * 1000).unref()
+  const dropExpiredSeeds = () =>
+    deleteExpiredSeeds(pool).catch((error: Error) => console.error(`Key cleanup failed: ${error.message}`))
+  void dropExpiredSeeds()
+  setInterval(dropExpiredSeeds, 60 * 1000).unref()
   const backups = new BackupJobs(pool, backupDir)
   const backUp = () =>
     backups.runScheduled().catch((error: Error) => console.error(`Scheduled backup: ${error.message}`))

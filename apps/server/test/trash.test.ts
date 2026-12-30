@@ -1,6 +1,11 @@
 import assert from "node:assert/strict"
 import { randomBytes, randomUUID } from "node:crypto"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { test } from "node:test"
+import { restoreBackup } from "../src/backups/restoreBackup.ts"
+import { writeBackup } from "../src/backups/writeBackup.ts"
 import { countRead, countSessionRead, countUpload } from "../src/http/limits.ts"
 import { loginKey } from "./loginKey.ts"
 import { anna, start } from "./phone.ts"
@@ -239,4 +244,20 @@ test("the trash counts against the browser's and the phone's limits, and emptyin
   assert.equal((await trash.restore(crypto.randomUUID())).statusCode, 429)
   assert.equal((await trash.empty()).statusCode, 429)
   assert.equal((await phone(server).list()).statusCode, 429)
+})
+
+test("a restore empties the trash, so an entry its user restored since the backup can't delete its points on the phone", async (t) => {
+  const server = await start(t)
+  const dir = await mkdtemp(join(tmpdir(), "colota-trash-"))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const [restored, waiting] = [randomUUID(), randomUUID()]
+  for (const id of [restored, waiting]) assert.equal((await browser(server).move(id)).statusCode, 201)
+  const file = await writeBackup(server.pool, dir, "by-hand")
+  assert.equal((await browser(server).restore(restored)).statusCode, 204)
+
+  await restoreBackup(server.pool, file)
+
+  // The phone shows the points of an entry the server no longer lists, so what waited in the trash is back as well.
+  assert.deepEqual((await phone(server).list()).json(), { trash: [] })
+  assert.deepEqual((await browser(server).list()).json(), [])
 })
