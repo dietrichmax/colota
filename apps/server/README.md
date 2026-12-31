@@ -80,6 +80,14 @@ docker compose run --rm colota admin.cjs reset-password you@example.com
 
 The link works for one hour. Phones stay paired. The browser can only unlock the history again after the phone has asked for the new password.
 
+## Removing a User
+
+```sh
+docker compose run --rm colota admin.cjs remove-user anna@example.com
+```
+
+This shows what the account holds. With `--yes` at the end it deletes the account with its history. Older backups still contain it, and restoring one brings it back. An admin can't be removed.
+
 ## Updating
 
 The server asks `colota.app` when it starts and then once a day for the newest version, and admins see a newer one under **Settings**, **Updates**. The request names neither your version nor your users, and GitHub, which hosts `colota.app`, sees the IP address of your server. **Check for new versions** on that page switches it off. The server never updates itself.

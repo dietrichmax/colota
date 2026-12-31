@@ -12,23 +12,46 @@ import { restoreBackup } from "./backups/restoreBackup.ts"
 import { writeBackup } from "./backups/writeBackup.ts"
 import { migrate } from "./db/database.ts"
 import { createResetByEmail, RESET_MINUTES } from "./accounts/passwordResets.ts"
+import { removeUserByEmail } from "./accounts/removeUser.ts"
 import type { readSettings } from "./settings.ts"
 
 export const USAGE = `Usage:
   admin.cjs reset-password <email>
+  admin.cjs remove-user <email> [--yes]
   admin.cjs backup
   admin.cjs restore <file>`
 
 type AdminSettings = Pick<ReturnType<typeof readSettings>, "url" | "backupDir">
 
+const noAccount = (email: string) => new Error(`No account has the email ${email}`)
+
 async function resetPassword(pool: Pool, email: string, url: string | undefined) {
   const reset = await createResetByEmail(pool, email)
-  if (!reset) throw new Error(`No account has the email ${email}`)
+  if (!reset) throw noAccount(email)
   const opening = `Open this link within ${RESET_MINUTES} minutes to set a new password for ${email}:`
   const link = `/#reset=${reset.token}`
   return url
     ? `${opening}\n${url}${link}`
     : `${opening}\n${link}\nPut the server's address in front, such as https://colota.example.com${link}, or set COLOTA_URL.`
+}
+
+const counted = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`
+
+/** Without `confirmed` it only says what would go. */
+async function removeUser(pool: Pool, address: string, confirmed: boolean) {
+  const user = await removeUserByEmail(pool, address, confirmed)
+  if (!user) throw noAccount(address)
+  const { name, email, role, days, phones } = user
+  if (role === "admin") throw new Error(`${email} is an admin and can't be removed`)
+  const account = `${name} (${email}) with ${counted(days, "day")} of history and ${counted(phones, "phone")}`
+  const backups = "Older backups still contain the account, and restoring one brings it back."
+  if (confirmed) return `Removed ${account}.\n${backups}`
+  return `This would remove ${account}.
+Places, trip edits, live links and everything else of the account go with it. The phone keeps its own points and photos stay in Immich.
+${backups}
+
+Nothing is removed yet. To remove the account for good:
+  docker compose run --rm colota admin.cjs remove-user '${email.replaceAll("'", "'\\''")}' --yes`
 }
 
 async function backUp(pool: Pool, dir: string) {
@@ -59,6 +82,8 @@ async function restore(pool: Pool, file: string, dir: string) {
 export async function runAdminCommand(pool: Pool, args: string[], { url, backupDir }: AdminSettings): Promise<string> {
   const [command, argument] = args
   if (command === "reset-password" && args.length === 2) return resetPassword(pool, argument, url)
+  const confirmed = args[2] === "--yes"
+  if (command === "remove-user" && args.length === (confirmed ? 3 : 2)) return removeUser(pool, argument, confirmed)
   if (command === "backup" && args.length === 1) return backUp(pool, backupDir)
   if (command === "restore" && args.length === 2) return restore(pool, resolve(backupDir, argument), backupDir)
   throw new Error(USAGE)
