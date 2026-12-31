@@ -75,8 +75,9 @@ function reverseProxy({ local, server }: Input): CheckResult {
 
 function uploadLimit({ upload }: Input): CheckResult {
   const title = "Upload limit"
-  const why = "Phones send that much when they catch up after days offline."
-  const fix = nginx("client_max_body_size 5m;")
+  const why =
+    "Phones send that much when they catch up after days offline. If you use Immich, photo uploads need up to 100 MB."
+  const fix = nginx("client_max_body_size 101m;")
   const consequence = "Phones can't catch up until you raise the limit."
   switch (upload) {
     case "ok":
