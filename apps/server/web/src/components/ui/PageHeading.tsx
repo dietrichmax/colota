@@ -3,10 +3,10 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { Ref } from "react"
+import type { ReactNode, Ref } from "react"
 import "./PageHeading.css"
 
-type Props = { title: string; subtitle?: string; ref?: Ref<HTMLHeadingElement> }
+type Props = { title: string; subtitle?: ReactNode; ref?: Ref<HTMLHeadingElement> }
 
 export function PageHeading({ title, subtitle, ref }: Props) {
   return (

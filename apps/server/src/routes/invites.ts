@@ -12,7 +12,9 @@ import { failure } from "../errors.ts"
 import { acceptInvite, cancelInvite, createInvite, isOpenInvite, listInvites } from "../accounts/invites.ts"
 import { countNetworkAttempt, giveBackNetworkAttempt } from "../http/limits.ts"
 import { inPasswordQueue } from "../http/loginLimits.ts"
-import { email, idParams, loginKey, name, object } from "../http/schemas.ts"
+import { email, idParams, loginKey, linkToken, name, object } from "../http/schemas.ts"
+
+const gone = () => failure(404, "This invite doesn't exist or has expired")
 
 export function inviteRoutes(app: FastifyInstance, pool: Pool) {
   app.post("/api/invites", async ({ user }, reply) => {
@@ -35,15 +37,24 @@ export function inviteRoutes(app: FastifyInstance, pool: Pool) {
     }
   )
 
+  app.post<{ Body: { token: string } }>(
+    "/api/invites/check",
+    { config: { public: true }, schema: { body: object({ token: linkToken }) } },
+    async ({ body, ip }, reply) => {
+      await countNetworkAttempt(pool, ip)
+      if (!(await isOpenInvite(pool, body.token))) throw gone()
+      return reply.code(204).send()
+    }
+  )
+
   app.post<{ Body: { token: string; name: string; email: string; password: string } }>(
     "/api/invites/accept",
     {
       config: { public: true },
-      schema: { body: object({ token: { type: "string", maxLength: 64 }, name, email, password: loginKey }) }
+      schema: { body: object({ token: linkToken, name, email, password: loginKey }) }
     },
     async ({ body, ip, headers }, reply) => {
       await countNetworkAttempt(pool, ip)
-      const gone = () => failure(404, "This invite doesn't exist or has expired")
       if (!(await isOpenInvite(pool, body.token))) throw gone()
       const login = await inPasswordQueue(
         () => acceptInvite(pool, body.token, body.name, body.email, body.password, browserLabel(headers["user-agent"])),

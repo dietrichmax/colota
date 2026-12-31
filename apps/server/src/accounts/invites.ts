@@ -44,7 +44,7 @@ export async function cancelInvite(pool: Pool, admin: User, id: string): Promise
   return rowCount === 1
 }
 
-/** Checked before the password is hashed, so a wrong link costs no hashing. */
+/** Accepting asks this before it hashes the password, so a wrong link costs no hashing. */
 export function isOpenInvite(pool: Pool, token: string): Promise<boolean> {
   const hash = hashToken(token)
   return inScope(pool, "invite_hash", hash, async (client) => {

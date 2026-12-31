@@ -27,7 +27,8 @@ async function start(t: TestContext) {
   const invite = async () => (await as(admin, "POST", "/api/invites")).json()
   const accept = (token: string, person: object = ben) =>
     app.inject({ method: "POST", url: "/api/invites/accept", payload: { token, ...person } })
-  return { ...db, app, admin, as, invite, accept, sessionOf }
+  const check = (token: string) => app.inject({ method: "POST", url: "/api/invites/check", payload: { token } })
+  return { ...db, app, admin, as, invite, accept, check, sessionOf }
 }
 
 test("an invited person joins the admin's household as a user and is logged in", async (t) => {
@@ -48,6 +49,20 @@ test("an invited person joins the admin's household as a user and is logged in",
   const { rows } = await superuser.query("select count(distinct household_id)::int as households from users")
   assert.deepEqual(rows, [{ households: 1 }])
   assert.equal((await accept(created.token, { ...ben, email: "carl@example.com" })).statusCode, 404)
+})
+
+test("a link can be checked without using it up, and a used, cancelled, expired or made-up one is refused", async (t) => {
+  const { admin, as, invite, accept, check, superuser } = await start(t)
+  const [used, cancelled, expired] = [await invite(), await invite(), await invite()]
+
+  assert.equal((await check(used.token)).statusCode, 204)
+  assert.equal((await check(used.token)).statusCode, 204)
+  assert.equal((await accept(used.token)).statusCode, 204)
+  await as(admin, "DELETE", `/api/invites/${cancelled.id}`)
+  await superuser.query("update invites set expires_at = now() where id = $1", [expired.id])
+
+  for (const token of [used.token, cancelled.token, expired.token, "made-up"])
+    assert.equal((await check(token)).statusCode, 404)
 })
 
 test("an invite works for 7 days, and expired ones are neither listed nor kept", async (t) => {

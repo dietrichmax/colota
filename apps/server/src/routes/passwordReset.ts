@@ -9,12 +9,11 @@ import { browserLabel } from "../accounts/browserLabel.ts"
 import { setLoginCookies } from "../http/cookies.ts"
 import { failure } from "../errors.ts"
 import { inPasswordQueue } from "../http/loginLimits.ts"
-import { email, loginKey, object } from "../http/schemas.ts"
+import { email, linkToken, loginKey, object } from "../http/schemas.ts"
 import { countNetworkAttempt, countResetMail, giveBackNetworkAttempt } from "../http/limits.ts"
 import { createResetByEmail, resetEmail, resetPassword } from "../accounts/passwordResets.ts"
 import { type Mailer, resetMail, sendLater } from "../mail/mail.ts"
 
-const token = { type: "string", maxLength: 64 }
 const gone = () => failure(404, "This reset link doesn't exist, was used or has expired")
 
 export function passwordResetRoutes(
@@ -41,7 +40,7 @@ export function passwordResetRoutes(
 
   app.post<{ Body: { token: string } }>(
     "/api/password-reset/email",
-    { config: { public: true }, schema: { body: object({ token }) } },
+    { config: { public: true }, schema: { body: object({ token: linkToken }) } },
     async ({ body, ip }) => {
       await countNetworkAttempt(pool, ip)
       const email = await resetEmail(pool, body.token)
@@ -52,7 +51,7 @@ export function passwordResetRoutes(
 
   app.post<{ Body: { token: string; password: string } }>(
     "/api/password-reset",
-    { config: { public: true }, schema: { body: object({ token, password: loginKey }) } },
+    { config: { public: true }, schema: { body: object({ token: linkToken, password: loginKey }) } },
     async ({ body, ip, headers }, reply) => {
       await countNetworkAttempt(pool, ip)
       const email = await resetEmail(pool, body.token)

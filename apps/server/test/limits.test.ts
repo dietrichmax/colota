@@ -421,7 +421,8 @@ async function withInvites(server: Awaited<ReturnType<typeof start>>) {
       { token, name: "Ben", email: "ben@example.com", password: anna.password },
       address
     )
-  return { invite, cancel, accept }
+  const check = (token: string, address: string) => server.post("/api/invites/check", { token }, address)
+  return { invite, cancel, accept, check }
 }
 
 test("invite links count for the network, and a wrong, expired or cancelled one costs no password hash", async (t) => {
@@ -442,6 +443,17 @@ test("invite links count for the network, and a wrong, expired or cancelled one 
   assert.equal(checks.most(), 0)
   assert.equal(blocked.statusCode, 429)
   assert.equal((await accept("guess 31", "203.0.113.6")).statusCode, 404)
+})
+
+test("checking an invite link counts for the network", async (t) => {
+  const server = await start(t)
+  const { invite, check } = await withInvites(server)
+  const { token } = await invite()
+
+  for (let i = 0; i < 30; i++) assert.equal((await check(`guess ${i}`, "203.0.113.5")).statusCode, 404)
+
+  assert.equal((await check(token, "203.0.113.5")).statusCode, 429)
+  assert.equal((await check(token, "203.0.113.6")).statusCode, 204)
 })
 
 test("a link that expires or is cancelled while its accept waits for the password check creates no account", async (t) => {

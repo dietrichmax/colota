@@ -4,7 +4,7 @@
  */
 
 import { useCallback } from "react"
-import { readResetEmail, type ResetRefusal, resetPassword } from "../api/users.ts"
+import { type LinkRefusal, readResetEmail, resetPassword } from "../api/users.ts"
 import { Button } from "../components/ui/Button.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
 import { Note } from "../components/ui/Note.tsx"
@@ -16,7 +16,7 @@ import { withLoginKey } from "../utils/signIn.ts"
 import { tooManyAttempts } from "../utils/tooManyAttempts.ts"
 import { useLoad } from "../hooks/useLoad.ts"
 
-function messageFor(result: ResetRefusal, failed: string): string {
+function messageFor(result: LinkRefusal, failed: string): string {
   switch (result.kind) {
     case "gone":
       return "This reset link doesn't work anymore. A link works once and for 1 hour, and only the newest one works, so ask for a new one."

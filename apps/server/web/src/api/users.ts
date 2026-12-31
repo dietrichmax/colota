@@ -25,7 +25,9 @@ export const listUsers = () => getJson<User[]>("/api/users", Array.isArray)
 
 type Invite = { id: string; expiresAt: string }
 
-export type AcceptResult = { kind: "ok" } | { kind: "gone" } | { kind: "emailTaken" } | Limited | { kind: "failed" }
+export type LinkRefusal = { kind: "gone" } | Limited | { kind: "failed" }
+
+export type AcceptResult = { kind: "ok" } | { kind: "emailTaken" } | LinkRefusal
 
 export const listInvites = () => getJson<Invite[]>("/api/invites", Array.isArray)
 
@@ -36,6 +38,10 @@ export async function createInvite(): Promise<Invite & { token: string }> {
 }
 
 export const cancelInvite = (id: string) => deleteGone("/api/invites", id)
+
+export async function checkInvite(token: string): Promise<{ kind: "ok" } | LinkRefusal> {
+  return resultOf(await sendJson("/api/invites/check", { token }), { 404: "gone" })
+}
 
 /** Creates an account from an invite. Takes the login key, never the password itself. */
 export async function acceptInvite(account: {
@@ -66,10 +72,8 @@ export async function createPasswordReset(
   }
 }
 
-export type ResetRefusal = { kind: "gone" } | Limited | { kind: "failed" }
-
 /** The email the reset link is for, which the login key needs. */
-export async function readResetEmail(token: string): Promise<{ kind: "ok"; email: string } | ResetRefusal> {
+export async function readResetEmail(token: string): Promise<{ kind: "ok"; email: string } | LinkRefusal> {
   const res = await sendJson("/api/password-reset/email", { token })
   if (!res?.ok) return kindOf(res, { 404: "gone" })
   try {
@@ -80,7 +84,7 @@ export async function readResetEmail(token: string): Promise<{ kind: "ok"; email
 }
 
 /** Sets the new password and signs this browser in. Takes the login key, never the password itself. */
-export async function resetPassword(token: string, loginKey: string): Promise<{ kind: "ok" } | ResetRefusal> {
+export async function resetPassword(token: string, loginKey: string): Promise<{ kind: "ok" } | LinkRefusal> {
   return resultOf(await sendJson("/api/password-reset", { token, password: loginKey }), { 404: "gone" })
 }
 
