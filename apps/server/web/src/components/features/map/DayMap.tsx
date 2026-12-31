@@ -27,7 +27,8 @@ import { MapControls } from "./MapControls.tsx"
 import { type EntryPhotosOnMap, MapPhotos } from "./MapPhotos.tsx"
 import { MapUnavailable } from "./MapUnavailable.tsx"
 import { DARK, MAP_PADDING, paddingOver, styleOf, transformRequest } from "./mapSetup.ts"
-import { keepPhotosOnMap, photosOnMap } from "./pickedLayer.ts"
+import { isOnMap, keepOnMap } from "./pickedLayer.ts"
+import { useElevation } from "../../../hooks/useElevation.ts"
 import { useMapCredits } from "../../../hooks/useMapCredits.ts"
 import { useMapLayer } from "../../../hooks/useMapLayer.ts"
 import { useMapProblem } from "../../../hooks/useMapProblem.ts"
@@ -159,10 +160,11 @@ export function DayMap({
   const [shownMap, setShownMap] = useState<MapLibre | null>(null)
   const [layer, pickLayer] = useMapLayer(map)
   const { credits, watch } = useMapCredits(layer)
+  const { elevation, credits: elevationCredits, watch: watchElevation } = useElevation(map)
   const { problem, watch: watchProblem, retry } = useMapProblem(map)
   const fitted = useRef(false)
   const [spot, setSpot] = useState<Spot | null>(null)
-  const [photosOn, setPhotosOn] = useState(photosOnMap)
+  const [photosOn, setPhotosOn] = useState(() => isOnMap("photos"))
   const shownPhotos = photosOn ? photos : undefined
   const [spotBox] = useState(() => document.createElement("div"))
   // The entry the last click on the map picked, null for an empty spot, until the selection follows.
@@ -184,6 +186,8 @@ export function DayMap({
     setShownMap(created)
     watch(created)
     watchProblem(created)
+    // Before the day's layers are added, which lie over the hillshade.
+    watchElevation(created)
     const pickable = [STAY, STAY_NAME, TRIP_LINE]
     created.on("style.load", () => {
       addLayers(created)
@@ -292,7 +296,7 @@ export function DayMap({
 
   function switchPhotos(on: boolean) {
     setPhotosOn(on)
-    keepPhotosOnMap(on)
+    keepOnMap("photos", on)
   }
 
   const refit = useCallback(() => {
@@ -316,10 +320,11 @@ export function DayMap({
         layer={layer}
         onPick={pickLayer}
         photos={photos ? { on: photosOn, onSwitch: switchPhotos } : undefined}
+        elevation={elevation}
         onManage={onManageLayers}
       />
       {shownPhotos && shownMap && !problem && <MapPhotos map={shownMap} {...shownPhotos} />}
-      {!problem && <FloatingCredits credits={credits} />}
+      {!problem && <FloatingCredits credits={[...credits, ...elevationCredits]} />}
       {createPortal(spotLabel, spotBox)}
       {children}
     </section>

@@ -12,7 +12,8 @@ import { anna, start } from "./phone.ts"
 const ownTiles = {
   style: "https://tiles.example.org/style.json?key=secret",
   dark: "https://tiles.example.org/dark.json?key=secret",
-  attribution: "© Example Tiles"
+  attribution: "© Example Tiles",
+  elevation: true
 }
 
 async function mapServer(t: TestContext) {
@@ -85,9 +86,10 @@ test("a style the browser couldn't or shouldn't load is refused, without repeati
 test("a style on this machine works for development, kept as its clean address", async (t) => {
   const { read, store } = await mapServer(t)
 
-  await store({ style: " http://localhost:8080/s.json\n", dark: "", attribution: " © Local " })
+  await store({ style: " http://localhost:8080/s.json\n", dark: "", attribution: " © Local ", elevation: false })
 
-  assert.deepEqual(await read(), { style: "http://localhost:8080/s.json", dark: null, attribution: "© Local" })
+  const map = { style: "http://localhost:8080/s.json", dark: null, attribution: "© Local", elevation: false }
+  assert.deepEqual(await read(), map)
 })
 
 test("everyone reads the layers in the order admins added them, and only admins change them", async (t) => {
@@ -174,7 +176,7 @@ test("a restore brings back the basemap and the layers of the backup", async (t)
   await as("POST", "/api/map/layers", aerial)
   const [layer] = await layers()
   const name = basename(await writeBackup(pool, dir, "scheduled"))
-  await store({ style: "", dark: "", attribution: "" })
+  await store({ style: "", dark: "", attribution: "", elevation: false })
   await as("DELETE", `/api/map/layers/${layer.id}`)
   assert.equal(await read(), null)
   assert.deepEqual(await layers(), [])

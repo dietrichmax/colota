@@ -1,12 +1,7 @@
 import assert from "node:assert/strict"
 import { type TestContext, test } from "node:test"
 import type { MapLayer } from "../web/src/api/map.ts"
-import {
-  keepPhotosOnMap,
-  keepPicked,
-  photosOnMap,
-  pickedLayer
-} from "../web/src/components/features/map/pickedLayer.ts"
+import { isOnMap, keepOnMap, keepPicked, pickedLayer } from "../web/src/components/features/map/pickedLayer.ts"
 
 const layer = (id: string): MapLayer => ({
   id,
@@ -53,15 +48,17 @@ test("a picked layer an admin deleted gives the basemap", (t) => {
   assert.equal(pickedLayer([aerial]), null)
 })
 
-test("the map shows photos only once they are switched on, and remembers it", (t) => {
+test("the map shows photos, hillshade and terrain each only once it is switched on, and remembers it", (t) => {
   browserStorage(t, storageInMemory())
-  assert.equal(photosOnMap(), false)
+  const shown = () => (["photos", "hillshade", "terrain"] as const).filter(isOnMap)
+  assert.deepEqual(shown(), [])
 
-  keepPhotosOnMap(true)
-  assert.equal(photosOnMap(), true)
+  keepOnMap("terrain", true)
+  assert.deepEqual(shown(), ["terrain"])
 
-  keepPhotosOnMap(false)
-  assert.equal(photosOnMap(), false)
+  keepOnMap("photos", true)
+  keepOnMap("terrain", false)
+  assert.deepEqual(shown(), ["photos"])
 })
 
 test("a browser that blocks site data still opens the map", (t) => {
@@ -71,6 +68,6 @@ test("a browser that blocks site data still opens the map", (t) => {
 
   keepPicked(aerial)
   assert.equal(pickedLayer([aerial]), null)
-  keepPhotosOnMap(true)
-  assert.equal(photosOnMap(), false)
+  keepOnMap("photos", true)
+  assert.equal(isOnMap("photos"), false)
 })

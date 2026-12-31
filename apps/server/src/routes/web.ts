@@ -4,16 +4,21 @@
  */
 
 import type { FastifyInstance } from "fastify"
-import { MAP_STYLE_URL_DARK, MAP_STYLE_URL_LIGHT } from "../../../../packages/shared/src/map.ts"
+import { MAP_ELEVATION_URL, MAP_STYLE_URL_DARK, MAP_STYLE_URL_LIGHT } from "../../../../packages/shared/src/map.ts"
 import { acceptsEncoding } from "../http/encoding.ts"
 import { type WebFile, type WebFiles, withBasemap } from "../web/files.ts"
 import { webHeaders } from "../web/headers.ts"
 import type { MapSource, MapSources } from "../web/mapSource.ts"
 
-/** The hosts the map loads its style, tiles, fonts and icons from. */
+/** The hosts the map loads its style, tiles, fonts, icons and elevation data from. */
 const originsOf = ({ map, layers }: MapSource) => [
   ...new Set(
-    [...(map ? [map.style, map.dark] : [MAP_STYLE_URL_LIGHT, MAP_STYLE_URL_DARK]), ...layers.map(({ url }) => url)]
+    [
+      ...(map
+        ? [map.style, map.dark, map.elevation ? MAP_ELEVATION_URL : null]
+        : [MAP_STYLE_URL_LIGHT, MAP_STYLE_URL_DARK, MAP_ELEVATION_URL]),
+      ...layers.map(({ url }) => url)
+    ]
       .filter((url) => url != null)
       .map((url) => new URL(url).origin)
   )

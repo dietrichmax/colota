@@ -12,7 +12,7 @@ import { idParams, object } from "../http/schemas.ts"
 import { browserLoads } from "../settings.ts"
 import type { Basemap, LayerFields, MapSources } from "../web/mapSource.ts"
 
-type BasemapBody = { style: string; dark: string; attribution: string }
+type BasemapBody = { style: string; dark: string; attribution: string; elevation: boolean }
 
 const NEEDS_URL = "needs the https:// address of a map style JSON, or http://localhost"
 
@@ -24,13 +24,13 @@ function mapUrl(value: string): URL | undefined {
 }
 
 /** Without a style maps.mxd.codes shows. The errors never repeat a URL, which can carry a key. */
-function basemapFrom({ style, dark, attribution }: BasemapBody): Basemap | null {
+function basemapFrom({ style, dark, attribution, elevation }: BasemapBody): Basemap | null {
   if (!style && !dark) return null
   const light = mapUrl(style)
   if (!light) throw failure(400, `The style ${NEEDS_URL}`)
   const darkUrl = dark ? mapUrl(dark) : null
   if (darkUrl === undefined) throw failure(400, `The style for dark mode ${NEEDS_URL}`)
-  return { style: light.href, dark: darkUrl?.href ?? null, attribution: attribution.trim() }
+  return { style: light.href, dark: darkUrl?.href ?? null, attribution: attribution.trim(), elevation }
 }
 
 /**
@@ -63,7 +63,8 @@ const zoom = { type: "integer", minimum: 0, maximum: 24 }
 const basemapSchema = object({
   style: { type: "string", maxLength: 2000 },
   dark: { type: "string", maxLength: 2000 },
-  attribution: line(300)
+  attribution: line(300),
+  elevation: { type: "boolean" }
 })
 
 const layerSchema = object({

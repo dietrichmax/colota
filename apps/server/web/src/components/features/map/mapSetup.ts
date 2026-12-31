@@ -26,7 +26,8 @@ const tag = document.querySelector<HTMLMetaElement>('meta[name="colota-map"]')
 // The page names only the basemap. The layers come with the session, which a live link's viewer lacks. Vite's dev
 // server writes no basemap, so there the API gives that too. A read that fails or takes 5 s leaves the layers out.
 const late = new Promise<MapSource>((resolve) => setTimeout(resolve, 5000, NO_MAPS))
-const stored = location.hash.startsWith("#live=") ? NO_MAPS : await Promise.race([readMap().catch(() => NO_MAPS), late])
+const live = location.hash.startsWith("#live=")
+const stored = live ? NO_MAPS : await Promise.race([readMap().catch(() => NO_MAPS), late])
 const basemap: Basemap | null = tag ? JSON.parse(tag.content) : stored.map
 
 // The tiles load from here in the browser, so the Colota server never learns which areas are looked at.
@@ -44,15 +45,24 @@ export function typedCredits(layer: MapLayer | null): Credit[] | null {
 export const DARK = matchMedia("(prefers-color-scheme: dark)")
 export const BASEMAP_HOST = new URL(STYLES.light).host
 export const LAYERS = stored.layers
+/** Whether maps offer hillshade and 3D terrain, drawn from maps.mxd.codes also beside another basemap. */
+export const ELEVATION_OFFERED = !live && (!basemap || basemap.elevation)
 
 /** Keeps what a map is fitted to clear of its edges and of the buttons on its right. */
 export const MAP_PADDING = { top: 48, right: 72, bottom: 48, left: 48 }
 
 /** `MAP_PADDING` above a phone's sheet, which the whole screen shows the map without. */
-export const paddingOver = (map: MapLibre, sheet: SheetPosition | null = null) => ({
-  ...MAP_PADDING,
-  ...clearOf(document.fullscreenElement ? null : sheet, map.getContainer().clientHeight, MAP_PADDING.top)
-})
+export function paddingOver(map: MapLibre, sheet: SheetPosition | null = null) {
+  const { clientWidth, clientHeight } = map.getContainer()
+  // MapLibre fits as if the map lay flat, and a tilt draws what is near wider.
+  const tilted = clientWidth * 0.17 * Math.sin((map.getPitch() * Math.PI) / 180)
+  return {
+    ...MAP_PADDING,
+    left: MAP_PADDING.left + tilted,
+    right: MAP_PADDING.right + tilted,
+    ...clearOf(document.fullscreenElement ? null : sheet, clientHeight, MAP_PADDING.top)
+  }
+}
 
 // Without `glyphs`, MapLibre draws the stays' names in the browser's own font.
 const rasterStyle = ({ url, minZoom, maxZoom }: MapLayer): StyleSpecification => ({

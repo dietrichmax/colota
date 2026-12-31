@@ -23,6 +23,8 @@ export function CompassButton({ map }: { map: MapLibre }) {
 
   useEffect(() => {
     const moved = () => setView({ bearing: map.getBearing(), pitch: map.getPitch() })
+    // The map can open tilted.
+    moved()
     map.on("rotate", moved)
     map.on("pitch", moved)
     return () => {

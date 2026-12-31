@@ -493,7 +493,7 @@ test("every request that finds the session ended says so before its page could s
     () => rename("Anna"),
     () => createPairing("key"),
     () => fetchWrappedKey("key"),
-    () => storeBasemap({ style: "", dark: "", attribution: "" }),
+    () => storeBasemap({ style: "", dark: "", attribution: "", elevation: false }),
     checkMail,
     () => checkUpload(1)
   ]

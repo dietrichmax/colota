@@ -94,7 +94,8 @@ export async function wholeHistory(t: TestContext) {
     payload: {
       style: "https://tiles.example.org/light.json",
       dark: "https://tiles.example.org/dark.json",
-      attribution: "© Example Tiles"
+      attribution: "© Example Tiles",
+      elevation: true
     }
   })
   assert.equal(map.statusCode, 204)
