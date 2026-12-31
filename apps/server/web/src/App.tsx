@@ -376,6 +376,7 @@ export function App() {
         )}
         {showLink && link.kind === "invite" && (
           <AcceptInvitePage
+            key={link.token}
             token={link.token}
             signedInAs={state.kind === "signedIn" ? state.me.email : undefined}
             onDone={linkDone}

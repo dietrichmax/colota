@@ -4,7 +4,7 @@
  */
 
 import { useCallback } from "react"
-import { readResetEmail, type ResetRefusal, resetPassword } from "../api/users.ts"
+import { type LinkRefusal, readResetEmail, resetPassword } from "../api/users.ts"
 import { Button } from "../components/ui/Button.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
 import { Note } from "../components/ui/Note.tsx"
@@ -16,7 +16,7 @@ import { withLoginKey } from "../utils/signIn.ts"
 import { tooManyAttempts } from "../utils/tooManyAttempts.ts"
 import { useLoad } from "../hooks/useLoad.ts"
 
-function messageFor(result: ResetRefusal, failed: string): string {
+function messageFor(result: LinkRefusal, failed: string): string {
   switch (result.kind) {
     case "gone":
       return "This reset link doesn't work anymore. A link works once and for 1 hour, and only the newest one works, so ask for a new one."
@@ -30,7 +30,9 @@ function messageFor(result: ResetRefusal, failed: string): string {
 type Props = { token: string; signedInAs?: string; onDone: () => void; onCancel: () => void }
 
 export function ResetPasswordPage({ token, signedInAs, onDone, onCancel }: Props) {
-  const { data: found, reload } = useLoad(useCallback(() => readResetEmail(token), [token]))
+  // Over plain HTTP the page only says that it needs HTTPS, so the token stays in the browser.
+  const check = useCallback(async () => (window.isSecureContext ? readResetEmail(token) : null), [token])
+  const { data: found, reload } = useLoad(check)
 
   async function submit(password: string): Promise<string | null> {
     if (found?.kind !== "ok") return null
@@ -39,6 +41,20 @@ export function ResetPasswordPage({ token, signedInAs, onDone, onCancel }: Props
     if (result.kind !== "ok") return messageFor(result, "Setting the password")
     onDone()
     return null
+  }
+
+  if (!window.isSecureContext) {
+    return (
+      <>
+        <PageHeading title="Set a new password" />
+        <ErrorMessage>Setting a password needs HTTPS. Open the link through your HTTPS address.</ErrorMessage>
+        <div className="actions">
+          <Button variant="plain" onClick={onCancel}>
+            Close
+          </Button>
+        </div>
+      </>
+    )
   }
 
   if (!found) return null
@@ -69,9 +85,6 @@ export function ResetPasswordPage({ token, signedInAs, onDone, onCancel }: Props
           This browser is signed in as {signedInAs}. Continuing signs it in to {found.email} instead.
         </Note>
       )}
-      {!window.isSecureContext && (
-        <ErrorMessage>Setting a password needs HTTPS. Open the link through your HTTPS address.</ErrorMessage>
-      )}
       <PasswordForm
         email={found.email}
         submit="Set password"
@@ -80,7 +93,6 @@ export function ResetPasswordPage({ token, signedInAs, onDone, onCancel }: Props
         onCancel={onCancel}
         page
         newPassword
-        disabled={!window.isSecureContext}
       />
       <p className="side-note">
         Your phone keeps recording, and your history stays. To read it in the browser again, open Colota on your phone,

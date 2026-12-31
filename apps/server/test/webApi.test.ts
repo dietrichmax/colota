@@ -40,6 +40,7 @@ import {
 } from "../web/src/api/setup.ts"
 import {
   acceptInvite,
+  checkInvite,
   cancelInvite,
   createInvite,
   createPasswordReset,
@@ -211,6 +212,28 @@ test("accepting an invite sends the login key as the password and tells each ref
     t.mock.restoreAll()
     answer(t, response)
     assert.deepEqual(await acceptInvite(invite), result)
+  }
+})
+
+test("checking an invite link reports a dead link, a limit and a failed request", async (t) => {
+  const calls = answer(t, new Response(null, { status: 204 }))
+  assert.deepEqual(await checkInvite("invite-token"), { kind: "ok" })
+  assert.equal(calls[0].url, "/api/invites/check")
+  assert.deepEqual(JSON.parse(String(calls[0].init?.body)), { token: "invite-token" })
+
+  const answers: [Response | Error, object][] = [
+    [new Response(null, { status: 404 }), { kind: "gone" }],
+    [
+      new Response(null, { status: 429, headers: { "retry-after": "300" } }),
+      { kind: "limited", retryAfterSeconds: 300 }
+    ],
+    [new Response(null, { status: 500 }), { kind: "failed" }],
+    [new TypeError("Failed to fetch"), { kind: "failed" }]
+  ]
+  for (const [response, result] of answers) {
+    t.mock.restoreAll()
+    answer(t, response)
+    assert.deepEqual(await checkInvite("invite-token"), result)
   }
 })
 

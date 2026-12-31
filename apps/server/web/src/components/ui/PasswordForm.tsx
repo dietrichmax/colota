@@ -21,24 +21,11 @@ type Props = {
   page?: boolean
   /** Asks for a new password instead of the current one, with a button that shows it. */
   newPassword?: boolean
-  /** Keeps the submit button off, as over plain HTTP. */
-  disabled?: boolean
   /** Above the password, unless `page`. */
   children?: ReactNode
 }
 
-export function PasswordForm({
-  email,
-  submit,
-  busy,
-  onSubmit,
-  onCancel,
-  danger,
-  page,
-  newPassword,
-  disabled,
-  children
-}: Props) {
+export function PasswordForm({ email, submit, busy, onSubmit, onCancel, danger, page, newPassword, children }: Props) {
   const [working, setWorking] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
 
@@ -67,7 +54,7 @@ export function PasswordForm({
       {message && <ErrorMessage>{message}</ErrorMessage>}
       <div className="actions">
         {!page && cancel}
-        <Button type="submit" variant={danger ? "danger" : "primary"} disabled={working || disabled}>
+        <Button type="submit" variant={danger ? "danger" : "primary"} disabled={working}>
           {working ? busy : submit}
         </Button>
         {page && cancel}

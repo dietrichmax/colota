@@ -3,3 +3,8 @@
   font-size: var(--fs-label);
   color: var(--color-text-secondary);
 }
+
+.subtitle strong {
+  font-weight: 600;
+  color: var(--color-text);
+}
