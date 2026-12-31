@@ -50,9 +50,7 @@ async function removeUser(pool: Pool, address: string, confirmed: boolean) {
 Places, trip edits, live links and everything else of the account go with it. The phone keeps its own points and photos stay in Immich.
 ${backups}
 
-Nothing is removed yet. To save everything first:
-  docker compose run --rm colota admin.cjs backup
-To remove the account for good:
+Nothing is removed yet. To remove the account for good:
   docker compose run --rm colota admin.cjs remove-user '${email.replaceAll("'", "'\\''")}' --yes`
 }
 
