@@ -58,7 +58,7 @@ test("HTTPS without a forwarded address means a proxy that hides who connects; t
 test("an upload the proxy refuses or cuts off shows the nginx line; a refused check tells nothing either way", () => {
   for (const upload of ["tooLarge", "cutOff"] as const) {
     const [check] = setupChecks({ ...healthy, upload }).filter((check) => check.ok === false)
-    assert.equal(check.fix?.code, "client_max_body_size 5m;")
+    assert.equal(check.fix?.code, "client_max_body_size 101m;", "a photo for Immich can be 100 MB")
   }
   for (const upload of ["limited", "failed"] as const) {
     const check = setupChecks({ ...healthy, upload }).find((check) => check.title === "Upload limit")!
