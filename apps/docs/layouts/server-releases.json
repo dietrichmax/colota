@@ -1,0 +1,14 @@
+{{- /* The newest version of Colota Server, or {} before the first one. Servers read it, so its fields and address stay. */ -}}
+{{- $newest := dict }}
+{{- with index .Params.releases 0 }}
+  {{- if not (and (findRE `^\d+\.\d+\.\d+$` (string .version)) .date .text) }}
+    {{- errorf "server-releases.md: the newest release needs a version such as 0.2.0, a date and a text" }}
+  {{- end }}
+  {{- $newest = dict "version" .version "date" (.date | dateFormat "2006-01-02") "text" .text }}
+{{- end }}
+{{- with index .Params.releases 1 }}
+  {{- if gt (.date | dateFormat "2006-01-02") $newest.date }}
+    {{- errorf "server-releases.md: the newest release goes first" }}
+  {{- end }}
+{{- end }}
+{{- $newest | jsonify -}}
