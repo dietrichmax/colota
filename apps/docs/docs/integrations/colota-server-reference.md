@@ -173,7 +173,8 @@ The maps load from `maps.mxd.codes` until an admin sets another basemap.
 1. Open **Settings**, **Map** and select **Edit** beside **Basemap**.
 2. Enter the address of a MapLibre style JSON as **Style URL**, over HTTPS or over HTTP to `localhost`. **Style for dark mode** is optional.
 3. Leave **Attribution** empty to show the credits the style names, or enter your own to replace them.
-4. Select **Save**. A map already open stays as it is until its page loads again.
+4. Turn on **Hillshade and 3D terrain** if people may use [both](#hillshade-and-3d-terrain) with your basemap. The elevation data for them loads from `maps.mxd.codes`.
+5. Select **Save**. A map already open stays as it is until its page loads again.
 
 The style's tiles, fonts and icons must come from its own host. Place names use Noto Sans Bold and may look different or be missing without it. Font files a style names under `font-faces` are not used. Every page names the address to its visitors, so restrict an API key in it to your server's address. To go back to `maps.mxd.codes`, empty both addresses.
 
@@ -222,6 +223,17 @@ The layers button on the maps of the history and your places then switches betwe
 The map's server has to allow requests from other sites (CORS). It sees the address of your Colota Server as the `Referer`, which providers such as OpenStreetMap require. Every visitor can read the basemap's address and each layer's host name. A layer's full address goes only to people who are signed in.
 
 If the map says **Map unavailable**, the browser couldn't load its style. Check the address, that its server answers and that it allows those requests, then select **Try again**. With layers, the layers button still switches to another map.
+
+### Hillshade and 3D terrain
+
+The layers button also has two switches, which work over the basemap and every layer:
+
+- **Hillshade** shades the slopes under the roads, names and trips.
+- **3D terrain** tilts the map and raises mountains to their real height.
+
+Both are off at first, and each browser remembers its own choice. While one is on, the browser loads elevation data for the area shown from `maps.mxd.codes`, which gets it from [Mapterhorn](https://mapterhorn.com). With another basemap the switches are missing until an admin allows them in its settings. A live link and the small map you name or edit a place on don't have them.
+
+If a switch turns itself off with **Elevation data didn't load**, the browser couldn't get it from `maps.mxd.codes`. The rest of the map still works.
 
 ## Photos from Immich
 
@@ -306,6 +318,6 @@ A browser is signed out after 30 days without use and 90 days after signing in a
 >
 > The encryption protects the history from anyone with a copy of the server's data, such as a backup or a stolen disk. It doesn't fully protect it from whoever runs the server or breaks into it: they control the web page you sign in on and can change it to capture your password and read your history. In a browser kept unlocked they don't even need the password. If you run the server, that's you, so keep it updated. If someone invited you, you trust them with your history.
 
-The browser loads the map tiles, fonts and icons straight from `maps.mxd.codes`, or from the basemap or layer an admin set, so Colota Server never learns which areas are viewed. The tile server sees the viewer's IP address, the address of your Colota Server and the areas around the shown day and your named places. The font requests also tell it which blocks of 256 characters the names on the map use, so roughly their script.
+The browser loads the map tiles, fonts and icons straight from `maps.mxd.codes`, or from the basemap or layer an admin set, so Colota Server never learns which areas are viewed. The elevation data for hillshade and 3D terrain always comes from `maps.mxd.codes`, but only while one of them is on. Each of these servers sees the viewer's IP address, the address of your Colota Server and the areas around the shown day and your named places. The font requests also tell the map's server which blocks of 256 characters the names on the map use, so roughly their script.
 
 See [Using your own PostgreSQL](colota-server-postgres.md) for the database.

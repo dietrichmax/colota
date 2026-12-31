@@ -10,6 +10,7 @@ import { circleOf } from "../../../places/circle.ts"
 import { FloatingCredits } from "./FloatingCredits.tsx"
 import { MapControls } from "./MapControls.tsx"
 import { MapCredits } from "./MapCredits.tsx"
+import { useElevation } from "../../../hooks/useElevation.ts"
 import { useMapCredits } from "../../../hooks/useMapCredits.ts"
 import { useMapLayer } from "../../../hooks/useMapLayer.ts"
 import { useMapProblem } from "../../../hooks/useMapProblem.ts"
@@ -70,6 +71,7 @@ export function PlaceMap({
   const [shownMap, setShownMap] = useState<MapLibre | null>(null)
   const [layer, pickLayer] = useMapLayer(map, interactive)
   const { credits, watch } = useMapCredits(layer)
+  const { elevation, credits: elevationCredits, watch: watchElevation } = useElevation(map, interactive)
   const { problem, watch: watchProblem, retry } = useMapProblem(map)
   const latest = useRef({ places, interactive, sheet, marked, onMark, onOpen, layer })
   latest.current = { places, interactive, sheet, marked, onMark, onOpen, layer }
@@ -88,6 +90,8 @@ export function PlaceMap({
     setShownMap(created)
     watch(created)
     watchProblem(created)
+    // Before the places' layers are added, which lie over the hillshade.
+    watchElevation(created)
     fit(created, latest.current, false)
     created.on("style.load", () => {
       const { places, marked } = latest.current
@@ -155,10 +159,11 @@ export function PlaceMap({
           onFullScreen={refit}
           layer={layer}
           onPick={pickLayer}
+          elevation={elevation}
           onManage={onManageLayers}
         />
       )}
-      {!problem && interactive && <FloatingCredits credits={credits} />}
+      {!problem && interactive && <FloatingCredits credits={[...credits, ...elevationCredits]} />}
       {!problem && !interactive && credits.length > 0 && (
         <figcaption>
           <MapCredits credits={credits} />

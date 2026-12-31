@@ -497,5 +497,9 @@ export const migrations = [
   `
   -- Whether the server asks colota.app once a day for the newest version.
   alter table setup add column if not exists check_updates boolean not null default true;
+  `,
+  `
+  -- Whether browsers may load elevation data from maps.mxd.codes beside an admin's own basemap.
+  alter table setup add column if not exists map_elevation boolean not null default false;
   `
 ]

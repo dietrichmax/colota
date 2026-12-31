@@ -11,6 +11,7 @@ import "./Menu.css"
 
 type MenuItem = {
   label: string
+  /** On an item that switches something, it is read out when it changes. */
   sub?: string
   icon: ReactNode
   /** Set on the items of a choice, true on the one that holds. */
@@ -60,7 +61,11 @@ export function Menu({ label, trigger, head, items }: Props) {
                   {icon}
                   <span className="menu-text">
                     <span>{label}</span>
-                    {sub && <span className="menu-sub">{sub}</span>}
+                    {(sub || on !== undefined) && (
+                      <span className="menu-sub" role={on === undefined ? undefined : "status"}>
+                        {sub}
+                      </span>
+                    )}
                   </span>
                 </>
               )
@@ -83,7 +88,14 @@ export function Menu({ label, trigger, head, items }: Props) {
                   ) : (
                     <label className="pressable">
                       {content}
-                      <input type="checkbox" role="switch" className="switch" checked={on} onChange={onSelect} />
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        className="switch"
+                        aria-label={label}
+                        checked={on}
+                        onChange={onSelect}
+                      />
                     </label>
                   )}
                 </li>

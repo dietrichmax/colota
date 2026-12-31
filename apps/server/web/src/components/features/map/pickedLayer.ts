@@ -7,7 +7,6 @@ import type { MapLayer } from "../../../api/map.ts"
 import { store, stored } from "../../../utils/browserStorage.ts"
 
 const PICKED = "colota-map-layer"
-const PHOTOS = "colota-map-photos"
 
 /** The layer picked last in this browser, null for the basemap or once the layer is gone. */
 export function pickedLayer(layers: MapLayer[]): MapLayer | null {
@@ -17,7 +16,10 @@ export function pickedLayer(layers: MapLayer[]): MapLayer | null {
 
 export const keepPicked = (layer: MapLayer | null) => store(PICKED, layer?.id ?? null)
 
-/** Whether the map showed photos last in this browser. */
-export const photosOnMap = () => stored(PHOTOS) === "on"
+/** What Map layers switches on and off over the layer. */
+type Overlay = "photos" | "hillshade" | "terrain"
 
-export const keepPhotosOnMap = (on: boolean) => store(PHOTOS, on ? "on" : null)
+/** Whether the map showed this last in this browser. */
+export const isOnMap = (overlay: Overlay) => stored(`colota-map-${overlay}`) === "on"
+
+export const keepOnMap = (overlay: Overlay, on: boolean) => store(`colota-map-${overlay}`, on ? "on" : null)

@@ -13,6 +13,7 @@ maps.mxd.codes runs [tileserver-gl](https://github.com/maptiler/tileserver-gl) o
 
 - Planet-wide `.mbtiles` sourced from [OpenFreeMap](https://openfreemap.org), downloaded and replaced weekly - OSM edits may take a few days to appear
 - Styles are served as MapLibre GL style JSON at `/styles/bright/style.json` and `/styles/dark/style.json`
+- Elevation tiles from [Mapterhorn](https://mapterhorn.com) are served at `/mapterhorn/` for the web interface of Colota Server. The app doesn't load them
 - Tile requests are rate-limited to 100 requests/second per IP (burst of 200). Normal app usage is well within this - panning and zooming typically generates 10-20 requests at a time
 - Tile responses are cached at the server, so repeat views of the same area are served instantly
 - IP addresses are not logged under normal operation. Logging may be enabled temporarily if there is a specific reason such as investigating abuse or server issues, and disabled again afterwards

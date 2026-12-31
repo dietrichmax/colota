@@ -5,7 +5,8 @@
 
 import { accepted, getJson, kindOf, type Limited, refusal, sendForDialog, sendJson } from "./request.ts"
 
-export type Basemap = { style: string; dark: string | null; attribution: string }
+/** `elevation` lets browsers load elevation data from maps.mxd.codes beside it. */
+export type Basemap = { style: string; dark: string | null; attribution: string; elevation: boolean }
 
 /** A map a browser can show in place of the basemap: raster tiles, or a MapLibre style, which ignores the zooms. */
 export type MapLayer = {
@@ -27,7 +28,7 @@ export const readMap = () =>
 export type MapStoreResult = { kind: "ok" } | { kind: "refused"; message: string } | Limited | { kind: "failed" }
 
 /** Admins only; an empty style brings maps.mxd.codes back. */
-export const storeBasemap = (map: { style: string; dark: string; attribution: string }) =>
+export const storeBasemap = (map: { style: string; dark: string; attribution: string; elevation: boolean }) =>
   storeMap("PUT", "/api/map", map)
 
 /** Admins only; without an `id` the layer is a new one. */

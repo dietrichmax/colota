@@ -68,7 +68,7 @@ Put `TRUST_PROXY`, `TZ`, `COLOTA_USER_STORAGE_MB` and the `COLOTA_SMTP_` setting
 | `COLOTA_SMTP_USERNAME`, `COLOTA_SMTP_PASSWORD` | none | Login at the mail server, both or neither |
 | `COLOTA_SMTP_FROM` | none | Required with a host, such as `Colota <colota@example.com>` |
 
-Admins pick the basemap and add layers, map styles or raster tiles, in the browser under **Settings**, **Map**. A style's tiles, fonts and icons must come from its own host, and every map's server must allow CORS.
+Admins pick the basemap and add layers, map styles or raster tiles, in the browser under **Settings**, **Map**. A style's tiles, fonts and icons must come from its own host, and every map's server must allow CORS. Hillshade and 3D terrain load elevation data from `maps.mxd.codes`. Beside another basemap they are off until an admin allows them there.
 
 ## Forgotten Password
 
@@ -156,7 +156,7 @@ Access, the backup schedule, the update check and the maps come back as they wer
 - When a live link runs and how often its phone sends, but not where it is, and the address of everyone who opens the link
 - With Immich connected, each user's Immich API key and their photos with times and locations while they pass through. An uploaded photo without a location can carry a position from the history. The server stores the key only encrypted, and it neither stores nor logs the photos. An admin chooses the Immich the keys are sent to, and changing its address deletes them. Backups don't contain them
 - The web UI is served by the server. Whoever takes over the server can change it and catch the password at the next sign-in or unlock in the browser. The app is not affected
-- The map in the browser loads tiles from `maps.mxd.codes` or the basemap or layer an admin set, which sees the viewer's address and the areas shown
+- The map in the browser loads tiles from `maps.mxd.codes` or the basemap or layer an admin set, which sees the viewer's address and the areas shown. While hillshade or 3D terrain is on, `maps.mxd.codes` sees them too
 
 ## Development
 

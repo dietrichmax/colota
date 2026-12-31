@@ -5,19 +5,22 @@
 
 import { useState } from "react"
 import { type Basemap, storeBasemap } from "../../../api/map.ts"
+import { Rows } from "../../ui/Rows.tsx"
+import { Switch } from "../../ui/Switch.tsx"
 import { TextField } from "../../ui/TextField.tsx"
 import { MapForm, type MapFormProps, MapFormSection } from "./MapForm.tsx"
 
-/** The basemap: its style for light and dark mode and the credits it needs. */
+/** The basemap: its style for light and dark mode, the credits it needs and whether maps.mxd.codes may add elevation data. */
 export function BasemapForm({ map, ...form }: MapFormProps & { map: Basemap | null }) {
   const [style, setStyle] = useState(map?.style ?? "")
   const [dark, setDark] = useState(map?.dark ?? "")
   const [attribution, setAttribution] = useState(map?.attribution ?? "")
+  const [elevation, setElevation] = useState(map?.elevation ?? false)
 
   return (
     <MapForm
       saveLabel="Save"
-      store={() => storeBasemap({ style: style.trim(), dark: dark.trim(), attribution })}
+      store={() => storeBasemap({ style: style.trim(), dark: dark.trim(), attribution, elevation })}
       {...form}
     >
       <MapFormSection label="Source">
@@ -49,6 +52,17 @@ export function BasemapForm({ map, ...form }: MapFormProps & { map: Basemap | nu
           onChange={(event) => setAttribution(event.target.value)}
         />
       </MapFormSection>
+      {/* maps.mxd.codes as the basemap has them anyway. */}
+      {style.trim() !== "" && (
+        <Rows label="Terrain" titled>
+          <Switch
+            label="Hillshade and 3D terrain"
+            hint="Everyone can then switch them on with the layers button. The elevation data loads from maps.mxd.codes."
+            checked={elevation}
+            onChange={(event) => setElevation(event.target.checked)}
+          />
+        </Rows>
+      )}
     </MapForm>
   )
 }

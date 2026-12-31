@@ -64,6 +64,8 @@ export const MergeIcon = glyph("merge", 20)
 export const MapIcon = glyph("map", 20)
 export const ImageIcon = glyph("image", 20)
 export const LayersIcon = glyph("layers", 20)
+export const HillshadeIcon = glyph("mountain", 20)
+export const TerrainIcon = glyph("rotate-3d", 20)
 
 /** The app's History mark on Lucide's grid: a track from a solid disc to a ring, the two ends the map draws on a trip. */
 export function TrackMark({ size = 24, strokeWidth = 1.5 }: Props) {

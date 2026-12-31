@@ -7,7 +7,8 @@ import { randomUUID } from "node:crypto"
 import type { Pool } from "pg"
 import type { BackupJobs } from "../backups/backupJobs.ts"
 
-export type Basemap = { style: string; dark: string | null; attribution: string }
+/** `elevation` lets browsers load elevation data from maps.mxd.codes beside it, which else none would contact. */
+export type Basemap = { style: string; dark: string | null; attribution: string; elevation: boolean }
 
 /** A map a browser can show in place of the basemap: raster tiles, or a MapLibre style, which ignores the zooms. */
 export type LayerFields = {
@@ -37,7 +38,7 @@ const columnsOf = ({ type, name, url, attribution, minZoom, maxZoom }: LayerFiel
 
 async function readMapSource(pool: Pool): Promise<MapSource> {
   const { rows } = await pool.query<Basemap>(
-    "select map_style as style, map_style_dark as dark, map_attribution as attribution from setup"
+    "select map_style as style, map_style_dark as dark, map_attribution as attribution, map_elevation as elevation from setup"
   )
   const { rows: layers } = await pool.query<MapLayer>(
     `select id, type, name, url, attribution, min_zoom as "minZoom", max_zoom as "maxZoom"
@@ -68,11 +69,10 @@ export class MapSources {
 
   // The writes don't wait for the read after them: were it to fail, a stored map would pass for not stored.
   async storeBasemap(map: Basemap | null) {
-    await this.pool.query("update setup set map_style = $1, map_style_dark = $2, map_attribution = $3", [
-      map?.style ?? null,
-      map?.dark ?? null,
-      map?.attribution ?? null
-    ])
+    await this.pool.query(
+      "update setup set map_style = $1, map_style_dark = $2, map_attribution = $3, map_elevation = $4",
+      [map?.style ?? null, map?.dark ?? null, map?.attribution ?? null, map?.elevation ?? false]
+    )
     this.readAgain()
   }
 

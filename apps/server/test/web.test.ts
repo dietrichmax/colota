@@ -46,7 +46,8 @@ async function mapAdmin(app: FastifyInstance) {
     assert.equal(res.statusCode, 204, res.body)
   }
   return {
-    storeMap: (map: { style: string; dark: string; attribution: string }) => send("PUT", "/api/map", map),
+    storeMap: (map: { style: string; dark: string; attribution: string; elevation: boolean }) =>
+      send("PUT", "/api/map", map),
     addLayer: (layer: object) => send("POST", "/api/map/layers", layer)
   }
 }
@@ -99,7 +100,8 @@ test("no other site can embed a page or an API answer, a refused one included", 
 const ownTiles = {
   style: "https://tiles.example.org/styles/light.json?key=a&b",
   dark: "https://dark.example.org/style.json",
-  attribution: '© "Tiles" <Example>'
+  attribution: '© "Tiles" <Example>',
+  elevation: false
 }
 
 test("an admin's basemap reaches the page and the CSP, so no browser loads maps.mxd.codes", async (t) => {
@@ -115,6 +117,20 @@ test("an admin's basemap reaches the page and the CSP, so no browser loads maps.
   const csp = String(res.headers["content-security-policy"])
   assert.match(csp, /connect-src 'self' https:\/\/tiles\.example\.org https:\/\/dark\.example\.org;/)
   assert.doesNotMatch(csp, /maps\.mxd\.codes/)
+})
+
+test("beside an admin's basemap the browser may load elevation data from maps.mxd.codes once the admin allows it", async (t) => {
+  const app = await start(t, built)
+  const { storeMap } = await mapAdmin(app)
+  await storeMap({ ...ownTiles, elevation: true })
+
+  const res = await app.inject("/")
+
+  assert.equal(mapIn(res.body).elevation, true)
+  assert.match(
+    String(res.headers["content-security-policy"]),
+    /connect-src 'self' https:\/\/tiles\.example\.org https:\/\/dark\.example\.org https:\/\/maps\.mxd\.codes;/
+  )
 })
 
 test("an added layer reaches the CSP, its host named once, but not the page, which anyone can load", async (t) => {
@@ -146,7 +162,7 @@ test("an empty style brings maps.mxd.codes back", async (t) => {
   const { storeMap } = await mapAdmin(app)
   await storeMap(ownTiles)
   assert.ok(mapIn((await app.inject("/")).body))
-  await storeMap({ style: "", dark: "", attribution: "" })
+  await storeMap({ style: "", dark: "", attribution: "", elevation: false })
 
   const res = await app.inject("/")
 
