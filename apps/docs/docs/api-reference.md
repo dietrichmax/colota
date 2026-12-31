@@ -71,7 +71,7 @@ All field names are [customizable](/docs/configuration/request-format).
 
 ### Anchor points
 
-When exiting a [pause zone](/docs/guides/geofencing#anchor-points), Colota sends a synthetic location at the geofence center. These payloads look like regular locations but have specific characteristics:
+When exiting a [pause zone](/docs/guides/geofencing#anchor-points), Colota sends a synthetic location at the geofence center if its radius is 1 km or less. These payloads look like regular locations but have specific characteristics:
 
 - `lat`/`lon` are the geofence center coordinates (not the actual GPS position)
 - `acc` is 0, so the point passes any downstream quality filter and is recognisable as synthetic

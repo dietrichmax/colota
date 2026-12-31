@@ -521,6 +521,33 @@ class DatabaseHelperSQLiteTest {
     }
 
     @Test
+    fun `getRawMostRecentLocation carries what Test connection sends`() {
+        db.saveLocation(
+            latitude = 53.0, longitude = 14.0, accuracy = 10.0, altitude = 120, speed = 1.5, bearing = 90.0,
+            battery = 80, battery_status = 2, timestamp = 2000L
+        )
+
+        val result = db.getRawMostRecentLocation()!!
+
+        assertEquals(120L, result["altitude"])
+        assertEquals(1.5, result["speed"])
+        assertEquals(90.0, result["bearing"])
+        assertEquals(80L, result["battery"])
+        assertEquals(2L, result["batteryStatus"])
+    }
+
+    @Test
+    fun `getRawMostRecentLocation keeps a value the point lacks apart from 0`() {
+        db.saveLocation(latitude = 53.0, longitude = 14.0, speed = 0.0, timestamp = 2000L)
+
+        val result = db.getRawMostRecentLocation()!!
+
+        assertNull(result["altitude"])
+        assertNull(result["battery"])
+        assertEquals(0.0, (result["speed"] as Number).toDouble(), 0.0)
+    }
+
+    @Test
     fun `getRawMostRecentLocation returns null when empty`() {
         assertNull(db.getRawMostRecentLocation())
     }

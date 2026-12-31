@@ -59,7 +59,7 @@ Each upload is a single POST containing one or more locations as GeoJSON Feature
 
 **HTTP method**: POST only. The Overland protocol does not support GET; the option is hidden when this template is selected.
 
-**Sync interval**: pick one above Instant. With Instant every point goes out in its own request, as a batch of one.
+**Sync interval**: pick one above Instant. Instant sends every point on its own in a flat format, which an Overland server can't read.
 
 ## Device identifier
 

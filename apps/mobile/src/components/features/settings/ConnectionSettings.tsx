@@ -18,7 +18,7 @@ import {
   WifiOff,
   type LucideIcon
 } from "lucide-react-native"
-import { Settings } from "../../../types/global"
+import { DEFAULT_FIELD_MAP, Settings } from "../../../types/global"
 import type { ScreenProps } from "../../../types/global"
 import NativeLocationService from "../../../services/NativeLocationService"
 import MtlsService from "../../../services/MtlsService"
@@ -210,7 +210,13 @@ export function ConnectionSettings({
         return
       }
 
-      const fieldMap = settings.fieldMap
+      const method = settings.httpMethod ?? "POST"
+      const isTraccarJson = isTraccarJsonFormat(settings.apiTemplate, method)
+      const isOverland = isOverlandFormat(settings.apiTemplate, settings.dawarichMode ?? "single")
+      const apiFormat = isTraccarJson ? "traccar_json" : isOverland ? "overland_batch" : ""
+
+      // Native reads the default names in these formats
+      const fieldMap = apiFormat ? DEFAULT_FIELD_MAP : settings.fieldMap
       const payload: Record<string, string | number | boolean> = {}
 
       // Add custom fields first (matches native buildPayload order)
@@ -222,11 +228,12 @@ export function ConnectionSettings({
       payload[fieldMap.lon] = recentLocation.longitude
       payload[fieldMap.acc] = Math.round(recentLocation.accuracy)
 
-      if (fieldMap.alt) payload[fieldMap.alt] = recentLocation.altitude ?? 0
-      if (fieldMap.vel) payload[fieldMap.vel] = recentLocation.speed ?? 0
-      if (fieldMap.batt) payload[fieldMap.batt] = recentLocation.battery ?? 0
-      if (fieldMap.bs) payload[fieldMap.bs] = recentLocation.batteryStatus ?? 0
-      if (fieldMap.bear) payload[fieldMap.bear] = recentLocation.bearing ?? 0
+      const { altitude, speed, battery, batteryStatus, bearing } = recentLocation
+      if (fieldMap.alt && altitude != null) payload[fieldMap.alt] = altitude
+      if (fieldMap.vel && speed != null) payload[fieldMap.vel] = Math.round(speed * 10) / 10
+      if (fieldMap.batt && battery != null) payload[fieldMap.batt] = battery
+      if (fieldMap.bs && batteryStatus != null) payload[fieldMap.bs] = batteryStatus
+      if (fieldMap.bear && bearing != null) payload[fieldMap.bear] = bearing
       if (fieldMap.tst) payload[fieldMap.tst] = Math.floor(Date.now() / 1000)
 
       const isPrivate = await NativeLocationService.isPrivateEndpoint(endpoint)
@@ -243,11 +250,6 @@ export function ConnectionSettings({
           return
         }
       }
-
-      const method = settings.httpMethod ?? "POST"
-      const isTraccarJson = isTraccarJsonFormat(settings.apiTemplate, method)
-      const isOverland = isOverlandFormat(settings.apiTemplate, settings.dawarichMode ?? "single")
-      const apiFormat = isTraccarJson ? "traccar_json" : isOverland ? "overland_batch" : ""
 
       const customFields: Record<string, string> = {}
       for (const { key, value } of settings.customFields) {

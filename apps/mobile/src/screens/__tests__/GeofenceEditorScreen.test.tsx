@@ -83,7 +83,14 @@ jest.mock("../../components", () => {
     SectionTitle: ({ children, hint }: any) =>
       R.createElement(View, null, R.createElement(Text, null, children), hint && R.createElement(Text, null, hint)),
     Card: ({ children }: any) => R.createElement(View, null, children),
-    SettingRow: ({ label, children }: any) => R.createElement(View, null, R.createElement(Text, null, label), children),
+    SettingRow: ({ label, hint, children }: any) =>
+      R.createElement(
+        View,
+        null,
+        R.createElement(Text, null, label),
+        hint && R.createElement(Text, null, hint),
+        children
+      ),
     ListItem: ({ label, sub, onPress, testID }: any) =>
       R.createElement(
         Pressable,
@@ -164,6 +171,17 @@ describe("GeofenceEditorScreen", () => {
       />
     )
   }
+
+  it("promises the point at the center only up to 1 km, where leaving saves one", async () => {
+    const { getByTestId, findByText, queryByText } = renderNew()
+
+    fireEvent.changeText(getByTestId("geofence-radius-input"), "1000")
+    expect(await findByText(/one point is saved at the center/)).toBeTruthy()
+
+    fireEvent.changeText(getByTestId("geofence-radius-input"), "1001")
+    expect(queryByText(/one point is saved at the center/)).toBeNull()
+    expect(queryByText("Recording stops shortly after you arrive.")).toBeTruthy()
+  })
 
   // --- Save button state ---
 

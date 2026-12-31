@@ -1,6 +1,6 @@
 import React from "react"
 import { render, fireEvent, waitFor } from "@testing-library/react-native"
-import { DEFAULT_SETTINGS, Settings } from "../../../../types/global"
+import { API_TEMPLATES, DEFAULT_SETTINGS, Settings } from "../../../../types/global"
 import type { ServerState } from "../../../../utils/serverState"
 
 jest.mock("../../../index", () => {
@@ -276,6 +276,43 @@ describe("ConnectionSettings", () => {
       expect(api.getByText(/^HTTP 200 · /)).toBeTruthy()
       expect(mockTestEndpoint).toHaveBeenCalledWith(expect.objectContaining({ endpoint: "https://example.com/api" }))
       expect(onSettingsChange).not.toHaveBeenCalled()
+    })
+
+    it("sends the values of the latest point as a sync would, and leaves out what it lacks", async () => {
+      mockGetMostRecentLocation.mockResolvedValue({
+        latitude: 52.5,
+        longitude: 13.4,
+        accuracy: 10,
+        altitude: null,
+        speed: 5.2345,
+        bearing: 90,
+        battery: 80,
+        batteryStatus: 2
+      })
+      const api = renderComponent()
+
+      fireEvent.press(api.getByTestId("test-connection-btn"))
+      await api.findByText("Reachable")
+
+      const { payload } = mockTestEndpoint.mock.calls[0][0]
+      expect(payload).toMatchObject({ lat: 52.5, lon: 13.4, acc: 10, vel: 5.2, bear: 90, batt: 80, bs: 2 })
+      expect(payload).not.toHaveProperty("alt")
+    })
+
+    it("names the values as native reads them when the format ignores the field map", async () => {
+      mockGetMostRecentLocation.mockResolvedValue({ ...location, speed: 5, bearing: 90, batteryStatus: 2 })
+      const api = renderComponent({
+        apiTemplate: "traccar",
+        httpMethod: "POST",
+        fieldMap: API_TEMPLATES.traccar.fieldMap
+      })
+
+      fireEvent.press(api.getByTestId("test-connection-btn"))
+      await api.findByText("Reachable")
+
+      const { apiFormat, payload } = mockTestEndpoint.mock.calls[0][0]
+      expect(apiFormat).toBe("traccar_json")
+      expect(payload).toMatchObject({ acc: 10, alt: 50, vel: 5, bear: 90, batt: 80, bs: 2 })
     })
 
     it("reports Not reachable with the server's own sentence, which stays until the next edit", async () => {

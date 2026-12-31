@@ -566,6 +566,7 @@
   "geofenceEditor.noLocation.title": "No location",
   "geofenceEditor.pause": "Don't record in zone",
   "geofenceEditor.pause.hint": "Recording stops shortly after you arrive. When you leave, one point is saved at the center.",
+  "geofenceEditor.pause.hintLarge": "Recording stops shortly after you arrive.",
   "geofenceEditor.radius": "Radius ({{unit}})",
   "geofenceEditor.radius.a11y": "Radius",
   "geofenceEditor.save": "Save geofence",

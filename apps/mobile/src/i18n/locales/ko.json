@@ -566,6 +566,7 @@
   "geofenceEditor.noLocation.title": "위치 없음",
   "geofenceEditor.pause": "구역 안에서 기록 안 함",
   "geofenceEditor.pause.hint": "도착하고 잠시 후 기록을 멈춰요. 떠날 때 중심에 지점 하나를 저장해요.",
+  "geofenceEditor.pause.hintLarge": "도착하고 잠시 후 기록을 멈춰요.",
   "geofenceEditor.radius": "반경({{unit}})",
   "geofenceEditor.radius.a11y": "반경",
   "geofenceEditor.save": "지오펜스 저장",

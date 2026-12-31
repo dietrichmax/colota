@@ -564,6 +564,7 @@
   "geofenceEditor.noLocation.title": "Sin ubicación",
   "geofenceEditor.pause": "No registrar en la zona",
   "geofenceEditor.pause.hint": "El registro se detiene poco después de llegar. Al salir se guarda un punto en el centro.",
+  "geofenceEditor.pause.hintLarge": "El registro se detiene poco después de llegar.",
   "geofenceEditor.radius": "Radio ({{unit}})",
   "geofenceEditor.radius.a11y": "Radio",
   "geofenceEditor.save": "Guardar geocerca",

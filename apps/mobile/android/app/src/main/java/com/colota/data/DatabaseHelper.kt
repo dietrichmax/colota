@@ -405,29 +405,18 @@ class DatabaseHelper private constructor(context: Context) :
     }
 
     /** Returns the most recent location (all locations live in the locations table). */
-    fun getRawMostRecentLocation(): Map<String, Any?>? {
-        val query = """
-            SELECT latitude, longitude, accuracy, timestamp
-            FROM $TABLE_LOCATIONS ORDER BY timestamp DESC LIMIT 1
-        """.trimIndent()
-
-        return try {
-            readableDatabase.rawQuery(query, null).use { cursor ->
-                if (cursor.moveToFirst()) {
-                    mapOf(
-                        "latitude" to cursor.getDouble(0),
-                        "longitude" to cursor.getDouble(1),
-                        "accuracy" to cursor.getDouble(2),
-                        "timestamp" to cursor.getLong(3)
-                    )
-                } else {
-                    null
-                }
-            }
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "Query failed", e)
-            null
-        }
+    fun getRawMostRecentLocation(): Map<String, Any?>? = try {
+        readableDatabase.query(
+            TABLE_LOCATIONS,
+            arrayOf(
+                "latitude", "longitude", "accuracy", "altitude", "speed", "bearing",
+                "battery", "battery_status AS batteryStatus", "timestamp"
+            ),
+            null, null, null, null, "timestamp DESC", "1"
+        ).use { it.toMapList().firstOrNull() }
+    } catch (e: Exception) {
+        AppLogger.e(TAG, "Query failed", e)
+        null
     }
 
     private inline fun Cursor.forEachRow(onRow: (Map<String, Any?>) -> Unit) {

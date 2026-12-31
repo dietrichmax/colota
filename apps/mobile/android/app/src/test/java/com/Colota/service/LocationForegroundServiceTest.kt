@@ -4033,7 +4033,7 @@ class LocationForegroundServiceTest {
         invokeRecordHeartbeatLocation()
 
         verify(exactly = 0) { dbHelper.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
-        coVerify(exactly = 0) { syncManager.queueAndSend(any(), any()) }
+        coVerify(exactly = 0) { syncManager.queueAndSend(any(), any(), any()) }
     }
 
     @Test

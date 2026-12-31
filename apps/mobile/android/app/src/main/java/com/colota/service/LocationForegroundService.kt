@@ -1518,7 +1518,8 @@ class LocationForegroundService : Service() {
 
     /**
      * Logs a synthetic location at the geofence center on zone exit to give the departing trip a clean start point,
-     * then the fixes that ended the pause. A requested one only confirms, so it is never passed as [streamed].
+     * except for a large zone (see [FixRecorder.saveDeparture]), then the fixes that ended the pause. A requested one
+     * only confirms, so it is never passed as [streamed].
      */
     private fun saveAnchorPoint(geofence: GeofenceHelper.Geofence, firstOutside: Location?, streamed: Location?): Job? {
         if (!::config.isInitialized) {
