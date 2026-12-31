@@ -1,0 +1,12 @@
+{{ define "main" }}
+  <main id="main" class="narrow">
+    <article class="prose" data-pagefind-body>
+      <h1>{{ .Title }}</h1>
+      {{- range .Params.releases }}
+        <h2 id="{{ .version }}">{{ .version }}</h2>
+        <p><em>{{ .date | dateFormat "2006-01-02" }}</em></p>
+        <p>{{ .text }}</p>
+      {{- end }}
+    </article>
+  </main>
+{{ end }}
