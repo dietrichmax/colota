@@ -26,7 +26,6 @@ interface Props {
   locations: LocationCoords[]
   colors: ThemeColors
   hasEndpoint: boolean
-  selectedPointId?: number
   onSelectPoint: (id: number) => void
 }
 
@@ -73,27 +72,18 @@ function timeOf(item: TableRow): string {
 type RowProps = {
   item: TableRow
   colors: ThemeColors
-  selected: boolean
   onSelectPoint: (id: number) => void
 }
 
-const TimeCell = React.memo(({ item, colors, selected, onSelectPoint }: RowProps) => (
+const TimeCell = React.memo(({ item, colors, onSelectPoint }: RowProps) => (
   <Pressable
-    style={[styles.row, selected && { backgroundColor: colors.primaryContainer }]}
+    style={styles.row}
     android_ripple={{ color: colors.text + STATE_LAYER_ALPHA }}
     accessibilityRole="button"
     accessibilityLabel={t("table.timeShowOnMap", { time: timeOf(item) })}
-    accessibilityState={{ selected }}
     onPress={() => item.id != null && onSelectPoint(item.id)}
   >
-    <Text
-      style={[
-        styles.mono,
-        { width: TIME_WIDTH[getTimeFormat()], color: colors.text },
-        selected && [styles.selectedTime, { color: colors.onPrimaryContainer }]
-      ]}
-      numberOfLines={1}
-    >
+    <Text style={[styles.mono, { width: TIME_WIDTH[getTimeFormat()], color: colors.text }]} numberOfLines={1}>
       {timeOf(item)}
     </Text>
   </Pressable>
@@ -103,7 +93,6 @@ const DataRow = React.memo(
   ({
     item,
     colors,
-    selected,
     onSelectPoint,
     speedUnit,
     hasEndpoint
@@ -132,15 +121,13 @@ const DataRow = React.memo(
       item.note ? t("table.fact.note", { note: item.note }) : null,
       t("table.showOnMap")
     ].filter(Boolean)
-    const content = selected ? colors.onPrimaryContainer : colors.text
-    const mono = [styles.mono, styles.numeric, { color: content }]
+    const mono = [styles.mono, styles.numeric, { color: colors.text }]
     return (
       <Pressable
-        style={[styles.row, selected && { backgroundColor: colors.primaryContainer }]}
+        style={styles.row}
         android_ripple={{ color: colors.text + STATE_LAYER_ALPHA }}
         accessibilityRole="button"
         accessibilityLabel={facts.join(", ")}
-        accessibilityState={{ selected }}
         onPress={() => item.id != null && onSelectPoint(item.id)}
       >
         <Text style={[mono, { width: COLUMN_WIDTHS.delta }]} numberOfLines={1}>
@@ -167,15 +154,15 @@ const DataRow = React.memo(
         <Text style={[mono, { width: COLUMN_WIDTHS.batt }]} numberOfLines={1}>
           {battery}
         </Text>
-        <Text style={[styles.caption, { width: COLUMN_WIDTHS.power, color: content }]} numberOfLines={1}>
+        <Text style={[styles.caption, { width: COLUMN_WIDTHS.power, color: colors.text }]} numberOfLines={1}>
           {power ?? "-"}
         </Text>
         {hasEndpoint && (
-          <Text style={[styles.caption, { width: COLUMN_WIDTHS.sync, color: content }]} numberOfLines={1}>
+          <Text style={[styles.caption, { width: COLUMN_WIDTHS.sync, color: colors.text }]} numberOfLines={1}>
             {syncWord}
           </Text>
         )}
-        <Text style={[styles.caption, { width: COLUMN_WIDTHS.note, color: content }]} numberOfLines={1}>
+        <Text style={[styles.caption, { width: COLUMN_WIDTHS.note, color: colors.text }]} numberOfLines={1}>
           {item.note ?? ""}
         </Text>
       </Pressable>
@@ -187,7 +174,7 @@ const Separator = () => <Divider tight />
 const keyExtractor = (item: TableRow, index: number) => String(item.id ?? index)
 const getItemLayout = (_: unknown, index: number) => ({ length: ROW_LENGTH, offset: ROW_LENGTH * index, index })
 
-export function LocationTable({ locations, colors, hasEndpoint, selectedPointId, onSelectPoint }: Props) {
+export function LocationTable({ locations, colors, hasEndpoint, onSelectPoint }: Props) {
   const speedUnit = getSpeedUnit()
   const timeListRef = useRef<FlatList<TableRow>>(null)
 
@@ -208,23 +195,20 @@ export function LocationTable({ locations, colors, hasEndpoint, selectedPointId,
   }, [])
 
   const renderTime = useCallback(
-    ({ item }: { item: TableRow }) => (
-      <TimeCell item={item} colors={colors} selected={item.id === selectedPointId} onSelectPoint={onSelectPoint} />
-    ),
-    [colors, selectedPointId, onSelectPoint]
+    ({ item }: { item: TableRow }) => <TimeCell item={item} colors={colors} onSelectPoint={onSelectPoint} />,
+    [colors, onSelectPoint]
   )
   const renderData = useCallback(
     ({ item }: { item: TableRow }) => (
       <DataRow
         item={item}
         colors={colors}
-        selected={item.id === selectedPointId}
         onSelectPoint={onSelectPoint}
         speedUnit={speedUnit}
         hasEndpoint={hasEndpoint}
       />
     ),
-    [colors, selectedPointId, onSelectPoint, speedUnit, hasEndpoint]
+    [colors, onSelectPoint, speedUnit, hasEndpoint]
   )
 
   const header = [styles.headerCell, { color: colors.textSecondary }]
@@ -358,10 +342,6 @@ const styles = StyleSheet.create({
   },
   numeric: {
     textAlign: "right"
-  },
-  // The platform monospace has no weight token, and its fake bold keeps the advances, so no jitter.
-  selectedTime: {
-    fontWeight: "bold"
   },
   caption: {
     fontSize: fontSizes.caption,

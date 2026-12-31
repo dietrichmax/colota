@@ -181,7 +181,7 @@ export function buildTrackSegmentsGeoJSON(
 export type TerminalTrip = { index: number; color: string; locations: TrackLocation[] }
 
 /** Build one Point per trip end: a `start` and an `end`, in the trip's colour, flagged when focused.
- *  An end in `covered` is left out unless its trip is focused, since another mark stands there. */
+ *  Skips the ends in `covered`, where another marker is drawn. */
 export function buildTripTerminalsGeoJSON(
   trips: TerminalTrip[],
   focusedTrip?: number | null,
@@ -197,7 +197,7 @@ export function buildTripTerminalsGeoJSON(
       ["start", first],
       ["end", last]
     ] as const) {
-      if (!focused && covered?.has(loc)) continue
+      if (covered?.has(loc)) continue
       features.push({
         type: "Feature",
         properties: { kind, trip: trip.index, color: trip.color, focused },
@@ -213,7 +213,8 @@ export function buildTripTerminalsGeoJSON(
 export function buildTrackPointsGeoJSON(
   locations: TrackLocation[],
   colors: ThemeColors,
-  locationColors?: string[]
+  locationColors?: string[],
+  locationTrips?: number[]
 ): GeoJSON.FeatureCollection {
   return {
     type: "FeatureCollection",
@@ -226,6 +227,7 @@ export function buildTrackPointsGeoJSON(
         accuracy: loc.accuracy ?? 0,
         altitude: loc.altitude ?? 0,
         note: loc.note ?? "",
+        tripIndex: locationTrips?.[i] ?? -1,
         color: locationColors ? locationColors[i] : getSpeedColor(loc.speed ?? 0, colors)
       },
       geometry: {

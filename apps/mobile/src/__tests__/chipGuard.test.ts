@@ -57,7 +57,7 @@ describe("chip guard", () => {
     const withChips = files.filter((f) => chipStyles(fs.readFileSync(path.join(SRC, f), "utf8")).length > 0)
 
     expect(withChips).toContain("components/ui/ChipGroup.tsx")
-    expect(withChips).toContain("components/features/inspector/InspectorDock.tsx")
+    expect(withChips).toContain("components/features/inspector/TimelineRow.tsx")
   })
 
   it("gives every chip the token height, so none of them drifts back to a literal", () => {

@@ -4,21 +4,17 @@
  */
 
 import React from "react"
-import { formatDistance } from "../../../utils/geo"
-import { StepperHeader } from "../../ui/StepperHeader"
+import { Pressable, StyleSheet, Text, View } from "react-native"
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react-native"
+import { HeaderAction } from "../../ui/HeaderAction"
+import { useTheme } from "../../../hooks/useTheme"
+import { type } from "../../../styles/typography"
+import { size, space, STATE_LAYER_ALPHA } from "../../../constants"
 import { t } from "../../../i18n/t"
 import { useTranslation } from "../../../i18n/useTranslation"
 
-export type DayStats = {
-  points: number
-  trips: number
-  distanceMeters: number
-}
-
 type DayHeaderProps = {
   date: Date
-  stats: DayStats | null
-  loading: boolean
   onPrevious: () => void
   onNext: () => void
   onOpenPicker: () => void
@@ -37,15 +33,7 @@ function withYear(date: Date, now: Date): { year?: "numeric" } {
   return date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }
 }
 
-export function isRelativeDay(date: Date, now: Date = new Date()): boolean {
-  const days = daysBefore(date, now)
-  return days === 0 || days === 1
-}
-
-export function dayTitle(date: Date, now: Date = new Date()): string {
-  const days = daysBefore(date, now)
-  if (days === 0) return t("day.today")
-  if (days === 1) return t("day.yesterday")
+export function dayDate(date: Date, now: Date = new Date()): string {
   return date.toLocaleDateString(undefined, {
     weekday: "short",
     month: "short",
@@ -54,43 +42,76 @@ export function dayTitle(date: Date, now: Date = new Date()): string {
   })
 }
 
+export function dayTitle(date: Date, now: Date = new Date()): string {
+  const days = daysBefore(date, now)
+  if (days === 0) return t("day.today")
+  if (days === 1) return t("day.yesterday")
+  if (date.getFullYear() === now.getFullYear()) return dayDate(date, now)
+  // No weekday, the title would get too long for a narrow phone.
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+}
+
 export function dayLongDate(date: Date, now: Date = new Date()): string {
   return date.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", ...withYear(date, now) })
 }
 
-const points = (n: number) => t("history.points", { count: n, n: n.toLocaleString() })
-const trips = (n: number) => t("history.trips", { count: n, n })
-
-export function dayLedger(stats: DayStats | null, loading: boolean): string {
-  if (loading) return t("day.loading")
-  if (!stats || stats.points === 0) return t("day.noLocations")
-  if (stats.trips === 0) return `${points(stats.points)} · ${t("day.noTrips")}`
-  return `${trips(stats.trips)} · ${formatDistance(stats.distanceMeters)} · ${points(stats.points)}`
-}
-
-export function dayCaption(date: Date, stats: DayStats | null, loading: boolean, now: Date = new Date()): string {
-  const ledger = dayLedger(stats, loading)
-  if (!isRelativeDay(date, now)) return ledger
-  return `${date.toLocaleDateString(undefined, { month: "short", day: "numeric" })} · ${ledger}`
-}
-
-export function DayHeader({ date, stats, loading, onPrevious, onNext, onOpenPicker, nextDisabled }: DayHeaderProps) {
+export function DayHeader({ date, onPrevious, onNext, onOpenPicker, nextDisabled }: DayHeaderProps) {
+  const { colors } = useTheme()
   useTranslation()
-  const now = new Date()
 
   return (
-    <StepperHeader
-      title={dayTitle(date, now)}
-      caption={dayCaption(date, stats, loading, now)}
-      onPrevious={onPrevious}
-      onNext={onNext}
-      previousLabel={t("day.previous")}
-      nextLabel={t("day.next")}
-      nextDisabled={nextDisabled}
-      onPress={onOpenPicker}
-      accessibilityLabel={t("day.change", { date: dayLongDate(date, now), ledger: dayLedger(stats, loading) })}
-      accessibilityHint={t("day.opensCalendar")}
-      testID="day"
-    />
+    <View style={styles.row}>
+      <View style={styles.previous}>
+        <HeaderAction icon={ChevronLeft} label={t("day.previous")} onPress={onPrevious} testID="day-previous" />
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("day.change", { date: dayLongDate(date) })}
+        accessibilityHint={t("day.opensCalendar")}
+        android_ripple={{ color: colors.text + STATE_LAYER_ALPHA }}
+        onPress={onOpenPicker}
+        style={styles.day}
+        testID="day-title"
+      >
+        <Text style={[styles.title, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>
+          {dayTitle(date)}
+        </Text>
+        <ChevronDown size={size.icon.sm} color={colors.textSecondary} />
+      </Pressable>
+      <View style={styles.next}>
+        <HeaderAction
+          icon={ChevronRight}
+          label={t("day.next")}
+          disabled={nextDisabled}
+          onPress={onNext}
+          testID="day-next"
+        />
+      </View>
+    </View>
   )
 }
+
+const styles = StyleSheet.create({
+  row: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center"
+  },
+  previous: {
+    marginStart: -space.md
+  },
+  next: {
+    marginStart: -space.sm
+  },
+  day: {
+    flexShrink: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xs,
+    minHeight: size.touch
+  },
+  title: {
+    flexShrink: 1,
+    ...type.heading
+  }
+})

@@ -138,16 +138,13 @@ describe("LocationSummaryScreen", () => {
     expect(queryByText(/12\.4 km · 2 trips/)).toBeNull()
   })
 
-  it("opens a day in Location History on its trips", async () => {
+  it("opens a day in Location History", async () => {
     const { getByTestId } = renderScreen()
     await waitFor(() => expect(getByTestId("day-2026-09-08")).toBeTruthy())
 
     fireEvent.press(getByTestId("day-2026-09-08"))
 
-    expect(navigate).toHaveBeenCalledWith("Location History", {
-      initialDate: new Date(2026, 8, 8).getTime(),
-      initialTab: "timeline"
-    })
+    expect(navigate).toHaveBeenCalledWith("Location History", { initialDate: new Date(2026, 8, 8).getTime() })
   })
 
   it("reads each stepped week once and forward again only as far as this week", async () => {

@@ -41,7 +41,7 @@ features:
     page: "/docs/guides/data-export"
 heroShots:
   - "LocationHistory|Location history"
-  - "Trips|Timeline"
+  - "Trips|Trips and stays"
 screenshots:
   - "TripDetails|Trip detail"
   - "Import|Import"

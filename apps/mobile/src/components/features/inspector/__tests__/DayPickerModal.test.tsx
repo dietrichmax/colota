@@ -145,9 +145,19 @@ describe("DayPickerModal", () => {
     expect(view.onSelect).not.toHaveBeenCalled()
   })
 
-  it("carries no Today button, the header action covers it", () => {
+  it("goes to today and closes, from any month", () => {
     const view = renderModal()
+    fireEvent.press(view.getByTestId("prev-month-btn"))
 
-    expect(view.queryByText("Today")).toBeNull()
+    fireEvent.press(view.getByRole("button", { name: "Today" }))
+
+    expect(view.onSelect).toHaveBeenCalledWith(TODAY)
+    expect(view.onRequestClose).toHaveBeenCalledTimes(1)
+  })
+
+  it("hides the Today button when today is open", () => {
+    const view = renderModal({ date: new Date(2026, 8, 15, 18) })
+
+    expect(view.queryByTestId("today-btn")).toBeNull()
   })
 })

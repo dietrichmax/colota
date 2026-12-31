@@ -1,3 +1,7 @@
+- Location history is now one page: the map with the day's trips and stays in a list over it. Pull the list up or down, and tap a trip or stay to zoom to it
+- The day's map shows its points once you zoom in
+- Go to today is now the Today button in the calendar
+- The day's points open as a table from the top of that list
 - Points no longer count as sent when the server redirects to a login page. Colota doesn't follow redirects anymore, so enter the final address
 - Map credits open https links only. Any other credit shows as text
 - An import error in the log no longer quotes the file. A user and password in the endpoint address are masked there

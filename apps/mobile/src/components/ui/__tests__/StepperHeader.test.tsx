@@ -44,25 +44,12 @@ describe("StepperHeader", () => {
     expect(getByTestId("icon-ChevronLeft").props.color).toBe(require("@colota/shared").lightColors.textDisabled)
   })
 
-  it("reads the title and caption as one heading when the title opens nothing, with no chevron promising a picker", () => {
-    const { getByTestId, queryByTestId } = renderHeader()
+  it("reads the title and caption as one heading", () => {
+    const { getByTestId } = renderHeader()
 
     const centre = getByTestId("trip-title")
     expect(centre.props.accessibilityRole).toBe("header")
     expect(centre.props.accessibilityLabel).toBe("Trip 2, Wed, Sep 3 · 12:05 - 12:21")
-    expect(queryByTestId("icon-ChevronDown")).toBeNull()
-  })
-
-  it("makes the title a button with a down chevron when it opens a picker", () => {
-    const onPress = jest.fn()
-    const { getByTestId } = renderHeader({ onPress, accessibilityHint: "Opens the calendar" })
-
-    const centre = getByTestId("trip-title")
-    expect(centre.props.accessibilityRole).toBe("button")
-    expect(centre.props.accessibilityHint).toBe("Opens the calendar")
-    expect(getByTestId("icon-ChevronDown")).toBeTruthy()
-    fireEvent.press(centre)
-    expect(onPress).toHaveBeenCalledTimes(1)
   })
 
   it("draws a leading mark before the title, so a trip carries its swatch into the header", () => {

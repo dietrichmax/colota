@@ -56,7 +56,7 @@ Colota stops tracking below 5% (when unplugged) and resumes automatically once y
 
 ## Trips are split or merged in the wrong place
 
-Colota starts a new trip after a 15-minute gap in fixes, so a long stop can break one journey into several and two back-to-back activities can end up as one trip. Correct either case by hand from the Timeline tab - see [Editing trips](editing-trips.md).
+Colota starts a new trip after a 15-minute gap in fixes, so a long stop can break one journey into several and two back-to-back activities can end up as one trip. Correct either case by hand in the **History** tab - see [Editing trips](editing-trips.md).
 
 ## Server sync not working
 
@@ -141,7 +141,7 @@ Key log tags:
 | `GeofenceHelper`   | Zone detection                     |
 | `AutoExportWorker` | Scheduled export execution         |
 
-You can also use the **Location History** screen in the app to see recorded locations on a track map or as a list with their accuracy and timestamps.
+You can also use the **Location History** screen in the app to see recorded locations on a map. The point count at the top right of its list opens them as a table with their accuracy and timestamps.
 
 ## Local server not reachable (Android 16+)
 

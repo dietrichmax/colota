@@ -34,7 +34,7 @@ The actions above work on the whole database. To remove specific recordings, use
 
 ### Trips
 
-From the **Timeline** tab, long-press a trip card to enter selection mode, add any other trips you want to remove, then tap the trash icon in the selection header. You'll be asked to confirm before the underlying location points are permanently deleted from the device.
+Long-press a trip in the list to enter selection mode, add any other trips you want to remove, then tap the trash icon in the selection header. You'll be asked to confirm before the underlying location points are permanently deleted from the device.
 
 Single-trip delete is also available from the **Trip Detail** screen via the trash icon in the header.
 
@@ -42,11 +42,11 @@ To correct how points are grouped into trips rather than remove them, see [Editi
 
 ### Single points
 
-A stray fix can land far from where you actually were, which drags the track and the day's distance with it. On the **Map** tab, tap the point to open its card, check the time and accuracy to make sure it is the one you mean, then tap the trash icon next to the close button. You'll be asked to confirm. The **Data** tab lists every point of the day; tapping a row opens the same card.
+A stray fix can land far from where you actually were, which drags the track and the day's distance with it. Tap the point count at the top right of the list in **History** and pick the point from the table, or zoom in on the map and tap it there. Its card shows the time and accuracy, so you can make sure it is the one you mean. Then tap the trash icon next to the close button. You'll be asked to confirm.
 
 Only that one point is removed, so the rest of the trip stays intact. If the point had not synced yet, its pending upload is dropped with it.
 
-The same card carries a split icon, which starts a new trip at that point instead of removing it - see [Editing trips](editing-trips.md).
+To start a new trip at a point instead, split the trip on its **Trip Detail** - see [Editing trips](editing-trips.md).
 
 Deleting locally does not remove anything already uploaded to your server.
 

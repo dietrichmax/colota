@@ -4,12 +4,12 @@
  */
 
 import React from "react"
-import { Pressable, StyleSheet, Text, View } from "react-native"
+import { StyleSheet, View } from "react-native"
 import { Check } from "lucide-react-native"
 import { radius } from "@colota/shared"
 import { useTheme } from "../../../hooks/useTheme"
-import { size, STATE_LAYER_ALPHA } from "../../../constants"
-import { rowStyles } from "./timelineRowStyles"
+import { size } from "../../../constants"
+import { TimelineRow } from "./TimelineRow"
 import {
   formatDistance,
   formatDuration,
@@ -20,17 +20,16 @@ import {
 } from "../../../utils/geo"
 import { getTripColor } from "../../../utils/trips"
 import type { Trip } from "../../../types/global"
-import { t } from "../../../i18n/t"
 import { useTranslation } from "../../../i18n/useTranslation"
 
 type TripRowProps = {
   trip: Trip
-  index: number
   selected: boolean
   selecting: boolean
+  open: boolean
   onPress: () => void
   onLongPress: () => void
-  testID?: string
+  onOpenDetail: () => void
 }
 
 /** The trip's colour as an 8 dp dot, the same mark the map draws the trip in. */
@@ -38,24 +37,26 @@ export function TripSwatch({ index }: { index: number }) {
   return <View style={[styles.swatch, { backgroundColor: getTripColor(index) }]} />
 }
 
-export function TripRow({ trip, index, selected, selecting, onPress, onLongPress, testID }: TripRowProps) {
+export function TripRow({ trip, selected, selecting, open, onPress, onLongPress, onOpenDetail }: TripRowProps) {
   const { colors } = useTheme()
-  useTranslation()
+  const { t } = useTranslation()
+  const { index } = trip
   const duration = trip.endTime - trip.startTime
   const avgSpeed = duration > 0 ? trip.distance / duration : 0
   const start = formatTime(trip.startTime)
   const end = formatTime(trip.endTime)
-  const detail = [formatDistance(trip.distance), formatDuration(duration), avgSpeed > 0 ? formatSpeed(avgSpeed) : null]
-    .filter(Boolean)
-    .join(" · ")
-
-  const content = selected ? colors.onPrimaryContainer : colors.text
-  const subContent = selected ? colors.onPrimaryContainer : colors.textSecondary
 
   return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="button"
+    <TimelineRow
+      glyph={selected ? <Check size={size.icon.md} color={colors.onPrimaryContainer} /> : <TripSwatch index={index} />}
+      title={t("history.trip", { index })}
+      time={`${start} - ${end}`}
+      detail={[formatDistance(trip.distance), formatDuration(duration), avgSpeed > 0 ? formatSpeed(avgSpeed) : null]
+        .filter(Boolean)
+        .join(" · ")}
+      open={open}
+      selected={selected}
+      action={open ? { label: t("screen.tripDetail"), onPress: onOpenDetail, testID: "trip-details" } : undefined}
       accessibilityLabel={t("trip.a11y", {
         index,
         start,
@@ -63,26 +64,11 @@ export function TripRow({ trip, index, selected, selecting, onPress, onLongPress
         distance: spokenDistance(trip.distance),
         duration: spokenDuration(duration)
       })}
-      accessibilityHint={selecting ? undefined : t("trip.opensDetails")}
-      accessibilityState={{ selected }}
-      android_ripple={{ color: colors.text + STATE_LAYER_ALPHA }}
+      accessibilityHint={selecting || open ? undefined : t("trip.hint")}
       onPress={onPress}
       onLongPress={onLongPress}
-      style={[rowStyles.row, selected && { backgroundColor: colors.primaryContainer }]}
-    >
-      <View style={rowStyles.glyph}>
-        {selected ? <Check size={size.icon.md} color={content} /> : <TripSwatch index={index} />}
-      </View>
-      <View style={rowStyles.column}>
-        <View style={rowStyles.titleRow}>
-          <Text style={[rowStyles.title, { color: content }]}>{t("history.trip", { index })}</Text>
-          <Text style={[rowStyles.time, { color: subContent }]}>
-            {start} - {end}
-          </Text>
-        </View>
-        <Text style={[rowStyles.detail, { color: subContent }]}>{detail}</Text>
-      </View>
-    </Pressable>
+      testID={`trip-row-${index}`}
+    />
   )
 }
 

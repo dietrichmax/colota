@@ -6,7 +6,7 @@
 import React, { useMemo } from "react"
 import { PixelRatio, type NativeSyntheticEvent } from "react-native"
 import { GeoJSONSource, Images, Layer, type PressEventWithFeatures } from "@maplibre/maplibre-react-native"
-import type { ThemeColors } from "../../../types/global"
+import type { ThemeColors, Trip } from "../../../types/global"
 import type { Stay } from "../../../utils/timeline"
 import { ringImage } from "../../../utils/ringImage"
 import { ZONE_HITBOX } from "../map/mapUtils"
@@ -14,7 +14,8 @@ import { ZONE_HITBOX } from "../map/mapUtils"
 type Props = {
   stays: Stay[]
   pickedKey: number | null
-  /** A trip or a stay is picked, so every ring but the picked one steps back. */
+  focusedTrip?: Trip
+  /** Fades every ring except the picked stay's, or the two at the ends of the picked trip. */
   dimmed: boolean
   colors: ThemeColors
   /** The stays whose ring MapLibre drew, so a hidden ring's name never stands under its neighbour's. */
@@ -27,7 +28,7 @@ type Props = {
 /** The stays' top layer, for a layer drawn above them. */
 export const STAY_TOP_LAYER = "stay-ring"
 
-const PICKED = ["get", "picked"]
+const BRIGHT = ["any", ["get", "picked"], ["get", "beside"]]
 const NAME_MAX_CHARS = 24
 
 // Map text wraps but never ends in an ellipsis, so a long name is cut here.
@@ -37,7 +38,7 @@ function mapName(name: string): string {
 }
 
 /** Each stay as a ring with its place number and a named stay's name under its ring, hidden where it would cover another. */
-export function StayLayers({ stays, pickedKey, dimmed, colors, drawnKeys, onPress, afterId }: Props) {
+export function StayLayers({ stays, pickedKey, focusedTrip, dimmed, colors, drawnKeys, onPress, afterId }: Props) {
   const data = useMemo<GeoJSON.FeatureCollection>(
     () => ({
       type: "FeatureCollection",
@@ -48,12 +49,15 @@ export function StayLayers({ stays, pickedKey, dimmed, colors, drawnKeys, onPres
           keyText: String(stay.key),
           number: stay.number,
           picked: stay.key === pickedKey,
+          beside:
+            !!focusedTrip &&
+            (stay.to.timestamp === focusedTrip.startTime || stay.from.timestamp === focusedTrip.endTime),
           ...(stay.place && { name: mapName(stay.place.name) })
         },
         geometry: { type: "Point", coordinates: [stay.longitude, stay.latitude] }
       }))
     }),
-    [stays, pickedKey]
+    [stays, pickedKey, focusedTrip]
   )
 
   // Native adds an image under a name only once, so new colours need a new name.
@@ -69,8 +73,8 @@ export function StayLayers({ stays, pickedKey, dimmed, colors, drawnKeys, onPres
   )
 
   const styles = useMemo(() => {
-    const opacity = ["case", ["any", !dimmed, PICKED], 1, 0.4] as any
-    const pickedFirst = ["case", PICKED, 0, ["get", "number"]] as any
+    const opacity = ["case", ["any", !dimmed, BRIGHT], 1, 0.4] as any
+    const brightFirst = ["case", BRIGHT, 0, ["get", "number"]] as any
     return {
       ring: {
         iconImage: ringName,
@@ -80,7 +84,7 @@ export function StayLayers({ stays, pickedKey, dimmed, colors, drawnKeys, onPres
         textSize: 13,
         textColor: colors.text,
         textOpacity: opacity,
-        symbolSortKey: pickedFirst
+        symbolSortKey: brightFirst
       },
       name: {
         textField: ["get", "name"] as any,
@@ -92,7 +96,7 @@ export function StayLayers({ stays, pickedKey, dimmed, colors, drawnKeys, onPres
         textAnchor: "top" as const,
         textOffset: [0, 1.4],
         textOpacity: opacity,
-        symbolSortKey: pickedFirst
+        symbolSortKey: brightFirst
       }
     }
   }, [dimmed, ringName, colors.card, colors.text])

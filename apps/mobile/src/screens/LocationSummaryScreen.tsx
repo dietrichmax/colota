@@ -81,8 +81,7 @@ export function LocationSummaryScreen({ navigation }: { navigation: any }) {
   }, [])
 
   const openDay = useCallback(
-    (day: string) =>
-      navigation.navigate("Location History", { initialDate: dateOfDayKey(day).getTime(), initialTab: "timeline" }),
+    (day: string) => navigation.navigate("Location History", { initialDate: dateOfDayKey(day).getTime() }),
     [navigation]
   )
 

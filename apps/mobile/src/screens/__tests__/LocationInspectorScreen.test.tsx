@@ -1,8 +1,9 @@
-import React from "react"
+import React, { useMemo, useState } from "react"
 import { AccessibilityInfo, BackHandler } from "react-native"
 import { render, fireEvent, waitFor, act } from "@testing-library/react-native"
 import { DEFAULT_SETTINGS, type Settings } from "../../types/global"
 import { dayKey } from "../../utils/inspectorDay"
+import { space } from "../../constants"
 
 // Every locations array the map is handed, so a test can assert the identity survives a save
 const mockMapLocationsSeen: any[] = []
@@ -10,13 +11,17 @@ let mockSettings: Settings = { ...DEFAULT_SETTINGS, endpoint: "" }
 let mockTracking = false
 let mockFocusCount = 0
 let mockPlaces: any[] | null = []
+let mockStoredSheet: string | null = null
 
 jest.mock("../../hooks/usePlaces", () => ({ usePlaces: () => mockPlaces }))
 
 jest.mock("../../services/NativeLocationService", () => ({
   __esModule: true,
   default: {
-    getSetting: jest.fn((key: string) => Promise.resolve(key === "unitSystem" ? "metric" : "24h")),
+    getSetting: jest.fn((key: string) =>
+      Promise.resolve(key === "historySheet" ? mockStoredSheet : key === "unitSystem" ? "metric" : "24h")
+    ),
+    saveSetting: jest.fn().mockResolvedValue(undefined),
     getDaysWithData: jest.fn().mockResolvedValue([]),
     getDailyStats: jest.fn().mockResolvedValue([]),
     getLocationsByDateRange: jest.fn().mockResolvedValue([]),
@@ -98,28 +103,12 @@ jest.mock("../../components", () => {
         accessibilityHint: hint,
         accessibilityState: { disabled: !!disabled }
       }),
-    Divider: () => R.createElement(View, { testID: "divider" }),
     SpinningLoader: () => R.createElement(View, { testID: "spinner" }),
-    EmptyState: ({ title, hint, action }: any) =>
-      R.createElement(
-        View,
-        { testID: "EmptyState" },
-        R.createElement(Text, null, title),
-        hint ? R.createElement(Text, null, hint) : null,
-        action
-          ? R.createElement(
-              Pressable,
-              { accessibilityRole: "button", accessibilityLabel: action.label, onPress: action.onPress },
-              R.createElement(Text, null, action.label)
-            )
-          : null
-      ),
     DayHeader: (props: any) =>
       R.createElement(
         View,
         { testID: "DayHeader" },
         R.createElement(Text, { testID: "day-header-date" }, key(props.date)),
-        R.createElement(Text, { testID: "day-header-ledger" }, props.loading ? "Loading" : JSON.stringify(props.stats)),
         R.createElement(Pressable, { testID: "day-previous", onPress: props.onPrevious }),
         R.createElement(Pressable, { testID: "day-title", onPress: props.onOpenPicker }),
         R.createElement(Pressable, {
@@ -144,47 +133,15 @@ jest.mock("../../components", () => {
           )
         : null,
     InspectorDock: ({ content }: any) => {
-      const children = [R.createElement(Text, { key: "kind", testID: "dock-kind" }, content.kind)]
-      const stayCard = (card: any) => [
-        R.createElement(Text, { key: "sk", testID: "stay-key" }, String(card.stay.key)),
-        R.createElement(Pressable, { key: "sx", testID: "stay-close", onPress: card.onClose }),
-        card.onName && R.createElement(Pressable, { key: "sn", testID: "stay-name", onPress: card.onName }),
-        card.onEdit && R.createElement(Pressable, { key: "se", testID: "stay-edit", onPress: card.onEdit }),
-        card.onNewPlace && R.createElement(Pressable, { key: "sp", testID: "stay-new-place", onPress: card.onNewPlace })
+      const children = [
+        R.createElement(View, { key: "read", testID: "day-read" }),
+        R.createElement(Text, { key: "kind", testID: "dock-kind" }, content.kind)
       ]
-      if (content.kind === "legend") {
-        children.push(R.createElement(Text, { key: "f", testID: "dock-focused" }, String(content.focusedTripIndex)))
-        if (content.pickedStay) children.push(...stayCard(content.pickedStay))
-        content.entries.forEach((entry: any) => {
-          if (entry.kind === "trip") {
-            const t = entry.trip
-            children.push(
-              R.createElement(Pressable, {
-                key: `t${t.index}`,
-                testID: `dock-trip-${t.index}`,
-                onPress: () => content.onFocusTrip(content.focusedTripIndex === t.index ? null : t.index)
-              })
-            )
-          } else {
-            const stayKey = entry.stay.key
-            const picked = content.pickedStay?.stay.key === stayKey
-            children.push(
-              R.createElement(Pressable, {
-                key: `s${stayKey}`,
-                testID: `dock-stay-${stayKey}`,
-                onPress: () => content.onPickStay(picked ? null : stayKey)
-              })
-            )
-          }
-        })
-      }
-      if (content.kind === "points") children.push(R.createElement(Text, { key: "c" }, `${content.count} points`))
       if (content.kind === "point") {
         children.push(
           R.createElement(Text, { key: "id", testID: "point-id" }, String(content.point.id)),
           R.createElement(Text, { key: "n", testID: "point-note" }, content.note ?? ""),
           R.createElement(Text, { key: "e", testID: "point-endpoint" }, String(content.hasEndpoint)),
-          content.onSplit && R.createElement(Pressable, { key: "s", testID: "point-split", onPress: content.onSplit }),
           R.createElement(Pressable, { key: "d", testID: "point-delete", onPress: content.onDelete }),
           R.createElement(Pressable, { key: "x", testID: "point-close", onPress: content.onClose }),
           R.createElement(Pressable, {
@@ -194,7 +151,6 @@ jest.mock("../../components", () => {
           })
         )
       }
-      if (content.kind === "stay") children.push(...stayCard(content))
       if (content.kind === "empty") {
         children.push(
           R.createElement(Text, { key: "t" }, content.title),
@@ -221,6 +177,7 @@ jest.mock("../../components", () => {
         R.createElement(Text, { key: "f", testID: "TrackMap-focused" }, String(props.focusedTripIndex)),
         R.createElement(Text, { key: "st", testID: "TrackMap-stay" }, String(props.pickedStayKey)),
         R.createElement(Text, { key: "fv", testID: "TrackMap-fit" }, String(props.fitVersion)),
+        R.createElement(Text, { key: "cb", testID: "TrackMap-bottom" }, props.cameraPadding.bottom),
         R.createElement(Pressable, {
           key: "ps",
           testID: "map-pick-stay",
@@ -236,52 +193,40 @@ jest.mock("../../components", () => {
           testID: "map-select-first-point",
           onPress: () => props.onSelectPoint(props.locations?.[0]?.id ?? 7)
         }),
-        R.createElement(Pressable, { key: "l", testID: "map-focus-line", onPress: () => props.onFocusTrip(2) })
+        R.createElement(Pressable, { key: "l", testID: "map-focus-line", onPress: () => props.onFocusTrip(2) }),
+        R.createElement(Pressable, {
+          key: "e",
+          testID: "map-empty-spot",
+          onPress: () => {
+            props.onSelectPoint(null)
+            props.onFocusTrip(null)
+            props.onPickStay(null)
+          }
+        })
       )
     }
   }
 })
 
-jest.mock("../../components/features/inspector/TimelineList", () => {
-  const R = require("react")
-  const { View, Pressable } = require("react-native")
-  return {
-    TimelineList: ({ entries, selected, onToggle, onEnterSelection, onOpenTrip, onPickStay }: any) =>
-      R.createElement(
-        View,
-        { testID: "TimelineList" },
-        entries.map((entry: any) =>
-          entry.kind === "trip"
-            ? R.createElement(Pressable, {
-                key: `trip-${entry.trip.index}`,
-                testID: `trip-row-${entry.trip.index}`,
-                accessibilityState: { selected: selected.has(entry.trip.index) },
-                onPress: () => (selected.size > 0 ? onToggle(entry.trip.index) : onOpenTrip(entry.trip.index)),
-                onLongPress: () => (selected.size > 0 ? onToggle(entry.trip.index) : onEnterSelection(entry.trip.index))
-              })
-            : R.createElement(Pressable, {
-                key: `stay-${entry.stay.key}`,
-                testID: `stay-row-${entry.stay.key}`,
-                onPress: () => onPickStay(entry.stay.key)
-              })
-        )
-      )
-  }
+// jest has no layout, so the sheet would never be ready.
+jest.mock("../../hooks/useMapSheet", () => {
+  const { useMapSheet } = jest.requireActual("../../hooks/useMapSheet")
+  return { useMapSheet: (key: string) => ({ ...useMapSheet(key), ready: true }) }
 })
 
-jest.mock("../../components/features/inspector/LocationTable", () => {
+jest.mock("../../components/ui/MapSheet", () => {
   const R = require("react")
   const { View, Text, Pressable } = require("react-native")
   return {
-    LocationTable: ({ locations, hasEndpoint, selectedPointId, onSelectPoint }: any) =>
+    MapSheet: ({ sheet, header, children }: any) =>
       R.createElement(
         View,
-        { testID: "LocationTable" },
-        R.createElement(Text, { key: "e", testID: "table-endpoint" }, String(hasEndpoint)),
-        R.createElement(Text, { key: "s", testID: "table-selected" }, String(selectedPointId)),
-        locations.map((l: any) =>
-          R.createElement(Pressable, { key: l.id, testID: `table-row-${l.id}`, onPress: () => onSelectPoint(l.id) })
-        )
+        { testID: "DaySheet" },
+        R.createElement(Text, { testID: "sheet-position" }, sheet.position),
+        R.createElement(Pressable, { testID: "sheet-pull-up", onPress: () => sheet.move("up") }),
+        R.createElement(Pressable, { testID: "sheet-pull-down", onPress: () => sheet.move("down") }),
+        header,
+        R.createElement(View, { testID: "rows" }, children)
       )
   }
 })
@@ -350,7 +295,7 @@ const TRIP_3 = {
 
 const createProps = (params: Record<string, unknown> = {}) =>
   ({
-    navigation: { navigate: jest.fn(), popTo: jest.fn(), setOptions: jest.fn() },
+    navigation: { navigate: jest.fn(), popTo: jest.fn(), setOptions: jest.fn(), setParams: jest.fn() },
     route: { params }
   }) as any
 
@@ -358,8 +303,41 @@ const lastOptions = (props: any) => props.navigation.setOptions.mock.calls.at(-1
 const headerRight = (props: any) => render(lastOptions(props).headerRight())
 const headerLeft = (props: any) => render(lastOptions(props).headerLeft())
 
-const settled = (getByTestId: (id: string) => any) =>
-  waitFor(() => expect(getByTestId("day-header-ledger").props.children).not.toBe("Loading"))
+/** Also renders the title the screen passes to `setOptions`. */
+function Screen({ navigation, route }: any) {
+  const [title, setTitle] = useState<React.ReactNode | (() => React.ReactNode)>(null)
+  const withTitle = useMemo(
+    () => ({
+      ...navigation,
+      setOptions: (options: any) => {
+        navigation.setOptions(options)
+        setTitle(() => options.headerTitle)
+      }
+    }),
+    [navigation]
+  )
+  return (
+    <>
+      {typeof title === "function" && title()}
+      <LocationHistoryScreen navigation={withTitle} route={route} />
+    </>
+  )
+}
+
+// A loaded day shows an enabled sheet or the dock.
+const settled = (getByTestId: (id: any) => any) =>
+  waitFor(() => {
+    const read = getByTestId(/^(day-points|day-read)$/)
+    expect(read.props.accessibilityState?.disabled).not.toBe(true)
+  })
+
+const rowIds = (getByTestId: (id: string) => any) =>
+  require("@testing-library/react-native")
+    .within(getByTestId("rows"))
+    .getAllByTestId(/^(trip|stay)-row-/)
+    .map((row: any) => row.props.testID)
+
+const expectDayTitle = (props: any) => expect(typeof lastOptions(props).headerTitle).toBe("function")
 
 const withDay = (points = DAY_POINTS, trips: any[] = [TRIP_1, TRIP_2, TRIP_3]) => {
   ;(NativeLocationService.getLocationsByDateRange as jest.Mock).mockResolvedValue(points)
@@ -374,6 +352,7 @@ beforeEach(() => {
   mockTracking = false
   mockFocusCount = 0
   mockPlaces = []
+  mockStoredSheet = null
   ;(NativeLocationService.getLocationsByDateRange as jest.Mock).mockResolvedValue([])
   ;(NativeLocationService.getDaysWithData as jest.Mock).mockResolvedValue([])
   ;(NativeLocationService.getDailyStats as jest.Mock).mockResolvedValue([])
@@ -381,35 +360,33 @@ beforeEach(() => {
   ;(showConfirm as jest.Mock).mockResolvedValue(false)
   ;(showChoice as jest.Mock).mockResolvedValue(-1)
 })
+afterEach(() => jest.restoreAllMocks())
 
 describe("day navigation", () => {
-  it("opens on the day the Summary screen asked for, in the lens it named", async () => {
+  it("opens on the day the Summary screen asked for", async () => {
     withDay()
     const target = daysAgo(3)
-    const props = createProps({ initialDate: target.getTime(), initialTab: "timeline" })
-    const { getByTestId } = render(<LocationHistoryScreen {...props} />)
+    const props = createProps({ initialDate: target.getTime() })
+    const { getByTestId } = render(<Screen {...props} />)
     await settled(getByTestId)
 
     expect(getByTestId("day-header-date").props.children).toBe(dayKey(target))
-    expect(getByTestId("TimelineList")).toBeTruthy()
   })
 
   it("opens on today with the next chevron disabled and the summary as the only header action", async () => {
     const props = createProps()
-    const { getByTestId } = render(<LocationHistoryScreen {...props} />)
+    const { getByTestId } = render(<Screen {...props} />)
     await settled(getByTestId)
 
     expect(getByTestId("day-header-date").props.children).toBe(dayKey(TODAY))
     expect(getByTestId("day-next").props.accessibilityState.disabled).toBe(true)
     const header = headerRight(props)
     expect(header.getByLabelText("Location summary")).toBeTruthy()
-    expect(header.queryByLabelText("Go to today")).toBeNull()
     expect(header.queryByLabelText("Export day")).toBeNull()
   })
 
-  it("steps back a day and offers the way back to today", async () => {
-    const props = createProps()
-    const { getByTestId } = render(<LocationHistoryScreen {...props} />)
+  it("steps to the previous and next day", async () => {
+    const { getByTestId } = render(<Screen {...createProps()} />)
     await settled(getByTestId)
 
     fireEvent.press(getByTestId("day-previous"))
@@ -417,14 +394,14 @@ describe("day navigation", () => {
     expect(getByTestId("day-header-date").props.children).toBe(dayKey(daysAgo(1)))
     expect(getByTestId("day-next").props.accessibilityState.disabled).toBe(false)
 
-    fireEvent.press(headerRight(props).getByLabelText("Go to today"))
+    fireEvent.press(getByTestId("day-next"))
     await settled(getByTestId)
     expect(getByTestId("day-header-date").props.children).toBe(dayKey(TODAY))
   })
 
   it("opens the calendar from the title and jumps to the picked day", async () => {
     const props = createProps()
-    const { getByTestId, queryByTestId } = render(<LocationHistoryScreen {...props} />)
+    const { getByTestId, queryByTestId } = render(<Screen {...props} />)
     await settled(getByTestId)
     expect(queryByTestId("DayPickerModal")).toBeNull()
 
@@ -436,103 +413,296 @@ describe("day navigation", () => {
     expect(getByTestId("day-header-date").props.children).toBe("2026-01-15")
   })
 
-  it("hands the header the day's ledger once the fetch lands", async () => {
+  it("keeps the old rows disabled until the next day is loaded", async () => {
     withDay()
-    const { getByTestId } = render(<LocationHistoryScreen {...createProps()} />)
+    const { getByTestId } = render(<Screen {...createProps()} />)
     await settled(getByTestId)
+    ;(NativeLocationService.getLocationsByDateRange as jest.Mock).mockReturnValue(new Promise(() => {}))
 
-    expect(JSON.parse(getByTestId("day-header-ledger").props.children)).toEqual({
-      points: 5,
-      trips: 3,
-      distanceMeters: 1500
-    })
+    fireEvent.press(getByTestId("day-previous"))
+
+    fireEvent.press(getByTestId("trip-row-1"))
+    expect(getByTestId("TrackMap-focused").props.children).toBe("null")
+    expect(rowIds(getByTestId)).toContain("trip-row-1")
+  })
+
+  it("clears the old day while an empty day searches for the last one with data", async () => {
+    withDay()
+    const { getByTestId, queryByTestId } = render(<Screen {...createProps()} />)
+    await settled(getByTestId)
+    ;(NativeLocationService.getLocationsByDateRange as jest.Mock).mockResolvedValue([])
+    ;(NativeLocationService.getDaysWithData as jest.Mock).mockReturnValue(new Promise(() => {}))
+
+    await act(async () => fireEvent.press(getByTestId("day-previous")))
+
+    expect(queryByTestId("DaySheet")).toBeNull()
+    expect(queryByTestId("day-read")).toBeNull()
+    expect(mockMapLocationsSeen.at(-1)).toEqual([])
   })
 })
 
-describe("lenses", () => {
-  it("shows exactly one lens and switches by tap", async () => {
-    withDay()
-    const { getByText, getByTestId, queryByTestId } = render(<LocationHistoryScreen {...createProps()} />)
-    await settled(getByTestId)
-    expect(getByTestId("TrackMap")).toBeTruthy()
-    expect(queryByTestId("TimelineList")).toBeNull()
-
-    fireEvent.press(getByText("Timeline"))
-    expect(getByTestId("TimelineList")).toBeTruthy()
-    expect(queryByTestId("TrackMap")).toBeNull()
-
-    fireEvent.press(getByText("Data"))
-    expect(getByTestId("LocationTable")).toBeTruthy()
-    expect(queryByTestId("TimelineList")).toBeNull()
+/** Calls the newest back listener first, like Android. */
+const watchBack = () => {
+  const listeners = new Set<(event: any) => boolean | null | undefined>()
+  jest.spyOn(BackHandler, "addEventListener").mockImplementation((_event, listener) => {
+    listeners.add(listener)
+    return { remove: () => listeners.delete(listener) }
   })
+  return () => {
+    let taken = false
+    act(() => {
+      taken = [...listeners].reverse().some((listener) => listener({}))
+    })
+    return taken
+  }
+}
 
-  it("tells the table whether a sync endpoint is configured", async () => {
+const position = (getByTestId: any) => getByTestId("sheet-position").props.children
+
+describe("the sheet over the map", () => {
+  const focused = (getByTestId: any) => getByTestId("TrackMap-focused").props.children
+  const fit = (getByTestId: any) => Number(getByTestId("TrackMap-fit").props.children)
+
+  it("lists the day's trips and the stays between them", async () => {
     withDay()
-    mockSettings = { ...DEFAULT_SETTINGS, endpoint: "https://example.org/api" }
-    const { getByText, getByTestId } = render(<LocationHistoryScreen {...createProps()} />)
-    await settled(getByTestId)
-
-    fireEvent.press(getByText("Data"))
-    expect(getByTestId("table-endpoint").props.children).toBe("true")
-  })
-
-  it("a Data row tap opens that point on the map", async () => {
-    withDay()
-    const { getByText, getByTestId } = render(<LocationHistoryScreen {...createProps()} />)
+    const { getByTestId } = render(<Screen {...createProps()} />)
     await settled(getByTestId)
 
-    fireEvent.press(getByText("Data"))
-    fireEvent.press(getByTestId("table-row-3"))
-
-    expect(getByTestId("TrackMap-selected").props.children).toBe("3")
-    expect(getByTestId("dock-kind").props.children).toBe("point")
-    expect(getByTestId("point-id").props.children).toBe("3")
+    expect(rowIds(getByTestId)).toEqual(["trip-row-1", "stay-row-1100", "trip-row-2", "stay-row-1300", "trip-row-3"])
   })
 
-  it("the dock lists the trips as the legend and a row tap focuses one", async () => {
-    withDay()
-    const { getByTestId } = render(<LocationHistoryScreen {...createProps()} />)
-    await settled(getByTestId)
-    expect(getByTestId("dock-kind").props.children).toBe("legend")
-
-    fireEvent.press(getByTestId("dock-trip-2"))
-    expect(getByTestId("TrackMap-focused").props.children).toBe("2")
-    expect(getByTestId("dock-focused").props.children).toBe("2")
-
-    fireEvent.press(getByTestId("dock-trip-2"))
-    expect(getByTestId("TrackMap-focused").props.children).toBe("null")
-  })
-
-  it("a day with points but no trips shows the points line on the map and the day as one stay in Timeline", async () => {
+  it("shows a day without trips as one stay", async () => {
     withDay(DAY_POINTS, [])
-    const { getByText, getByTestId } = render(<LocationHistoryScreen {...createProps()} />)
+    const { getByTestId } = render(<Screen {...createProps()} />)
     await settled(getByTestId)
-    expect(getByTestId("dock-kind").props.children).toBe("points")
-    expect(getByText("5 points")).toBeTruthy()
 
-    fireEvent.press(getByTestId("map-pick-stay"))
-    expect(getByTestId("dock-kind").props.children).toBe("stay")
-    fireEvent.press(getByTestId("stay-close"))
-    expect(getByTestId("dock-kind").props.children).toBe("points")
-
-    fireEvent.press(getByText("Timeline"))
-    expect(getByTestId("TimelineList").props.children.map((row: any) => row.props.testID)).toEqual(["stay-row-1000"])
+    expect(rowIds(getByTestId)).toEqual(["stay-row-1000"])
   })
 
-  it("changing day drops the selected point and the focused trip", async () => {
+  it("focuses and fits a pressed trip, and clears it on a second press", async () => {
     withDay()
-    const { getByTestId } = render(<LocationHistoryScreen {...createProps()} />)
+    const { getByTestId } = render(<Screen {...createProps()} />)
     await settled(getByTestId)
-    fireEvent.press(getByTestId("dock-trip-2"))
-    expect(getByTestId("TrackMap-focused").props.children).toBe("2")
-    fireEvent.press(getByTestId("map-select-point"))
-    expect(getByTestId("dock-kind").props.children).toBe("point")
+    const before = fit(getByTestId)
 
-    fireEvent.press(getByTestId("day-previous"))
-    expect(getByTestId("TrackMap-selected").props.children).toBe("null")
-    expect(getByTestId("TrackMap-focused").props.children).toBe("null")
-    await settled(getByTestId)
+    fireEvent.press(getByTestId("trip-row-2"))
+    expect(focused(getByTestId)).toBe("2")
+    expect(fit(getByTestId)).toBe(before + 1)
+
+    fireEvent.press(getByTestId("trip-row-2"))
+    expect(focused(getByTestId)).toBe("null")
+    expect(fit(getByTestId)).toBe(before + 2)
   })
+
+  it("opens Trip Detail with the day's trips from the open row", async () => {
+    withDay()
+    const props = createProps()
+    const { getByTestId } = render(<Screen {...props} />)
+    await settled(getByTestId)
+
+    fireEvent.press(getByTestId("trip-row-2"))
+    expect(props.navigation.navigate).not.toHaveBeenCalled()
+    fireEvent.press(getByTestId("trip-details"))
+
+    expect(props.navigation.navigate).toHaveBeenCalledWith(
+      "Trip Detail",
+      expect.objectContaining({
+        trip: expect.objectContaining({ index: 2 }),
+        trips: [1, 2, 3].map((index) => expect.objectContaining({ index }))
+      })
+    )
+  })
+
+  it("goes to half when a row is pressed in the full list", async () => {
+    withDay()
+    const { getByTestId } = render(<Screen {...createProps()} />)
+    await settled(getByTestId)
+
+    fireEvent.press(getByTestId("sheet-pull-up"))
+    fireEvent.press(getByTestId("stay-row-1300"))
+
+    expect(position(getByTestId)).toBe("half")
+  })
+
+  it("opens to half for a trip picked on the map, but not for a tap on empty map", async () => {
+    withDay()
+    const { getByTestId } = render(<Screen {...createProps()} />)
+    await settled(getByTestId)
+    fireEvent.press(getByTestId("sheet-pull-down"))
+
+    fireEvent.press(getByTestId("map-empty-spot"))
+    expect(position(getByTestId)).toBe("down")
+
+    fireEvent.press(getByTestId("map-focus-line"))
+    expect(position(getByTestId)).toBe("half")
+    expect(getByTestId("trip-row-2").props.accessibilityState.expanded).toBe(true)
+  })
+
+  it("fits a trip or stay picked on the map, but not a point or empty map", async () => {
+    withDay()
+    const { getByTestId } = render(<Screen {...createProps()} />)
+    await settled(getByTestId)
+    const before = fit(getByTestId)
+
+    fireEvent.press(getByTestId("map-focus-line"))
+    expect(fit(getByTestId)).toBe(before + 1)
+    fireEvent.press(getByTestId("map-pick-stay"))
+    expect(fit(getByTestId)).toBe(before + 2)
+
+    fireEvent.press(getByTestId("map-empty-spot"))
+    fireEvent.press(getByTestId("map-select-point"))
+    expect(fit(getByTestId)).toBe(before + 2)
+  })
+
+  // The sheet covers 60 % of the height, which leaves 400 and 100 dp of map.
+  it.each([
+    [1000, 600 + space.lg + space.xxl],
+    [250, 150 + space.lg + 100 / 8]
+  ])("leaves room for a stay's name above the sheet at height %i", async (height, bottom) => {
+    withDay()
+    const { getByTestId } = render(<Screen {...createProps()} />)
+    await settled(getByTestId)
+
+    fireEvent(getByTestId("history-content"), "layout", { nativeEvent: { layout: { height } } })
+
+    expect(getByTestId("TrackMap-bottom").props.children).toBe(bottom)
+  })
+
+  it("hides the map from screen readers while the full list covers it", async () => {
+    withDay()
+    const { getByTestId, queryByTestId } = render(<Screen {...createProps()} />)
+    await settled(getByTestId)
+    expect(queryByTestId("TrackMap")).toBeTruthy()
+
+    fireEvent.press(getByTestId("sheet-pull-up"))
+
+    expect(queryByTestId("TrackMap")).toBeNull()
+  })
+
+  it("keeps the picked trip when an edit renumbers it and clears it when it is gone", async () => {
+    withDay()
+    const props = createProps()
+    const { getByTestId, rerender } = render(<Screen {...props} />)
+    await settled(getByTestId)
+    const readAgain = async (trips: any[]) => {
+      withDay([...DAY_POINTS], trips)
+      mockFocusCount++
+      rerender(<Screen {...props} />)
+      await settled(getByTestId)
+    }
+    fireEvent.press(getByTestId("trip-row-3"))
+
+    await readAgain([TRIP_1, { ...TRIP_3, index: 2 }])
+    expect(focused(getByTestId)).toBe("2")
+
+    await readAgain([TRIP_1])
+    await readAgain([TRIP_1, TRIP_2, TRIP_3])
+    expect(focused(getByTestId)).toBe("null")
+  })
+
+  it("clears the picked trip and point when the day changes", async () => {
+    withDay()
+    const { getByTestId } = render(<Screen {...createProps()} />)
+    await settled(getByTestId)
+
+    fireEvent.press(getByTestId("trip-row-2"))
+    fireEvent.press(getByTestId("day-previous"))
+    await settled(getByTestId)
+    expect(focused(getByTestId)).toBe("null")
+
+    fireEvent.press(getByTestId("map-select-point"))
+    fireEvent.press(getByTestId("day-previous"))
+    await settled(getByTestId)
+    expect(getByTestId("TrackMap-selected").props.children).toBe("null")
+  })
+})
+
+describe("hardware back", () => {
+  it.each(["map-select-point", "trip-row-2", "stay-row-1300"])(
+    "clears the pick from %s, then lowers a full list, then leaves",
+    async (press) => {
+      withDay()
+      const back = watchBack()
+      const { getByTestId, queryByTestId } = render(<Screen {...createProps()} />)
+      await settled(getByTestId)
+      fireEvent.press(getByTestId(press))
+      if (press !== "map-select-point") fireEvent.press(getByTestId("sheet-pull-up"))
+
+      expect(back()).toBe(true)
+      expect(queryByTestId("InspectorDock")).toBeNull()
+      expect(queryByTestId(/^(trip-details|stay-name)$/)).toBeNull()
+
+      fireEvent.press(getByTestId("sheet-pull-up"))
+      expect(back()).toBe(true)
+      expect(position(getByTestId)).toBe("half")
+
+      expect(back()).toBe(false)
+    }
+  )
+
+  // Otherwise every visit after leaving with Back would start half open.
+  it("doesn't store the position when it lowers the list", async () => {
+    withDay()
+    const back = watchBack()
+    const { getByTestId } = render(<Screen {...createProps()} />)
+    await settled(getByTestId)
+    fireEvent.press(getByTestId("sheet-pull-up"))
+
+    back()
+
+    expect((NativeLocationService.saveSetting as jest.Mock).mock.calls).toEqual([["historySheet", "up"]])
+  })
+
+  it("leaves an empty day at once, even with a stored position of up", async () => {
+    mockStoredSheet = "up"
+    const back = watchBack()
+    const { getByTestId } = render(<Screen {...createProps()} />)
+    await settled(getByTestId)
+
+    expect(back()).toBe(false)
+  })
+})
+
+describe("the points page", () => {
+  it("gets the day's points with the notes saved since loading", async () => {
+    withDay()
+    const props = createProps({ initialDate: new Date(2026, 0, 15).getTime() })
+    const { getByTestId } = render(<Screen {...props} />)
+    await settled(getByTestId)
+    fireEvent.press(getByTestId("map-select-point"))
+    fireEvent.press(getByTestId("point-save-note"))
+    await waitFor(() => expect(getByTestId("TrackMap-overrides").props.children).toContain("lunch"))
+    fireEvent.press(getByTestId("point-close"))
+
+    fireEvent.press(getByTestId("day-points"))
+
+    expect(props.navigation.navigate).toHaveBeenCalledWith("Points", {
+      date: new Date(2026, 0, 15).getTime(),
+      locations: DAY_POINTS.map((point) => (point.id === 3 ? { ...point, note: "lunch" } : point))
+    })
+  })
+
+  // The point's card is never taller than the half open sheet, so that padding keeps the point visible.
+  it.each(["sheet-pull-up", "sheet-pull-down"])(
+    "returns the pressed point with the sheet at half, after %s",
+    async (pull) => {
+      withDay()
+      const props = createProps()
+      const { getByTestId, rerender } = render(<Screen {...props} />)
+      await settled(getByTestId)
+      fireEvent.press(getByTestId(pull))
+
+      rerender(<Screen {...props} route={{ params: { pointId: 3 } }} />)
+
+      expect(getByTestId("TrackMap-selected").props.children).toBe("3")
+      expect(getByTestId("point-id").props.children).toBe("3")
+      expect(props.navigation.setParams).toHaveBeenCalledWith({ pointId: undefined })
+
+      rerender(<Screen {...props} />)
+      fireEvent.press(getByTestId("point-close"))
+      expect(position(getByTestId)).toBe("half")
+    }
+  )
 })
 
 describe("stays", () => {
@@ -546,106 +716,79 @@ describe("stays", () => {
     added: 1_700_000_000
   })
 
-  it("a Timeline stay tap shows it on the map, and Name this place opens the editor at the stay", async () => {
+  it("a stay pressed in the list is picked on the map and can be named", async () => {
     withDay()
     const props = createProps()
-    const { getByText, getByTestId } = render(<LocationHistoryScreen {...props} />)
+    const { getByTestId } = render(<Screen {...props} />)
     await settled(getByTestId)
+    fireEvent.press(getByTestId("trip-row-2"))
 
-    fireEvent.press(getByText("Timeline"))
-    expect(getByTestId("TimelineList").props.children.map((row: any) => row.props.testID)).toEqual([
-      "trip-row-1",
-      "stay-row-1100",
-      "trip-row-2",
-      "stay-row-1300",
-      "trip-row-3"
-    ])
     fireEvent.press(getByTestId("stay-row-1300"))
 
     expect(getByTestId("TrackMap-stay").props.children).toBe("1300")
-    expect(getByTestId("dock-kind").props.children).toBe("legend")
-    expect(getByTestId("stay-key").props.children).toBe("1300")
+    expect(getByTestId("TrackMap-focused").props.children).toBe("null")
     fireEvent.press(getByTestId("stay-name"))
     expect(props.navigation.navigate).toHaveBeenCalledWith("Place Editor", { latitude: 52.55, longitude: 13.405 })
-  })
 
-  it("the dock lists the stays between the trips, and a stay chip picks it and fits the map until tapped again", async () => {
-    withDay()
-    const { getByTestId, queryByTestId } = render(<LocationHistoryScreen {...createProps()} />)
-    await settled(getByTestId)
-    const fit = () => Number(getByTestId("TrackMap-fit").props.children)
-    const chips = getByTestId("InspectorDock")
-      .props.children.filter((child: any) => /^dock-(trip|stay)-/.test(child?.props?.testID ?? ""))
-      .map((child: any) => child.props.testID)
-    expect(chips).toEqual(["dock-trip-1", "dock-stay-1100", "dock-trip-2", "dock-stay-1300", "dock-trip-3"])
-
-    fireEvent.press(getByTestId("dock-trip-2"))
-    const before = fit()
-    fireEvent.press(getByTestId("dock-stay-1300"))
-    expect(getByTestId("TrackMap-stay").props.children).toBe("1300")
-    expect(getByTestId("TrackMap-focused").props.children).toBe("null")
-    expect(getByTestId("dock-kind").props.children).toBe("legend")
-    expect(getByTestId("stay-key").props.children).toBe("1300")
-    expect(fit()).toBe(before + 1)
-
-    fireEvent.press(getByTestId("dock-stay-1300"))
+    fireEvent.press(getByTestId("stay-row-1300"))
     expect(getByTestId("TrackMap-stay").props.children).toBe("null")
-    expect(queryByTestId("stay-key")).toBeNull()
-    expect(fit()).toBe(before + 2)
   })
 
   it("a stay at a named place offers Edit place and a different place, which sits at the stay", async () => {
     withDay()
     mockPlaces = [office(52.5305)]
     const props = createProps()
-    const { getByTestId, queryByTestId } = render(<LocationHistoryScreen {...props} />)
+    const { getByTestId, queryByTestId } = render(<Screen {...props} />)
     await settled(getByTestId)
 
     fireEvent.press(getByTestId("map-pick-stay"))
     expect(queryByTestId("stay-name")).toBeNull()
-    fireEvent.press(getByTestId("stay-edit"))
-    fireEvent.press(getByTestId("stay-new-place"))
-
-    expect(props.navigation.navigate.mock.calls).toEqual([
-      ["Place Editor", { placeId: "AAAAAAAAAAAAAAAAAAAAAA" }],
-      ["Place Editor", { latitude: 52.53, longitude: 13.405 }]
-    ])
+    for (const [choice, params] of [
+      [0, { placeId: "AAAAAAAAAAAAAAAAAAAAAA" }],
+      [1, { latitude: 52.53, longitude: 13.405 }]
+    ] as const) {
+      ;(showChoice as jest.Mock).mockResolvedValueOnce(choice)
+      fireEvent.press(getByTestId("stay-more"))
+      await waitFor(() => expect(props.navigation.navigate).toHaveBeenLastCalledWith("Place Editor", params))
+    }
   })
 
   it("leaves the different place out on the stay a place sits on, since the older place keeps a tie", async () => {
     withDay()
     mockPlaces = [office(52.53)]
-    const { getByTestId, queryByTestId } = render(<LocationHistoryScreen {...createProps()} />)
+    const { getByTestId } = render(<Screen {...createProps()} />)
     await settled(getByTestId)
 
     fireEvent.press(getByTestId("map-pick-stay"))
+    ;(showChoice as jest.Mock).mockResolvedValueOnce(1)
+    await act(async () => fireEvent.press(getByTestId("stay-more")))
 
-    expect(getByTestId("stay-edit")).toBeTruthy()
-    expect(queryByTestId("stay-new-place")).toBeNull()
+    const { buttons } = (showChoice as jest.Mock).mock.calls.at(-1)![0]
+    expect(buttons.map(({ text }: { text: string }) => text)).toEqual(["Edit Office", "Cancel"])
   })
 
   it("offers no naming while the places can't be read, so a save never writes over a list it lacks", async () => {
     withDay()
     mockPlaces = null
-    const { getByTestId, queryByTestId } = render(<LocationHistoryScreen {...createProps()} />)
+    const { getByTestId, queryByTestId } = render(<Screen {...createProps()} />)
     await settled(getByTestId)
 
     fireEvent.press(getByTestId("map-pick-stay"))
 
-    expect(getByTestId("stay-key").props.children).toBe("1100")
+    expect(getByTestId("stay-row-1100").props.accessibilityState.expanded).toBe(true)
     expect(queryByTestId("stay-name")).toBeNull()
-    expect(queryByTestId("stay-edit")).toBeNull()
+    expect(queryByTestId("stay-more")).toBeNull()
   })
 
   it("keeps the picked stay through a refetch, so it stays picked after naming its place, until an edit takes it away", async () => {
     withDay()
     const props = createProps()
-    const { getByTestId, rerender } = render(<LocationHistoryScreen {...props} />)
+    const { getByTestId, rerender } = render(<Screen {...props} />)
     await settled(getByTestId)
     const stay = () => getByTestId("TrackMap-stay").props.children
     const refetch = async () => {
       mockFocusCount++
-      rerender(<LocationHistoryScreen {...props} />)
+      rerender(<Screen {...props} />)
       await settled(getByTestId)
     }
 
@@ -656,47 +799,25 @@ describe("stays", () => {
 
     withDay([...DAY_POINTS], [DAY_TRIP])
     await refetch()
-    expect(getByTestId("dock-kind").props.children).toBe("legend")
-
     withDay([...DAY_POINTS])
     await refetch()
     expect(stay()).toBe("null")
   })
 
-  it("a point on the map or in the table, a trip, the close button or another day puts the picked stay down", async () => {
+  it("a point, a trip, empty map or another day clears the picked stay", async () => {
     withDay()
-    const { getByTestId, getByText, queryByTestId } = render(<LocationHistoryScreen {...createProps()} />)
+    const { getByTestId } = render(<Screen {...createProps()} />)
     await settled(getByTestId)
     const stay = () => getByTestId("TrackMap-stay").props.children
 
-    fireEvent.press(getByTestId("map-pick-stay"))
-    fireEvent.press(getByTestId("map-select-point"))
-    expect(stay()).toBe("null")
-    expect(getByTestId("dock-kind").props.children).toBe("point")
-
-    fireEvent.press(getByTestId("map-pick-stay"))
-    expect(getByTestId("TrackMap-selected").props.children).toBe("null")
-    fireEvent.press(getByTestId("map-focus-line"))
-    expect(stay()).toBe("null")
-
-    fireEvent.press(getByTestId("map-pick-stay"))
-    const fit = Number(getByTestId("TrackMap-fit").props.children)
-    fireEvent.press(getByTestId("stay-close"))
-    expect(stay()).toBe("null")
-    expect(getByTestId("dock-kind").props.children).toBe("legend")
-    expect(queryByTestId("stay-key")).toBeNull()
-    expect(Number(getByTestId("TrackMap-fit").props.children)).toBe(fit + 1)
-
-    fireEvent.press(getByTestId("map-pick-stay"))
-    fireEvent.press(getByText("Data"))
-    fireEvent.press(getByTestId("table-row-3"))
-    expect(stay()).toBe("null")
-    expect(getByTestId("dock-kind").props.children).toBe("point")
-
-    fireEvent.press(getByTestId("map-pick-stay"))
-    fireEvent.press(getByTestId("day-previous"))
-    await settled(getByTestId)
-    expect(stay()).toBe("null")
+    for (const press of ["map-select-point", "map-focus-line", "map-empty-spot", "day-previous"]) {
+      fireEvent.press(getByTestId("map-pick-stay"))
+      expect(stay()).toBe("1100")
+      expect(getByTestId("TrackMap-selected").props.children).toBe("null")
+      fireEvent.press(getByTestId(press))
+      await settled(getByTestId)
+      expect(stay()).toBe("null")
+    }
   })
 })
 
@@ -704,7 +825,7 @@ describe("export", () => {
   it("offers Export day only with trips and runs the chosen format through the day naming", async () => {
     withDay()
     const props = createProps()
-    const { getByTestId, queryByTestId } = render(<LocationHistoryScreen {...props} />)
+    const { getByTestId, queryByTestId } = render(<Screen {...props} />)
     await settled(getByTestId)
     expect(queryByTestId("ExportFormatDialog")).toBeNull()
 
@@ -732,7 +853,7 @@ describe("export", () => {
   it("names the file after the local day shown", async () => {
     withDay()
     const props = createProps({ initialDate: new Date(2026, 9, 27).getTime() })
-    const { getByTestId } = render(<LocationHistoryScreen {...props} />)
+    const { getByTestId } = render(<Screen {...props} />)
     await settled(getByTestId)
 
     fireEvent.press(headerRight(props).getByLabelText("Export day"))
@@ -746,7 +867,7 @@ describe("export", () => {
   it("exports nothing when the chooser is dismissed", async () => {
     withDay()
     const props = createProps()
-    const { getByTestId, queryByTestId } = render(<LocationHistoryScreen {...props} />)
+    const { getByTestId, queryByTestId } = render(<Screen {...props} />)
     await settled(getByTestId)
 
     fireEvent.press(headerRight(props).getByLabelText("Export day"))
@@ -759,9 +880,8 @@ describe("export", () => {
 
 describe("selection", () => {
   const selectTrips = async (props: any, indices: number[]) => {
-    const screen = render(<LocationHistoryScreen {...props} />)
+    const screen = render(<Screen {...props} />)
     await settled(screen.getByTestId)
-    fireEvent.press(screen.getByText("Timeline"))
     fireEvent(screen.getByTestId(`trip-row-${indices[0]}`), "longPress")
     indices.slice(1).forEach((i) => fireEvent.press(screen.getByTestId(`trip-row-${i}`)))
     return screen
@@ -783,7 +903,7 @@ describe("selection", () => {
 
     fireEvent.press(headerLeft(props).getByLabelText("Exit selection"))
 
-    expect(lastOptions(props).headerTitle).toBe("Location history")
+    expectDayTitle(props)
     expect(lastOptions(props).headerLeft).toBeUndefined()
     expect(lastOptions(props).headerStyle).toBeUndefined()
     expect(screen.getByTestId("trip-row-2").props.accessibilityState.selected).toBe(false)
@@ -795,47 +915,44 @@ describe("selection", () => {
     const screen = await selectTrips(props, [1])
 
     fireEvent.press(screen.getByTestId("trip-row-1"))
-    expect(lastOptions(props).headerTitle).toBe("Location history")
+    expectDayTitle(props)
   })
 
   it("hardware back leaves selection instead of the screen", async () => {
     withDay()
-    const handlers: Array<() => boolean> = []
-    const remove = jest.fn()
-    const spy = jest.spyOn(BackHandler, "addEventListener").mockImplementation((_event, handler) => {
-      handlers.push(handler as () => boolean)
-      return { remove }
-    })
+    const back = watchBack()
     const props = createProps()
     await selectTrips(props, [1])
-    expect(handlers).toHaveLength(1)
 
-    let handled = false
-    act(() => {
-      handled = handlers[0]()
-    })
+    expect(back()).toBe(true)
 
-    expect(handled).toBe(true)
-    expect(lastOptions(props).headerTitle).toBe("Location history")
-    expect(remove).toHaveBeenCalled()
-    spy.mockRestore()
+    expectDayTitle(props)
+    expect(back()).toBe(false)
   })
 
-  it("switching lens or day exits selection", async () => {
+  it("a pick on the map exits selection, a tap on empty map doesn't", async () => {
     withDay()
     const props = createProps()
-    const screen = await selectTrips(props, [1])
-    expect(lastOptions(props).headerTitle).toBe("1 selected")
+    const screen = await selectTrips(props, [1, 2])
 
-    fireEvent.press(screen.getByText("Map"))
-    expect(lastOptions(props).headerTitle).toBe("Location history")
+    fireEvent.press(screen.getByTestId("map-empty-spot"))
+    expect(lastOptions(props).headerTitle).toBe("2 selected")
 
-    fireEvent.press(screen.getByText("Timeline"))
-    fireEvent(screen.getByTestId("trip-row-1"), "longPress")
-    expect(lastOptions(props).headerTitle).toBe("1 selected")
-    fireEvent.press(screen.getByTestId("day-previous"))
-    expect(lastOptions(props).headerTitle).toBe("Location history")
-    await settled(screen.getByTestId)
+    fireEvent.press(screen.getByTestId("map-focus-line"))
+    expectDayTitle(props)
+    expect(screen.getByTestId("trip-row-2").props.accessibilityState.expanded).toBe(true)
+  })
+
+  it("clears the picked trip when a selection starts", async () => {
+    withDay()
+    const { getByTestId } = render(<Screen {...createProps()} />)
+    await settled(getByTestId)
+    fireEvent.press(getByTestId("trip-row-2"))
+
+    fireEvent(getByTestId("trip-row-1"), "longPress")
+
+    expect(getByTestId("TrackMap-focused").props.children).toBe("null")
+    expect(getByTestId("trip-row-2").props.accessibilityState.expanded).toBe(false)
   })
 
   it("Merge explains itself when the selected trips do not follow each other", async () => {
@@ -876,7 +993,7 @@ describe("selection", () => {
     fireEvent.press(merge)
 
     await waitFor(() => expect(NativeLocationService.addBoundaryOverrides).toHaveBeenCalledWith(gaps))
-    await waitFor(() => expect(lastOptions(props).headerTitle).toBe("Location history"))
+    await waitFor(() => expectDayTitle(props))
   })
 
   it("keeps the selection when a merge fails, so the user can retry", async () => {
@@ -919,7 +1036,7 @@ describe("selection", () => {
       ])
     )
     expect(showConfirm).toHaveBeenCalledWith(expect.objectContaining({ destructive: true, confirmText: "Delete" }))
-    await waitFor(() => expect(lastOptions(props).headerTitle).toBe("Location history"))
+    await waitFor(() => expectDayTitle(props))
   })
 
   it("moves the selected trips to the trash on the phone that records for a Colota Server account", async () => {
@@ -945,7 +1062,7 @@ describe("selection", () => {
         confirmText: "Move to trash"
       })
     )
-    await waitFor(() => expect(lastOptions(props).headerTitle).toBe("Location history"))
+    await waitFor(() => expectDayTitle(props))
   })
 
   it("names the one trip that goes to the trash and moves nothing when dismissed", async () => {
@@ -1043,7 +1160,7 @@ describe("selection", () => {
     )
     ;(showChoice as jest.Mock).mockResolvedValueOnce(1)
     fireEvent.press(headerRight(props).getByLabelText("More"))
-    await waitFor(() => expect(lastOptions(props).headerTitle).toBe("Location history"))
+    await waitFor(() => expectDayTitle(props))
   })
 
   it("Export selected trips keeps the single-trip file name", async () => {
@@ -1062,21 +1179,6 @@ describe("selection", () => {
       )
     )
   })
-
-  it("a row tap outside selection opens Trip Detail with the day's trips", async () => {
-    withDay()
-    const props = createProps()
-    const { getByText, getByTestId } = render(<LocationHistoryScreen {...props} />)
-    await settled(getByTestId)
-
-    fireEvent.press(getByText("Timeline"))
-    fireEvent.press(getByTestId("trip-row-2"))
-
-    expect(props.navigation.navigate).toHaveBeenCalledWith(
-      "Trip Detail",
-      expect.objectContaining({ trip: expect.objectContaining({ index: 2 }), trips: expect.any(Array) })
-    )
-  })
 })
 
 describe("empty day", () => {
@@ -1088,7 +1190,7 @@ describe("empty day", () => {
       { day: dayKey(last), count: 40, startTime: 0, endTime: 0, distanceMeters: 12_400, tripCount: 3 }
     ])
     const props = createProps({ initialDate: shown.getTime() })
-    const { getByTestId, getByText, queryByTestId } = render(<LocationHistoryScreen {...props} />)
+    const { getByTestId, getByText, queryByTestId } = render(<Screen {...props} />)
     await settled(getByTestId)
 
     expect(getByTestId("dock-kind").props.children).toBe("empty")
@@ -1104,7 +1206,7 @@ describe("empty day", () => {
 
   it("today with tracking on waits for the first fix and offers no action", async () => {
     mockTracking = true
-    const { getByTestId, getByText, queryByTestId } = render(<LocationHistoryScreen {...createProps()} />)
+    const { getByTestId, getByText, queryByTestId } = render(<Screen {...createProps()} />)
     await settled(getByTestId)
 
     expect(getByText("No locations yet")).toBeTruthy()
@@ -1115,7 +1217,7 @@ describe("empty day", () => {
   it("today with tracking off and data on other days opens the Dashboard", async () => {
     ;(NativeLocationService.getDaysWithData as jest.Mock).mockResolvedValue([dayKey(daysAgo(2))])
     const props = createProps()
-    const { getByTestId, getByText } = render(<LocationHistoryScreen {...props} />)
+    const { getByTestId, getByText } = render(<Screen {...props} />)
     await settled(getByTestId)
 
     expect(getByText("No locations today")).toBeTruthy()
@@ -1123,26 +1225,18 @@ describe("empty day", () => {
     expect(props.navigation.popTo).toHaveBeenCalledWith("Dashboard")
   })
 
-  it("a fresh install reads as such in every lens", async () => {
-    const props = createProps()
-    const { getByTestId, getByText, getAllByText, getByLabelText } = render(<LocationHistoryScreen {...props} />)
+  it("a fresh install shows Nothing recorded yet and no sheet", async () => {
+    const { getByTestId, getByText, queryByTestId } = render(<Screen {...createProps()} />)
     await settled(getByTestId)
 
     expect(getByText("Nothing recorded yet")).toBeTruthy()
-    fireEvent.press(getByText("Timeline"))
-    expect(getByTestId("EmptyState")).toBeTruthy()
-    expect(getAllByText("Nothing recorded yet")).toHaveLength(1)
-    fireEvent.press(getByLabelText("Open Dashboard"))
-    expect(props.navigation.popTo).toHaveBeenCalledWith("Dashboard")
-
-    fireEvent.press(getByText("Data"))
-    expect(getByTestId("EmptyState")).toBeTruthy()
     expect(getByText("Start tracking on the Dashboard and today's track appears here.")).toBeTruthy()
+    expect(queryByTestId("DaySheet")).toBeNull()
   })
 
   it("hides the Share action on a day without trips", async () => {
     const props = createProps()
-    const { getByTestId } = render(<LocationHistoryScreen {...props} />)
+    const { getByTestId } = render(<Screen {...props} />)
     await settled(getByTestId)
 
     expect(headerRight(props).queryByLabelText("Export day")).toBeNull()
@@ -1155,10 +1249,9 @@ describe("loading", () => {
   it("shows the spinner only once a fetch outlasts the delay, never the empty composition", async () => {
     jest.useFakeTimers()
     ;(NativeLocationService.getLocationsByDateRange as jest.Mock).mockReturnValue(new Promise(() => {}))
-    const { getByTestId, queryByTestId, queryByText } = render(<LocationHistoryScreen {...createProps()} />)
+    const { getByTestId, queryByTestId, queryByText } = render(<Screen {...createProps()} />)
     await act(async () => {})
 
-    expect(getByTestId("day-header-ledger").props.children).toBe("Loading")
     expect(queryByTestId("spinner")).toBeNull()
     expect(queryByTestId("InspectorDock")).toBeNull()
 
@@ -1173,7 +1266,7 @@ describe("loading", () => {
 
   it("clears the day and reports a failed fetch, so nothing acts on another day's data under the new date", async () => {
     withDay()
-    const { getByTestId, queryByTestId } = render(<LocationHistoryScreen {...createProps()} />)
+    const { getByTestId, queryByTestId } = render(<Screen {...createProps()} />)
     await settled(getByTestId)
     ;(NativeLocationService.getLocationsByDateRange as jest.Mock).mockRejectedValueOnce(new Error("db"))
 
@@ -1192,7 +1285,7 @@ describe("month reads", () => {
   it("reads the day once and shares one running month read across day steps", async () => {
     withDay()
     ;(NativeLocationService.getDailyStats as jest.Mock).mockReturnValue(new Promise(() => {}))
-    const { getByTestId } = render(<LocationHistoryScreen {...createProps({ initialDate: MID_MONTH })} />)
+    const { getByTestId } = render(<Screen {...createProps({ initialDate: MID_MONTH })} />)
     await settled(getByTestId)
     expect(NativeLocationService.getLocationsByDateRange).toHaveBeenCalledTimes(1)
 
@@ -1210,7 +1303,7 @@ describe("month reads", () => {
   // The bridge wrapper answers a failed read with an empty list, so it looks like a month without data.
   it("reads a finished month again on a day change, for new points and after a failed read", async () => {
     withDay()
-    const { getByTestId } = render(<LocationHistoryScreen {...createProps({ initialDate: MID_MONTH })} />)
+    const { getByTestId } = render(<Screen {...createProps({ initialDate: MID_MONTH })} />)
     await settled(getByTestId)
     ;(NativeLocationService.getDaysWithData as jest.Mock).mockResolvedValue(["2026-01-14"])
 
@@ -1230,7 +1323,7 @@ describe("month reads", () => {
         : Promise.resolve(["2026-02-01"])
     )
     const props = createProps({ initialDate: new Date(2026, 1, 1).getTime() })
-    const { getByTestId } = render(<LocationHistoryScreen {...props} />)
+    const { getByTestId } = render(<Screen {...props} />)
     await settled(getByTestId)
 
     fireEvent.press(getByTestId("day-previous"))
@@ -1247,11 +1340,11 @@ describe("month reads", () => {
     withDay()
     ;(NativeLocationService.getDailyStats as jest.Mock).mockReturnValue(new Promise(() => {}))
     const props = createProps({ initialDate: MID_MONTH })
-    const { getByTestId, rerender } = render(<LocationHistoryScreen {...props} />)
+    const { getByTestId, rerender } = render(<Screen {...props} />)
     await settled(getByTestId)
 
     mockFocusCount++
-    rerender(<LocationHistoryScreen {...props} />)
+    rerender(<Screen {...props} />)
     await settled(getByTestId)
 
     expect(NativeLocationService.getDailyStats).toHaveBeenCalledTimes(2)
@@ -1265,7 +1358,7 @@ describe("month reads", () => {
       .mockReturnValueOnce(new Promise((resolve) => (finishOld = resolve)))
       .mockResolvedValue(["2026-01-14"])
     const props = createProps({ initialDate: MID_MONTH })
-    const { getByTestId } = render(<LocationHistoryScreen {...props} />)
+    const { getByTestId } = render(<Screen {...props} />)
     await settled(getByTestId)
 
     fireEvent.press(getByTestId("map-select-point"))
@@ -1280,37 +1373,29 @@ describe("month reads", () => {
 })
 
 describe("point card", () => {
-  it("offers no Split from the map, because a trip is edited on Trip Detail", async () => {
-    withDay(DAY_POINTS, [DAY_TRIP])
-    const { getByTestId, queryByTestId } = render(<LocationHistoryScreen {...createProps()} />)
-    await settled(getByTestId)
-
-    fireEvent.press(getByTestId("map-select-point"))
-
-    expect(queryByTestId("point-split")).toBeNull()
-  })
-
-  it("deletes the point after confirming and the dock returns to the legend", async () => {
+  it("deletes the point after confirming and shows the sheet again", async () => {
     withDay()
     ;(showConfirm as jest.Mock).mockResolvedValueOnce(true)
-    const { getByTestId } = render(<LocationHistoryScreen {...createProps()} />)
+    const { getByTestId } = render(<Screen {...createProps()} />)
     await settled(getByTestId)
 
     fireEvent.press(getByTestId("map-select-point"))
+    withDay(DAY_POINTS.filter((point) => point.id !== 3))
     fireEvent.press(getByTestId("point-delete"))
 
     await waitFor(() => expect(NativeLocationService.deleteLocationsByIds).toHaveBeenCalledWith([3]))
-    await waitFor(() => expect(getByTestId("dock-kind").props.children).toBe("legend"))
+    await waitFor(() => expect(getByTestId("DaySheet")).toBeTruthy())
   })
 
   it("moves a point to the trash by its second on the phone that records for a Colota Server account", async () => {
     withDay()
     ;(ColotaServerService.getStatus as jest.Mock).mockResolvedValueOnce(recording)
     ;(showConfirm as jest.Mock).mockResolvedValueOnce(true)
-    const { getByTestId } = render(<LocationHistoryScreen {...createProps()} />)
+    const { getByTestId } = render(<Screen {...createProps()} />)
     await settled(getByTestId)
 
     fireEvent.press(getByTestId("map-select-point"))
+    withDay(DAY_POINTS.filter((point) => point.id !== 3))
     fireEvent.press(getByTestId("point-delete"))
 
     await waitFor(() =>
@@ -1318,14 +1403,14 @@ describe("point card", () => {
     )
     expect(NativeLocationService.deleteLocationsByIds).not.toHaveBeenCalled()
     expect(showConfirm).toHaveBeenCalledWith(expect.objectContaining({ confirmText: "Move to trash" }))
-    await waitFor(() => expect(getByTestId("dock-kind").props.children).toBe("legend"))
+    await waitFor(() => expect(getByTestId("DaySheet")).toBeTruthy())
   })
 
   it("asks once when Delete is tapped twice on a point", async () => {
     withDay()
     let resolveConfirm: (confirmed: boolean) => void = () => {}
     ;(showConfirm as jest.Mock).mockReturnValueOnce(new Promise<boolean>((resolve) => (resolveConfirm = resolve)))
-    const { getByTestId } = render(<LocationHistoryScreen {...createProps()} />)
+    const { getByTestId } = render(<Screen {...createProps()} />)
     await settled(getByTestId)
     fireEvent.press(getByTestId("map-select-point"))
 
@@ -1344,7 +1429,7 @@ describe("point card", () => {
     ;(NativeLocationService.deleteLocationsByIds as jest.Mock).mockReturnValueOnce(
       new Promise<void>((resolve) => (saved = resolve))
     )
-    const { getByTestId } = render(<LocationHistoryScreen {...createProps()} />)
+    const { getByTestId } = render(<Screen {...createProps()} />)
     await settled(getByTestId)
     fireEvent.press(getByTestId("map-select-point"))
     fireEvent.press(getByTestId("point-delete"))
@@ -1362,7 +1447,7 @@ describe("point card", () => {
 
   it("deletes nothing when the confirm is dismissed and keeps the card open", async () => {
     withDay()
-    const { getByTestId } = render(<LocationHistoryScreen {...createProps()} />)
+    const { getByTestId } = render(<Screen {...createProps()} />)
     await settled(getByTestId)
 
     fireEvent.press(getByTestId("map-select-point"))
@@ -1373,15 +1458,15 @@ describe("point card", () => {
     expect(getByTestId("dock-kind").props.children).toBe("point")
   })
 
-  it("closing the card returns the dock to the legend", async () => {
+  it("closing the card shows the sheet again", async () => {
     withDay()
-    const { getByTestId } = render(<LocationHistoryScreen {...createProps()} />)
+    const { getByTestId } = render(<Screen {...createProps()} />)
     await settled(getByTestId)
 
     fireEvent.press(getByTestId("map-select-point"))
     fireEvent.press(getByTestId("point-close"))
 
-    expect(getByTestId("dock-kind").props.children).toBe("legend")
+    expect(getByTestId("DaySheet")).toBeTruthy()
     expect(getByTestId("TrackMap-selected").props.children).toBe("null")
   })
 })
@@ -1389,7 +1474,7 @@ describe("point card", () => {
 describe("notes saved on the map", () => {
   it("shows the saved note in the card and hands it to the map without a new locations array", async () => {
     withDay()
-    const { getByTestId } = render(<LocationHistoryScreen {...createProps()} />)
+    const { getByTestId } = render(<Screen {...createProps()} />)
     await settled(getByTestId)
     fireEvent.press(getByTestId("map-select-point"))
     const before = mockMapLocationsSeen[mockMapLocationsSeen.length - 1]
@@ -1406,14 +1491,15 @@ describe("notes saved on the map", () => {
   it("hands Trip Detail the notes saved this session", async () => {
     withDay(DAY_POINTS, [DAY_TRIP])
     const props = createProps()
-    const { getByTestId, getByText } = render(<LocationHistoryScreen {...props} />)
+    const { getByTestId } = render(<Screen {...props} />)
     await settled(getByTestId)
 
     fireEvent.press(getByTestId("map-select-point"))
     fireEvent.press(getByTestId("point-save-note"))
     await waitFor(() => expect(getByTestId("TrackMap-overrides").props.children).toContain("lunch"))
-    fireEvent.press(getByText("Timeline"))
+    fireEvent.press(getByTestId("point-close"))
     fireEvent.press(getByTestId("trip-row-1"))
+    fireEvent.press(getByTestId("trip-details"))
 
     expect(props.navigation.navigate).toHaveBeenCalledWith(
       "Trip Detail",
