@@ -3,6 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
+import { frame, text } from "../history/bytes.ts"
 import {
   accepted,
   bodyOf,
@@ -80,3 +81,50 @@ export async function readPhoto(
   })
   return (await accepted("POST /api/immich/photos/:id", res)).blob()
 }
+
+export type PhotoUpload = {
+  name: string
+  takenAt: number
+  /** Where Immich shows the photo, for one without a location. */
+  location?: { latitude: number; longitude: number }
+}
+
+export type UploadResult =
+  | { kind: "ok"; id: string }
+  /** `refused` is about the key, `rejected` about the photo and `changed` about the server's Immich. */
+  | { kind: "tooLarge" | "refused" | "rejected" | "changed" }
+  | Limited
+  | { kind: "failed" }
+
+/** Uploads a photo to the user's Immich. One that is there already gives its ID and stays as it is. */
+export async function uploadPhoto(
+  { key, connection }: ImmichKey,
+  photo: Blob,
+  upload: PhotoUpload,
+  signal: AbortSignal
+): Promise<UploadResult> {
+  // The key goes in front of the photo, since a reverse proxy may log a request's address and headers.
+  const head = frame([text.encode(JSON.stringify({ key, connection, ...upload, size: photo.size }))])
+  const res = await send("/api/immich/photos/upload", {
+    method: "POST",
+    headers: { "content-type": "application/octet-stream" },
+    body: new Blob([head, photo]),
+    signal
+  })
+  if (!res?.ok) {
+    return kindOf(res, { 403: "refused", 404: "changed", 409: "changed", 413: "tooLarge", 422: "rejected" })
+  }
+  const { id } = await bodyOf<{ id: string }>("POST /api/immich/photos/upload", res, isObject)
+  return { kind: "ok", id }
+}
+
+/**
+ * An uploaded photo as Immich has it now. `ready` says whether its thumbnail is there, and `shows` is false for one in
+ * Immich's trash or archive.
+ */
+export const readUploaded = async ({ key, connection }: ImmichKey, id: string) =>
+  bodyOf<{ photo: Photo; ready: boolean; shows: boolean }>(
+    "POST /api/immich/photos/:id/uploaded",
+    await sendForDialog(`/api/immich/photos/${encodeURIComponent(id)}/uploaded`, jsonInit({ key, connection })),
+    (body) => isObject(body) && isObject(body.photo)
+  )

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict"
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http"
+import { createServer, type IncomingMessage, request, type ServerResponse } from "node:http"
 import type { AddressInfo } from "node:net"
 import { type TestContext, test } from "node:test"
-import { countPhotoRead, countSessionRead } from "../src/http/limits.ts"
+import { setTimeout } from "node:timers/promises"
+import { countPhotoRead, countPhotoUpload, countSessionRead } from "../src/http/limits.ts"
 import { loginKey } from "./loginKey.ts"
 import { start } from "./phone.ts"
 
@@ -42,8 +43,15 @@ async function fakeImmich(t: TestContext, routes: Record<string, Handler> = {}) 
   }
   const server = createServer(async (request, response) => {
     const chunks: Buffer[] = []
-    for await (const chunk of request) chunks.push(chunk)
-    const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : undefined
+    try {
+      for await (const chunk of request) chunks.push(chunk)
+    } catch {
+      // The upload was broken off.
+      return
+    }
+    const bytes = Buffer.concat(chunks)
+    const isJson = request.headers["content-type"] === "application/json"
+    const body = isJson ? JSON.parse(bytes.toString()) : bytes.length ? bytes : undefined
     const key = request.headers["x-api-key"] as string | undefined
     asked.push({ path: request.url!, key, body })
     const answer = answers[request.url!.split("?")[0]]
@@ -407,4 +415,188 @@ test("looking at photos doesn't use up the limit for history reads", async (t) =
   assert.equal((await ask("/api/immich/account")).statusCode, 429)
   assert.equal((await ask("/api/immich/photos", { month: "2026-12" })).statusCode, 429)
   assert.equal((await ask(`/api/immich/photos/${PHOTO}`, { size: "preview" })).statusCode, 429)
+})
+
+const HEAD = { key: KEY, name: 'Café "Isar".jpg', takenAt: Date.UTC(2026, 11, 4, 8, 52) / 1000 }
+const LOCATION = { latitude: 48.135, longitude: -11.5825 }
+const accepts =
+  (status: "created" | "duplicate"): Handler =>
+  (_, response) =>
+    void response.writeHead(status === "created" ? 201 : 200).end(JSON.stringify({ id: PHOTO, status }))
+
+function bodyOf(photo: Buffer, fields: object): Buffer<ArrayBuffer> {
+  const head = Buffer.from(JSON.stringify({ ...HEAD, size: photo.length, ...fields }))
+  const length = Buffer.alloc(4)
+  length.writeUInt32BE(head.length)
+  return Buffer.concat([length, head, photo])
+}
+
+/** Sends a photo as the browser does, over a real connection, since a refused upload has to be answered on it. */
+async function startUploads(t: TestContext, routes: Record<string, Handler>) {
+  const server = await startWith(t, routes)
+  await server.connect()
+  const url = await server.app.listen({ port: 0, host: "127.0.0.1" })
+  const upload = async (photo: Buffer, fields: object = {}) =>
+    fetch(`${url}/api/immich/photos/upload`, {
+      method: "POST",
+      headers: { "content-type": "application/octet-stream", cookie: `__Host-session=${server.session}` },
+      body: bodyOf(photo, { connection: await server.connection(), ...fields })
+    })
+  return { ...server, url, upload }
+}
+
+test("an uploaded photo reaches Immich unchanged, with the added location in a file beside it", async (t) => {
+  const { immich, upload } = await startUploads(t, { "/api/assets": accepts("created") })
+  // Larger than the body any other route takes.
+  const photo = Buffer.alloc(6 * 1024 * 1024, "photo")
+
+  const res = await upload(photo, { location: LOCATION })
+
+  assert.equal(res.status, 200)
+  assert.deepEqual(await res.json(), { id: PHOTO })
+  const { key, body } = immich.asked.at(-1)!
+  assert.equal(key, KEY)
+  const at = body.indexOf(photo)
+  assert.ok(at > 0)
+  const before = body.subarray(0, at).toString()
+  assert.equal(before.match(/name="fileCreatedAt"\r\n\r\n(.*)\r\n/)[1], "2026-12-04T08:52:00.000Z")
+  assert.match(before, /name="assetData"; filename="Café %22Isar%22.jpg"/)
+  assert.match(before, /name="sidecarData"; filename="[^"]*.xmp"/)
+  assert.match(before, /exif:GPSLatitude="48,8.10000N" exif:GPSLongitude="11,34.95000W"/)
+  // Without it Immich would show the photo at another hour.
+  assert.match(before, /exif:DateTimeOriginal="2026-12-04T08:52:00"/)
+  // Immich refuses this field together with an XMP file.
+  assert.doesNotMatch(before, /name="filename"/)
+})
+
+test("a photo that keeps its location is passed on without one, and one Immich has already gives its ID", async (t) => {
+  const { immich, upload } = await startUploads(t, { "/api/assets": accepts("duplicate") })
+
+  assert.deepEqual(await (await upload(Buffer.from("photo"))).json(), { id: PHOTO })
+  assert.doesNotMatch(immich.asked.at(-1)!.body.toString(), /sidecarData/)
+})
+
+test("an upload Immich refuses is answered with the reason, also before the photo has arrived", async (t) => {
+  let status = 413
+  const { upload } = await startUploads(t, { "/api/assets": (_, response) => void response.writeHead(status).end() })
+  t.mock.method(console, "error", () => {})
+  const photo = Buffer.alloc(20 * 1024 * 1024)
+  for (const [immich, own] of [
+    [413, 413],
+    [400, 422],
+    [403, 403],
+    [500, 502]
+  ]) {
+    status = immich
+    assert.equal((await upload(photo)).status, own)
+  }
+})
+
+test("Immich can refuse an upload without reading it", async (t) => {
+  const { connect, upload } = await startUploads(t, {})
+  const refusing = createServer((request, response) => {
+    if (request.url === "/api/server/version") return void response.end('{"major":3,"minor":2,"patch":0}')
+    response.writeHead(413).end()
+  })
+  await new Promise<void>((done) => refusing.listen(0, "127.0.0.1", done))
+  t.after(() => refusing.close().closeAllConnections())
+  await connect({ address: `http://127.0.0.1:${(refusing.address() as AddressInfo).port}` })
+
+  for (let i = 0; i < 3; i++) assert.equal((await upload(Buffer.alloc(20 * 1024 * 1024))).status, 413)
+})
+
+test(
+  "the start of an upload can arrive in pieces, and one that ends in it is refused",
+  { timeout: 20_000 },
+  async (t) => {
+    const { session, connection, immich, url } = await startUploads(t, { "/api/assets": accepts("created") })
+    const photo = Buffer.from("photo")
+    const body = bodyOf(photo, { connection: await connection() })
+    const send = (...pieces: Buffer[]) =>
+      new Promise<number>((done, failed) => {
+        const sent = request(
+          `${url}/api/immich/photos/upload`,
+          {
+            method: "POST",
+            headers: { "content-type": "application/octet-stream", cookie: `__Host-session=${session}` }
+          },
+          (response) => done(response.resume().statusCode!)
+        )
+        sent.on("error", failed)
+        sent.flushHeaders()
+        void (async () => {
+          for (const piece of pieces) {
+            sent.write(piece)
+            await setTimeout(30)
+          }
+          sent.end()
+        })()
+      })
+
+    for (const cut of [2, 4, 20, body.length - photo.length]) {
+      assert.equal(await send(body.subarray(0, cut), body.subarray(cut)), 200)
+      assert.ok(immich.asked.at(-1)!.body.includes(photo))
+    }
+    const before = immich.asked.length
+    for (const end of [0, 2, 4, 20]) assert.equal(await send(body.subarray(0, end)), 400)
+    assert.equal(immich.asked.length, before)
+  }
+)
+
+test("an upload that breaks a rule never reaches Immich", async (t) => {
+  const { immich, upload } = await startUploads(t, { "/api/assets": accepts("created") })
+  const photo = Buffer.from("photo")
+  const before = immich.asked.length
+
+  assert.equal((await upload(photo, { size: 100 * 1024 * 1024 + 1 })).status, 400)
+  assert.equal((await upload(photo, { location: { latitude: 91, longitude: 0 } })).status, 400)
+  assert.equal((await upload(photo, { location: { latitude: 48 } })).status, 400)
+  assert.equal((await upload(photo, { key: "" })).status, 400)
+  assert.equal((await upload(photo, { name: "x".repeat(5000) })).status, 400)
+  // An admin connected another Immich since the page was opened.
+  assert.equal((await upload(photo, { connection: "another" })).status, 409)
+  assert.equal(immich.asked.length, before)
+})
+
+test("a photo that ends early or late is no photo in Immich", async (t) => {
+  let stored = 0
+  const { upload } = await startUploads(t, {
+    "/api/assets": (request, response, body) => {
+      stored++
+      accepts("created")(request, response, body)
+    }
+  })
+  const photo = Buffer.alloc(1024 * 1024)
+
+  assert.equal((await upload(photo, { size: photo.length + 1 })).status, 400)
+  assert.equal((await upload(photo, { size: photo.length - 1 })).status, 400)
+  assert.equal(stored, 0)
+})
+
+test("an uploaded photo is ready once Immich has made its thumbnail", async (t) => {
+  let fields = {}
+  const { connect, ask } = await startWith(t, {
+    [`/api/assets/${PHOTO}`]: (_, response) => void response.end(JSON.stringify(asset(PHOTO, fields)))
+  })
+  await connect()
+  const read = async () => (await ask(`/api/immich/photos/${PHOTO}/uploaded`)).json()
+
+  const { photo, ...state } = await read()
+  assert.deepEqual([photo.id, photo.takenAt], [PHOTO, Date.UTC(2026, 11, 11, 8, 44) / 1000])
+  assert.deepEqual(state, { ready: false, shows: true })
+  fields = { thumbhash: "aGFzaA==", isTrashed: true }
+  assert.deepEqual({ ...(await read()), photo: null }, { photo: null, ready: true, shows: false })
+})
+
+test("uploads have a limit of their own, counted before the photo is read", async (t) => {
+  const { pool, superuser, immich, ask, upload } = await startUploads(t, { "/api/assets": accepts("created") })
+  const { rows } = await superuser.query("select id from users")
+  const before = immich.asked.length
+  for (let i = 0; i < 1000; i++) await countPhotoUpload(pool, rows[0].id)
+
+  const res = await upload(Buffer.from("photo"))
+  assert.equal(res.status, 429)
+  assert.ok(Number(res.headers.get("retry-after")) > 0)
+  assert.equal(immich.asked.length, before)
+  assert.equal((await ask("/api/immich/account")).statusCode, 200)
 })

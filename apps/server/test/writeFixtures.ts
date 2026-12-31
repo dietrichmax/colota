@@ -300,8 +300,10 @@ const photos = Buffer.concat([
   encrypt(blockKey, photosIv, photosPlaintext, frame([Buffer.from("colota/photos/v1")]))
 ])
 
-// The user hid a photo in Colota, turned photos off at the first place and added a photo to it.
+// The user hid a photo in Colota, turned photos off at the first place, added a photo to it and wants no location added
+// to uploaded photos.
 const photoChoicesFields = {
+  addLocation: false,
   choices: [
     { hidden: "8a3f5c1e-2b47-4d90-a6c8-1f7e9b0d2c34" },
     { photosOff: placesFields.places[0].id },

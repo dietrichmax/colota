@@ -7,11 +7,13 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import type { NamedPlace } from "../../../../../packages/shared/src/places.ts"
 import { type Photo, readPhotos } from "../api/immich.ts"
 import { type PhotoSource, readPhotoAccess } from "../photos/photoAccess.ts"
-import { addedTo } from "../photos/photoChoices.ts"
+import { addedTo, withUploaded } from "../photos/photoChoices.ts"
 import { monthOf, nextMonth, type PhotoGroup, photosByVisit } from "../photos/photosByVisit.ts"
+import type { Uploaded } from "../photos/uploadPhotos.ts"
 import type { Visit } from "../places/visits.ts"
 import { useLoad } from "./useLoad.ts"
 import { usePhotoChoices } from "./usePhotoChoices.ts"
+import { useUploadedPhotos } from "./useUploadedPhotos.ts"
 import type { EditNote } from "./useTripEdits.ts"
 
 /** How many photos the page of a place shows, and so when the first search ends. */
@@ -38,6 +40,8 @@ export function usePlacePhotos(
   const { choices, change, add, hide } = usePhotoChoices(recoveryKey, access.data?.choices, setNote)
   const on = place !== null && !choices.placesOff.has(place.id)
   const [read, setRead] = useState<ReadonlyMap<string, Photo[]>>(new Map())
+  const setMonth = (month: string, photos: Photo[]) => setRead((read) => new Map(read).set(month, photos))
+  const { months, hold, release, follow } = useUploadedPhotos(source, read, setMonth)
   const [goal, setGoal] = useState({ months: MONTHS_AT_A_TIME, photos: FIRST_PHOTOS })
   const [pickedMonth, setPickedMonth] = useState<string | null>(null)
   const [failedFor, setFailedFor] = useState<PhotoSource | null>(null)
@@ -53,8 +57,8 @@ export function usePlacePhotos(
     [ready, visits]
   )
   const groups = useMemo(
-    () => (ready && places ? photosByVisit(place, visits, places, read, choices) : NO_GROUPS),
-    [ready, place, visits, places, read, choices]
+    () => (ready && places ? photosByVisit(place, visits, places, months, choices) : NO_GROUPS),
+    [ready, place, visits, places, months, choices]
   )
   const photos = useMemo(() => groups.flatMap(({ photos }) => photos), [groups])
   const unread = pickedMonth && !read.has(pickedMonth) ? pickedMonth : null
@@ -65,13 +69,26 @@ export function usePlacePhotos(
     if (!source || !next || failed) return
     let current = true
     readPhotos(source, next).then(
-      (found) => current && setRead((read) => new Map(read).set(next, found)),
+      (found) => current && setMonth(next, found),
       () => current && setFailedFor(source)
     )
     return () => {
       current = false
     }
   }, [source, next, failed])
+
+  /** Adds photos that were just uploaded. Each shows once Immich has its thumbnail. */
+  async function addUploaded(place: NamedPlace, photos: Uploaded[]) {
+    const store = (photos: Uploaded[]) => change((list) => withUploaded(list, place.id, photos))
+    hold(photos)
+    try {
+      await store(photos)
+    } catch (error) {
+      release(photos)
+      throw error
+    }
+    void follow(photos, store)
+  }
 
   return {
     source,
@@ -81,7 +98,7 @@ export function usePlacePhotos(
     /** What is hidden or was added by hand. */
     choices,
     /** The months read so far with all their photos. */
-    read,
+    read: months,
     groups,
     photos,
     /** Whether every month with a visit or an added photo was read. */
@@ -101,6 +118,7 @@ export function usePlacePhotos(
     },
     change,
     add,
+    addUploaded,
     hide
   }
 }

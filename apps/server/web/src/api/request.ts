@@ -109,6 +109,12 @@ const limited = (res: Response): Limited => ({
   retryAfterSeconds: Number(res.headers.get("retry-after")) || 60
 })
 
+/** The limit an error is about, null for any other error. */
+export const limitOf = (error: unknown): Limited | null =>
+  error instanceof RequestError && error.retryAfterSeconds !== null
+    ? { kind: "limited", retryAfterSeconds: error.retryAfterSeconds }
+    : null
+
 /** What `kinds` calls the response's status, else a limit's wait or `failed`. */
 export function kindOf<K extends string = never>(
   res: Response | null,

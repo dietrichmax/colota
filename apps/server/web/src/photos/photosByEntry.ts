@@ -27,7 +27,7 @@ export const isLocated = (photo: Photo): photo is Photo & LatLon => photo.latitu
 const dayOf = (at: number) => Math.floor(at / 86_400)
 
 /** How far the local clock of `zone` is ahead of UTC, in seconds. The Swedish format is close to ISO 8601. */
-const offsetAt = (at: number, zone: string) =>
+export const offsetAt = (at: number, zone: string) =>
   Date.parse(`${new Date(at * 1000).toLocaleString("sv-SE", { timeZone: zone }).replace(" ", "T")}Z`) / 1000 - at
 
 /**

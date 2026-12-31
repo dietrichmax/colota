@@ -110,7 +110,7 @@ Each person gets their own account and can't see the history of the others.
 2. Connect your proxy to the server:
    - **Proxy in Docker** - After step 3, add its container to the network `colota-server_default` and forward to `http://colota-server:3000`
    - **Proxy on the host** - Add `ports: ["127.0.0.1:3000:3000"]` to the `colota` service and forward to `http://127.0.0.1:3000`
-3. Pass on `Host` and `X-Forwarded-For` and allow uploads of 5 MB
+3. Pass on `Host` and `X-Forwarded-For` and allow uploads of 5 MB, or 101 MB to [upload photos to Immich](colota-server-reference.md#photos-from-immich)
 
 The checks in step 4 show whether the server trusts your proxy. See [Behind a reverse proxy](colota-server-reference.md#behind-a-reverse-proxy).
 

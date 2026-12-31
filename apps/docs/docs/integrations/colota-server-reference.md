@@ -57,6 +57,7 @@ Without `TRUST_PROXY` the server sees the proxy's address on every request, so a
 | Import uploads per signed-in user | 180 in 15 minutes, 4 MiB each |
 | History reads, the user list, name changes, browser sign-outs, live links and places per signed-in user | 300 in 15 minutes |
 | Photo requests per signed-in user | 3000 in 15 minutes |
+| Photo uploads per signed-in user | 1000 in 15 minutes, 100 MiB each |
 | Stored per user and day | 8 MiB |
 | Upload checks of the setup per admin | 10 in 15 minutes, 4 MiB each |
 | Live link views per network | 300 in 15 minutes |
@@ -207,7 +208,7 @@ An admin connects Immich once for everyone:
 
 Then each user connects their own account:
 
-1. In Immich, open **Account Settings**, **API Keys** and create a key with the permissions `asset.read`, `asset.view` and `user.read`.
+1. In Immich, open **Account Settings**, **API Keys** and create a key with the permissions `asset.read`, `asset.view` and `user.read`. Add `asset.upload` to upload photos from Colota.
 2. In Colota, open **Settings**, **Photos** and select **Connect Immich**.
 3. Paste the key and select **Connect**.
 
@@ -231,6 +232,12 @@ To add a photo that doesn't show at a place by itself, select **Add photos** on 
 
 An added photo shows on the page of the place. If it was taken up to 1 hour before or after a visit, it also shows at that visit in the history, and no longer on the trip. You can add a photo to several places. To take it out again, open the photo and select **Remove from** with the name of the place. Adding and removing change nothing in Immich.
 
+With `asset.upload` in your API key, **Add photos** also has **Upload**, which stores photos from your device in Immich and adds them to the place. It takes JPEG, HEIC, PNG and WebP up to 100 MB each. If Immich already has the same file, it isn't stored again, only added to the place. Colota never deletes photos in Immich, so **Remove from** leaves an uploaded one there.
+
+A photo without a location gets the one your history has for the time it was taken. If the history has none for that time or the photo has no date, it gets the center of the place. Immich keeps the added location in a file next to the photo and doesn't change the photo itself. A location the photo already has stays. **Settings**, **Photos**, **Add a missing location when uploading** switches this off.
+
+If a photo is too large for the server, a reverse proxy in front of Colota or Immich probably has a lower limit. Allow 101 MB there, in nginx with `client_max_body_size 101m`.
+
 To leave photos out:
 
 - **Hide in Colota** below an open photo hides it everywhere in Colota. It stays in Immich. **Settings**, **Photos**, **Hidden photos** lists the hidden ones, and **Show again** brings one back.
@@ -253,8 +260,8 @@ The phone encrypts the history before it uploads it, and so does the browser for
 - which live links run, from which phone and until when, and how many encrypted blocks each holds and when they arrive, but not the key in the link, so no position
 - which blocks an import in the browser wrote and, until that browser signs out, which browser started it
 - roughly how many places each user named, from the size of their encrypted list, and how often it changed, but no name and no position
-- roughly how many photos each user hid or added to places and how many places show none, from the size of their encrypted list, and how often it changed. The list doesn't tell the server which ones, but it sees which photos **Hidden photos** loads
-- each user's Immich API key while a request passes it on, with the photos, their times and locations and the months your browser asks for. The page of a place asks only for months you were there or added a photo from, and for the month you pick under **All photos**, without naming the place. The key is stored encrypted like the history, so anyone who unlocks the history with the password or the recovery key can read it too. The server neither stores nor logs the photos
+- roughly how many photos each user hid or added to places and how many places show none, from the size of their encrypted list, and how often it changed. The list doesn't tell the server which ones, but it sees which photos **Hidden photos** loads and which ones you upload
+- each user's Immich API key while a request passes it on, with the photos, their times and locations and the months your browser asks for. A photo you upload passes through with the location Colota adds, which can be a position from your history. The page of a place asks only for months you were there or added a photo from, and for the month you pick under **All photos**, without naming the place. The key is stored encrypted like the history, so anyone who unlocks the history with the password or the recovery key can read it too. The server neither stores nor logs the photos
 - the IP address of every request, also the phone's on each upload, which tells roughly where it is, and that of everyone who opens a live link. Colota Server writes no access log, but a reverse proxy in front of it may
 
 For reading in the browser the server also keeps each user's recovery key, encrypted with a key derived from their password. Anyone with a copy of the database can try passwords against it offline. A long password makes that slow, and the browser asks for at least 12 characters for every new password.

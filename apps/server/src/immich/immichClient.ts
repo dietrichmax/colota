@@ -14,6 +14,7 @@ type Asset = {
   type: string
   visibility: string
   isTrashed: boolean
+  thumbhash?: string | null
   localDateTime: string
   exifInfo?: { latitude: number | null; longitude: number | null; make: string | null; model: string | null }
 }
@@ -26,27 +27,41 @@ const MAX_PAGES = 100
 // A full page is much smaller, so this only cuts off an answer that isn't Immich's.
 const MAX_JSON_BYTES = 16 * 1024 * 1024
 /** Immich's IDs are UUIDs. The browser puts the ID into a request's path, so a photo with any other ID is dropped. */
-const PHOTO_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
+export const PHOTO_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 const TIMEOUT_MS = 30_000
 // A picture of any other type, such as an SVG, could run scripts in the browser.
 const IMAGE_TYPE = /^image\/(jpeg|webp|png|avif|gif)$/
 
+type Asked = {
+  key?: string
+  body?: object
+  /** Sent in place of `body` as it arrives, so it is never in memory whole. */
+  stream?: { type: string; parts: AsyncIterable<Uint8Array> }
+  signal?: AbortSignal
+}
+
 /**
- * One request to Immich. A refused key or missing permission is 403 with the reason, a photo it doesn't have 404 and
- * everything else 502. A redirect is refused too, since following one would hand the key to another address.
+ * One request to Immich. A refused key or missing permission is 403 with the reason, a photo it doesn't have 404, one
+ * that is too large 413 and everything else 502. A redirect is refused too, since following one would hand the key to
+ * another address.
  */
-async function ask(
+export async function ask(
   address: string,
   path: string,
-  { key, body, signal = AbortSignal.timeout(TIMEOUT_MS) }: { key?: string; body?: object; signal?: AbortSignal }
+  { key, body, stream, signal = AbortSignal.timeout(TIMEOUT_MS) }: Asked
 ): Promise<Response> {
+  const type = stream?.type ?? (body && "application/json")
   const response = await fetch(`${address}/api${path}`, {
-    method: body ? "POST" : "GET",
-    headers: { ...(key && { "x-api-key": key }), ...(body && { "content-type": "application/json" }) },
-    body: body && JSON.stringify(body),
+    method: type ? "POST" : "GET",
+    headers: { ...(key && { "x-api-key": key }), ...(type && { "content-type": type }) },
+    // Node takes an iterable here, which the browser's types don't know.
+    body: (stream?.parts as unknown as BodyInit) ?? (body && JSON.stringify(body)),
+    ...(stream && { duplex: "half" }),
     redirect: "manual",
     signal
   }).catch((error) => {
+    // An upload that ended early, which isn't Immich's fault.
+    if (error.cause?.statusCode) throw error.cause
     const code = error.cause?.code
     throw failure(502, `Immich didn't answer${code ? ` (${code})` : ""}`)
   })
@@ -54,6 +69,7 @@ async function ask(
   await response.body?.cancel()
   if (response.status === 401) throw failure(403, "Immich doesn't accept this API key")
   if (response.status === 403) throw failure(403, "This API key is missing a permission")
+  if (response.status === 413) throw failure(413, "The photo is too large for Immich")
   // Immich answers 400 for a photo that was deleted.
   const gone = response.status === 400 || response.status === 404
   throw failure(gone ? 404 : 502, `Immich answered with status ${response.status}`)
@@ -72,7 +88,7 @@ async function textOf(response: Response): Promise<string> {
 }
 
 /** The body as JSON. One that isn't JSON, such as a proxy's error page, or that `valid` refuses is a 502. */
-async function json<T>(response: Response, valid: (body: T | null) => boolean | undefined): Promise<T> {
+export async function json<T>(response: Response, valid: (body: T | null) => boolean | undefined): Promise<T> {
   const body = await textOf(response)
     .then((text) => JSON.parse(text) as T)
     .catch(() => null)
@@ -157,6 +173,22 @@ function photoOf({ id, localDateTime, exifInfo }: Asset): Photo {
     ...(typeof latitude === "number" && typeof longitude === "number" && { latitude, longitude }),
     camera: Boolean(make || model)
   }
+}
+
+/**
+ * A photo that was just uploaded. `ready` says whether Immich has read its data and made its thumbnail, and `shows`
+ * whether `immichPhotos` returns it, which it doesn't for one in the trash.
+ */
+export async function immichUploaded(
+  address: string,
+  key: string,
+  id: string
+): Promise<{ photo: Photo; ready: boolean; shows: boolean }> {
+  const { id: user } = await immichUser(address, key)
+  const asset = await json<Asset>(await ask(address, `/assets/${id}`, { key }), (body) =>
+    Boolean(body?.id && Date.parse(body.localDateTime))
+  )
+  return { photo: photoOf(asset), ready: Boolean(asset.thumbhash), shows: shows(asset, user) }
 }
 
 /** Immich's smaller copy of a photo as its timeline shows it, with the user's edits, passed on as it arrives. */

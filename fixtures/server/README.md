@@ -12,7 +12,7 @@ Test vectors for the objects a phone sends to Colota Server, described in `apps/
 - `places` - the account's named places: home and the bakery the day's note names, kept apart, their `fields`, the `plaintext` padded with spaces to 1 KiB and the `bytes` sealed under the block key
 - `tripEdits` - the account's trip edits: a merge over the day's split and none over its merge, their `fields`, the `plaintext` padded with spaces to 1 KiB and the `bytes` sealed under the block key
 - `photos` - the account's photos list with an Immich API key: its `fields`, the `plaintext` padded with spaces to 1 KiB and the `bytes` sealed under the block key
-- `photoChoices` - the account's photo choices, one hidden photo, photos off at home and one photo added there: their `fields`, the `plaintext` padded with spaces to 1 KiB and the `bytes` sealed under the block key
+- `photoChoices` - the account's photo choices, one hidden photo, photos off at home, one photo added there and no location for uploaded photos: their `fields`, the `plaintext` padded with spaces to 1 KiB and the `bytes` sealed under the block key
 - `trash` - two trash entries, one for the day's second point and one for the whole day: each with its `id`, its `fields`, the `plaintext` padded with spaces to 1 KiB and the `bytes` sealed under the block key
 
 `v2-invalid.json` holds blocks of the same account that break one rule each. A reader must refuse all of them. `reason` names the broken rule and `fails` the first step that must refuse the block: `open` (the frame and the decryption), `unpack` (the size, the padding and the deflate stream) or `points` (the encoded points).

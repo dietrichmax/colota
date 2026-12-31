@@ -12,13 +12,14 @@ import { type AnyList, changeList, type ListKind, openList, UnreadableList } fro
 type Added = { photo: string; place: string; month: string }
 
 /**
- * The account's photo choices (FORMATS.md): the photos it hides, oldest choice first, the places that show none and the
- * photos added to places.
+ * The account's photo choices (FORMATS.md): the photos it hides, oldest choice first, the places that show none, the
+ * photos added to places and whether an uploaded photo without a location gets one.
  */
 export type PhotoChoices = AnyList & {
   hidden: ReadonlySet<string>
   placesOff: ReadonlySet<string>
   added: readonly Added[]
+  addsLocation: boolean
 }
 
 const PHOTO_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
@@ -42,7 +43,8 @@ function photoChoicesOf(value: unknown): PhotoChoices | null {
     entries,
     hidden: new Set(entries.map((entry) => entry?.hidden).filter(isPhotoId)),
     placesOff: new Set(entries.map((entry) => entry?.photosOff).filter(isPlaceId)),
-    added: entries.flatMap(addedOf)
+    added: entries.flatMap(addedOf),
+    addsLocation: fields.addLocation !== false
   }
 }
 
@@ -50,7 +52,7 @@ export const PHOTO_CHOICES: ListKind<PhotoChoices> = {
   path: "photo-choices",
   field: "choices",
   label: "colota/photo-choices/v1",
-  empty: { fields: {}, entries: [], hidden: new Set(), placesOff: new Set(), added: [] },
+  empty: { fields: {}, entries: [], hidden: new Set(), placesOff: new Set(), added: [], addsLocation: true },
   listOf: photoChoicesOf
 }
 
@@ -94,6 +96,19 @@ export function withoutAdded(list: PhotoChoices, place: string, photos: readonly
       return at !== place || !removed.has(added)
     })
   )
+}
+
+/** The list with these photos of the user's added to a place, with their `month` as it is now and none of them hidden. */
+export function withUploaded(list: PhotoChoices, place: string, photos: readonly Omit<Added, "place">[]): PhotoChoices {
+  const ids = photos.map(({ photo }) => photo)
+  return withAdded(withoutAdded(ids.reduce(withShown, list), place, ids), place, photos)
+}
+
+/** The list with a location added to uploaded photos without one, or not. */
+export function withAddsLocation(list: PhotoChoices, on: boolean): PhotoChoices {
+  if (on === list.addsLocation) return list
+  const { addLocation: _, ...fields } = list.fields
+  return { ...list, fields: on ? fields : { ...fields, addLocation: false }, addsLocation: on }
 }
 
 /**
