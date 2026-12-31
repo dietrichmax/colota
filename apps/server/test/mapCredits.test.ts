@@ -45,70 +45,47 @@ test("a provider's broken or hostile credits neither throw nor freeze the page",
   creditsFrom("<".repeat(200_000))
 })
 
-const square = (west: number, south: number, east: number, north: number) => [
-  [west, south],
-  [east, south],
-  [east, north],
-  [west, north],
-  [west, south]
-]
 const WORLD = [-180, -85, 180, 85]
-// A worldwide source, hidden from zoom 12 on where a sharper one covers it, as maps.mxd.codes credits its imagery.
 const AREAS = creditAreas({
   sources: [
-    { short: "World", url: "https://world.example", minzoom: 0, maxzoom: 11, bounds: WORLD },
-    { short: "World", minzoom: 12, bounds: WORLD, coverage: [[square(-180, -85, 180, 85), square(10, 40, 20, 50)]] },
-    { short: "Sharp", minzoom: 12, bounds: [9, 39, 21, 51], coverage: [[square(9, 39, 21, 51)]] },
-    {
-      short: "Wedge",
-      minzoom: 12,
-      bounds: [30, 0, 40, 10],
-      coverage: [
-        [
-          [
-            [30, 0],
-            [40, 0],
-            [30, 10],
-            [30, 0]
-          ]
-        ]
-      ]
-    },
-    { short: "Fiji", url: "javascript:alert(1)", minzoom: 12, bounds: [177, -20, 180, -15] }
+    { label: "World", url: "https://world.example", maxzoom: 11, bounds: WORLD },
+    { label: "World", minzoom: 12, maxzoom: null, bounds: WORLD },
+    { label: "Alps", minzoom: 12, bounds: [9, 45, 17, 48] },
+    { label: "Fiji", url: "javascript:alert(1)", minzoom: 12, bounds: [177, -20, 180, -15] }
   ]
 })!
 const names = (zoom: number, view: View) => creditsInView(AREAS, zoom, view).map(({ label }) => label)
 
-test("only the sources drawn in the view and at its zoom are credited, each once", () => {
-  assert.deepEqual(names(5, [12, 42, 13, 43]), ["World"])
-  assert.deepEqual(names(14, [12, 42, 13, 43]), ["Sharp"])
-  assert.deepEqual(names(14, [8, 42, 13, 43]), ["World", "Sharp"])
-  assert.deepEqual(names(14, [-60, 0, -59, 1]), ["World"])
+test("only the sources in the view and at its zoom are credited, each once", () => {
+  assert.deepEqual(names(11, [10, 46, 11, 47]), ["World"])
+  assert.deepEqual(names(12, [10, 46, 11, 47]), ["World", "Alps"])
+  assert.deepEqual(names(12, [16, 47, 20, 50]), ["World", "Alps"], "a view that only touches the area counts")
 })
 
-test("a source counts where its area lies, not everywhere in its bounding box", () => {
-  assert.deepEqual(names(14, [38, 8, 39, 9]), ["World"])
-  assert.deepEqual(names(14, [31, 1, 32, 2]), ["World", "Wedge"])
-})
-
-test("an area inside the view or cut by it without a corner in it is credited", () => {
-  assert.deepEqual(names(12, [25, -5, 45, 15]), ["World", "Wedge"])
-  assert.deepEqual(names(12, [33, -5, 34, 15]), ["World", "Wedge"])
+test("a view beside, above or below an area doesn't credit it", () => {
+  for (const view of [
+    [0, 46, 8, 47],
+    [18, 46, 20, 47],
+    [10, 49, 11, 50],
+    [10, 40, 11, 44]
+  ] as View[])
+    assert.deepEqual(names(12, view), ["World"])
 })
 
 test("a view past the date line finds the areas on both sides", () => {
-  assert.deepEqual(names(14, [-183, -19, -179, -18]), ["World", "Fiji"])
-  assert.deepEqual(names(14, [178, -19, 181, -18]), ["World", "Fiji"])
+  assert.deepEqual(names(14, [-183, -19, -181, -18]), ["World", "Fiji"])
+  assert.deepEqual(names(14, [537, -19, 538, -18]), ["World", "Fiji"])
 })
 
-test("links stay https only, and a file of another shape gives none, so the full attribution stays", () => {
+test("a credit links to https only", () => {
   assert.deepEqual(creditsInView(AREAS, 5, [0, 0, 1, 1]), [{ label: "World", url: "https://world.example/" }])
   assert.deepEqual(creditsInView(AREAS, 14, [178, -19, 179, -18]).at(-1), { label: "Fiji" })
-  for (const file of [
-    null,
-    {},
-    { sources: [{ short: "A" }] },
-    { sources: [{ short: "A", bounds: WORLD, coverage: [1] }] }
-  ])
-    assert.equal(creditAreas(file), null)
+})
+
+test("a file with an area that can't be read gives none, so the source's own attribution stays", () => {
+  const good = { label: "A", bounds: WORLD }
+  for (const broken of [null, { bounds: WORLD }, { label: "B" }, { label: "B", bounds: [177, -20, -178, -15] }])
+    assert.equal(creditAreas({ sources: [good, broken] }), null)
+  assert.equal(creditAreas(null), null)
+  assert.equal(creditAreas({}), null)
 })

@@ -189,13 +189,29 @@ An admin can add up to 20 more maps, such as OpenFreeMap or aerial images. Every
 | Map style | A MapLibre style JSON, whose tiles, fonts and icons come from its own host | `https://tiles.openfreemap.org/styles/liberty` |
 | Raster tiles | Tiles of 256 px, with `{z}`, `{x}` and `{y}` in the URL | `https://tiles.example.org/{z}/{x}/{y}.png` |
 
-A map style can also credit only the sources in view. For that, its `metadata` names a file of credits for each source, on a host the page may load from:
+With **Attribution** empty, a map style can credit only what is in view, for example for aerial images from many providers. Its `metadata` names a credits file for a source of the style, on the style's own host:
 
 ```json
 "metadata": { "colota:credits": { "satellite": "https://tiles.example.org/credits.json" } }
 ```
 
-The file lists the sources as `{ "sources": [{ "short", "url", "minzoom", "maxzoom", "bounds", "coverage" }] }`. `short` is the credit, `bounds` is west, south, east and north, and `coverage` holds the coordinates of a GeoJSON MultiPolygon. Only `short` and `bounds` are required. If the file can't be read, the source's own attribution shows.
+The file lists the areas with their credit:
+
+```json
+{
+  "sources": [
+    {
+      "label": "Example imagery",
+      "url": "https://example.org/license",
+      "minzoom": 12,
+      "maxzoom": 18,
+      "bounds": [9, 45, 17, 48]
+    }
+  ]
+}
+```
+
+`bounds` is west, south, east and north. `minzoom` and `maxzoom` are the first and last tile zoom the area is drawn at. Only `label` and `bounds` are required. If the file can't be read or has no area in view, the source's own attribution shows.
 
 The layers button on the maps of the history and your places then switches between the basemap and the layers. Each browser remembers its own choice. A live link and the small map you name or edit a place on always show the basemap.
 

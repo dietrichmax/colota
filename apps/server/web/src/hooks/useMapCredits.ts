@@ -10,26 +10,30 @@ import { type Credit, creditAreas, creditsFrom, creditsInView } from "../compone
 import { typedCredits } from "../components/features/map/mapSetup.ts"
 
 type Areas = NonNullable<ReturnType<typeof creditAreas>>
-/** The credits by area of a style's sources, by the source's name in it. */
+/** The areas of a style's sources, by the source's name in it. */
 type AreasOf = Map<string, Areas>
 
 function inView(map: MapLibre, id: string, areas: Areas): Credit[] {
-  const { tileSize = 512, maxzoom = Infinity } = map.getSource(id) as { tileSize?: number; maxzoom?: number }
+  const source = map.getSource(id) as { tileSize?: number; maxzoom?: number; roundZoom?: boolean }
+  const { tileSize = 512, maxzoom = Infinity, roundZoom } = source
+  const zoom = map.getZoom() + Math.log2(512 / tileSize)
+  // The zoom of the tiles MapLibre draws, which it rounds for raster tiles alone.
+  const drawn = Math.min(Math.max(roundZoom ? Math.round(zoom) : Math.floor(zoom), 0), maxzoom)
   const bounds = map.getBounds()
-  // The zoom MapLibre picks raster tiles at.
-  const zoom = Math.min(Math.max(Math.round(map.getZoom() + Math.log2(512 / tileSize)), 0), maxzoom)
-  return creditsInView(areas, zoom, [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()])
+  return creditsInView(areas, drawn, [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()])
 }
 
+/** A source without an area in view keeps its own attribution. */
 function creditsOf(map: MapLibre, areasOf: AreasOf): Credit[] {
-  const named = Object.keys(map.getStyle()?.sources ?? {}).flatMap((id): (string | Credit)[] => {
+  const named = Object.keys(map.getStyle()?.sources ?? {}).map((id) => {
     const areas = areasOf.get(id)
-    return areas ? inView(map, id, areas) : [map.getSource(id)?.attribution ?? ""]
+    const credits = areas ? inView(map, id, areas) : []
+    return credits.length ? credits : creditsFrom(map.getSource(id)?.attribution)
   })
-  return [...new Set(named)].flatMap((credit) => (typeof credit === "string" ? creditsFrom(credit) : credit))
+  return [...new Map(named.map((credits) => [JSON.stringify(credits), credits])).values()].flat()
 }
 
-/** Where the style keeps the credits by area of its sources, under `colota:credits` in its metadata. */
+/** The credits files a style names for its sources, under `colota:credits` in its metadata. */
 function areaUrls(map: MapLibre): [string, string][] {
   const { metadata, sources = {} } = (map.getStyle() ?? {}) as { metadata?: any; sources?: object }
   return Object.entries(metadata?.["colota:credits"] ?? {}).filter(
@@ -56,7 +60,6 @@ export function useMapCredits(layer: MapLayer | null) {
       areasOf = current
       read()
       for (const [id, url] of areaUrls(map)) {
-        // Without them the source's own attribution stays, which names everyone.
         readAreas(url).then(
           (areas) => {
             if (!areas || areasOf !== current) return
