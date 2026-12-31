@@ -39,3 +39,41 @@ export function creditsFrom(named: unknown): Credit[] {
   credits.push({ label: textOf(html.slice(end)) })
   return credits.filter(({ label }) => label)
 }
+
+/** West, south, east and north. */
+export type View = [number, number, number, number]
+type Area = Credit & { minZoom: number; maxZoom: number; bounds: View }
+
+const isView = (value: unknown): value is View =>
+  Array.isArray(value) && value.length === 4 && value.every(Number.isFinite) && value[0] <= value[2]
+
+/** The areas of a credits file, or null when one of them can't be read, so that no credit goes missing. */
+export function creditAreas(file: any): Area[] | null {
+  if (!Array.isArray(file?.sources)) return null
+  const areas: Area[] = []
+  for (const source of file.sources) {
+    const { label, url, minzoom, maxzoom, bounds } = source ?? {}
+    if (typeof label !== "string" || !isView(bounds)) return null
+    const link = typeof url === "string" ? URL.parse(url) : null
+    areas.push({
+      label,
+      ...(link?.protocol === "https:" && { url: link.href }),
+      minZoom: minzoom ?? 0,
+      maxZoom: maxzoom ?? Infinity,
+      bounds
+    })
+  }
+  return areas
+}
+
+/** The credits of the areas in a view at a tile zoom, each once. */
+export function creditsInView(areas: Area[], zoom: number, [west, south, east, north]: View): Credit[] {
+  const credits = new Map<string, Credit>()
+  for (const { label, url, minZoom, maxZoom, bounds } of areas) {
+    // Past the date line the map counts longitudes on.
+    const inView = [-360, 0, 360].some((turn) => west + turn <= bounds[2] && east + turn >= bounds[0])
+    if (!inView || south > bounds[3] || north < bounds[1] || zoom < minZoom || zoom > maxZoom) continue
+    if (!credits.has(label)) credits.set(label, { label, ...(url && { url }) })
+  }
+  return [...credits.values()]
+}
