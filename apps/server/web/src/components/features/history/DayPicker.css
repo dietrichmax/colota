@@ -98,7 +98,18 @@
   justify-content: flex-end;
 }
 
-/* A bottom sheet on a phone: the presets become words above the calendar. */
+.day-picker-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-left: calc(-1 * var(--space-sm));
+}
+
+.day-picker-calendar .actions.apart {
+  justify-content: space-between;
+}
+
+/* A bottom sheet on a phone. */
 @media (max-width: 700px) {
   .day-picker-dialog {
     inset: auto 0 0;
@@ -115,48 +126,6 @@
   .day-picker-body {
     flex-direction: column;
     padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom));
-  }
-
-  .day-picker-presets {
-    flex-flow: row wrap;
-    gap: var(--space-xs) var(--space-20);
-    min-width: 0;
-  }
-
-  .day-picker-presets button {
-    position: relative;
-    flex: none;
-    height: 32px;
-    padding: 0;
-    border-radius: 0;
-    color: var(--color-text-secondary);
-  }
-
-  .day-picker-presets button:is([aria-current="true"], [aria-pressed="true"]) {
-    background-color: transparent;
-    box-shadow: inset 0 -2px var(--color-text);
-    color: var(--color-text);
-  }
-
-  .day-picker-calendar {
-    align-items: center;
-  }
-
-  .day-picker-calendar .actions {
-    align-self: stretch;
-  }
-}
-
-/* The words keep their 32px and reach 48 for a finger, so the rows sit 16 apart. */
-@media (max-width: 700px) and (pointer: coarse) {
-  .day-picker-presets {
-    row-gap: var(--space-lg);
-  }
-
-  .day-picker-presets button::after {
-    content: "";
-    position: absolute;
-    inset: calc(-1 * var(--space-sm)) calc(var(--space-20) / -2);
   }
 }
 

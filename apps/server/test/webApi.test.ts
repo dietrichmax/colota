@@ -23,6 +23,7 @@ import {
   moveToTrash,
   readDays,
   readList,
+  readPointDays,
   restoreTrash,
   uploadImportBatch,
   writeList
@@ -273,6 +274,17 @@ test("cancelling a pairing code deletes it, and a failed cancel doesn't stop the
   t.mock.restoreAll()
   answer(t, new Error("offline"))
   await cancelPairing()
+})
+
+test("the calendar reads the days of a month in one request and without their blocks", async (t) => {
+  const day = (date: string) => ({ day: Date.parse(date) / 86_400_000, inventory: [{ hash: "a" }] })
+  const calls = answer(t, Response.json({ days: [day("2024-02-01"), day("2024-02-29")], next: null }))
+
+  assert.deepEqual([...(await readPointDays("2024-02-01"))], ["2024-02-01", "2024-02-29"])
+  assert.deepEqual(
+    calls.map(({ url }) => url),
+    ["/api/days?from=19754&to=19782&blocks=false"]
+  )
 })
 
 test("a refused read of the days keeps its status and a limit's wait, which the day page names", async (t) => {

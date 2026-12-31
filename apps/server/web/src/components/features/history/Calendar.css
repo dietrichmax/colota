@@ -118,6 +118,7 @@
 }
 
 .calendar td button {
+  position: relative;
   width: 40px;
   height: 40px;
   padding: 0;
@@ -134,6 +135,25 @@
 
 .calendar td.in-range button {
   color: var(--color-on-primary-container);
+}
+
+.calendar td button.empty {
+  color: var(--color-text-secondary);
+}
+
+.calendar td button.recorded {
+  font-weight: 600;
+}
+
+.calendar td button.recorded::after {
+  content: "";
+  position: absolute;
+  bottom: var(--space-xs);
+  left: calc(50% - 2px);
+  width: 4px;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: currentColor;
 }
 
 .calendar td button.today {

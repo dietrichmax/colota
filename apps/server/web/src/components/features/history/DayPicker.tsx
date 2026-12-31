@@ -34,17 +34,19 @@ type Props = {
   range: DateRange
   today: string
   onChange: (range: DateRange) => void
-  /** Day, Week, Month and Year in the dialog, on a phone, whose header is one line with this year left out. */
+  /** On a phone, where Day, Week, Month and Year stand in the dialog, and the date leaves out this year. */
   onSpan?: (span: Span) => void
 }
 
-/** The shown day or range as the page's title, which opens the presets and a calendar, with previous and next. */
+/** The shown day or range as the page's title, which opens a calendar and a computer's presets, with previous and next. */
 export function DayPicker({ range, today, onChange, onSpan }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const closeBeside = useCloseBeside(dialog)
   const date = useRef<HTMLButtonElement>(null)
   // Raised on every open, so the calendar starts afresh at the shown range.
   const [opens, setOpens] = useState(0)
+  // Forgotten on leaving History, so an import shows its days.
+  const keptDays = useRef(new Map<string, Set<string>>())
   const [custom, setCustom] = useState<CustomRange | null>(null)
   // The month the calendar shows: the shown range's end, then a date typed into a field.
   const [shown, setShown] = useState(today)
@@ -53,6 +55,8 @@ export function DayPicker({ range, today, onChange, onSpan }: Props) {
   const brief = single ? weekdayDate(range.from, today) : spanOf(range, today)
   const current = presetOf(range, today)
   const ready = custom && appliable(custom, today)
+  // On a phone the custom range has a view of its own.
+  const first = onSpan && !custom
   const error = custom && rangeError(custom, today)
 
   function show() {
@@ -71,7 +75,7 @@ export function DayPicker({ range, today, onChange, onSpan }: Props) {
     onChange(next)
     close()
   }
-  function startCustom() {
+  function toggleCustom() {
     // A range already shown opens for editing; a single day starts empty.
     const fits = range.from !== range.to && appliable({ first: range.from, last: range.to, hovered: null }, today)
     setCustom(custom ? null : { first: fits ? range.from : "", last: fits ? range.to : "", hovered: null })
@@ -111,7 +115,31 @@ export function DayPicker({ range, today, onChange, onSpan }: Props) {
       </div>
       <dialog ref={dialog} className="day-picker-dialog floating" aria-label="Choose dates" {...closeBeside}>
         <div className="day-picker-body" key={opens}>
-          {onSpan && (
+          {!onSpan ? (
+            <div className="day-picker-presets">
+              {PRESETS.map(({ preset, label }) => (
+                <button
+                  key={preset}
+                  type="button"
+                  className="pressable"
+                  aria-current={!custom && current === preset ? "true" : undefined}
+                  onClick={() => choose({ ...presetRange(preset, today), preset })}
+                >
+                  {label}
+                </button>
+              ))}
+              <button type="button" className="pressable" aria-pressed={custom !== null} onClick={toggleCustom}>
+                Custom range
+              </button>
+            </div>
+          ) : custom ? (
+            <div className="day-picker-head">
+              <IconButton label="Back" autoFocus onClick={toggleCustom}>
+                <ChevronLeftIcon />
+              </IconButton>
+              <h2>Custom range</h2>
+            </div>
+          ) : (
             <SpanSwitch
               range={range}
               onPick={(span) => {
@@ -120,25 +148,10 @@ export function DayPicker({ range, today, onChange, onSpan }: Props) {
               }}
             />
           )}
-          <div className="day-picker-presets">
-            {PRESETS.map(({ preset, label }) => (
-              <button
-                key={preset}
-                type="button"
-                className="pressable"
-                aria-current={!custom && current === preset ? "true" : undefined}
-                onClick={() => choose({ ...presetRange(preset, today), preset })}
-              >
-                {label}
-              </button>
-            ))}
-            <button type="button" className="pressable" aria-pressed={custom !== null} onClick={startCustom}>
-              Custom range
-            </button>
-          </div>
           <div className="day-picker-calendar">
             {custom && <RangeFields custom={custom} today={today} onChange={typed} />}
             <Calendar
+              keptDays={opens ? keptDays.current : null}
               marked={custom ? markedOf(custom, today) : range}
               today={today}
               start={shown}
@@ -146,19 +159,26 @@ export function DayPicker({ range, today, onChange, onSpan }: Props) {
               onPick={(date) => (custom ? setCustom(pickDay(custom, date)) : choose({ from: date, to: date }))}
               onHover={(date) => custom?.first && !custom.last && setCustom({ ...custom, hovered: date })}
             />
-            <p className={error ? "day-picker-hint error" : "day-picker-hint"} role="status">
-              {error ??
-                (!custom
-                  ? "Pick a day or a range"
-                  : !custom.first
-                    ? "Pick or type the first day"
-                    : !custom.last
-                      ? `Pick the last day, up to ${MAX_DAYS} days`
-                      : `${daysBetween(custom.first, custom.last) + 1} days`)}
-            </p>
-            <div className="actions">
+            {!first && (
+              <p className={error ? "day-picker-hint error" : "day-picker-hint"} role="status">
+                {error ??
+                  (!custom
+                    ? "Pick a day or a range"
+                    : !custom.first
+                      ? "Pick or type the first day"
+                      : !custom.last
+                        ? `Pick the last day, up to ${MAX_DAYS} days`
+                        : `${daysBetween(custom.first, custom.last) + 1} days`)}
+              </p>
+            )}
+            <div className={first ? "actions apart" : "actions"}>
+              {first && (
+                <Button variant="plain" autoFocus onClick={toggleCustom}>
+                  Custom range
+                </Button>
+              )}
               <Button variant="plain" onClick={close}>
-                Cancel
+                {first ? "Close" : "Cancel"}
               </Button>
               {custom && (
                 <Button disabled={!ready} onClick={() => ready && choose(ready)}>
