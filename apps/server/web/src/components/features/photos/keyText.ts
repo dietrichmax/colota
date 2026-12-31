@@ -12,6 +12,12 @@ const listed = (permissions: string[]) => new Intl.ListFormat("en-GB").format(pe
 
 export const NEEDED_TEXT = listed(NEEDED)
 
+/** What it also needs to upload photos. */
+export const UPLOAD = "asset.upload"
+export const ALL_TEXT = listed([...NEEDED, UPLOAD])
+
+export const mayUpload = (account: ImmichAccount) => mayDoEverything(account) || account.permissions.includes(UPLOAD)
+
 export const mayDoEverything = ({ permissions }: ImmichAccount) => permissions.includes("all")
 
 /** The permissions the key is missing, such as "asset.view and user.read", empty when it has them all. */
@@ -25,5 +31,6 @@ export function keyState(check: ImmichAccountResult): { text: string; warning: b
   if (check.kind === "refused") return { text: "no longer works", warning: true }
   if (check.kind !== "ok") return null
   const missing = missingText(check.account)
-  return missing ? { text: `missing ${missing}`, warning: true } : { text: "can view photos", warning: false }
+  if (missing) return { text: `missing ${missing}`, warning: true }
+  return { text: mayUpload(check.account) ? "can view and upload photos" : "can view photos", warning: false }
 }

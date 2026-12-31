@@ -11,13 +11,16 @@ import { dateTaken } from "../../../photos/photosByVisit.ts"
 import { clock, duration, timesOf } from "../history/entryText.ts"
 
 /** The camera's clock time, which `takenAt` holds as UTC. */
-export const timeText = ({ takenAt }: Photo) => clock(takenAt, "UTC")
+export const timeText = ({ takenAt }: Pick<Photo, "takenAt">) => clock(takenAt, "UTC")
 
 /** "Fri, 11 December 2026, 08:44". */
-export function takenText(photo: Photo): string {
+export function takenText(photo: Pick<Photo, "takenAt">): string {
   const day = formatDate(dateTaken(photo), { weekday: "short", day: "numeric", month: "long", year: "numeric" })
   return `${day}, ${timeText(photo)}`
 }
+
+/** A month such as `2026-12` in words. */
+export const monthText = (month: string) => formatDate(`${month}-01`, { month: "long", year: "numeric" })
 
 export const countText = (photos: number) => (photos === 1 ? "1 photo" : `${photos.toLocaleString()} photos`)
 

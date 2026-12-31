@@ -3,14 +3,16 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
+import type { Readable } from "node:stream"
 import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
 import { requireAdmin } from "../accounts/accounts.ts"
 import { failure } from "../errors.ts"
-import { countPhotoRead, countSessionRead } from "../http/limits.ts"
+import { countPhotoRead, countPhotoUpload, countSessionRead } from "../http/limits.ts"
 import { idParams, object } from "../http/schemas.ts"
 import { checkImmich, readImmich, storeImmich } from "../immich/immichAddress.ts"
-import { immichAccount, immichImage, immichPhotos } from "../immich/immichClient.ts"
+import { immichAccount, immichImage, immichPhotos, immichUploaded } from "../immich/immichClient.ts"
+import { MAX_PHOTO_BYTES, type Upload, uploadToImmich, withUpload } from "../immich/immichUpload.ts"
 import { originOf } from "../settings.ts"
 
 type AddressBody = { address: string; openAddress: string }
@@ -26,6 +28,23 @@ const key = { type: "string", pattern: "^[\\x21-\\x7e]{1,200}$" }
 // The `connection` that `GET /api/immich` answered when the browser read its key.
 const connection = { type: "string", maxLength: 36 }
 type Key = { key: string; connection: string }
+
+const uploadHead = object(
+  {
+    key,
+    connection,
+    name: { type: "string", minLength: 1, maxLength: 255 },
+    size: { type: "integer", minimum: 1, maximum: MAX_PHOTO_BYTES },
+    // From year 1 to 9999.
+    takenAt: { type: "integer", minimum: -62135596800, maximum: 253402300799 }
+  },
+  {
+    location: object({
+      latitude: { type: "number", minimum: -90, maximum: 90 },
+      longitude: { type: "number", minimum: -180, maximum: 180 }
+    })
+  }
+)
 
 export function immichRoutes(app: FastifyInstance, pool: Pool) {
   app.get("/api/immich", async ({ user }) => {
@@ -93,4 +112,31 @@ export function immichRoutes(app: FastifyInstance, pool: Pool) {
       return reply.header("x-content-type-options", "nosniff").type(type).send(image)
     }
   )
+
+  app.post<{ Body: Key; Params: { id: string } }>(
+    "/api/immich/photos/:id/uploaded",
+    { schema: { params: idParams, body: object({ key, connection }) } },
+    async ({ user, body, params }) => {
+      await countPhotoRead(pool, user.id)
+      return immichUploaded(await address(body), body.key, params.id)
+    }
+  )
+
+  app.register(async (scoped) => {
+    // Handed on as it arrives, so no photo is in this server's memory whole.
+    scoped.addContentTypeParser("application/octet-stream", (_request, body, done) => done(null, body))
+    scoped.post<{ Body: Readable }>(
+      "/api/immich/photos/upload",
+      {
+        // Before the body is read, so a refused one counts too.
+        onRequest: ({ user }) => countPhotoUpload(pool, user.id)
+      },
+      (request) =>
+        withUpload(request.body, async (head, photo) => {
+          if (!request.validateInput(head, uploadHead)) throw failure(400, "The head of the upload can't be read")
+          const upload = head as Upload & Key
+          return uploadToImmich(await address(upload), upload.key, upload, photo)
+        })
+    )
+  })
 }

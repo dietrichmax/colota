@@ -6,8 +6,8 @@
 import { useCallback, useState } from "react"
 import { type Immich, readImmichAccount } from "../api/immich.ts"
 import { ApiKeyDialog } from "../components/features/photos/ApiKeyDialog.tsx"
-import { HiddenPhotosRow } from "../components/features/photos/HiddenPhotosRow.tsx"
-import { keyState, mayDoEverything, NEEDED_TEXT } from "../components/features/photos/keyText.ts"
+import { ALL_TEXT, keyState, mayDoEverything, mayUpload, UPLOAD } from "../components/features/photos/keyText.ts"
+import { PhotoChoicesRows } from "../components/features/photos/PhotoChoicesRows.tsx"
 import { focusTitle, type SectionHead } from "../components/features/settings/SettingsHead.tsx"
 import { Button } from "../components/ui/Button.tsx"
 import { ConfirmDialog } from "../components/ui/ConfirmDialog.tsx"
@@ -100,8 +100,9 @@ export function PhotosTab({ head, immich, photos, recoveryKey, onHidden, onUnloc
           text={account?.email ? `As ${account.email}. ${PASS_THROUGH}` : PASS_THROUGH}
           footer={
             account &&
-            mayDoEverything(account) &&
-            `This key may do everything in Immich. One with ${NEEDED_TEXT} is enough.`
+            (mayDoEverything(account)
+              ? `This key may do everything in Immich. One with ${ALL_TEXT} is enough.`
+              : !mayUpload(account) && `To upload photos from Colota, give this key ${UPLOAD} in Immich.`)
           }
         >
           <Row label="Your API key" warning={state?.warning}>
@@ -110,7 +111,13 @@ export function PhotosTab({ head, immich, photos, recoveryKey, onHidden, onUnloc
               Change
             </Button>
           </Row>
-          {recoveryKey && <HiddenPhotosRow recoveryKey={recoveryKey} onShow={onHidden} />}
+          {recoveryKey && (
+            <PhotoChoicesRows
+              recoveryKey={recoveryKey}
+              uploads={account !== null && mayUpload(account)}
+              onHidden={onHidden}
+            />
+          )}
         </Rows>
       )}
       {(check.failed || (check.data && !state)) && (

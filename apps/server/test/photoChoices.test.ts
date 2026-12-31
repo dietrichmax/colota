@@ -7,11 +7,13 @@ import { sealJson } from "../web/src/history/sealedJson.ts"
 import {
   PHOTO_CHOICES,
   withAdded,
+  withAddsLocation,
   withHidden,
   withoutAdded,
   withPhotosMerged,
   withPlacePhotos,
-  withShown
+  withShown,
+  withUploaded
 } from "../web/src/photos/photoChoices.ts"
 import { openList, sealList } from "../web/src/utils/sealedList.ts"
 
@@ -31,6 +33,7 @@ test("the browser reads the photo choices of the test vectors", async () => {
   const [{ hidden }, { photosOff }, { added, place, month }] = photoChoices.fields.choices
   assert.deepEqual([list?.hidden, list?.placesOff], [new Set([hidden]), new Set([photosOff])])
   assert.deepEqual(list?.added, [{ photo: added, place, month }])
+  assert.equal(list?.addsLocation, false)
 })
 
 test("showing a photo or a place again undoes only that choice and keeps what a newer version wrote", async () => {
@@ -87,6 +90,27 @@ test("the photos added to a place that is merged into another are added to that 
     added.filter(({ place }) => place === PLACE).map(({ photo }) => photo),
     [PHOTO, OTHER]
   )
+})
+
+test("an uploaded photo shows at its place, also when it was hidden or added under another month before", () => {
+  const before = withHidden(withAdded(PHOTO_CHOICES.empty, PLACE, december(PHOTO)), PHOTO)
+  const list = withUploaded(before, PLACE, [{ photo: PHOTO, month: "2019-06" }])
+  assert.deepEqual(list.added, [{ photo: PHOTO, place: PLACE, month: "2019-06" }])
+  assert.equal(list.hidden.size, 0)
+})
+
+test("a location is added to uploaded photos until the user turns that off, and the choices stay", async () => {
+  const hidden = withHidden(PHOTO_CHOICES.empty, PHOTO)
+  assert.equal(hidden.addsLocation, true)
+  const off = await openList(
+    blockKey,
+    PHOTO_CHOICES,
+    await sealList(blockKey, PHOTO_CHOICES, withAddsLocation(hidden, false))
+  )
+  assert.deepEqual([off!.addsLocation, off!.hidden.size], [false, 1])
+  assert.equal(withAddsLocation(off!, false), off)
+  assert.equal(withShown(off!, PHOTO).addsLocation, false)
+  assert.deepEqual(withAddsLocation(off!, true).fields, hidden.fields)
 })
 
 test("an ID that isn't one is ignored, since a photo's goes into a request path", async () => {

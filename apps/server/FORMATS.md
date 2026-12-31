@@ -257,12 +257,13 @@ Without a `key`, or with one that breaks its rule, the user isn't connected. A l
 
 ## Photo Choices
 
-Which photos the user hid in Colota, which named places show none and which photos the user added to a place is a list of its own, which only the browser reads and replaces, at `GET` and `PUT /api/photo-choices`. It holds no key, so it survives disconnecting and a change of the Immich address, and backups contain it.
+Which photos the user hid in Colota, which named places show none, which photos the user added to a place and whether uploaded photos get a location is a list of its own, which only the browser reads and replaces, at `GET` and `PUT /api/photo-choices`. It holds no key, so it survives disconnecting and a change of the Immich address, and backups contain it.
 
 The list is sealed as the places are, with the additional data `frame(["colota/photo-choices/v1"])` and the same sizes.
 
 ```json
 {
+  "addLocation": false,
   "choices": [
     { "hidden": "8a3f5c1e-2b47-4d90-a6c8-1f7e9b0d2c34" },
     { "photosOff": "…" },
@@ -271,7 +272,9 @@ The list is sealed as the places are, with the additional data `frame(["colota/p
 }
 ```
 
-Each entry is one choice. `hidden` and `photosOff` stand alone, `added` comes with `place` and `month`:
+`addLocation` is `false` when Colota adds no location to an uploaded photo that has none. Without the field, or with any other value, it adds one.
+
+Each entry in `choices` is one choice. `hidden` and `photosOff` stand alone, `added` comes with `place` and `month`:
 
 | Field | Meaning |
 | --- | --- |

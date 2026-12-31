@@ -14,7 +14,7 @@ import { photosByEntry, type ShownPhoto } from "./photosByEntry.ts"
 export const monthOf = (date: string) => date.slice(0, 7)
 
 /** The local date a photo was taken on. */
-export const dateTaken = ({ takenAt }: Photo) => dateOf(Math.floor(takenAt / 86_400))
+export const dateTaken = ({ takenAt }: Pick<Photo, "takenAt">) => dateOf(Math.floor(takenAt / 86_400))
 
 /** The photos of a visit, or of a date on which only photos the user added to the place were taken. */
 export type PhotoGroup = { visit: Visit | null; date: string; photos: ShownPhoto[] }

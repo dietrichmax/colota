@@ -160,10 +160,12 @@ export function PlacePage({
       )}
       {place && visits && source && photos.ready && dialog === "photos" && (
         <AddPhotosDialog
+          recoveryKey={recoveryKey}
           place={place}
           visits={visits}
           source={source}
           photos={photos}
+          onUploaded={(message) => setNote({ key: `upload-${Date.now()}`, message })}
           onClose={() => setDialog(null)}
         />
       )}

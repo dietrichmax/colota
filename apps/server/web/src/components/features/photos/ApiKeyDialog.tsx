@@ -10,7 +10,7 @@ import { Button } from "../../ui/Button.tsx"
 import { Dialog } from "../../ui/Dialog.tsx"
 import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
 import { TextField } from "../../ui/TextField.tsx"
-import { missingText, NEEDED_TEXT } from "./keyText.ts"
+import { missingText, NEEDED_TEXT, UPLOAD } from "./keyText.ts"
 
 /** Null when the key can show photos, else what to fix. */
 async function problemOf(key: ImmichKey, onFailed: () => void): Promise<string | null> {
@@ -73,7 +73,7 @@ export function ApiKeyDialog({ change, connection, onKey, onFailed, onClose }: P
           autoFocus
           autoComplete="off"
           spellCheck={false}
-          hint={`Create one in Immich under Account Settings, API Keys, with ${NEEDED_TEXT}.`}
+          hint={`Create one in Immich under Account Settings, API Keys, with ${NEEDED_TEXT}. Add ${UPLOAD} to upload photos from Colota.`}
         />
         {error && <ErrorMessage>{error}</ErrorMessage>}
         <div className="actions">
