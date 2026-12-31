@@ -573,7 +573,7 @@ class LocationForegroundService : Service() {
         super.onDestroy()
     }
 
-    /** Teardown DB writes throw during a restore; the state is overwritten by the swap anyway. */
+    /** Keeps the other steps running when one throws, as a database write does during a restore. */
     private fun teardownStep(name: String, block: () -> Unit) {
         try {
             block()
@@ -1365,7 +1365,7 @@ class LocationForegroundService : Service() {
                 cm.unregisterNetworkCallback(cb)
             } catch (_: Exception) {}
         }
-        // Last: during a restore this write throws, and the callback would outlive the service
+        // Last, because it can throw and the callback above must be gone by then
         dbHelper.saveSetting(SettingsKeys.PAUSE_ZONE_WIFI_ACTIVE, "false")
     }
 

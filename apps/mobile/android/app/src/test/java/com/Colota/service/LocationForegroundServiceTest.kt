@@ -2297,7 +2297,7 @@ class LocationForegroundServiceTest {
     }
 
     @Test
-    fun `a service stopped for a restore stops watching the wifi although it cannot write`() {
+    fun `a service that ends during a restore stops watching the wifi although it cannot write`() {
         val connectivity = mockk<android.net.ConnectivityManager>(relaxed = true)
         every { service.getSystemService(Context.CONNECTIVITY_SERVICE) } returns connectivity
         val callback = mockk<android.net.ConnectivityManager.NetworkCallback>(relaxed = true)

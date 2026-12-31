@@ -78,7 +78,7 @@ class BackupServiceModuleTest {
         db = DatabaseHelper.getInstance(context)
         alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
-        // A parked executor leaves enqueued work unfinished, so a cancel stays observable
+        // This executor runs nothing, so enqueued work stays there to be cancelled
         WorkManagerTestInitHelper.initializeTestWorkManager(context, Configuration.Builder().setExecutor { }.build())
 
         mockkObject(AppLogger)
@@ -102,7 +102,7 @@ class BackupServiceModuleTest {
 
         // restoreBackup awaits the orphan sweep, which only MainApplication.onCreate starts
         BackupOrphanCleanup.start(context)
-        // An unregistered cache dir reports 0 free bytes, aborting the restore before it cancels the alarm
+        // Without this the cache folder reports 0 free bytes and the restore stops early
         ShadowStatFs.registerStats(context.cacheDir, 10_000_000, 10_000_000, 10_000_000)
 
         AutoExportScheduler.cancel(context)
@@ -209,7 +209,7 @@ class BackupServiceModuleTest {
         enableAutoExport()
         val backup = backupBytes()
         db.saveSetting(SettingsKeys.TRACKING_ENABLED, "true")
-        // Secrets fail after the swap, so the live DB is the backup's and the destination-device rule applies
+        // The credentials are written after the database was replaced
         every { anyConstructed<BackupRestorer>().restore(any(), any()) } throws
             BackupException(BackupError.SECRETS_PARTIAL, "credentials could not be applied")
 
@@ -224,7 +224,6 @@ class BackupServiceModuleTest {
         enableAutoExport()
         val backup = backupBytes()
         db.saveSetting(SettingsKeys.TRACKING_ENABLED, "true")
-        // pauseAllDbWriters throws instead of returning, which is why the flag is read before it runs
         mockkObject(LocationForegroundService.Companion)
         try {
             every { LocationForegroundService.isRunning } returns true
@@ -235,6 +234,45 @@ class BackupServiceModuleTest {
             verify(exactly = 1) { TrackingControl.start(any(), "Resumed after a failed restore") }
         } finally {
             unmockkObject(LocationForegroundService.Companion)
+        }
+    }
+
+    @Test
+    fun `a point that arrives before the service has stopped is saved, as a refused write would crash the app`() {
+        enableAutoExport()
+        val backup = backupBytes()
+        var stopping = 3
+        mockkObject(LocationForegroundService.Companion)
+        try {
+            every { LocationForegroundService.isRunning } answers {
+                if (stopping > 0) db.saveLocation(latitude = 52.0, longitude = 13.0, timestamp = 1000L + stopping--)
+                stopping > 0
+            }
+
+            assertEquals("E_BACKUP_WRONG_PASSWORD", restore(backup, "wrong".toCharArray()).rejectCode)
+
+            assertEquals(listOf(1001L, 1002L, 1003L), db.getLocationsPage(10, null).map { it["timestamp"] })
+        } finally {
+            unmockkObject(LocationForegroundService.Companion)
+        }
+    }
+
+    @Test
+    fun `nothing can be written from the wait for the Colota Server sync on`() {
+        enableAutoExport()
+        val backup = backupBytes()
+        var refused = false
+        mockkObject(ColotaSync.Companion)
+        try {
+            coEvery { ColotaSync.awaitIdle() } answers {
+                refused = runCatching { db.saveLocation(latitude = 52.0, longitude = 13.0, timestamp = 1000L) }.isFailure
+            }
+
+            assertTrue(restore(backup, password).resolved)
+
+            assertTrue(refused)
+        } finally {
+            unmockkObject(ColotaSync.Companion)
         }
     }
 
@@ -257,7 +295,7 @@ class BackupServiceModuleTest {
         enableAutoExport()
         val backup = backupBytes()
         db.saveSetting(SettingsKeys.TRACKING_ENABLED, "true")
-        // Left false, the watchdog the denied start arms disarms itself on its first tick
+        // The watchdog only retries while the flag is true
         every { TrackingControl.start(any(), any()) } just Runs
 
         restore(backup, "wrong".toCharArray())
@@ -275,7 +313,7 @@ class BackupServiceModuleTest {
         val denied = restore(backup, "wrong".toCharArray())
         assertEquals("E_BACKUP_WRONG_PASSWORD", denied.rejectCode)
 
-        // An escaping resume would strand operationMutex and lock out every later backup and restore
+        // An exception here would leave operationMutex locked for every later backup and restore
         every { TrackingControl.start(any(), any()) } just Runs
         val next = restore(backup, "wrong".toCharArray())
         assertEquals("E_BACKUP_WRONG_PASSWORD", next.rejectCode)
@@ -289,7 +327,7 @@ class BackupServiceModuleTest {
         assertNotEquals(name, oneSecondLater)
     }
 
-    // promise.resolve fires before the finally re-arms, so the re-arm needs its own latch
+    // The promise resolves before the finally sets the alarm, so the alarm has its own latch
     private fun restore(backup: ByteArray, pw: CharArray): Outcome {
         val outcome = Outcome()
         every { AutoExportScheduler.scheduleNext(any()) } answers {
@@ -315,8 +353,7 @@ class BackupServiceModuleTest {
         return outcome
     }
 
-    // The resume runs after both latches; the mutex is released by the finally's last statement,
-    // which makes "the whole finally is done" observable instead of a guessed delay.
+    // The finally frees the mutex last, so a free mutex means all of it has run
     private fun awaitIdle() {
         val field = BackupServiceModule::class.java.getDeclaredField("operationMutex")
         field.isAccessible = true
