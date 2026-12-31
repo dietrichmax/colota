@@ -4,6 +4,7 @@
  */
 
 import { failure } from "../errors.ts"
+import { textOf } from "../http/textOf.ts"
 
 /** A photo of the key's user. `takenAt` is the camera's local time read as UTC seconds, as many store no time zone. */
 export type Photo = { id: string; takenAt: number; latitude?: number; longitude?: number; camera: boolean }
@@ -75,21 +76,9 @@ export async function ask(
   throw failure(gone ? 404 : 502, `Immich answered with status ${response.status}`)
 }
 
-/** The body's text, read only up to `MAX_JSON_BYTES`, so an answer that never ends can't fill the memory. */
-async function textOf(response: Response): Promise<string> {
-  const parts: Uint8Array[] = []
-  let size = 0
-  for await (const part of response.body ?? []) {
-    size += part.length
-    if (size > MAX_JSON_BYTES) throw new Error("too long")
-    parts.push(part)
-  }
-  return Buffer.concat(parts).toString()
-}
-
 /** The body as JSON. One that isn't JSON, such as a proxy's error page, or that `valid` refuses is a 502. */
 export async function json<T>(response: Response, valid: (body: T | null) => boolean | undefined): Promise<T> {
-  const body = await textOf(response)
+  const body = await textOf(response, MAX_JSON_BYTES)
     .then((text) => JSON.parse(text) as T)
     .catch(() => null)
   if (!valid(body)) throw failure(502, "Immich's answer can't be read")

@@ -8,7 +8,7 @@ import type { Me } from "../../../api/request.ts"
 import type { SettingsData } from "../../../hooks/useSettingsData.ts"
 import type { SettingsTab } from "../../../utils/route.ts"
 import { sizeText } from "../../../utils/sizeText.ts"
-import { fileWhenText } from "../backups/backupText.ts"
+import { rowWhenText, newestBackup } from "../backups/backupText.ts"
 import { entriesText } from "../history/trashText.ts"
 import { basemapHost } from "../map/basemapHost.ts"
 
@@ -31,7 +31,8 @@ export function settingsValues(me: Me, loaded: Loaded, now = Date.now()): Partia
   const photos = loaded.photos?.data
   const immich = loaded.immich?.data
   const backups = loaded.backups?.data
-  const newest = backups?.files.find((file) => "kind" in file)
+  const newest = newestBackup(backups?.files ?? [])
+  const newVersion = loaded.updates?.data?.newest?.version
   return {
     account: me.email,
     phones: devices && (devices.length > 1 ? devices.length.toLocaleString() : (devices[0]?.name ?? "none")),
@@ -42,7 +43,7 @@ export function settingsValues(me: Me, loaded: Loaded, now = Date.now()): Partia
     users: loaded.users?.data?.length.toLocaleString(),
     map: map ? basemapHost(map.map) : undefined,
     immich: immich === undefined ? undefined : immich ? hostOf(immich) : "not connected",
-    backups: newest && fileWhenText(newest.createdAt, now).replace(/^(Today|Yesterday)/, (day) => day.toLowerCase()),
-    updates: me.version
+    backups: newest && rowWhenText(newest.createdAt, now),
+    updates: newVersion ? `${newVersion} is out` : me.version
   }
 }

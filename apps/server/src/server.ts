@@ -14,6 +14,7 @@ import { deleteExpiredSeeds } from "./accounts/expiredSeeds.ts"
 import { smtpMailer } from "./mail/mail.ts"
 import { readSettings } from "./settings.ts"
 import { afterAWholeInterval, mailSilentPhones } from "./devices/silentPhones.ts"
+import { UpdateCheck } from "./updates/updateCheck.ts"
 import { VERSION } from "./version.ts"
 import { loadWeb } from "./web/files.ts"
 
@@ -48,6 +49,9 @@ async function start() {
     backups.runScheduled().catch((error: Error) => console.error(`Scheduled backup: ${error.message}`))
   void backUp()
   setInterval(backUp, 60 * 1000).unref()
+  const updates = new UpdateCheck(pool)
+  void updates.run()
+  setInterval(() => void updates.run(), 24 * 60 * 60 * 1000).unref()
   if (mailer) {
     const tick = afterAWholeInterval(
       () =>
@@ -65,7 +69,7 @@ async function start() {
   const webDir = join(import.meta.dirname, "web")
   const web = loadWeb(webDir)
   if (!web) console.warn(`No web UI in ${webDir}, so the server answers only the API`)
-  const app = buildApp(pool, process.env, web, mailer, backups)
+  const app = buildApp(pool, process.env, web, mailer, backups, updates)
 
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.once(signal, () => void app.close().then(() => pool.end()))

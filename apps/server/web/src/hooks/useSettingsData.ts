@@ -9,6 +9,7 @@ import { listDevices, listLiveLinks } from "../api/devices.ts"
 import { readStorage, readTrash } from "../api/history.ts"
 import { readImmich } from "../api/immich.ts"
 import { readMap } from "../api/map.ts"
+import { readUpdates } from "../api/updates.ts"
 import { listUsers } from "../api/users.ts"
 import { readPhotoList } from "../photos/photoList.ts"
 import { useLoad } from "./useLoad.ts"
@@ -40,7 +41,8 @@ export function useSettingsData(admin: boolean, recoveryKey: Uint8Array | null) 
     trash: useLoad(readTrash),
     users: useLoad(admin ? listUsers : notForUsers),
     map: useLoad(admin ? readMap : notForUsers),
-    backups: useLoad(admin ? readBackups : notForUsers)
+    backups: useLoad(admin ? readBackups : notForUsers),
+    updates: useLoad(admin ? readUpdates : notForUsers)
   }
 }
 

@@ -6,6 +6,7 @@ import type { Storage } from "../web/src/api/history.ts"
 import type { Immich } from "../web/src/api/immich.ts"
 import type { MapSource } from "../web/src/api/map.ts"
 import type { Me } from "../web/src/api/request.ts"
+import type { Updates } from "../web/src/api/updates.ts"
 import { settingsValues } from "../web/src/components/features/settings/settingsValues.ts"
 import { PHOTO_LIST, withKey } from "../web/src/photos/photoList.ts"
 
@@ -71,4 +72,13 @@ test("Backups shows the newest one the server can read, since a damaged file is 
   const backups = { files: [damaged, good] as BackupFile[] } as Backups
   const time = at.toLocaleTimeString(undefined, { timeStyle: "short" })
   assert.equal(settingsValues(me, { backups: { data: backups } }, NOW).backups, `yesterday, ${time}`)
+})
+
+test("Updates names a newer version, and the running one while there is none or the check is off", () => {
+  const updatesOf = (data: Updates | null) => settingsValues(me, { updates: { data } }).updates
+  const newest = { version: "0.2.0", date: "2027-02-01", text: "Faster." }
+  const checkedAt = new Date(NOW).toISOString()
+  assert.equal(updatesOf({ on: true, checkedAt, newest }), "0.2.0 is out")
+  assert.equal(updatesOf({ on: true, checkedAt, newest: null }), "0.1.0")
+  assert.equal(updatesOf({ on: false, checkedAt: null, newest: null }), "0.1.0")
 })

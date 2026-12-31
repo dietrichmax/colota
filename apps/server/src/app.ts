@@ -24,20 +24,29 @@ import { sessionRoutes } from "./routes/sessions.ts"
 import { storageRoutes } from "./routes/storage.ts"
 import { trashRoutes } from "./routes/trash.ts"
 import { unlockRoutes } from "./routes/unlock.ts"
+import { updateRoutes } from "./routes/updates.ts"
 import { userRoutes } from "./routes/users.ts"
 import { webRoutes } from "./routes/web.ts"
 import { BackupJobs } from "./backups/backupJobs.ts"
 import { backupRoutes } from "./routes/backups.ts"
 import { setupRoutes } from "./routes/setup.ts"
 import { readSettings, type Settings } from "./settings.ts"
+import { UpdateCheck } from "./updates/updateCheck.ts"
 import type { WebFiles } from "./web/files.ts"
 import { MapSources } from "./web/mapSource.ts"
 
 /**
- * Without a `mailer` no mail goes out; `server.ts` makes it from the SMTP settings and passes the `backups` it runs
- * the daily backup with.
+ * Without a `mailer` no mail goes out; `server.ts` makes it from the SMTP settings and passes the `backups` and
+ * `updates` it runs every day.
  */
-export function buildApp(pool: Pool, settings: Settings = {}, web?: WebFiles, mailer?: Mailer, backups?: BackupJobs) {
+export function buildApp(
+  pool: Pool,
+  settings: Settings = {},
+  web?: WebFiles,
+  mailer?: Mailer,
+  backups?: BackupJobs,
+  updates = new UpdateCheck(pool)
+) {
   const { trustProxy, setupToken, userLimit, url, backupDir } = readSettings(settings)
 
   // Fastify's request log would write URLs and client addresses. An idle connection is closed after 90 seconds, which
@@ -66,6 +75,7 @@ export function buildApp(pool: Pool, settings: Settings = {}, web?: WebFiles, ma
   sessionRoutes(app, pool)
   checkRoutes(app, pool, mailer, backupDir)
   backupRoutes(app, pool, jobs)
+  updateRoutes(app, pool, updates)
   const mapSources = new MapSources(pool, jobs)
   mapRoutes(app, pool, mapSources)
   // So no request waits on the database for it, as one would on a restore's locks.

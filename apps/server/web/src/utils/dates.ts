@@ -28,6 +28,14 @@ export const weekdayDate = (date: string, today: string) =>
     year: date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric"
   })
 
+/** "10 December", with the year only when it isn't this one. */
+export const monthDate = (date: string, today: string) =>
+  formatDate(date, {
+    day: "numeric",
+    month: "long",
+    year: date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric"
+  })
+
 export const longDate = (date: string) =>
   noon(date).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })
 

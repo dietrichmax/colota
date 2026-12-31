@@ -228,7 +228,9 @@ export function SettingsPage({
               onRestored={() => Object.values(data).forEach(({ reload }) => reload())}
             />
           )}
-          {shown === "updates" && <UpdatesTab version={me.version} head={head} backups={data.backups} />}
+          {shown === "updates" && (
+            <UpdatesTab version={me.version} head={head} backups={data.backups} updates={data.updates} />
+          )}
         </div>
       )}
     </div>
