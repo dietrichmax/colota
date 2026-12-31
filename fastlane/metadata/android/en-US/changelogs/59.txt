@@ -4,6 +4,7 @@
 - The day's points open as a table from the top of that list
 - Points no longer count as sent when the server redirects to a login page. Colota doesn't follow redirects anymore, so enter the final address
 - Map credits open https links only. Any other credit shows as text
+- Fixed a rare crash when restoring a backup while tracking is on
 - An import error in the log no longer quotes the file. A user and password in the endpoint address are masked there
 - Restoring a backup and reading an import file stop with a message before the storage is full
 - Test connection sends the battery, altitude and speed of your latest point instead of 0

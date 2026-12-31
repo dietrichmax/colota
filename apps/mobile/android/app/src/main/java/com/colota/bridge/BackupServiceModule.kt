@@ -59,16 +59,16 @@ class BackupServiceModule(reactContext: ReactApplicationContext) :
         private const val TAG = "BackupServiceModule"
         private const val PENDING_BACKUP_FILE = "pending_backup.colota"
 
-        // Backup pipeline holds DB snapshot + zip + encrypted file simultaneously.
+        // The database copy, the zip and the encrypted file exist at the same time
         private const val BACKUP_FREE_SPACE_MULTIPLIER = 3
         private const val BACKUP_FREE_SPACE_HEADROOM_BYTES = 50L * 1024 * 1024
 
-        // Cloud DocumentsProviders (Drive, MTP) often don't expose OpenableColumns.SIZE.
-        // Use this ceiling as the assumed size so an opaque multi-gigabyte file can't fill the cache mid-decrypt.
+        // Assumed when the provider (Drive, MTP) does not report the file size
         private const val UNKNOWN_BACKUP_SIZE_CEILING_BYTES = 2L * 1024 * 1024 * 1024
 
         private const val SERVICE_STOP_TIMEOUT_MS = 5_000L
         private const val SERVICE_STOP_POLL_MS = 50L
+        private const val LAST_WRITE_MS = 500L
 
         private const val MIME_BACKUP = "application/octet-stream"
 
@@ -122,8 +122,7 @@ class BackupServiceModule(reactContext: ReactApplicationContext) :
         }
     }
 
-    // Password arrives as Array<Number> of UTF-16 code units so the JVM never holds
-    // a non-wipeable String. Convert to CharArray immediately and wipe in finally.
+    // The password comes as an array of UTF-16 codes, because a String can't be wiped from memory
     @ReactMethod
     fun createBackup(uriString: String, passwordCodes: ReadableArray, promise: Promise) {
         val passwordChars = readableArrayToCharArray(passwordCodes)
@@ -144,7 +143,7 @@ class BackupServiceModule(reactContext: ReactApplicationContext) :
             return
         }
         scope.launch {
-            // Block until the orphan sweep finishes so it can't delete temp dirs we're about to create.
+            // Or the cleanup at app start could delete the temp folders of this backup
             BackupOrphanCleanup.awaitComplete()
             if (!operationMutex.tryLock()) {
                 Arrays.fill(passwordChars, 0.toChar())
@@ -163,7 +162,7 @@ class BackupServiceModule(reactContext: ReactApplicationContext) :
                     BackupBuilder(reactApplicationContext).build(out, passwordChars)
                 }
 
-                // Stage locally first so a crash mid-encrypt doesn't leave a half-written SAF file.
+                // The chosen file is written last, so a crash while encrypting leaves no partial file there
                 safCopyStarted = true
                 val resolver = reactApplicationContext.contentResolver
                 resolver.openOutputStream(uri, "wt")?.use { safOut ->
@@ -190,10 +189,7 @@ class BackupServiceModule(reactContext: ReactApplicationContext) :
         }
     }
 
-    /**
-     * Reads the manifest and stops. No foreground service, no writer pause, nothing extracted, so a
-     * wrong password costs a retry rather than a stopped recording.
-     */
+    /** Reads only the manifest, so a wrong password does not stop the tracking. */
     @ReactMethod
     fun describeBackup(uriString: String, passwordCodes: ReadableArray, promise: Promise) {
         val passwordChars = readableArrayToCharArray(passwordCodes)
@@ -251,7 +247,7 @@ class BackupServiceModule(reactContext: ReactApplicationContext) :
 
                 startForegroundOnMain(AppLanguage.context(reactApplicationContext).getString(R.string.backup_restoring))
 
-                // Read before pauseAllDbWriters clears it, and outside it so a straggler timeout still resumes.
+                // Read here, since pauseAllDbWriters clears it and can throw
                 trackingWasEnabled = DatabaseHelper.getInstance(reactApplicationContext)
                     .getSetting(SettingsKeys.TRACKING_ENABLED, "false") == "true"
                 pauseAllDbWriters()
@@ -261,15 +257,14 @@ class BackupServiceModule(reactContext: ReactApplicationContext) :
                 input.use { BackupRestorer(reactApplicationContext).restore(it, passwordChars) }
                 dbReplaced = true
 
-                // Swap is done; clear the writer block so the post-restore saveSetting can land on the new DB.
+                // The database is replaced; the saveSetting in the finally needs to write again
                 DatabaseHelper.setRestoreInProgress(false)
 
                 promise.resolve(true)
             } catch (e: Exception) {
                 if (e is BackupException && e.error == BackupError.SECRETS_PARTIAL) dbReplaced = true
                 AppLogger.e(TAG, "restoreBackup failed", e)
-                // A caller cannot tell from an ordinary code whether the swap already happened, and
-                // the answer decides whether it reloads the bundle.
+                // The app reloads only if the database was replaced, so that failure has its own code
                 val code = if (dbReplaced && !(e is BackupException && e.error == BackupError.SECRETS_PARTIAL)) {
                     "E_BACKUP_RESTORED_INCOMPLETE"
                 } else {
@@ -280,15 +275,13 @@ class BackupServiceModule(reactContext: ReactApplicationContext) :
                 Arrays.fill(passwordChars, 0.toChar())
                 BackupForegroundService.stop(reactApplicationContext)
                 DatabaseHelper.setRestoreInProgress(false)
-                // pauseAllDbWriters cancels the alarm before the restore can fail, so the re-arm belongs here.
+                // Also after a failed restore, since pauseAllDbWriters cancelled the alarm
                 try {
                     AutoExportScheduler.scheduleNext(reactApplicationContext)
                 } catch (e: Exception) {
                     AppLogger.w(TAG, "scheduleNext failed after restore: ${e.message}")
                 }
-                // Once the database is the backup's, the destination-device rule applies and tracking stays off.
-                // In the finally, not the try: a throw after the swap would otherwise leave the flag
-                // as the archive carried it and recording could resume at the next revive.
+                // Tracking stays off after a restore, also when a later step failed. The backup may have it on.
                 if (dbReplaced) {
                     try {
                         DatabaseHelper.getInstance(reactApplicationContext)
@@ -297,11 +290,11 @@ class BackupServiceModule(reactContext: ReactApplicationContext) :
                         AppLogger.w(TAG, "Could not clear tracking_enabled after restore: ${e.message}")
                     }
                 }
-                // Not in the catch: every saveSetting here is gated until the finally clears restoreInProgress.
+                // Not in the catch, where saveSetting still throws
                 if (!dbReplaced && trackingWasEnabled) {
                     try {
-                        // A denied startForeground returns before the service writes the flag, and the
-                        // watchdog it arms disarms itself while the flag still reads false.
+                        // If Android refuses the start, the service does not write the flag, and the watchdog
+                        // only retries while it is true
                         DatabaseHelper.getInstance(reactApplicationContext)
                             .saveSetting(SettingsKeys.TRACKING_ENABLED, "true")
                         TrackingControl.start(reactApplicationContext, "Resumed after a failed restore")
@@ -315,29 +308,24 @@ class BackupServiceModule(reactContext: ReactApplicationContext) :
         }
     }
 
-    // Called by JS after the success alert is dismissed so the alert isn't torn down by reload.
+    // Called once the success message is closed, because the reload would remove it
     @ReactMethod
     fun applyRestore(promise: Promise) {
         reloadReactNative()
         promise.resolve(true)
     }
 
-    // Aborts the restore if a writer doesn't stop in time; a live writer racing the swap can corrupt the new DB.
+    // Throws if a writer does not stop in time, since it could damage the new database
     private suspend fun pauseAllDbWriters() {
         val ctx = reactApplicationContext
         val wm = WorkManager.getInstance(ctx.applicationContext)
 
-        // Persist tracking-disabled to the live DB before gating writers so a later failure
-        // here can't leave TRACKING_ENABLED=true with the service stopped, which would
-        // resurrect tracking on next boot without the user knowing the restore aborted.
+        // First, or a failure below would leave tracking marked as on with the service stopped
         DatabaseHelper.getInstance(ctx).saveSetting(SettingsKeys.TRACKING_ENABLED, "false")
-
-        // Block JS-bridge writers before stopping native writers so the gap can't be back-filled.
-        DatabaseHelper.setRestoreInProgress(true)
 
         try {
             AutoExportScheduler.cancel(ctx)
-            // WorkManager auto-tags every request with the worker's class name; covers manual + alarm-fired paths.
+            // WorkManager tags every request with the class name, so this covers manual and scheduled exports
             wm.cancelAllWorkByTag(AutoExportWorker::class.java.name)
         } catch (e: Exception) {
             AppLogger.w(TAG, "Failed to cancel work: ${e.message}")
@@ -352,20 +340,23 @@ class BackupServiceModule(reactContext: ReactApplicationContext) :
         ) {
             delay(SERVICE_STOP_POLL_MS)
         }
-        val remaining = (deadline - System.currentTimeMillis()).coerceAtLeast(SERVICE_STOP_POLL_MS)
-        val colotaIdle = withTimeoutOrNull(remaining) { ColotaSync.awaitIdle() } != null
-        val stragglers = buildList {
+        // Time for a write that was running when the service stopped
+        delay(LAST_WRITE_MS)
+        val running = buildList {
             if (LocationForegroundService.isRunning) add("location service")
             if (AutoExportWorker.isRunning) add("auto-export worker")
-            if (!colotaIdle) add("Colota Server sync")
         }
-        if (stragglers.isNotEmpty()) {
-            throw IllegalStateException(
-                "Refusing to restore: ${stragglers.joinToString(", ")} still running " +
-                        "after ${SERVICE_STOP_TIMEOUT_MS}ms"
-            )
-        }
+        if (running.isNotEmpty()) refuseRestore(running.joinToString(", "))
+
+        // After the service has stopped, because a refused write crashes it
+        DatabaseHelper.setRestoreInProgress(true)
+
+        val remaining = (deadline - System.currentTimeMillis()).coerceAtLeast(SERVICE_STOP_POLL_MS)
+        withTimeoutOrNull(remaining) { ColotaSync.awaitIdle() } ?: refuseRestore("Colota Server sync")
     }
+
+    private fun refuseRestore(running: String): Nothing =
+        throw IllegalStateException("Refusing to restore: $running still running after ${SERVICE_STOP_TIMEOUT_MS}ms")
 
     private fun ensureFreeSpaceForRestore(uri: Uri) {
         val resolver = reactApplicationContext.contentResolver
@@ -378,8 +369,6 @@ class BackupServiceModule(reactContext: ReactApplicationContext) :
             -1L
         }
 
-        // Fall back to a hard ceiling when the provider hides SIZE; otherwise an opaque
-        // multi-GB file would skip this check and fill the cache partition mid-decrypt.
         val effectiveSize = if (backupSize > 0) backupSize else UNKNOWN_BACKUP_SIZE_CEILING_BYTES
         val needed = effectiveSize * 2 + BACKUP_FREE_SPACE_HEADROOM_BYTES
         val cacheDir = reactApplicationContext.cacheDir
@@ -394,7 +383,7 @@ class BackupServiceModule(reactContext: ReactApplicationContext) :
         }
     }
 
-    // Some OEM ROMs reject FGS starts from background threads.
+    // Some phones refuse a foreground service start from a background thread
     private suspend fun startForegroundOnMain(message: String) {
         withContext(Dispatchers.Main) {
             BackupForegroundService.start(reactApplicationContext, message)
@@ -412,10 +401,7 @@ class BackupServiceModule(reactContext: ReactApplicationContext) :
         }
     }
 
-    // Some SAF providers (Drive, MTP) refuse deleteDocument on CREATE_DOCUMENT URIs;
-    // truncating to 0 bytes is better than leaving a partial blob that looks legitimate.
-    // Returns true if the partial file was deleted or truncated, false if cleanup failed
-    // and a partial blob is still on disk - the caller surfaces that to the user.
+    // Empties the file where the provider (Drive, MTP) refuses to delete it. False if the partial backup is still there.
     private fun cleanupPartialSafBackup(uri: Uri): Boolean {
         val resolver = reactApplicationContext.contentResolver
         val deleted = try {
