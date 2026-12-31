@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import type { NamedPlace } from "../../../packages/shared/src/places.ts"
 import type { Photo } from "../web/src/api/immich.ts"
-import { PHOTO_CHOICES } from "../web/src/photos/photoChoices.ts"
+import { PHOTO_CHOICES, withAdded, withHidden } from "../web/src/photos/photoChoices.ts"
 import { nextMonth, photosByVisit } from "../web/src/photos/photosByVisit.ts"
 import type { Visit } from "../web/src/places/visits.ts"
 
@@ -33,9 +33,9 @@ const visit = (date: string): Visit => ({
 const photo = (at: string): Photo => ({ id: at, takenAt: Date.parse(`${at}:00Z`) / 1000, camera: true })
 
 const visits = ["2026-12-01", "2026-11-30", "2026-11-02"].map(visit)
-const ids = (months: [string, Photo[]][]) =>
-  photosByVisit(visits, [cafe], new Map(months), PHOTO_CHOICES.empty).map(({ visit, photos }) => [
-    visit.date,
+const ids = (months: [string, Photo[]][], choices = PHOTO_CHOICES.empty) =>
+  photosByVisit(cafe, visits, [cafe], new Map(months), choices).map(({ date, photos }) => [
+    date,
     photos.map(({ id }) => id)
   ])
 
@@ -83,19 +83,54 @@ test("a photo from the night before the clocks go back counts for one visit, als
     ["2026-11", [late]],
     ["2026-10", [late]]
   ])
-  assert.deepEqual(photosByVisit([change, before], [cafe], months, PHOTO_CHOICES.empty), [
-    { visit: before, photos: [late] }
+  assert.deepEqual(photosByVisit(cafe, [change, before], [cafe], months, PHOTO_CHOICES.empty), [
+    { visit: before, date: "2026-10-31", photos: [late] }
   ])
 })
 
+const ADDED = "8a3f5c1e-2b47-4d90-a6c8-1f7e9b0d2c34"
+const added = (at: string): Photo => ({ ...photo(at), id: ADDED, camera: false })
+const withIt = (month: string) => withAdded(PHOTO_CHOICES.empty, cafe.id, [{ photo: ADDED, month }])
+
+test("an added photo from around a visit shows with it, any other one under its own date", () => {
+  const around: [string, Photo[]][] = [["2026-11", [photo("2026-11-02T08:30"), added("2026-11-02T09:55")]]]
+  assert.deepEqual(ids(around, withIt("2026-11")), [["2026-11-02", [ADDED, "2026-11-02T08:30"]]])
+
+  const between: [string, Photo[]][] = [["2026-11", [photo("2026-11-02T08:30"), added("2026-11-20T18:00")]]]
+  assert.deepEqual(ids(between, withIt("2026-11")), [
+    ["2026-11-20", [ADDED]],
+    ["2026-11-02", ["2026-11-02T08:30"]]
+  ])
+  // Without a visit the open photo names the place in its place.
+  const [alone] = photosByVisit(cafe, visits, [cafe], new Map(between), withIt("2026-11"))
+  assert.equal(alone.photos[0].addedTo?.id, cafe.id)
+  assert.deepEqual(ids(between, withHidden(withIt("2026-11"), ADDED)), [["2026-11-02", ["2026-11-02T08:30"]]])
+})
+
+/** 30 months with a visit, the newest first. */
+const months = Array.from({ length: 30 }, (_, i) => new Date(Date.UTC(2026, 11 - i)).toISOString().slice(0, 7))
+const readOf = (...months: string[]) => new Map(months.map((month) => [month, []]))
+const first = { months: 12, photos: 5 }
+const none = new Set<string>()
+
 test("the search ends at five photos or twelve months, and Show older photos goes on after them", () => {
-  const months = Array.from({ length: 30 }, (_, i) => `month ${i}`)
-  const read = (count: number) => new Map(months.slice(0, count).map((month) => [month, []]))
-  const first = { months: 12, photos: 5 }
-  assert.equal(nextMonth(months, read(0), 0, first), "month 0")
-  assert.equal(nextMonth(months, read(3), 4, first), "month 3")
-  assert.equal(nextMonth(months, read(3), 5, first), undefined)
-  assert.equal(nextMonth(months, read(12), 0, first), undefined)
-  assert.equal(nextMonth(months, read(12), 70, { months: 24, photos: Infinity }), "month 12")
-  assert.equal(nextMonth(months, read(30), 0, { months: 36, photos: Infinity }), undefined)
+  const read = (count: number) => readOf(...months.slice(0, count))
+  assert.equal(nextMonth(months, none, read(0), 0, first), "2026-12")
+  assert.equal(nextMonth(months, none, read(3), 4, first), "2026-09")
+  assert.equal(nextMonth(months, none, read(3), 5, first), undefined)
+  assert.equal(nextMonth(months, none, read(12), 0, first), undefined)
+  assert.equal(nextMonth(months, none, read(12), 70, { months: 24, photos: Infinity }), "2025-12")
+  assert.equal(nextMonth(months, none, read(30), 0, { months: 36, photos: Infinity }), undefined)
+})
+
+test("older months opened under All photos take no month from the newest twelve", () => {
+  const read = readOf(...months.slice(0, 9), ...months.slice(20, 23))
+  assert.equal(nextMonth(months, none, read, 0, first), months[9])
+  assert.equal(nextMonth(months, none, readOf(...months.slice(0, 12), ...months.slice(20, 23)), 0, first), undefined)
+})
+
+test("a month with an added photo is read also when it is older than the newest twelve, and one among them searches no further", () => {
+  const read = readOf(...months.slice(0, 12))
+  assert.equal(nextMonth(months, new Set([months[4], months[25]]), read, 1, first), months[25])
+  assert.equal(nextMonth(months, new Set([months[4]]), read, 1, first), undefined)
 })

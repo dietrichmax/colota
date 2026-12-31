@@ -6,7 +6,9 @@ import { blockKeyOf } from "../web/src/history/keys.ts"
 import { sealJson } from "../web/src/history/sealedJson.ts"
 import {
   PHOTO_CHOICES,
+  withAdded,
   withHidden,
+  withoutAdded,
   withPhotosMerged,
   withPlacePhotos,
   withShown
@@ -26,12 +28,13 @@ test("the browser reads the photo choices of the test vectors", async () => {
     readFileSync(new URL("../../../fixtures/server/v2.json", import.meta.url), "utf8")
   )
   const list = await openList(await blockKeyOf(fromBase64(seed.seed)), PHOTO_CHOICES, photoChoices.bytes)
-  const [{ hidden }, { photosOff }] = photoChoices.fields.choices
+  const [{ hidden }, { photosOff }, { added, place, month }] = photoChoices.fields.choices
   assert.deepEqual([list?.hidden, list?.placesOff], [new Set([hidden]), new Set([photosOff])])
+  assert.deepEqual(list?.added, [{ photo: added, place, month }])
 })
 
 test("showing a photo or a place again undoes only that choice and keeps what a newer version wrote", async () => {
-  const later = { choices: [{ photo: PHOTO, place: PLACE, added: "by a newer version" }], other: 1 }
+  const later = { choices: [{ note: "by a newer version", place: PLACE }], other: 1 }
   const before = (await opened(later))!
   const chosen = withPlacePhotos(withHidden(withHidden(before, PHOTO), OTHER), PLACE, false)
 
@@ -60,8 +63,40 @@ test("photos off at either of two merged places are off at the one that stays", 
   assert.equal(withPhotosMerged(PHOTO_CHOICES.empty, PLACE, otherPlace), PHOTO_CHOICES.empty)
 })
 
+const OTHER_PLACE = "AAAAAAAAAAAAAAAAAAAABA"
+const december = (...photos: string[]) => photos.map((photo) => ({ photo, month: "2026-12" }))
+
+test("a photo is added to a place once, to several places, and removed from one of them only", () => {
+  const added = withAdded(PHOTO_CHOICES.empty, PLACE, december(PHOTO, OTHER))
+  assert.equal(withAdded(added, PLACE, december(PHOTO)), added)
+  const both = withAdded(added, OTHER_PLACE, december(PHOTO))
+  const left = withoutAdded(both, PLACE, [PHOTO])
+  assert.deepEqual(
+    left.added.map(({ photo, place }) => [photo, place]),
+    [
+      [OTHER, PLACE],
+      [PHOTO, OTHER_PLACE]
+    ]
+  )
+})
+
+test("the photos added to a place that is merged into another are added to that one", () => {
+  const list = withAdded(withAdded(PHOTO_CHOICES.empty, PLACE, december(PHOTO)), OTHER_PLACE, december(PHOTO, OTHER))
+  const { added } = withPhotosMerged(list, PLACE, OTHER_PLACE)
+  assert.deepEqual(
+    added.filter(({ place }) => place === PLACE).map(({ photo }) => photo),
+    [PHOTO, OTHER]
+  )
+})
+
 test("an ID that isn't one is ignored, since a photo's goes into a request path", async () => {
   const list = await opened({ choices: [{ hidden: "../../users" }, { hidden: 1 }, { photosOff: "home" }, null, "x"] })
   assert.deepEqual([list?.hidden.size, list?.placesOff.size], [0, 0])
+  const wrong = [
+    { added: "../../users", place: PLACE, month: "2026-12" },
+    { added: PHOTO, place: "home", month: "2026-12" },
+    { added: PHOTO, place: PLACE, month: "2026-13" }
+  ]
+  assert.deepEqual((await opened({ choices: wrong }))?.added, [])
   assert.equal(await opened({ hidden: [] }), null)
 })

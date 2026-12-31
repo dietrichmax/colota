@@ -300,9 +300,13 @@ const photos = Buffer.concat([
   encrypt(blockKey, photosIv, photosPlaintext, frame([Buffer.from("colota/photos/v1")]))
 ])
 
-// The user hid a photo in Colota and turned photos off at the first place.
+// The user hid a photo in Colota, turned photos off at the first place and added a photo to it.
 const photoChoicesFields = {
-  choices: [{ hidden: "8a3f5c1e-2b47-4d90-a6c8-1f7e9b0d2c34" }, { photosOff: placesFields.places[0].id }]
+  choices: [
+    { hidden: "8a3f5c1e-2b47-4d90-a6c8-1f7e9b0d2c34" },
+    { photosOff: placesFields.places[0].id },
+    { added: "0b9d1c2e-7f36-4a58-8e21-5c4d3b2a1f60", place: placesFields.places[0].id, month: "2026-12" }
+  ]
 }
 const photoChoicesPlaintext = Buffer.alloc(1024, " ")
 photoChoicesPlaintext.write(JSON.stringify(photoChoicesFields))

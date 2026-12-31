@@ -224,12 +224,19 @@ Only your own photos show, without archived and deleted ones, videos and those a
 
 The page of a place looks through the months you were there, newest first, until it has found five photos or searched twelve months. **All** or the number on the last photo opens the photos by visit, and **Show older photos** there loads the next twelve months.
 
+To add a photo that doesn't show at a place by itself, select **Add photos** on the page of the place:
+
+- **Around your visits** lists photos taken up to 1 hour before or after a visit and up to 500 m outside the place. Those without a location need to name a camera.
+- **All photos** lists your photos of one month, without the hidden ones.
+
+An added photo shows on the page of the place. If it was taken up to 1 hour before or after a visit, it also shows at that visit in the history, and no longer on the trip. You can add a photo to several places. To take it out again, open the photo and select **Remove from** with the name of the place. Adding and removing change nothing in Immich.
+
 To leave photos out:
 
 - **Hide in Colota** below an open photo hides it everywhere in Colota. It stays in Immich. **Settings**, **Photos**, **Hidden photos** lists the hidden ones, and **Show again** brings one back.
-- **Edit** on the page of a place has **Show photos from Immich here**. Switched off, neither the page nor your visits there in the history show photos. Photos from trips still show. When you merge two places, photos stay off if they were off at either.
+- **Edit** on the page of a place has **Show photos from Immich here**. Switched off, neither the page nor your visits there in the history show photos. Photos from trips still show. When you merge two places, photos stay off if they were off at either, and photos added to either show at the place that stays.
 
-Hidden photos and these switches stay when you disconnect Immich, and backups contain them. If you connect a different Immich, the same photos have new IDs there, so hidden ones show again.
+Hidden photos, added photos and these switches stay when you disconnect Immich, and backups contain them. If you connect a different Immich, the same photos have new IDs there, so hidden ones show again and added ones don't show.
 
 **Disconnect** under **Settings**, **Photos** deletes your key from Colota. It still works in Immich, so delete it there too. **Remove** under **Settings**, **Immich** turns photos off for everyone and deletes every user's key from Colota. Changing the **Address Colota uses** deletes the keys too, since they belong to the Immich at the old address. So does restoring a backup, since backups don't contain the keys. Everyone then has to connect again under **Settings**, **Photos**.
 
@@ -246,8 +253,8 @@ The phone encrypts the history before it uploads it, and so does the browser for
 - which live links run, from which phone and until when, and how many encrypted blocks each holds and when they arrive, but not the key in the link, so no position
 - which blocks an import in the browser wrote and, until that browser signs out, which browser started it
 - roughly how many places each user named, from the size of their encrypted list, and how often it changed, but no name and no position
-- roughly how many photos each user hid and how many places show none, from the size of their encrypted list, and how often it changed. The list doesn't tell the server which ones, but it sees which photos **Hidden photos** loads
-- each user's Immich API key while a request passes it on, with the photos, their times and locations and the months your browser asks for. The page of a place asks only for months you were there, without naming the place. The key is stored encrypted like the history, so anyone who unlocks the history with the password or the recovery key can read it too. The server neither stores nor logs the photos
+- roughly how many photos each user hid or added to places and how many places show none, from the size of their encrypted list, and how often it changed. The list doesn't tell the server which ones, but it sees which photos **Hidden photos** loads
+- each user's Immich API key while a request passes it on, with the photos, their times and locations and the months your browser asks for. The page of a place asks only for months you were there or added a photo from, and for the month you pick under **All photos**, without naming the place. The key is stored encrypted like the history, so anyone who unlocks the history with the password or the recovery key can read it too. The server neither stores nor logs the photos
 - the IP address of every request, also the phone's on each upload, which tells roughly where it is, and that of everyone who opens a live link. Colota Server writes no access log, but a reverse proxy in front of it may
 
 For reading in the browser the server also keeps each user's recovery key, encrypted with a key derived from their password. Anyone with a copy of the database can try passwords against it offline. A long password makes that slow, and the browser asks for at least 12 characters for every new password.

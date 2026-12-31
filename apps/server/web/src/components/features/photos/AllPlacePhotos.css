@@ -4,24 +4,19 @@
   gap: var(--space-xl);
 }
 
+.all-photos-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
 .all-photos > .button {
   align-self: flex-start;
 }
 
 .all-photos > .side-note:empty {
   display: none;
-}
-
-.all-photos h3 {
-  margin-bottom: var(--space-sm);
-  font-size: var(--fs-body);
-  font-weight: 600;
-}
-
-.all-photos h3 > span {
-  margin-left: var(--space-sm);
-  color: var(--color-text-secondary);
-  font-weight: 400;
 }
 
 .all-photos-visit {

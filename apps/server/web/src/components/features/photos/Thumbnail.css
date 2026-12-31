@@ -28,3 +28,37 @@
   font-size: var(--fs-body);
   font-weight: 600;
 }
+
+/* A ring with a gap. The photo clips its own corners, since the button would cut the ring off. */
+.thumbnail[aria-pressed="true"] {
+  overflow: visible;
+  box-shadow:
+    0 0 0 2px var(--color-surface-raised),
+    0 0 0 4.5px var(--color-text);
+}
+
+.thumbnail[aria-pressed="true"] img {
+  border-radius: inherit;
+}
+
+.thumbnail:disabled {
+  box-shadow: none;
+  cursor: default;
+}
+
+.thumbnail:disabled img {
+  opacity: 0.45;
+}
+
+.thumbnail-check {
+  position: absolute;
+  top: var(--space-sm);
+  right: var(--space-sm);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  background: var(--color-text);
+  color: var(--color-background);
+}
