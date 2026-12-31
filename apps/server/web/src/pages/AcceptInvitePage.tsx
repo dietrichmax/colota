@@ -17,10 +17,8 @@ import { isShortPassword, SHORT_PASSWORD_MESSAGE } from "../password/rules.ts"
 import { withLoginKey } from "../utils/signIn.ts"
 import { tooManyAttempts } from "../utils/tooManyAttempts.ts"
 
-function messageFor(result: Exclude<AcceptResult, { kind: "ok" }>, failed: string): string {
+function messageFor(result: Exclude<AcceptResult, { kind: "ok" | "gone" }>, failed: string): string {
   switch (result.kind) {
-    case "gone":
-      return "This invite link doesn't work anymore. A link works once and for 7 days, so ask for a new one."
     case "emailTaken":
       return "This email already has an account on this server. Sign in instead."
     case "limited":
@@ -38,7 +36,9 @@ export function AcceptInvitePage({ token, signedInAs, onDone, onCancel }: Props)
     async () => (window.isSecureContext ? checkInvite(token) : { kind: "ok" as const }),
     [token]
   )
-  const { data: found, reload } = useLoad(check)
+  const { data: checked, reload } = useLoad(check)
+  const [gone, setGone] = useState(false)
+  const found = gone ? { kind: "gone" as const } : checked
   const heading = useRef<HTMLHeadingElement>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -59,6 +59,7 @@ export function AcceptInvitePage({ token, signedInAs, onDone, onCancel }: Props)
     )
     setBusy(false)
     if (result.kind === "ok") onDone()
+    else if (result.kind === "gone") setGone(true)
     else setMessage(messageFor(result, "Creating the account"))
   }
 
