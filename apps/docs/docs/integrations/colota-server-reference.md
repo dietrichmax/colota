@@ -118,13 +118,17 @@ To restore a backup on this server, pick it under **Settings**, **Backups** and 
 
 The server then holds exactly what the backup holds, except live links and the trash. The trash comes back empty, so what lay in it at the backup shows in the history again. The server first saves the current state as a backup of its own, and a restore that fails changes nothing else. Requests to the server can fail while the restore runs, and it needs free disk space of about three times the database's size. A backup from an older version is brought up to date as it is restored. One from a newer version needs that version or a later one, and the list names it.
 
-Access, the backup schedule and the maps come back as they were at the backup. A phone or browser removed since then can get in again and a changed password is the old one again, so remove them and change it again after the restore. A phone paired since then has to be paired again. Every live link ends, so share a new one if you still need it. Backups don't contain Immich API keys, so everyone has to connect Immich again under **Settings**, **Photos**. Hidden photos are the ones hidden at the backup. The recording phone notices the restore at its next sync and sends the points the backup lacks again.
+Access, the backup schedule, the update check and the maps come back as they were at the backup. A phone or browser removed since then can get in again and a changed password is the old one again, so remove them and change it again after the restore. A phone paired since then has to be paired again. Every live link ends, so share a new one if you still need it. Backups don't contain Immich API keys, so everyone has to connect Immich again under **Settings**, **Photos**. Hidden photos are the ones hidden at the backup. The recording phone notices the restore at its next sync and sends the points the backup lacks again.
 
 > [!WARNING]
 >
 > A backup holds every account's password hash and its recovery key wrapped with the password, so anyone with the file can guess the passwords offline. Copy backups to another machine only with a tool that encrypts them, such as restic.
 
 ## Updates
+
+The server asks `colota.app` for the newest version when it starts and then once a day. Admins see a newer one under **Settings**, **Updates**. The server never updates itself. The request doesn't contain your version or anything about your users. GitHub hosts `colota.app` and sees your server's IP address. **Check for new versions** on that page switches the check off.
+
+To update:
 
 1. Note the commit your version was built from, in case you want to go back to it:
 

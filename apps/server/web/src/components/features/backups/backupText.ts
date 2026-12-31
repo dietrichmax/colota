@@ -27,6 +27,13 @@ export function fileWhenText(at: string, now = Date.now()): string {
   return `${["Today", "Yesterday"][day] ?? dayOf(at)}, ${when.toLocaleTimeString(undefined, { timeStyle: "short" })}`
 }
 
+/** `fileWhenText` for a value beside its name, so "today" in lower case. */
+export const rowWhenText = (at: string, now?: number) =>
+  fileWhenText(at, now).replace(/^(Today|Yesterday)/, (day) => day.toLowerCase())
+
+/** The newest backup that the server can read. */
+export const newestBackup = (files: BackupFile[]) => files.find((file) => "kind" in file)
+
 export const hourText = (hour: number) => `${String(hour).padStart(2, "0")}:00`
 
 /** How far back `kept` scheduled backups reach, like "2 weeks" or "about 4 months". */

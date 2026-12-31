@@ -493,5 +493,9 @@ export const migrations = [
     using (household_id = nullif(current_setting('app.household_id', true), '')::uuid);
   drop policy if exists backup on photo_choices;
   create policy backup on photo_choices for select using (current_setting('app.backup', true) = 'on');
+  `,
+  `
+  -- Whether the server asks colota.app once a day for the newest version.
+  alter table setup add column if not exists check_updates boolean not null default true;
   `
 ]

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { ago, dayOf, weekdayDate } from "../web/src/utils/dates.ts"
+import { ago, dayOf, monthDate, weekdayDate } from "../web/src/utils/dates.ts"
 
 const NOW = Date.UTC(2026, 11, 5, 14)
 const before = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString()
@@ -14,6 +14,8 @@ test("the last contact reads in minutes and hours within a day, then as a date",
 })
 
 test("a day names its year only when it isn't this one, so an old day can't pass for a recent one", () => {
-  assert.doesNotMatch(weekdayDate("2026-12-11", "2026-12-28"), /2026/)
-  assert.match(weekdayDate("2025-12-11", "2026-12-28"), /2025/)
+  for (const text of [weekdayDate, monthDate]) {
+    assert.doesNotMatch(text("2026-12-11", "2026-12-28"), /2026/)
+    assert.match(text("2025-12-11", "2026-12-28"), /2025/)
+  }
 })

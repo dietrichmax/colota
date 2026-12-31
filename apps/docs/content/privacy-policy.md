@@ -115,6 +115,10 @@ The web interface of Colota Server shows maps from the same tile server unless a
 
 The web interface of Colota Server can show your own photos from an Immich server that an admin of that Colota Server connected. This is off until you enter an API key from your Immich account. Your browser then asks for the photos of the months you look at, and Colota Server passes these requests and your key on to that Immich server. The photos, their times and locations pass through Colota Server on the way back. If you upload a photo, your browser sends it through Colota Server to that Immich server. A photo without a location gets one from your history or from the place you add it to, unless you switch that off in the settings. Colota Server stores the key and the lists of photos you hide or add to places encrypted by your browser, and neither stores nor logs the photos. The App itself does not contact Immich.
 
+### Update check of Colota Server (colota.app)
+
+A Colota Server asks `colota.app` when it starts and then once a day for its newest version, so its admins can see when there is an update. The request carries no version, account, location or address of the web interface. GitHub hosts `colota.app` and sees the IP address of the server, see [GitHub's Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). An admin can switch the check off under Settings -> Updates. The App itself does not make this request.
+
 ### No Other Third Parties
 
 The App contains no third-party SDKs, analytics tools, advertising frameworks, or cloud services.
