@@ -104,6 +104,8 @@ Each person gets their own account and can't see the history of the others.
 2. Send the link. It works once, for 7 days
 3. The person creates an account with it and adds their phone under **Settings › Phones**
 
+To delete an account later, see [Removing a user](colota-server-reference.md#removing-a-user).
+
 ## Your own reverse proxy
 
 1. Remove the `caddy` service, the `caddy` config and the `caddy` volume from `compose.yml`

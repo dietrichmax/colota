@@ -95,6 +95,20 @@ After a reset, check Phones in Settings and remove any phone you don't know.
 
 Whoever has the link can take over the account in the browser, so send it only to its owner. An admin can't read someone else's history with it: the history opens with the password the phone wraps it with.
 
+## Removing a user
+
+If someone no longer wants to use your server, or asks you to delete their data, remove their account on the server:
+
+```sh
+docker compose run --rm colota admin.cjs remove-user anna@example.com
+```
+
+The command shows what the account holds and deletes nothing yet. Run it again with `--yes` at the end to delete the account for good, with its history, places, trip edits, trash, phones, live links and Immich key. The server can keep running. The account's browsers sign out and its live links end at once.
+
+The points on the phone and the photos in Immich stay. Colota on the phone then says that the server no longer accepts it, and the user can unpair it there. The email can be used for a new account.
+
+An admin can't be removed. Older backups still contain the account, and restoring one brings it back. While scheduled backups are on, the server deletes the oldest of them. Delete those made by hand, before a restore or before an update yourself in `COLOTA_BACKUP_DIR`.
+
 ## Backups
 
 The server backs itself up every day at 03:00 in its time zone (`TZ`) and keeps the last 14 of these scheduled backups. Under **Settings**, **Backups** an admin can make it weekly or turn it off, pick the hour and keep more or fewer, with their password. A server that was off at that time makes the backup when it starts. A backup that failed is tried again an hour later. Each backup is one file in `COLOTA_BACKUP_DIR` with every account and its phones, sessions and encrypted history. The server keeps running while it backs up.
