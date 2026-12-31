@@ -218,6 +218,8 @@ A photo shows at a visit or trip when the time on the camera's clock and the pla
 | With a location    | Up to 100 m outside a named place, 200 m from a place without a name or 500 m from the trip |
 | Without a location | When it names the camera that took it. Screenshots usually name none                        |
 
+To see the photos of a day or a trip on its map, select the layers button and switch on **Photos**. Photos from a visit show at the visit, photos from a trip where you took them. Photos close together show as one picture with a count until you zoom in. Select it to open them. Photos from a trip without a location only show in the list. Each browser remembers whether photos are on.
+
 Only your own photos show, without archived and deleted ones, videos and those a partner shares with you.
 
 The page of a place looks through the months you were there, newest first, until it has found five photos or searched twelve months. **All** or the number on the last photo opens the photos by visit, and **Show older photos** there loads the next twelve months.

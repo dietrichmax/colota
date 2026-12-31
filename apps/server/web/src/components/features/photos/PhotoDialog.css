@@ -39,7 +39,8 @@ html:has(.photo-dialog) {
 .photo-frame {
   min-height: 0;
   display: grid;
-  grid-template-rows: 100%;
+  /* Firefox makes an automatic column as wide as the photo in full size, which moves the photo to the right. */
+  grid-template: 100% / minmax(0, 1fr);
   place-items: center;
 }
 
@@ -50,10 +51,11 @@ html:has(.photo-dialog) {
   border-radius: var(--radius-sm);
 }
 
-/* As wide as the photo, and never too narrow for its line. */
+/* As wide as the photo, or enough for one line, since Firefox would cut a second one off under a narrow photo. */
 .photo-dialog figcaption {
+  justify-self: center;
   width: 0;
-  min-width: max(100%, min(480px, calc(100vw - 2 * var(--photo-side))));
+  min-width: max(100%, min(600px, calc(100vw - 2 * var(--photo-side))));
   display: flex;
   flex-wrap: wrap;
   align-items: center;

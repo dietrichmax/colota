@@ -15,13 +15,15 @@ type Props = {
   source: ImmichKey
   /** `preview` for a tile larger than Immich's thumbnails. */
   size?: "thumbnail" | "preview"
-  /** A text over the photo, such as "+3", with what the button is then called. */
-  over?: { text: string; label: string }
+  /** A text over the photo, such as "+3". */
+  over?: string
+  /** What the button is called when it opens more than its photo. */
+  label?: string
   onOpen: () => void
 }
 
 /** A square thumbnail that opens the photo large. It loads once it comes into view. */
-export function Thumbnail({ photo, source, size = "thumbnail", over, onOpen }: Props) {
+export function Thumbnail({ photo, source, size = "thumbnail", over, label, onOpen }: Props) {
   const ref = useRef<HTMLButtonElement>(null)
   const seen = useSeen(ref)
   const { image } = usePhotoImage(source, seen ? photo.id : null, size)
@@ -30,11 +32,11 @@ export function Thumbnail({ photo, source, size = "thumbnail", over, onOpen }: P
       ref={ref}
       type="button"
       className="thumbnail pressable"
-      aria-label={over?.label ?? `Photo, ${timeText(photo)}`}
+      aria-label={label ?? `Photo, ${timeText(photo)}`}
       onClick={onOpen}
     >
       {image && <img src={image} alt="" />}
-      {over && <span className="thumbnail-over">{over.text}</span>}
+      {over && <span className="thumbnail-over">{over}</span>}
     </button>
   )
 }

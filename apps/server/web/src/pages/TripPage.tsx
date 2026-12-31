@@ -97,6 +97,7 @@ export function TripPage({
         : undefined,
     [timeline, shown, places, photos.data, photos.choices]
   )
+  const tripPhotos = useMemo(() => new Map(shown && taken ? [[shown.entry, taken]] : []), [shown, taken])
   const trash = useTrash(recoveryKey, { hide, show }, setNote)
   const points = shown?.entry.trip.locations
   const pinIndex = points?.findIndex((point) => point.timestamp === pinnedAt) ?? -1
@@ -222,6 +223,7 @@ export function TripPage({
               dots={shown?.entry ?? null}
               onDot={pin}
               onManageLayers={onManageLayers}
+              photos={photos.data ? { byEntry: tripPhotos, source: photos.data.source, onHide: photos.hide } : null}
               screen={side}
             />
             {state.kind === "loading" && (

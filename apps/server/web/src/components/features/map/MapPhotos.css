@@ -1,0 +1,22 @@
+.map-photo .thumbnail {
+  display: block;
+  box-sizing: border-box;
+  width: 54px;
+  height: 54px;
+  border: 2.5px solid var(--color-text);
+}
+
+.map-photo-count {
+  position: absolute;
+  top: calc(-1 * var(--space-sm));
+  right: calc(-1 * var(--space-sm));
+  box-sizing: border-box;
+  min-width: 1.6em;
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--color-text);
+  color: var(--color-background);
+  font: 600 var(--fs-caption) / 1.6 var(--font);
+  text-align: center;
+  pointer-events: none;
+}
