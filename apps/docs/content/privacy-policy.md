@@ -113,7 +113,7 @@ The web interface of Colota Server shows maps from the same tile server unless a
 
 ### Photos from Immich
 
-The web interface of Colota Server can show your own photos from an Immich server that an admin of that Colota Server connected. This is off until you enter an API key from your Immich account. Your browser then asks for the photos of the months you look at, and Colota Server passes these requests and your key on to that Immich server. The photos, their times and locations pass through Colota Server on the way back. Colota Server stores the key and the list of photos you hide encrypted by your browser, and neither stores nor logs the photos. The App itself does not contact Immich.
+The web interface of Colota Server can show your own photos from an Immich server that an admin of that Colota Server connected. This is off until you enter an API key from your Immich account. Your browser then asks for the photos of the months you look at, and Colota Server passes these requests and your key on to that Immich server. The photos, their times and locations pass through Colota Server on the way back. Colota Server stores the key and the lists of photos you hide or add to places encrypted by your browser, and neither stores nor logs the photos. The App itself does not contact Immich.
 
 ### No Other Third Parties
 

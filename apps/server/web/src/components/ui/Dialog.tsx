@@ -11,6 +11,7 @@ type Props = {
   ref: RefObject<HTMLDialogElement | null>
   title: string
   subtitle?: string
+  className?: string
   children: ReactNode
   /** Keeps the dialog open while it works, so a failure still has a place to show. */
   busy?: boolean
@@ -18,13 +19,13 @@ type Props = {
 }
 
 /** A modal card with a title; a click beside it closes it. Opened with `showModal()`. */
-export function Dialog({ ref, title, subtitle, children, busy, onClose }: Props) {
+export function Dialog({ ref, title, subtitle, className, children, busy, onClose }: Props) {
   const titleId = useId()
   const closeBeside = useCloseBeside(ref)
   return (
     <dialog
       ref={ref}
-      className="dialog floating"
+      className={className ? `dialog floating ${className}` : "dialog floating"}
       aria-labelledby={titleId}
       closedby={busy ? "none" : undefined}
       // For a browser without closedby

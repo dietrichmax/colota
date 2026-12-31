@@ -7,7 +7,8 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import type { NamedPlace } from "../../../../../packages/shared/src/places.ts"
 import { type Photo, readPhotos } from "../api/immich.ts"
 import { type PhotoSource, readPhotoAccess } from "../photos/photoAccess.ts"
-import { monthOf, nextMonth, photosByVisit } from "../photos/photosByVisit.ts"
+import { addedTo } from "../photos/photoChoices.ts"
+import { monthOf, nextMonth, type PhotoGroup, photosByVisit } from "../photos/photosByVisit.ts"
 import type { Visit } from "../places/visits.ts"
 import { useLoad } from "./useLoad.ts"
 import { usePhotoChoices } from "./usePhotoChoices.ts"
@@ -18,33 +19,46 @@ export const FIRST_PHOTOS = 5
 const MONTHS_AT_A_TIME = 12
 
 const NO_VISITS: Visit[] = []
-const NO_PLACES: NamedPlace[] = []
+const NO_GROUPS: PhotoGroup[] = []
 
 /**
- * The photos of a place's `visits`, which come newest first. It reads the months that have a visit one after the other,
- * newest first, until `FIRST_PHOTOS` are found, and `older` reads the next twelve. `source` is null without Immich.
+ * The photos of a place's `visits`, which come newest first, and those the user added to it. It reads the months that
+ * have a visit or an added photo one after the other, newest first, until `FIRST_PHOTOS` are found, and `older` reads
+ * the next twelve. `source` is null without Immich.
  */
 export function usePlacePhotos(
   recoveryKey: Uint8Array,
-  placeId: string,
+  place: NamedPlace | null,
   places: readonly NamedPlace[] | null,
   visits: Visit[] | null,
   setNote: (note: EditNote | null) => void
 ) {
   const access = useLoad(useCallback(() => readPhotoAccess(recoveryKey), [recoveryKey]))
   const source = access.data?.source ?? null
-  const { choices, change, hide } = usePhotoChoices(recoveryKey, access.data?.choices, setNote)
-  const on = !choices.placesOff.has(placeId)
+  const { choices, change, add, hide } = usePhotoChoices(recoveryKey, access.data?.choices, setNote)
+  const on = place !== null && !choices.placesOff.has(place.id)
   const [read, setRead] = useState<ReadonlyMap<string, Photo[]>>(new Map())
   const [goal, setGoal] = useState({ months: MONTHS_AT_A_TIME, photos: FIRST_PHOTOS })
+  const [pickedMonth, setPickedMonth] = useState<string | null>(null)
   const [failedFor, setFailedFor] = useState<PhotoSource | null>(null)
-  const shown = source && on && visits ? visits : NO_VISITS
+  const ready = source !== null && on && visits !== null
 
-  const months = useMemo(() => [...new Set(shown.map(({ date }) => monthOf(date)))], [shown])
-  const groups = useMemo(() => photosByVisit(shown, places ?? NO_PLACES, read, choices), [shown, places, read, choices])
+  const added = useMemo(
+    () => new Set(ready ? addedTo(choices, place.id).map(({ month }) => month) : []),
+    [ready, choices, place]
+  )
+  /** The months with a visit, newest first. */
+  const visited = useMemo(
+    () => [...new Set((ready ? visits : NO_VISITS).map(({ date }) => monthOf(date)))],
+    [ready, visits]
+  )
+  const groups = useMemo(
+    () => (ready && places ? photosByVisit(place, visits, places, read, choices) : NO_GROUPS),
+    [ready, place, visits, places, read, choices]
+  )
   const photos = useMemo(() => groups.flatMap(({ photos }) => photos), [groups])
-  const done = months.filter((month) => read.has(month)).length
-  const next = nextMonth(months, read, photos.length, goal)
+  const unread = pickedMonth && !read.has(pickedMonth) ? pickedMonth : null
+  const next = unread ?? nextMonth(visited, added, read, photos.length, goal)
   const failed = access.failed || (source !== null && failedFor === source)
 
   useEffect(() => {
@@ -62,19 +76,33 @@ export function usePlacePhotos(
   return {
     source,
     on,
+    /** Whether photos can show here and be added. */
+    ready,
+    /** What is hidden or was added by hand. */
+    choices,
+    /** The months read so far with all their photos. */
+    read,
     groups,
     photos,
-    /** Whether every month with a visit was read. */
-    complete: done === months.length,
+    /** Whether every month with a visit or an added photo was read. */
+    complete: [...visited, ...added].every((month) => read.has(month)),
     reading: !failed && next !== undefined,
     failed,
-    older: () => setGoal({ months: done + MONTHS_AT_A_TIME, photos: Infinity }),
+    older: () =>
+      setGoal({ months: visited.findIndex((month) => !read.has(month)) + MONTHS_AT_A_TIME, photos: Infinity }),
+    /** Goes on to twelve months, however many photos are found. */
+    searchAll: useCallback(() => setGoal((goal) => ({ ...goal, photos: Infinity })), []),
+    /** Reads this month next, whether the user was here in it or not. */
+    readMonth: setPickedMonth,
     // Another Immich may be connected by now, so nothing read from the old one stays.
     retry: () => {
       setRead(new Map())
       access.reload()
     },
     change,
+    add,
     hide
   }
 }
+
+export type PlacePhotosRead = ReturnType<typeof usePlacePhotos>

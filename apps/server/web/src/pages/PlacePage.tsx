@@ -6,6 +6,7 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { HistoryRow } from "../components/features/history/HistoryRow.tsx"
 import { LazyPlaceMap } from "../components/features/map/LazyPlaceMap.tsx"
+import { AddPhotosDialog } from "../components/features/photos/AddPhotosDialog.tsx"
 import { AllPlacePhotos } from "../components/features/photos/AllPlacePhotos.tsx"
 import { PhotoDialog } from "../components/features/photos/PhotoDialog.tsx"
 import { countText } from "../components/features/photos/photoText.ts"
@@ -76,7 +77,7 @@ export function PlacePage({
   onManageLayers
 }: Props) {
   const { places, list, failed, change } = usePlaces(recoveryKey)
-  const [dialog, setDialog] = useState<"edit" | "delete" | null>(null)
+  const [dialog, setDialog] = useState<"edit" | "delete" | "photos" | null>(null)
   const [all, setAll] = useState(false)
   const [answered, setAnswered] = useState(0)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -97,7 +98,7 @@ export function PlacePage({
   const phone = useMediaQuery("(max-width: 700px)")
   const [note, setNote] = useState<EditNote | null>(null)
   const closeNote = useCallback(() => setNote(null), [])
-  const photos = usePlacePhotos(recoveryKey, placeId, places, visits, setNote)
+  const photos = usePlacePhotos(recoveryKey, place, places, visits, setNote)
   const { source } = photos
   const [opened, setOpened] = useState<number | null>(null)
   const showAll = photosOpen && source && (photos.photos.length > 0 || !photos.complete)
@@ -119,6 +120,13 @@ export function PlacePage({
       throw new Error("The photo choices weren't stored", { cause })
     })
 
+  const addPhotos = () => setDialog("photos")
+  const addButton = photos.ready && (
+    <Button variant="plain" aria-haspopup="dialog" onClick={addPhotos}>
+      Add photos
+    </Button>
+  )
+
   const photosFailed = photos.failed && <ErrorMessage onRetry={photos.retry}>Photos couldn't be loaded.</ErrorMessage>
   const allPhotos = showAll && (
     <AllPlacePhotos
@@ -129,9 +137,12 @@ export function PlacePage({
       onOpen={(photo) => setOpened(photos.photos.indexOf(photo))}
     >
       {!phone && (
-        <h2 ref={allHeading} tabIndex={-1}>
-          {photosTitle}
-        </h2>
+        <div className="all-photos-head">
+          <h2 ref={allHeading} tabIndex={-1}>
+            {photosTitle}
+          </h2>
+          {addButton}
+        </div>
       )}
     </AllPlacePhotos>
   )
@@ -139,12 +150,21 @@ export function PlacePage({
     <>
       {source && opened !== null && photos.photos.length > 0 && (
         <PhotoDialog
-          entryOf={(photo) => photos.groups.find((group) => group.photos.includes(photo))!.visit}
+          entryOf={(photo) => photos.groups.find((group) => group.photos.includes(photo))!.visit!}
           photos={photos.photos}
           first={opened}
           source={source}
           onHide={photos.hide}
           onClose={() => setOpened(null)}
+        />
+      )}
+      {place && visits && source && photos.ready && dialog === "photos" && (
+        <AddPhotosDialog
+          place={place}
+          visits={visits}
+          source={source}
+          photos={photos}
+          onClose={() => setDialog(null)}
         />
       )}
       {note && (
@@ -169,6 +189,7 @@ export function PlacePage({
               onBack={() => onPhotos(false)}
               title={photosTitle}
             >
+              {addButton}
               {accountMenu}
             </DetailHead>
             {photosFailed}
@@ -214,7 +235,7 @@ export function PlacePage({
           )}
           {place && stats && <Stats stats={stats} />}
           {photosFailed}
-          {source && photos.photos.length > 0 && (
+          {source && photos.ready && (
             <PlacePhotos
               photos={photos.photos}
               source={source}
@@ -222,6 +243,7 @@ export function PlacePage({
               reading={photos.reading}
               onOpen={setOpened}
               onAll={() => onPhotos(true)}
+              onAdd={addPhotos}
             />
           )}
           {same && list && (

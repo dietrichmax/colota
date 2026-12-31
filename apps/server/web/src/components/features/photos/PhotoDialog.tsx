@@ -8,6 +8,7 @@ import type { Photo } from "../../../api/immich.ts"
 import type { Entry } from "../../../history/timeline.ts"
 import { usePhotoImage } from "../../../hooks/usePhotoImage.ts"
 import type { PhotoSource } from "../../../photos/photoAccess.ts"
+import type { ShownPhoto } from "../../../photos/photosByEntry.ts"
 import { Button } from "../../ui/Button.tsx"
 import { IconButton } from "../../ui/IconButton.tsx"
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, ExternalLinkIcon, HideIcon } from "../../ui/icons.tsx"
@@ -17,13 +18,13 @@ import "./PhotoDialog.css"
 const SWIPE_PX = 50
 
 type Props = {
-  /** The visit or trip a photo was taken on. */
+  /** The visit or trip a photo was taken on. Not called for an added photo. */
   entryOf: (photo: Photo) => Entry
-  photos: Photo[]
+  photos: ShownPhoto[]
   /** The photo to start with, by its place in `photos`. */
   first: number
   source: PhotoSource
-  /** Takes the photo out of `photos`, false when that failed. */
+  /** Hides the photo, or takes an added one out of its place, false when that failed. */
   onHide: (photo: Photo) => Promise<boolean>
   onClose: () => void
 }
@@ -100,12 +101,14 @@ export function PhotoDialog({ entryOf, photos, first, source, onHide, onClose }:
             <p className="photo-taken" aria-live="polite">
               {taken}
             </p>
-            <p className="photo-during">{duringText(entryOf(photo))}</p>
+            <p className="photo-during">
+              {photo.addedTo ? `Added to ${photo.addedTo.name}` : duringText(entryOf(photo))}
+            </p>
           </div>
           <div className="photo-actions">
             <Button onClick={hide}>
-              <HideIcon />
-              Hide in Colota
+              {photo.addedTo ? <CloseIcon /> : <HideIcon />}
+              {photo.addedTo ? `Remove from ${photo.addedTo.name}` : "Hide in Colota"}
             </Button>
             {source.openAddress && (
               <a

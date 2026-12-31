@@ -1,0 +1,140 @@
+.add-photos {
+  width: min(760px, calc(100vw - 2 * var(--space-lg)));
+  max-height: none;
+}
+
+/* As high with few photos as with many, so nothing moves when the tab or the month changes. */
+.add-photos .dialog-body {
+  position: relative;
+  gap: 0;
+  height: min(680px, calc(100dvh - 2 * var(--space-lg)));
+  padding: 0;
+}
+
+.add-photos h2 {
+  padding: var(--space-xl) calc(var(--space-xl) + var(--size-touch)) var(--space-xs) var(--space-xl);
+  overflow-wrap: anywhere;
+}
+
+.add-photos .dialog-body > .icon-button {
+  position: absolute;
+  top: var(--space-lg);
+  right: var(--space-lg);
+}
+
+.add-photos-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-lg);
+  min-height: 40px;
+  padding: var(--space-md) var(--space-xl);
+}
+
+.add-photos-tabs select {
+  height: 40px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: 500 var(--fs-body) var(--font);
+  cursor: pointer;
+}
+
+.add-photos-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-lg);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-xs) var(--space-xl) var(--space-xl);
+}
+
+.add-photos-list > .button {
+  flex: none;
+  align-self: flex-start;
+}
+
+.add-photos-list > .side-note:empty {
+  display: none;
+}
+
+/* Wide enough apart for the rings of two picked photos. */
+.add-photos-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+
+.add-photos-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md) var(--space-lg);
+  padding: var(--space-lg) var(--space-xl);
+  border-top: 1px solid var(--color-divider);
+}
+
+.add-photos-foot .actions {
+  margin-left: auto;
+}
+
+/* A sheet at the bottom of the screen. */
+@media (max-width: 700px) {
+  .add-photos {
+    box-sizing: border-box;
+    inset: auto 0 0;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+
+  .add-photos .dialog-body {
+    height: 78dvh;
+  }
+
+  .add-photos h2 {
+    padding: var(--space-xl) var(--space-20) 0;
+  }
+
+  .add-photos .dialog-body > .icon-button {
+    display: none;
+  }
+
+  .add-photos-tabs {
+    padding: var(--space-md) var(--space-20);
+  }
+
+  .add-photos-list {
+    padding: var(--space-xs) var(--space-20) var(--space-lg);
+  }
+
+  .add-photos-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .add-photos-foot {
+    padding: var(--space-md) var(--space-20) calc(var(--space-lg) + env(safe-area-inset-bottom));
+    border-top: 0;
+  }
+
+  .add-photos-foot .actions {
+    width: 100%;
+  }
+
+  .add-photos-foot .actions > .button {
+    flex: 1;
+  }
+}
+
+@media (pointer: coarse) {
+  .add-photos-tabs select {
+    height: 48px;
+  }
+}

@@ -373,11 +373,11 @@ code {
   }
 
   /* Under a button as wide as the screen, the other one needs an edge. */
-  :is(.gate, .import-stage) .actions > .button.plain {
+  :is(.gate, .import-stage, .add-photos) .actions > .button.plain {
     text-decoration: none;
   }
 
-  :is(.gate, .import-stage) .actions > .button.plain:not(:disabled) {
+  :is(.gate, .import-stage, .add-photos) .actions > .button.plain:not(:disabled) {
     box-shadow: inset 0 0 0 1.5px var(--color-border);
   }
 }

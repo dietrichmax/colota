@@ -1,0 +1,13 @@
+.photo-day h3 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-sm);
+  margin-bottom: var(--space-sm);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.photo-day h3 > span {
+  color: var(--color-text-secondary);
+  font-weight: 400;
+}

@@ -257,24 +257,31 @@ Without a `key`, or with one that breaks its rule, the user isn't connected. A l
 
 ## Photo Choices
 
-Which photos the user hid in Colota and which named places show none is a list of its own, which only the browser reads and replaces, at `GET` and `PUT /api/photo-choices`. It holds no key, so it survives disconnecting and a change of the Immich address, and backups contain it.
+Which photos the user hid in Colota, which named places show none and which photos the user added to a place is a list of its own, which only the browser reads and replaces, at `GET` and `PUT /api/photo-choices`. It holds no key, so it survives disconnecting and a change of the Immich address, and backups contain it.
 
 The list is sealed as the places are, with the additional data `frame(["colota/photo-choices/v1"])` and the same sizes.
 
 ```json
 {
-  "choices": [{ "hidden": "8a3f5c1e-2b47-4d90-a6c8-1f7e9b0d2c34" }, { "photosOff": "…" }]
+  "choices": [
+    { "hidden": "8a3f5c1e-2b47-4d90-a6c8-1f7e9b0d2c34" },
+    { "photosOff": "…" },
+    { "added": "…", "place": "…", "month": "2026-12" }
+  ]
 }
 ```
 
-Each entry has one of the two fields:
+Each entry is one choice. `hidden` and `photosOff` stand alone, `added` comes with `place` and `month`:
 
-| Field       | Meaning                                                                    |
-| ----------- | -------------------------------------------------------------------------- |
-| `hidden`    | Immich's ID of a hidden photo, a UUID in lowercase                         |
+| Field | Meaning |
+| --- | --- |
+| `hidden` | Immich's ID of a hidden photo, a UUID in lowercase |
 | `photosOff` | The `id` of a place in the places list whose stays and page show no photos |
+| `added` | Immich's ID of a photo the user added to a place, a UUID in lowercase |
+| `place` | The `id` of that place |
+| `month` | The month on the camera's clock the photo was taken in, as `YYYY-MM`, so a reader knows which one to ask Immich for |
 
-The order is the order the choices were made in, the latest last. A list without `choices` isn't one. A reader skips an entry it can't read, and an ID that no photo or place has is no error, since a deleted photo or place keeps its entry. A writer keeps every entry and field it doesn't know. Showing a photo again, or photos at a place, removes the entry. The server keeps only the list stored last.
+The order is the order the choices were made in, the latest last. A list without `choices` isn't one. A reader skips an entry it can't read, and an ID that no photo or place has is no error, since a deleted photo or place keeps its entry. A writer keeps every entry and field it doesn't know. A photo can be added to several places, with an entry for each. An entry keeps its `month` when the date of the photo changes in Immich later. Showing a photo again, showing photos at a place or removing an added photo takes the entry out. The server keeps only the list stored last.
 
 ## Trash
 

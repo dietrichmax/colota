@@ -8,13 +8,30 @@ import { readList } from "../api/history.ts"
 import { blockKeyOf } from "../history/keys.ts"
 import { type AnyList, changeList, type ListKind, openList, UnreadableList } from "../utils/sealedList.ts"
 
-/** The account's photo choices (FORMATS.md): the photos it hides, oldest choice first, and the places that show none. */
-export type PhotoChoices = AnyList & { hidden: ReadonlySet<string>; placesOff: ReadonlySet<string> }
+/** A photo added to a place by hand. `month` is the one Immich is asked for to find it, such as `2026-12`. */
+type Added = { photo: string; place: string; month: string }
+
+/**
+ * The account's photo choices (FORMATS.md): the photos it hides, oldest choice first, the places that show none and the
+ * photos added to places.
+ */
+export type PhotoChoices = AnyList & {
+  hidden: ReadonlySet<string>
+  placesOff: ReadonlySet<string>
+  added: readonly Added[]
+}
 
 const PHOTO_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 const isPhotoId = (value: unknown): value is string => typeof value === "string" && PHOTO_ID.test(value)
 
-type Entry = { hidden?: unknown; photosOff?: unknown } | null
+const MONTH = /^[0-9]{4}-(0[1-9]|1[0-2])$/
+
+type Entry = { hidden?: unknown; photosOff?: unknown; added?: unknown; place?: unknown; month?: unknown } | null
+
+const addedOf = (entry: Entry): Added[] =>
+  isPhotoId(entry?.added) && isPlaceId(entry.place) && typeof entry.month === "string" && MONTH.test(entry.month)
+    ? [{ photo: entry.added, place: entry.place, month: entry.month }]
+    : []
 
 function photoChoicesOf(value: unknown): PhotoChoices | null {
   const fields = value as Record<string, unknown> | null
@@ -24,7 +41,8 @@ function photoChoicesOf(value: unknown): PhotoChoices | null {
     fields,
     entries,
     hidden: new Set(entries.map((entry) => entry?.hidden).filter(isPhotoId)),
-    placesOff: new Set(entries.map((entry) => entry?.photosOff).filter(isPlaceId))
+    placesOff: new Set(entries.map((entry) => entry?.photosOff).filter(isPlaceId)),
+    added: entries.flatMap(addedOf)
   }
 }
 
@@ -32,7 +50,7 @@ export const PHOTO_CHOICES: ListKind<PhotoChoices> = {
   path: "photo-choices",
   field: "choices",
   label: "colota/photo-choices/v1",
-  empty: { fields: {}, entries: [], hidden: new Set(), placesOff: new Set() },
+  empty: { fields: {}, entries: [], hidden: new Set(), placesOff: new Set(), added: [] },
   listOf: photoChoicesOf
 }
 
@@ -57,9 +75,35 @@ export function withPlacePhotos(list: PhotoChoices, place: string, on: boolean):
   )
 }
 
-/** The list for the place `other` merged into `keep`: photos stay off when they were off at either. */
-export const withPhotosMerged = (list: PhotoChoices, keep: string, other: string) =>
-  list.placesOff.has(other) ? withPlacePhotos(list, keep, false) : list
+export const addedTo = (list: PhotoChoices, place: string) => list.added.filter((added) => added.place === place)
+
+export function withAdded(list: PhotoChoices, place: string, photos: readonly Omit<Added, "place">[]): PhotoChoices {
+  const there = new Set(addedTo(list, place).map(({ photo }) => photo))
+  const added = photos
+    .filter(({ photo }) => !there.has(photo))
+    .map(({ photo, month }) => ({ added: photo, place, month }))
+  return added.length ? withEntries(list, [...list.entries, ...added]) : list
+}
+
+export function withoutAdded(list: PhotoChoices, place: string, photos: readonly string[]): PhotoChoices {
+  const removed = new Set<unknown>(photos)
+  return withEntries(
+    list,
+    list.entries.filter((entry) => {
+      const { added, place: at } = (entry as Entry) ?? {}
+      return at !== place || !removed.has(added)
+    })
+  )
+}
+
+/**
+ * The list for the place `other` merged into `keep`: photos stay off when they were off at either, and the ones added to
+ * `other` are added to `keep` too. They also stay with `other`, in case merging the places themselves fails.
+ */
+export function withPhotosMerged(list: PhotoChoices, keep: string, other: string): PhotoChoices {
+  const off = list.placesOff.has(other) ? withPlacePhotos(list, keep, false) : list
+  return withAdded(off, keep, addedTo(list, other))
+}
 
 /** Throws `UnreadableList` for a list that doesn't open under this seed. */
 export async function readPhotoChoices(recoveryKey: Uint8Array): Promise<PhotoChoices> {

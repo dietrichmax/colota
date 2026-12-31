@@ -16,6 +16,11 @@ import type { PhotoChoices } from "./photoChoices.ts"
 const PLACE_MARGIN_METERS = 100
 const UNNAMED_PLACE_METERS = 200
 const ROUTE_METERS = 500
+/** How long before or after a visit a photo still counts as taken around it. */
+const AROUND_SECONDS = 3600
+
+/** A photo at a stay or trip, with the place the user added it to if it shows there for that reason. */
+export type ShownPhoto = Photo & { addedTo?: NamedPlace }
 
 export const isLocated = (photo: Photo): photo is Photo & LatLon => photo.latitude !== undefined
 
@@ -29,7 +34,7 @@ const offsetAt = (at: number, zone: string) =>
  * When an entry began and ended on the local clock, which a photo's `takenAt` has. One that crosses time zones or a
  * clock change spans both clocks, since nothing tells which of them a photo in between goes by.
  */
-function readSpan(entry: Entry) {
+function readSpan<E extends Entry>(entry: E) {
   const { start, end, zones } =
     entry.kind === "stay"
       ? { start: entry.start, end: entry.end, zones: [entry.startZone, entry.endZone] }
@@ -43,13 +48,44 @@ function readSpan(entry: Entry) {
   return { entry, from: start + least, to: end + most, twoClocks: least !== most }
 }
 
-// Reading the offsets is slow, and a place's page matches the same visits again after every month and hidden photo.
-const spans = new WeakMap<Entry, ReturnType<typeof readSpan>>()
+type Span<E extends Entry> = ReturnType<typeof readSpan<E>>
 
-function spanOf(entry: Entry) {
-  const span = spans.get(entry) ?? readSpan(entry)
+// Reading the offsets is slow, and a place's page matches the same visits again after every month and hidden photo.
+const spans = new WeakMap<Entry, Span<Entry>>()
+
+function spanOf<E extends Entry>(entry: E): Span<E> {
+  const span = (spans.get(entry) as Span<E> | undefined) ?? readSpan(entry)
   spans.set(entry, span)
   return span
+}
+
+/**
+ * When the entries began and ended, by each local day they touch, since a place can have years of visits and photos.
+ * Entries with two clocks come last, so they take no photo that fits another one.
+ */
+export function spansByDay<E extends Entry>(entries: readonly E[]): Map<number, Span<E>[]> {
+  const byDay = new Map<number, Span<E>[]>()
+  for (const span of entries.map(spanOf).toSorted((a, b) => Number(a.twoClocks) - Number(b.twoClocks))) {
+    for (let day = dayOf(span.from); day <= dayOf(span.to); day++) byDay.set(day, [...(byDay.get(day) ?? []), span])
+  }
+  return byDay
+}
+
+/** The entry a photo was taken during, or else the nearest one up to an hour before or after it, of those that `fit`. */
+export function entryAround<E extends Entry>(
+  byDay: ReadonlyMap<number, Span<E>[]>,
+  { takenAt }: Photo,
+  fit: (entry: E) => boolean = () => true
+): E | undefined {
+  let nearest: E | undefined
+  let least = AROUND_SECONDS + 1
+  for (const day of new Set([dayOf(takenAt - AROUND_SECONDS), dayOf(takenAt + AROUND_SECONDS)])) {
+    for (const { entry, from, to } of byDay.get(day) ?? []) {
+      const away = Math.max(from - takenAt, takenAt - to, 0)
+      if (away < least && fit(entry)) [nearest, least] = [entry, away]
+    }
+  }
+  return nearest
 }
 
 function isOnRoute(photo: LatLon, { trip: { locations } }: TripEntry): boolean {
@@ -68,24 +104,31 @@ function isNear(photo: LatLon, entry: Entry, named: readonly NamedPlace[]): bool
 /**
  * The photos taken during each stay and trip of a day. A photo with a location must also be
  * close to the place or the route. One without counts only if it names a camera: screenshots and pictures from a
- * messenger name none. Photos the user hid are left out, and so are all of a stay at a place without photos.
+ * messenger name none. A photo added to a place shows at the visit there it was taken around, and nowhere else. Photos
+ * the user hid are left out, and so are all of a stay at a place without photos.
  */
-export function photosByEntry(
-  entries: readonly Entry[],
+export function photosByEntry<E extends Entry>(
+  entries: readonly E[],
   named: readonly NamedPlace[],
   photos: readonly Photo[],
-  { hidden, placesOff }: PhotoChoices
-): Map<Entry, Photo[]> {
-  // Entries with two clocks come last, so they take no photo that fits another one.
-  const sorted = entries.map(spanOf).toSorted((a, b) => Number(a.twoClocks) - Number(b.twoClocks))
-  // By local day, since a place can have years of visits and photos.
-  const byDay = new Map<number, typeof sorted>()
-  for (const span of sorted) {
-    for (let day = dayOf(span.from); day <= dayOf(span.to); day++) byDay.set(day, [...(byDay.get(day) ?? []), span])
+  { hidden, placesOff, added }: PhotoChoices
+): Map<E, ShownPhoto[]> {
+  const placeOf = (entry: Entry) => (entry.kind === "stay" ? placeAt(entry, named) : null)
+  const addedTo = new Map<string, string[]>()
+  for (const { photo, place } of added) {
+    if (!placesOff.has(place)) addedTo.set(photo, [...(addedTo.get(photo) ?? []), place])
   }
-  const found = new Map<Entry, Photo[]>()
+  const byDay = spansByDay(entries)
+  const found = new Map<E, ShownPhoto[]>()
+  const show = (entry: E, photo: ShownPhoto) => found.set(entry, [...(found.get(entry) ?? []), photo])
   for (const photo of photos) {
     if (hidden.has(photo.id)) continue
+    const places = addedTo.get(photo.id)
+    const visit = places && entryAround(byDay, photo, (entry) => places.includes(placeOf(entry)?.id ?? ""))
+    if (visit) {
+      show(visit, { ...photo, addedTo: placeOf(visit)! })
+      continue
+    }
     // A stay ends in the second the next trip starts, so the first entry that fits takes the photo.
     const span = byDay
       .get(dayOf(photo.takenAt))
@@ -95,10 +138,10 @@ export function photosByEntry(
           photo.takenAt <= to &&
           (isLocated(photo) ? isNear(photo, entry, named) : photo.camera)
       )
-    if (span) found.set(span.entry, [...(found.get(span.entry) ?? []), photo])
+    if (span) show(span.entry, photo)
   }
   for (const entry of found.keys()) {
-    const place = entry.kind === "stay" ? placeAt(entry, named) : null
+    const place = placeOf(entry)
     if (place && placesOff.has(place.id)) found.delete(entry)
   }
   return found

@@ -60,7 +60,7 @@ function MapPhoto({ map, tile: { at, atStay, photos }, source, onOpen }: TilePro
 /** The photos of the stays and trips on a map. Those that would cover each other share a tile until the map zooms in. */
 export function MapPhotos({ map, byEntry, source, onHide }: EntryPhotosOnMap & { map: MapLibre }) {
   const [moves, moved] = useReducer((count: number) => count + 1, 0)
-  const [opened, setOpened] = useState<Photo[] | null>(null)
+  const [opened, setOpened] = useState<string[]>([])
 
   useEffect(() => {
     map.on("moveend", moved)
@@ -68,15 +68,16 @@ export function MapPhotos({ map, byEntry, source, onHide }: EntryPhotosOnMap & {
   }, [map])
 
   const tiles = useMemo(() => photoTiles(photoSpots(byEntry), (at) => map.project(at)), [map, byEntry, moves])
-  const entryOf = useMemo(
-    () => new Map([...byEntry].flatMap(([entry, photos]) => photos.map((photo) => [photo, entry] as const))),
+  const shown = useMemo(
+    () =>
+      new Map([...byEntry].flatMap(([entry, photos]) => photos.map((photo) => [photo.id, { photo, entry }] as const))),
     [byEntry]
   )
   // One that was hidden leaves, and comes back with Undo.
-  const open = opened?.filter((photo) => entryOf.has(photo)) ?? []
+  const open = opened.flatMap((id) => shown.get(id)?.photo ?? [])
 
   function close() {
-    setOpened(null)
+    setOpened([])
     // The tile goes when its first photo was hidden, and the focus with it.
     requestAnimationFrame(() => {
       if (document.activeElement === document.body) map.getCanvas().focus()
@@ -85,11 +86,17 @@ export function MapPhotos({ map, byEntry, source, onHide }: EntryPhotosOnMap & {
   return (
     <>
       {tiles.map((tile) => (
-        <MapPhoto key={tile.at.join()} map={map} tile={tile} source={source} onOpen={() => setOpened(tile.photos)} />
+        <MapPhoto
+          key={tile.at.join()}
+          map={map}
+          tile={tile}
+          source={source}
+          onOpen={() => setOpened(tile.photos.map(({ id }) => id))}
+        />
       ))}
       {open.length > 0 && (
         <PhotoDialog
-          entryOf={(photo) => entryOf.get(photo)!}
+          entryOf={(photo) => shown.get(photo.id)!.entry}
           photos={open}
           first={0}
           source={source}
