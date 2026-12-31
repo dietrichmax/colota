@@ -465,6 +465,7 @@
   "geofenceEditor.noLocation.title": "没有位置",
   "geofenceEditor.pause": "不在区域内记录",
   "geofenceEditor.pause.hint": "到达后不久停止记录。离开时在中心保存一个点。",
+  "geofenceEditor.pause.hintLarge": "到达后不久停止记录。",
   "geofenceEditor.radius": "半径（{{unit}}）",
   "geofenceEditor.radius.a11y": "半径",
   "geofenceEditor.save": "保存地理围栏",

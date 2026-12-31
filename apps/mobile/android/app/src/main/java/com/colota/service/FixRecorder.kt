@@ -48,12 +48,17 @@ class FixRecorder(
      * The centre of [zone] as the start of the trip that leaves it, then the [fixes] that ended the pause. The centre
      * is not a position of the phone, so the map gets no event for it. All are saved before the first send: an
      * unreachable server would hold up the rest, and they would be lost if the app is killed meanwhile.
+     * A zone over [MAX_CENTRE_RADIUS] m saves no centre: the way from there to its edge would count as travelled.
      */
     suspend fun saveDeparture(
         zone: GeofenceHelper.Geofence, anchorTimeMs: Long, fixes: List<Location>, battery: Int, batteryStatus: Int
     ) {
-        val anchorId = saveCentre(zone, anchorTimeMs, speedAndBearing = null, battery, batteryStatus)
-        val saved = listOf(anchorId to centreOf(zone, anchorTimeMs)) + fixes.map { store(it, battery, batteryStatus) to it }
+        val saved = buildList {
+            if (zone.radius <= MAX_CENTRE_RADIUS) {
+                add(saveCentre(zone, anchorTimeMs, speedAndBearing = null, battery, batteryStatus) to centreOf(zone, anchorTimeMs))
+            }
+            fixes.forEach { add(store(it, battery, batteryStatus) to it) }
+        }
         syncManager.queueAndSendAll(saved.map { (id, point) -> id to payloadAt(point, battery, batteryStatus) })
     }
 
@@ -126,5 +131,10 @@ class FixRecorder(
         longitude = zone.lon
         accuracy = 0f
         time = timeMs
+    }
+
+    companion object {
+        /** `GeofenceEditorScreen` has the same limit for its hint. */
+        private const val MAX_CENTRE_RADIUS = 1000.0
     }
 }

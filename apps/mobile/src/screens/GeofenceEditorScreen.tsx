@@ -29,6 +29,9 @@ import { size, space } from "../constants"
 import { useTranslation } from "../i18n/useTranslation"
 import { t as translate } from "../i18n/t"
 
+/** Leaving a larger zone saves no point at its center (`FixRecorder.MAX_CENTRE_RADIUS`). */
+const MAX_CENTRE_RADIUS = 1000
+
 declare function requestIdleCallback(callback: () => void): number
 declare function cancelIdleCallback(handle: number): void
 
@@ -301,7 +304,10 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
 
         <SectionTitle>{t("geofenceEditor.section.recording")}</SectionTitle>
         <Card rows style={styles.card}>
-          <SettingRow label={t("geofenceEditor.pause")} hint={t("geofenceEditor.pause.hint")}>
+          <SettingRow
+            label={t("geofenceEditor.pause")}
+            hint={t(radius > MAX_CENTRE_RADIUS ? "geofenceEditor.pause.hintLarge" : "geofenceEditor.pause.hint")}
+          >
             <Toggle
               accessibilityLabel={t("geofenceEditor.pause")}
               testID="pause-tracking-toggle"

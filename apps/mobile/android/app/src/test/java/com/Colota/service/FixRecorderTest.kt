@@ -145,6 +145,21 @@ class FixRecorderTest {
     }
 
     @Test
+    fun `leaving a zone over 1 km saves no centre, or the trip would count its radius as well`() = runTest {
+        recorder.saveDeparture(home.copy(radius = 1_001.0), 999_000, listOf(fix(lat = 52.6)), 80, 2)
+
+        assertEquals(listOf(52.6), sentDeparture().map { it.getDouble("lat") })
+        verify(exactly = 1) { db.saveLocation(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `leaving a zone of exactly 1 km still saves its centre`() = runTest {
+        recorder.saveDeparture(home.copy(radius = 1_000.0), 999_000, listOf(fix(lat = 52.6)), 80, 2)
+
+        assertEquals(listOf(52.52, 52.6), sentDeparture().map { it.getDouble("lat") })
+    }
+
+    @Test
     fun `a departure is saved and on the map before its first send, and goes out in order`() = runTest {
         val first = fix(lat = 52.6, atSec = 1_000)
         val second = fix(lat = 52.61, atSec = 1_005)

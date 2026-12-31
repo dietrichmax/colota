@@ -157,7 +157,7 @@ An Android foreground service that runs continuously for GPS tracking. Manages:
 - GPS location capture via the `LocationProvider` abstraction
 - Pause zone detection (geofencing)
 - Geofence entry delay - keeps recording for 3.5× the configured tracking interval before pausing on zone entry, logging real arrival points for backends like GeoPulse
-- Anchor points - a synthetic location saved on zone exit as a clean start point for the departing trip, timestamped 1s before the first fix outside
+- Anchor points - a synthetic location saved on zone exit as a clean start point for the departing trip, timestamped 1s before the first fix outside. A zone over 1 km gets none
 - Geofence reporting - with Send current geofences or Send enter and leave events on (a field-mapped POST or an Overland batch, `ServiceConfig.followsGeofences`), `GeofenceTransitions` follows every enabled geofence on each fix that passed the filters, before the in-zone drop. Its names ride on each payload as `inregions` while current geofences are on, and its enters and leaves go out as events while those are on
 - Battery critical shutdown (below 5% while unplugged), detected via a battery-broadcast receiver so it fires even while GPS is paused in a zone
 - Location accuracy filtering (profiles switch on the fixes the global filter passes, and a speed profile with a looser threshold of its own also counts the chip speed of less accurate fixes within that threshold, except in a pause zone; an active profile's threshold decides what is recorded) and the global positioning accuracy mode
