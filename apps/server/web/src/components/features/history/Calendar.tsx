@@ -14,12 +14,16 @@ import {
   startOfMonth,
   startOfWeek
 } from "../../../history/range.ts"
+import { dayMark } from "../../../history/dayMark.ts"
+import { usePointDays } from "../../../hooks/usePointDays.ts"
 import { MonthPane, YearPane } from "./CalendarPanes.tsx"
 import { IconButton } from "../../ui/IconButton.tsx"
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "../../ui/icons.tsx"
 import "./Calendar.css"
 
 type Props = {
+  /** The days with points of each month looked at, filled in here; null until the picker first opens. */
+  keptDays: Map<string, Set<string>> | null
   /** What to draw as chosen: a disc at each end and a band between. */
   marked: DateRange | null
   today: string
@@ -64,8 +68,11 @@ const KEYS: Record<string, (date: string) => string> = {
   PageDown: (date) => moveMonth(date, 1)
 }
 
-/** A month grid as in the app: weeks from Monday, the chosen days as discs and a band, today bold in a ring. */
-export function Calendar({ marked, today, start, isDisabled, onPick, onHover }: Props) {
+/**
+ * A month grid as in the app: weeks from Monday, the chosen days as discs and a band, today bold in a ring, a dot under
+ * a day with points.
+ */
+export function Calendar({ keptDays, marked, today, start, isDisabled, onPick, onHover }: Props) {
   const [focus, setFocus] = useState(start)
   // The header walks up a level as in the app: days to years, a year to its months, a month back to days.
   const [pane, setPane] = useState<{ kind: "days" } | { kind: "years" } | { kind: "months"; year: number }>({
@@ -76,6 +83,7 @@ export function Calendar({ marked, today, start, isDisabled, onPick, onHover }: 
   const grid = useRef<HTMLTableElement>(null)
   const title = useId()
   const month = startOfMonth(focus)
+  const pointDays = usePointDays(keptDays, month)
   const reachable = (date: string) => (date > today ? today : date < EARLIEST_DATE ? EARLIEST_DATE : date)
 
   const [shownStart, setShownStart] = useState(start)
@@ -192,18 +200,20 @@ export function Calendar({ marked, today, start, isDisabled, onPick, onHover }: 
                 {week.map((date, i) => {
                   if (!date) return <td key={i} />
                   const chosen = marked !== null && (date === marked.from || date === marked.to)
+                  const mark = dayMark(date, today, pointDays)
                   return (
                     <td key={date} className={cellClass(date)} aria-selected={chosen}>
                       <button
                         type="button"
                         data-date={date}
                         tabIndex={date === focus ? 0 : -1}
-                        className={["pressable", chosen && "chosen", date === today && "today"]
+                        className={["pressable", chosen && "chosen", date === today && "today", mark]
                           .filter(Boolean)
                           .join(" ")}
                         aria-label={
                           formatDate(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) +
-                          (date === today ? ", today" : "")
+                          (date === today ? ", today" : "") +
+                          (mark === "empty" ? ", no points" : "")
                         }
                         aria-current={date === today ? "date" : undefined}
                         aria-disabled={isDisabled(date) || undefined}

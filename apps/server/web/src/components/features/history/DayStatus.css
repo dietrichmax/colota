@@ -20,6 +20,21 @@
   gap: var(--space-md);
 }
 
+/* In a computer's list the message is part of the page, its text and buttons under the title. */
+.workspace-panel .day-status {
+  position: static;
+  width: auto;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.workspace-panel .day-status > :not(.day-status-heading) {
+  margin-left: calc(var(--space-xl) + var(--space-md));
+}
+
 /* A free glyph, no disc; only a failure takes a colour. */
 .day-status-icon {
   flex: none;

@@ -218,6 +218,22 @@ export function DayPage({
     onTrash: pickedStay ? () => setSpan(visitSpan(pickedStay, before, after)) : undefined
   }
 
+  // Over the map on a phone, where the list has no room for it.
+  const message = state.kind !== "points" && state.kind !== "loading" && (
+    <DayStatus
+      key={state.kind === "failed" ? state.at : state.kind}
+      state={state}
+      range={range}
+      today={now}
+      version={version}
+      onPick={pick}
+      onRetry={retry}
+      onAddPhone={onAddPhone}
+      onImport={onImport}
+      onOpenTrash={onOpenTrash}
+    />
+  )
+
   return (
     <>
       <div className="workspace">
@@ -291,6 +307,7 @@ export function DayPage({
                   onOpenMonth={(month) => pick(spanRange("month", month))}
                 />
               ))}
+            {!phone && message}
           </Sheet>
         </div>
         <div className="workspace-map" {...underSheet(over)}>
@@ -319,20 +336,12 @@ export function DayPage({
               sheet={over}
             />
           )}
-          {state.kind !== "points" && (
-            <DayStatus
-              key={state.kind === "failed" ? state.at : state.kind}
-              state={state}
-              range={range}
-              today={now}
-              version={version}
-              onPick={pick}
-              onRetry={retry}
-              onAddPhone={onAddPhone}
-              onImport={onImport}
-              onOpenTrash={onOpenTrash}
-            />
+          {state.kind === "loading" && (
+            <p className="day-status-loading floating" aria-hidden="true">
+              Loading {rangeText(range, now)}
+            </p>
           )}
+          {phone && message}
         </div>
       </div>
       {naming && (

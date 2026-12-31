@@ -3,6 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
+import { dateOf, dayNumber, endOfMonth } from "../history/range.ts"
 import {
   bodyOf,
   getJson,
@@ -41,6 +42,12 @@ export async function readDays(
     next = page.next
   }
   return days
+}
+
+/** The days with points in the month that starts on `month`, by the server's UTC days. */
+export async function readPointDays(month: string): Promise<Set<string>> {
+  const days = await readDays(dayNumber(month), dayNumber(endOfMonth(month)), undefined, { blocks: false })
+  return new Set(days.map(({ day }) => dateOf(day)))
 }
 
 /** An entry as the server keeps it; `history/trash.ts` opens it. */

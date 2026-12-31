@@ -22,7 +22,7 @@ import { LinkButton } from "../../ui/LinkButton.tsx"
 import "./DayStatus.css"
 
 type Props = {
-  state: Exclude<DayState, { kind: "points" }>
+  state: Exclude<DayState, { kind: "loading" | "points" }>
   range: DateRange
   today: string
   /** The server's version, for the error report. */
@@ -89,17 +89,11 @@ export function FailureCard({ failure, single, version, onRetry }: FailureProps)
   )
 }
 
-/** What the map area shows instead of points: loading, nothing recorded yet, empty days or a failed load. */
+/** What the page says instead of points: nothing recorded yet, empty days or a failed load. */
 export function DayStatus({ state, range, today, version, onPick, onRetry, onAddPhone, onImport, onOpenTrash }: Props) {
   const single = range.from === range.to
   const name = rangeText(range, today)
   switch (state.kind) {
-    case "loading":
-      return (
-        <p className="day-status-loading floating" aria-hidden="true">
-          Loading {name}
-        </p>
-      )
     case "none":
       return (
         <StatusCard
