@@ -189,7 +189,7 @@ app.post("/overland", authenticate, requireJson, jsonParser, async (req: Request
     }
   }
   if (skipped > 0) {
-    console.warn(`[overland] ${skipped}/${body.locations.length} Features skipped, the first: ${firstReason}`)
+    console.warn(`[overland] ${skipped}/${payloads.length + skipped} Features skipped, the first: ${firstReason}`)
   }
 
   queuedPoints += entries
