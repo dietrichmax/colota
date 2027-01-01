@@ -159,7 +159,7 @@ class LocationBootReceiverTest {
     @Test
     fun `handleBootCompleted passes 'App updated' reason on app update`() = runTest {
         mockkObject(LocationForegroundService.Companion)
-        every { LocationForegroundService.startTracking(any(), any(), any()) } just Runs
+        every { LocationForegroundService.startTracking(any(), any(), any()) } returns true
         mockDbReadyAndEnabled()
 
         callHandleBootCompleted(mockContext, Intent.ACTION_MY_PACKAGE_REPLACED)
@@ -170,7 +170,7 @@ class LocationBootReceiverTest {
     @Test
     fun `handleBootCompleted passes 'Device rebooted' reason on boot`() = runTest {
         mockkObject(LocationForegroundService.Companion)
-        every { LocationForegroundService.startTracking(any(), any(), any()) } just Runs
+        every { LocationForegroundService.startTracking(any(), any(), any()) } returns true
         mockDbReadyAndEnabled()
 
         callHandleBootCompleted(mockContext, Intent.ACTION_BOOT_COMPLETED)
@@ -182,7 +182,7 @@ class LocationBootReceiverTest {
     fun `handleBootCompleted does not restart a service that is already running`() = runTest {
         mockkObject(LocationForegroundService.Companion)
         every { LocationForegroundService.isRunning } returns true
-        every { LocationForegroundService.startTracking(any(), any(), any()) } just Runs
+        every { LocationForegroundService.startTracking(any(), any(), any()) } returns true
         mockDbReadyAndEnabled()
 
         callHandleBootCompleted(mockContext, Intent.ACTION_BOOT_COMPLETED)

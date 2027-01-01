@@ -98,8 +98,8 @@ class BatteryRecoveryWorker(
         }
 
         return try {
-            LocationForegroundService.startTracking(appContext, db, "Charger reconnected")
-            Result.success()
+            val started = LocationForegroundService.startTracking(appContext, db, "Charger reconnected")
+            if (started) Result.success() else Result.retry()
         } catch (e: SecurityException) {
             // Missing FGS permission / background-start restriction - retrying won't help.
             AppLogger.e(TAG, "Not allowed to resume location service", e)

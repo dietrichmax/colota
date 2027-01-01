@@ -70,6 +70,8 @@ Opening the file is a read, not a commitment. It checks the password and reads w
 
 To swap the database safely, the restore stops the location tracking service and any in-flight auto-export. If a writer can't be stopped within ~5 seconds the restore aborts before touching your data. The auto-export schedule is armed again when the restore finishes, whether or not it succeeded, and a restore that aborts before replacing your data starts tracking again.
 
+Until the restore finishes, you can't start or stop tracking, also not from a shortcut or an automation app. Colota ignores these requests and doesn't run them later. Geofences and tracking profiles can't be changed either.
+
 After restore, tracking is left **off** so the new device doesn't silently start uploading on the old credentials. Re-enable it when you've checked the data is correct.
 
 ## Compatibility

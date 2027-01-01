@@ -208,6 +208,7 @@ class GeofenceHelper(private val context: Context) {
         heartbeatEnabled: Boolean = false,
         heartbeatIntervalMinutes: Int = 15,
     ): Int {
+        dbHelper.requireNotRestoring()
         val values = ContentValues().apply {
             put("name", name)
             put("latitude", lat)
@@ -243,6 +244,7 @@ class GeofenceHelper(private val context: Context) {
         heartbeatEnabled: Boolean? = null,
         heartbeatIntervalMinutes: Int? = null,
     ): Boolean {
+        dbHelper.requireNotRestoring()
         val values = ContentValues().apply {
             name?.let { put("name", it) }
             lat?.let { put("latitude", it) }
@@ -269,6 +271,7 @@ class GeofenceHelper(private val context: Context) {
 
     /** Deletes a geofence by id. */
     fun deleteGeofence(id: Int): Boolean {
+        dbHelper.requireNotRestoring()
         return dbHelper.writableDatabase.delete(
             DatabaseHelper.TABLE_GEOFENCES,
             "id = ?",
