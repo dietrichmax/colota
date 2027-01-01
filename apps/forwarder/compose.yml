@@ -12,3 +12,8 @@ services:
       - no-new-privileges:true
     mem_limit: 128m
     cpus: "0.5"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

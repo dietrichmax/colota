@@ -59,6 +59,12 @@ test("overlandFeatureToColota reads inregions from the Feature properties", () =
   assert.deepEqual(overlandFeatureToColota(f, undefined).inregions, ["Home"])
 })
 
+test("overlandFeatureToColota reads a battery_state it does not know as unknown", () => {
+  // "constructor" is a property every object inherits, so a plain lookup finds it and sends a function as bs
+  const feature = { geometry: { coordinates: [1, 2] }, properties: { battery_state: "constructor" } }
+  assert.equal(overlandFeatureToColota(feature, undefined).bs, 0)
+})
+
 test("overlandFeatureToColota throws on missing coordinates", () => {
   assert.throws(() =>
     overlandFeatureToColota(

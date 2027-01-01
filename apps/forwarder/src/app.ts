@@ -28,6 +28,8 @@ app.set("trust proxy", 1)
 app.disable("x-powered-by")
 
 const jsonParser = express.json({ limit: "1mb", strict: true })
+// /locations has no queue limit and forwards its whole body. A point is under 2 KB.
+const pointParser = express.json({ limit: "16kb", strict: true })
 
 const MAX_BATCH_POINTS = Number(process.env.MAX_BATCH_POINTS) || 10_000
 const MAX_QUEUED_POINTS = Number(process.env.MAX_QUEUED_POINTS) || 50_000
@@ -37,7 +39,7 @@ app.use((req: Request, _res: Response, next: NextFunction): void => {
   if (req.path === "/health") return next()
   if (req.method === "GET") return next()
   const line = requestLine(req.method, req.originalUrl)
-  console.log(`[${new Date().toISOString()}] ${line} from IP=${sanitizeLogValue(req.ip ?? "")}`)
+  console.log(`[${new Date().toISOString()}] ${line} from IP=${sanitizeLogValue(req.ip ?? "").slice(0, 45)}`)
   next()
 })
 
@@ -114,7 +116,7 @@ app.post("/owntracks", authenticate, requireJson, jsonParser, async (req: Reques
 })
 
 // Colota HTTP receiver — accepts any JSON payload and fans out to all targets
-app.post("/locations", authenticate, requireJson, jsonParser, async (req: Request, res: Response): Promise<void> => {
+app.post("/locations", authenticate, requireJson, pointParser, async (req: Request, res: Response): Promise<void> => {
   const body = req.body as Record<string, unknown>
   if (!hasFiniteNumbers(body, ["lat", "lon", "tst", "acc", "batt", "bs"])) {
     res.status(400).json({ error: "Missing or invalid required fields: lat, lon, tst, acc, batt, bs" })
@@ -150,13 +152,14 @@ app.post("/overland", authenticate, requireJson, jsonParser, async (req: Request
     return
   }
 
-  if (body.locations.length > MAX_BATCH_POINTS) {
-    res
-      .status(413)
-      .json({ error: `Batch of ${body.locations.length} points exceeds MAX_BATCH_POINTS (${MAX_BATCH_POINTS})` })
+  // An overland target gets every entry, so unreadable features and geofence events count too.
+  const transitions = Array.isArray(body.transitions) ? body.transitions : undefined
+  const entries = body.locations.length + (transitions?.length ?? 0)
+  if (entries > MAX_BATCH_POINTS) {
+    res.status(413).json({ error: `Batch of ${entries} points exceeds MAX_BATCH_POINTS (${MAX_BATCH_POINTS})` })
     return
   }
-  if (queuedPoints + body.locations.length > MAX_QUEUED_POINTS) {
+  if (queuedPoints + entries > MAX_QUEUED_POINTS) {
     // 503, not 429: Colota splits a 4xx batch and retries both halves at once; a 5xx makes it back off.
     res.set("Retry-After", "60").status(503).json({ error: "Still forwarding an earlier batch — retry later" })
     return
@@ -176,27 +179,28 @@ app.post("/overland", authenticate, requireJson, jsonParser, async (req: Request
 
   const payloads: ColotaPayload[] = []
   let skipped = 0
+  let firstReason = ""
   for (const feature of body.locations) {
     try {
       payloads.push(overlandFeatureToColota(feature, deviceId))
     } catch (err) {
       skipped++
-      console.warn(`[overland] Skipped malformed Feature: ${(err as Error).message}`)
+      firstReason ||= (err as Error).message
     }
   }
   if (skipped > 0) {
-    console.warn(`[overland] ${skipped}/${payloads.length + skipped} Features skipped`)
+    console.warn(`[overland] ${skipped}/${payloads.length + skipped} Features skipped, the first: ${firstReason}`)
   }
 
-  queuedPoints += payloads.length
+  queuedPoints += entries
   const envelope = {
     locations: body.locations,
     // Colota 1.22+ sends geofence events here, alone with an empty locations array, and deletes them on the 201
-    ...(Array.isArray(body.transitions) && { transitions: body.transitions }),
+    ...(transitions && { transitions }),
     device_id: deviceId
   }
   forwardBatch(targets, envelope, payloads).finally(() => {
-    queuedPoints -= payloads.length
+    queuedPoints -= entries
   })
 })
 

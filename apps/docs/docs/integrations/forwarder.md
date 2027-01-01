@@ -30,6 +30,11 @@ services:
       - no-new-privileges:true
     mem_limit: 128m
     cpus: "0.5"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 ```
 
 To update on your own schedule, replace `latest` with a version tag from [Docker Hub](https://hub.docker.com/r/mxdcodes/colota-forwarder/tags).
@@ -171,3 +176,4 @@ TARGET_6_TYPE=owntracks
 - **Rate limit** - The forwarder does not limit how fast someone can guess the key. Add a rate limit at the proxy
 - **TLS** - Run it behind a reverse proxy such as Caddy. The forwarder does not terminate TLS
 - **Local port** - The compose file binds to `127.0.0.1`, so the port is only reachable through the proxy
+- **Log size** - The compose file keeps three log files of 10 MB. A request is logged before its key is checked
