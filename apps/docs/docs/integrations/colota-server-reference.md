@@ -234,7 +234,7 @@ The file lists the areas with their credit:
 
 The layers button on the maps of the history and your places then switches between the basemap and the layers. Each browser remembers its own choice. A live link and the small map you name or edit a place on always show the basemap.
 
-The map's server has to allow requests from other sites (CORS). It sees the address of your Colota Server as the `Referer`, which providers such as OpenStreetMap require. Every visitor can read the basemap's address and each layer's host name. A layer's full address goes only to people who are signed in.
+The map's server has to allow requests from other sites (CORS). It sees the address of your Colota Server as the `Referer`, which providers such as OpenStreetMap require. Every visitor can read the basemap's address and each layer's host name. A layer's full address goes only to people who are signed in and to their paired phones.
 
 If the map says **Map unavailable**, the browser couldn't load its style. Check the address, that its server answers and that it allows those requests, then select **Try again**. With layers, the layers button still switches to another map.
 
