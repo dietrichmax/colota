@@ -5,34 +5,35 @@
 
 import { useState } from "react"
 import { type BackupFile, startRestore } from "../../../api/backups.ts"
-import { loginKey } from "../../../password/index.ts"
-import { passwordMessage } from "../../../utils/passwordMessage.ts"
-import { withLoginKey } from "../../../utils/signIn.ts"
+import { RequestError } from "../../../api/request.ts"
+import { errorMessage } from "../../../utils/refusedMessage.ts"
 import { sizeText } from "../../../utils/sizeText.ts"
 import { Button } from "../../ui/Button.tsx"
-import { PasswordDialog } from "../../ui/PasswordDialog.tsx"
+import { ConfirmDialog } from "../../ui/ConfirmDialog.tsx"
 import { fileWhenText, kindText, whenText } from "./backupText.ts"
 import "./BackupList.css"
 
 type Props = {
-  email: string
   files: BackupFile[]
   /** While a restore runs, no other starts. */
   restoring: boolean
   onStarted: (name: string) => void
 }
 
-/** The backups newest first, each with Restore behind the password. */
-export function BackupList({ email, files, restoring, onStarted }: Props) {
+function restoreProblem(error: unknown): string {
+  const status = error instanceof RequestError ? error.status : null
+  if (status === 404) return "This backup is gone from the folder."
+  if (status === 409) return "A restore is running. Wait until it's done."
+  return errorMessage(error, "Starting the restore")
+}
+
+/** The backups newest first, each with Restore. */
+export function BackupList({ files, restoring, onStarted }: Props) {
   const [picked, setPicked] = useState<BackupFile | null>(null)
 
-  async function restore(name: string, password: string): Promise<string | null> {
-    const result = await withLoginKey(email, password, loginKey, (key) => startRestore(name, key))
-    if (result.kind === "gone") return "This backup is gone from the folder."
-    if (result.kind === "running") return "A restore is running. Wait until it's done."
-    if (result.kind !== "ok") return passwordMessage(result, "Starting the restore")
+  async function restore(name: string) {
+    await startRestore(name)
     onStarted(name)
-    return null
   }
 
   return (
@@ -41,16 +42,20 @@ export function BackupList({ email, files, restoring, onStarted }: Props) {
         <BackupRow key={file.name} file={file} disabled={restoring} onRestore={() => setPicked(file)} />
       ))}
       {picked && (
-        <PasswordDialog
+        <ConfirmDialog
           title="Restore this backup?"
-          text={`This brings all accounts, phones, sessions and passwords back to ${whenText(picked.createdAt)}. Later changes are lost and every live link ends. Colota saves a backup of the current server first.`}
-          email={email}
-          submit="Restore server"
+          confirm="Restore server"
           busy="Starting…"
           danger
-          onSubmit={(password) => restore(picked.name, password)}
+          onConfirm={() => restore(picked.name)}
+          problem={restoreProblem}
           onClose={() => setPicked(null)}
-        />
+        >
+          <p className="card-text">
+            This brings all accounts, phones, sessions and passwords back to {whenText(picked.createdAt)}. Later changes
+            are lost and every live link ends. Colota saves a backup of the current server first.
+          </p>
+        </ConfirmDialog>
       )}
     </>
   )

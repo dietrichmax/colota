@@ -17,11 +17,10 @@ type Props = {
   head: SectionHead
   onRenamed: () => void
   onLoginChanged: (email: string) => Promise<void>
-  onLockHere: () => Promise<void>
 }
 
 /** The account's name, email and password with a way to change each, and the browsers signed in to it. */
-export function AccountSection({ me, head, onRenamed, onLoginChanged, onLockHere }: Props) {
+export function AccountSection({ me, head, onRenamed, onLoginChanged }: Props) {
   const [change, setChange] = useState<"name" | "email" | "password" | null>(null)
   // The change signs out every other browser.
   const [loginChanges, setLoginChanges] = useState(0)
@@ -56,7 +55,7 @@ export function AccountSection({ me, head, onRenamed, onLoginChanged, onLockHere
         </Row>
         <Row label="Role">{me.role === "admin" ? "Admin" : "User"}</Row>
       </Rows>
-      <BrowserList key={loginChanges} onLockHere={onLockHere} />
+      <BrowserList key={loginChanges} />
       {change === "name" && <ChangeNameDialog name={me.name} onSaved={onRenamed} onClose={close} />}
       {(change === "email" || change === "password") && (
         <ChangeLoginDialog field={change} email={me.email} onChanged={loginChanged} onClose={close} />

@@ -51,7 +51,7 @@ async function readStays(
 /**
  * The stays of the whole history and its points, which the Places pages and Storage share. Each time `shown` turns to
  * one of them it reads what changed since; the last figures stay up meanwhile unless that takes more than one step. A
- * read goes on after the page is left, and a lock drops everything.
+ * read goes on after the page is left, and losing the key drops everything.
  */
 export function useHistoryStays(recoveryKey: Uint8Array | null, shown: "places" | "storage" | null) {
   const [stays, setStays] = useState<HistoryStays>({ kind: "idle" })

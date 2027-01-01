@@ -3,6 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
+import { useState } from "react"
 import type { Account } from "../../../api/account.ts"
 import { datesOf } from "../../../history/range.ts"
 import { NOT_SET_UP } from "../../../history/unlock.ts"
@@ -10,18 +11,20 @@ import type { Survey } from "../../../import/run.ts"
 import { viewerDate } from "../../../utils/dates.ts"
 import { Button } from "../../ui/Button.tsx"
 import { Card } from "../../ui/Card.tsx"
-import { PasswordForm } from "../../ui/PasswordForm.tsx"
+import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
 import { pointsText } from "../history/pointText.ts"
 
 type Props = {
-  email: string
   survey: Survey
   points: number
   /** Null without account keys, undefined while it loads. */
   account: Account | null | undefined
+  /** Null while no password can open the history. */
+  recoveryKey: Uint8Array | null
   onAddPhone: () => void
   onAnother: () => void
-  onStart: (password: string) => Promise<string | null>
+  /** Resolves with the message to show, or null when it worked. */
+  onStart: (recoveryKey: Uint8Array, account: string) => Promise<string | null>
 }
 
 const dateOf = (at: number) => viewerDate(new Date(at * 1000))
@@ -40,9 +43,19 @@ function foundText({ first, last, skipped, repeated }: Survey): string {
     .join(" ")
 }
 
-/** What the test run found, then the password that starts the import, or what has to happen first. */
-export function ImportStart({ email, survey, points, account, onAddPhone, onAnother, onStart }: Props) {
+/** What the test run found, then the button that starts the import, or what has to happen first. */
+export function ImportStart({ survey, points, account, recoveryKey, onAddPhone, onAnother, onStart }: Props) {
   const found = foundText(survey)
+  const [starting, setStarting] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+
+  async function start() {
+    setStarting(true)
+    setProblem(null)
+    setProblem(await onStart(recoveryKey!, account!.account))
+    setStarting(false)
+  }
+
   return (
     <Card>
       <div>
@@ -66,7 +79,7 @@ export function ImportStart({ email, survey, points, account, onAddPhone, onAnot
             <Button onClick={onAddPhone}>Add a phone</Button>
           </div>
         </>
-      ) : account?.unlockable === false ? (
+      ) : !recoveryKey ? (
         <p className="card-text">{NOT_SET_UP}</p>
       ) : (
         <>
@@ -74,7 +87,12 @@ export function ImportStart({ email, survey, points, account, onAddPhone, onAnot
             Only points are imported. Visits, places and the rest of the export stay behind. Your browser leaves out
             points at a second your history already has and encrypts the rest. Dates use this browser's time zone.
           </p>
-          <PasswordForm email={email} submit="Start import" busy="Starting…" onSubmit={onStart} />
+          {problem && <ErrorMessage>{problem}</ErrorMessage>}
+          <div className="actions">
+            <Button disabled={!account || starting} onClick={start}>
+              {starting ? "Starting…" : "Start import"}
+            </Button>
+          </div>
         </>
       )}
     </Card>

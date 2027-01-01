@@ -5,7 +5,7 @@
 
 import { randomUUIDv7 } from "node:crypto"
 import type { Pool } from "pg"
-import { createToken, hashToken, holdPassword, type User } from "../accounts/accounts.ts"
+import { createToken, hashToken, holdSession, type User } from "../accounts/accounts.ts"
 import { inHousehold, inScope, setScope } from "../db/database.ts"
 
 const PAIRING_MINUTES = 10
@@ -13,17 +13,13 @@ const PAIRING_MINUTES = 10
 export type Device = { id: string; householdId: string; userId: string }
 
 /**
- * Replaces the user's open code, so only the newest QR code works, also when two are created at once. Undefined if the
- * password changed since `passwordHash` was checked.
+ * Replaces the user's open code, so only the newest QR code works, also when two are created at once. A password reset
+ * ends open codes, so the session that asks must still be there.
  */
-export function createPairing(
-  pool: Pool,
-  user: User,
-  passwordHash: string
-): Promise<{ code: string; expiresAt: Date } | undefined> {
+export function createPairing(pool: Pool, user: User, session: string): Promise<{ code: string; expiresAt: Date }> {
   const code = createToken()
   return inHousehold(pool, user.householdId, async (client) => {
-    if (!(await holdPassword(client, user.id, passwordHash))) return undefined
+    await holdSession(client, user.id, session)
     await client.query("delete from pairings where expires_at <= now()")
     const { rows } = await client.query<{ expiresAt: Date }>(
       `insert into pairings (code_hash, household_id, user_id, expires_at)

@@ -4,7 +4,7 @@
  */
 
 import type { Pool, PoolClient } from "pg"
-import { createToken, hashToken, holdPassword, type Login, replaceLogins, type User } from "./accounts.ts"
+import { createToken, hashToken, holdSession, type Login, replaceLogins, type User } from "./accounts.ts"
 import { inHousehold, inScope, setScope } from "../db/database.ts"
 import { hashPassword } from "./passwords.ts"
 
@@ -25,16 +25,11 @@ async function replaceReset(client: PoolClient, householdId: string, userId: str
   return { token }
 }
 
-/** Undefined unless the user is in the admin's household. */
-export function createReset(
-  pool: Pool,
-  admin: User,
-  adminHash: string,
-  userId: string
-): Promise<Reset | "password changed" | undefined> {
+/** Undefined unless it is another user of the admin's household: an own link would change the password without the old one. */
+export function createReset(pool: Pool, admin: User, session: string, userId: string): Promise<Reset | undefined> {
   return inHousehold(pool, admin.householdId, async (client) => {
-    if (!(await holdPassword(client, admin.id, adminHash))) return "password changed"
-    const { rowCount } = await client.query("select 1 from users where id = $1", [userId])
+    await holdSession(client, admin.id, session)
+    const { rowCount } = await client.query("select 1 from users where id = $1 and id <> $2", [userId, admin.id])
     return rowCount ? replaceReset(client, admin.householdId, userId) : undefined
   })
 }

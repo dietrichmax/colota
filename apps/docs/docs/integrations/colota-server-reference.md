@@ -18,7 +18,7 @@ Every setting is an environment variable of the server's container. [Colota Serv
 | `COLOTA_URL` | - | The address you open the server at, such as `https://colota.example.com`, without a path. HTTP only for `localhost`, `127.0.0.1` or `[::1]`. The reset command and Forgot password? make their links with it, and the emails name it |
 | `COLOTA_BACKUP_DIR` | `/backups` | Folder in the container that backups are written to and restored from. Mount a folder there that user 65532 may write to |
 | `TZ` | `UTC` | Time zone of the scheduled backup, such as `Europe/Berlin` |
-| `COLOTA_SMTP_HOST` | - | Mail server. With it, each account gets an email when a phone is paired with it, so a phone paired with a stolen password doesn't go unseen, and its old address gets one when the email changes. It also emails the owner of a phone that sends nothing for 24 hours, which is switched on per phone under **Settings**, **Phones**, and with `COLOTA_URL` mails reset links from Forgot password? |
+| `COLOTA_SMTP_HOST` | - | Mail server. With it, each account gets an email when a phone is paired with it, so a phone someone else paired doesn't go unseen, and its old address gets one when the email changes. It also emails the owner of a phone that sends nothing for 24 hours, which is switched on per phone under **Settings**, **Phones**, and with `COLOTA_URL` mails reset links from Forgot password? |
 | `COLOTA_SMTP_PORT` | `587` | `465` with `tls` and `25` with `off` |
 | `COLOTA_SMTP_SECURITY` | `starttls` | `starttls`, `tls` or `off`. Use `off` only for a mail server on the same machine or network |
 | `COLOTA_SMTP_USERNAME`, `COLOTA_SMTP_PASSWORD` | - | Login at the mail server, both or neither |
@@ -80,7 +80,7 @@ When a request fails on the server, its log line starts with an error ID such as
 A password is reset with a link that works once and for 1 hour. A newer link for the same account replaces the older one.
 
 - With `COLOTA_SMTP_HOST` and `COLOTA_URL` set, **Forgot password?** on the sign-in page mails the link to the account's address. The page answers the same whether an account uses the address or not. Without them it says to ask an admin and shows the reset command.
-- An admin opens Users, picks Reset password on the account and enters their own password. The link is shown once. Admins can reset each other's passwords too.
+- An admin opens Users, picks Reset password on the account and confirms. The link is shown once. Admins can reset each other's passwords too.
 - If the only admin forgot their password, run the reset command with the account's email. `colota` is the server's service in your Compose file:
 
 ```sh
@@ -111,7 +111,7 @@ An admin can't be removed. Older backups still contain the account, and restorin
 
 ## Backups
 
-The server backs itself up every day at 03:00 in its time zone (`TZ`) and keeps the last 14 of these scheduled backups. Under **Settings**, **Backups** an admin can make it weekly or turn it off, pick the hour and keep more or fewer, with their password. A server that was off at that time makes the backup when it starts. A backup that failed is tried again an hour later. Each backup is one file in `COLOTA_BACKUP_DIR` with every account and its phones, sessions and encrypted history. The server keeps running while it backs up.
+The server backs itself up every day at 03:00 in its time zone (`TZ`) and keeps the last 14 of these scheduled backups. Under **Settings**, **Backups** an admin can make it weekly or turn it off, pick the hour and keep more or fewer. A server that was off at that time makes the backup when it starts. A backup that failed is tried again an hour later. Each backup is one file in `COLOTA_BACKUP_DIR` with every account and its phones, sessions and encrypted history. The server keeps running while it backs up.
 
 **Back up now** on the same page or the backup command makes a backup by hand:
 
@@ -121,7 +121,7 @@ docker compose run --rm colota admin.cjs backup
 
 Backups made by hand, before a restore or before an update stay until you delete them.
 
-To restore a backup on this server, pick it under **Settings**, **Backups** and enter your password. To restore one on a new server or on one that doesn't start:
+To restore a backup on this server, pick it under **Settings**, **Backups** and confirm. To restore one on a new server or on one that doesn't start:
 
 1. Put the file into the folder mounted at `COLOTA_BACKUP_DIR` and give it to the server's user with `sudo chown 65532:65532 <file>`.
 2. On a new server, open it and choose **Restore from a backup** on the first page, after the setup token if it asks for one. On a server that doesn't start, run the restore with the file's name:
@@ -315,22 +315,24 @@ The phone encrypts the history before it uploads it, and so does the browser for
 - which blocks an import in the browser wrote and, until that browser signs out, which browser started it
 - roughly how many places each user named, from the size of their encrypted list, and how often it changed, but no name and no position
 - roughly how many photos each user hid or added to places and how many places show none, from the size of their encrypted list, and how often it changed. The list doesn't tell the server which ones, but it sees which photos **Hidden photos** loads and which ones you upload
-- each user's Immich API key while a request passes it on, with the photos, their times and locations and the months your browser asks for. A photo you upload passes through with the location Colota adds, which can be a position from your history. The page of a place asks only for months you were there or added a photo from, and for the month you pick under **All photos**, without naming the place. The key is stored encrypted like the history, so anyone who unlocks the history with the password or the recovery key can read it too. The server neither stores nor logs the photos
+- each user's Immich API key while a request passes it on, with the photos, their times and locations and the months your browser asks for. A photo you upload passes through with the location Colota adds, which can be a position from your history. The page of a place asks only for months you were there or added a photo from, and for the month you pick under **All photos**, without naming the place. The key is stored encrypted like the history, so anyone who opens the history with the password or the recovery key can read it too. The server neither stores nor logs the photos
 - the IP address of every request, also the phone's on each upload, which tells roughly where it is, and that of everyone who opens a live link. Colota Server writes no access log, but a reverse proxy in front of it may
 
 For reading in the browser the server also keeps each user's recovery key, encrypted with a key derived from their password. Anyone with a copy of the database can try passwords against it offline. A long password makes that slow, and the browser asks for at least 12 characters for every new password.
 
-Signing in also unlocks the history in that browser. It locks again after 30 minutes without use.
+Signing in also opens the history in that browser. After 30 minutes without use, or when the page reloads, Colota Server asks you to sign in again before it shows anything. A running or paused import keeps it open until the import ends. While it is open, only a new email or password asks for the password again, so sign out on a computer others use.
 
-A browser can keep the history unlocked for 7 days. The server then also keeps the recovery key for that browser's session, encrypted with a key that never leaves the browser. Lock and signing out delete it. After 7 days the server deletes it within a minute. Anyone who uses that browser in the meantime sees the whole history.
+Without a paired phone, or after a password reset until your phone has taken the new password, there is no history to open. The browser then signs out after 30 minutes without use and stays signed in when the page reloads.
 
-The phone can also unlock a browser without the password. Scan the QR code on the unlock page with the phone's camera, or tap **Open in Colota** there if the browser runs on that phone. Colota opens, names the browser and asks for the screen lock, then sends the recovery key encrypted for that browser alone, so the server passes it on without reading it. A browser on the same phone opens your history once you go back to it. A code works once, for 2 minutes and only for a browser signed in to the same account. Confirm only after you scanned a code on your own screen or tapped the button on your own server, since someone who stole your session in another browser could send you theirs.
+With **Stay signed in for 7 days** the browser doesn't ask in between. The server then also keeps the recovery key for that browser's session, encrypted with a key that never leaves the browser. Signing out deletes it. After 7 days the server deletes it within a minute. Anyone who uses that browser in the meantime sees the whole history.
 
-A browser is signed out after 30 days without use and 90 days after signing in at the latest. **Settings**, **Account** lists every browser signed in to your account. Sign out there ends that browser's session at once, and a tab of it with the history open locks within a minute. Like signing out in that browser itself, it doesn't forget the browser: its next login still counts against the limit of a browser that logged in before.
+The phone can also sign a browser in again without the password. Scan the QR code on the **Sign in again** page with the phone's camera, or tap **Open in Colota** there if the browser runs on that phone. Colota opens, names the browser and asks for the screen lock, then sends the recovery key encrypted for that browser alone, so the server passes it on without reading it. A browser on the same phone opens your history once you go back to it. A code works once, for 2 minutes and only for a browser signed in to the same account. Confirm only after you scanned a code on your own screen or tapped the button on your own server, since someone who stole your session in another browser could send you theirs.
+
+A browser is signed out after 30 days without use and 90 days after signing in at the latest. **Settings**, **Account** lists every browser signed in to your account. Sign out there ends that browser's session at once, and a tab of it with the history open closes it within a minute. Like signing out in that browser itself, it doesn't forget the browser: its next login still counts against the limit of a browser that logged in before.
 
 > [!WARNING]
 >
-> The encryption protects the history from anyone with a copy of the server's data, such as a backup or a stolen disk. It doesn't fully protect it from whoever runs the server or breaks into it: they control the web page you sign in on and can change it to capture your password and read your history. In a browser kept unlocked they don't even need the password. If you run the server, that's you, so keep it updated. If someone invited you, you trust them with your history.
+> The encryption protects the history from anyone with a copy of the server's data, such as a backup or a stolen disk. It doesn't fully protect it from whoever runs the server or breaks into it: they control the web page you sign in on and can change it to capture your password and read your history. In a browser that stays signed in they don't even need the password. If you run the server, that's you, so keep it updated. If someone invited you, you trust them with your history.
 
 The browser loads the map tiles, fonts and icons straight from `maps.mxd.codes`, or from the basemap or layer an admin set, so Colota Server never learns which areas are viewed. The elevation data for hillshade and 3D terrain always comes from `maps.mxd.codes`, but only while one of them is on. Each of these servers sees the viewer's IP address, the address of your Colota Server and the areas around the shown day and your named places. The font requests also tell the map's server which blocks of 256 characters the names on the map use, so roughly their script.
 

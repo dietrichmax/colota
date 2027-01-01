@@ -6,7 +6,7 @@
 import { unlockMessage } from "../../../history/unlock.ts"
 import type { ChangeResult } from "../../../password/changeLogin.ts"
 import { isShortPassword, SHORT_PASSWORD_MESSAGE } from "../../../password/rules.ts"
-import { passwordMessage } from "../../../utils/passwordMessage.ts"
+import { passwordMessage } from "../../../utils/refusedMessage.ts"
 
 export type LoginField = "email" | "password"
 

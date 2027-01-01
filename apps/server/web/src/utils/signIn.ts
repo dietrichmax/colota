@@ -29,7 +29,7 @@ type SignInResult = { kind: "ok"; recoveryKey: Uint8Array | null } | Exclude<Log
 
 /**
  * Signs in and opens the history with the same derived keys. A history that doesn't open leaves `recoveryKey` null and
- * the user signed in, since the unlock page tells the reason.
+ * the user signed in, since the page after it tells the reason.
  */
 export function signIn(email: string, password: string, derive: Derive<PasswordKeys>): Promise<SignInResult> {
   return withLoginKey(email, password, derive, async (keys): Promise<SignInResult> => {

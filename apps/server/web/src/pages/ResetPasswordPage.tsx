@@ -91,7 +91,6 @@ export function ResetPasswordPage({ token, signedInAs, onDone, onCancel }: Props
         busy="Setting password…"
         onSubmit={submit}
         onCancel={onCancel}
-        page
         newPassword
       />
       <p className="side-note">

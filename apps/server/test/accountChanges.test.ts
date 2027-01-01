@@ -80,7 +80,7 @@ test("a new name shows wherever the account is named, and the change counts as a
 test("a new password keeps the history readable, ends every other login and signs this browser in again", async (t) => {
   const { app, session, sent, mailed, asAnna, change, login, stored, results, phone, superuser } = await changing(t)
   const other = sessionOf(await login(anna.email, anna.password))!
-  assert.equal((await asAnna("POST", "/api/pairings", { password: anna.password })).statusCode, 201)
+  assert.equal((await asAnna("POST", "/api/pairings")).statusCode, 201)
   await app.inject({ method: "POST", url: "/api/password-reset/request", payload: { email: anna.email } })
   const { token: resetToken } = tokenFrom(
     new globalThis.URL((await mailed(1))[0].text.match(/https:\S+#reset=\S+/)![0]).hash

@@ -34,8 +34,7 @@ test("the phone's answer stays the same, so the account's email reaches the phon
     await server.app.inject({
       method: "POST",
       url: "/api/pairings",
-      cookies: { "__Host-session": server.session },
-      payload: { password: anna.password }
+      cookies: { "__Host-session": server.session }
     })
   ).json()
 

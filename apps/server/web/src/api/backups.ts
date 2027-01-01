@@ -4,14 +4,14 @@
  */
 
 import {
+  accepted,
   getJson,
   jsonInit,
-  kindOf,
-  type PasswordRefusal,
+  type Refused,
+  RequestError,
   resultOf,
   sendForDialog,
-  sendJson,
-  WRONG_PASSWORD
+  sendJson
 } from "./request.ts"
 
 /**
@@ -56,22 +56,15 @@ export async function startBackup(): Promise<boolean> {
   return res?.status === 202 || res?.status === 409
 }
 
-/** Sets when the scheduled backup runs and how many scheduled backups stay; takes the login key. */
-export async function saveSchedule(
-  schedule: BackupSchedule,
-  loginKey: string
-): Promise<{ kind: "ok" } | PasswordRefusal> {
-  return resultOf(
-    await sendForDialog("/api/backups/schedule", jsonInit({ ...schedule, password: loginKey }, "PUT")),
-    WRONG_PASSWORD
-  )
+/** Sets when the scheduled backup runs and how many scheduled backups stay. */
+export async function saveSchedule(schedule: BackupSchedule): Promise<{ kind: "ok" } | Refused> {
+  return resultOf(await sendForDialog("/api/backups/schedule", jsonInit(schedule, "PUT")))
 }
 
-/** Starts restoring a backup from the folder; takes the login key. */
-export async function startRestore(
-  name: string,
-  loginKey: string
-): Promise<{ kind: "ok" } | { kind: "gone" } | { kind: "running" } | PasswordRefusal> {
-  const res = await sendForDialog("/api/backups/restore", jsonInit({ name, password: loginKey }))
-  return kindOf(res, { 202: "ok", ...WRONG_PASSWORD, 404: "gone", 409: "running" })
+/** Starts restoring a backup from the folder. */
+export async function startRestore(name: string): Promise<void> {
+  const request = "POST /api/backups/restore"
+  const { status } = await accepted(request, await sendForDialog("/api/backups/restore", jsonInit({ name })))
+  // A proxy's page with status 200 is no started restore.
+  if (status !== 202) throw new RequestError(request, { status })
 }

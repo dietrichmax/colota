@@ -54,7 +54,7 @@ test("Immich shows the host people open, and the one the server calls while ther
   assert.equal(immichOf({ openAddress: null, connection }), undefined)
 })
 
-test("Photos says whether the user is connected, and nothing while the history is locked", () => {
+test("Photos says whether the user is connected, and nothing without the key", () => {
   const { empty } = PHOTO_LIST
   const connection = "an-id"
   assert.equal(

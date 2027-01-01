@@ -90,7 +90,7 @@ The last step asks where your older locations are:
 An account records from one phone at a time. To move it to a new one:
 
 1. On the old phone, open **Settings › Colota Server**, tap **Sync now** and wait for the upload. Points it hasn't sent stay on it
-2. In the browser, open **Settings › Phones** and select **Add a phone**. Enter your password to see the code
+2. In the browser, open **Settings › Phones** and select **Add a phone** to see the code
 3. Scan the code with the new phone and tap **Pair**
 4. Enter your password and tap **Move to this phone**. Without Password unlock, Colota also asks for the recovery words
 

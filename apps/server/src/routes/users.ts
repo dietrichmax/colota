@@ -7,8 +7,8 @@ import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
 import { listUsers, requireAdmin } from "../accounts/accounts.ts"
 import { failure } from "../errors.ts"
-import { needPassword } from "../http/loginLimits.ts"
-import { idParams, loginKey, object } from "../http/schemas.ts"
+import { readCookie, SESSION_COOKIE } from "../http/cookies.ts"
+import { idParams } from "../http/schemas.ts"
 import { countSessionRead } from "../http/limits.ts"
 import { createReset } from "../accounts/passwordResets.ts"
 
@@ -19,16 +19,14 @@ export function userRoutes(app: FastifyInstance, pool: Pool) {
     return listUsers(pool, user)
   })
 
-  app.post<{ Params: { id: string }; Body: { password: string } }>(
+  app.post<{ Params: { id: string } }>(
     "/api/users/:id/password-reset",
-    { schema: { params: idParams, body: object({ password: loginKey }) } },
+    { schema: { params: idParams } },
     async (request, reply) => {
-      const { user, body, params } = request
+      const { user, params } = request
       requireAdmin(user)
-      // The link takes over the account, so a stolen session alone must not create one.
-      const checked = await needPassword(pool, request, body.password)
-      const reset = await createReset(pool, user, checked, params.id)
-      if (reset === "password changed") throw failure(409, "The password changed meanwhile")
+      await countSessionRead(pool, user.id)
+      const reset = await createReset(pool, user, readCookie(request, SESSION_COOKIE)!, params.id)
       if (!reset) throw failure(404, "Not found")
       return reply.code(201).send(reset)
     }

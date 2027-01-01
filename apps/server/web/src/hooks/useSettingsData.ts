@@ -18,7 +18,7 @@ const notForUsers = () => Promise.resolve(null)
 
 /**
  * What the settings menu and its sections both show, so a change in a section is in the menu too. `photos` is null while
- * the history is locked and without Immich.
+ * no password can open the history and without Immich.
  */
 export function useSettingsData(admin: boolean, recoveryKey: Uint8Array | null) {
   const immich = useLoad(readImmich)
@@ -33,8 +33,7 @@ export function useSettingsData(admin: boolean, recoveryKey: Uint8Array | null) 
   )
   return {
     immich,
-    // Hides the API key as soon as the history is locked, before the new read is back.
-    photos: { ...photos, data: recoveryKey ? photos.data : null },
+    photos,
     devices: useLoad(listDevices),
     links: useLoad(listLiveLinks),
     storage: useLoad(readStorage),

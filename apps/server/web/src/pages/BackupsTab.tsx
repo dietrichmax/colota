@@ -33,7 +33,6 @@ function DiskRow({ label, space }: { label: string; space: DiskSpace }) {
 export type StartedRestore = { restore: RestoreState; before: Backups }
 
 type Props = {
-  email: string
   head: SectionHead
   backups: Load<Backups | null>
   storage: Load<Storage>
@@ -43,7 +42,7 @@ type Props = {
   onRestored: () => void
 }
 
-export function BackupsTab({ email, head, backups, storage, started, onStarted, onRestored }: Props) {
+export function BackupsTab({ head, backups, storage, started, onStarted, onRestored }: Props) {
   const { data, failed, reload } = backups
   const [starting, setStarting] = useState(false)
   const [startFailed, setStartFailed] = useState(false)
@@ -103,7 +102,7 @@ export function BackupsTab({ email, head, backups, storage, started, onStarted, 
         )
       })}
       <Rows label="Schedule">
-        <BackupSchedule email={email} backups={data} onSaved={reload} />
+        <BackupSchedule backups={data} onSaved={reload} />
         {problem && <Row label={problem} warning />}
         {lastFailure && (
           <Row label={`The backup on ${whenText(lastFailure.at)} didn't work: ${lastFailure.message}`} warning />
@@ -120,7 +119,7 @@ export function BackupsTab({ email, head, backups, storage, started, onStarted, 
           footer="Anyone with a backup file can guess passwords offline. Copy backups to another machine only with a tool that encrypts them, such as restic."
         >
           {files.length === 0 && <Row label="No backups yet." />}
-          <BackupList email={email} files={files} restoring={restoring} onStarted={restoreStarted} />
+          <BackupList files={files} restoring={restoring} onStarted={restoreStarted} />
         </Rows>
       )}
       {(server || folder) && (
@@ -137,7 +136,7 @@ export function BackupsTab({ email, head, backups, storage, started, onStarted, 
         <p className="card-text">
           Install Colota Server there, copy a backup into its backups folder, give it to the server's user with{" "}
           <code>sudo chown 65532:65532 &lt;file&gt;</code> and choose Restore from a backup on its first page. Everyone
-          unlocks their history as before.
+          signs in as before.
         </p>
       </details>
     </>

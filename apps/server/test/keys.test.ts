@@ -32,8 +32,7 @@ async function start(t: TestContext) {
       await app.inject({
         method: "POST",
         url: "/api/pairings",
-        cookies: { "__Host-session": session },
-        payload: { password: anna.password }
+        cookies: { "__Host-session": session }
       })
     ).json()
     return (await app.inject({ method: "POST", url: "/v1/pair", payload: { code, name } })).json().token as string

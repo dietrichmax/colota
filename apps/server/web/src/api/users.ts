@@ -8,15 +8,12 @@ import {
   deleteGone,
   getJson,
   isObject,
-  jsonInit,
   kindOf,
   type Limited,
-  type PasswordRefusal,
   resultOf,
   send,
   sendForDialog,
-  sendJson,
-  WRONG_PASSWORD
+  sendJson
 } from "./request.ts"
 
 export type User = { id: string; name: string; email: string; role: "admin" | "user" }
@@ -55,21 +52,11 @@ export async function acceptInvite(account: {
   return resultOf(res, { 404: "gone", 409: "emailTaken" })
 }
 
-/** A link that sets a new password for the user. Takes the admin's login key, never the password itself. */
-export async function createPasswordReset(
-  id: string,
-  loginKey: string
-): Promise<{ kind: "ok"; token: string } | PasswordRefusal> {
-  const res = await sendForDialog(
-    `/api/users/${encodeURIComponent(id)}/password-reset`,
-    jsonInit({ password: loginKey })
-  )
-  if (!res?.ok) return kindOf(res, WRONG_PASSWORD)
-  try {
-    return { kind: "ok", token: (await res.json()).token }
-  } catch {
-    return { kind: "failed" }
-  }
+/** The token of a link that sets a new password for the user. */
+export async function createPasswordReset(id: string): Promise<string> {
+  const res = await sendForDialog(`/api/users/${encodeURIComponent(id)}/password-reset`, { method: "POST" })
+  const valid = (body: { token: string }) => typeof body?.token === "string"
+  return (await bodyOf("POST /api/users/:id/password-reset", res, valid)).token
 }
 
 /** The email the reset link is for, which the login key needs. */

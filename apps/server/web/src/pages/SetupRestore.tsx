@@ -131,7 +131,7 @@ export function SetupRestore({ token, running, onBack, onSignIn }: Props) {
       <PageHeading
         ref={heading}
         title="Restore from a backup"
-        subtitle="This server takes over everything the backup holds: every account with its phones and history, and the backup schedule. Everyone signs in and unlocks their history as before."
+        subtitle="This server takes over everything the backup holds: every account with its phones and history, and the backup schedule. Everyone signs in as before."
       />
       {failed && <ErrorMessage>{restoreText(failed)}</ErrorMessage>}
       {backups && (

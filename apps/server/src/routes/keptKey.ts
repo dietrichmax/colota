@@ -14,7 +14,7 @@ import { bytes, object } from "../http/schemas.ts"
 const sessionOf = (request: FastifyRequest) => readCookie(request, SESSION_COOKIE)!
 
 /**
- * A browser that keeps its history unlocked stores the seed here, sealed by a key that never leaves the
+ * A browser that stays signed in for 7 days stores the seed here, sealed by a key that never leaves the
  * browser, so the server can end it but never open it.
  */
 export function keptKeyRoutes(app: FastifyInstance, pool: Pool) {
@@ -31,7 +31,7 @@ export function keptKeyRoutes(app: FastifyInstance, pool: Pool) {
   app.get("/api/session/kept-key", async (request) => {
     await countSessionRead(pool, request.user.id)
     const keptKey = await readKeptKey(pool, request.user, sessionOf(request))
-    if (!keptKey) throw failure(404, "This browser doesn't keep the history unlocked")
+    if (!keptKey) throw failure(404, "This browser doesn't stay signed in")
     return { keptKey }
   })
 

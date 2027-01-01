@@ -11,6 +11,7 @@ import { exportHistory, type ExportProgress } from "../../../history/exportHisto
 import type { ExportFormat } from "../../../history/exportText.ts"
 import { pointsText } from "./pointText.ts"
 import { readOpenTrash } from "../../../history/trash.ts"
+import { NEEDS_HISTORY } from "../../../history/unlock.ts"
 import { wait } from "../../../utils/wait.ts"
 import { Button } from "../../ui/Button.tsx"
 import { Card } from "../../ui/Card.tsx"
@@ -25,16 +26,16 @@ type State =
   | { kind: "empty" }
   | { kind: "failed" }
 
-type Props = { recoveryKey: Uint8Array | null; onUnlock: () => void }
+type Props = { recoveryKey: Uint8Array | null }
 
 /** Every point of the account as one file in the app's formats, opened and written in this browser. */
-export function ExportHistoryCard({ recoveryKey, onUnlock }: Props) {
+export function ExportHistoryCard({ recoveryKey }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const running = useRef<AbortController | null>(null)
   const [state, setState] = useState<State>({ kind: "idle" })
 
-  // Locking zeroes the key, and leaving the page ends the export.
-  useEffect(() => () => running.current?.abort(), [recoveryKey])
+  // Leaving the page ends the export.
+  useEffect(() => () => running.current?.abort(), [])
 
   async function start(format: ExportFormat) {
     if (!recoveryKey || running.current) return
@@ -77,12 +78,7 @@ export function ExportHistoryCard({ recoveryKey, onUnlock }: Props) {
       <h2>Export</h2>
       <p className="card-text">All your phones and years as one readable file: GeoJSON, GPX, KML or CSV.</p>
       {!recoveryKey ? (
-        <>
-          <p className="card-text">Unlock your history first: only this browser can open your points.</p>
-          <div className="actions">
-            <Button onClick={onUnlock}>Unlock</Button>
-          </div>
-        </>
+        <p className="card-text">{NEEDS_HISTORY}</p>
       ) : state.kind === "running" ? (
         <>
           <p className="card-text" role="status">

@@ -5,9 +5,8 @@
 
 import { type FormEvent, useState } from "react"
 import type { LoginResult } from "../api/account.ts"
-import { readSetupStatus } from "../api/setup.ts"
-import { ResetByMail, ResetHint } from "../components/features/account/ForgotPassword.tsx"
-import { KeepUnlocked } from "../components/features/history/KeepUnlocked.tsx"
+import { ResetByMail, ResetHint, useForgotPassword } from "../components/features/account/ForgotPassword.tsx"
+import { StaySignedIn } from "../components/features/account/StaySignedIn.tsx"
 import { Button } from "../components/ui/Button.tsx"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"
@@ -31,7 +30,7 @@ function messageFor(result: Exclude<LoginResult, { kind: "ok" }>): string {
 }
 
 type Props = {
-  /** Null when the history didn't open, which leaves it to the unlock page. */
+  /** Null when the history didn't open, which leaves it to the pages after it. */
   onSignedIn: (recoveryKey: Uint8Array | null, kept: boolean) => void
 }
 
@@ -41,19 +40,9 @@ export function LoginPage({ onSignedIn }: Props) {
   const [message, setMessage] = useState<string | null>(null)
   const [email, setEmail] = useState("")
   const [keep, setKeep] = useState(false)
-  const [forgot, setForgot] = useState<"hint" | "mail" | null>(null)
+  const { forgot, openForgot, closeForgot } = useForgotPassword()
 
-  // A failed read shows the way through an admin.
-  async function openForgot() {
-    if (forgot) return setForgot(null)
-    const mails = await readSetupStatus().then(
-      (status) => status.resetByMail === true,
-      () => false
-    )
-    setForgot(mails ? "mail" : "hint")
-  }
-
-  if (forgot === "mail") return <ResetByMail email={email} onBack={() => setForgot(null)} />
+  if (forgot === "mail") return <ResetByMail email={email} onBack={closeForgot} />
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -67,7 +56,7 @@ export function LoginPage({ onSignedIn }: Props) {
       return setMessage(messageFor(result))
     }
     const { recoveryKey } = result
-    // A browser that can't keep the key still opens the history and locks it after the idle time.
+    // A browser that can't keep the key still opens the history and signs in again after the idle time.
     const kept = keep && mounted.current && recoveryKey !== null && (await keepUnlocked(typed, recoveryKey))
     setBusy(false)
     if (mounted.current) return onSignedIn(recoveryKey, kept)
@@ -93,7 +82,7 @@ export function LoginPage({ onSignedIn }: Props) {
           onChange={(event) => setEmail(event.target.value)}
         />
         <PasswordField />
-        <KeepUnlocked checked={keep} onChange={setKeep} disabled={busy} />
+        <StaySignedIn checked={keep} onChange={setKeep} disabled={busy} />
         {message && <ErrorMessage>{message}</ErrorMessage>}
         <div className="actions">
           <Button type="submit" disabled={busy}>

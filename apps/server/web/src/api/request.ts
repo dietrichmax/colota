@@ -98,11 +98,13 @@ export const isObject = (body: unknown) => typeof body === "object" && body !== 
 
 /** Deletes what can end by itself: a 404 says it is gone already. */
 export async function deleteGone(path: string, id: string): Promise<void> {
-  const res = await send(`${path}/${encodeURIComponent(id)}`, { method: "DELETE" })
+  const res = await sendForDialog(`${path}/${encodeURIComponent(id)}`, { method: "DELETE" })
   if (res?.status !== 404) await accepted(`DELETE ${path}/:id`, res)
 }
 
 export type Limited = { kind: "limited"; retryAfterSeconds: number }
+
+export type Refused = Limited | { kind: "failed" }
 
 const limited = (res: Response): Limited => ({
   kind: "limited",
@@ -130,7 +132,7 @@ export const resultOf = <K extends string = never>(res: Response | null, kinds?:
 
 export const WRONG_PASSWORD = { 403: "wrong" } as const
 
-export type PasswordRefusal = { kind: "wrong" } | Limited | { kind: "failed" }
+export type PasswordRefusal = { kind: "wrong" } | Refused
 
 /** The signed-in user, or null without a session. */
 export async function readMe(signal?: AbortSignal | null): Promise<Me | null> {

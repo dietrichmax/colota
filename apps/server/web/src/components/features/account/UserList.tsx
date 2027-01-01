@@ -6,13 +6,11 @@
 import { useState } from "react"
 import type { Usage } from "../../../api/history.ts"
 import { createPasswordReset, type User } from "../../../api/users.ts"
-import { loginKey } from "../../../password/index.ts"
-import { passwordMessage } from "../../../utils/passwordMessage.ts"
-import { withLoginKey } from "../../../utils/signIn.ts"
+import { errorMessage } from "../../../utils/refusedMessage.ts"
 import { sizeText } from "../../../utils/sizeText.ts"
 import { Button } from "../../ui/Button.tsx"
+import { ConfirmDialog } from "../../ui/ConfirmDialog.tsx"
 import { ListRow } from "../../ui/ListRow.tsx"
-import { PasswordDialog } from "../../ui/PasswordDialog.tsx"
 import { Rows } from "../../ui/Rows.tsx"
 
 type Props = {
@@ -25,13 +23,6 @@ type Props = {
 
 export function UserList({ email, users, usage, onCreated }: Props) {
   const [resetting, setResetting] = useState<User | null>(null)
-
-  async function create(user: User, password: string): Promise<string | null> {
-    const result = await withLoginKey(email, password, loginKey, (key) => createPasswordReset(user.id, key))
-    if (result.kind !== "ok") return passwordMessage(result, "Creating the reset link")
-    onCreated(user, result.token)
-    return null
-  }
 
   return (
     <Rows label="Users">
@@ -58,15 +49,19 @@ export function UserList({ email, users, usage, onCreated }: Props) {
         )
       })}
       {resetting && (
-        <PasswordDialog
+        <ConfirmDialog
           title="Create a reset link?"
-          text={`It sets a new password for ${resetting.email} and signs out every browser of that account. The phone keeps recording.`}
-          email={email}
-          submit="Create link"
+          confirm="Create link"
           busy="Creating…"
-          onSubmit={(password) => create(resetting, password)}
+          onConfirm={async () => onCreated(resetting, await createPasswordReset(resetting.id))}
+          problem={(error) => errorMessage(error, "Creating the reset link")}
           onClose={() => setResetting(null)}
-        />
+        >
+          <p className="card-text">
+            It sets a new password for {resetting.email} and signs out every browser of that account. The phone keeps
+            recording.
+          </p>
+        </ConfirmDialog>
       )}
     </Rows>
   )

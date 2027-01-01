@@ -419,8 +419,9 @@ test("a block in another base64 spelling of its bytes is refused on every upload
   const { app, phone, token, session, results } = await start(t)
   const asPhone = { headers: { authorization: `Bearer ${token}` } }
   const asBrowser = { cookies: { "__Host-session": session } }
-  const post = (url: string, payload: object, as: object) => app.inject({ method: "POST", url, payload, ...as })
-  const imported = (await post("/api/imports", { password: anna.password }, asBrowser)).json()
+  const post = (url: string, payload: object | undefined, as: object) =>
+    app.inject({ method: "POST", url, payload, ...as })
+  const imported = (await post("/api/imports", undefined, asBrowser)).json()
   const link = (await post("/v1/live-links", { hours: 1 }, asPhone)).json().id
   const block = makeBlock(phone)
   assert.deepEqual(Buffer.from(looseBase64(block), "base64"), block)

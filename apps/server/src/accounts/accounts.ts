@@ -175,6 +175,20 @@ export async function holdPassword(client: PoolClient, userId: string, passwordH
   return rowCount === 1
 }
 
+/**
+ * The ID of the session a request came with, kept from ending until the transaction does. 401 when a sign-out, a
+ * password reset or an email change ended it meanwhile. The user comes first, as an email change locks the two.
+ */
+export async function holdSession(client: PoolClient, userId: string, session: string): Promise<string> {
+  await client.query("select 1 from users where id = $1 for key share", [userId])
+  const { rows } = await client.query<{ id: string }>(
+    "select id from sessions where token_hash = decode($1, 'hex') for key share",
+    [hashToken(session)]
+  )
+  if (!rows[0]) throw failure(401, "Signed out")
+  return rows[0].id
+}
+
 /** Whether this browser has logged in to this account before. */
 export function isKnownBrowser(pool: Pool, token: string, email: string): Promise<boolean> {
   const hash = hashToken(token)

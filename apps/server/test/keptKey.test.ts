@@ -26,7 +26,7 @@ async function keeping(t: TestContext) {
   return { ...server, call, keep, read, logIn }
 }
 
-test("a browser that keeps its history unlocked gets its sealed key back with its session", async (t) => {
+test("a browser that stays signed in gets its sealed key back with its session", async (t) => {
   const { keep, read } = await keeping(t)
   assert.equal((await read()).statusCode, 404)
 
@@ -37,7 +37,7 @@ test("a browser that keeps its history unlocked gets its sealed key back with it
   assert.deepEqual(kept.json(), { keptKey: KEPT })
 })
 
-test("Lock and sign-out end keeping unlocked, so the browser needs the password again", async (t) => {
+test("deleting the kept key or signing out ends it, so the browser needs the password again", async (t) => {
   const { app, call, keep, read, session, superuser } = await keeping(t)
   const keptKeys = async () => (await superuser.query("select 1 from sessions where kept_key is not null")).rowCount
   await keep()
@@ -60,7 +60,7 @@ test("the key stays with the session that kept it, so another browser of the sam
   assert.equal((await keep(null)).statusCode, 401)
 })
 
-test("a browser stays unlocked for 7 days, not for the session's 30", async (t) => {
+test("a browser keeps its key for 7 days, not for the session's 30", async (t) => {
   const { keep, read, superuser, pool } = await keeping(t)
   await keep()
   await deleteExpiredSeeds(pool)

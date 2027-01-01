@@ -38,7 +38,7 @@ async function browsers(t: TestContext) {
   return { ...server, logIn, list, signOut, keep, keptKey, me, idOf, addBen }
 }
 
-test("a user sees each of their browsers, this one first, and which keep the history unlocked until when", async (t) => {
+test("a user sees each of their browsers, this one first, and until when each stays signed in", async (t) => {
   const { list, logIn, keep } = await browsers(t)
   const laptop = await logIn()
   await keep(laptop)
@@ -57,7 +57,7 @@ test("a user sees each of their browsers, this one first, and which keep the his
   assert.ok(days > 6.9 && days <= 7, "a kept browser says when it locks by itself")
 })
 
-test("a browser kept unlocked shows no later end than its session's, which locks it too", async (t) => {
+test("a browser that stays signed in shows no later end than its session's, which signs it out", async (t) => {
   const { list, logIn, keep, superuser } = await browsers(t)
   await keep(await logIn())
   await superuser.query("update sessions set expires_at = now() + interval '3 days' where label is not null")
@@ -81,7 +81,7 @@ test("the list names no session by its token or its hash, so nothing in it signs
   for (const { id } of JSON.parse(body)) assert.equal((await me(id)).statusCode, 401)
 })
 
-test("an ended or expired session is not listed, so the list shows only browsers that can still unlock", async (t) => {
+test("an ended or expired session is not listed, so the list shows only browsers that can still open the history", async (t) => {
   const { list, logIn, superuser, app } = await browsers(t)
   const laptop = await logIn()
   await logIn("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/142.0 Safari/537.36")

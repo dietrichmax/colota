@@ -7,8 +7,7 @@ import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
 import { failure } from "../errors.ts"
 import { deviceHas } from "../http/etag.ts"
-import { needPassword } from "../http/loginLimits.ts"
-import { idParams, loginKey, object, sealedJson, strictObject } from "../http/schemas.ts"
+import { idParams, sealedJson, strictObject } from "../http/schemas.ts"
 import { countSessionRead } from "../http/limits.ts"
 import {
   emptyTrash,
@@ -46,17 +45,11 @@ export function trashRoutes(app: FastifyInstance, pool: Pool) {
     return reply.code(204).send()
   })
 
-  app.post<{ Body: { password: string } }>(
-    "/api/trash/empty",
-    { schema: { body: object({ password: loginKey }) } },
-    async (request, reply) => {
-      const { user, body } = request
-      // Removing for good can't be undone, so a stolen session alone must not do it.
-      await needPassword(pool, request, body.password)
-      await emptyTrash(pool, user)
-      return reply.code(204).send()
-    }
-  )
+  app.post("/api/trash/empty", async ({ user }, reply) => {
+    await countSessionRead(pool, user.id)
+    await emptyTrash(pool, user)
+    return reply.code(204).send()
+  })
 
   // A phone reads it on every pass, and sealed entries don't compress.
   app.get("/v1/trash", { config: { device: "read" } }, async (request, reply) => {

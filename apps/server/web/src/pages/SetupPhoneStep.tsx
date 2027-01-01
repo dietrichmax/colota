@@ -5,21 +5,18 @@
 
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import { type Account, readAccount } from "../api/account.ts"
-import { cancelPairing, createPairing, type Device } from "../api/devices.ts"
+import type { Device } from "../api/devices.ts"
 import { Button } from "../components/ui/Button.tsx"
+import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
 import { CheckIcon } from "../components/ui/icons.tsx"
 import { InstallLinks } from "../components/features/devices/InstallLinks.tsx"
 import { LoopbackNote } from "../components/features/devices/LoopbackNote.tsx"
 import { PageHeading } from "../components/ui/PageHeading.tsx"
 import { PairingCard } from "../components/features/devices/PairingCard.tsx"
-import { PasswordForm } from "../components/ui/PasswordForm.tsx"
 import { Row, Rows } from "../components/ui/Rows.tsx"
 import { Steps } from "../components/ui/Steps.tsx"
-import { loginKey } from "../password/index.ts"
-import { onlyThisComputer, pairingLink } from "../utils/pairingLink.ts"
-import { passwordMessage } from "../utils/passwordMessage.ts"
-import { withLoginKey } from "../utils/signIn.ts"
-import type { Waiting } from "../hooks/useNewPhone.ts"
+import { onlyThisComputer } from "../utils/pairingLink.ts"
+import { usePairingCode } from "../hooks/usePairingCode.ts"
 import { usePoll } from "../hooks/usePoll.ts"
 import "./SetupPhoneStep.css"
 
@@ -28,47 +25,23 @@ const ACCOUNT_POLL_MS = 10_000
 
 const unlockable = (account: Account | null) => account?.unlockable === true
 
-type Code = { link: string; waiting: Waiting }
+type Props = { steps: string[]; onDone: () => void }
 
-type Props = { email: string; takeKey: () => string | null; steps: string[]; onDone: () => void }
-
-export function SetupPhoneStep({ email, takeKey, steps, onDone }: Props) {
+export function SetupPhoneStep({ steps, onDone }: Props) {
   const heading = useRef<HTMLHeadingElement>(null)
-  const started = useRef(false)
-  const [code, setCode] = useState<Code | null>(null)
-  const [asking, setAsking] = useState<string | false>(false)
   const [paired, setPaired] = useState<Device | null>(null)
   const local = onlyThisComputer(location.hostname)
+  const { state, create } = usePairingCode()
   const account = usePoll(readAccount, paired !== null, ACCOUNT_POLL_MS, unlockable)
   const ready = account ? unlockable(account) : false
 
-  async function create(key: string): Promise<string | null> {
-    const result = await createPairing(key)
-    if (result.kind !== "ok") return passwordMessage(result, "Creating the code")
-    setCode({ link: pairingLink(location.origin, result.code), waiting: { known: new Set(), until: result.until } })
-    setAsking(false)
-    return null
-  }
-
-  async function createWithPassword(password: string): Promise<string | null> {
-    const result = await withLoginKey(email, password, loginKey, create)
-    return typeof result === "object" && result !== null ? passwordMessage(result, "Creating the code") : result
-  }
-
-  function leave() {
-    if (code && !paired) void cancelPairing()
-    onDone()
-  }
-
-  useEffect(() => {
+  function newCode() {
+    void create()
+    // The button goes with the old code.
     heading.current?.focus()
-    if (local || started.current) return
-    started.current = true
-    // The login key from the account step makes the first code only; every later one asks for the password.
-    const key = takeKey()
-    if (key) create(key).then((failed) => failed && setAsking(failed))
-    else setAsking("")
-  }, [local, takeKey])
+  }
+
+  useEffect(() => heading.current?.focus(), [])
 
   const status = (
     <>
@@ -101,34 +74,19 @@ export function SetupPhoneStep({ email, takeKey, steps, onDone }: Props) {
       />
       {local ? (
         <LoopbackNote />
-      ) : code && !paired ? (
-        <PairingCard
-          link={code.link}
-          waiting={code.waiting}
-          onPaired={setPaired}
-          onNewCode={() => {
-            setCode(null)
-            setAsking("")
-          }}
-        >
+      ) : state.kind === "code" && !paired ? (
+        <PairingCard link={state.link} waiting={state.waiting} onPaired={setPaired} onNewCode={newCode}>
           {status}
         </PairingCard>
       ) : (
         <>
-          {!paired &&
-            (asking === false ? (
-              <p role="status">Creating the code…</p>
-            ) : (
-              <>
-                <p className="card-text">{asking || "Enter your password to show a new code."}</p>
-                <PasswordForm email={email} submit="Show code" busy="Creating…" onSubmit={createWithPassword} />
-              </>
-            ))}
+          {state.kind === "making" && <p role="status">Creating the code…</p>}
+          {state.kind === "failed" && <ErrorMessage onRetry={create}>{state.message}</ErrorMessage>}
           {status}
         </>
       )}
       <div className="actions">
-        <Button variant={ready ? "primary" : "secondary"} onClick={leave}>
+        <Button variant={ready ? "primary" : "secondary"} onClick={onDone}>
           {ready ? "Continue" : "Skip for now"}
         </Button>
       </div>

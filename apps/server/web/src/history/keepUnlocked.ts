@@ -30,7 +30,7 @@ function inStore<T>(mode: IDBTransactionMode, use: (store: IDBObjectStore) => ID
 const idOf = (email: string) => email.toLowerCase()
 
 /**
- * Keeps the history unlocked in this browser: the key that opens it here, the sealed recovery key on the server. On
+ * Keeps this browser signed in to the history: the key that opens it here, the sealed recovery key on the server. On
  * failure it forgets both, since a PUT whose answer got lost may still have stored the key.
  */
 export async function keepUnlocked(email: string, recoveryKey: Uint8Array): Promise<boolean> {
@@ -41,11 +41,11 @@ export async function keepUnlocked(email: string, recoveryKey: Uint8Array): Prom
   } catch {
     // Forgotten below.
   }
-  await forget(email)
+  await Promise.allSettled([forgetHere(email), forgetKeptKey()])
   return false
 }
 
-/** The recovery key this browser kept, or null after Lock, sign-out, 7 days or on another browser. */
+/** The recovery key this browser kept, or null after sign-out, 7 days or on another browser. */
 export async function reopen(email: string): Promise<Uint8Array | null> {
   try {
     const key = await inStore<CryptoKey | undefined>("readonly", (store) => store.get(idOf(email)))
@@ -58,11 +58,6 @@ export async function reopen(email: string): Promise<Uint8Array | null> {
   } catch {
     return null
   }
-}
-
-/** Ends keeping unlocked; the sealed key is useless without this browser's key, so either half is enough. */
-export async function forget(email: string): Promise<void> {
-  await Promise.allSettled([forgetHere(email), forgetKeptKey()])
 }
 
 /** Deletes this browser's half alone, for when the server's half is gone already. */

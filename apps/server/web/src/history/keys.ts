@@ -16,8 +16,8 @@ const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.e
 
 /** The key every block is encrypted under, as FORMATS.md derives it from the seed. */
 export async function blockKeyOf(seed: Uint8Array): Promise<CryptoKey> {
-  // Locking fills the seed with zeros, and anyone could open what a key made from zeros seals.
-  if (!seed.some(Boolean)) throw new Error("The history is locked")
+  // Closing the history fills the seed with zeros, and anyone could open what a key made from zeros seals.
+  if (!seed.some(Boolean)) throw new Error("The history is closed")
   const raw = derived(seed, "colota/block/v2")
   try {
     return await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt", "encrypt"])

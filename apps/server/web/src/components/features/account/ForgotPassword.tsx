@@ -4,6 +4,7 @@
  */
 
 import { type FormEvent, useState } from "react"
+import { readSetupStatus } from "../../../api/setup.ts"
 import { requestReset } from "../../../api/users.ts"
 import { tooManyAttempts } from "../../../utils/tooManyAttempts.ts"
 import { Button } from "../../ui/Button.tsx"
@@ -12,6 +13,24 @@ import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
 import { PageHeading } from "../../ui/PageHeading.tsx"
 import { TextField } from "../../ui/TextField.tsx"
 import { resetCommand } from "./resetCommand.ts"
+
+/** How Forgot password? goes on: `hint` below it, `mail` in place of the page. */
+export function useForgotPassword() {
+  const [forgot, setForgot] = useState<"hint" | "mail" | null>(null)
+  const closeForgot = () => setForgot(null)
+
+  // A failed read shows the way through an admin.
+  async function openForgot() {
+    if (forgot) return closeForgot()
+    const mails = await readSetupStatus().then(
+      (status) => status.resetByMail === true,
+      () => false
+    )
+    setForgot(mails ? "mail" : "hint")
+  }
+
+  return { forgot, openForgot, closeForgot }
+}
 
 /** Without mail, the ways to a reset link: an admin, or the command on the server. */
 export function ResetHint({ email }: { email: string }) {
@@ -23,7 +42,7 @@ export function ResetHint({ email }: { email: string }) {
       </p>
       <CopyBox text={resetCommand(email)} />
       <p className="side-note">
-        Your history stays on the server, locked, until Colota on your phone takes the new password.
+        Your history stays on the server. It opens again once Colota on your phone has taken the new password.
       </p>
     </>
   )

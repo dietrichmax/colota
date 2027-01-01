@@ -5,7 +5,7 @@
 
 import { type Account, fetchWrappedKey, readAccount, type WrappedKeyResult } from "../api/account.ts"
 import type { PasswordKeys } from "../password/derive.ts"
-import { passwordMessage } from "../utils/passwordMessage.ts"
+import { passwordMessage } from "../utils/refusedMessage.ts"
 import { fromBase64 } from "./bytes.ts"
 import { openSeed, WRAPPED_KEY_LABEL } from "./keys.ts"
 
@@ -15,17 +15,20 @@ type UnlockResult =
   | { kind: "stale" }
 
 export const NOT_SET_UP =
-  "Your phone hasn't set up password unlock yet. Open Colota on your phone. It asks for your password once."
+  "Your password can't open your history yet. Open Colota on your phone. It asks for your password once."
 
-/** What a failed unlock tells the user; `failed` names what didn't work. */
-export function unlockMessage(result: Exclude<UnlockResult, { kind: "ok" }>, failed = "Unlocking"): string {
+/** In place of a setting that needs the open history. */
+export const NEEDS_HISTORY = "Available once Colota on your phone is paired and has your password."
+
+/** What a failed unlock tells the user. */
+export function unlockMessage(result: Exclude<UnlockResult, { kind: "ok" }>): string {
   switch (result.kind) {
     case "none":
       return NOT_SET_UP
     case "stale":
-      return "This password doesn't open your history. Open Colota on your phone to set up password unlock again."
+      return "This password doesn't open your history. Open Colota on your phone to set up Password unlock again."
     default:
-      return passwordMessage(result, failed)
+      return passwordMessage(result, "Signing in")
   }
 }
 

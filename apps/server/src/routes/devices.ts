@@ -7,24 +7,17 @@ import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
 import { cancelPairing, createPairing, listDevices, pair, removeDevice, setMailWhenSilent } from "../devices/devices.ts"
 import { failure } from "../errors.ts"
+import { readCookie, SESSION_COOKIE } from "../http/cookies.ts"
 import { countNetworkAttempt, countSessionRead } from "../http/limits.ts"
-import { needPassword } from "../http/loginLimits.ts"
 import { type Mailer, newPhoneMail, sendLater } from "../mail/mail.ts"
-import { idParams, loginKey, name, object } from "../http/schemas.ts"
+import { idParams, name, object } from "../http/schemas.ts"
 
 export function deviceRoutes(app: FastifyInstance, pool: Pool, mailer: Mailer | undefined, url: string | undefined) {
-  app.post<{ Body: { password: string } }>(
-    "/api/pairings",
-    { schema: { body: object({ password: loginKey }) } },
-    async (request, reply) => {
-      const { user, body } = request
-      // A device survives a password change, so a session alone must not add one.
-      const checked = await needPassword(pool, request, body.password)
-      const pairing = await createPairing(pool, user, checked)
-      if (!pairing) throw failure(409, "The password changed meanwhile")
-      return reply.code(201).send(pairing)
-    }
-  )
+  app.post("/api/pairings", async (request, reply) => {
+    const { user } = request
+    await countSessionRead(pool, user.id)
+    return reply.code(201).send(await createPairing(pool, user, readCookie(request, SESSION_COOKIE)!))
+  })
 
   app.delete("/api/pairings", async ({ user }, reply) => {
     await cancelPairing(pool, user)
@@ -43,13 +36,11 @@ export function deviceRoutes(app: FastifyInstance, pool: Pool, mailer: Mailer | 
     }
   )
 
-  app.delete<{ Params: { id: string }; Body: { password: string } }>(
+  app.delete<{ Params: { id: string } }>(
     "/api/devices/:id",
-    { schema: { params: idParams, body: object({ password: loginKey }) } },
-    async (request, reply) => {
-      const { user, body, params } = request
-      // A stolen session must not be able to cut the owner's phone off.
-      await needPassword(pool, request, body.password)
+    { schema: { params: idParams } },
+    async ({ user, params }, reply) => {
+      await countSessionRead(pool, user.id)
       if (!(await removeDevice(pool, user.householdId, user.id, params.id))) throw failure(404, "Not found")
       return reply.code(204).send()
     }

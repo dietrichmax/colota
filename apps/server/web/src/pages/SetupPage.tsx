@@ -49,8 +49,6 @@ export function SetupPage({ needsToken, version, restoring, onDone }: Props) {
   const [token, setToken] = useState("")
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
-  const [email, setEmail] = useState("")
-  const key = useRef<string | null>(null)
   const headings = [useRef<HTMLHeadingElement>(null), useRef<HTMLHeadingElement>(null)]
 
   useEffect(() => headings[step]?.current?.focus(), [step])
@@ -74,15 +72,12 @@ export function SetupPage({ needsToken, version, restoring, onDone }: Props) {
     }
     setBusy(true)
     setMessage(null)
-    const result = await withLoginKey(email, password, loginKey, (sent) => {
-      key.current = sent
-      return setUp({ name, email, loginKey: sent, token })
-    })
+    const result = await withLoginKey(email, password, loginKey, (sent) =>
+      setUp({ name, email, loginKey: sent, token })
+    )
     setBusy(false)
-    if (result.kind === "ok") {
-      setEmail(email)
-      setStep(2)
-    } else if (result.kind === "wrongToken") {
+    if (result.kind === "ok") setStep(2)
+    else if (result.kind === "wrongToken") {
       setMessage("Wrong setup token.")
       setStep(0)
     } else setMessage(messageFor(result))
@@ -115,14 +110,7 @@ export function SetupPage({ needsToken, version, restoring, onDone }: Props) {
 
   if (step === 2) return <SetupCheckStep steps={STEPS} onDone={() => setStep(3)} />
 
-  if (step === 3) {
-    const takeKey = () => {
-      const taken = key.current
-      key.current = null
-      return taken
-    }
-    return <SetupPhoneStep email={email} takeKey={takeKey} steps={STEPS} onDone={() => setStep(4)} />
-  }
+  if (step === 3) return <SetupPhoneStep steps={STEPS} onDone={() => setStep(4)} />
 
   if (step === 4) return <SetupHistoryStep steps={STEPS} onDone={onDone} />
 

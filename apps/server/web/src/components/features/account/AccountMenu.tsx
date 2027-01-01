@@ -4,20 +4,18 @@
  */
 
 import type { Me } from "../../../api/request.ts"
-import { LockIcon, PhoneIcon, SignOutIcon } from "../../ui/icons.tsx"
+import { PhoneIcon, SignOutIcon } from "../../ui/icons.tsx"
 import { Menu } from "../../ui/Menu.tsx"
 import "./AccountMenu.css"
 
 type Props = {
   me: Me
-  /** Only while the history is unlocked. */
-  onLock?: () => void
   onLostPhone: () => void
   onSignOut: () => void
 }
 
-/** The round button with the account's initial, opening the account, Lock and Sign out. */
-export function AccountMenu({ me, onLock, onLostPhone, onSignOut }: Props) {
+/** The round button with the account's initial, opening the account, a lost phone and Sign out. */
+export function AccountMenu({ me, onLostPhone, onSignOut }: Props) {
   return (
     <Menu
       label="Account"
@@ -39,7 +37,6 @@ export function AccountMenu({ me, onLock, onLostPhone, onSignOut }: Props) {
         </p>
       }
       items={[
-        ...(onLock ? [{ label: "Lock", icon: <LockIcon />, onSelect: onLock }] : []),
         { label: "Lost a phone?", icon: <PhoneIcon />, onSelect: onLostPhone },
         { label: "Sign out", icon: <SignOutIcon />, onSelect: onSignOut }
       ]}

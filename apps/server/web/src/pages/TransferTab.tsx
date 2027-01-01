@@ -8,13 +8,13 @@ import type { SectionHead } from "../components/features/settings/SettingsHead.t
 import { Button } from "../components/ui/Button.tsx"
 import { Card } from "../components/ui/Card.tsx"
 
-type Props = { head: SectionHead; recoveryKey: Uint8Array | null; onUnlock: () => void; onImport: () => void }
+type Props = { head: SectionHead; recoveryKey: Uint8Array | null; onImport: () => void }
 
-export function TransferTab({ head, recoveryKey, onUnlock, onImport }: Props) {
+export function TransferTab({ head, recoveryKey, onImport }: Props) {
   return (
     <>
       {head()}
-      <ExportHistoryCard recoveryKey={recoveryKey} onUnlock={onUnlock} />
+      <ExportHistoryCard recoveryKey={recoveryKey} />
       <Card>
         <h2>Import</h2>
         <p className="card-text">

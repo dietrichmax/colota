@@ -258,34 +258,28 @@ test("a pairing code ends ten minutes after the server made it, by this browser'
     )
   )
 
-  assert.deepEqual(await createPairing("key"), { kind: "ok", code: "c0de", until: Date.parse("2026-12-04T12:40:00Z") })
+  assert.deepEqual(await createPairing(), { kind: "ok", code: "c0de", until: Date.parse("2026-12-04T12:40:00Z") })
   assert.equal(calls[0].url, "/api/pairings")
-  assert.deepEqual(JSON.parse(String(calls[0].init?.body)), { password: "key" })
 })
 
-test("creating a pairing code or removing a phone tells a wrong password from a limit, and a phone already gone counts as removed", async (t) => {
-  answer(t, new Response(null, { status: 403 }))
-  assert.deepEqual(await createPairing("key"), { kind: "wrong" })
-
-  t.mock.restoreAll()
+test("a pairing code over the limit says how long to wait, and a phone already gone counts as removed", async (t) => {
   answer(t, new Response(null, { status: 429, headers: { "retry-after": "120" } }))
-  assert.deepEqual(await createPairing("key"), { kind: "limited", retryAfterSeconds: 120 })
+  assert.deepEqual(await createPairing(), { kind: "limited", retryAfterSeconds: 120 })
 
   t.mock.restoreAll()
   const calls = answer(t, new Response(null, { status: 404 }))
-  assert.deepEqual(await removeDevice("a/b", "key"), { kind: "ok" })
+  await removeDevice("a/b")
   assert.equal(calls[0].url, "/api/devices/a%2Fb")
   assert.equal(calls[0].init?.method, "DELETE")
-  assert.deepEqual(JSON.parse(String(calls[0].init?.body)), { password: "key" })
 
   t.mock.restoreAll()
   answer(t, new Error("offline"))
-  assert.deepEqual(await removeDevice("a", "key"), { kind: "failed" })
+  await assert.rejects(removeDevice("a"), RequestError)
 })
 
 test("an answer that isn't the code, such as a proxy's error page, ends as failed instead of a busy button", async (t) => {
   answer(t, new Response("<html>bad gateway</html>", { status: 200 }))
-  assert.deepEqual(await createPairing("key"), { kind: "failed" })
+  assert.deepEqual(await createPairing(), { kind: "failed" })
 })
 
 test("cancelling a pairing code deletes it, and a failed cancel doesn't stop the page, since the code ends anyway", async (t) => {
@@ -434,19 +428,14 @@ test("a reset link sends the login key as the password, and a used link reads ap
   assert.deepEqual(await readResetEmail("reset-token"), { kind: "failed" })
 })
 
-test("an admin creates a reset link for one account with their own login key, and a wrong password reads as one", async (t) => {
+test("an admin creates a reset link for one account, and an answer without one fails", async (t) => {
   const calls = answer(t, Response.json({ token: "reset-token" }, { status: 201 }))
-  assert.deepEqual(await createPasswordReset("a/b", "key"), { kind: "ok", token: "reset-token" })
+  assert.equal(await createPasswordReset("a/b"), "reset-token")
   assert.equal(calls[0].url, "/api/users/a%2Fb/password-reset")
-  assert.deepEqual(JSON.parse(String(calls[0].init?.body)), { password: "key" })
-
-  t.mock.restoreAll()
-  answer(t, new Response(null, { status: 403 }))
-  assert.deepEqual(await createPasswordReset("a", "key"), { kind: "wrong" })
 
   t.mock.restoreAll()
   answer(t, new Response("<html>bad gateway</html>", { status: 200 }))
-  assert.deepEqual(await createPasswordReset("a", "key"), { kind: "failed" })
+  await assert.rejects(createPasswordReset("a"), RequestError)
 
   t.mock.restoreAll()
   answer(t, new Response(null, { status: 403 }))
@@ -470,12 +459,10 @@ test("each refused request says what the page can tell the user, and any other a
   const schedule = { every: "day", weekday: 0, hour: 3, kept: 7 } as const
   const requests: [() => Promise<{ kind: string }>, Record<number, string>, unanswered?: string][] = [
     [() => fetchWrappedKey("key"), { 403: "wrong", 404: "none" }],
-    [() => saveSchedule(schedule, "key"), { 204: "ok", 403: "wrong" }],
+    [() => saveSchedule(schedule), { 204: "ok" }],
     // A proxy's page with status 200 is no started restore.
-    [() => startRestore("a.backup", "key"), { 202: "ok", 200: "failed", 403: "wrong", 404: "gone", 409: "running" }],
     [() => startSetupRestore("a.backup", ""), { 200: "failed" }],
-    [() => emptyTrash("key"), { 204: "ok", 403: "wrong" }],
-    [() => createImport("key"), { 403: "wrong" }],
+    [createImport, { 404: "failed" }],
     [() => requestReset("anna@example.com"), { 204: "ok", 404: "failed" }],
     [() => rename("Anna"), { 204: "ok", 400: "failed" }],
     [() => changeLogin(change), { 204: "ok", 403: "wrong", 409: "emailTaken" }, "unanswered"]
@@ -489,6 +476,17 @@ test("each refused request says what the page can tell the user, and any other a
     t.mock.restoreAll()
     answer(t, new TypeError("Failed to fetch"))
     assert.deepEqual(await request(), { kind: unanswered })
+  }
+})
+
+test("a restore counts as started only when the server says so, not on a proxy's page with status 200", async (t) => {
+  answer(t, new Response(null, { status: 202 }))
+  await startRestore("a.backup")
+
+  for (const status of [200, 404, 409]) {
+    t.mock.restoreAll()
+    answer(t, new Response(null, { status }))
+    await assert.rejects(startRestore("a.backup"), (error: RequestError) => error.status === status)
   }
 })
 
@@ -526,7 +524,7 @@ test("every request that finds the session ended says so before its page could s
     () => readDays(0, 1),
     () => readUnlockAnswer("id-1"),
     () => rename("Anna"),
-    () => createPairing("key"),
+    createPairing,
     () => fetchWrappedKey("key"),
     () => storeBasemap({ style: "", dark: "", attribution: "", elevation: false }),
     checkMail,
@@ -573,11 +571,11 @@ test("a request a dialog waits for gives up after 30 seconds, since the dialog c
     () => readList(list),
     () => writeList(list, 1, "sealed"),
     () => deleteMapLayer("layer-1"),
-    () => removeDevice("id", "key"),
-    () => emptyTrash("key"),
-    () => createPasswordReset("id", "key"),
-    () => saveSchedule({ every: "day", weekday: 1, hour: 3, kept: 14 }, "key"),
-    () => startRestore("backup", "key")
+    () => removeDevice("id"),
+    emptyTrash,
+    () => createPasswordReset("id"),
+    () => saveSchedule({ every: "day", weekday: 1, hour: 3, kept: 14 }),
+    () => startRestore("backup")
   ]
   const limit = new AbortController().signal
   for (const request of requests) {

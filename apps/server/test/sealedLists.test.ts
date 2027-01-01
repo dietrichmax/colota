@@ -66,8 +66,7 @@ async function pairBen(server: Server, session: string) {
     await server.app.inject({
       method: "POST",
       url: "/api/pairings",
-      cookies: { "__Host-session": session },
-      payload: { password: loginKey("ben's long pw") }
+      cookies: { "__Host-session": session }
     })
   ).json()
   const { token } = (
