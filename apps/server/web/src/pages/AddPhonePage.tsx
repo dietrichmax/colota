@@ -32,10 +32,10 @@ export function AddPhonePage({ head, onBack }: Props) {
               this server.
             </li>
             <li>
-              Create the account, or move it from another phone with your password. Without Password unlock, Colota also
-              asks for its 24 recovery words.
+              Create the account, or move it from another phone with your password. If Browser access isn't set up,
+              Colota also asks for its 24 recovery words.
             </li>
-            <li>Set up Password unlock when Colota asks, so your password opens the history here.</li>
+            <li>Set up Browser access when Colota asks, so your password opens the history here.</li>
           </ol>
         </div>
       )}
