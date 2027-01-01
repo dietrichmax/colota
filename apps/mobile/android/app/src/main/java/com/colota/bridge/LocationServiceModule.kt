@@ -319,6 +319,11 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun startService(config: ReadableMap, promise: Promise) {
         AppLogger.d(TAG, "Starting Service with config")
+        if (DatabaseHelper.isRestoring) {
+            AppLogger.w(TAG, "Start refused while a backup is restored")
+            promise.reject("START_FAILED", "A backup is being restored")
+            return
+        }
 
         // JS logging never reaches the exported log, so record here that this start is a
         // recovery - otherwise a report of "it stopped recording" shows the restart but
@@ -348,6 +353,11 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun stopService() {
         AppLogger.d(TAG, "Stopping Service via UI")
+        // The restore has already stopped the service, and a write would throw
+        if (DatabaseHelper.isRestoring) {
+            AppLogger.w(TAG, "Stop ignored while a backup is restored")
+            return
+        }
 
         // Before the stop, not after: a liveness check racing an async write would see the user's
         // intent still true with the service already gone, and restart what they just turned off.

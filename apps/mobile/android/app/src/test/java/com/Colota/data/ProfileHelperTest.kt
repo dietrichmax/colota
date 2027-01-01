@@ -31,6 +31,7 @@ class ProfileHelperTest {
         mockDbHelper = mockk {
             every { readableDatabase } returns mockDb
             every { writableDatabase } returns mockDb
+            every { requireNotRestoring() } just Runs
         }
 
         // Use reflection to set the singleton for tests
@@ -462,4 +463,32 @@ class ProfileHelperTest {
         assertFalse(result)
     }
 
+    /** The restore replaces the database, so an edit saved now would be gone without a message. */
+    @Test
+    fun `a restore refuses every profile edit`() {
+        every { mockDbHelper.requireNotRestoring() } throws IllegalStateException("restoring")
+        val helper = ProfileHelper(mockk(relaxed = true))
+
+        assertThrows(IllegalStateException::class.java) {
+            helper.insertProfile(
+                name = "Driving",
+                intervalMs = 5_000,
+                minUpdateDistance = 0f,
+                syncIntervalSeconds = 0,
+                priority = 10,
+                conditionType = "charging",
+                speedThreshold = null,
+                wifiSsid = null,
+                bluetoothAddress = null,
+                bluetoothName = null,
+                deactivationDelaySeconds = 30,
+                activationDelaySeconds = 0,
+                accuracyThreshold = null
+            )
+        }
+        assertThrows(IllegalStateException::class.java) { helper.updateProfile(1, enabled = false) }
+        assertThrows(IllegalStateException::class.java) { helper.deleteProfile(1) }
+
+        verify(exactly = 0) { mockDbHelper.writableDatabase }
+    }
 }

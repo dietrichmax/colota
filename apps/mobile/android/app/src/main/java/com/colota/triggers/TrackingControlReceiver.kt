@@ -53,13 +53,13 @@ class TrackingControlReceiver : BroadcastReceiver() {
 
     private fun handleStart(context: Context) {
         AppLogger.d(TAG, "Broadcast: start tracking")
-        TrackingControl.start(context, "Started via automation intent")
+        if (!TrackingControl.start(context, "Started via automation intent")) return
         toastOnMain(context, AppLanguage.context(context).getString(R.string.toast_tracking_started))
     }
 
     private fun handleStop(context: Context) {
         AppLogger.d(TAG, "Broadcast: stop tracking")
-        TrackingControl.stop(context, NotificationHelper.StopReason.AUTOMATION)
+        if (!TrackingControl.stop(context, NotificationHelper.StopReason.AUTOMATION)) return
         toastOnMain(context, AppLanguage.context(context).getString(R.string.toast_tracking_stopped))
     }
 

@@ -30,6 +30,7 @@ class GeofenceHelperTest {
 
     @After
     fun tearDown() {
+        DatabaseHelper.setRestoreInProgress(false)
         db.close()
         resetSingleton()
         unmockkObject(AppLogger)
@@ -308,4 +309,20 @@ class GeofenceHelperTest {
         heartbeatEnabled = heartbeatEnabled,
         heartbeatIntervalMinutes = heartbeatIntervalMinutes,
     )
+
+    /** The restore replaces the database, so an edit saved now would be gone without a message. */
+    @Test
+    fun `a restore refuses every geofence edit`() {
+        val id = helper.insertGeofence("Home", 52.5, 13.4, 150.0, pause = true)
+        DatabaseHelper.setRestoreInProgress(true)
+
+        assertThrows(IllegalStateException::class.java) {
+            helper.insertGeofence("Work", 48.1, 11.5, 200.0, pause = true)
+        }
+        assertThrows(IllegalStateException::class.java) { helper.updateGeofence(id, name = "Garden") }
+        assertThrows(IllegalStateException::class.java) { helper.deleteGeofence(id) }
+
+        assertNull(helper.getGeofenceByName("Work"))
+        assertEquals("Home", helper.getGeofenceById(id)!!.name)
+    }
 }

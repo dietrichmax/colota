@@ -102,11 +102,12 @@ class DatabaseHelper private constructor(context: Context) :
         // Set true while a restore is replacing the DB; JS-bridge writers must short-circuit
         // so a write doesn't race the file swap. Cleared by BackupServiceModule in its finally.
         @Volatile
-        private var restoreInProgress: Boolean = false
+        var isRestoring: Boolean = false
+            private set
 
         @JvmStatic
         fun setRestoreInProgress(value: Boolean) {
-            restoreInProgress = value
+            isRestoring = value
         }
 
         /** How often a restore replaced the database in this process, so a reader can tell its rows are gone. */
@@ -276,7 +277,7 @@ class DatabaseHelper private constructor(context: Context) :
 
     // Writers that race the restore swap can land on the orphaned (pre-rename) inode and lose data.
     internal fun requireNotRestoring() {
-        if (restoreInProgress) {
+        if (isRestoring) {
             throw IllegalStateException("Database is being restored; try again in a moment")
         }
     }

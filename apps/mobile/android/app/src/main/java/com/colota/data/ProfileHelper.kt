@@ -192,6 +192,7 @@ class ProfileHelper(private val context: Context) {
         activationDelaySeconds: Int,
         accuracyThreshold: Float?,
     ): Int {
+        dbHelper.requireNotRestoring()
         val values = ContentValues().apply {
             put("name", name)
             put("interval_ms", intervalMs)
@@ -241,6 +242,7 @@ class ProfileHelper(private val context: Context) {
         accuracyThreshold: Float? = null,
         hasAccuracyThreshold: Boolean = false,
     ): Boolean {
+        dbHelper.requireNotRestoring()
         val values = ContentValues().apply {
             name?.let { put("name", it) }
             intervalMs?.let { put("interval_ms", it) }
@@ -277,6 +279,7 @@ class ProfileHelper(private val context: Context) {
     }
 
     fun deleteProfile(id: Int): Boolean {
+        dbHelper.requireNotRestoring()
         return dbHelper.writableDatabase.delete(
             DatabaseHelper.TABLE_PROFILES,
             "id = ?",

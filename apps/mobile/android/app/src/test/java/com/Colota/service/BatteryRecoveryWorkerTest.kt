@@ -55,6 +55,7 @@ class BatteryRecoveryWorkerTest {
 
     @After
     fun tearDown() {
+        DatabaseHelper.setRestoreInProgress(false)
         unmockkObject(AppLogger)
         unmockkObject(LocationServiceModule)
     }
@@ -188,5 +189,15 @@ class BatteryRecoveryWorkerTest {
                 .putExtra(BatteryManager.EXTRA_STATUS, status)
                 .putExtra(BatteryManager.EXTRA_PLUGGED, plugged)
         )
+    }
+
+    /** Success would end the recovery, and tracking would stay off after a restore that failed. */
+    @Test
+    fun `a charger connected during a restore starts nothing and is tried again`() {
+        db.saveSetting(SettingsKeys.STOPPED_BY_BATTERY, "true")
+        DatabaseHelper.setRestoreInProgress(true)
+
+        assertEquals(ListenableWorker.Result.retry(), runWorker())
+        assertNull(shadowOf(app).nextStartedService)
     }
 }

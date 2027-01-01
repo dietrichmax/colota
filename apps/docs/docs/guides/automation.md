@@ -58,7 +58,7 @@ A more direct path for power users: Colota exposes start and stop as Android bro
 
 Action strings are **case-sensitive**. `com.Colota` with a capital **C** is correct - the lowercase form (`com.colota`) is silently ignored.
 
-A short toast confirms each action.
+A short toast confirms each action. While a [backup is being restored](backup-restore.md#restoring-from-a-backup), Colota ignores both actions and shows no toast.
 
 ### Tasker (Send Intent route)
 

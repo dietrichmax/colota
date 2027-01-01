@@ -819,6 +819,26 @@ class LocationServiceModuleTest {
         }
     }
 
+    /** The service writes its settings when it starts, and a write refused by the restore crashes the app. */
+    @Test
+    fun `a start or stop from the app during a restore writes nothing and reaches no service`() {
+        val (module, dbHelper) = createModuleWithDeps()
+        val promise = mockk<Promise>(relaxed = true)
+        mockkConstructor(Intent::class)
+        DatabaseHelper.setRestoreInProgress(true)
+        try {
+            module.startService(JavaOnlyMap(), promise)
+            module.stopService()
+
+            verify { promise.reject("START_FAILED", any<String>()) }
+            verify(exactly = 0) { promise.resolve(any()) }
+            verify(exactly = 0) { dbHelper.saveSetting(any(), any()) }
+        } finally {
+            DatabaseHelper.setRestoreInProgress(false)
+            unmockkConstructor(Intent::class)
+        }
+    }
+
     @Test
     fun `startService records that it is reviving a service which was created but never started`() {
         val (module, dbHelper) = createModuleWithDeps()

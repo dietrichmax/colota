@@ -244,13 +244,19 @@ class LocationForegroundService : Service() {
          * automation): starts the service and fires onTrackingStarted so a foreground UI
          * re-attaches its listener. The JS bridge start skips this - JS already knows.
          * Callers handle exceptions; a background FGS start can throw on Android 12+.
+         * Returns false while a backup is restored, when the service would crash on its first write.
          */
         @JvmStatic
-        fun startTracking(context: Context, dbHelper: DatabaseHelper, startedReason: String) {
+        fun startTracking(context: Context, dbHelper: DatabaseHelper, startedReason: String): Boolean {
+            if (DatabaseHelper.isRestoring) {
+                AppLogger.w(TAG, "Start ignored while a backup is restored: $startedReason")
+                return false
+            }
             val intent = Intent(context, LocationForegroundService::class.java)
             ServiceConfig.fromDatabase(dbHelper).toIntent(intent)
             context.startForegroundService(intent)
             LocationServiceModule.sendTrackingStartedEvent(startedReason)
+            return true
         }
     }
 

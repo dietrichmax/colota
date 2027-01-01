@@ -98,7 +98,7 @@ class BackupServiceModuleTest {
         mockkConstructor(BackupRestorer::class)
         every { anyConstructed<BackupRestorer>().restore(any(), any()) } answers { callOriginal() }
         mockkObject(TrackingControl)
-        every { TrackingControl.start(any(), any()) } just Runs
+        every { TrackingControl.start(any(), any()) } returns true
 
         // restoreBackup awaits the orphan sweep, which only MainApplication.onCreate starts
         BackupOrphanCleanup.start(context)
@@ -296,7 +296,7 @@ class BackupServiceModuleTest {
         val backup = backupBytes()
         db.saveSetting(SettingsKeys.TRACKING_ENABLED, "true")
         // The watchdog only retries while the flag is true
-        every { TrackingControl.start(any(), any()) } just Runs
+        every { TrackingControl.start(any(), any()) } returns true
 
         restore(backup, "wrong".toCharArray())
 
@@ -314,7 +314,7 @@ class BackupServiceModuleTest {
         assertEquals("E_BACKUP_WRONG_PASSWORD", denied.rejectCode)
 
         // An exception here would leave operationMutex locked for every later backup and restore
-        every { TrackingControl.start(any(), any()) } just Runs
+        every { TrackingControl.start(any(), any()) } returns true
         val next = restore(backup, "wrong".toCharArray())
         assertEquals("E_BACKUP_WRONG_PASSWORD", next.rejectCode)
     }
