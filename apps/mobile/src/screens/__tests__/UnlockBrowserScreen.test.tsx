@@ -163,7 +163,7 @@ describe("UnlockBrowserScreen", () => {
     expect(screen.getByTestId("unlock-btn")).toBeTruthy()
   })
 
-  // "A browser" under "Couldn't unlock" would claim a request the phone never read.
+  // "A browser" under "Couldn't sign in the browser" would claim a request the phone never read.
   it("names no browser when the request was never read", async () => {
     const screen = renderScreen({ id: "../device", key: KEY })
 

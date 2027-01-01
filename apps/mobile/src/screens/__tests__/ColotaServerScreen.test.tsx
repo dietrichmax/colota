@@ -1033,7 +1033,7 @@ describe("on a paired phone", () => {
     })
   })
 
-  describe("password unlock", () => {
+  describe("browser access", () => {
     const refused = (status: string) => Object.assign(new Error(status), { code: "E_REFUSED" })
 
     function deferred<T>() {
