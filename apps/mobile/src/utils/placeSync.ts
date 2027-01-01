@@ -6,6 +6,7 @@
 import { EMPTY_LIST, withPlace, withoutPlace, type NamedPlace, type PlaceList } from "@colota/shared"
 import ColotaServerService from "../services/ColotaServerService"
 import NativeLocationService from "../services/NativeLocationService"
+import { failure } from "./failure"
 import { logger } from "./logger"
 import { listOf, textOf } from "./placeStore"
 
@@ -43,9 +44,6 @@ export function rebased(synced: PlaceList | null, local: PlaceList, server: Plac
 }
 
 const isConflict = (err: unknown) => (err as { code?: string }).code === "E_REFUSED" && (err as Error).message === "409"
-
-/** The native code or the error's name, never server text. */
-const failure = (err: unknown) => (err as { code?: string }).code ?? (err instanceof Error ? err.name : "unknown")
 
 /** The new version, or null when another writer stored a list after `version`. */
 async function stored(version: number, list: string): Promise<number | null> {

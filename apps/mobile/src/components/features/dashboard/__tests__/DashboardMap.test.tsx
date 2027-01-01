@@ -85,6 +85,9 @@ jest.mock("../../../../hooks/useTodayTrack", () => ({
   useTodayTrack: (...args: unknown[]) => mockUseTodayTrack(...args)
 }))
 
+const mockLayers = { layers: [], picked: null, pick: jest.fn() }
+jest.mock("../../../../hooks/useMapLayers", () => ({ useMapLayers: () => mockLayers }))
+
 import { DashboardMap } from "../DashboardMap"
 
 const padding = { top: 40, right: 64, bottom: 260, left: 16 }
@@ -143,6 +146,15 @@ describe("DashboardMap", () => {
     expect(getByTestId("ColotaMapView")).toBeTruthy()
     expect(mockMapProps.mock.calls[0][0].initialCenter).toEqual([lastKnown.longitude, lastKnown.latitude])
     expect(mockMapProps.mock.calls[0][0].initialZoom).toBe(DEFAULT_MAP_ZOOM)
+  })
+
+  it("offers the server's layers below the status bar and the banner", async () => {
+    render(<DashboardMap {...baseProps} lastKnown={lastKnown} />)
+    await act(zonesLoaded)
+
+    expect(mockMapProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({ layers: mockLayers, controlsTop: padding.top })
+    )
   })
 
   it("mounts idle with no fix on the world view", async () => {

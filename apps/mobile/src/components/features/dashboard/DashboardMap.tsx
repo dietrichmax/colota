@@ -24,6 +24,7 @@ import { buildGeofencesGeoJSON, geofenceBounds } from "../map/mapUtils"
 import { GeofenceLayers } from "../map/GeofenceLayers"
 import { CurrentTrackLayers } from "../map/CurrentTrackLayers"
 import { UserLocationOverlay } from "../map/UserLocationOverlay"
+import { useMapLayers } from "../../../hooks/useMapLayers"
 import { useTodayTrack } from "../../../hooks/useTodayTrack"
 import { logger } from "../../../utils/logger"
 
@@ -66,6 +67,7 @@ export function DashboardMap({
 }: Props) {
   const coords = useCoords()
   const mapRef = useRef<ColotaMapRef>(null)
+  const layers = useMapLayers()
   const { colors } = useTheme()
   const [geofences, setGeofences] = useState<Geofence[] | null>(null)
   const [isCentered, setIsCentered] = useState(true)
@@ -216,6 +218,8 @@ export function DashboardMap({
         cameraPadding={cameraPadding}
         controlsBottom={controlsBottom}
         controlsEnd={controlsEnd}
+        controlsTop={cameraPadding.top}
+        layers={layers}
         onCompassPress={handleCompassPress}
         onRegionDidChange={handleRegionChange}
         onMapReady={handleMapReady}

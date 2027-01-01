@@ -9,8 +9,8 @@ import java.util.Base64
 
 /**
  * The routes of Colota Server that pairing, sync, the trash, a browser unlock, a live link, the device status, the
- * places list, the trip edits, a takeover and unpairing use, for one account. It keeps what it is sent without checking
- * passwords or the upload rules (that is [RuleServer]) and records every request as it came.
+ * places list, the trip edits, the map layers, a takeover and unpairing use, for one account. It keeps what it is sent
+ * without checking passwords or the upload rules (that is [RuleServer]) and records every request as it came.
  */
 internal class WireServer : AutoCloseable {
 
@@ -91,6 +91,7 @@ internal class WireServer : AutoCloseable {
                 tripEdits = body.getString("edits")
                 ok(JSONObject().put("version", ++tripEditsVersion))
             }
+            "GET /v1/map/layers" -> ok(JSONObject().put("layers", JSONArray()))
             else -> error("No route ${request.method} $path")
         }
     }

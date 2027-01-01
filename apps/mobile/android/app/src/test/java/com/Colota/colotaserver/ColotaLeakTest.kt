@@ -14,6 +14,7 @@ import com.Colota.colotaserver.keys.ColotaKeys
 import com.Colota.colotaserver.keys.SeedKeys
 import com.Colota.colotaserver.live.LiveLinks
 import com.Colota.colotaserver.live.LiveSharing
+import com.Colota.colotaserver.maplayers.MapLayers
 import com.Colota.colotaserver.places.AccountPlaces
 import com.Colota.colotaserver.pairing.ColotaPairing
 import com.Colota.colotaserver.pairing.ColotaUnpairing
@@ -90,6 +91,7 @@ class ColotaLeakTest {
         val status: StatusSender
         val places: AccountPlaces
         val tripEdits: AccountTripEdits
+        val mapLayers = MapLayers(storage, api)
         var nowMs = 0L
 
         init {
@@ -173,6 +175,7 @@ class ColotaLeakTest {
         old.sendStatus()
         old.namePlace(placeName)
         old.splitOverBrowser()
+        old.mapLayers.refresh()
         // The next day the day's points go up again as one day block.
         old.send(at(86_400 + 3_600))
         val trashed = LocalDate.ofEpochDay(day - 1L)
@@ -222,7 +225,7 @@ class ColotaLeakTest {
                 "POST /v1/unlock-requests/$UNLOCK_ID", "POST /v1/live-links",
                 "POST /v1/live-links/${WireServer.LINK}/blocks", "DELETE /v1/live-links/${WireServer.LINK}",
                 "PUT /v1/device/status", "GET /v1/places", "PUT /v1/places", "GET /v1/trip-edits",
-                "PUT /v1/trip-edits"
+                "PUT /v1/trip-edits", "GET /v1/map/layers"
             ),
             requests.map { "${it.method} ${it.target.substringBefore('?')}" }.toSet()
         )

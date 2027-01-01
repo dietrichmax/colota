@@ -30,7 +30,7 @@ class ColotaPairing(
 ) {
 
     companion object {
-        // Two accounts created at once would leave the seed of one beside the sync state of the other.
+        // Held by whatever writes or removes what belongs to the pairing, so a late write can't outlive it.
         internal val CREATING = Any()
     }
 

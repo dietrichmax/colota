@@ -9,6 +9,7 @@ import { GeoJSONSource, Layer, type PressEventWithFeatures, type ViewPadding } f
 import type { NativeSyntheticEvent } from "react-native"
 import { LocateFixed } from "lucide-react-native"
 import { haversine } from "@colota/shared"
+import { useMapLayers } from "../../../hooks/useMapLayers"
 import { ThemeColors, Trip } from "../../../types/global"
 import { getTripColor } from "../../../utils/trips"
 import { MapActionButton } from "../map/MapActionButton"
@@ -101,6 +102,7 @@ export function TrackMap({
   controlsEnd
 }: Props) {
   const mapRef = useRef<ColotaMapRef>(null)
+  const layers = useMapLayers()
   const [showsDay, setShowsDay] = useState(true)
   const [mapReady, setMapReady] = useState(false)
   const [drawnStays, setDrawnStays] = useState<number[]>([])
@@ -430,6 +432,7 @@ export function TrackMap({
         cameraPadding={cameraPadding}
         controlsBottom={controlsBottom}
         controlsEnd={controlsEnd}
+        layers={layers}
         onPress={handleMapPress}
         onRegionDidChange={handleRegionChange}
         onMapReady={handleMapReady}

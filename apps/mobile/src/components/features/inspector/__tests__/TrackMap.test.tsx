@@ -17,6 +17,9 @@ jest.mock("../../../../hooks/useTheme", () => ({
   useTheme: () => ({ colors: require("@colota/shared").lightColors })
 }))
 
+const mockLayers = { layers: [], picked: null, pick: jest.fn() }
+jest.mock("../../../../hooks/useMapLayers", () => ({ useMapLayers: () => mockLayers }))
+
 jest.mock("../../map/mapUtils", () => {
   const actual = jest.requireActual("../../map/mapUtils")
   return {

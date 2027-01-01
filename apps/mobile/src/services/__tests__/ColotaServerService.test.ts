@@ -4,6 +4,7 @@ const mockSyncNow = jest.fn()
 const mockHideFromRecents = jest.fn()
 const mockMoveToTrash = jest.fn()
 const mockPlaces = { pullPlaces: jest.fn(), storePlaces: jest.fn(), keepSyncedPlaces: jest.fn() }
+const mockLayers = { getMapLayers: jest.fn(), refreshMapLayers: jest.fn(), pickMapLayer: jest.fn() }
 jest.mock("react-native", () => ({
   NativeModules: {
     ColotaServerModule: {
@@ -15,6 +16,9 @@ jest.mock("react-native", () => ({
       getLiveLinks: () => mockLive.getLiveLinks(),
       endLiveLink: (id: string) => mockLive.endLiveLink(id),
       endLiveLinks: () => mockLive.endLiveLinks(),
+      getMapLayers: () => mockLayers.getMapLayers(),
+      refreshMapLayers: () => mockLayers.refreshMapLayers(),
+      pickMapLayer: (id: string | null) => mockLayers.pickMapLayer(id),
       pullPlaces: () => mockPlaces.pullPlaces(),
       storePlaces: (version: number, list: string) => mockPlaces.storePlaces(version, list),
       keepSyncedPlaces: (version: number, list: string) => mockPlaces.keepSyncedPlaces(version, list)
@@ -89,4 +93,17 @@ it("hands the places calls to the module as they are, a refusal included, which 
 
   await ColotaServerService.keepSyncedPlaces(4, "{}")
   expect(mockPlaces.keepSyncedPlaces).toHaveBeenCalledWith(4, "{}")
+})
+
+it("hands the map layers calls to the module, a pick by its ID and the basemap as null", async () => {
+  const stored = { layers: "[]", picked: null }
+  mockLayers.getMapLayers.mockResolvedValueOnce(stored)
+  await expect(ColotaServerService.getMapLayers()).resolves.toBe(stored)
+  mockLayers.refreshMapLayers.mockResolvedValueOnce(null)
+  await expect(ColotaServerService.refreshMapLayers()).resolves.toBeNull()
+
+  mockLayers.pickMapLayer.mockResolvedValue(stored)
+  await ColotaServerService.pickMapLayer("a")
+  await ColotaServerService.pickMapLayer(null)
+  expect(mockLayers.pickMapLayer.mock.calls).toEqual([["a"], [null]])
 })

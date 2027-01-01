@@ -21,6 +21,8 @@ A sheet over the map lists the day in order: a row per trip with its start and e
 
 Tap a trip or a stay, in the list or on the map, to zoom to it and open its row. Tap the row again, or the button that appears on the map, to show the whole day. Android's Back closes the open row or point card, then lowers a list that is all up, then leaves **History**.
 
+On a phone paired with [Colota Server](/docs/integrations/colota-server), the layers button at the top right of the map switches to the [map layers](/docs/integrations/colota-server-reference#map-layers) the server's admin added, such as aerial images. **Trip detail** and the **Dashboard** have it too.
+
 The point count at the top right of the sheet opens the day's points as a table: time, coordinates, accuracy, altitude, speed, bearing, battery, power, time since the previous fix, sync and note. Tap a row to show that point on the map.
 
 ## Points

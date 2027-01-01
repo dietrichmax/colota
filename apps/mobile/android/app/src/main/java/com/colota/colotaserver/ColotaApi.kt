@@ -303,6 +303,10 @@ class ColotaApi(
     suspend fun storeTripEdits(version: Long, sealed: ByteArray): Answer<Long> =
         storeList("/v1/trip-edits", "edits", version, sealed)
 
+    /** The maps admins added for everyone, as the JSON array the server sent. A server without the route answers 401. */
+    suspend fun mapLayers(): Answer<String> =
+        call("/v1/map/layers", null, 200) { json -> json.getJSONArray("layers").toString() }
+
     private suspend fun list(path: String, field: String): Answer<StoredList> =
         call(path, null, 200) { json -> storedList(json, field) }
 

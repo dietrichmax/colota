@@ -263,6 +263,8 @@ class SecureStorageHelperTest {
         assertFalse(SecureStorageHelper.KEY_COLOTA_SERVER_URL in exported)
         assertFalse(SecureStorageHelper.KEY_COLOTA_DEVICE_TOKEN in exported)
         assertFalse(SecureStorageHelper.KEY_COLOTA_LIVE_LINKS in exported)
+        assertFalse(SecureStorageHelper.KEY_COLOTA_MAP_LAYERS in exported)
+        assertFalse(SecureStorageHelper.KEY_COLOTA_MAP_LAYER in exported)
     }
 
     @Test

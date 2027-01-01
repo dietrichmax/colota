@@ -33,7 +33,7 @@ const ATTRIBUTION_ROLES: Record<string, TranslationKey> = {
 }
 
 /** The credits come from the style JSON, so key on the host itself and not on a link that names one. */
-function attributionHost(url: string): string {
+export function attributionHost(url: string): string {
   return url
     .replace(/^[a-z][a-z0-9+.-]*:\/\//i, "")
     .split(/[/?#]/)[0]
@@ -98,17 +98,21 @@ function fallbackAttribution(styleUrl: string): AttributionLink[] {
 
 interface Props {
   styleUrl: string
+  /** Plain text shown in place of the style's own credits. */
+  credit?: string
   style?: StyleProp<ViewStyle>
 }
 
 /** The credits disc over a map and the dialog it opens, read from the style the map draws. */
-export function MapAttribution({ styleUrl, style }: Props) {
+export function MapAttribution({ styleUrl, credit, style }: Props) {
   const { colors } = useTheme()
   useTranslation()
-  const [links, setLinks] = useState(() => fallbackAttribution(styleUrl))
+  const [named, setLinks] = useState(() => fallbackAttribution(styleUrl))
+  const links = credit ? [{ url: "", label: credit }] : named
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
+    if (credit) return
     const fallback = fallbackAttribution(styleUrl)
     if (!/^https?:/i.test(styleUrl)) {
       setLinks(fallback)
@@ -127,7 +131,7 @@ export function MapAttribution({ styleUrl, style }: Props) {
         setLinks(fallback)
       })
     return () => controller.abort()
-  }, [styleUrl])
+  }, [styleUrl, credit])
 
   if (links.length === 0) return null
 

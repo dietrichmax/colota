@@ -44,4 +44,5 @@ From the **Offline maps** screen you can:
 
 - Download areas **before** you go - not when you're already out of coverage
 - For long routes, download the corridor rather than a large bounding box
+- Map layers from a Colota Server aren't downloaded, so without a connection a layer can stay empty. Switch to **Basemap** then
 - Offline maps only affect map rendering - GPS tracking, sync, and all other features work independently of the map tile cache

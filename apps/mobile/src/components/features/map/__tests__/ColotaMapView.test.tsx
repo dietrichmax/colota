@@ -24,6 +24,10 @@ jest.mock("@react-navigation/native", () => ({
   useIsFocused: () => true
 }))
 
+jest.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 })
+}))
+
 jest.mock("../../../../hooks/useTheme", () => ({
   useTheme: () => ({ colors: require("@colota/shared").lightColors, mode: "light" })
 }))
@@ -49,7 +53,7 @@ function rotateMap(getByTestId: (id: string) => any, bearing = 90, pitch = 0) {
 }
 
 // The disc's position lands on the wrapper that paints it, above the button a reader names.
-function positionOf(node: any, key: "bottom" | "right"): number | undefined {
+function positionOf(node: any, key: "bottom" | "right" | "top"): number | undefined {
   for (let n = node; n; n = n.parent) {
     const value = StyleSheet.flatten(n.props.style)?.[key]
     if (value !== undefined) return value
@@ -63,6 +67,10 @@ function bottomOf(node: any): number | undefined {
 
 function rightOf(node: any): number | undefined {
   return positionOf(node, "right")
+}
+
+function topOf(node: any): number | undefined {
+  return positionOf(node, "top")
 }
 
 /** Renders and lets the style URL read land, so no state update arrives after the test ends. */
@@ -96,6 +104,54 @@ describe("ColotaMapView style", () => {
     const { getByTestId } = await renderLoaded(<ColotaMapView initialCenter={center} />)
 
     expect(getByTestId("mapview").props.mapStyle).toBe(MAP_STYLE_URL_LIGHT)
+  })
+})
+
+describe("ColotaMapView layers", () => {
+  const aerial = {
+    id: "a",
+    type: "raster" as const,
+    name: "Aerial",
+    url: "https://tiles.example.com/{z}/{x}/{y}.png",
+    attribution: "© Example",
+    minZoom: 0,
+    maxZoom: 18
+  }
+  const show = (layers: any) =>
+    renderLoaded(<ColotaMapView initialCenter={center} controlsEnd={16} controlsTop={90} layers={layers} />)
+
+  it("waits for the picked layer, so the basemap's server isn't asked first", async () => {
+    const { queryByTestId, queryByRole } = await show(null)
+    expect(queryByTestId("mapview")).toBeNull()
+    expect(queryByRole("button", { name: "Map layers" })).toBeNull()
+  })
+
+  it("offers no button without layers, as on a phone that isn't paired", async () => {
+    const { getByTestId, queryByRole } = await show({ layers: [], picked: null, pick: jest.fn() })
+    expect(getByTestId("mapview").props.mapStyle).toBe(MAP_STYLE_URL_LIGHT)
+    expect(queryByRole("button", { name: "Map layers" })).toBeNull()
+  })
+
+  it("draws the picked layer with the admin's credits as text", async () => {
+    const { getByTestId, getByRole, getByText, queryByText } = await show({
+      layers: [aerial],
+      picked: aerial,
+      pick: jest.fn()
+    })
+    expect(getByTestId("mapview").props.mapStyle.sources.layer.tiles).toEqual([aerial.url])
+
+    fireEvent.press(getByRole("button", { name: "Show map attribution" }))
+    expect(getByText("© Example")).toBeTruthy()
+    expect(queryByText("© OpenStreetMap contributors")).toBeNull()
+  })
+
+  it("puts the compass beside the layers button, since a low map has no room for it in the column", async () => {
+    const { getByTestId, getByRole } = await show({ layers: [aerial], picked: null, pick: jest.fn() })
+    rotateMap(getByTestId)
+    expect(rightOf(getByRole("button", { name: "Map layers" }))).toBe(16)
+    expect(topOf(getByRole("button", { name: "Map layers" }))).toBe(90)
+    expect(topOf(getByRole("button", { name: "Reset map rotation and tilt" }))).toBe(90)
+    expect(rightOf(getByRole("button", { name: "Reset map rotation and tilt" }))).toBe(16 + size.iconColumn + space.lg)
   })
 })
 

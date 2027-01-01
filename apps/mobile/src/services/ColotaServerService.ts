@@ -38,6 +38,12 @@ export type LiveHours = 1 | 8 | 24
  */
 export type PulledPlaces = { version: number; list: string | null; syncedVersion: number; synced: string | null }
 
+/**
+ * The server's map layers as a JSON array, null before this phone read them once, and the ID of the one picked here,
+ * null for the basemap.
+ */
+export type StoredMapLayers = { layers: string | null; picked: string | null }
+
 class ColotaServerService {
   private static ensureModule(): void {
     if (!ColotaServerModule) {
@@ -233,6 +239,27 @@ class ColotaServerService {
   static async keepSyncedPlaces(version: number, list: string): Promise<void> {
     this.ensureModule()
     return ColotaServerModule.keepSyncedPlaces(version, list)
+  }
+
+  /** The map layers this phone read last, null while it isn't paired. Rejects with `E_LAYERS`. */
+  static async getMapLayers(): Promise<StoredMapLayers | null> {
+    this.ensureModule()
+    return ColotaServerModule.getMapLayers()
+  }
+
+  /**
+   * Reads the map layers from the server and resolves like `getMapLayers`, also when the server gives no answer or the
+   * settings keep sync off now.
+   */
+  static async refreshMapLayers(): Promise<StoredMapLayers | null> {
+    this.ensureModule()
+    return ColotaServerModule.refreshMapLayers()
+  }
+
+  /** Shows the layer with `id` on this phone, or the basemap for null, and resolves like `getMapLayers`. */
+  static async pickMapLayer(id: string | null): Promise<StoredMapLayers | null> {
+    this.ensureModule()
+    return ColotaServerModule.pickMapLayer(id)
   }
 
   /**

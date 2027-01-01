@@ -17,6 +17,8 @@ import type { NativeSyntheticEvent } from "react-native"
 import { useIsFocused } from "@react-navigation/native"
 import { useTheme } from "../../../hooks/useTheme"
 import { useTimeout } from "../../../hooks/useTimeout"
+import type { MapLayers } from "../../../hooks/useMapLayers"
+import { useMapStyle } from "../../../hooks/useMapStyle"
 import {
   DEFAULT_MAP_ZOOM,
   MAP_ANIMATION_DURATION_MS,
@@ -31,6 +33,7 @@ import NativeLocationService from "../../../services/NativeLocationService"
 import { CompassNeedle } from "./CompassNeedle"
 import { MapActionButton, mapActionStyles } from "./MapActionButton"
 import { MapAttribution } from "./MapAttribution"
+import { MapLayersButton } from "./MapLayersButton"
 import { logger } from "../../../utils/logger"
 import { t } from "../../../i18n/t"
 import { useTranslation } from "../../../i18n/useTranslation"
@@ -62,8 +65,12 @@ interface Props {
   cameraPadding?: ViewPadding
   controlsBottom?: number
   controlsEnd?: number
+  /** Where the layers button starts, below what the screen shows at the top. */
+  controlsTop?: number
   /** Keeps north up and the map flat, so it needs no compass. */
   northUp?: boolean
+  /** The server's layers this map can show in place of the basemap. While null, the map waits for them. */
+  layers?: MapLayers | null
   style?: StyleProp<ViewStyle>
   children?: React.ReactNode
 }
@@ -80,7 +87,9 @@ export const ColotaMapView = forwardRef<ColotaMapRef, Props>(function ColotaMapV
     cameraPadding,
     controlsBottom,
     controlsEnd,
+    controlsTop = space.lg,
     northUp,
+    layers,
     style,
     children
   },
@@ -122,7 +131,9 @@ export const ColotaMapView = forwardRef<ColotaMapRef, Props>(function ColotaMapV
     []
   )
 
-  const mapStyle = isDark ? mapStyles?.dark : mapStyles?.light
+  const basemap = isDark ? mapStyles?.dark : mapStyles?.light
+  const layer = layers?.picked ?? null
+  const mapStyle = useMapStyle(layers === null ? undefined : basemap, layer)
 
   const hasPadding = cameraPadding !== undefined
   const { top, right, bottom, left } = cameraPadding ?? {}
@@ -179,13 +190,19 @@ export const ColotaMapView = forwardRef<ColotaMapRef, Props>(function ColotaMapV
     controlsBottom !== undefined && { bottom: controlsBottom },
     columnEnd
   ]
-  const compassStyle = [
-    mapActionStyles.right,
-    controlsBottom === undefined
-      ? styles.compassPosition
-      : { bottom: controlsBottom + 2 * (size.iconColumn + space.lg) },
-    columnEnd
-  ]
+  const layersEnd = controlsEnd ?? space.lg
+  const topRow = [styles.topRow, { top: controlsTop }]
+  const showLayers = !!layers?.layers.length && basemap !== undefined
+  const compassStyle = showLayers
+    ? // On a low map the column has no room for a fourth button.
+      [topRow, { right: layersEnd + size.iconColumn + space.lg }]
+    : [
+        mapActionStyles.right,
+        controlsBottom === undefined
+          ? styles.compassPosition
+          : { bottom: controlsBottom + 2 * (size.iconColumn + space.lg) },
+        columnEnd
+      ]
 
   return (
     <View style={[styles.container, style]}>
@@ -224,6 +241,7 @@ export const ColotaMapView = forwardRef<ColotaMapRef, Props>(function ColotaMapV
       {showCompass && (
         <MapActionButton
           onPress={handleCompassPress}
+          anchored={!showLayers}
           style={compassStyle}
           accessibilityRole="button"
           accessibilityLabel={t("map.north")}
@@ -232,7 +250,16 @@ export const ColotaMapView = forwardRef<ColotaMapRef, Props>(function ColotaMapV
         </MapActionButton>
       )}
 
-      {mapStyle && <MapAttribution styleUrl={mapStyle} style={attributionStyle} />}
+      {showLayers && <MapLayersButton layers={layers} basemap={basemap} style={[topRow, { right: layersEnd }]} />}
+
+      {mapStyle && basemap && (
+        <MapAttribution
+          key={layer?.url ?? basemap}
+          styleUrl={layer?.url ?? basemap}
+          credit={layer?.attribution}
+          style={attributionStyle}
+        />
+      )}
     </View>
   )
 })
@@ -240,5 +267,6 @@ export const ColotaMapView = forwardRef<ColotaMapRef, Props>(function ColotaMapV
 const styles = StyleSheet.create({
   container: { flex: 1 },
   map: { flex: 1 },
+  topRow: { position: "absolute" },
   compassPosition: { bottom: space.xxl + 2 * (size.iconColumn + space.lg) }
 })
