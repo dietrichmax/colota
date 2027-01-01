@@ -5,7 +5,7 @@ import { basename, join } from "node:path"
 import { type TestContext, test } from "node:test"
 import { setTimeout as sleep } from "node:timers/promises"
 import { writeBackup } from "../src/backups/writeBackup.ts"
-import { countSessionRead } from "../src/http/limits.ts"
+import { countRead, countSessionRead } from "../src/http/limits.ts"
 import { loginKey } from "./loginKey.ts"
 import { anna, start } from "./phone.ts"
 
@@ -35,7 +35,9 @@ async function mapServer(t: TestContext) {
     })
     return accepted.cookies.find((cookie) => cookie.name === "__Host-session")!.value
   }
-  return { ...server, dir, as, read, store, layers, addBen }
+  const phone = (token = server.token) =>
+    server.app.inject({ url: "/v1/map/layers", headers: { authorization: `Bearer ${token}` } })
+  return { ...server, dir, as, read, store, layers, addBen, phone }
 }
 
 const aerial = {
@@ -115,6 +117,37 @@ test("everyone reads the layers in the order admins added them, and only admins 
   assert.deepEqual(await layers(), [second])
   // Another admin deleted it meanwhile, so a save must not pass for stored.
   assert.equal((await as("PUT", url, aerial)).statusCode, 404)
+})
+
+test("a paired phone reads the layers as the browser does, and not the basemap", async (t) => {
+  const { as, app, store, layers, phone, pairPhone, remove, session } = await mapServer(t)
+  assert.deepEqual((await phone()).json(), { layers: [] })
+
+  await store(ownTiles)
+  await as("POST", "/api/map/layers", aerial)
+  const stored = await layers()
+  assert.equal(stored[0].url, aerial.url)
+  assert.deepEqual((await phone()).json(), { layers: stored })
+  // A phone that records nothing for the account shows the history too.
+  const second = await pairPhone("Tablet")
+  assert.deepEqual((await phone(second)).json(), { layers: stored })
+
+  // The addresses can hold a key, so they go to nobody else.
+  await remove()
+  assert.equal((await phone()).statusCode, 401)
+  const cookies = { "__Host-session": session }
+  assert.equal((await app.inject({ url: "/v1/map/layers", cookies })).statusCode, 401)
+})
+
+test("a phone's reads of the layers count against its limit", async (t) => {
+  const { pool, superuser, phone } = await mapServer(t)
+  const { rows } = await superuser.query("select id from devices")
+
+  await assert.rejects(async () => {
+    for (;;) await countRead(pool, rows[0].id)
+  })
+
+  assert.equal((await phone()).statusCode, 429)
 })
 
 test("a layer can be a map style, whose address has no tiles to name", async (t) => {

@@ -82,6 +82,9 @@ export function mapRoutes(app: FastifyInstance, pool: Pool, sources: MapSources)
     return sources.current()
   })
 
+  // Without the basemap: the app's user sets that on the phone.
+  app.get("/v1/map/layers", { config: { device: "read" } }, async () => ({ layers: (await sources.current()).layers }))
+
   app.put<{ Body: BasemapBody }>("/api/map", { schema: { body: basemapSchema } }, async ({ user, body }, reply) => {
     requireAdmin(user)
     await countSessionRead(pool, user.id)

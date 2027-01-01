@@ -70,6 +70,7 @@ Every route below answers 401 for an unknown token. Each request counts before i
 | `PUT /v1/places` | upload | 200 `{"version": …}` |
 | `GET /v1/trip-edits` | read | 200 `{"version": …, "edits": "…"}` |
 | `PUT /v1/trip-edits` | upload | 200 `{"version": …}` |
+| `GET /v1/map/layers` | read | 200 `{"layers": […]}` |
 | `DELETE /v1/device` | upload | 204 |
 
 A phone is the recording phone after a 201 or 200 from `POST /v1/account` or the switch, until it gets a 401. Uploads, `POST /v1/deletions`, `PUT /v1/account/wrapped-key`, `POST /v1/trash` and `DELETE /v1/trash/:id` from any other device answer 403, also before the account has keys.
@@ -265,6 +266,16 @@ A stored list comes with an `ETag` of its sealed bytes' SHA-256 in base64, in qu
 ### Trip Edits
 
 The account's trip edits are one list, sealed as `FORMATS.md` describes (Trip Edits), which the browser and every device of the user read and the browser and the recording phone replace whole, just as the places. `GET /v1/trip-edits` answers `{"version": n, "edits": "…"}` and `PUT /v1/trip-edits {"version": n, "edits": "…"}` stores a list based on the one read at `n`, with the same answers and statuses as Places; 409 says another writer stored a list since.
+
+### Map Layers
+
+`GET /v1/map/layers` answers `{"layers": [{"id", "type", "name", "url", "attribution", "minZoom", "maxZoom"}]}` to every device: the maps admins added for everyone on the server, oldest first, without the server's basemap. An `id` stays the same when an admin changes the layer.
+
+`type` is `raster` or `style`. A `raster` layer has tiles of 256 px, its `url` holds `{z}`, `{x}` and `{y}`, and `minZoom` and `maxZoom` are the first and last level the provider has tiles for. The `url` of a `style` layer is the address of a MapLibre style JSON, and its zooms mean nothing. `attribution` is plain text. It is empty only for a style, whose own credits show then.
+
+A `url` can hold an API key, so the phone keeps it out of its log. It can also be plain HTTP to `localhost` or `127.x.x.x`, which on a phone is the phone itself.
+
+A server without this route answers 401, as for an unknown token, so a 401 here doesn't mean that the phone was removed. `GET /v1/device` tells.
 
 ### Unpairing
 
