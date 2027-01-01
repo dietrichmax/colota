@@ -67,7 +67,7 @@ The next step shows a QR code for your phone.
 2. Scan the QR code with the phone's camera. If the setup is open on that phone, tap **Open in Colota** instead
 3. Tap **Pair**. Colota shows the server with the email of your account. Then tap **Create account**
 4. Tap **Show words** and write the 24 recovery words down. They hide again when you leave the app or the screen turns off. Colota asks for some of them
-5. Enter the password of your account under **Password unlock** and tap **Set up**. The browser can then open your history with it
+5. Enter the password of your account under **Browser access** and tap **Set up**. The browser can then open your history with it
 
 > [!WARNING]
 >
@@ -92,7 +92,7 @@ An account records from one phone at a time. To move it to a new one:
 1. On the old phone, open **Settings › Colota Server**, tap **Sync now** and wait for the upload. Points it hasn't sent stay on it
 2. In the browser, open **Settings › Phones** and select **Add a phone** to see the code
 3. Scan the code with the new phone and tap **Pair**
-4. Enter your password and tap **Move to this phone**. Without Password unlock, Colota also asks for the recovery words
+4. Enter your password and tap **Move to this phone**. If Browser access isn't set up, Colota also asks for the recovery words
 
 The old phone stops syncing. Tap **Start tracking** on the new one.
 

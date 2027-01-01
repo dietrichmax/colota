@@ -106,7 +106,7 @@ export function PhoneDetail(props: Props) {
           <p className="card-text">
             {device.name} can't send or read any more, its history stays.
             {device.recording &&
-              " Recording stops until you set up a phone with your password. Without Password unlock, you also need your 24 recovery words."}
+              " Recording stops until you set up a phone with your password. If Browser access isn't set up, you also need your 24 recovery words."}
           </p>
         </ConfirmDialog>
       )}

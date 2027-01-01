@@ -57,7 +57,7 @@ export function SetupPhoneStep({ steps, onDone }: Props) {
         <Status label="Recovery key" done={Boolean(account)}>
           {account ? "created on the phone" : "not yet"}
         </Status>
-        <Status label="Password unlock" done={ready}>
+        <Status label="Browser access" done={ready}>
           {ready ? "ready" : "not yet"}
         </Status>
       </Rows>

@@ -26,7 +26,7 @@ export function unlockMessage(result: Exclude<UnlockResult, { kind: "ok" }>): st
     case "none":
       return NOT_SET_UP
     case "stale":
-      return "This password doesn't open your history. Open Colota on your phone to set up Password unlock again."
+      return "This password doesn't open your history. Open Colota on your phone to set up Browser access again."
     default:
       return passwordMessage(result, "Signing in")
   }
