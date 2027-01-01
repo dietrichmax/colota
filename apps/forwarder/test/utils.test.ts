@@ -108,3 +108,7 @@ test("requestLine never logs the API key and keeps the rest of the query", () =>
   assert.equal(requestLine("POST", "/locations?%61pi_key=secret"), "POST /locations") // express decodes this name too
   assert.equal(requestLine("POST", "//?api_key=secret"), "POST //") // new URL("//") would throw
 })
+
+test("requestLine cuts a long URL, since a request is logged before its key is checked", () => {
+  assert.equal(requestLine("POST", `/locations?a=${"x".repeat(5000)}`).length, 200)
+})

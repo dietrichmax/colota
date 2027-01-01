@@ -1,5 +1,7 @@
 import { test, beforeEach, afterEach, mock } from "node:test"
 import assert from "node:assert/strict"
+import { createServer } from "node:http"
+import type { AddressInfo } from "node:net"
 import { forwardBatch, forwardToAll, getDeliveryStats, targetsFor, type OverlandEnvelope } from "../src/forwarder"
 import type { LoadedTarget, Target } from "../src/targets"
 import { overlandFeatureToColota, type ColotaPayload } from "../src/transform"
@@ -122,6 +124,22 @@ test("traccar GET keeps a query string the target URL already has", async () => 
   assert.equal(url.searchParams.get("id"), "dev1")
 })
 
+test("a key in the request body never replaces a parameter of the target URL", async () => {
+  // a GET target carries its credential in the query, and a passthrough target takes every body key
+  const targets: Target[] = [{ url: "http://get/in?api_key=configured", type: "raw", method: "GET" }]
+  await forwardToAll(targets, { ...pt(100), api_key: "from-the-body" } as ColotaPayload)
+  const url = new URL(calls[0].url)
+  assert.deepEqual(url.searchParams.getAll("api_key"), ["configured"])
+  assert.equal(url.searchParams.get("tst"), "100") // the point still goes out
+})
+
+test("an id in a Traccar target URL goes out instead of the target's or the point's tid", async () => {
+  // the rule above holds for every GET target, and the docs tell Traccar users what it means for them
+  const targets: Target[] = [{ url: "http://trc/?id=from-url", type: "traccar", tid: "dev1" }]
+  await forwardToAll(targets, { ...pt(100), tid: "phone" })
+  assert.deepEqual(new URL(calls[0].url).searchParams.getAll("id"), ["from-url"])
+})
+
 test("traccar POST target sends Traccar JSON, no X-Limit headers", async () => {
   const targets: Target[] = [{ url: "http://trc", type: "traccar", method: "POST", tid: "dev1" }]
   await forwardToAll(targets, pt(100))
@@ -183,35 +201,127 @@ test("a target that rejects the point is counted as failed", async () => {
 
 test("a rejected point is logged without the Home Assistant webhook id, even when the target echoes it", async () => {
   // the warn line carries the masked URL and the response body, and either can hold the id
-  globalThis.fetch = (async () => ({
-    ok: false,
-    status: 404,
-    text: async () => "Cannot POST /api/webhook/hook-secret"
-  })) as unknown as typeof fetch
+  globalThis.fetch = (async () =>
+    new Response("Cannot POST /api/webhook/hook-secret", { status: 404 })) as unknown as typeof fetch
   const warn = mock.method(console, "warn", () => {})
   try {
     const target: Target = { url: "http://ha-404:8123/api/webhook/hook-secret", type: "raw" }
     await forwardToAll([target], pt(1))
     const line = warn.mock.calls.map((c) => c.arguments.join(" ")).join("\n")
-    assert.match(line, /ha-404:8123\/api\/webhook\/\*\*\* responded 404/)
+    assert.match(line, /ha-404:8123\/api\/webhook\/\*\*\* responded 404: Cannot POST \/api\/webhook\/\*\*\*/)
     assert.doesNotMatch(line, /hook-secret/)
   } finally {
     warn.mock.restore()
   }
 })
 
-test("a network failure is recorded without exposing the target URL", async () => {
-  // these counters are served over /health, so nothing here may carry a target secret
+test("a failure is recorded by its name, never by its message", async () => {
+  // these counters are served over /health, and fetch quotes a header value it refuses in its message
   globalThis.fetch = (async () => {
-    throw new TypeError("fetch failed")
+    throw new TypeError('Headers.append: "Bearer SECRET" is an invalid header value.')
   }) as unknown as typeof fetch
+  const error = mock.method(console, "error", () => {})
   const target: LoadedTarget = { n: 1, url: "http://stats-down/api?api_key=SECRET", type: "raw" }
-  await forwardToAll([target], pt(1))
+  try {
+    await forwardToAll([target], pt(1))
+  } finally {
+    error.mock.restore()
+  }
   const s = getDeliveryStats([target])[0]
   assert.equal(s.failed, 1)
-  assert.match(s.lastError!, /fetch failed/)
-  assert.doesNotMatch(s.lastError!, /SECRET/)
+  assert.equal(s.lastError, "TypeError")
   assert.equal(s.host, "stats-down") // host only, so no path or query can leak
+})
+
+/** A response whose body never ends, with what the forwarder did to it. */
+function endlessResponse(status: number): { res: Response; seen: { chunks: number; cancelled: boolean } } {
+  const seen = { chunks: 0, cancelled: false }
+  const body = new ReadableStream<Uint8Array>(
+    {
+      pull(controller): void {
+        seen.chunks++
+        controller.enqueue(new TextEncoder().encode("denied "))
+      },
+      cancel(): void {
+        seen.cancelled = true
+      }
+    },
+    { highWaterMark: 0 }
+  )
+  return { res: new Response(body, { status }), seen }
+}
+
+test("only the start of a target's error answer is read", async () => {
+  // reading it to the end lets one target fill the forwarder's memory, and every point in flight is lost
+  const { res, seen } = endlessResponse(500)
+  globalThis.fetch = (async () => res) as unknown as typeof fetch
+  const warn = mock.method(console, "warn", () => {})
+  try {
+    await forwardToAll([{ url: "http://endless-500", type: "raw" }], pt(1))
+    assert.match(warn.mock.calls[0].arguments.join(" "), /responded 500: denied/)
+  } finally {
+    warn.mock.restore()
+  }
+  assert.equal(seen.chunks, 1)
+  assert.equal(seen.cancelled, true)
+})
+
+test("the answer to a delivered point is dropped unread", async () => {
+  // a body left open keeps its socket until the garbage collector finds it
+  const { res, seen } = endlessResponse(200)
+  globalThis.fetch = (async () => res) as unknown as typeof fetch
+  const target: LoadedTarget = { n: 1, url: "http://endless-200", type: "raw" }
+  await forwardToAll([target], pt(1))
+  assert.equal(seen.chunks, 0)
+  assert.equal(seen.cancelled, true)
+  assert.equal(getDeliveryStats([target])[0].ok, 1)
+})
+
+test("a redirect is a failed delivery and the point reaches no other host", async () => {
+  // following it would hand the point to whatever host the target names, inside the forwarder's network too
+  globalThis.fetch = realFetch
+  let elsewhere = 0
+  const other = createServer((_req, res) => {
+    elsewhere++
+    res.end()
+  })
+  const redirecting = createServer((req, res) => {
+    req.resume()
+    res.writeHead(307, { location: `http://localhost:${(other.address() as AddressInfo).port}/` }).end()
+  })
+  for (const s of [other, redirecting]) await new Promise<void>((resolve) => s.listen(0, "127.0.0.1", () => resolve()))
+  const warn = mock.method(console, "warn", () => {})
+  const target: LoadedTarget = {
+    n: 1,
+    url: `http://127.0.0.1:${(redirecting.address() as AddressInfo).port}/`,
+    type: "raw"
+  }
+  try {
+    await forwardToAll([target], pt(1))
+    assert.match(warn.mock.calls[0].arguments.join(" "), /responded 307 \(redirects are not followed\)/)
+  } finally {
+    warn.mock.restore()
+    other.close()
+    redirecting.close()
+  }
+  assert.equal(elsewhere, 0)
+  assert.equal(getDeliveryStats([target])[0].lastError, "HTTP 307")
+})
+
+test("a point a target's format cannot take is counted as failed, and the rest of the batch still goes out", async () => {
+  // Traccar JSON wants an ISO time, which a tst this large has none of. Without a count here,
+  // /locations answers "Accepted" and neither the log nor /health shows the loss.
+  const target: LoadedTarget = { n: 1, url: "http://traccar-json", type: "traccar", method: "POST" }
+  const error = mock.method(console, "error", () => {})
+  try {
+    await forwardBatch([target], { locations: [], device_id: "d" }, [pt(1e300), pt(100)])
+    assert.match(error.mock.calls[0].arguments.join(" "), /traccar-json\/: RangeError/)
+  } finally {
+    error.mock.restore()
+  }
+  const s = getDeliveryStats([target])[0]
+  assert.deepEqual([s.ok, s.failed, s.lastError], [1, 1, "RangeError"])
+  assert.equal(calls.length, 1)
 })
 
 test('a TLS failure records the certificate error code, not "fetch failed"', async () => {

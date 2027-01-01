@@ -51,26 +51,40 @@ export function getDeliveryStats(targets: LoadedTarget[]): TargetStats[] {
   })
 }
 
+/** An error's code or name. Its message can quote a header value, and /health shows this. */
 function errorReason(err: unknown): string {
   const code = (err as { cause?: { code?: unknown } })?.cause?.code
-  return typeof code === "string" ? code : String(err)
+  return typeof code === "string" ? code : err instanceof Error ? err.name : "Error"
+}
+
+/** The first chunk of a response body. The rest stays unread, since a target decides how long it is. */
+async function bodyStart(res: Response): Promise<string> {
+  const reader = res.body?.getReader()
+  if (!reader) return ""
+  const { value } = await reader.read()
+  await reader.cancel()
+  return new TextDecoder().decode(value).slice(0, 200)
 }
 
 async function dispatch(target: Target, url: string, init: RequestInit): Promise<void> {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), FORWARD_TIMEOUT)
   try {
-    const res = await fetch(url, { ...init, signal: controller.signal })
+    // A redirect would send the point to a host the config does not name, so it counts as a failure.
+    const res = await fetch(url, { ...init, redirect: "manual", signal: controller.signal })
     if (!res.ok) {
-      const text = maskWebhookId(sanitizeLogValue((await res.text()).slice(0, 200)))
-      console.warn(`[forwarder] ${maskUrl(target.url)} responded ${res.status}: ${text}`)
+      const text = maskWebhookId(sanitizeLogValue(await bodyStart(res)))
+      const hint = res.status >= 300 && res.status < 400 ? " (redirects are not followed)" : ""
+      console.warn(`[forwarder] ${maskUrl(target.url)} responded ${res.status}${hint}: ${text}`)
       record(target, `HTTP ${res.status}`)
     } else {
       record(target)
+      // An unread body keeps its socket open until the garbage collector finds it.
+      await res.body?.cancel().catch(() => {})
     }
   } catch (err) {
     console.error(`[forwarder] Failed to reach ${maskUrl(target.url)}:`, err)
-    record(target, sanitizeLogValue(errorReason(err)).slice(0, 120))
+    record(target, errorReason(err))
   } finally {
     clearTimeout(timeout)
   }
@@ -78,29 +92,38 @@ async function dispatch(target: Target, url: string, init: RequestInit): Promise
 
 /** Sends one transformed point to a target. */
 async function sendToTarget(target: Target, payload: ColotaPayload): Promise<void> {
-  const defaultGet = target.type === "traccar"
-  const isGet = target.method ? target.method === "GET" : defaultGet
-  const transformed = transformPayload(payload, target)
-  const headers: Record<string, string> = {}
-  if (!isGet) headers["Content-Type"] = "application/json"
-  if (target.auth) headers["Authorization"] = target.auth
-  if (target.type === "owntracks") {
-    headers["X-Limit-U"] = headerValue(target.user ?? "colota")
-    headers["X-Limit-D"] = headerValue(payload.tid ?? target.device ?? "phone")
-  }
+  try {
+    const defaultGet = target.type === "traccar"
+    const isGet = target.method ? target.method === "GET" : defaultGet
+    const transformed = transformPayload(payload, target)
+    const headers: Record<string, string> = {}
+    if (!isGet) headers["Content-Type"] = "application/json"
+    if (target.auth) headers["Authorization"] = target.auth
+    if (target.type === "owntracks") {
+      headers["X-Limit-U"] = headerValue(target.user ?? "colota")
+      headers["X-Limit-D"] = headerValue(payload.tid ?? target.device ?? "phone")
+    }
 
-  let url = target.url
-  if (isGet) {
-    const parsed = new URL(target.url)
-    for (const [k, v] of Object.entries(transformed)) parsed.searchParams.set(k, String(v))
-    url = parsed.toString()
-  }
+    let url = target.url
+    if (isGet) {
+      const parsed = new URL(target.url)
+      // The target URL's own parameters stay, since its key is often one of them.
+      for (const [k, v] of Object.entries(transformed)) {
+        if (!parsed.searchParams.has(k)) parsed.searchParams.set(k, String(v))
+      }
+      url = parsed.toString()
+    }
 
-  await dispatch(target, url, {
-    method: isGet ? "GET" : "POST",
-    headers,
-    ...(isGet ? {} : { body: JSON.stringify(transformed) })
-  })
+    await dispatch(target, url, {
+      method: isGet ? "GET" : "POST",
+      headers,
+      ...(isGet ? {} : { body: JSON.stringify(transformed) })
+    })
+  } catch (err) {
+    // The callers use Promise.allSettled, which would drop this without a log line or a count.
+    console.error(`[forwarder] Cannot build the request for ${maskUrl(target.url)}: ${sanitizeLogValue(String(err))}`)
+    record(target, errorReason(err))
+  }
 }
 
 /** POSTs the raw batch to an `overland` target. */

@@ -44,6 +44,11 @@ export function loadTargets(): LoadedTarget[] {
     if (!validType) console.warn(`TARGET_${i}_TYPE "${rawType}" is invalid, falling back to "raw"`)
     const type: TargetType = validType ? (rawType as TargetType) : "raw"
     const auth = process.env[`TARGET_${i}_AUTH`]
+    // fetch refuses such a header on every send and quotes its value in the error, which is logged.
+    if (auth && /[^\t\x20-\x7e\x80-\xff]/.test(auth.trim())) {
+      console.warn(`TARGET_${i}_AUTH has a character an HTTP header cannot carry - skipping`)
+      continue
+    }
     const rawMethod = process.env[`TARGET_${i}_METHOD`]?.toUpperCase()
     const method = rawMethod === "GET" || rawMethod === "POST" ? rawMethod : undefined
     const tid = process.env[`TARGET_${i}_TID`]

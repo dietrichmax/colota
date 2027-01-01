@@ -71,7 +71,11 @@ export function overlandFeatureToColota(feature: unknown, deviceId: string | und
   const acc = typeof props.horizontal_accuracy === "number" ? props.horizontal_accuracy : 0
   // Overland battery_level is 0-1, ColotaPayload.batt is 0-100.
   const batt = typeof props.battery_level === "number" ? Math.round(props.battery_level * 100) : 0
-  const bs = typeof props.battery_state === "string" ? (OVERLAND_BATTERY_STATE_TO_BS[props.battery_state] ?? 0) : 0
+  const state = props.battery_state
+  const bs =
+    typeof state === "string" && Object.hasOwn(OVERLAND_BATTERY_STATE_TO_BS, state)
+      ? OVERLAND_BATTERY_STATE_TO_BS[state]
+      : 0
 
   return {
     lat,

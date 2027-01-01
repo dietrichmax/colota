@@ -64,12 +64,15 @@ export function maskUrl(url: string): string {
   }
 }
 
-/** Method and path of a request for the log, without the API key. Takes paths like "//", which new URL() refuses. */
+/**
+ * Method and path of a request for the log, without the API key. Takes paths like "//", which new URL() refuses.
+ * Cut to 200 characters, since a request is logged before its key is checked.
+ */
 export function requestLine(method: string, originalUrl: string): string {
   const [path, ...query] = originalUrl.split("?")
   const params = new URLSearchParams(query.join("?"))
   params.delete("api_key")
-  return sanitizeLogValue(`${method} ${path}${params.size > 0 ? `?${params}` : ""}`)
+  return sanitizeLogValue(`${method} ${path}${params.size > 0 ? `?${params}` : ""}`).slice(0, 200)
 }
 
 export function sanitizeLogValue(value: string): string {

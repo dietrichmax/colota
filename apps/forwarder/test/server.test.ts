@@ -1,4 +1,4 @@
-import { test, before, after } from "node:test"
+import { test, before, after, mock } from "node:test"
 import assert from "node:assert/strict"
 import { createServer, type Server } from "node:http"
 import { spawnSync } from "node:child_process"
@@ -124,6 +124,48 @@ test("refuses to start while API_KEY is still the example value", () => {
   assert.match(run.stderr, /example value/)
 })
 
+test("POST /locations refuses a body over 16 KB (413), and /owntracks still takes one", async () => {
+  // /locations has no queue limit and its body stays in memory until every target has answered.
+  // /owntracks forwards only the fields it picks, and the OwnTracks app sends pictures and waypoint lists.
+  const big = JSON.stringify({
+    lat: 1,
+    lon: 2,
+    tst: 100,
+    acc: 5,
+    batt: 90,
+    bs: 2,
+    _type: "location",
+    x: "x".repeat(17_000)
+  })
+  assert.equal((await post("/locations", big, withKey)).status, 413)
+  assert.equal((await post("/owntracks", big, withKey)).status, 200)
+})
+
+test("a request is logged in a line of bounded length, whatever its URL and X-Forwarded-For say", async () => {
+  // the line is written before the key is checked, so anyone who reaches the port can fill the log
+  const log = mock.method(console, "log", () => {})
+  try {
+    await post(`/locations?a=${"x".repeat(5000)}`, validPoint, { "x-forwarded-for": "y".repeat(5000) })
+    assert.ok(String(log.mock.calls[0].arguments[0]).length < 300)
+  } finally {
+    log.mock.restore()
+  }
+})
+
+test("POST /overland logs one line for the features it skips, not one each", async () => {
+  // a batch may hold 10,000 entries
+  const warn = mock.method(console, "warn", () => {})
+  try {
+    await post("/overland", JSON.stringify({ locations: [0, {}] }), withKey)
+    assert.deepEqual(
+      warn.mock.calls.map((c) => c.arguments[0]),
+      ["[overland] 2/2 Features skipped, the first: Feature is not an object"]
+    )
+  } finally {
+    warn.mock.restore()
+  }
+})
+
 const overlandPoint = { geometry: { coordinates: [1, 2] } }
 const batch = (n: number) =>
   JSON.stringify({ device_id: "d", locations: Array.from({ length: n }, () => overlandPoint) })
@@ -131,13 +173,19 @@ const batch = (n: number) =>
 test("POST /overland rejects a batch over MAX_BATCH_POINTS (413)", async () => {
   // every point fans out to its own request per target, so one oversized batch floods them all
   assert.equal((await post("/overland", batch(4), withKey)).status, 413)
+  // geofence events travel in the same request to an overland target
+  const events = JSON.stringify({ locations: [overlandPoint], transitions: [{}, {}, {}] })
+  assert.equal((await post("/overland", events, withKey)).status, 413)
 })
 
 test("POST /overland pushes back once MAX_QUEUED_POINTS is in flight (503)", async () => {
   // under-cap batches must not stack up either. 5xx specifically: Colota answers a 4xx
   // by splitting the batch and retrying both halves at once.
-  assert.equal((await post("/overland", batch(3), withKey)).status, 201)
-  const res = await post("/overland", batch(3), withKey)
+  // An entry the forwarder cannot read and a geofence event count as well. Counting only the one
+  // readable point would leave room for the next batch, and such requests could stack up without limit.
+  const mixed = JSON.stringify({ device_id: "d", locations: [overlandPoint, 0], transitions: [{}] })
+  assert.equal((await post("/overland", mixed, withKey)).status, 201)
+  const res = await post("/overland", batch(2), withKey)
   assert.equal(res.status, 503)
   assert.equal(res.headers.get("retry-after"), "60")
 })

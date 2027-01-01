@@ -16,6 +16,8 @@ Every setting goes into the forwarder's `.env`. [Forwarder](forwarder.md) covers
 
 The API key is accepted as an `Authorization: Bearer` header, an `x-api-key` header or an `?api_key=` query parameter. `/health` reads it from a header only.
 
+`/locations` takes a body of up to 16 KB, `/owntracks` and `/overland` up to 1 MB. A larger one gets `413`.
+
 ## Target types
 
 | Type | Use for | What the target gets |
@@ -40,7 +42,7 @@ The API key is accepted as an `Authorization: Bearer` header, an `x-api-key` hea
 | `TARGET_n_TYPE` | `raw` | `owntracks`, `geopulse`, `traccar`, `colota`, `overland` or `raw` |
 | `TARGET_n_METHOD` | per type | `GET` or `POST` |
 | `TARGET_n_AUTH` | - | Full `Authorization` header value, such as `Bearer your-token` or `Basic <base64>`. A target that reads `?api_key=` takes it in the URL instead |
-| `TARGET_n_TID` | `CL` (owntracks), `colota` (traccar) | Tracker ID for `owntracks` targets, device ID for `traccar` targets |
+| `TARGET_n_TID` | `CL` (owntracks), `colota` (traccar) | Tracker ID for `owntracks` targets, device ID for `traccar` targets. An `id` in a `traccar` URL takes precedence |
 | `TARGET_n_USER` | `colota` | `X-Limit-U` header for `owntracks` targets |
 | `TARGET_n_DEVICE` | `phone` | `X-Limit-D` header for `owntracks` targets. A `tid` in the payload replaces it |
 | `TARGET_n_FILTER_TID` | - | Forward only points whose `tid` matches |
@@ -75,7 +77,9 @@ curl -H "x-api-key: $API_KEY" http://localhost:3000/health
 }
 ```
 
-`target` is the `n` in `TARGET_n`, so it matches your `.env` even when two targets share a host. A rising `failed` count means the target rejects your points, and `lastError` says why. Counts start at the last restart.
+`target` is the `n` in `TARGET_n`, so it matches your `.env` even when two targets share a host. A rising `failed` count means the target rejects your points. `lastError` is the target's HTTP status, an error code such as `ECONNREFUSED` or `AbortError` for a timeout. The forwarder's log has the start of the target's answer. Counts start at the last restart.
+
+The forwarder does not follow redirects. A target that answers with one shows its status, such as `HTTP 301`, so enter the address it redirects to.
 
 ## Batch handling
 

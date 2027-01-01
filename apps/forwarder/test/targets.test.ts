@@ -1,4 +1,4 @@
-import { test, afterEach } from "node:test"
+import { test, afterEach, mock } from "node:test"
 import assert from "node:assert/strict"
 import { loadTargets } from "../src/targets"
 
@@ -55,6 +55,28 @@ test("skips a target with credentials in the URL", () => {
   clearTargetEnv()
   process.env.TARGET_1_URL = "https://admin@geopulse.example.com/api/colota"
   assert.equal(loadTargets().length, 0)
+})
+
+test("skips a target whose AUTH cannot go into a header, without printing it", () => {
+  // fetch refuses the header on every send and quotes the value in its error, which would reach the log
+  const warn = mock.method(console, "warn", () => {})
+  try {
+    for (const auth of ["Bearer top\nsecret", "Bearer secret-€"]) {
+      clearTargetEnv()
+      process.env.TARGET_1_URL = "http://a"
+      process.env.TARGET_1_AUTH = auth
+      assert.equal(loadTargets().length, 0, JSON.stringify(auth))
+    }
+    assert.doesNotMatch(warn.mock.calls.map((c) => c.arguments.join(" ")).join("\n"), /secret/)
+  } finally {
+    warn.mock.restore()
+  }
+})
+
+test("loads an AUTH with a line break at its end, which fetch strips", () => {
+  process.env.TARGET_1_URL = "http://a"
+  process.env.TARGET_1_AUTH = "Bearer xyz\n"
+  assert.equal(loadTargets().length, 1)
 })
 
 test("parses batchMode=latest and ignores invalid values", () => {
