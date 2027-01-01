@@ -19,14 +19,14 @@ import { sizeText } from "../utils/sizeText.ts"
 type Props = {
   head: SectionHead
   storage: Load<Storage>
-  locked: boolean
+  /** Whether a password can open the history, so its points can be counted. */
+  readable: boolean
   /** The whole history's read, whose points this counts. */
   history: HistoryStays
   onRetry: () => void
-  onUnlock: () => void
 }
 
-export function StorageTab({ head, storage, locked, history, onRetry, onUnlock }: Props) {
+export function StorageTab({ head, storage, readable, history, onRetry }: Props) {
   const { data, failed, reload } = storage
   useFresh(storage)
 
@@ -59,13 +59,7 @@ export function StorageTab({ head, storage, locked, history, onRetry, onUnlock }
         <Row label="Days with history">{days.toLocaleString()}</Row>
         {days === 0 ? (
           <Row label="Points">0</Row>
-        ) : locked ? (
-          <Row label="Points">
-            <Button variant="plain" onClick={onUnlock}>
-              Unlock to count
-            </Button>
-          </Row>
-        ) : history.kind === "failed" ? (
+        ) : !readable ? null : history.kind === "failed" ? (
           <Row label="Points couldn't be counted." warning>
             <Button variant="plain" onClick={onRetry}>
               Try again
@@ -80,7 +74,7 @@ export function StorageTab({ head, storage, locked, history, onRetry, onUnlock }
             </span>
           </Row>
         )}
-        {!locked && history.kind === "read" && history.unreadable > 0 && (
+        {readable && history.kind === "read" && history.unreadable > 0 && (
           <Row label={unreadablePointsText(history.unreadable)} warning />
         )}
       </Rows>

@@ -10,11 +10,11 @@ const labelOf = (session: BrowserSession) => session.label ?? "Unknown browser"
 
 export const browserName = (session: BrowserSession) => (session.current ? "This browser" : labelOf(session))
 
-/** Until when it stays unlocked, else when it was last used; this browser also names itself. */
+/** Until when it stays signed in, else when it was last used; this browser also names itself. */
 export function browserStatus(session: BrowserSession): string {
   const { keptUntil, current } = session
   if (current) {
-    return `${labelOf(session)}, ${keptUntil ? `stays unlocked until ${dayOf(keptUntil)}` : "unlocks with your password"}`
+    return `${labelOf(session)}, ${keptUntil ? `stays signed in until ${dayOf(keptUntil)}` : "asks for your password after a reload"}`
   }
-  return keptUntil ? `Stays unlocked until ${dayOf(keptUntil)}` : `Last used on ${dayOf(session.lastUsedAt)}`
+  return keptUntil ? `Stays signed in until ${dayOf(keptUntil)}` : `Last used on ${dayOf(session.lastUsedAt)}`
 }

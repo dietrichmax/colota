@@ -48,8 +48,8 @@ code {
   max-width: calc(1440px + 2 * var(--space-xl));
 }
 
-/* The unlock form: one column in the middle of the window, or of where the map was. */
-.locked {
+/* What the history needs first: one column in the middle of the window. */
+.no-history {
   width: 100%;
   max-width: 420px;
   margin: 0 auto;
@@ -59,8 +59,8 @@ code {
   gap: var(--space-xl);
 }
 
-.content:has(> .locked),
-.content > .locked {
+.content:has(> .no-history),
+.content > .no-history {
   flex: 1;
 }
 
@@ -325,7 +325,7 @@ code {
   }
 }
 
-/* Setup, sign-in, the forms a link opens and unlock: fields and rows on the page's own ground. */
+/* Setup, sign-in, the forms a link opens and Sign in again: fields and rows on the page's own ground. */
 .page.gate {
   gap: var(--space-xxl);
 }
@@ -352,13 +352,19 @@ code {
 
 /* A word on a line of its own, which brings the height of a button. */
 .gate > .content > .button.plain,
-.locked > .button.plain {
+.gate-links {
   align-self: flex-start;
   margin-block: calc(-1 * var(--space-sm));
 }
 
+.gate-links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-xl);
+}
+
 @media (max-width: 700px) {
-  .locked {
+  .no-history {
     justify-content: flex-start;
   }
 

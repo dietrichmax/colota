@@ -20,8 +20,8 @@ async function backingUp(t: TestContext, folder?: string) {
   const server = await start(t, { COLOTA_BACKUP_DIR: dir })
   const as = (method: "GET" | "POST" | "PUT", url: string, payload?: object, session = server.session) =>
     server.app.inject({ method, url, payload, cookies: { "__Host-session": session } })
-  const restore = (name: string, password = anna.password) => as("POST", "/api/backups/restore", { name, password })
-  const schedule = (payload: object) => as("PUT", "/api/backups/schedule", { password: anna.password, ...payload })
+  const restore = (name: string) => as("POST", "/api/backups/restore", { name })
+  const schedule = (payload: object) => as("PUT", "/api/backups/schedule", payload)
   /** Asks until the backup by hand or the restore has ended, as the browser does. */
   const ended = async (job: "backup" | "restore") => {
     let refused = 0
@@ -95,11 +95,10 @@ test("a backup by hand that fails says why", async (t) => {
   assert.match(backup.message, /Can't write to .+missing\. Mount a folder there/)
 })
 
-test("an admin sets how often and when the scheduled backup runs and how many stay, with the password", async (t) => {
+test("an admin sets how often and when the scheduled backup runs and how many stay", async (t) => {
   const { as, schedule } = await backingUp(t)
   const weekly = { every: "week", weekday: 6, hour: 22, kept: 30 }
 
-  assert.equal((await schedule({ ...weekly, password: loginKey("not the password") })).statusCode, 403)
   assert.equal((await schedule(weekly)).statusCode, 204)
   const { every, weekday, hour, kept } = (await as("GET", "/api/backups")).json()
   assert.deepEqual({ every, weekday, hour, kept }, weekly)
@@ -111,8 +110,7 @@ test("an admin sets how often and when the scheduled backup runs and how many st
     { ...weekly, kept: 0 },
     { ...weekly, kept: 366 },
     { ...weekly, hour: 3.5 },
-    { every: "day", hour: 3, kept: 14 },
-    { ...weekly, password: undefined }
+    { every: "day", hour: 3, kept: 14 }
   ]) {
     assert.equal((await schedule(wrong)).statusCode, 400, JSON.stringify(wrong))
   }
@@ -137,19 +135,18 @@ test("only admins see, make, schedule or restore backups, since a backup holds e
 
   assert.equal((await as("GET", "/api/backups", undefined, bensSession)).statusCode, 403)
   assert.equal((await as("POST", "/api/backups", undefined, bensSession)).statusCode, 403)
-  const schedule = { every: "day", weekday: 0, hour: 4, kept: 1, password: ben.password }
+  const schedule = { every: "day", weekday: 0, hour: 4, kept: 1 }
   assert.equal((await as("PUT", "/api/backups/schedule", schedule, bensSession)).statusCode, 403)
-  const restore = await as("POST", "/api/backups/restore", { name, password: ben.password }, bensSession)
+  const restore = await as("POST", "/api/backups/restore", { name }, bensSession)
   assert.equal(restore.statusCode, 403)
 })
 
-test("a restore from the browser asks the password and brings back the state of the backup", async (t) => {
+test("a restore from the browser brings back the state of the backup", async (t) => {
   const { dir, pool, restore, ended, results, phone, superuser } = await backingUp(t)
   assert.deepEqual(await results([makeBlock(phone, { day: TODAY - 1 })]), ["stored"])
   const name = basename(await writeBackup(pool, dir, "scheduled"))
   assert.deepEqual(await results([makeBlock(phone, { day: TODAY })]), ["stored"])
 
-  assert.equal((await restore(name, loginKey("not the password"))).statusCode, 403)
   assert.equal((await restore("other.backup")).statusCode, 404)
   assert.equal((await restore("../outside.backup")).statusCode, 404)
   const older = { colota: "backup", format: 1, server: "0.0.1", createdAt: new Date().toISOString(), kind: "scheduled" }
@@ -184,17 +181,9 @@ test("a second restore is refused while one runs, and a failed one says why", as
   assert.deepEqual([failed.state, failed.message], ["failed", "The backup is cut off or damaged"])
 })
 
-test("reading and making backups count as session reads, and wrong passwords for a restore or the schedule count like wrong logins", async (t) => {
+test("reading, making, scheduling and restoring backups count as session reads", async (t) => {
   const { as, dir, pool, restore, schedule, superuser } = await backingUp(t)
   const name = basename(await writeBackup(pool, dir, "scheduled"))
-  const daily = { every: "day", weekday: 0, hour: 4, kept: 1 }
-
-  for (let i = 0; i < 5; i++) assert.equal((await restore(name, loginKey(`guess ${i}`))).statusCode, 403)
-  for (let i = 5; i < 10; i++) {
-    assert.equal((await schedule({ ...daily, password: loginKey(`guess ${i}`) })).statusCode, 403)
-  }
-  assert.equal((await restore(name)).statusCode, 429)
-  assert.equal((await schedule(daily)).statusCode, 429)
 
   const { rows } = await superuser.query("select id from users where email = $1", [anna.email])
   await assert.rejects(async () => {
@@ -202,4 +191,6 @@ test("reading and making backups count as session reads, and wrong passwords for
   })
   assert.equal((await as("GET", "/api/backups")).statusCode, 429)
   assert.equal((await as("POST", "/api/backups")).statusCode, 429)
+  assert.equal((await restore(name)).statusCode, 429)
+  assert.equal((await schedule({ every: "day", weekday: 0, hour: 4, kept: 1 })).statusCode, 429)
 })

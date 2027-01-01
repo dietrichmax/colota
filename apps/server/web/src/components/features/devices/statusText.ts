@@ -38,7 +38,7 @@ export const mayLackPoints = ({ lastUsedAt }: Device, { to }: DateRange) =>
 
 /**
  * What keeps the phone from tracking, worst first, since nothing records while tracking is off, then its silence, which
- * shows on a locked page too.
+ * shows without a recovery key too.
  */
 export function problemsOf(device: Device, status: DeviceStatus | null, now = Date.now()): Problem[] {
   const problems = status ? reportedBy(status) : []
@@ -91,7 +91,7 @@ function reportedBy(status: DeviceStatus): Problem[] {
 
 /**
  * How the phone is doing in one sentence. `lastPoint` is its newest point in Unix seconds, null when there is none or
- * the history is locked and undefined while it opens. A contact an hour newer than that point is named too, so a resting
+ * no password can open the history and undefined while it opens. A contact an hour newer than that point is named too, so a resting
  * phone doesn't look dead. A silent phone's word on recording and unsent points is out of date, so it is left out.
  */
 export function phoneState(

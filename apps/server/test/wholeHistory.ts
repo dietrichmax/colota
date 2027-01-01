@@ -134,7 +134,7 @@ export async function wholeHistory(t: TestContext) {
   assert.equal(accepted.statusCode, 204)
   const users = await server.app.inject({ url: "/api/users", cookies: { "__Host-session": server.session } })
   const bensId = users.json().find((user: { email: string }) => user.email === ben.email).id
-  const usedReset = (await asAnna(`/api/users/${bensId}/password-reset`, { password: anna.password })).json()
+  const usedReset = (await asAnna(`/api/users/${bensId}/password-reset`)).json()
   const bensNewPassword = loginKey("horse staple correct battery")
   const reset = await server.app.inject({
     method: "POST",
@@ -159,8 +159,8 @@ export async function wholeHistory(t: TestContext) {
   assert.equal(changed.statusCode, 204)
   // Open links and codes, so their tables hold data too.
   const invite = (await asAnna("/api/invites")).json()
-  const pairing = (await asAnna("/api/pairings", { password: anna.password })).json()
-  const openReset = (await asAnna(`/api/users/${bensId}/password-reset`, { password: anna.password })).json()
+  const pairing = (await asAnna("/api/pairings")).json()
+  const openReset = (await asAnna(`/api/users/${bensId}/password-reset`)).json()
   const asked = await server.app.inject({
     method: "POST",
     url: "/api/password-reset/request",
@@ -185,7 +185,7 @@ export async function wholeHistory(t: TestContext) {
     nextToken
   )
   assert.equal(answered.statusCode, 204)
-  const started = await asAnna("/api/imports", { password: anna.password })
+  const started = await asAnna("/api/imports")
   const imported = { ...phone, device: started.json().id }
   const importBlock = makeBlock(imported, { day: TODAY - 1, kind: "day" })
   const importToken = started.json().token

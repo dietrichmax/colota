@@ -4,7 +4,7 @@
  */
 
 import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react"
-import { logOut } from "./api/account.ts"
+import { type Account, logOut, readAccount } from "./api/account.ts"
 import { cancelPairing } from "./api/devices.ts"
 import { type Me, onSessionEnd, readMe } from "./api/request.ts"
 import { readSetupStatus } from "./api/setup.ts"
@@ -13,24 +13,24 @@ import { Card } from "./components/ui/Card.tsx"
 import { today } from "./utils/dates.ts"
 import { ErrorMessage } from "./components/ui/ErrorMessage.tsx"
 import { Header } from "./components/ui/Header.tsx"
-import { LockedHistory } from "./components/features/history/LockedHistory.tsx"
 import { AccountMenu } from "./components/features/account/AccountMenu.tsx"
 import { NavRail } from "./components/ui/NavRail.tsx"
 import { AcceptInvitePage } from "./pages/AcceptInvitePage.tsx"
 import { DayPage, type DayPlace } from "./pages/DayPage.tsx"
+import { NoHistoryPage } from "./pages/NoHistoryPage.tsx"
 import { PlacePage } from "./pages/PlacePage.tsx"
 import { PlacesPage } from "./pages/PlacesPage.tsx"
-import { forget, forgetHere, keepUnlocked } from "./history/keepUnlocked.ts"
+import { forgetHere, keepUnlocked } from "./history/keepUnlocked.ts"
 import { LoginPage } from "./pages/LoginPage.tsx"
 import { ResetPasswordPage } from "./pages/ResetPasswordPage.tsx"
 import { SettingsPage } from "./pages/SettingsPage.tsx"
 import { SetupPage } from "./pages/SetupPage.tsx"
+import { SignInAgainPage } from "./pages/SignInAgainPage.tsx"
 import { TripPage } from "./pages/TripPage.tsx"
-import { UnlockPage } from "./pages/UnlockPage.tsx"
 import { type Page, placeBackOf, type Route, routeFrom, routeHash, type SettingsTab } from "./utils/route.ts"
 import { takeToken, type TokenLink } from "./utils/tokenLink.ts"
 import { useHistoryStays } from "./hooks/useHistoryStays.ts"
-import { useIdleLock } from "./hooks/useIdleLock.ts"
+import { useIdle } from "./hooks/useIdle.ts"
 import { useMediaQuery } from "./hooks/useMediaQuery.ts"
 import { useSessionCheck } from "./hooks/useSessionCheck.ts"
 
@@ -38,7 +38,8 @@ type State =
   | { kind: "loading" }
   | { kind: "setup"; needsToken: boolean; version?: string; restoring: boolean }
   | { kind: "signedOut" }
-  | { kind: "signedIn"; me: Me }
+  /** `account` is null before a phone creates its keys and undefined when it couldn't be read. */
+  | { kind: "signedIn"; me: Me; account: Account | null | undefined }
   | { kind: "unreachable" }
 
 /** The setup status first: it answers during a restore from the setup, while `/api/me` would wait on its locks. */
@@ -53,7 +54,7 @@ async function readState(): Promise<State> {
     }
   }
   const me = await readMe()
-  return me ? { kind: "signedIn", me } : { kind: "signedOut" }
+  return me ? { kind: "signedIn", me, account: await readAccount().catch(() => undefined) } : { kind: "signedOut" }
 }
 
 // The fragment names the page, so the skip link moves focus itself instead of following its href.
@@ -68,18 +69,15 @@ export function App() {
   const [link, setLink] = useState<TokenLink | null>(null)
   const [recoveryKey, setRecoveryKey] = useState<Uint8Array | null>(null)
   const [kept, setKept] = useState(false)
-  // Outside the unlocked state, so unlocking again returns to the same day and entry.
+  const [importing, setImporting] = useState(false)
+  // Kept while the key is gone, so signing in again returns to the same day and entry.
   const [place, setPlace] = useState<DayPlace | null>(null)
   const [signOutFailed, setSignOutFailed] = useState(false)
   const signingOut = useRef(false)
   const phone = useMediaQuery("(max-width: 700px)")
-  // The settings section that sent the user to unlock, to return to once unlocked.
-  const unlockFor = useRef<SettingsTab | null>(null)
 
   // Each page is a history entry of its own, so the back gesture and a reload stay in Colota.
   const show = useCallback((next: Route) => {
-    // The unlock a section asked for no longer applies once the user goes elsewhere.
-    if (next.page !== "history") unlockFor.current = null
     setSignOutFailed(false)
     setRoute(next)
   }, [])
@@ -106,32 +104,29 @@ export function App() {
       return null
     })
   }, [])
-  const unlocked = useCallback(
-    (key: Uint8Array, kept: boolean) => {
-      setRecoveryKey((old) => {
-        if (old !== key) old?.fill(0)
-        return key
-      })
-      setKept(kept)
-      setPlace((place) => place ?? { from: today(), to: today(), selected: null, day: null })
-      const tab = unlockFor.current
-      unlockFor.current = null
-      if (tab) go({ page: "settings", tab })
-    },
-    [go]
-  )
+  const unlocked = useCallback((key: Uint8Array, kept: boolean) => {
+    setRecoveryKey((old) => {
+      if (old !== key) old?.fill(0)
+      return key
+    })
+    setKept(kept)
+    setPlace((place) => place ?? { from: today(), to: today(), selected: null, day: null })
+  }, [])
   const signedOut = useCallback(() => {
     lock()
-    unlockFor.current = null
     setState({ kind: "signedOut" })
   }, [lock])
   useEffect(() => onSessionEnd(signedOut), [signedOut])
-  useIdleLock(recoveryKey !== null && !kept, lock)
+  useEffect(() => {
+    if (kept) return
+    addEventListener("pagehide", lock)
+    return () => removeEventListener("pagehide", lock)
+  }, [kept, lock])
   const historyStays = useHistoryStays(
     recoveryKey,
     route.page === "places" ? "places" : route.page === "settings" && route.tab === "storage" ? "storage" : null
   )
-  useSessionCheck(recoveryKey !== null, kept, lock)
+  useSessionCheck(recoveryKey !== null, kept && !importing, lock)
 
   const refresh = useCallback(() => {
     readState().then(
@@ -140,7 +135,7 @@ export function App() {
     )
   }, [signedOut])
 
-  // The key comes before the account, so the unlock page never shows in between.
+  // The key comes before the account, so Sign in again never shows in between.
   function signedIn(key: Uint8Array | null, kept: boolean) {
     if (key) unlocked(key, kept)
     refresh()
@@ -159,14 +154,39 @@ export function App() {
     return () => removeEventListener("hashchange", take)
   }, [show])
 
+  // Without a key, whether a password can open the history: the whole page then asks for it. If the account couldn't be
+  // read, the form tells the reason once it is used.
+  const askAgain =
+    state.kind === "signedIn" && !recoveryKey && (state.account === undefined || state.account?.unlockable === true)
+  // A failed read changes nothing, so Settings stays open.
+  const checkAccount = () =>
+    readAccount().then(
+      (account) => {
+        setState((now) => (now.kind === "signedIn" ? { ...now, account } : now))
+        return account
+      },
+      () => undefined
+    )
+  // A phone may have set up the password since, which the next page opened finds out.
+  useEffect(() => {
+    if (state.kind === "signedIn" && !recoveryKey && !askAgain) void checkAccount()
+  }, [route])
+
+  // Without a password that opens the history only signing out closes Settings. If a phone has set one up since, Sign in
+  // again shows instead, and another tab with the history open stays signed in.
+  async function signOutIdle() {
+    const account = await checkAccount()
+    if (!account?.unlockable) signOut()
+  }
+  useIdle(state.kind === "signedIn" && !askAgain && !kept, importing, recoveryKey ? lock : signOutIdle)
+
   const showLink = link !== null && (state.kind === "signedIn" || state.kind === "signedOut")
   const open = (page: Page, tab: SettingsTab | null = null) => go({ page, tab })
   const addPhone = () => open("addPhone")
 
-  // Waits for the server, or the unlock page would open the kept key again at once. Also without `kept`: the server
-  // may keep a key this tab never reopened, which Settings shows.
-  async function stopKeeping() {
-    if (state.kind === "signedIn") await forget(state.me.email)
+  // This browser's half of the kept key. The server's went with its session.
+  async function forgetKept() {
+    if (state.kind === "signedIn") await forgetHere(state.me.email).catch(() => {})
   }
 
   function signOut() {
@@ -175,16 +195,14 @@ export function App() {
     setSignOutFailed(false)
     // A pairing code on screen ends first: without the session it can't be withdrawn any more.
     const withdrawn = route.page === "addPhone" ? cancelPairing() : Promise.resolve()
-    const email = state.kind === "signedIn" ? state.me.email : null
     // Logout deletes the session and the kept key with it, and this browser's half is deleted after it.
     withdrawn
       .then(logOut)
       .then(
         () => {
-          if (email) forgetHere(email).catch(() => {})
+          void forgetKept()
           lock()
           setPlace(null)
-          unlockFor.current = null
           go({ page: "history", tab: null })
           setState({ kind: "signedOut" })
         },
@@ -193,12 +211,12 @@ export function App() {
       .finally(() => (signingOut.current = false))
   }
 
-  // The change ended the session and with it the kept key, so a tab kept unlocked keeps it again under the new email.
+  // The change ended the session and its kept key, so a tab that stays signed in keeps it again under the new email.
   async function loginChanged(email: string) {
-    // Lock zeroes the key: a copy stays whole while this waits, and a Lock meanwhile keeps nothing.
+    // Losing the key zeroes it: a copy stays whole while this waits, and nothing is kept if that happens meanwhile.
     const key = kept && recoveryKey ? recoveryKey.slice() : null
     try {
-      await stopKeeping()
+      await forgetKept()
       if (key && recoveryKey?.some(Boolean) && !(await keepUnlocked(email, key))) setKept(false)
     } finally {
       key?.fill(0)
@@ -208,14 +226,18 @@ export function App() {
 
   // Both links sign this browser in to the link's account, so the old one's history must close.
   function linkDone() {
-    stopKeeping().then(lock)
+    void forgetKept()
+    lock()
     setPlace(null)
     setLink(null)
+    setState({ kind: "loading" })
     go({ page: "history", tab: null })
     refresh()
   }
 
-  if (!showLink && state.kind === "signedIn") {
+  const signOutProblem = signOutFailed && <ErrorMessage>Signing out didn't work. Try again.</ErrorMessage>
+
+  if (!showLink && state.kind === "signedIn" && !askAgain) {
     const { me } = state
     const { page, tab, date, start } = route
     const section: Partial<Record<Page, SettingsTab>> = {
@@ -225,16 +247,8 @@ export function App() {
     }
     // The settings section on screen, also while a page opened from it shows.
     const settingsTab = section[page] ?? tab
-    const lockedHere = (page === "history" && !place) || page === "places" || page === "trip"
     const manageLayers = me.role === "admin" ? () => open("settings", "map") : undefined
-    const account = (
-      <AccountMenu
-        me={me}
-        onLock={recoveryKey ? () => stopKeeping().then(lock) : undefined}
-        onLostPhone={() => open("settings", "phones")}
-        onSignOut={signOut}
-      />
-    )
+    const account = <AccountMenu me={me} onLostPhone={() => open("settings", "phones")} onSignOut={signOut} />
     const pageAccount = phone && account
     return (
       <div className="shell">
@@ -244,7 +258,7 @@ export function App() {
         <NavRail page={page} accountMenu={!phone && account} />
         <div className="page wide">
           <main className="content" id="main" tabIndex={-1}>
-            {signOutFailed && <ErrorMessage>Signing out didn't work. Try again.</ErrorMessage>}
+            {signOutProblem}
             {(page === "settings" || section[page]) && (
               <SettingsPage
                 me={me}
@@ -261,27 +275,17 @@ export function App() {
                 onImport={() => open("import")}
                 onHiddenPhotos={() => open("hiddenPhotos")}
                 onOpenHistory={() => open("history")}
-                onLockHere={() => stopKeeping().then(lock)}
+                onImporting={setImporting}
                 onRenamed={refresh}
                 onLoginChanged={loginChanged}
-                onUnlock={() => {
-                  open("history")
-                  unlockFor.current = settingsTab
-                }}
               />
             )}
-            {page === "history" && !recoveryKey && place && (
-              <LockedHistory accountMenu={pageAccount}>
-                <UnlockPage email={me.email} returning onUnlocked={unlocked} onAddPhone={addPhone} />
-              </LockedHistory>
-            )}
-            {!recoveryKey && lockedHere && (
-              <UnlockPage
-                email={me.email}
-                returning={false}
+            {!recoveryKey && (page === "history" || page === "places" || page === "trip") && (
+              <NoHistoryPage
+                hasKeys={state.account !== null}
                 accountMenu={pageAccount}
-                onUnlocked={unlocked}
                 onAddPhone={addPhone}
+                onCheck={checkAccount}
               />
             )}
             {page === "places" && recoveryKey && !route.placeId && (
@@ -393,6 +397,17 @@ export function App() {
           />
         )}
         {!showLink && state.kind === "signedOut" && <LoginPage onSignedIn={signedIn} />}
+        {!showLink && state.kind === "signedIn" && askAgain && (
+          <>
+            {signOutProblem}
+            <SignInAgainPage
+              email={state.me.email}
+              account={state.account}
+              onSignedIn={unlocked}
+              onOtherAccount={signOut}
+            />
+          </>
+        )}
         {state.kind === "unreachable" && (
           <Card role="alert">
             <p>Colota Server can't be reached.</p>

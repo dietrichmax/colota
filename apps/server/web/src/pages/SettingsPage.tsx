@@ -44,7 +44,7 @@ type Props = {
   /** Whether the hidden photos are open in Photos. */
   hiddenPhotos: boolean
   accountMenu: ReactNode
-  /** Null while the history is locked. */
+  /** Null while no password can open the history. */
   recoveryKey: Uint8Array | null
   /** The whole history's read, which Storage counts the points of. */
   history: { stays: HistoryStays; retry: () => void }
@@ -55,8 +55,8 @@ type Props = {
   onImport: () => void
   onHiddenPhotos: () => void
   onOpenHistory: () => void
-  onLockHere: () => Promise<void>
-  onUnlock: () => void
+  /** An import started or ended, which must not be cut off by the idle time. */
+  onImporting: (running: boolean) => void
   onRenamed: () => void
   /** The email and password changed, which signed this browser in again under `email`. */
   onLoginChanged: (email: string) => Promise<void>
@@ -78,8 +78,7 @@ export function SettingsPage({
   onImport,
   onHiddenPhotos,
   onOpenHistory,
-  onLockHere,
-  onUnlock,
+  onImporting,
   onRenamed,
   onLoginChanged
 }: Props) {
@@ -93,9 +92,7 @@ export function SettingsPage({
     () => (recoveryKey && phones ? openStatuses(recoveryKey, phones) : Promise.resolve(null)),
     [recoveryKey, phones]
   )
-  const opened = useLoad(readStatuses)
-  // A lock hides them at once, before the read that follows it.
-  const statuses = { ...opened, data: recoveryKey ? opened.data : null }
+  const statuses = useLoad(readStatuses)
 
   // The address of Photos can be open before the server has said whether there is an Immich.
   const immich = data.immich.data === undefined ? tab === "photos" : data.immich.data !== null
@@ -150,17 +147,11 @@ export function SettingsPage({
       {!alone && (
         <div className="content settings-panel">
           {shown === "account" && (
-            <AccountSection
-              me={me}
-              head={head}
-              onRenamed={onRenamed}
-              onLoginChanged={onLoginChanged}
-              onLockHere={onLockHere}
-            />
+            <AccountSection me={me} head={head} onRenamed={onRenamed} onLoginChanged={onLoginChanged} />
           )}
           {shown === "phones" &&
             (adding ? (
-              <AddPhonePage email={me.email} head={head} onBack={backToSection} />
+              <AddPhonePage head={head} onBack={backToSection} />
             ) : (
               <PhonesTab
                 me={me}
@@ -169,7 +160,6 @@ export function SettingsPage({
                 statuses={statuses}
                 recoveryKey={recoveryKey}
                 onAddPhone={addPhone}
-                onUnlock={onUnlock}
               />
             ))}
           {shown === "live-links" && <LiveLinksTab head={head} links={data.links} />}
@@ -186,40 +176,36 @@ export function SettingsPage({
                   onHiddenPhotos()
                   focusTitle()
                 }}
-                onUnlock={onUnlock}
               />
             ))}
           {shown === "storage" && (
             <StorageTab
               head={head}
               storage={data.storage}
-              locked={!recoveryKey}
+              readable={recoveryKey !== null}
               history={history.stays}
               onRetry={history.retry}
-              onUnlock={onUnlock}
             />
           )}
           {shown === "transfer" &&
             (importing ? (
               <ImportPage
-                email={me.email}
                 head={head}
+                recoveryKey={recoveryKey}
+                onRunning={onImporting}
                 onBack={backToSection}
                 onAddPhone={addPhone}
                 onOpenHistory={onOpenHistory}
               />
             ) : (
-              <TransferTab head={head} recoveryKey={recoveryKey} onUnlock={onUnlock} onImport={onImport} />
+              <TransferTab head={head} recoveryKey={recoveryKey} onImport={onImport} />
             ))}
-          {shown === "trash" && (
-            <TrashTab email={me.email} head={head} trash={data.trash} recoveryKey={recoveryKey} onUnlock={onUnlock} />
-          )}
+          {shown === "trash" && <TrashTab head={head} trash={data.trash} recoveryKey={recoveryKey} />}
           {shown === "users" && <UsersTab email={me.email} head={head} users={data.users} storage={data.storage} />}
           {shown === "map" && <MapTab head={head} map={data.map} />}
           {shown === "immich" && <ImmichTab head={head} immich={data.immich} />}
           {shown === "backups" && (
             <BackupsTab
-              email={me.email}
               head={head}
               backups={data.backups}
               storage={data.storage}

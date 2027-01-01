@@ -36,7 +36,7 @@ export function PhoneUnlock({ account, phone, onUnlocked }: Props) {
   const scan = way === "scan" && (
     <div className="phone-unlock-scan">
       <div className="phone-unlock-code">
-        {state.kind === "waiting" && <QrCode text={state.text} label="QR code to unlock from your phone" margin={2} />}
+        {state.kind === "waiting" && <QrCode text={state.text} label="QR code to sign in with your phone" margin={2} />}
         {state.kind === "ended" && (
           <Button variant="plain" onClick={() => ask("scan")}>
             New code

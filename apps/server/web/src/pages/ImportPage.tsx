@@ -27,17 +27,27 @@ const STEPS = ["Choose file", "Test run", "Import", "Done"]
 const STEP_OF: Record<Stage["kind"], number> = { choose: 0, testing: 1, tested: 2, running: 2, paused: 2, done: 3 }
 
 type Props = {
-  email: string
   head: SectionHead
+  /** Null while no password can open the history. */
+  recoveryKey: Uint8Array | null
+  /** While it runs or is paused, since signing in again would lose where it stopped. */
+  onRunning: (running: boolean) => void
   onBack: () => void
   onAddPhone: () => void
   onOpenHistory: () => void
 }
 
 /** Another app's export, read and sealed in this browser and uploaded under an import of its own. */
-export function ImportPage({ email, head, onBack, onAddPhone, onOpenHistory }: Props) {
-  const { file, choose, stage, tested, progress, test, cancelTest, start, pause, resume, another } = useImport(email)
+export function ImportPage({ head, recoveryKey, onRunning, onBack, onAddPhone, onOpenHistory }: Props) {
+  const { file, choose, stage, tested, progress, test, cancelTest, start, pause, resume, another } = useImport()
   const account = useLoad(readAccount)
+  const running = stage.kind === "running" || stage.kind === "paused"
+
+  useEffect(() => {
+    if (!running) return
+    onRunning(true)
+    return () => onRunning(false)
+  }, [running, onRunning])
 
   // The button that led here is gone, with the page or the step it was in.
   useEffect(() => {
@@ -78,12 +88,15 @@ export function ImportPage({ email, head, onBack, onAddPhone, onOpenHistory }: P
             </div>
           </ImportProgress>
         )}
+        {stage.kind === "tested" && account.failed && (
+          <ErrorMessage onRetry={account.reload}>Loading your account didn't work.</ErrorMessage>
+        )}
         {stage.kind === "tested" && tested && (
           <ImportStart
-            email={email}
             survey={tested.survey}
             points={all}
             account={account.data}
+            recoveryKey={recoveryKey}
             onAddPhone={onAddPhone}
             onAnother={another}
             onStart={start}

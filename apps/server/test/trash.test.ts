@@ -8,7 +8,7 @@ import { restoreBackup } from "../src/backups/restoreBackup.ts"
 import { writeBackup } from "../src/backups/writeBackup.ts"
 import { countRead, countSessionRead, countUpload } from "../src/http/limits.ts"
 import { loginKey } from "./loginKey.ts"
-import { anna, start } from "./phone.ts"
+import { start } from "./phone.ts"
 
 type Server = Awaited<ReturnType<typeof start>>
 
@@ -23,7 +23,7 @@ function browser(server: Server, session = server.session) {
     list: () => call("GET", "/api/trash"),
     move: (id: string = randomUUID(), sealed = sealedOf()) => call("POST", "/api/trash", { id, sealed }),
     restore: (id: string) => call("DELETE", `/api/trash/${id}`),
-    empty: (password = anna.password) => call("POST", "/api/trash/empty", { password })
+    empty: () => call("POST", "/api/trash/empty")
   }
 }
 
@@ -174,12 +174,11 @@ test("a phone that has the trash gets 304 until an entry comes, goes or falls du
   assert.equal(new Set(tags).size, 5)
 })
 
-test("emptying asks the password, since it can't be undone, and then nothing can be restored", async (t) => {
+test("nothing can be restored once the trash was emptied", async (t) => {
   const server = await start(t)
   const trash = browser(server)
   const { id } = (await trash.move()).json()
 
-  assert.equal((await trash.empty(loginKey("a wrong guess"))).statusCode, 403)
   assert.equal((await phone(server).list()).json().trash[0].due, false)
   assert.equal((await trash.empty()).statusCode, 204)
 
@@ -236,11 +235,11 @@ test("another user sees, restores and empties none of it, not even an admin", as
   assert.deepEqual((await ben.list()).json(), [])
   assert.equal((await ben.restore(annas.id)).statusCode, 404)
   assert.equal((await ben.move(annas.id)).statusCode, 409, "nor does her ID give him her entry")
-  assert.equal((await ben.empty(loginKey("ben's long password"))).statusCode, 204)
+  assert.equal((await ben.empty()).statusCode, 204)
   assert.equal((await phone(server).list()).json().trash[0].due, false)
 })
 
-test("the trash counts against the browser's and the phone's limits, and emptying against the login limit", async (t) => {
+test("the trash counts against the browser's and the phone's limits", async (t) => {
   const server = await start(t)
   const trash = browser(server)
   const { rows } = await server.superuser.query("select id from users")
@@ -256,7 +255,6 @@ test("the trash counts against the browser's and the phone's limits, and emptyin
 
   await useUp(() => countSessionRead(server.pool, rows[0].id))
   await useUp(() => countRead(server.pool, devices[0].id))
-  for (let i = 0; i < 10; i++) assert.equal((await trash.empty(loginKey(`guess ${i}`))).statusCode, 403)
 
   assert.equal((await trash.list()).statusCode, 429)
   assert.equal((await trash.move()).statusCode, 429)

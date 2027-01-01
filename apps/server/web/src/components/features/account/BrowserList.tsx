@@ -12,24 +12,19 @@ import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
 import { ListRow } from "../../ui/ListRow.tsx"
 import { Rows } from "../../ui/Rows.tsx"
 
-type Props = {
-  /** Lock now, only for this browser: forgets the kept key on both halves and closes the open history. */
-  onLockHere: () => Promise<void>
-}
-
-/** Every browser signed in to this account can unlock the history with the password; a kept one even without it. */
-export function BrowserList({ onLockHere }: Props) {
+/** Every browser signed in to this account can open the history with the password; a kept one even without it. */
+export function BrowserList() {
   const { data: sessions, failed: loadFailed, reload } = useLoad(listSessions)
   const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
 
-  async function run(work: () => Promise<void>, failure: string) {
+  async function signOut(id: string) {
     setBusy(true)
-    setFailed(null)
+    setFailed(false)
     try {
-      await work()
+      await signOutSession(id)
     } catch {
-      setFailed(failure)
+      setFailed(true)
     }
     setBusy(false)
     reload()
@@ -41,32 +36,19 @@ export function BrowserList({ onLockHere }: Props) {
   if (!sessions) return null
   return (
     <>
-      <Rows label="Signed-in browsers" titled text="They can unlock your history. Sign out the ones you no longer use.">
+      <Rows label="Signed-in browsers" titled text="They can open your history. Sign out the ones you no longer use.">
         {sessions.map((session) => (
           <ListRow
             key={session.id}
             title={browserName(session)}
             status={browserStatus(session)}
             actions={
-              session.current ? (
-                session.keptUntil && (
-                  <Button
-                    variant="plain"
-                    disabled={busy}
-                    aria-label="Lock this browser"
-                    onClick={() => run(onLockHere, "Locking didn't work. Try again.")}
-                  >
-                    Lock now
-                  </Button>
-                )
-              ) : (
+              !session.current && (
                 <Button
                   variant="plain"
                   disabled={busy}
                   aria-label={`Sign out ${browserName(session)}`}
-                  onClick={() =>
-                    run(() => signOutSession(session.id), "Signing that browser out didn't work. Try again.")
-                  }
+                  onClick={() => signOut(session.id)}
                 >
                   Sign out
                 </Button>
@@ -75,7 +57,7 @@ export function BrowserList({ onLockHere }: Props) {
           />
         ))}
       </Rows>
-      {failed && <ErrorMessage>{failed}</ErrorMessage>}
+      {failed && <ErrorMessage>Signing that browser out didn't work. Try again.</ErrorMessage>}
     </>
   )
 }

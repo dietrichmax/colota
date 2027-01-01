@@ -34,12 +34,11 @@ async function resetting(t: TestContext) {
   const benBrowser = accepted.cookies.find((cookie) => cookie.name.startsWith("__Host-browser-"))!.value
   const users: { id: string; email: string }[] = (await asAnna("GET", "/api/users")).json()
   const idOf = (email: string) => users.find((user) => user.email === email)!.id
-  const linkFor = async (email: string, password = anna.password, as = session) =>
+  const linkFor = async (email: string, as = session) =>
     app.inject({
       method: "POST",
       url: `/api/users/${idOf(email)}/password-reset`,
-      cookies: { "__Host-session": as },
-      payload: { password }
+      cookies: { "__Host-session": as }
     })
   const emailOf = (token: string, remoteAddress?: string) =>
     app.inject({ method: "POST", url: "/api/password-reset/email", payload: { token }, remoteAddress })
@@ -111,12 +110,11 @@ test("a reset link from the container sets a new password and ends every old ses
   })
   assert.equal(kept.statusCode, 204)
   const other = sessionOf(await login(anna.email, anna.password))!
-  await server.asAnna("POST", "/api/pairings", { password: anna.password })
+  await server.asAnna("POST", "/api/pairings")
   const bensCode = await app.inject({
     method: "POST",
     url: "/api/pairings",
-    cookies: { "__Host-session": server.benSession },
-    payload: { password: ben.password }
+    cookies: { "__Host-session": server.benSession }
   })
   assert.equal(bensCode.statusCode, 201)
 
@@ -178,12 +176,12 @@ test("a reset link from the container sets a new password and ends every old ses
 })
 
 test("a used, replaced, expired or made-up link is refused before any password is hashed", async (t) => {
-  const { linkFor, emailOf, reset, superuser } = await resetting(t)
+  const { linkFor, emailOf, pool, reset, superuser } = await resetting(t)
   const replaced = (await linkFor(ben.email)).json()
   const used = (await linkFor(ben.email)).json()
   assert.equal((await reset(used.token)).statusCode, 204)
   // Anna's, so no newer link of Ben's replaces the used one.
-  const expired = (await linkFor(anna.email)).json()
+  const expired = (await createResetByEmail(pool, anna.email))!
   const { rows } = await superuser.query(
     "select extract(epoch from expires_at - now())::float / 60 as minutes from password_resets"
   )
@@ -204,7 +202,7 @@ test("a used, replaced, expired or made-up link is refused before any password i
 
 test("a link that is replaced or expires while its reset waits for the password hash changes nothing", async (t) => {
   const { linkFor, reset, login, pool, superuser } = await resetting(t)
-  const [bens, annas] = [(await linkFor(ben.email)).json(), (await linkFor(anna.email)).json()]
+  const [bens, annas] = [(await linkFor(ben.email)).json(), (await createResetByEmail(pool, anna.email))!]
   const hashes = watchHashes(t)
 
   hashes.hold()
@@ -246,8 +244,8 @@ test("two people with the same link can't both set a password", async (t) => {
   assert.deepEqual(logins.map((res) => res.statusCode).sort(), [204, 401])
 })
 
-test("only an admin creates a link, with their password again, for a user of their own household", async (t) => {
-  const { app, asAnna, benSession, linkFor, superuser, reset, login } = await resetting(t)
+test("only an admin creates a link, for another user of their own household", async (t) => {
+  const { app, asAnna, benSession, idOf, linkFor, superuser, reset, login } = await resetting(t)
   const household = randomUUID()
   const stranger = randomUUID()
   await superuser.query("insert into households (id) values ($1)", [household])
@@ -255,16 +253,16 @@ test("only an admin creates a link, with their password again, for a user of the
     stranger,
     household
   ])
-  assert.equal((await linkFor(anna.email, ben.password, benSession)).statusCode, 403)
+  assert.equal((await linkFor(anna.email, benSession)).statusCode, 403)
   assert.equal((await app.inject({ url: "/api/users", cookies: { "__Host-session": benSession } })).statusCode, 403)
   assert.equal((await app.inject({ url: "/api/users" })).statusCode, 401)
-  assert.equal((await linkFor(ben.email, loginKey("a wrong password"))).statusCode, 403)
-  const other = await asAnna("POST", `/api/users/${stranger}/password-reset`, { password: anna.password })
+  const other = await asAnna("POST", `/api/users/${stranger}/password-reset`)
   assert.equal(other.statusCode, 404)
-  assert.equal(
-    (await asAnna("POST", `/api/users/${randomUUID()}/password-reset`, { password: anna.password })).statusCode,
-    404
-  )
+  assert.equal((await asAnna("POST", `/api/users/${randomUUID()}/password-reset`)).statusCode, 404)
+  // An admin's own link would change their password without the old one.
+  assert.equal((await linkFor(anna.email)).statusCode, 404)
+  const upperCase = idOf(anna.email).toUpperCase()
+  assert.equal((await asAnna("POST", `/api/users/${upperCase}/password-reset`)).statusCode, 404)
   assert.equal((await superuser.query("select 1 from password_resets")).rowCount, 0)
 
   const created = await linkFor(ben.email)
@@ -280,7 +278,7 @@ test("only an admin creates a link, with their password again, for a user of the
   )
 })
 
-test("using a link counts for the network, and creating one counts like a login", async (t) => {
+test("using a link counts for the network", async (t) => {
   const { linkFor, emailOf, reset, pool } = await resetting(t)
   const { token } = (await linkFor(ben.email)).json()
   for (let i = 0; i < 30; i++) await countNetworkAttempt(pool, "203.0.113.5")
@@ -288,19 +286,17 @@ test("using a link counts for the network, and creating one counts like a login"
   assert.equal((await emailOf(token, "203.0.113.5")).statusCode, 429)
   assert.equal((await reset(token, newPassword, "203.0.113.5")).statusCode, 429)
   assert.equal((await emailOf(token, "203.0.113.6")).statusCode, 200)
-
-  for (let i = 0; i < 10; i++) assert.equal((await linkFor(ben.email, loginKey(`guess ${i}`))).statusCode, 403)
-  assert.equal((await linkFor(ben.email)).statusCode, 429)
 })
 
-test("listing users counts as a session read", async (t) => {
-  const { asAnna, pool, superuser } = await resetting(t)
+test("listing users and creating a link count as session reads", async (t) => {
+  const { asAnna, linkFor, pool, superuser } = await resetting(t)
   const { rows } = await superuser.query("select id from users where email = $1", [anna.email])
   await assert.rejects(async () => {
     for (;;) await countSessionRead(pool, rows[0].id)
   })
 
   assert.equal((await asAnna("GET", "/api/users")).statusCode, 429)
+  assert.equal((await linkFor(ben.email)).statusCode, 429)
 })
 
 /** Anna acts with her old password while a reset link changes it, between her password check and the act. */
@@ -354,15 +350,28 @@ test("a reset that comes while a checked login writes its session waits for it, 
   assert.equal((await app.inject({ url: "/api/me", cookies: { "__Host-session": sessionOf(res)! } })).statusCode, 401)
 })
 
-test("a pairing code or reset link asked with a password that a reset changes meanwhile is refused", async (t) => {
-  const pairing = await resetDuring(t, ({ asAnna }) => asAnna("POST", "/api/pairings", { password: anna.password }))
-  assert.equal(pairing.res.statusCode, 409)
-  assert.equal((await pairing.superuser.query("select 1 from pairings")).rowCount, 0)
+for (const [what, table, ask] of [
+  ["pairing code", "pairings", ({ asAnna }) => asAnna("POST", "/api/pairings")],
+  ["reset link", "password_resets", ({ linkFor }) => linkFor(ben.email)]
+] satisfies [string, string, (server: Awaited<ReturnType<typeof resetting>>) => Promise<{ statusCode: number }>][]) {
+  test(`a ${what} asked for while the session ends is refused, so nobody signed out keeps one`, async (t) => {
+    const server = await resetting(t)
+    const ending = await server.superuser.connect()
+    let asked
+    try {
+      await ending.query("begin")
+      await ending.query("delete from sessions where user_id = (select id from users where email = $1)", [anna.email])
+      asked = ask(server)
+      await waitingFor(server.superuser, "%from sessions where token_hash%for key share%")
+      await ending.query("commit")
+    } finally {
+      ending.release()
+    }
 
-  const link = await resetDuring(t, ({ linkFor }) => linkFor(ben.email))
-  assert.equal(link.res.statusCode, 409)
-  assert.equal((await link.superuser.query("select 1 from password_resets")).rowCount, 0)
-})
+    assert.equal((await asked).statusCode, 401)
+    assert.equal((await server.superuser.query(`select 1 from ${table}`)).rowCount, 0)
+  })
+}
 
 test("a login change checked with a password that a reset changes meanwhile changes nothing", async (t) => {
   const changed = await resetDuring(t, ({ asAnna }) =>
@@ -383,8 +392,8 @@ test("a login change checked with a password that a reset changes meanwhile chan
 })
 
 test("a wrapped key store that waits for a reset is refused, since the password it was checked with is gone", async (t) => {
-  const { linkFor, reset, storeWrapped, superuser } = await resetting(t)
-  const { token } = (await linkFor(anna.email)).json()
+  const { pool, reset, storeWrapped, superuser } = await resetting(t)
+  const { token } = (await createResetByEmail(pool, anna.email))!
   const blocker = await superuser.connect()
   let stored, done
   try {
@@ -406,8 +415,8 @@ test("a wrapped key store that waits for a reset is refused, since the password 
 })
 
 test("a reset waits for a wrapped key store instead of deadlocking with it, and leaves no wrapped key", async (t) => {
-  const { linkFor, reset, storeWrapped, superuser } = await resetting(t)
-  const { token } = (await linkFor(anna.email)).json()
+  const { pool, reset, storeWrapped, superuser } = await resetting(t)
+  const { token } = (await createResetByEmail(pool, anna.email))!
   const blocker = await superuser.connect()
   let stored, done
   try {
@@ -431,7 +440,7 @@ test("a reset waits for a wrapped key store instead of deadlocking with it, and 
 test("only a hash of the reset token is stored, and the link check only opens its own row", async (t) => {
   const { linkFor, pool, superuser } = await resetting(t)
   const { token } = (await linkFor(ben.email)).json()
-  await linkFor(anna.email)
+  await createResetByEmail(pool, anna.email)
   const hash = crypto.createHash("sha256").update(token).digest("hex")
 
   const { rows } = await superuser.query(

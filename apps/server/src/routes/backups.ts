@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import type { FastifyInstance, FastifyRequest } from "fastify"
+import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
 import { requireAdmin } from "../accounts/accounts.ts"
 import type { BackupJobs } from "../backups/backupJobs.ts"
@@ -11,19 +11,12 @@ import { readFolder, restorableName } from "../backups/backupList.ts"
 import { BACKUP_EVERY, type BackupSchedule, readSchedule, storeSchedule } from "../backups/backupSchedule.ts"
 import { inHousehold } from "../db/database.ts"
 import { failure } from "../errors.ts"
-import { needPassword } from "../http/loginLimits.ts"
-import { loginKey, object } from "../http/schemas.ts"
+import { object } from "../http/schemas.ts"
 import { countSessionRead } from "../http/limits.ts"
 
 const startedAt = new Date().toISOString()
 
 export function backupRoutes(app: FastifyInstance, pool: Pool, jobs: BackupJobs) {
-  /** Restoring and the schedule decide which backups exist, so a session alone must not change them. */
-  async function checkAdminPassword(request: FastifyRequest, password: string) {
-    requireAdmin(request.user)
-    await needPassword(pool, request, password)
-  }
-
   app.get("/api/backups", async ({ user }) => {
     requireAdmin(user)
     await countSessionRead(pool, user.id)
@@ -60,7 +53,7 @@ export function backupRoutes(app: FastifyInstance, pool: Pool, jobs: BackupJobs)
     return reply.code(202).send()
   })
 
-  app.put<{ Body: BackupSchedule & { password: string } }>(
+  app.put<{ Body: BackupSchedule }>(
     "/api/backups/schedule",
     {
       schema: {
@@ -68,25 +61,24 @@ export function backupRoutes(app: FastifyInstance, pool: Pool, jobs: BackupJobs)
           every: { enum: BACKUP_EVERY },
           weekday: { type: "integer", minimum: 0, maximum: 6 },
           hour: { type: "integer", minimum: 0, maximum: 23 },
-          kept: { type: "integer", minimum: 1, maximum: 365 },
-          password: loginKey
+          kept: { type: "integer", minimum: 1, maximum: 365 }
         })
       }
     },
-    async (request, reply) => {
-      const { password, ...schedule } = request.body
-      await checkAdminPassword(request, password)
-      await storeSchedule(pool, schedule)
+    async ({ user, body }, reply) => {
+      requireAdmin(user)
+      await countSessionRead(pool, user.id)
+      await storeSchedule(pool, body)
       return reply.code(204).send()
     }
   )
 
-  app.post<{ Body: { name: string; password: string } }>(
+  app.post<{ Body: { name: string } }>(
     "/api/backups/restore",
-    { schema: { body: object({ name: { type: "string", minLength: 1, maxLength: 255 }, password: loginKey }) } },
-    async (request, reply) => {
-      const { body } = request
-      await checkAdminPassword(request, body.password)
+    { schema: { body: object({ name: { type: "string", minLength: 1, maxLength: 255 } }) } },
+    async ({ user, body }, reply) => {
+      requireAdmin(user)
+      await countSessionRead(pool, user.id)
       const name = await restorableName(jobs.dir, body.name)
       if (!name) throw failure(404, `There is no backup ${body.name} that this server can read`)
       if (!jobs.startRestore(name)) throw failure(409, "A restore is running")

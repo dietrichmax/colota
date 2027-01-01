@@ -66,7 +66,7 @@ export function resetMail(to: string, url: string, token: string): Mail {
       `Someone asked to reset the password for this address on ${url}. Open this link within an hour to set a new one:\n\n` +
       `${url}/#reset=${token}\n\n` +
       "The link works once. If you didn't ask, ignore this email and your password stays as it is.\n\n" +
-      "After the reset your history stays locked until Colota on your phone takes the new password.\n"
+      "After the reset your history opens again once Colota on your phone has taken the new password.\n"
   }
 }
 

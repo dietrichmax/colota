@@ -16,16 +16,13 @@ type Props = {
   /** Resolves with the message to show, or null when it worked. */
   onSubmit: (password: string) => Promise<string | null>
   onCancel?: () => void
-  danger?: boolean
-  /** On a page the button comes before Cancel, and `children` between the password and the button. */
-  page?: boolean
   /** Asks for a new password instead of the current one, with a button that shows it. */
   newPassword?: boolean
-  /** Above the password, unless `page`. */
+  /** Between the password and the button. */
   children?: ReactNode
 }
 
-export function PasswordForm({ email, submit, busy, onSubmit, onCancel, danger, page, newPassword, children }: Props) {
+export function PasswordForm({ email, submit, busy, onSubmit, onCancel, newPassword, children }: Props) {
   const [working, setWorking] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
 
@@ -39,25 +36,21 @@ export function PasswordForm({ email, submit, busy, onSubmit, onCancel, danger, 
     setMessage(failed)
   }
 
-  const cancel = onCancel && (
-    <Button variant="plain" onClick={onCancel} disabled={working}>
-      Cancel
-    </Button>
-  )
-
   return (
     <form className="form-stack" onSubmit={send}>
       <input type="hidden" name="username" autoComplete="username" value={email} />
-      {!page && children}
       {newPassword ? <NewPasswordField autoFocus /> : <PasswordField autoFocus />}
-      {page && children}
+      {children}
       {message && <ErrorMessage>{message}</ErrorMessage>}
       <div className="actions">
-        {!page && cancel}
-        <Button type="submit" variant={danger ? "danger" : "primary"} disabled={working}>
+        <Button type="submit" disabled={working}>
           {working ? busy : submit}
         </Button>
-        {page && cancel}
+        {onCancel && (
+          <Button variant="plain" onClick={onCancel} disabled={working}>
+            Cancel
+          </Button>
+        )}
       </div>
     </form>
   )

@@ -12,7 +12,7 @@ export function AccountFields() {
     <div className="form-stack">
       <TextField label="Name" name="name" autoComplete="name" required maxLength={100} />
       <TextField label="Email" name="email" type="email" autoComplete="username" required />
-      <NewPasswordField label="Password" hint="It also unlocks your history, so keep it in a password manager." />
+      <NewPasswordField label="Password" hint="It also opens your history, so keep it in a password manager." />
     </div>
   )
 }

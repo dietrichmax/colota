@@ -5,9 +5,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { createImport, readDays, uploadImportBatch } from "../api/history.ts"
-import { unlockMessage, unlockWith } from "../history/unlock.ts"
-import { passwordKeys } from "../password/index.ts"
-import { passwordMessage } from "../utils/passwordMessage.ts"
+import { refusedMessage } from "../utils/refusedMessage.ts"
 import { wait } from "../utils/wait.ts"
 import { NotDawarich, openExport } from "../import/dawarich.ts"
 import { afterPause, type Tallies, totalOf } from "../import/progress.ts"
@@ -28,8 +26,6 @@ type Tested = { entries: ZipEntry[]; survey: Survey; now: number }
 type Progress = { tallies: Tallies; start: { at: number; done: number } }
 
 const NO_PROGRESS: Progress = { tallies: new Map(), start: { at: 0, done: 0 } }
-
-const STARTING = "Starting the import"
 
 const doneOf = (tallies: Tallies) => {
   const { held, imported } = totalOf(tallies)
@@ -55,10 +51,10 @@ function importProblem(error: unknown): string {
 }
 
 /**
- * The import's steps: a test run of the file, then the password, then the run, which Pause stops after the batch on its
+ * The import's steps: a test run of the file, then the start, then the run, which Pause stops after the batch on its
  * way and Continue starts again at the file it stopped in. Leaving the page ends it and zeroes the seed.
  */
-export function useImport(email: string) {
+export function useImport() {
   const [file, setFile] = useState<File | null>(null)
   const [stage, setStage] = useState<Stage>({ kind: "choose", problem: null })
   const [tested, setTested] = useState<Tested | null>(null)
@@ -119,23 +115,15 @@ export function useImport(email: string) {
     setStage({ kind: "choose", problem: null })
   }
 
-  async function start(password: string): Promise<string | null> {
-    let keys
-    try {
-      keys = await passwordKeys(email, password)
-    } catch {
-      return passwordMessage({ kind: "failed" }, STARTING)
-    }
-    const opened = await unlockWith(keys)
-    if (opened.kind !== "ok") return unlockMessage(opened, STARTING)
-    const created = await createImport(keys.loginKey)
-    if (created.kind !== "ok" || !shown.current) {
-      opened.recoveryKey.fill(0)
-      return created.kind === "ok" ? null : passwordMessage(created, STARTING)
-    }
+  /** Resolves with the message to show, or null when it worked. */
+  async function start(recoveryKey: Uint8Array, account: string): Promise<string | null> {
+    const created = await createImport()
+    if (created.kind !== "ok") return refusedMessage(created, "Starting the import")
+    // Signing out or leaving meanwhile zeroed the key.
+    if (!shown.current) return null
     target.current = {
-      seed: opened.recoveryKey,
-      account: opened.account,
+      seed: recoveryKey.slice(),
+      account,
       device: created.id,
       zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       read: readDays,

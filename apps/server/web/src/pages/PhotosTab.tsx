@@ -11,6 +11,7 @@ import { PhotoChoicesRows } from "../components/features/photos/PhotoChoicesRows
 import { focusTitle, type SectionHead } from "../components/features/settings/SettingsHead.tsx"
 import { Button } from "../components/ui/Button.tsx"
 import { ConfirmDialog } from "../components/ui/ConfirmDialog.tsx"
+import { NEEDS_HISTORY } from "../history/unlock.ts"
 import { ErrorMessage } from "../components/ui/ErrorMessage.tsx"
 import { Row, Rows } from "../components/ui/Rows.tsx"
 import { type Load, useFresh, useLoad } from "../hooks/useLoad.ts"
@@ -23,14 +24,13 @@ type Props = {
   immich: Load<Immich | null>
   /** With the `connection` the list was read for. */
   photos: Load<(PhotoList & { connection: string }) | null>
-  /** Null while the history is locked. */
+  /** Null while no password can open the history. */
   recoveryKey: Uint8Array | null
   onHidden: () => void
-  onUnlock: () => void
 }
 
 /** The user's own connection to Immich. */
-export function PhotosTab({ head, immich, photos, recoveryKey, onHidden, onUnlock }: Props) {
+export function PhotosTab({ head, immich, photos, recoveryKey, onHidden }: Props) {
   // An admin may have connected another Immich since the menu loaded, so both are read again.
   useFresh(immich)
   useFresh(photos)
@@ -76,15 +76,7 @@ export function PhotosTab({ head, immich, photos, recoveryKey, onHidden, onUnloc
           </Button>
         )
       })}
-      {!recoveryKey && (
-        <Rows label="Immich" text={PASS_THROUGH}>
-          <Row label="Your API key">
-            <Button variant="plain" onClick={onUnlock}>
-              Unlock to see it
-            </Button>
-          </Row>
-        </Rows>
-      )}
+      {!recoveryKey && <p className="rows-text">{NEEDS_HISTORY}</p>}
       {photos.data && !key && (
         <>
           <p className="rows-text">Shows your photos from Immich with your visits and trips. {PASS_THROUGH}</p>
@@ -130,7 +122,6 @@ export function PhotosTab({ head, immich, photos, recoveryKey, onHidden, onUnloc
           Checking your API key didn't work.
         </ErrorMessage>
       )}
-      {/* Locking the history closes the dialog, with the key typed into it. */}
       {open === "key" && recoveryKey && connection && (
         <ApiKeyDialog
           change={key !== null}

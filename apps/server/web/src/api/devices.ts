@@ -3,19 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import {
-  bodyOf,
-  deleteGone,
-  getJson,
-  jsonInit,
-  kindOf,
-  type PasswordRefusal,
-  resultOf,
-  send,
-  sendForDialog,
-  sendJson,
-  WRONG_PASSWORD
-} from "./request.ts"
+import { bodyOf, deleteGone, getJson, kindOf, type Refused, send, sendJson } from "./request.ts"
 
 /** `identity` is the phone ID its blocks carry as `device`, null until it records; `lastDay` the newest UTC day of them. */
 export type Device = {
@@ -35,13 +23,11 @@ export const listDevices = () => getJson<Device[]>("/api/devices", Array.isArray
 
 /**
  * A code a phone trades for its own token within 10 minutes, and when it ends by this browser's clock, which may be off
- * from the server's. Takes the login key, never the password itself.
+ * from the server's.
  */
-export async function createPairing(
-  loginKey: string
-): Promise<{ kind: "ok"; code: string; until: number } | PasswordRefusal> {
-  const res = await sendJson("/api/pairings", { password: loginKey })
-  if (!res?.ok) return kindOf(res, WRONG_PASSWORD)
+export async function createPairing(): Promise<{ kind: "ok"; code: string; until: number } | Refused> {
+  const res = await send("/api/pairings", { method: "POST" })
+  if (!res?.ok) return kindOf<never>(res)
   try {
     const { code, expiresAt }: { code: string; expiresAt: string } = await res.json()
     const served = Date.parse(res.headers.get("date") ?? "")
@@ -60,12 +46,8 @@ export async function cancelPairing(): Promise<void> {
   await send("/api/pairings", { method: "DELETE" })
 }
 
-/** Ends the device's access at once; its history stays. Takes the login key, never the password itself. */
-export async function removeDevice(id: string, loginKey: string): Promise<{ kind: "ok" } | PasswordRefusal> {
-  const res = await sendForDialog(`/api/devices/${encodeURIComponent(id)}`, jsonInit({ password: loginKey }, "DELETE"))
-  // 404: removed meanwhile, from another tab or by a phone switch.
-  return resultOf(res, { ...WRONG_PASSWORD, 404: "ok" })
-}
+/** Ends the device's access at once; its history stays. */
+export const removeDevice = (id: string) => deleteGone("/api/devices", id)
 
 /** False when it didn't reach the server or was refused, 404 for a phone removed meanwhile included. */
 export async function setMailWhenSilent(id: string, on: boolean): Promise<boolean> {

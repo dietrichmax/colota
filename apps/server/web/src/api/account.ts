@@ -80,13 +80,13 @@ export async function readAccount(): Promise<Account | null> {
   return res?.status === 404 ? null : bodyOf<Account>("GET /api/account", res, isObject)
 }
 
-/** Keeps the sealed recovery key with this session, so the browser opens the history without the password. */
+/** Keeps the sealed recovery key with this session, so the browser stays signed in without the password. */
 export async function storeKeptKey(keptKey: string): Promise<boolean> {
   const res = await sendForDialog("/api/session/kept-key", jsonInit({ keptKey }, "PUT"))
   return res?.ok ?? false
 }
 
-/** Null when this session keeps no key, or no longer: Lock and 7 days end it. */
+/** Null when this session keeps no key, or no longer after 7 days. */
 export async function readKeptKey(): Promise<string | null> {
   const res = await send("/api/session/kept-key")
   if (res?.status === 404) return null
@@ -103,7 +103,7 @@ export async function forgetKeptKey(): Promise<void> {
   await accepted("DELETE /api/session/kept-key", res)
 }
 
-/** Opens this session's request for a phone to unlock it, replacing the one it had. */
+/** Opens this session's request for a phone to answer, replacing the one it had. */
 export async function openUnlockRequest(): Promise<{ id: string }> {
   const res = await sendForDialog("/api/unlock-request", jsonInit({}))
   return bodyOf<{ id: string }>("POST /api/unlock-request", res, (body) => typeof body?.id === "string")

@@ -46,7 +46,7 @@ import "../components/ui/PanelHead.css"
 
 /**
  * The open days, the start time of the selected entry on a single day and the selected day of a range, which outlive
- * a lock; they hold no point.
+ * the key; they hold no point.
  */
 export type DayPlace = DateRange & { selected: number | null; day: string | null }
 

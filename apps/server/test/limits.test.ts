@@ -493,18 +493,24 @@ test("accepting an invite uses the password queue, and a refused one gives back 
   assert.equal((await accept(token)).statusCode, 204)
 })
 
-test("a pairing code counts the network before the password queue and the account inside it", async (t) => {
+test("a password asked for again counts the network before the password queue and the account inside it", async (t) => {
   const server = await start(t)
   const setup = await server.post("/api/setup", anna, "192.0.2.200")
   const cookies = { "__Host-session": setup.cookies.find((cookie) => cookie.name === "__Host-session")!.value }
-  const create = (remoteAddress: string, password = anna.password) =>
-    server.app.inject({ method: "POST", url: "/api/pairings", cookies, remoteAddress, payload: { password } })
+  const ask = (remoteAddress: string, password = anna.password) =>
+    server.app.inject({
+      method: "POST",
+      url: "/api/account/wrapped-key",
+      cookies,
+      remoteAddress,
+      payload: { password }
+    })
   for (let i = 0; i < 30; i++) await countNetworkAttempt(server.pool, "203.0.113.7")
   const checks = holdPasswordChecks(t)
 
   const { results } = await fillQueue(server)
-  const full = await create("203.0.113.5")
-  const blocked = await create("203.0.113.7")
+  const full = await ask("203.0.113.5")
+  const blocked = await ask("203.0.113.7")
   checks.finish()
   await results
 
@@ -512,7 +518,7 @@ test("a pairing code counts the network before the password queue and the accoun
   // A blocked network is refused before the queue, so it can't fill it.
   assert.equal(blocked.json().detail, "Too many attempts. Try again later")
   // The refused request used up none of the account's 10 attempts from this network.
-  for (let i = 0; i < 10; i++) assert.equal((await create("203.0.113.5", loginKey(`guess ${i}`))).statusCode, 403)
+  for (let i = 0; i < 10; i++) assert.equal((await ask("203.0.113.5", loginKey(`guess ${i}`))).statusCode, 403)
 })
 
 test("setup uses the same password queue, and refused setups don't use up attempts", async (t) => {

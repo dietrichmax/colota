@@ -8,13 +8,11 @@ import { type Device, removeDevice } from "../../../api/devices.ts"
 import { type OpenedStatus, readable } from "../../../history/deviceStatus.ts"
 import { readLastPoint } from "../../../history/lastPoint.ts"
 import { useLoad } from "../../../hooks/useLoad.ts"
-import { loginKey } from "../../../password/index.ts"
-import { passwordMessage } from "../../../utils/passwordMessage.ts"
-import { withLoginKey } from "../../../utils/signIn.ts"
+import { errorMessage } from "../../../utils/refusedMessage.ts"
 import { Button } from "../../ui/Button.tsx"
+import { ConfirmDialog } from "../../ui/ConfirmDialog.tsx"
 import { CopyButton } from "../../ui/CopyButton.tsx"
 import { ErrorMessage } from "../../ui/ErrorMessage.tsx"
-import { PasswordDialog } from "../../ui/PasswordDialog.tsx"
 import { Row, Rows } from "../../ui/Rows.tsx"
 import { Warning } from "../../ui/Warning.tsx"
 import { SilenceMail } from "./SilenceMail.tsx"
@@ -22,20 +20,19 @@ import { appText, batteryText, diagnosticsText, phoneState, problemsOf } from ".
 import "./PhoneDetail.css"
 
 type Props = {
-  email: string
   sendsMail: boolean
   version: string
   device: Device
-  /** Undefined while locked, while it opens and when the phone never sent one. */
+  /** Undefined without a recovery key, while it opens and when the phone never sent one. */
   status: OpenedStatus | undefined
   recoveryKey: Uint8Array | null
   onChanged: () => void
   onRemoved: () => void
 }
 
-/** A phone: how it is doing in a sentence, once unlocked what keeps it from tracking, the silence mail and its removal. */
+/** A phone: how it is doing in a sentence, what keeps it from tracking, the silence mail and its removal. */
 export function PhoneDetail(props: Props) {
-  const { email, sendsMail, version, device, status, recoveryKey, onChanged, onRemoved } = props
+  const { sendsMail, version, device, status, recoveryKey, onChanged, onRemoved } = props
   const [removing, setRemoving] = useState(false)
   const open = readable(status)
   // Each load of the list brings a new `device`, so it also reads a point added to the same day.
@@ -52,11 +49,9 @@ export function PhoneDetail(props: Props) {
   const battery = point ? batteryText(point) : null
   const app = open && appText(open)
 
-  async function remove(password: string): Promise<string | null> {
-    const result = await withLoginKey(email, password, loginKey, (key) => removeDevice(device.id, key))
-    if (result.kind !== "ok") return passwordMessage(result, "Removing the phone")
+  async function remove() {
+    await removeDevice(device.id)
     onRemoved()
-    return null
   }
 
   return (
@@ -99,21 +94,21 @@ export function PhoneDetail(props: Props) {
         </div>
       </Rows>
       {removing && (
-        <PasswordDialog
+        <ConfirmDialog
           title="Remove access?"
-          text={
-            `${device.name} can't send or read any more, its history stays.` +
-            (device.recording
-              ? " Recording stops until you set up a phone with your password. Without Password unlock, you also need your 24 recovery words."
-              : "")
-          }
-          email={email}
-          submit="Remove access"
+          confirm="Remove access"
           busy="Removing…"
           danger
-          onSubmit={remove}
+          onConfirm={remove}
+          problem={(error) => errorMessage(error, "Removing the phone")}
           onClose={() => setRemoving(false)}
-        />
+        >
+          <p className="card-text">
+            {device.name} can't send or read any more, its history stays.
+            {device.recording &&
+              " Recording stops until you set up a phone with your password. Without Password unlock, you also need your 24 recovery words."}
+          </p>
+        </ConfirmDialog>
       )}
     </div>
   )

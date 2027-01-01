@@ -181,7 +181,7 @@ test("a restore brings back the basemap and the layers of the backup", async (t)
   assert.equal(await read(), null)
   assert.deepEqual(await layers(), [])
 
-  assert.equal((await as("POST", "/api/backups/restore", { name, password: anna.password })).statusCode, 202)
+  assert.equal((await as("POST", "/api/backups/restore", { name })).statusCode, 202)
   while ((await as("GET", "/api/backups")).json().restore.state === "running") await sleep(20)
 
   assert.deepEqual(await read(), ownTiles)

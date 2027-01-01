@@ -78,7 +78,7 @@ With `COLOTA_SMTP_HOST` and `COLOTA_URL` set, Forgot password? on the sign-in pa
 docker compose run --rm colota admin.cjs reset-password you@example.com
 ```
 
-The link works for one hour. Phones stay paired. The browser can only unlock the history again after the phone has asked for the new password.
+The link works for one hour. Phones stay paired. The browser can only open the history again after the phone has asked for the new password.
 
 ## Removing a User
 
@@ -130,7 +130,7 @@ Whatever came after the update is gone then, as after any restore. To update aga
 
 ## Backup
 
-The server backs itself up every day at 03:00 and keeps the last 14 of these scheduled backups. Under **Settings**, **Backups** you can make it weekly or turn it off, pick the hour and keep more or fewer, with your password. The time is in the server's time zone, so set `TZ` for another one than UTC. A server that was off at that time makes the backup when it starts, and a backup that failed is tried again an hour later. Each backup is one file in `backups`, such as `colota-2026-12-13-030000-000.backup`, with every account and its phones, sessions and encrypted history.
+The server backs itself up every day at 03:00 and keeps the last 14 of these scheduled backups. Under **Settings**, **Backups** you can make it weekly or turn it off, pick the hour and keep more or fewer. The time is in the server's time zone, so set `TZ` for another one than UTC. A server that was off at that time makes the backup when it starts, and a backup that failed is tried again an hour later. Each backup is one file in `backups`, such as `colota-2026-12-13-030000-000.backup`, with every account and its phones, sessions and encrypted history.
 
 **Back up now** on that page makes a backup by hand, and so does this command:
 
@@ -142,7 +142,7 @@ Backups made by hand, before a restore or before an update stay until you delete
 
 A backup on the same disk goes with it, so copy the files to another machine. Only the server's user may read them, so copy them as root and only with a tool that encrypts them, such as restic: a backup holds every account's email, the hash of its password and its recovery key wrapped with the password, so anyone who has the file can guess the passwords offline.
 
-To restore a backup on this server, pick it under **Settings**, **Backups** and enter your password. To restore one on another server, put the file into its `backups` and give it to the server's user:
+To restore a backup on this server, pick it under **Settings**, **Backups** and confirm. To restore one on another server, put the file into its `backups` and give it to the server's user:
 
 ```sh
 sudo chown 65532:65532 backups/colota-2026-12-13-030000-000.backup
@@ -163,7 +163,7 @@ Access, the backup schedule, the update check and the maps come back as they wer
 - Which days have points and how much data each day holds, but no positions
 - When a live link runs and how often its phone sends, but not where it is, and the address of everyone who opens the link
 - With Immich connected, each user's Immich API key and their photos with times and locations while they pass through. An uploaded photo without a location can carry a position from the history. The server stores the key only encrypted, and it neither stores nor logs the photos. An admin chooses the Immich the keys are sent to, and changing its address deletes them. Backups don't contain them
-- The web UI is served by the server. Whoever takes over the server can change it and catch the password at the next sign-in or unlock in the browser. The app is not affected
+- The web UI is served by the server. Whoever takes over the server can change it and catch the password at the next sign-in in the browser. The app is not affected
 - The map in the browser loads tiles from `maps.mxd.codes` or the basemap or layer an admin set, which sees the viewer's address and the areas shown. While hillshade or 3D terrain is on, `maps.mxd.codes` sees them too
 
 ## Development

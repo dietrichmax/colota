@@ -174,8 +174,7 @@ test("a household member's phone learns no account ID, since the account isn't t
     await server.app.inject({
       method: "POST",
       url: "/api/pairings",
-      cookies: { "__Host-session": benSession },
-      payload: { password: ben.password }
+      cookies: { "__Host-session": benSession }
     })
   ).json()
   const benToken = (await server.app.inject({ method: "POST", url: "/v1/pair", payload: { code, name: "Ben" } })).json()
@@ -274,8 +273,7 @@ test("another person in the household reads none of these days", async (t) => {
     await server.app.inject({
       method: "POST",
       url: "/api/pairings",
-      cookies: { "__Host-session": benSession },
-      payload: { password: ben.password }
+      cookies: { "__Host-session": benSession }
     })
   ).json()
   const benToken = (await server.app.inject({ method: "POST", url: "/v1/pair", payload: { code, name: "Ben" } })).json()

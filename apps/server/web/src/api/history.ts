@@ -5,17 +5,16 @@
 
 import { dateOf, dayNumber, endOfMonth } from "../history/range.ts"
 import {
+  accepted,
   bodyOf,
   getJson,
   isObject,
   jsonInit,
   kindOf,
-  type PasswordRefusal,
-  resultOf,
+  type Refused,
   send,
   sendForDialog,
-  sendJson,
-  WRONG_PASSWORD
+  sendJson
 } from "./request.ts"
 
 export type StoredDay = { day: number; inventory: { hash?: string; device?: string; block?: string }[] }
@@ -67,9 +66,8 @@ export async function restoreTrash(id: string): Promise<boolean> {
   return res !== null && (res.ok || res.status === 404)
 }
 
-/** Takes the login key, never the password itself. */
-export async function emptyTrash(loginKey: string): Promise<{ kind: "ok" } | PasswordRefusal> {
-  return resultOf(await sendForDialog("/api/trash/empty", jsonInit({ password: loginKey })), WRONG_PASSWORD)
+export async function emptyTrash(): Promise<void> {
+  await accepted("POST /api/trash/empty", await sendForDialog("/api/trash/empty", { method: "POST" }))
 }
 
 /** A list the browser seals and replaces whole (FORMATS.md), and the field the server carries it in. */
@@ -121,13 +119,11 @@ export const readStorage = () => getJson<Storage>("/api/storage", isObject)
 
 /**
  * A new import for this browser: its blocks carry the returned ID as their device, and only its token uploads them, so
- * keep it in memory. Takes the login key.
+ * keep it in memory.
  */
-export async function createImport(
-  loginKey: string
-): Promise<{ kind: "ok"; id: string; token: string } | PasswordRefusal> {
-  const res = await sendJson("/api/imports", { password: loginKey })
-  if (!res?.ok) return kindOf(res, WRONG_PASSWORD)
+export async function createImport(): Promise<{ kind: "ok"; id: string; token: string } | Refused> {
+  const res = await send("/api/imports", { method: "POST" })
+  if (!res?.ok) return kindOf<never>(res)
   try {
     const { id, token }: { id: string; token: string } = await res.json()
     return { kind: "ok", id, token }

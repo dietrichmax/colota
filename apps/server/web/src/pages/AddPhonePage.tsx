@@ -10,9 +10,9 @@ import type { SectionHead } from "../components/features/settings/SettingsHead.t
 import { onlyThisComputer } from "../utils/pairingLink.ts"
 import "./AddPhonePage.css"
 
-type Props = { email: string; head: SectionHead; onBack: () => void }
+type Props = { head: SectionHead; onBack: () => void }
 
-export function AddPhonePage({ email, head, onBack }: Props) {
+export function AddPhonePage({ head, onBack }: Props) {
   return (
     <>
       {head({ title: "Add a phone", back: { label: "Phones", onClick: onBack } })}
@@ -20,7 +20,7 @@ export function AddPhonePage({ email, head, onBack }: Props) {
         <LoopbackNote />
       ) : (
         <div className="add-phone">
-          <AddPhone email={email} onClose={onBack} />
+          <AddPhone onClose={onBack} />
           <ol className="numbered">
             <li>
               <span>

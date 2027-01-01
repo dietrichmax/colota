@@ -7,26 +7,20 @@ import type { FastifyInstance } from "fastify"
 import type { Pool } from "pg"
 import { failure } from "../errors.ts"
 import { readCookie, SESSION_COOKIE } from "../http/cookies.ts"
-import { needPassword } from "../http/loginLimits.ts"
-import { blockBytes, loginKey, object } from "../http/schemas.ts"
+import { blockBytes, object } from "../http/schemas.ts"
 import { createImport, storeImportBatch } from "../history/imports.ts"
-import { countImportUpload } from "../http/limits.ts"
+import { countImportUpload, countSessionRead } from "../http/limits.ts"
 import { PHONE_BODY_BYTES } from "./phone.ts"
 
 /** A browser importing another app's export: it seals the blocks, the server stores them as a phone's. */
 export function importRoutes(app: FastifyInstance, pool: Pool, userLimit: number) {
-  app.post<{ Body: { password: string } }>(
-    "/api/imports",
-    { schema: { body: object({ password: loginKey }) } },
-    async (request, reply) => {
-      const { user, body } = request
-      // Blocks outlive the session, so a session alone must not write them.
-      await needPassword(pool, request, body.password)
-      const created = await createImport(pool, user, readCookie(request, SESSION_COOKIE)!)
-      if (!created) throw failure(404, "The account has no keys yet")
-      return reply.code(201).send(created)
-    }
-  )
+  app.post("/api/imports", async (request, reply) => {
+    const { user } = request
+    await countSessionRead(pool, user.id)
+    const created = await createImport(pool, user, readCookie(request, SESSION_COOKIE)!)
+    if (!created) throw failure(404, "The account has no keys yet")
+    return reply.code(201).send(created)
+  })
 
   app.post<{ Body: { token: string; blocks: string[] } }>(
     "/api/imports/batches",
