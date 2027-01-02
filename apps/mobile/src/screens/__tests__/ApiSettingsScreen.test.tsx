@@ -1,5 +1,5 @@
 import React from "react"
-import { render, fireEvent, within } from "@testing-library/react-native"
+import { act, render, fireEvent, within } from "@testing-library/react-native"
 import { DEFAULT_SETTINGS, API_TEMPLATES, Settings } from "../../types/global"
 
 // --- Mocks ---
@@ -214,12 +214,6 @@ describe("ApiSettingsScreen", () => {
       expect(getByDisplayValue("bearing")).toBeTruthy() // bear -> bearing
     })
 
-    it("switching template triggers immediate save", () => {
-      renderWithTemplate("traccar")
-
-      expect(mockImmediateSaveAndRestart).toHaveBeenCalled()
-    })
-
     it("switching back to Custom preserves current field map", () => {
       const { getByDisplayValue, rerender } = renderWithTemplate("phonetrack")
       expect(getByDisplayValue("speed")).toBeTruthy()
@@ -265,14 +259,6 @@ describe("ApiSettingsScreen", () => {
 
       expect(getByText("Sends the fields as a JSON body")).toBeTruthy()
       expect(getByText("Sends the fields as URL query parameters")).toBeTruthy()
-    })
-
-    it("switching method triggers immediate save", () => {
-      const { getByText } = renderScreen()
-
-      fireEvent.press(getByText(/^GET$/))
-
-      expect(mockImmediateSaveAndRestart).toHaveBeenCalled()
     })
 
     it("calls the example a request under GET, because a GET carries no payload", () => {
@@ -381,6 +367,211 @@ describe("ApiSettingsScreen", () => {
       const { getByTestId } = renderWithTemplate("dawarich", { syncInterval: 0 })
 
       expect(getByTestId("dawarich-mode-batch").props.accessibilityState.disabled).toBe(true)
+    })
+  })
+
+  describe("what gets saved", () => {
+    const dawarich = {
+      apiTemplate: "dawarich" as const,
+      fieldMap: API_TEMPLATES.dawarich.fieldMap,
+      customFields: API_TEMPLATES.dawarich.customFields,
+      syncInterval: 300
+    }
+
+    /** The settings the last call to one of the two save functions stores and restarts tracking with. */
+    async function savedBy(save: jest.Mock): Promise<Settings> {
+      const [store, restart] = save.mock.calls[save.mock.calls.length - 1]
+      await store()
+      await restart()
+      const stored = mockSetSettings.mock.calls[mockSetSettings.mock.calls.length - 1][0]
+      expect(mockRestartTracking).toHaveBeenLastCalledWith(stored)
+      return stored
+    }
+
+    it("a template brings its fields, method and Dawarich mode and leaves every other setting", async () => {
+      renderWithTemplate("traccar", {
+        ...dawarich,
+        dawarichMode: "batch",
+        sendInRegions: true,
+        endpoint: "https://a.b"
+      })
+
+      const { fieldMap, customFields, httpMethod } = API_TEMPLATES.traccar
+      expect(await savedBy(mockImmediateSaveAndRestart)).toEqual({
+        ...mockSettings,
+        apiTemplate: "traccar",
+        fieldMap,
+        customFields,
+        httpMethod: httpMethod ?? "POST",
+        dawarichMode: "single"
+      })
+    })
+
+    it("a template without a method of its own goes back to POST", async () => {
+      renderWithTemplate("dawarich", { httpMethod: "GET" })
+
+      expect((await savedBy(mockImmediateSaveAndRestart)).httpMethod).toBe("POST")
+    })
+
+    it("Custom keeps the fields and method and drops Dawarich's batch mode", async () => {
+      renderWithTemplate("custom", { ...dawarich, httpMethod: "GET", dawarichMode: "batch" })
+
+      expect(await savedBy(mockImmediateSaveAndRestart)).toEqual({
+        ...mockSettings,
+        apiTemplate: "custom",
+        dawarichMode: "single"
+      })
+    })
+
+    it("GET drops the batch mode, which needs POST", async () => {
+      const { getByTestId } = renderScreen({ ...dawarich, dawarichMode: "batch" })
+
+      fireEvent.press(getByTestId("http-method-get"))
+
+      expect(await savedBy(mockImmediateSaveAndRestart)).toEqual({
+        ...mockSettings,
+        httpMethod: "GET",
+        dawarichMode: "single"
+      })
+    })
+
+    it("batch mode swaps the untouched default field for the one a batch needs, and back", async () => {
+      const { getByTestId } = renderScreen(dawarich)
+
+      fireEvent.press(getByTestId("dawarich-mode-batch"))
+      expect(await savedBy(mockImmediateSaveAndRestart)).toEqual({
+        ...mockSettings,
+        dawarichMode: "batch",
+        customFields: [{ key: "device_id", value: "colota" }]
+      })
+
+      fireEvent.press(getByTestId("dawarich-mode-single"))
+      expect(await savedBy(mockImmediateSaveAndRestart)).toEqual({ ...mockSettings, dawarichMode: "single" })
+    })
+
+    it("batch mode leaves custom fields the user edited", async () => {
+      const customFields = [{ key: "tid", value: "AA" }]
+      const { getByTestId } = renderScreen({ ...dawarich, customFields })
+
+      fireEvent.press(getByTestId("dawarich-mode-batch"))
+
+      expect((await savedBy(mockImmediateSaveAndRestart)).customFields).toEqual(customFields)
+    })
+
+    it("a typed field name is trimmed and turns the template into Custom", async () => {
+      const { getByTestId } = renderScreen(dawarich)
+
+      fireEvent.changeText(getByTestId("field-lat"), " latitude ")
+
+      expect(mockImmediateSaveAndRestart).not.toHaveBeenCalled()
+      expect(await savedBy(mockDebouncedSaveAndRestart)).toEqual({
+        ...mockSettings,
+        apiTemplate: "custom",
+        fieldMap: { ...mockSettings.fieldMap, lat: "latitude" }
+      })
+    })
+
+    it("a custom value keeps the template, a custom key turns it into Custom", async () => {
+      const { getByTestId } = renderScreen(dawarich)
+
+      fireEvent.changeText(getByTestId("custom-value-0"), " waypoint ")
+      expect(await savedBy(mockDebouncedSaveAndRestart)).toMatchObject({
+        apiTemplate: "dawarich",
+        customFields: [{ key: "_type", value: "waypoint" }]
+      })
+
+      fireEvent.changeText(getByTestId("custom-key-0"), "kind")
+      expect(await savedBy(mockDebouncedSaveAndRestart)).toMatchObject({
+        apiTemplate: "custom",
+        customFields: [{ key: "kind", value: "waypoint" }]
+      })
+    })
+
+    it("a new custom field is saved once it has a key, and not as an empty row", async () => {
+      const { getByText, getByTestId } = renderScreen()
+
+      fireEvent.press(getByText("+ Add Field"))
+      expect(mockImmediateSaveAndRestart).not.toHaveBeenCalled()
+      expect(mockDebouncedSaveAndRestart).not.toHaveBeenCalled()
+
+      fireEvent.changeText(getByTestId("custom-value-0"), "AA")
+      expect((await savedBy(mockDebouncedSaveAndRestart)).customFields).toEqual([])
+
+      fireEvent.changeText(getByTestId("custom-key-0"), "tid")
+      expect((await savedBy(mockDebouncedSaveAndRestart)).customFields).toEqual([{ key: "tid", value: "AA" }])
+    })
+
+    it("removing a custom field turns the template into Custom", async () => {
+      const { getByTestId } = renderScreen(dawarich)
+
+      fireEvent.press(getByTestId("remove-custom-0"))
+
+      expect(await savedBy(mockImmediateSaveAndRestart)).toEqual({
+        ...mockSettings,
+        apiTemplate: "custom",
+        customFields: []
+      })
+    })
+
+    it("resetting one field leaves the others", async () => {
+      const fieldMap = { ...DEFAULT_SETTINGS.fieldMap, lat: "latitude", lon: "longitude" }
+      const { getByTestId } = renderScreen({ fieldMap })
+
+      fireEvent.press(getByTestId("reset-lat"))
+
+      expect((await savedBy(mockImmediateSaveAndRestart)).fieldMap).toEqual({
+        ...DEFAULT_SETTINGS.fieldMap,
+        lon: "longitude"
+      })
+    })
+
+    it("Reset all brings back the fields and custom fields of the template", async () => {
+      const { getByRole } = renderScreen({
+        ...dawarich,
+        fieldMap: { ...dawarich.fieldMap, lat: "latitude" },
+        customFields: [{ key: "tid", value: "AA" }]
+      })
+
+      fireEvent.press(getByRole("button", { name: "Reset all" }))
+
+      expect(await savedBy(mockImmediateSaveAndRestart)).toEqual({ ...mockSettings, ...dawarich })
+    })
+
+    it("saves nothing while two fields share a name", () => {
+      const { getByTestId } = renderScreen()
+
+      fireEvent.changeText(getByTestId("field-lat"), "lon")
+      expect(mockDebouncedSaveAndRestart).not.toHaveBeenCalled()
+      expect(mockCancelDebouncedSave).toHaveBeenCalledTimes(1)
+
+      fireEvent.press(getByTestId("inregions-toggle"))
+      fireEvent.press(getByTestId("http-method-get"))
+      expect(mockImmediateSaveAndRestart).not.toHaveBeenCalled()
+      expect(mockCancelDebouncedSave).toHaveBeenCalledTimes(1)
+    })
+
+    it("keeps a typed name on screen when a switch is tapped before the next render", () => {
+      const { getByTestId } = renderScreen()
+
+      const field = getByTestId("field-lat")
+      const toggle = getByTestId("inregions-toggle")
+      act(() => {
+        fireEvent.changeText(field, "latitude")
+        fireEvent.press(toggle)
+      })
+
+      expect(getByTestId("field-lat").props.value).toBe("latitude")
+      expect(getByTestId("inregions-toggle").props.accessibilityState.checked).toBe(true)
+    })
+
+    it("stores a switch turned on while a name was empty once the field has a name again", async () => {
+      const { getByTestId } = renderScreen()
+
+      fireEvent.changeText(getByTestId("field-lat"), "")
+      fireEvent.press(getByTestId("transitions-toggle"))
+      fireEvent.changeText(getByTestId("field-lat"), "lat")
+
+      expect(await savedBy(mockDebouncedSaveAndRestart)).toMatchObject({ sendTransitions: true })
     })
   })
 

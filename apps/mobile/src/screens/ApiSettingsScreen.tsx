@@ -13,7 +13,8 @@ import {
   ApiTemplateName,
   API_TEMPLATES,
   HttpMethod,
-  DawarichMode
+  DawarichMode,
+  Settings
 } from "../types/global"
 import { useTheme } from "../hooks/useTheme"
 import { useAutoSave } from "../hooks/useAutoSave"
@@ -51,23 +52,38 @@ import type { TranslationKey } from "../i18n/options"
 
 type LocalCustomField = CustomField & { id: number }
 
+/** The settings this screen edits, as they stand in its fields. */
+type Draft = Pick<
+  Settings,
+  "fieldMap" | "apiTemplate" | "httpMethod" | "dawarichMode" | "sendInRegions" | "sendTransitions"
+> & { customFields: LocalCustomField[] }
+
 const HTTP_METHOD_OPTIONS: { value: HttpMethod; subKey: TranslationKey }[] = [
   { value: "POST", subKey: "requestFormat.method.post.sub" },
   { value: "GET", subKey: "requestFormat.method.get.sub" }
 ]
 
-/**
- * Returns the reference field map for the current template.
- * Used for "Modified" badge comparison and "Reset" actions.
- */
-function getReferenceFieldMap(template: ApiTemplateName): FieldMap {
-  if (template === "custom") return DEFAULT_FIELD_MAP
-  return API_TEMPLATES[template].fieldMap
+/** What "Modified" compares with and "Reset" goes back to. */
+function referenceOf(template: ApiTemplateName): { fieldMap: FieldMap; customFields: CustomField[] } {
+  return template === "custom" ? { fieldMap: DEFAULT_FIELD_MAP, customFields: [] } : API_TEMPLATES[template]
 }
 
-function getReferenceCustomFields(template: ApiTemplateName): CustomField[] {
-  if (template === "custom") return []
-  return API_TEMPLATES[template].customFields
+function duplicateNames(fieldMap: FieldMap, customFields: CustomField[]): Set<string> {
+  const names = [...Object.values(fieldMap), ...customFields.map((f) => f.key)]
+  return findDuplicates(names.map((name) => name.trim()).filter(Boolean))
+}
+
+/** The draft as it is stored, or null while a mapped field has no name or two share one. */
+function storable(draft: Draft) {
+  const fieldMap = Object.fromEntries(
+    Object.entries(draft.fieldMap).map(([key, value]) => [key, value.trim()])
+  ) as FieldMap
+  if (Object.values(fieldMap).includes("") || duplicateNames(fieldMap, draft.customFields).size > 0) return null
+
+  const customFields = draft.customFields
+    .map((f) => ({ key: f.key.trim(), value: f.value.trim() }))
+    .filter((f) => f.key)
+  return { ...draft, fieldMap, customFields }
 }
 
 /**
@@ -80,29 +96,29 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
   const { t } = useTranslation()
 
   const nextIdRef = useRef(0)
-  const assignId = () => nextIdRef.current++
+  const withIds = (fields: CustomField[]) => fields.map((f) => ({ ...f, id: nextIdRef.current++ }))
 
-  const [localFieldMap, setLocalFieldMap] = useState<FieldMap>(settings.fieldMap || DEFAULT_FIELD_MAP)
-  const [localCustomFields, setLocalCustomFields] = useState<LocalCustomField[]>(() =>
-    (settings.customFields || []).map((f) => ({ ...f, id: assignId() }))
-  )
-  const [localTemplate, setLocalTemplate] = useState<ApiTemplateName>(settings.apiTemplate || "custom")
-  const [localHttpMethod, setLocalHttpMethod] = useState<HttpMethod>(settings.httpMethod || "POST")
-  const [localDawarichMode, setLocalDawarichMode] = useState<DawarichMode>(settings.dawarichMode || "single")
-  const [localSendInRegions, setLocalSendInRegions] = useState(settings.sendInRegions)
-  const [localSendTransitions, setLocalSendTransitions] = useState(settings.sendTransitions)
+  const [draft, setDraft] = useState<Draft>(() => ({
+    fieldMap: settings.fieldMap,
+    customFields: withIds(settings.customFields),
+    apiTemplate: settings.apiTemplate,
+    httpMethod: settings.httpMethod,
+    dawarichMode: settings.dawarichMode,
+    sendInRegions: settings.sendInRegions,
+    sendTransitions: settings.sendTransitions
+  }))
+  const { fieldMap, customFields, apiTemplate, httpMethod, dawarichMode } = draft
   const [copied, setCopied] = useState(false)
   const isInstantSync = settings.syncInterval === 0
-  const isGetMethod = localHttpMethod === "GET"
-  const showDawarichChip = localTemplate === "dawarich"
+  const isGetMethod = httpMethod === "GET"
   const batchDisabled = isInstantSync || isGetMethod
   const batchDisabledReason = isInstantSync
     ? t("requestFormat.dawarich.batch.needsInterval")
     : t("requestFormat.dawarich.batch.needsPost")
-  const inRegionsAvailable = supportsGeofenceReporting(localTemplate, localHttpMethod, localDawarichMode)
-  const inRegionsOn = inRegionsAvailable && localSendInRegions
-  const transitionsOn = inRegionsAvailable && localSendTransitions
-  const geofencesDisabledReason = isTraccarJsonFormat(localTemplate, localHttpMethod)
+  const inRegionsAvailable = supportsGeofenceReporting(apiTemplate, httpMethod, dawarichMode)
+  const inRegionsOn = inRegionsAvailable && draft.sendInRegions
+  const transitionsOn = inRegionsAvailable && draft.sendTransitions
+  const geofencesDisabledReason = isTraccarJsonFormat(apiTemplate, httpMethod)
     ? t("requestFormat.geofences.noTraccar")
     : t("requestFormat.geofences.needsPost")
   const inRegionsHint = inRegionsAvailable ? t("requestFormat.inRegions.hint") : geofencesDisabledReason
@@ -117,39 +133,20 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
     immediateSaveAndRestart
   } = useAutoSave()
 
-  const referenceFieldMap = getReferenceFieldMap(localTemplate)
+  const reference = referenceOf(apiTemplate)
+  const isModified = (key: keyof FieldMap) => fieldMap[key] !== reference.fieldMap[key]
+  const hasModifications = (Object.keys(reference.fieldMap) as Array<keyof FieldMap>).some(isModified)
 
-  /** Set of field keys that differ from the current template's defaults */
-  const modifiedFields = useMemo(() => {
-    const set = new Set<keyof FieldMap>()
-    for (const key of Object.keys(referenceFieldMap) as Array<keyof FieldMap>) {
-      if (localFieldMap[key] !== referenceFieldMap[key]) set.add(key)
-    }
-    return set
-  }, [localFieldMap, referenceFieldMap])
-
-  const hasModifications = modifiedFields.size > 0
-
-  /** Set of field names that appear more than once across field map values and custom field keys */
-  const duplicateFieldNames = useMemo(() => {
-    const allNames: string[] = []
-    for (const v of Object.values(localFieldMap)) {
-      if (v && v.trim()) allNames.push(v.trim())
-    }
-    for (const f of localCustomFields) {
-      if (f.key.trim()) allNames.push(f.key.trim())
-    }
-    return findDuplicates(allNames)
-  }, [localFieldMap, localCustomFields])
+  const duplicateFieldNames = useMemo(() => duplicateNames(fieldMap, customFields), [fieldMap, customFields])
 
   /** Example payload string showing all fields */
   const examplePayload = useMemo(() => {
-    const isTraccarJson = isTraccarJsonFormat(localTemplate, localHttpMethod)
-    const isOverland = isOverlandFormat(localTemplate, localDawarichMode)
+    const isTraccarJson = isTraccarJsonFormat(apiTemplate, httpMethod)
+    const isOverland = isOverlandFormat(apiTemplate, dawarichMode)
 
     if (isOverland) {
       const deviceId =
-        localCustomFields.find((f) => f.key === "device_id" || f.key === "tid" || f.key === "id")?.value ?? "colota"
+        customFields.find((f) => f.key === "device_id" || f.key === "tid" || f.key === "id")?.value ?? "colota"
       return JSON.stringify(
         buildOverlandBatchPayload({
           latitude: 52.12345,
@@ -170,7 +167,7 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
     }
 
     if (isTraccarJson) {
-      const deviceId = localCustomFields.find((f) => f.key === "id" || f.key === "device_id")?.value ?? "colota"
+      const deviceId = customFields.find((f) => f.key === "id" || f.key === "device_id")?.value ?? "colota"
       return JSON.stringify(
         buildTraccarJsonPayload({
           latitude: 52.12345,
@@ -192,22 +189,22 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
     const params: { key: string; value: string }[] = []
 
     // Custom static fields first
-    localCustomFields.forEach((f) => {
+    customFields.forEach((f) => {
       if (f.key) params.push({ key: f.key, value: f.value })
     })
 
     // All mapped fields with realistic example values
-    params.push({ key: localFieldMap.lat, value: "52.12345" })
-    params.push({ key: localFieldMap.lon, value: "-2.12345" })
-    params.push({ key: localFieldMap.acc, value: "15" })
-    if (localFieldMap.alt) params.push({ key: localFieldMap.alt, value: "380" })
-    if (localFieldMap.vel) params.push({ key: localFieldMap.vel, value: "5" })
-    if (localFieldMap.batt) params.push({ key: localFieldMap.batt, value: "85" })
-    if (localFieldMap.bs) params.push({ key: localFieldMap.bs, value: "2" })
-    if (localFieldMap.tst) params.push({ key: localFieldMap.tst, value: "1739362800" })
-    if (localFieldMap.bear) params.push({ key: localFieldMap.bear, value: "180.0" })
+    params.push({ key: fieldMap.lat, value: "52.12345" })
+    params.push({ key: fieldMap.lon, value: "-2.12345" })
+    params.push({ key: fieldMap.acc, value: "15" })
+    if (fieldMap.alt) params.push({ key: fieldMap.alt, value: "380" })
+    if (fieldMap.vel) params.push({ key: fieldMap.vel, value: "5" })
+    if (fieldMap.batt) params.push({ key: fieldMap.batt, value: "85" })
+    if (fieldMap.bs) params.push({ key: fieldMap.bs, value: "2" })
+    if (fieldMap.tst) params.push({ key: fieldMap.tst, value: "1739362800" })
+    if (fieldMap.bear) params.push({ key: fieldMap.bear, value: "180.0" })
 
-    if (localHttpMethod === "GET") {
+    if (httpMethod === "GET") {
       const query = params.map((p) => `${p.key}=${p.value}`).join("&")
       return `GET https://...?${query}`
     }
@@ -215,300 +212,82 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
     const entries = params.map((p) => `  "${p.key}": ${isNaN(Number(p.value)) ? `"${p.value}"` : p.value}`)
     if (inRegionsOn) entries.push(`  "inregions": ["Home"]`)
     return "{\n" + entries.join(",\n") + "\n}"
-  }, [localFieldMap, localCustomFields, localHttpMethod, localTemplate, localDawarichMode, inRegionsOn])
+  }, [fieldMap, customFields, httpMethod, apiTemplate, dawarichMode, inRegionsOn])
 
-  /**
-   * Build sanitized settings from current field map, custom fields, and template.
-   * Returns null if validation fails (empty field mappings).
-   */
-  const buildSanitizedSettings = useCallback(
-    (
-      newFieldMap: FieldMap,
-      newCustomFields: CustomField[],
-      newTemplate: ApiTemplateName,
-      newHttpMethod: HttpMethod,
-      newDawarichMode: DawarichMode
-    ) => {
-      const sanitizedMap = Object.fromEntries(
-        Object.entries(newFieldMap).map(([key, value]) => [key, value.trim()])
-      ) as FieldMap
+  /** Applies an edit and saves the draft: a typed one after a pause, any other at once. */
+  const change = (edit: Partial<Draft>, typed = false) => {
+    // Onto the latest draft, so two edits before a render both stay on screen.
+    setDraft((latest) => ({ ...latest, ...edit }))
 
-      if (Object.values(sanitizedMap).some((v) => v === "")) {
-        return null
-      }
+    const stored = storable({ ...draft, ...edit })
+    if (!stored) {
+      if (typed) cancelDebouncedSave()
+      return
+    }
+    const newSettings = { ...settings, ...stored }
+    const save = typed ? debouncedSaveAndRestart : immediateSaveAndRestart
+    save(
+      () => setSettings(newSettings),
+      () => restartTracking(newSettings)
+    )
+  }
 
-      // Block saving when duplicate field names exist
-      const allNames: string[] = [
-        ...Object.values(sanitizedMap).filter((v) => v),
-        ...newCustomFields.map((f) => f.key.trim()).filter((k) => k)
-      ]
-      if (new Set(allNames).size !== allNames.length) {
-        return null
-      }
+  const handleTemplateChange = (template: ApiTemplateName) => {
+    // Back to "single" on leaving Dawarich, or picking it again later would silently bring batch back.
+    const nextMode = template === "dawarich" ? dawarichMode : "single"
+    if (template === "custom") {
+      change({ apiTemplate: template, dawarichMode: nextMode })
+      return
+    }
 
-      const sanitizedCustomFields = newCustomFields
-        .map((f) => ({ key: f.key.trim(), value: f.value.trim() }))
-        .filter((f) => f.key.length > 0)
+    const tmpl = API_TEMPLATES[template]
+    change({
+      apiTemplate: template,
+      fieldMap: tmpl.fieldMap,
+      customFields: withIds(tmpl.customFields),
+      httpMethod: tmpl.httpMethod ?? "POST",
+      dawarichMode: nextMode
+    })
+  }
 
-      return {
-        ...settings,
-        fieldMap: sanitizedMap,
-        customFields: sanitizedCustomFields,
-        apiTemplate: newTemplate,
-        httpMethod: newHttpMethod,
-        dawarichMode: newDawarichMode,
-        sendInRegions: localSendInRegions,
-        sendTransitions: localSendTransitions
-      }
-    },
-    [settings, localSendInRegions, localSendTransitions]
-  )
-
-  /**
-   * Debounced save + restart for continuous changes (typing)
-   */
-  const debouncedSave = useCallback(
-    (
-      newFieldMap: FieldMap,
-      newCustomFields: CustomField[],
-      newTemplate: ApiTemplateName,
-      newHttpMethod: HttpMethod,
-      newDawarichMode: DawarichMode
-    ) => {
-      const newSettings = buildSanitizedSettings(
-        newFieldMap,
-        newCustomFields,
-        newTemplate,
-        newHttpMethod,
-        newDawarichMode
-      )
-      if (!newSettings) {
-        cancelDebouncedSave()
-        return
-      }
-
-      debouncedSaveAndRestart(
-        () => setSettings(newSettings),
-        () => restartTracking(newSettings)
-      )
-    },
-    [buildSanitizedSettings, setSettings, restartTracking, debouncedSaveAndRestart, cancelDebouncedSave]
-  )
-
-  /**
-   * Immediate save + restart for discrete changes (template switch, reset, remove)
-   */
-  const saveImmediately = useCallback(
-    (
-      newFieldMap: FieldMap,
-      newCustomFields: CustomField[],
-      newTemplate: ApiTemplateName,
-      newHttpMethod: HttpMethod,
-      newDawarichMode: DawarichMode
-    ) => {
-      const newSettings = buildSanitizedSettings(
-        newFieldMap,
-        newCustomFields,
-        newTemplate,
-        newHttpMethod,
-        newDawarichMode
-      )
-      if (!newSettings) return
-
-      immediateSaveAndRestart(
-        () => setSettings(newSettings),
-        () => restartTracking(newSettings)
-      )
-    },
-    [buildSanitizedSettings, setSettings, restartTracking, immediateSaveAndRestart]
-  )
-
-  /**
-   * Handles template selection — applies the template's field map, custom fields, and HTTP method.
-   */
-  const handleTemplateChange = useCallback(
-    (template: ApiTemplateName) => {
-      setLocalTemplate(template)
-
-      // Reset to "single" when leaving dawarich so the saved value doesn't silently
-      // flip behavior the next time the user picks dawarich again.
-      const nextDawarichMode: DawarichMode = template === "dawarich" ? localDawarichMode : "single"
-      if (nextDawarichMode !== localDawarichMode) setLocalDawarichMode(nextDawarichMode)
-
-      if (template === "custom") {
-        saveImmediately(localFieldMap, localCustomFields, template, localHttpMethod, nextDawarichMode)
-        return
-      }
-
-      const tmpl = API_TEMPLATES[template]
-      const method = tmpl.httpMethod ?? "POST"
-      const newCustomFields = tmpl.customFields.map((f) => ({ ...f, id: assignId() }))
-      setLocalFieldMap(tmpl.fieldMap)
-      setLocalCustomFields(newCustomFields)
-      setLocalHttpMethod(method)
-      saveImmediately(tmpl.fieldMap, newCustomFields, template, method, nextDawarichMode)
-    },
-    [localFieldMap, localCustomFields, localHttpMethod, localDawarichMode, saveImmediately]
-  )
-
-  // The picker hands its choice back through the route. Clearing the param afterwards stops the
-  // effect re-applying it on every later render of this screen.
-  const incomingTemplate = route.params?.template
+  // The picker hands its choice back through the route. Cleared after use, or a later render would apply it again.
   useEffect(() => {
-    if (!incomingTemplate) return
-    if (incomingTemplate !== localTemplate) handleTemplateChange(incomingTemplate)
+    const picked = route.params?.template
+    if (!picked) return
+    if (picked !== apiTemplate) handleTemplateChange(picked)
     navigation.setParams({ template: undefined })
-  }, [incomingTemplate, localTemplate, handleTemplateChange, navigation])
+  })
 
-  /**
-   * Handles field value changes with auto-save.
-   * Switching to "custom" template if a known template was selected.
-   */
-  const handleFieldChange = useCallback(
-    (key: keyof FieldMap, value: string) => {
-      const newFieldMap = { ...localFieldMap, [key]: value }
-      setLocalFieldMap(newFieldMap)
+  const handleCustomFieldChange = (id: number, edit: Partial<CustomField>) => {
+    change(
+      {
+        customFields: customFields.map((f) => (f.id === id ? { ...f, ...edit } : f)),
+        // Another value still fits the template, another key doesn't.
+        ...(edit.key !== undefined && { apiTemplate: "custom" })
+      },
+      true
+    )
+  }
 
-      const newTemplate = localTemplate !== "custom" ? "custom" : localTemplate
-      if (newTemplate !== localTemplate) setLocalTemplate(newTemplate)
+  const addCustomField = () => {
+    const [added] = withIds([{ key: "", value: "" }])
+    setDraft((latest) => ({ ...latest, customFields: [...latest.customFields, added] }))
+  }
 
-      debouncedSave(newFieldMap, localCustomFields, newTemplate, localHttpMethod, localDawarichMode)
-    },
-    [localFieldMap, localCustomFields, localTemplate, localHttpMethod, localDawarichMode, debouncedSave]
-  )
+  const handleHttpMethodChange = (method: HttpMethod) => {
+    // Batch needs POST.
+    change({ httpMethod: method, dawarichMode: method === "GET" ? "single" : dawarichMode })
+  }
 
-  /**
-   * Reset single field to current template default
-   */
-  const handleResetField = useCallback(
-    (key: keyof FieldMap) => {
-      const newFieldMap = { ...localFieldMap, [key]: referenceFieldMap[key] }
-      setLocalFieldMap(newFieldMap)
-      saveImmediately(newFieldMap, localCustomFields, localTemplate, localHttpMethod, localDawarichMode)
-    },
-    [
-      localFieldMap,
-      localCustomFields,
-      localTemplate,
-      localHttpMethod,
-      localDawarichMode,
-      referenceFieldMap,
-      saveImmediately
-    ]
-  )
-
-  /**
-   * Resets all fields to current template defaults
-   */
-  const handleResetAll = useCallback(() => {
-    const refFields = getReferenceCustomFields(localTemplate).map((f) => ({ ...f, id: assignId() }))
-    setLocalFieldMap(referenceFieldMap)
-    setLocalCustomFields(refFields)
-    saveImmediately(referenceFieldMap, refFields, localTemplate, localHttpMethod, localDawarichMode)
-  }, [referenceFieldMap, localTemplate, localHttpMethod, localDawarichMode, saveImmediately])
-
-  // --- Custom Fields handlers ---
-
-  const handleAddCustomField = useCallback(() => {
-    const newFields = [...localCustomFields, { key: "", value: "", id: assignId() }]
-    setLocalCustomFields(newFields)
-  }, [localCustomFields])
-
-  const handleCustomFieldChange = useCallback(
-    (id: number, field: "key" | "value", text: string) => {
-      const newFields = localCustomFields.map((f) => (f.id === id ? { ...f, [field]: text } : f))
-      setLocalCustomFields(newFields)
-
-      // Only reset template when changing a key, not a value
-      let newTemplate = localTemplate
-      if (field === "key" && localTemplate !== "custom") {
-        newTemplate = "custom"
-        setLocalTemplate(newTemplate)
-      }
-
-      debouncedSave(localFieldMap, newFields, newTemplate, localHttpMethod, localDawarichMode)
-    },
-    [localCustomFields, localFieldMap, localTemplate, localHttpMethod, localDawarichMode, debouncedSave]
-  )
-
-  const handleRemoveCustomField = useCallback(
-    (id: number) => {
-      const newFields = localCustomFields.filter((f) => f.id !== id)
-      setLocalCustomFields(newFields)
-
-      const newTemplate = localTemplate !== "custom" ? "custom" : localTemplate
-      if (newTemplate !== localTemplate) setLocalTemplate(newTemplate)
-
-      saveImmediately(localFieldMap, newFields, newTemplate, localHttpMethod, localDawarichMode)
-    },
-    [localCustomFields, localFieldMap, localTemplate, localHttpMethod, localDawarichMode, saveImmediately]
-  )
-
-  const handleHttpMethodChange = useCallback(
-    (method: HttpMethod) => {
-      setLocalHttpMethod(method)
-
-      // Batch requires POST; revert to single if the user picks GET while in batch
-      // so the saved state matches the disabled chip.
-      const nextDawarichMode: DawarichMode =
-        method === "GET" && localDawarichMode === "batch" ? "single" : localDawarichMode
-      if (nextDawarichMode !== localDawarichMode) setLocalDawarichMode(nextDawarichMode)
-
-      saveImmediately(localFieldMap, localCustomFields, localTemplate, method, nextDawarichMode)
-    },
-    [localFieldMap, localCustomFields, localTemplate, localDawarichMode, saveImmediately]
-  )
-
-  const handleDawarichModeChange = useCallback(
-    (mode: DawarichMode) => {
-      setLocalDawarichMode(mode)
-
-      // Reseed the default custom field on mode flip, but only when the list still
-      // matches the previous mode's default (i.e. the user hasn't edited it).
-      const prevDefault = mode === "batch" ? "_type" : "device_id"
-      const nextDefault = mode === "batch" ? "device_id" : "_type"
-      const nextDefaultValue = mode === "batch" ? "colota" : "location"
-      const looksLikeOldDefault = localCustomFields.length === 1 && localCustomFields[0]?.key === prevDefault
-      const newCustomFields = looksLikeOldDefault
-        ? [{ key: nextDefault, value: nextDefaultValue, id: assignId() }]
-        : localCustomFields
-      if (looksLikeOldDefault) setLocalCustomFields(newCustomFields)
-
-      saveImmediately(localFieldMap, newCustomFields, localTemplate, localHttpMethod, mode)
-    },
-    [localFieldMap, localCustomFields, localTemplate, localHttpMethod, saveImmediately]
-  )
-
-  const handleGeofenceToggle = useCallback(
-    (key: "sendInRegions" | "sendTransitions", value: boolean) => {
-      if (key === "sendInRegions") setLocalSendInRegions(value)
-      else setLocalSendTransitions(value)
-      const base = buildSanitizedSettings(
-        localFieldMap,
-        localCustomFields,
-        localTemplate,
-        localHttpMethod,
-        localDawarichMode
-      )
-      if (!base) return
-      const next = { ...base, [key]: value }
-      immediateSaveAndRestart(
-        () => setSettings(next),
-        () => restartTracking(next)
-      )
-    },
-    [
-      localFieldMap,
-      localCustomFields,
-      localTemplate,
-      localHttpMethod,
-      localDawarichMode,
-      buildSanitizedSettings,
-      immediateSaveAndRestart,
-      setSettings,
-      restartTracking
-    ]
-  )
+  const handleDawarichModeChange = (mode: DawarichMode) => {
+    // Swaps the mode's default custom field for the other's, unless the user edited the list.
+    const [oldKey, newField] =
+      mode === "batch"
+        ? ["_type", { key: "device_id", value: "colota" }]
+        : ["device_id", { key: "_type", value: "location" }]
+    const untouched = customFields.length === 1 && customFields[0].key === oldKey
+    change({ dawarichMode: mode, customFields: untouched ? withIds([newField]) : customFields })
+  }
 
   const handleCopyPayload = useCallback(async () => {
     try {
@@ -533,18 +312,18 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
           <Card rows>
             <ListItem
               testID="nav-backend-template"
-              label={localTemplate === "custom" ? t("common.custom") : API_TEMPLATES[localTemplate].label}
+              label={apiTemplate === "custom" ? t("common.custom") : API_TEMPLATES[apiTemplate].label}
               sub={t(
-                localTemplate === "custom" ? "template.custom.description" : API_TEMPLATES[localTemplate].descriptionKey
+                apiTemplate === "custom" ? "template.custom.description" : API_TEMPLATES[apiTemplate].descriptionKey
               )}
-              onPress={() => navigation.navigate("Backend Template", { selected: localTemplate })}
+              onPress={() => navigation.navigate("Backend Template", { selected: apiTemplate })}
             />
           </Card>
         </View>
 
         {/* HTTP Method Selector */}
         {/* Overland template is POST-only by spec; no need to expose the choice */}
-        {localTemplate !== "overland" && (
+        {apiTemplate !== "overland" && (
           <View style={styles.section}>
             <SectionTitle>{t("requestFormat.section.httpMethod")}</SectionTitle>
             <View accessibilityRole="radiogroup" style={styles.radioGroup}>
@@ -554,7 +333,7 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
                   testID={`http-method-${value.toLowerCase()}`}
                   label={value}
                   sub={t(subKey)}
-                  selected={localHttpMethod === value}
+                  selected={httpMethod === value}
                   onPress={() => handleHttpMethodChange(value)}
                 />
               ))}
@@ -563,7 +342,7 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
         )}
 
         {/* Dawarich Mode Selector (Dawarich template only) */}
-        {showDawarichChip && (
+        {apiTemplate === "dawarich" && (
           <View style={styles.section}>
             <SectionTitle>{t("requestFormat.section.dawarichMode")}</SectionTitle>
             <View accessibilityRole="radiogroup" style={styles.radioGroup}>
@@ -571,7 +350,7 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
                 testID="dawarich-mode-single"
                 label={t("requestFormat.dawarich.single")}
                 sub={t("requestFormat.dawarich.single.sub")}
-                selected={localDawarichMode === "single"}
+                selected={dawarichMode === "single"}
                 onPress={() => handleDawarichModeChange("single")}
               />
               <RadioRow
@@ -579,12 +358,12 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
                 label={t("requestFormat.dawarich.batch")}
                 sub={batchDisabled ? batchDisabledReason : t("requestFormat.dawarich.batch.sub")}
                 disabled={batchDisabled}
-                selected={localDawarichMode === "batch"}
+                selected={dawarichMode === "batch"}
                 onPress={() => handleDawarichModeChange("batch")}
               />
             </View>
             <Text style={[styles.templateHint, { color: colors.textSecondary }]}>
-              {localDawarichMode === "batch"
+              {dawarichMode === "batch"
                 ? t("requestFormat.dawarich.endpoint", { url: API_TEMPLATES.dawarich.batchEndpointExample })
                 : t("requestFormat.dawarich.endpoint", { url: API_TEMPLATES.dawarich.endpointExample })}
             </Text>
@@ -597,7 +376,7 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
             <SectionTitle>{t("requestFormat.section.fieldMappings")}</SectionTitle>
             {hasModifications && (
               <Pressable
-                onPress={handleResetAll}
+                onPress={() => change({ fieldMap: reference.fieldMap, customFields: withIds(reference.customFields) })}
                 hitSlop={HIT_SLOP_LG}
                 accessibilityRole="button"
                 android_ripple={{ color: colors.primaryDark + STATE_LAYER_ALPHA, borderless: true }}
@@ -610,8 +389,8 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
 
           <View style={[styles.fieldsCard, { backgroundColor: colors.card }]}>
             {(Object.keys(DEFAULT_FIELD_MAP) as Array<keyof FieldMap>).map((key, index) => {
-              const isFieldModified = modifiedFields.has(key)
-              const fieldValue = localFieldMap[key]?.trim()
+              const isFieldModified = isModified(key)
+              const fieldValue = fieldMap[key]?.trim()
               const isDuplicate = fieldValue != null && duplicateFieldNames.has(fieldValue)
               return (
                 <View key={key}>
@@ -643,9 +422,11 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
                           style={styles.fieldInput}
                           mono
                           error={fieldValue === "" ? t("requestFormat.emptyField") : isDuplicate}
-                          value={localFieldMap[key]}
-                          onChangeText={(text) => handleFieldChange(key, text)}
-                          placeholder={referenceFieldMap[key]}
+                          value={fieldMap[key]}
+                          onChangeText={(text) =>
+                            change({ fieldMap: { ...fieldMap, [key]: text }, apiTemplate: "custom" }, true)
+                          }
+                          placeholder={reference.fieldMap[key]}
                           autoCapitalize="none"
                           autoCorrect={false}
                         />
@@ -654,7 +435,7 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
                             icon={RotateCcw}
                             testID={`reset-${key}`}
                             accessibilityLabel={t("requestFormat.resetField", { key })}
-                            onPress={() => handleResetField(key)}
+                            onPress={() => change({ fieldMap: { ...fieldMap, [key]: reference.fieldMap[key] } })}
                           />
                         )}
                       </View>
@@ -675,10 +456,10 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
           </View>
 
           <View style={[styles.fieldsCard, { backgroundColor: colors.card }]}>
-            {localCustomFields.length === 0 ? (
+            {customFields.length === 0 ? (
               <Text style={[styles.emptyHint, { color: colors.textSecondary }]}>{t("requestFormat.custom.empty")}</Text>
             ) : (
-              localCustomFields.map((field, index) => {
+              customFields.map((field, index) => {
                 const isDuplicate = duplicateFieldNames.has(field.key.trim())
                 return (
                   <View key={field.id}>
@@ -690,7 +471,7 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
                         mono
                         error={isDuplicate}
                         value={field.key}
-                        onChangeText={(text) => handleCustomFieldChange(field.id, "key", text)}
+                        onChangeText={(text) => handleCustomFieldChange(field.id, { key: text })}
                         placeholder={t("requestFormat.custom.keyPlaceholder")}
                         autoCapitalize="none"
                         autoCorrect={false}
@@ -701,7 +482,7 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
                         style={styles.customFieldInput}
                         mono
                         value={field.value}
-                        onChangeText={(text) => handleCustomFieldChange(field.id, "value", text)}
+                        onChangeText={(text) => handleCustomFieldChange(field.id, { value: text })}
                         placeholder={t("requestFormat.custom.valuePlaceholder")}
                         autoCapitalize="none"
                         autoCorrect={false}
@@ -711,16 +492,18 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
                         tone="danger"
                         testID={`remove-custom-${field.id}`}
                         accessibilityLabel={t("requestFormat.custom.remove")}
-                        onPress={() => handleRemoveCustomField(field.id)}
+                        onPress={() =>
+                          change({ customFields: customFields.filter((f) => f.id !== field.id), apiTemplate: "custom" })
+                        }
                       />
                     </View>
-                    {index < localCustomFields.length - 1 && <Divider />}
+                    {index < customFields.length - 1 && <Divider />}
                   </View>
                 )
               })
             )}
 
-            <Button title={t("requestFormat.custom.add")} onPress={handleAddCustomField} variant="secondary" />
+            <Button title={t("requestFormat.custom.add")} onPress={addCustomField} variant="secondary" />
           </View>
         </View>
 
@@ -743,7 +526,7 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
                 accessibilityLabel={t("requestFormat.inRegions")}
                 value={inRegionsOn}
                 disabled={!inRegionsAvailable}
-                onValueChange={(value) => handleGeofenceToggle("sendInRegions", value)}
+                onValueChange={(value) => change({ sendInRegions: value })}
                 testID="inregions-toggle"
               />
             </SettingRow>
@@ -752,7 +535,7 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
                 accessibilityLabel={t("requestFormat.transitions")}
                 value={transitionsOn}
                 disabled={!inRegionsAvailable}
-                onValueChange={(value) => handleGeofenceToggle("sendTransitions", value)}
+                onValueChange={(value) => change({ sendTransitions: value })}
                 testID="transitions-toggle"
               />
             </SettingRow>
@@ -762,9 +545,7 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
         {/* Example payload preview */}
         <View style={styles.exampleSection}>
           <SectionTitle>
-            {localHttpMethod === "GET"
-              ? t("requestFormat.section.exampleRequest")
-              : t("requestFormat.section.examplePayload")}
+            {isGetMethod ? t("requestFormat.section.exampleRequest") : t("requestFormat.section.examplePayload")}
           </SectionTitle>
           <View
             style={[
