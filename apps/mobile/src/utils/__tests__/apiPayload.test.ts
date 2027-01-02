@@ -44,6 +44,9 @@ describe("supportsGeofenceReporting", () => {
 })
 
 describe("examplePayload", () => {
+  const fieldsOf = (custom: Record<string, string>): CustomField[] =>
+    Object.entries(custom).map(([key, value]) => ({ key, value }))
+
   const settingsOf = (apiTemplate: ApiTemplateName, customFields: CustomField[] = []) => ({
     apiTemplate,
     customFields,
@@ -53,42 +56,51 @@ describe("examplePayload", () => {
     sendInRegions: false
   })
 
-  it("sends the custom fields first, then the point under the mapped names, with numbers unquoted", () => {
-    const settings = settingsOf("custom", [
-      { key: "_type", value: "location" },
-      { key: "", value: "no name yet" }
-    ])
-
-    expect(examplePayload({ ...settings, fieldMap: { ...DEFAULT_FIELD_MAP, lat: "latitude" } })).toBe(
-      `{
-  "_type": "location",
-  "latitude": 52.12345,
-  "lon": -2.12345,
-  "acc": 15,
-  "alt": 380,
-  "vel": 5,
-  "batt": 85,
-  "bs": 2,
-  "tst": 1739362800,
-  "bear": 180.0
-}`
-    )
-  })
-
-  it("leaves out an optional value the field map has no name for", () => {
-    const settings = { ...settingsOf("custom"), fieldMap: { lat: "lat", lon: "lon", acc: "acc", batt: "" } }
-
-    expect(JSON.parse(examplePayload(settings))).toEqual({ lat: 52.12345, lon: -2.12345, acc: 15 })
-  })
-
-  it("is a query string under GET", () => {
+  it("sends the custom fields first, then the point under the mapped names", () => {
     const settings = {
-      ...settingsOf("custom", [{ key: "id", value: "phone" }]),
-      httpMethod: "GET" as const,
-      fieldMap: { lat: "lat", lon: "lon", acc: "acc" }
+      ...settingsOf("custom", [
+        { key: "_type", value: "location" },
+        { key: "", value: "no name yet" }
+      ]),
+      fieldMap: { ...DEFAULT_FIELD_MAP, lat: "latitude" }
     }
 
-    expect(examplePayload(settings)).toBe("GET https://...?id=phone&lat=52.12345&lon=-2.12345&acc=15")
+    expect(Object.entries(JSON.parse(examplePayload(settings)))).toEqual([
+      ["_type", "location"],
+      ["latitude", 52.12345],
+      ["lon", -2.12345],
+      ["acc", 15],
+      ["alt", 380],
+      ["vel", 5],
+      ["batt", 85],
+      ["bs", 1],
+      ["tst", 1739365200],
+      ["bear", 180]
+    ])
+  })
+
+  it("keeps the value of a custom field a string, as the app sends it", () => {
+    const custom = { id: "1234", tid: "", note: 'a "b"' }
+
+    expect(JSON.parse(examplePayload(settingsOf("custom", fieldsOf(custom))))).toMatchObject(custom)
+  })
+
+  it("uses the default name for a value the field map has no name for, as the app does", () => {
+    const settings = { ...settingsOf("custom"), fieldMap: { lat: "latitude", lon: "lon", acc: "acc" } }
+
+    expect(JSON.parse(examplePayload(settings))).toMatchObject({ latitude: 52.12345, alt: 380, batt: 85 })
+  })
+
+  it("is an encoded query string under GET, without the geofences", () => {
+    const settings = {
+      ...settingsOf("custom", fieldsOf({ id: "my phone&x" })),
+      httpMethod: "GET" as const,
+      sendInRegions: true
+    }
+
+    expect(examplePayload(settings)).toBe(
+      "GET https://...?id=my%20phone%26x&lat=52.12345&lon=-2.12345&acc=15&alt=380&vel=5&batt=85&bs=1&tst=1739365200&bear=180"
+    )
   })
 
   it("names the geofence beside the point, and on the feature in an Overland batch", () => {
@@ -100,7 +112,7 @@ describe("examplePayload", () => {
   })
 
   it("is an Overland batch with the coordinates as [lon, lat] and the device on the envelope", () => {
-    const body = JSON.parse(examplePayload(settingsOf("overland", [{ key: "device_id", value: "phone" }])))
+    const body = JSON.parse(examplePayload(settingsOf("overland", fieldsOf({ device_id: "phone" }))))
 
     expect(body).toEqual({
       locations: [
@@ -123,7 +135,7 @@ describe("examplePayload", () => {
   })
 
   it("is Traccar's JSON for a POST to Traccar", () => {
-    const body = JSON.parse(examplePayload(settingsOf("traccar", [{ key: "id", value: "phone" }])))
+    const body = JSON.parse(examplePayload(settingsOf("traccar", fieldsOf({ id: "phone" }))))
 
     expect(body).toEqual({
       location: {
@@ -136,19 +148,31 @@ describe("examplePayload", () => {
   })
 
   it("is the same batch for Dawarich in batch mode", () => {
-    const customFields = [{ key: "device_id", value: "phone" }]
+    const customFields = fieldsOf({ device_id: "phone" })
 
     expect(examplePayload({ ...settingsOf("dawarich", customFields), dawarichMode: "batch" })).toBe(
       examplePayload(settingsOf("overland", customFields))
     )
   })
 
-  it("takes the device from the fields other templates use", () => {
-    const deviceIn = (template: ApiTemplateName, key: string) =>
-      JSON.parse(examplePayload(settingsOf(template, [{ key, value: "phone" }]))).device_id
+  it("carries every custom field on the Overland envelope and none in Traccar's JSON", () => {
+    const customFields = fieldsOf({ tid: "ab", token: "x" })
 
-    expect(["tid", "id"].map((key) => deviceIn("overland", key))).toEqual(["phone", "phone"])
-    expect(["device_id", "tid"].map((key) => deviceIn("traccar", key))).toEqual(["phone", "colota"])
+    expect(JSON.parse(examplePayload(settingsOf("overland", customFields)))).toMatchObject({ tid: "ab", token: "x" })
+    expect(Object.keys(JSON.parse(examplePayload(settingsOf("traccar", customFields))))).toEqual([
+      "location",
+      "device_id"
+    ])
+  })
+
+  it("takes the device from the same field as the app, whatever the order, and skips a blank one", () => {
+    const deviceOf = (template: ApiTemplateName, custom: Record<string, string>) =>
+      JSON.parse(examplePayload(settingsOf(template, fieldsOf(custom)))).device_id
+
+    expect(deviceOf("overland", { id: "c", tid: "b", device_id: "a" })).toBe("a")
+    expect(deviceOf("overland", { id: "c", tid: "b", device_id: " " })).toBe("b")
+    expect(deviceOf("traccar", { device_id: "a", id: "c" })).toBe("c")
+    expect(deviceOf("traccar", { device_id: "a", id: "" })).toBe("a")
   })
 
   it("calls the device colota while no custom field names it", () => {

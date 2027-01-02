@@ -1,4 +1,4 @@
-import type { CustomField, FieldMap, Settings } from "../types/global"
+import type { FieldMap, Settings } from "../types/global"
 
 /** Returns true when the active settings require Traccar JSON POST format. */
 export function isTraccarJsonFormat(apiTemplate: string, httpMethod: string): boolean {
@@ -18,16 +18,19 @@ export function supportsGeofenceReporting(apiTemplate: string, httpMethod: strin
 
 const EXAMPLE_TIME = "2025-02-12T13:00:00Z"
 
-const OPTIONAL_VALUES: [keyof FieldMap, string][] = [
-  ["alt", "380"],
-  ["vel", "5"],
-  ["batt", "85"],
-  ["bs", "2"],
-  ["tst", "1739362800"],
-  ["bear", "180.0"]
-]
+const EXAMPLE_POINT: Record<keyof FieldMap, number> = {
+  lat: 52.12345,
+  lon: -2.12345,
+  acc: 15,
+  alt: 380,
+  vel: 5,
+  batt: 85,
+  bs: 1,
+  tst: Date.parse(EXAMPLE_TIME) / 1000,
+  bear: 180
+}
 
-/** The request shown on Request format, for one example point. */
+/** The request shown on Request format, for one example point. Mirrors PayloadBuilder. */
 export function examplePayload(
   settings: Pick<
     Settings,
@@ -35,52 +38,51 @@ export function examplePayload(
   >
 ): string {
   const { fieldMap, customFields, apiTemplate, httpMethod, dawarichMode, sendInRegions } = settings
+  const custom = Object.fromEntries(customFields.filter((f) => f.key).map((f) => [f.key, f.value]))
+  const inRegions = sendInRegions ? { inregions: ["Home"] } : {}
 
-  if (isOverlandFormat(apiTemplate, dawarichMode)) return overlandExample(customFields, sendInRegions)
-  if (isTraccarJsonFormat(apiTemplate, httpMethod)) return traccarExample(customFields)
+  if (isOverlandFormat(apiTemplate, dawarichMode)) return toJson(overlandBody(custom, inRegions))
+  if (isTraccarJsonFormat(apiTemplate, httpMethod)) return toJson(traccarBody(custom))
 
-  const fields = [
-    ...customFields.filter((f) => f.key).map((f) => [f.key, f.value]),
-    [fieldMap.lat, "52.12345"],
-    [fieldMap.lon, "-2.12345"],
-    [fieldMap.acc, "15"],
-    ...OPTIONAL_VALUES.filter(([key]) => fieldMap[key]).map(([key, value]) => [fieldMap[key], value])
-  ]
-  if (httpMethod === "GET") return `GET https://...?${fields.map(([name, value]) => `${name}=${value}`).join("&")}`
-
-  const lines = fields.map(([name, value]) => `  "${name}": ${isNaN(Number(value)) ? `"${value}"` : value}`)
-  if (sendInRegions) lines.push(`  "inregions": ["Home"]`)
-  return `{\n${lines.join(",\n")}\n}`
+  const mapped = Object.entries(EXAMPLE_POINT).map(([key, value]) => [fieldMap[key as keyof FieldMap] || key, value])
+  const body: Record<string, string | number> = { ...custom, ...Object.fromEntries(mapped) }
+  if (httpMethod === "GET") {
+    const query = Object.entries(body).map(
+      ([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(value)}`
+    )
+    return `GET https://...?${query.join("&")}`
+  }
+  return toJson({ ...body, ...inRegions })
 }
 
-function deviceIdOf(customFields: CustomField[], names: string[]): string {
-  return customFields.find((f) => names.includes(f.key))?.value ?? "colota"
-}
+const toJson = (body: object) => JSON.stringify(body, null, 2)
 
-function overlandExample(customFields: CustomField[], inRegions: boolean): string {
+function overlandBody(custom: Record<string, string | undefined>, inRegions: object) {
+  const { lat, lon, acc, alt, vel, batt, bear } = EXAMPLE_POINT
   const feature = {
     type: "Feature",
-    geometry: { type: "Point", coordinates: [-2.12345, 52.12345] },
+    geometry: { type: "Point", coordinates: [lon, lat] },
     properties: {
       timestamp: EXAMPLE_TIME,
-      horizontal_accuracy: 15,
-      altitude: 380,
-      speed: 5,
-      course: 180,
-      battery_level: 0.85,
+      horizontal_accuracy: acc,
+      altitude: alt,
+      speed: vel,
+      course: bear,
+      battery_level: batt / 100,
       battery_state: "unplugged",
-      ...(inRegions && { inregions: ["Home"] })
+      ...inRegions
     }
   }
-  const body = { locations: [feature], device_id: deviceIdOf(customFields, ["device_id", "tid", "id"]) }
-  return JSON.stringify(body, null, 2)
+  const deviceId = [custom.device_id, custom.tid, custom.id].find((id) => id?.trim()) ?? "colota"
+  return { locations: [feature], ...custom, device_id: deviceId }
 }
 
-function traccarExample(customFields: CustomField[]): string {
+function traccarBody(custom: Record<string, string | undefined>) {
+  const { lat, lon, acc, alt, vel, batt, bear } = EXAMPLE_POINT
   const location = {
     timestamp: EXAMPLE_TIME,
-    coords: { latitude: 52.12345, longitude: -2.12345, accuracy: 15, altitude: 380, speed: 5, heading: 180 },
-    battery: { level: 0.85, is_charging: false }
+    coords: { latitude: lat, longitude: lon, accuracy: acc, altitude: alt, speed: vel, heading: bear },
+    battery: { level: batt / 100, is_charging: false }
   }
-  return JSON.stringify({ location, device_id: deviceIdOf(customFields, ["id", "device_id"]) }, null, 2)
+  return { location, device_id: custom.id?.trim() ? custom.id : (custom.device_id ?? "colota") }
 }

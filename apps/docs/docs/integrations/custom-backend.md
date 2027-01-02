@@ -28,7 +28,7 @@ HTTPS is required for public endpoints. HTTP is restricted to private/local addr
   "batt": 85,
   "bs": 2,
   "tst": 1704067200,
-  "bear": 0.0
+  "bear": 0
 }
 ```
 

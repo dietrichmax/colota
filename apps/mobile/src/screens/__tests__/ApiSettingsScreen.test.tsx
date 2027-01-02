@@ -612,7 +612,7 @@ describe("ApiSettingsScreen", () => {
 
       fireEvent.press(getByTestId("inregions-toggle"))
 
-      expect(getByText(/"inregions": \["Home"\]/)).toBeTruthy()
+      expect(getByText(/"inregions": \[\s*"Home"\s*\]/)).toBeTruthy()
     })
 
     it("puts inregions on the Overland feature, where the batch carries per-point fields", () => {
