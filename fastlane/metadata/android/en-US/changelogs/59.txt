@@ -5,7 +5,7 @@
 - Points no longer count as sent when the server redirects to a login page. Colota doesn't follow redirects anymore, so enter the final address
 - Map credits open https links only. Any other credit shows as text
 - Fixed a rare crash when restoring a backup while tracking is on
-- While a backup is being restored, you can't start tracking or change geofences and profiles. Starting could crash the app, and the changes were lost
+- While a backup is being restored, you can't start tracking, use Sync now or change geofences and profiles. Starting or syncing could crash the app, and the changes were lost
 - An import error in the log no longer quotes the file. A user and password in the endpoint address are masked there
 - Restoring a backup and reading an import file stop with a message before the storage is full
 - Test connection sends the battery, altitude and speed of your latest point instead of 0

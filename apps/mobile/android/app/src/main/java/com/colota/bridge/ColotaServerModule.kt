@@ -373,6 +373,7 @@ class ColotaServerModule internal constructor(
     @ReactMethod
     fun syncNow(promise: Promise) {
         try {
+            check(!DatabaseHelper.isRestoring) { "A backup is being restored" }
             reactApplicationContext.startForegroundService(
                 Intent(reactApplicationContext, LocationForegroundService::class.java)
                     .setAction(LocationForegroundService.ACTION_SYNC_COLOTA)
