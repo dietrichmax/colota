@@ -60,7 +60,6 @@ const PAIRS: Pair[] = [
   ["info", "card", TEXT],
   ["border", "background", UI],
   ["border", "card", UI],
-  ["border", "well", UI],
   ["border", "surfaceRaised", UI],
   ["success", "background", UI],
   ["success", "card", UI],
@@ -77,8 +76,7 @@ const DEFERRED: Record<string, Record<string, number>> = {
   },
   "wallpaper dark": {
     "error on card": 4.32,
-    "info on card": 4.33,
-    "border on well": 2.95
+    "info on card": 4.33
   }
 }
 

@@ -38,26 +38,16 @@ describe("TextField", () => {
     expect(focused.borderWidth + focused.paddingHorizontal).toBe(15)
   })
 
-  it("rests without a ring and grows one on focus and on error", () => {
-    // A border marks state, so the resting field is a fill. The ring's width is what the box
-    // gives back in padding, or the text would jump sideways as you tap in.
+  it("has a thin outline at rest and a thicker one on focus and on error", () => {
     const { getByTestId, rerender } = render(<TextField label="Server address" testID="server-input" />)
-    expect(flat(getByTestId("server-input-box")).borderWidth).toBe(0)
+    const box = () => flat(getByTestId("server-input-box"))
+    expect(box()).toMatchObject({ borderWidth: 1, borderColor: lightColors.border })
 
     fireEvent(getByTestId("server-input"), "focus")
-    expect(flat(getByTestId("server-input-box")).borderWidth).toBe(2)
-    expect(flat(getByTestId("server-input-box")).borderColor).toBe(lightColors.primary)
+    expect(box()).toMatchObject({ borderWidth: 2, borderColor: lightColors.primary })
 
     rerender(<TextField label="Server address" testID="server-input" error="Public hosts need https" />)
-    expect(flat(getByTestId("server-input-box")).borderColor).toBe(lightColors.error)
-  })
-
-  it("can be asked for a resting outline, which it does not draw otherwise", () => {
-    const { getByTestId } = render(<TextField label="Server address" testID="server-input" border />)
-    const style = flat(getByTestId("server-input-box"))
-
-    expect(style.borderWidth).toBe(1)
-    expect(style.borderColor).toBe(lightColors.border)
+    expect(box()).toMatchObject({ borderWidth: 2, borderColor: lightColors.error })
   })
 
   it("reads the error out with the field name, because the ring alone is colour", () => {
@@ -89,7 +79,7 @@ describe("TextField", () => {
     const input = getByTestId("server-input")
     expect(input.props.editable).toBe(false)
     expect(flat(input).color).toBe(lightColors.textDisabled)
-    expect(flat(getByTestId("server-input-box")).borderWidth).toBe(0)
+    expect(flat(getByTestId("server-input-box")).borderColor).toBe(lightColors.divider)
   })
 
   it("passes keyboard and autofill props through to the input", () => {
@@ -128,13 +118,17 @@ describe("TextField", () => {
     expect(flat(getByTestId("server-input")).fontFamily).toBe("monospace")
   })
 
-  it("recesses into its card rather than punching through to the ground behind it", () => {
-    // The fill was colors.background, so a field cut a hole the colour of the screen behind
-    // its card and a card holding fields read as a different tone from one that did not.
+  it("has no fill, because a fill marks a thing to press", () => {
     const { getByTestId } = render(<TextField label="Server address" testID="server-input" />)
+    expect(flat(getByTestId("server-input-box")).backgroundColor).toBeUndefined()
+  })
 
-    expect(flat(getByTestId("server-input-box")).backgroundColor).toBe(lightColors.well)
-    expect(flat(getByTestId("server-input-box")).backgroundColor).not.toBe(lightColors.background)
+  it("centers a number on its own and starts it at the left when a unit follows", () => {
+    const { getByTestId, rerender } = render(<TextField accessibilityLabel="Priority" testID="number" figure />)
+    expect(flat(getByTestId("number")).textAlign).toBe("center")
+
+    rerender(<TextField accessibilityLabel="Radius" testID="number" figure unit="m" />)
+    expect(flat(getByTestId("number")).textAlign).toBeUndefined()
   })
 })
 
@@ -153,6 +147,13 @@ describe("SelectField", () => {
 
     fireEvent.press(getByTestId("device"))
     expect(onPress).toHaveBeenCalled()
+  })
+
+  it("is filled, since it is pressed and not typed in", () => {
+    const { getByTestId } = render(
+      <SelectField label="Device" placeholder="Pick a device" onPress={() => {}} testID="device" />
+    )
+    expect(flat(getByTestId("device-box"))).toMatchObject({ backgroundColor: lightColors.well, borderWidth: 0 })
   })
 
   // Same rule as TextField: the ring marks the error and the padding gives its width back.
