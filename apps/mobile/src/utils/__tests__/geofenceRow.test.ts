@@ -22,21 +22,26 @@ const zone = (overrides: Partial<Geofence> = {}): Geofence => ({
 })
 
 describe("zoneRowSub", () => {
-  it("names the radius and every pause mode that is on, so the row says what the zone does", () => {
+  it("says that a zone isn't recorded and when GPS turns off there", () => {
+    expect(zoneRowSub(zone(), false)).toBe("50m · Not recorded · GPS stays on")
+    expect(zoneRowSub(zone({ pauseOnWifi: true }), false)).toBe("50m · Not recorded · GPS off on WiFi")
+    expect(zoneRowSub(zone({ pauseOnMotionless: true }), false)).toBe("50m · Not recorded · GPS off without movement")
     expect(zoneRowSub(zone({ pauseOnWifi: true, pauseOnMotionless: true }), false)).toBe(
-      "50m · WiFi pause · motionless pause"
+      "50m · Not recorded · GPS off on WiFi or without movement"
     )
-    expect(zoneRowSub(zone({ pauseOnWifi: true }), false)).toBe("50m · WiFi pause")
-    expect(zoneRowSub(zone(), false)).toBe("50m")
   })
 
-  it("says recording continues when the master switch is off, since the modes do nothing then", () => {
+  it("leaves out the GPS options while the zone records", () => {
     expect(zoneRowSub(zone({ pauseTracking: false, pauseOnWifi: true, pauseOnMotionless: true }), false)).toBe(
-      "50m · recording continues"
+      "50m · Recorded as usual"
     )
   })
 
-  it("leads with Paused here for the zone you stand in, so the state survives an ellipsis", () => {
-    expect(zoneRowSub(zone({ pauseOnWifi: true }), true)).toBe("Paused here · 50m · WiFi pause")
+  it("starts with Paused here in the paused zone", () => {
+    expect(zoneRowSub(zone({ pauseOnWifi: true }), true)).toBe("Paused here · 50m · GPS off on WiFi")
+  })
+
+  it("leaves out Recorded as usual while tracking is still paused in the zone", () => {
+    expect(zoneRowSub(zone({ pauseTracking: false }), true)).toBe("Paused here · 50m")
   })
 })

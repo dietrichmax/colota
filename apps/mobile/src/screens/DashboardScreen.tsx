@@ -7,7 +7,7 @@ import React, { useEffect, useLayoutEffect, useState, useCallback, useMemo, useR
 import { StyleSheet, View, DeviceEventEmitter, AppState, StatusBar, useWindowDimensions } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useFocusEffect, useIsFocused } from "@react-navigation/native"
-import { ScreenProps } from "../types/global"
+import { PauseZone, ScreenProps } from "../types/global"
 import { useTheme } from "../hooks/useTheme"
 import { useActiveProfile } from "../hooks/useActiveProfile"
 import NativeLocationService from "../services/NativeLocationService"
@@ -47,8 +47,7 @@ export function DashboardScreen({ navigation }: ScreenProps) {
     navigation.setOptions({ headerShown: false })
   }, [navigation])
 
-  const [currentPauseZone, setCurrentPauseZone] = useState<string | null>(null)
-  const [pauseReason, setPauseReason] = useState<string | null>(null)
+  const [pauseZone, setPauseZone] = useState<PauseZone | null>(null)
   const [isBatteryCritical, setIsBatteryCritical] = useState(false)
   const [locationEnabled, setLocationEnabled] = useState(true)
   const [permissions, setPermissions] = useState<PermissionStatus | null>(null)
@@ -110,13 +109,10 @@ export function DashboardScreen({ navigation }: ScreenProps) {
 
   const updatePauseZone = useCallback(async () => {
     try {
-      const result = await NativeLocationService.checkCurrentPauseZone()
-      setCurrentPauseZone(result?.zoneName ?? null)
-      setPauseReason(result?.pauseReason ?? null)
+      setPauseZone(await NativeLocationService.checkCurrentPauseZone())
     } catch (err) {
       logger.error("[Dashboard] Failed to update pause zone:", err)
-      setCurrentPauseZone(null)
-      setPauseReason(null)
+      setPauseZone(null)
     }
   }, [])
 
@@ -199,21 +195,9 @@ export function DashboardScreen({ navigation }: ScreenProps) {
   }, [refreshPermissions])
 
   useEffect(() => {
-    const pauseZoneListener = DeviceEventEmitter.addListener(
-      "onPauseZoneChange",
-      (data: { entered: boolean; zoneName: string | null; pauseReason: string | null }) => {
-        if (data.entered) {
-          setCurrentPauseZone(data.zoneName)
-          setPauseReason(data.pauseReason)
-        } else {
-          setCurrentPauseZone(null)
-          setPauseReason(null)
-        }
-      }
-    )
-
+    const pauseZoneListener = DeviceEventEmitter.addListener("onPauseZoneChange", updatePauseZone)
     return () => pauseZoneListener.remove()
-  }, [])
+  }, [updatePauseZone])
 
   const bannerCondition = pickBannerCondition({ permissions, locationEnabled, isBatteryCritical, tracking })
 
@@ -261,7 +245,7 @@ export function DashboardScreen({ navigation }: ScreenProps) {
 
       <DashboardMap
         tracking={tracking}
-        activeZoneName={currentPauseZone}
+        pauseZone={pauseZone}
         lastKnown={lastKnown}
         cameraPadding={cameraPadding}
         controlsBottom={controlsBottom}
@@ -310,8 +294,8 @@ export function DashboardScreen({ navigation }: ScreenProps) {
           tracking={tracking}
           hasFix={hasFix}
           locationEnabled={locationEnabled}
-          activeZoneName={currentPauseZone}
-          pauseReason={pauseReason}
+          activeZoneName={pauseZone?.zoneName ?? null}
+          pauseReason={pauseZone?.pauseReason ?? null}
           activeProfileName={activeProfile?.name ?? activeProfileName}
           coords={dockCoords}
           lastKnown={lastKnown ?? null}

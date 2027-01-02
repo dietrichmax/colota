@@ -239,28 +239,26 @@ export function buildTrackPointsGeoJSON(
 }
 
 /**
- * Build geofence circle polygons + label points as separate FeatureCollections. `color` paints every circle, as a
- * named place's is, instead of each zone's pause colour.
+ * Builds the circles and labels of geofences. The zone with `pausedId` is `warning`, the others are `primary`.
  */
 export function buildGeofencesGeoJSON(
-  geofences: (Pick<Geofence, "name" | "lat" | "lon" | "radius"> & Partial<Pick<Geofence, "id" | "pauseTracking">>)[],
+  geofences: (Pick<Geofence, "name" | "lat" | "lon" | "radius"> & Partial<Pick<Geofence, "id">>)[],
   colors: ThemeColors,
-  color?: string
+  pausedId: number | null = null
 ): { fills: GeoJSON.FeatureCollection; labels: GeoJSON.FeatureCollection } {
   const fills: GeoJSON.Feature[] = []
   const labels: GeoJSON.Feature[] = []
 
   for (const zone of geofences) {
-    const fillColor = color ?? (zone.pauseTracking ? colors.warning : colors.info)
+    const fillColor = zone.id === pausedId ? colors.warning : colors.primary
     fills.push({
       type: "Feature",
       properties: {
         id: zone.id,
         name: zone.name,
         fillColor,
-        fillOpacity: 0.3,
+        fillOpacity: 0.12,
         strokeColor: fillColor,
-        pauseTracking: zone.pauseTracking,
         radius: zone.radius
       },
       geometry: createCirclePolygon([zone.lon, zone.lat], zone.radius)

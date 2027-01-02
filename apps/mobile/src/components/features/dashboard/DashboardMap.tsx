@@ -6,7 +6,7 @@
 import React, { useRef, useEffect, useMemo, useCallback, useState } from "react"
 import { View, StyleSheet, DeviceEventEmitter } from "react-native"
 import type { ViewPadding } from "@maplibre/maplibre-react-native"
-import { Geofence, LocationCoords } from "../../../types/global"
+import { Geofence, LocationCoords, PauseZone } from "../../../types/global"
 import { useTheme } from "../../../hooks/useTheme"
 import { useCoords } from "../../../contexts/TrackingProvider"
 import NativeLocationService from "../../../services/NativeLocationService"
@@ -41,7 +41,7 @@ export type LastKnownLocation = {
 
 type Props = {
   tracking: boolean
-  activeZoneName: string | null
+  pauseZone: PauseZone | null
   /** `undefined` until the screen has read the database, `null` when it holds no fix. */
   lastKnown: LastKnownLocation | null | undefined
   cameraPadding: ViewPadding
@@ -56,7 +56,7 @@ type Props = {
 const WORLD_CENTER: [number, number] = [0, 20]
 export function DashboardMap({
   tracking,
-  activeZoneName,
+  pauseZone,
   lastKnown,
   cameraPadding,
   controlsBottom,
@@ -196,7 +196,11 @@ export function DashboardMap({
     }
   }, [])
 
-  const geofenceData = useMemo(() => buildGeofencesGeoJSON(geofences ?? [], colors), [geofences, colors])
+  const pausedId = tracking ? (pauseZone?.zoneId ?? null) : null
+  const geofenceData = useMemo(
+    () => buildGeofencesGeoJSON(geofences ?? [], colors, pausedId),
+    [geofences, colors, pausedId]
+  )
 
   // The tiles wait for the database, so the map never opens on the world view and jumps to the fix a frame later.
   const settled = liveFix != null || lastKnown !== undefined
@@ -229,7 +233,7 @@ export function DashboardMap({
         <GeofenceLayers fills={geofenceData.fills} labels={geofenceData.labels} haloColor={colors.card} />
 
         {liveFix ? (
-          <UserLocationOverlay coords={liveFix} isPaused={!!activeZoneName} colors={colors} />
+          <UserLocationOverlay coords={liveFix} isPaused={pauseZone !== null} colors={colors} />
         ) : (
           staleCoords && <UserLocationOverlay coords={staleCoords} isPaused colors={colors} />
         )}

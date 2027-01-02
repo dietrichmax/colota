@@ -11,3 +11,4 @@
 - Test connection sends the battery, altitude and speed of your latest point instead of 0
 - Leaving a geofence over 1 km doesn't save a point at its center anymore. It made the trip longer than it was
 - If your map server doesn't have the font Noto Sans Bold, the map now still zooms to the day and shows stays as rings without numbers
+- The geofence list says whether a zone is recorded and when GPS turns off there. Zones that stop recording have a pause sign there. Only the zone you are paused in is orange, also on the map and the dashboard

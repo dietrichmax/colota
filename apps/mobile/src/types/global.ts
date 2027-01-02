@@ -49,6 +49,12 @@ export interface LocationCoords {
   sent?: number
 }
 
+export interface PauseZone {
+  zoneId?: number
+  zoneName: string
+  pauseReason: string | null
+}
+
 export interface Geofence {
   id?: number
   name: string

@@ -1368,8 +1368,11 @@
   "welcome.step2": "2. 配置服务器端点",
   "welcome.subtitle": "完成以下步骤即可开始：",
   "welcome.title": "欢迎使用 Colota",
-  "zone.motionlessPause": "无移动暂停",
+  "zone.gpsOffOnWifi": "连接 Wi-Fi 时关闭 GPS",
+  "zone.gpsOffOnWifiOrWithoutMovement": "连接 Wi-Fi 或无移动时关闭 GPS",
+  "zone.gpsOffWithoutMovement": "无移动时关闭 GPS",
+  "zone.gpsStaysOn": "GPS 保持开启",
+  "zone.notRecorded": "不记录",
   "zone.pausedHere": "已在此处暂停",
-  "zone.recordingContinues": "继续记录",
-  "zone.wifiPause": "Wi-Fi 暂停"
+  "zone.recordedAsUsual": "照常记录"
 }

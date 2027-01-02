@@ -1473,8 +1473,11 @@
   "welcome.step2": "2. サーバーのエンドポイントを設定",
   "welcome.subtitle": "次の手順で始めましょう：",
   "welcome.title": "Colota へようこそ",
-  "zone.motionlessPause": "動きなしによる一時停止",
+  "zone.gpsOffOnWifi": "Wi-Fi 接続時は GPS オフ",
+  "zone.gpsOffOnWifiOrWithoutMovement": "Wi-Fi 接続時または動きがないときは GPS オフ",
+  "zone.gpsOffWithoutMovement": "動きがないときは GPS オフ",
+  "zone.gpsStaysOn": "GPS はオンのまま",
+  "zone.notRecorded": "記録しない",
   "zone.pausedHere": "ここで一時停止中",
-  "zone.recordingContinues": "記録は続行中",
-  "zone.wifiPause": "Wi-Fi による一時停止"
+  "zone.recordedAsUsual": "通常どおり記録"
 }

@@ -1471,8 +1471,11 @@
   "welcome.step2": "2. Configura el endpoint de tu servidor",
   "welcome.subtitle": "Para empezar, completa estos pasos:",
   "welcome.title": "Bienvenido a Colota",
-  "zone.motionlessPause": "pausa por inmovilidad",
+  "zone.gpsOffOnWifi": "GPS apagado con WiFi",
+  "zone.gpsOffOnWifiOrWithoutMovement": "GPS apagado con WiFi o sin movimiento",
+  "zone.gpsOffWithoutMovement": "GPS apagado sin movimiento",
+  "zone.gpsStaysOn": "El GPS sigue encendido",
+  "zone.notRecorded": "No se registra",
   "zone.pausedHere": "En pausa aquí",
-  "zone.recordingContinues": "el registro continúa",
-  "zone.wifiPause": "pausa por WiFi"
+  "zone.recordedAsUsual": "Se registra como siempre"
 }

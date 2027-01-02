@@ -24,6 +24,8 @@ type ListItemProps = {
   trailing?: React.ReactNode
   /** The sub wraps once when 2, for a row that must carry a full sentence beside a control. */
   subLines?: 1 | 2
+  /** Tints the sub; the default is `textSecondary`. */
+  subColor?: string
   onPress: () => void
   testID?: string
   accessibilityRole?: "button" | "link"
@@ -40,6 +42,7 @@ export function ListItem({
   trailingIcon: TrailingIcon = ChevronRight,
   trailing,
   subLines = 1,
+  subColor,
   onPress,
   testID,
   accessibilityRole = "button",
@@ -72,7 +75,7 @@ export function ListItem({
         <Text style={[styles.label, { color: disabled ? colors.textDisabled : colors.text }]}>{label}</Text>
         {sub ? (
           <Text
-            style={[styles.sub, { color: disabled ? colors.textDisabled : colors.textSecondary }]}
+            style={[styles.sub, { color: disabled ? colors.textDisabled : (subColor ?? colors.textSecondary) }]}
             numberOfLines={subLines}
           >
             {sub}

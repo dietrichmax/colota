@@ -30,7 +30,7 @@ export function PlaceCircleMap({ latitude, longitude, radius, name, accessibilit
   const [ready, setReady] = useState(false)
 
   const layers = useMemo(
-    () => buildGeofencesGeoJSON([{ name, lat: latitude, lon: longitude, radius }], colors, colors.primary),
+    () => buildGeofencesGeoJSON([{ name, lat: latitude, lon: longitude, radius }], colors),
     [latitude, longitude, radius, name, colors]
   )
 

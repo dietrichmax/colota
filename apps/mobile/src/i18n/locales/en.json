@@ -1477,8 +1477,11 @@
   "welcome.step2": "2. Configure your server endpoint",
   "welcome.subtitle": "Get started by completing these steps:",
   "welcome.title": "Welcome to Colota",
-  "zone.motionlessPause": "motionless pause",
+  "zone.gpsOffOnWifi": "GPS off on WiFi",
+  "zone.gpsOffOnWifiOrWithoutMovement": "GPS off on WiFi or without movement",
+  "zone.gpsOffWithoutMovement": "GPS off without movement",
+  "zone.gpsStaysOn": "GPS stays on",
+  "zone.notRecorded": "Not recorded",
   "zone.pausedHere": "Paused here",
-  "zone.recordingContinues": "recording continues",
-  "zone.wifiPause": "WiFi pause"
+  "zone.recordedAsUsual": "Recorded as usual"
 }
