@@ -14,10 +14,12 @@ jest.mock("../../contexts/TrackingProvider", () => ({
 }))
 
 const mockGetMostRecentLocation = jest.fn()
+const mockGetGeofences = jest.fn()
 jest.mock("../../services/NativeLocationService", () => ({
   __esModule: true,
   default: {
-    getMostRecentLocation: (...args: any[]) => mockGetMostRecentLocation(...args)
+    getMostRecentLocation: (...args: any[]) => mockGetMostRecentLocation(...args),
+    getGeofences: (...args: any[]) => mockGetGeofences(...args)
   }
 }))
 
@@ -57,9 +59,17 @@ jest.mock("../../components/features/map/ColotaMapView", () => {
   }
 })
 
-jest.mock("../../components/features/map/GeofenceLayers", () => ({
-  GeofenceLayers: () => null
-}))
+jest.mock("../../components/features/map/GeofenceLayers", () => {
+  const R = require("react")
+  const { View } = require("react-native")
+  return { GeofenceLayers: (props: any) => R.createElement(View, { testID: "geofence-layers", ...props }) }
+})
+
+jest.mock("../../components/features/map/ZoneCenter", () => {
+  const R = require("react")
+  const { View } = require("react-native")
+  return { ZoneCenter: (props: any) => R.createElement(View, { testID: "zone-center", ...props }) }
+})
 
 jest.mock("../../components/features/map/UserLocationOverlay", () => {
   const R = require("react")
@@ -99,6 +109,7 @@ beforeEach(() => {
   mockTracking = true
   mockCoords = LIVE_FIX
   mockGetMostRecentLocation.mockResolvedValue(null)
+  mockGetGeofences.mockResolvedValue([])
 })
 
 describe("PlaceZoneScreen", () => {
@@ -144,9 +155,9 @@ describe("PlaceZoneScreen", () => {
   })
 
   it("places the zone at the live fix in one tap and confirms that coordinate", () => {
-    const { getByTestId, getByText, popTo } = renderScreen()
+    const { getByLabelText, getByTestId, getByText, popTo } = renderScreen()
 
-    fireEvent.press(getByTestId("place-at-fix-btn"))
+    fireEvent.press(getByLabelText("Place zone at my position"))
 
     expect(getByText(`52.50000, 13.40000 · ${formatShortDistance(100)} radius`)).toBeTruthy()
     expect(mockFlyTo).toHaveBeenCalledWith(expect.objectContaining({ center: [13.4, 52.5] }))
@@ -155,17 +166,68 @@ describe("PlaceZoneScreen", () => {
     expect(popTo).toHaveBeenCalledWith("Geofence Editor", { lat: 52.5, lon: 13.4 }, { merge: true })
   })
 
-  it("greys the last recorded fix while tracking is off and never offers to place the zone on it, since it may be a city away", async () => {
+  it("places the zone at the last known position while tracking is off and shows that position in grey", async () => {
     mockTracking = false
     mockGetMostRecentLocation.mockResolvedValue({ latitude: 48.2, longitude: 16.37, accuracy: 12 })
 
-    const { findByTestId, queryByTestId } = renderScreen()
+    const { findByTestId, getByLabelText, getByTestId, popTo } = renderScreen()
 
     const dot = await findByTestId("user-location-overlay")
     expect(dot.props.isPaused).toBe(true)
     expect(dot.props.coords).toEqual({ latitude: 48.2, longitude: 16.37, accuracy: 0 })
     expect(lastMapProps().initialCenter).toEqual([16.37, 48.2])
-    expect(queryByTestId("place-at-fix-btn")).toBeNull()
+
+    fireEvent.press(getByLabelText("Place zone at my last known position"))
+    fireEvent.press(getByTestId("use-location-btn"))
+    expect(popTo).toHaveBeenCalledWith("Geofence Editor", { lat: 48.2, lon: 16.37 }, { merge: true })
+  })
+
+  it("draws the other geofences and leaves out the stored circle of the one being moved", async () => {
+    mockGetGeofences.mockResolvedValue([
+      { id: 1, name: "Home", lat: 40.7, lon: -74, radius: 50 },
+      { id: 2, name: "Work", lat: 40.8, lon: -74, radius: 80 }
+    ])
+    const { getByTestId } = renderScreen({ geofenceId: 1, name: "Home", radius: 120, lat: 40.7, lon: -74 })
+
+    const circles = () =>
+      getByTestId("geofence-layers").props.fills.features.map((f: any) => [f.properties.name, f.properties.radius])
+    await waitFor(() =>
+      expect(circles()).toEqual([
+        ["Home", 120],
+        ["Work", 80]
+      ])
+    )
+  })
+
+  it("marks the center of the picked circle", async () => {
+    const { getByTestId, queryByTestId } = renderScreen()
+    expect(queryByTestId("zone-center")).toBeNull()
+
+    fireEvent.press(getByTestId("map-press"))
+
+    expect(getByTestId("zone-center").props).toMatchObject({ latitude: 48.1, longitude: 11.6 })
+  })
+
+  it("moves the zone when the cross or the position dot is tapped, since those taps never reach the map", () => {
+    const { getByTestId, getByText } = renderScreen()
+    const tap = (longitude: number, latitude: number) => ({ nativeEvent: { lngLat: [longitude, latitude] } })
+
+    fireEvent(getByTestId("user-location-overlay"), "press", tap(13.4, 52.5))
+    expect(getByText(/^52\.50000, 13\.40000/)).toBeTruthy()
+
+    fireEvent(getByTestId("zone-center"), "press", tap(13.5, 52.6))
+    expect(getByText(/^52\.60000, 13\.50000/)).toBeTruthy()
+  })
+
+  it("keeps the map open when tracking stops", () => {
+    const { getByTestId, rerender, popTo } = renderScreen()
+    mockTracking = false
+    mockGetMostRecentLocation.mockReturnValue(new Promise(() => {}))
+
+    rerender(<PlaceZoneScreen navigation={{ popTo } as any} route={{ params: { name: "Home", radius: 100 } } as any} />)
+
+    expect(getByTestId("colota-map")).toBeTruthy()
+    expect(getByTestId("user-location-overlay").props).toMatchObject({ coords: LIVE_FIX, isPaused: true })
   })
 
   it("draws no map until the saved fix is read, so it never opens on the ocean and jumps", async () => {
@@ -192,6 +254,7 @@ describe("PlaceZoneScreen", () => {
     await findByTestId("colota-map")
     expect(lastMapProps().initialZoom).toBe(WORLD_MAP_ZOOM)
     expect(queryByTestId("user-location-overlay")).toBeNull()
+    expect(queryByTestId("place-at-fix-btn")).toBeNull()
   })
 
   it("still opens the map when the saved fix cannot be read", async () => {

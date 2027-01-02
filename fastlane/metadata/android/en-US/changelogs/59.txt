@@ -13,3 +13,4 @@
 - If your map server doesn't have the font Noto Sans Bold, the map now still zooms to the day and shows stays as rings without numbers
 - The geofence list says whether a zone is recorded and when GPS turns off there. Zones that stop recording have a pause sign there. Only the zone you are paused in is orange, also on the map and the dashboard
 - While trips are selected in the history, tap a trip on the map to add or remove it. Selected trips stand out on the map
+- A new geofence starts on the map, then you name it. That map shows your other geofences, and its position button also works while tracking is off

@@ -22,7 +22,7 @@ import {
 } from "../components"
 import { Check, Trash2 } from "lucide-react-native"
 import { logger } from "../utils/logger"
-import { shortDistanceUnit, inputToMeters, metersToInput } from "../utils/geo"
+import { shortDistanceUnit, inputToMeters, metersToInput, newZoneRadius } from "../utils/geo"
 import { parsePositiveInt, isPositiveInt } from "../utils/settingsValidation"
 import type { RootScreenProps } from "../types/navigation"
 import { size, space } from "../constants"
@@ -41,8 +41,8 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
   const geofenceId = route?.params?.geofenceId as number | undefined
   const isEditing = !!geofenceId
 
-  const [name, setName] = useState<string>(route?.params?.name ?? "")
-  const initialRadius = route?.params?.radius ?? inputToMeters(50)
+  const [name, setName] = useState("")
+  const initialRadius = newZoneRadius()
   const [radiusStr, setRadiusStr] = useState(String(metersToInput(initialRadius)))
   const [radius, setRadius] = useState<number>(initialRadius)
   const [pauseTracking, setPauseTracking] = useState(true)
@@ -58,8 +58,8 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
   )
 
   const savedState = useRef({
-    name: route?.params?.name ?? ("" as string),
-    radius: (route?.params?.radius ?? inputToMeters(50)) as number,
+    name: "",
+    radius: initialRadius,
     pauseTracking: true,
     pauseOnWifi: false,
     pauseOnMotionless: false,
@@ -197,11 +197,7 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
           heartbeatIntervalMinutes: effectiveHeartbeat
         })
       } else {
-        if (!coord) {
-          showAlert(t("geofenceEditor.noLocation.title"), t("geofenceEditor.noLocation.message"), "warning")
-          setSaving(false)
-          return
-        }
+        if (!coord) return
         await NativeLocationService.createGeofence({
           name: trimmedName,
           lat: coord.lat,
@@ -290,9 +286,10 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
           <ListItem
             testID="place-zone-row"
             label={t("geofenceEditor.location")}
-            sub={coord ? `${coord.lat.toFixed(5)}, ${coord.lon.toFixed(5)}` : t("geofenceEditor.location.notPlaced")}
+            sub={coord ? `${coord.lat.toFixed(5)}, ${coord.lon.toFixed(5)}` : undefined}
             onPress={() =>
               navigation.navigate("Place Zone", {
+                geofenceId,
                 name: name.trim() || t("geofenceEditor.newZone"),
                 radius,
                 lat: coord?.lat,

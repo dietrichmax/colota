@@ -353,9 +353,9 @@ For backups, two `internal` methods support the export/import flow without expos
 | `BackendTemplateScreen` | The eight backend templates as radio rows, each stating what it sends, returning the choice with `popTo` and `merge`. Eight options that each need a sentence do not fit inline on a form screen |
 | `AuthSettingsScreen` | Authentication method as a radio group (None, Basic auth, Bearer token) with never-echoed secrets, and custom HTTP headers |
 | `MtlsSettingsScreen` | Client certificate (device store pick or PKCS12 import into the Android Keystore) and the trusted server CA, each with a state line from `utils/certificateState` |
-| `GeofenceScreen` | Pause zones as rows over a map. Create geofence opens the editor on an empty draft; deletion happens there |
+| `GeofenceScreen` | Pause zones as rows over a map. Create geofence opens `PlaceZoneScreen`; deletion happens in the editor |
 | `GeofenceEditorScreen` | Every property of a zone: name, radius, location and the Recording, GPS and Reports settings |
-| `PlaceZoneScreen` | Picks a zone coordinate on a map with the radius drawn live, returning it to the editor with `popTo` and `merge` |
+| `PlaceZoneScreen` | Picks a zone coordinate on a map that also shows the other zones, and passes it to the editor with `popTo` and `merge`. A new zone starts here, so the editor opens after it |
 | `PlaceEditorScreen` | Names a place from a stay, or renames or deletes one: name, radius chips and `PlaceCircleMap`, written to the `places` table through `utils/placeStore`, then synced with Colota Server through `utils/placeSync` |
 | `TrackingProfilesScreen` | One card: a state line naming the profile in force (or what applies instead), then a row per profile in evaluation order reading as a rule, each with its enabled switch |
 | `ProfileEditorScreen` | The rule as a live sentence, then Condition, Profile (name, priority), Tracking while active and Switching, with inline validation and a Save button |
@@ -408,6 +408,7 @@ The app uses [MapLibre GL Native](https://github.com/maplibre/maplibre-react-nat
 | `GeofenceLayers` | Shared geofence rendering (fill polygons, stroke outlines, labels) used by DashboardMap, GeofenceScreen, PlaceZoneScreen and PlaceCircleMap |
 | `PlaceCircleMap` | The place editor's map: the place's circle in `primary`, fitted again on every radius change |
 | `UserLocationOverlay` | User position dot with accuracy circle, used by DashboardMap, GeofenceScreen and PlaceZoneScreen |
+| `ZoneCenter` | Cross at the center of the zone being edited, used by PlaceZoneScreen |
 | `MapCenterButton` | Reusable button overlay to re-center the map |
 
 `OfflinePackManager.ts` handles the offline maps feature:

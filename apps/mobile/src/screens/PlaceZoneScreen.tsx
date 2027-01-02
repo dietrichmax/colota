@@ -4,7 +4,8 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { View, Text, StyleSheet } from "react-native"
+import { View, Text, StyleSheet, type NativeSyntheticEvent } from "react-native"
+import type { MarkerEvent } from "@maplibre/maplibre-react-native"
 import { LocateFixed } from "lucide-react-native"
 import { useTheme } from "../hooks/useTheme"
 import { useTracking, useCoords } from "../contexts/TrackingProvider"
@@ -13,6 +14,7 @@ import { Button, Container } from "../components"
 import { ColotaMapView, ColotaMapRef } from "../components/features/map/ColotaMapView"
 import { GeofenceLayers } from "../components/features/map/GeofenceLayers"
 import { UserLocationOverlay } from "../components/features/map/UserLocationOverlay"
+import { ZoneCenter } from "../components/features/map/ZoneCenter"
 import { MapActionButton, mapActionStyles } from "../components/features/map/MapActionButton"
 import { buildGeofencesGeoJSON } from "../components/features/map/mapUtils"
 import { fontSizes, fonts } from "../styles/typography"
@@ -21,7 +23,7 @@ import { useTranslation } from "../i18n/useTranslation"
 import { formatShortDistance } from "../utils/geo"
 import { logger } from "../utils/logger"
 import { RootScreenProps } from "../types/navigation"
-import type { LocationCoords } from "../types/global"
+import type { Geofence, LocationCoords } from "../types/global"
 
 const WORLD_CENTER: [number, number] = [0, 0]
 
@@ -32,17 +34,21 @@ export function PlaceZoneScreen({ navigation, route }: RootScreenProps<"Place Zo
   const coords = useCoords()
   const mapRef = useRef<ColotaMapRef>(null)
 
-  const { name, radius, lat, lon } = route.params
+  const { geofenceId, name, radius, lat, lon } = route.params
   const [picked, setPicked] = useState<{ lat: number; lon: number } | null>(
     lat != null && lon != null ? { lat, lon } : null
   )
+  const [others, setOthers] = useState<Geofence[]>([])
   // `undefined` until the database has answered, so the map never opens on [0, 0] at street zoom and jumps.
   const [savedFix, setSavedFix] = useState<LocationCoords | null | undefined>(undefined)
 
   const liveFix = tracking && coords ? coords : null
 
   useEffect(() => {
-    if (liveFix) return
+    if (liveFix) {
+      setSavedFix(liveFix)
+      return
+    }
     let active = true
     NativeLocationService.getMostRecentLocation()
       .then((latest) => {
@@ -58,6 +64,18 @@ export function PlaceZoneScreen({ navigation, route }: RootScreenProps<"Place Zo
     }
   }, [liveFix])
 
+  useEffect(() => {
+    let active = true
+    NativeLocationService.getGeofences()
+      .then((zones) => {
+        if (active) setOthers(zones.filter((zone) => zone.id !== geofenceId))
+      })
+      .catch((err) => logger.error("[PlaceZoneScreen] Failed to load the other geofences:", err))
+    return () => {
+      active = false
+    }
+  }, [geofenceId])
+
   const position = liveFix ?? savedFix ?? null
   const hasZoneCoord = lat != null && lon != null
   const ready = hasZoneCoord || liveFix !== null || savedFix !== undefined
@@ -68,27 +86,27 @@ export function PlaceZoneScreen({ navigation, route }: RootScreenProps<"Place Zo
     return undefined
   }, [lat, lon, position])
 
-  // Drawn through the list's own builder, so this circle is the circle the zone gets.
-  const draft = useMemo(
+  // The picked zone comes first, so its name stays when two names overlap.
+  const zones = useMemo(
     () =>
-      picked
-        ? buildGeofencesGeoJSON(
-            [{ id: -1, name, lat: picked.lat, lon: picked.lon, radius, enabled: true } as never],
-            colors
-          )
-        : { fills: { type: "FeatureCollection", features: [] }, labels: { type: "FeatureCollection", features: [] } },
-    [picked, name, radius, colors]
+      buildGeofencesGeoJSON(picked ? [{ name, lat: picked.lat, lon: picked.lon, radius }, ...others] : others, colors),
+    [others, picked, name, radius, colors]
   )
 
   const handlePlaceAtFix = useCallback(() => {
-    if (!liveFix) return
-    setPicked({ lat: liveFix.latitude, lon: liveFix.longitude })
+    if (!position) return
+    setPicked({ lat: position.latitude, lon: position.longitude })
     mapRef.current?.camera?.flyTo({
-      center: [liveFix.longitude, liveFix.latitude],
+      center: [position.longitude, position.latitude],
       zoom: DEFAULT_MAP_ZOOM,
       duration: MAP_ANIMATION_DURATION_MS
     })
-  }, [liveFix])
+  }, [position])
+
+  const handleMarkerPress = useCallback((event: NativeSyntheticEvent<MarkerEvent>) => {
+    const [longitude, latitude] = event.nativeEvent.lngLat
+    setPicked({ lat: latitude, lon: longitude })
+  }, [])
 
   const handleConfirm = useCallback(() => {
     if (!picked) return
@@ -106,19 +124,20 @@ export function PlaceZoneScreen({ navigation, route }: RootScreenProps<"Place Zo
             onPress={(c) => setPicked({ lat: c.latitude, lon: c.longitude })}
             style={styles.map}
           >
-            <GeofenceLayers fills={draft.fills as never} labels={draft.labels as never} haloColor={colors.background} />
-            {liveFix ? (
-              <UserLocationOverlay coords={liveFix} isPaused={false} colors={colors} />
-            ) : (
-              savedFix && <UserLocationOverlay coords={savedFix} isPaused colors={colors} />
+            <GeofenceLayers fills={zones.fills} labels={zones.labels} haloColor={colors.background} />
+            {position && (
+              <UserLocationOverlay coords={position} isPaused={!liveFix} colors={colors} onPress={handleMarkerPress} />
+            )}
+            {picked && (
+              <ZoneCenter latitude={picked.lat} longitude={picked.lon} colors={colors} onPress={handleMarkerPress} />
             )}
           </ColotaMapView>
         )}
-        {liveFix && (
+        {position && (
           <MapActionButton
             style={[mapActionStyles.right, styles.locate]}
             accessibilityRole="button"
-            accessibilityLabel={t("placeZone.here")}
+            accessibilityLabel={t(liveFix ? "placeZone.here" : "placeZone.hereLastKnown")}
             onPress={handlePlaceAtFix}
             testID="place-at-fix-btn"
           >
