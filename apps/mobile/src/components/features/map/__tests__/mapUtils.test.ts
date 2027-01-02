@@ -13,10 +13,10 @@ import { haversine as haversineDistance } from "@colota/shared"
 
 // Only the color keys used by mapUtils functions
 const colors = {
+  primary: "#242528",
   success: "#2E7D32",
   warning: "#C2410C",
-  error: "#D32F2F",
-  info: "#1976D2"
+  error: "#D32F2F"
 } as any
 
 // ============================================================================
@@ -343,19 +343,22 @@ describe("buildGeofencesGeoJSON", () => {
     expect(result.labels.features[0].geometry.type).toBe("Point")
   })
 
-  it("uses warning color for pause zones", () => {
-    const result = buildGeofencesGeoJSON([baseGeofence], colors)
-    expect(result.fills.features[0].properties?.strokeColor).toBe(colors.warning)
-    expect(result.fills.features[0].properties?.fillColor).toBe(colors.warning)
-    expect(result.fills.features[0].properties?.fillOpacity).toBe(0.3)
+  it("uses the warning colour only for the paused zone", () => {
+    const zones = [baseGeofence, { ...baseGeofence, id: 2 }, { ...baseGeofence, id: 3 }]
+    const { fills, labels } = buildGeofencesGeoJSON(zones, colors, 2)
+
+    const expected = [colors.primary, colors.warning, colors.primary]
+    expect(fills.features.map((f) => f.properties?.strokeColor)).toEqual(expected)
+    expect(fills.features.map((f) => f.properties?.fillColor)).toEqual(expected)
+    expect(labels.features.map((f) => f.properties?.textColor)).toEqual(expected)
   })
 
-  it("uses info color for non-pause zones", () => {
-    const zone = { ...baseGeofence, pauseTracking: false }
-    const result = buildGeofencesGeoJSON([zone], colors)
-    expect(result.fills.features[0].properties?.strokeColor).toBe(colors.info)
-    expect(result.fills.features[0].properties?.fillColor).toBe(colors.info)
-    expect(result.fills.features[0].properties?.fillOpacity).toBe(0.3)
+  it("uses the primary colour for a circle without an ID", () => {
+    const { name, lat, lon, radius } = baseGeofence
+    const { fills, labels } = buildGeofencesGeoJSON([{ name, lat, lon, radius }], colors)
+
+    expect(fills.features[0].properties?.fillColor).toBe(colors.primary)
+    expect(labels.features[0].properties).toEqual({ name, textColor: colors.primary })
   })
 
   it("label point is at the geofence center", () => {
@@ -363,18 +366,6 @@ describe("buildGeofencesGeoJSON", () => {
     // @ts-ignore - accessing coordinates on Point
     const labelCoords = result.labels.features[0].geometry.coordinates
     expect(labelCoords).toEqual([13.405, 52.52])
-  })
-
-  it("label has name and textColor properties", () => {
-    const result = buildGeofencesGeoJSON([baseGeofence], colors)
-    expect(result.labels.features[0].properties?.name).toBe("Home")
-    expect(result.labels.features[0].properties?.textColor).toBe(colors.warning)
-  })
-
-  it("paints a named place's circle and label in the colour it is given, whatever a zone would pause", () => {
-    const result = buildGeofencesGeoJSON([baseGeofence], colors, "#123456")
-    expect(result.fills.features[0].properties?.fillColor).toBe("#123456")
-    expect(result.labels.features[0].properties?.textColor).toBe("#123456")
   })
 })
 

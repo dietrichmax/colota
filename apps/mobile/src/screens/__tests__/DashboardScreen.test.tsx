@@ -135,6 +135,7 @@ jest.mock("../../components", () => {
 })
 
 import { DashboardScreen } from "../DashboardScreen"
+import NativeLocationService from "../../services/NativeLocationService"
 
 const mockSetOptions = jest.fn()
 const mockNavigation = { navigate: jest.fn(), setOptions: mockSetOptions } as any
@@ -522,6 +523,27 @@ describe("DashboardScreen", () => {
 
     expect(getByTestId("DashboardMap").props.lastKnown).toBeUndefined()
     expect(getByTestId("DashboardDock").props.lastKnown).toBeNull()
+  })
+
+  it("reads the pause zone again when one is entered or left", async () => {
+    mockTracking = true
+    const { getByTestId } = renderScreen()
+    await settle()
+    const check = NativeLocationService.checkCurrentPauseZone as jest.Mock
+
+    const home = { zoneId: 7, zoneName: "Home", pauseReason: "wifi" }
+    check.mockResolvedValueOnce(home)
+    await act(async () => {
+      DeviceEventEmitter.emit("onPauseZoneChange", { entered: true, zoneName: "Home", pauseReason: "wifi" })
+    })
+    expect(getByTestId("DashboardMap").props.pauseZone).toEqual(home)
+    expect(getByTestId("DashboardDock").props).toMatchObject({ activeZoneName: "Home", pauseReason: "wifi" })
+
+    await act(async () => {
+      DeviceEventEmitter.emit("onPauseZoneChange", { entered: false, zoneName: "Home", pauseReason: null })
+    })
+    expect(getByTestId("DashboardMap").props.pauseZone).toBeNull()
+    expect(getByTestId("DashboardDock").props).toMatchObject({ activeZoneName: null, pauseReason: null })
   })
 
   it("reads the last known fix while tracking too, so the map opens where the service last was instead of on the world", async () => {

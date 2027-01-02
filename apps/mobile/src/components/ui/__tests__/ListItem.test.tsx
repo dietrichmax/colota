@@ -110,7 +110,7 @@ describe("ListItem", () => {
     expect(StyleSheet.flatten(rule?.props.style).backgroundColor).toBe(lightColors.divider)
   })
 
-  it("tints the leading glyph on request and lets the sub wrap once when asked", () => {
+  it("tints the icon and the sub, and allows two lines", () => {
     const Icon = (props: any) => {
       const { Text } = require("react-native")
       return (
@@ -125,6 +125,7 @@ describe("ListItem", () => {
         sub="Active · when charging"
         icon={Icon}
         iconColor="#123456"
+        subColor="#654321"
         subLines={2}
         onPress={jest.fn()}
         testID="row"
@@ -133,5 +134,6 @@ describe("ListItem", () => {
 
     expect(getByTestId("glyph").props.color).toBe("#123456")
     expect(getByText("Active · when charging").props.numberOfLines).toBe(2)
+    expect(StyleSheet.flatten(getByText("Active · when charging").props.style).color).toBe("#654321")
   })
 })

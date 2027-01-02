@@ -33,7 +33,7 @@ jest.mock("@maplibre/maplibre-react-native", () => {
           }),
         children
       ),
-    Layer: ({ id }: any) => R.createElement(View, { testID: id })
+    Layer: ({ id, style }: any) => R.createElement(View, { testID: id, style })
   }
 })
 
@@ -45,7 +45,6 @@ const feature = (id: number) => ({
     fillColor: "#000",
     fillOpacity: 0.3,
     strokeColor: "#000",
-    pauseTracking: true,
     radius: id
   },
   geometry: { type: "Point" as const, coordinates: [0, 0] }
@@ -70,5 +69,13 @@ describe("GeofenceLayers", () => {
     expect(getByTestId("geofence-fills").props.hitbox).toEqual({ top: 24, right: 24, bottom: 24, left: 24 })
     fireEvent.press(getByTestId("geofence-fills-press"))
     expect(onPressZone).toHaveBeenCalledWith(2)
+  })
+
+  it("draws an edge in the halo colour around each circle", () => {
+    const { getByTestId } = render(<GeofenceLayers fills={fills} labels={labels} haloColor="#fff" />)
+    const casing = getByTestId("geofence-casing").props.style
+
+    expect(casing.lineColor).toBe("#fff")
+    expect(casing.lineWidth).toBeGreaterThan(getByTestId("geofence-stroke").props.style.lineWidth)
   })
 })

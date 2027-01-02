@@ -12,7 +12,7 @@ import NativeLocationService from "../services/NativeLocationService"
 import { showAlert } from "../services/modalService"
 import { Geofence, ScreenProps } from "../types/global"
 import { useTracking, useCoords } from "../contexts/TrackingProvider"
-import { MapPinHouse, MapPinCheck, Share2, Plus, LocateFixed } from "lucide-react-native"
+import { CircleDot, CirclePause, MapPinHouse, Share2, Plus, LocateFixed } from "lucide-react-native"
 import { Card, Container, Divider, EmptyState, HeaderAction, ListItem } from "../components"
 import {
   DEFAULT_MAP_ZOOM,
@@ -207,7 +207,11 @@ export function GeofenceScreen({ navigation }: ScreenProps) {
     }
   }, [geofences, lastFix, fitZones, cameraPadding])
 
-  const geofenceData = useMemo(() => buildGeofencesGeoJSON(geofences ?? [], colors), [geofences, colors])
+  const pausedId = tracking ? pauseZoneId : null
+  const geofenceData = useMemo(
+    () => buildGeofencesGeoJSON(geofences ?? [], colors, pausedId),
+    [geofences, colors, pausedId]
+  )
   const liveFix = tracking && coords ? coords : null
   const showDisc = panned && (hasZones || lastFix !== null)
 
@@ -252,15 +256,18 @@ export function GeofenceScreen({ navigation }: ScreenProps) {
         {geofences === null ? null : hasZones ? (
           <Card rows>
             {geofences.map((zone, i) => {
-              const pausedHere = tracking && pauseZoneId === zone.id
+              const pausedHere = pausedId === zone.id
               return (
                 <React.Fragment key={zone.id}>
                   {i > 0 && <Divider tight inset />}
                   <ListItem
                     testID={`edit-geofence-${zone.id}`}
-                    icon={pausedHere ? MapPinCheck : MapPinHouse}
+                    icon={zone.pauseTracking ? CirclePause : CircleDot}
+                    iconColor={pausedHere ? colors.warning : undefined}
                     label={zone.name}
                     sub={zoneRowSub(zone, pausedHere)}
+                    subColor={pausedHere ? colors.warning : undefined}
+                    subLines={2}
                     onPress={() => openEditor(zone.id)}
                   />
                 </React.Fragment>

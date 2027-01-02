@@ -36,6 +36,8 @@ export function GeofenceLayers({ fills, labels, haloColor, onPressZone }: Props)
     [onPressZone]
   )
 
+  const casingStyle = useMemo<any>(() => ({ lineColor: haloColor, lineWidth: 4 }), [haloColor])
+
   const labelStyle = useMemo<any>(
     () => ({
       textField: ["get", "name"],
@@ -59,6 +61,7 @@ export function GeofenceLayers({ fills, labels, haloColor, onPressZone }: Props)
           hitbox={onPressZone ? ZONE_HITBOX : undefined}
         >
           <Layer id="geofence-fill" type="fill" style={geofenceFillStyle} />
+          <Layer id="geofence-casing" type="line" style={casingStyle} />
           <Layer id="geofence-stroke" type="line" style={geofenceStrokeStyle} />
         </GeoJSONSource>
       )}

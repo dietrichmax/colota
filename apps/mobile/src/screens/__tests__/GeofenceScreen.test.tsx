@@ -1,6 +1,7 @@
 import React from "react"
 import { render, fireEvent, waitFor, act } from "@testing-library/react-native"
 import { DeviceEventEmitter, Share } from "react-native"
+import { lightColors } from "@colota/shared"
 import { Geofence } from "../../types/global"
 import { GEOFENCE_ZOOM_PADDING, size, space } from "../../constants"
 
@@ -134,13 +135,17 @@ jest.mock("../../components", () => {
             R.createElement(Text, null, action.label)
           )
       ),
-    ListItem: ({ label, sub, onPress, testID, icon }: any) =>
+    ListItem: ({ label, sub, subColor, onPress, testID, icon, iconColor }: any) =>
       R.createElement(
         Pressable,
         { accessibilityRole: "button", onPress, testID, accessibilityLabel: `${label}, ${sub}` },
         R.createElement(Text, null, label),
         R.createElement(Text, null, sub),
-        R.createElement(Text, { testID: `${testID}-glyph` }, icon?.displayName ?? icon?.name ?? "icon")
+        R.createElement(
+          Text,
+          { testID: `${testID}-glyph`, iconColor, subColor },
+          icon?.displayName ?? icon?.name ?? "icon"
+        )
       )
   }
 })
@@ -198,13 +203,20 @@ describe("GeofenceScreen", () => {
     mockGetMostRecentLocation.mockResolvedValue({ latitude: 48.1, longitude: 11.5, accuracy: 8 })
   })
 
+  const row = (getByTestId: any, id: number) => {
+    const { children: glyph, iconColor, subColor } = getByTestId(`edit-geofence-${id}-glyph`).props
+    return { glyph, iconColor, subColor }
+  }
+  const circleColors = (getByTestId: any) =>
+    getByTestId("geofence-layers").props.fills.features.map((f: any) => f.properties.fillColor)
+
   it("lists every geofence as a row that says what it does, with no header counting them", async () => {
     const { getByText, queryByText, getByTestId } = await renderReady()
 
     expect(getByTestId("zone-card")).toBeTruthy()
     expect(getByText("Home")).toBeTruthy()
-    expect(getByText("100m · WiFi pause")).toBeTruthy()
-    expect(getByText("200m · recording continues")).toBeTruthy()
+    expect(getByText("100m · Not recorded · GPS off on WiFi")).toBeTruthy()
+    expect(getByText("200m · Recorded as usual")).toBeTruthy()
     expect(queryByText(/Active geofences/)).toBeNull()
     expect(queryByText("Create geofence")).toBeNull()
   })
@@ -247,19 +259,26 @@ describe("GeofenceScreen", () => {
     shareSpy.mockRestore()
   })
 
-  it("marks the geofence you stand in with a check and the words Paused here, and clears it when you leave", async () => {
+  it("shows Paused here in the warning colour until you leave the zone", async () => {
     mockCheckCurrentPauseZone.mockResolvedValue({ zoneId: 1, zoneName: "Home", pauseReason: "wifi" })
     const { getByText, queryByText, getByTestId } = await renderReady()
 
-    await waitFor(() => expect(getByText("Paused here · 100m · WiFi pause")).toBeTruthy())
-    expect(getByTestId("edit-geofence-1-glyph").props.children).toBe("MapPinCheck")
-    expect(getByTestId("edit-geofence-2-glyph").props.children).toBe("MapPinHouse")
+    await waitFor(() => expect(getByText("Paused here · 100m · GPS off on WiFi")).toBeTruthy())
+    expect(row(getByTestId, 1)).toEqual({
+      glyph: "CirclePause",
+      iconColor: lightColors.warning,
+      subColor: lightColors.warning
+    })
+    expect(row(getByTestId, 2)).toEqual({ glyph: "CircleDot", iconColor: undefined, subColor: undefined })
+    expect(circleColors(getByTestId)).toEqual([lightColors.warning, lightColors.primary])
 
     mockCheckCurrentPauseZone.mockResolvedValue(null)
     await act(async () => {
       DeviceEventEmitter.emit("onPauseZoneChange", { entered: false, zoneName: null, pauseReason: null })
     })
     await waitFor(() => expect(queryByText(/Paused here/)).toBeNull())
+    expect(row(getByTestId, 1)).toEqual({ glyph: "CirclePause", iconColor: undefined, subColor: undefined })
+    expect(circleColors(getByTestId)).toEqual([lightColors.primary, lightColors.primary])
 
     mockCheckCurrentPauseZone.mockResolvedValue({ zoneId: 1, zoneName: "Home", pauseReason: "wifi" })
     await act(async () => {
@@ -273,8 +292,18 @@ describe("GeofenceScreen", () => {
     mockCheckCurrentPauseZone.mockResolvedValue({ zoneId: 2, zoneName: "Home", pauseReason: null })
     const { getByTestId } = await renderReady()
 
-    await waitFor(() => expect(getByTestId("edit-geofence-2-glyph").props.children).toBe("MapPinCheck"))
-    expect(getByTestId("edit-geofence-1-glyph").props.children).toBe("MapPinHouse")
+    await waitFor(() => expect(row(getByTestId, 2).subColor).toBe(lightColors.warning))
+    expect(row(getByTestId, 1).subColor).toBeUndefined()
+    expect(circleColors(getByTestId)).toEqual([lightColors.primary, lightColors.warning])
+  })
+
+  it("marks no geofence as paused while tracking is off", async () => {
+    mockTracking = false
+    mockCheckCurrentPauseZone.mockResolvedValue({ zoneId: 1, zoneName: "Home", pauseReason: null })
+    const { getByTestId, queryByText } = await renderReady()
+
+    expect(queryByText(/Paused here/)).toBeNull()
+    expect(circleColors(getByTestId)).toEqual([lightColors.primary, lightColors.primary])
   })
 
   it("fits the camera to every geofence once the map is ready, inside the control column, and again only when the set changes", async () => {

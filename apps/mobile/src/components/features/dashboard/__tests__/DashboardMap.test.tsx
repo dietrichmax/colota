@@ -36,7 +36,7 @@ jest.mock("@maplibre/maplibre-react-native", () => {
   const R = require("react")
   const { View } = require("react-native")
   const stub = (name: string) => {
-    const Stub = (props: any) => R.createElement(View, { testID: props.id ?? name }, props.children)
+    const Stub = (props: any) => R.createElement(View, { testID: props.id ?? name, data: props.data }, props.children)
     Stub.displayName = name
     return Stub
   }
@@ -88,6 +88,8 @@ jest.mock("../../../../hooks/useTodayTrack", () => ({
 const mockLayers = { layers: [], picked: null, pick: jest.fn() }
 jest.mock("../../../../hooks/useMapLayers", () => ({ useMapLayers: () => mockLayers }))
 
+import { lightColors } from "@colota/shared"
+import type { PauseZone } from "../../../../types/global"
 import { DashboardMap } from "../DashboardMap"
 
 const padding = { top: 40, right: 64, bottom: 260, left: 16 }
@@ -111,7 +113,7 @@ const homeZone = {
 
 const baseProps = {
   tracking: false,
-  activeZoneName: null as string | null,
+  pauseZone: null as PauseZone | null,
   lastKnown: null as typeof lastKnown | null | undefined,
   cameraPadding: padding,
   controlsBottom,
@@ -397,9 +399,23 @@ describe("DashboardMap", () => {
     expect(live.getByTestId("user-dot").props.coords).toBe(mockCoords)
     live.unmount()
 
-    const paused = render(<DashboardMap {...baseProps} tracking activeZoneName="Home" />)
+    const paused = render(
+      <DashboardMap {...baseProps} tracking pauseZone={{ zoneId: 1, zoneName: "Home", pauseReason: null }} />
+    )
     await act(zonesLoaded)
     expect(paused.getByTestId("user-dot").props.isPaused).toBe(true)
+  })
+
+  it("shows only the paused zone in the warning colour", async () => {
+    mockGetGeofences.mockResolvedValue([homeZone, { ...homeZone, id: homeZone.id + 1 }])
+    const pauseZone = { zoneId: homeZone.id + 1, zoneName: homeZone.name, pauseReason: null }
+    const { getByTestId, rerender } = render(<DashboardMap {...baseProps} tracking pauseZone={pauseZone} />)
+    await act(zonesLoaded)
+    const circles = () => getByTestId("geofence-fills").props.data.features.map((f: any) => f.properties.fillColor)
+    expect(circles()).toEqual([lightColors.primary, lightColors.warning])
+
+    rerender(<DashboardMap {...baseProps} tracking={false} pauseZone={pauseZone} />)
+    expect(circles()).toEqual([lightColors.primary, lightColors.primary])
   })
 
   it("shows no dot at all when nothing is known", async () => {

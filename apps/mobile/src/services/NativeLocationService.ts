@@ -10,6 +10,7 @@ import {
   DailyStat,
   DatabaseStats,
   Geofence,
+  PauseZone,
   SavedTrackingProfile,
   Settings,
   TrackingProfile,
@@ -442,11 +443,7 @@ class NativeLocationService {
    * Checks if device is currently inside a pause zone
    * @returns Pause zone info with id, name and reason, or null
    */
-  static async checkCurrentPauseZone(): Promise<{
-    zoneId?: number
-    zoneName: string
-    pauseReason: string | null
-  } | null> {
+  static async checkCurrentPauseZone(): Promise<PauseZone | null> {
     this.ensureModule()
     return this.safeExecute(() => LocationServiceModule.checkCurrentPauseZone(), null, "checkCurrentPauseZone failed")
   }

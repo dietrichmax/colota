@@ -1477,8 +1477,11 @@
   "welcome.step2": "2. 서버 엔드포인트 설정",
   "welcome.subtitle": "다음 단계를 마치고 시작해 보세요:",
   "welcome.title": "Colota에 오신 걸 환영해요",
-  "zone.motionlessPause": "움직임 없을 때 일시중지",
+  "zone.gpsOffOnWifi": "Wi-Fi 연결 시 GPS 꺼짐",
+  "zone.gpsOffOnWifiOrWithoutMovement": "Wi-Fi 연결 또는 움직임 없을 때 GPS 꺼짐",
+  "zone.gpsOffWithoutMovement": "움직임 없을 때 GPS 꺼짐",
+  "zone.gpsStaysOn": "GPS 켜진 상태 유지",
+  "zone.notRecorded": "기록 안 함",
   "zone.pausedHere": "여기서 일시중지 중",
-  "zone.recordingContinues": "기록 계속",
-  "zone.wifiPause": "Wi-Fi 연결 시 일시중지"
+  "zone.recordedAsUsual": "평소대로 기록"
 }

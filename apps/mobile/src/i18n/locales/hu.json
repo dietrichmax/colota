@@ -1477,8 +1477,11 @@
   "welcome.step2": "2. Állítsd be a szervered végpontját",
   "welcome.subtitle": "Az induláshoz végezd el ezeket a lépéseket:",
   "welcome.title": "Üdvözöl a Colota",
-  "zone.motionlessPause": "szünet mozdulatlanságkor",
+  "zone.gpsOffOnWifi": "GPS kikapcsolva Wi-Fi-n",
+  "zone.gpsOffOnWifiOrWithoutMovement": "GPS kikapcsolva Wi-Fi-n vagy mozdulatlanságkor",
+  "zone.gpsOffWithoutMovement": "GPS kikapcsolva mozdulatlanságkor",
+  "zone.gpsStaysOn": "A GPS bekapcsolva marad",
+  "zone.notRecorded": "Nincs rögzítés",
   "zone.pausedHere": "Itt szünetel",
-  "zone.recordingContinues": "a rögzítés folytatódik",
-  "zone.wifiPause": "szünet Wi-Fi-n"
+  "zone.recordedAsUsual": "Rögzítés a szokásos módon"
 }
