@@ -1,72 +1,5 @@
-import {
-  buildOverlandBatchPayload,
-  buildTraccarJsonPayload,
-  isOverlandFormat,
-  isTraccarJsonFormat,
-  supportsGeofenceReporting
-} from "../apiPayload"
-
-describe("buildTraccarJsonPayload", () => {
-  const baseParams = {
-    latitude: 52.12345,
-    longitude: -2.12345,
-    accuracy: 15,
-    altitude: 380,
-    speed: 5,
-    heading: 180,
-    batteryLevel: 0.85,
-    isCharging: false,
-    deviceId: "my-phone"
-  }
-
-  it("produces correct nested structure", () => {
-    const result = buildTraccarJsonPayload(baseParams) as any
-    expect(result).toHaveProperty("location")
-    expect(result).toHaveProperty("device_id", "my-phone")
-    expect(result.location).toHaveProperty("coords")
-    expect(result.location).toHaveProperty("battery")
-    expect(result.location).toHaveProperty("timestamp")
-  })
-
-  it("maps coords correctly", () => {
-    const result = buildTraccarJsonPayload(baseParams) as any
-    expect(result.location.coords.latitude).toBe(52.12345)
-    expect(result.location.coords.longitude).toBe(-2.12345)
-    expect(result.location.coords.accuracy).toBe(15)
-    expect(result.location.coords.altitude).toBe(380)
-    expect(result.location.coords.speed).toBe(5)
-    expect(result.location.coords.heading).toBe(180)
-  })
-
-  it("maps battery correctly", () => {
-    const result = buildTraccarJsonPayload(baseParams) as any
-    expect(result.location.battery.level).toBe(0.85)
-    expect(result.location.battery.is_charging).toBe(false)
-  })
-
-  it("sets is_charging true when charging", () => {
-    const result = buildTraccarJsonPayload({ ...baseParams, isCharging: true }) as any
-    expect(result.location.battery.is_charging).toBe(true)
-  })
-
-  it("uses provided timestamp", () => {
-    const result = buildTraccarJsonPayload({ ...baseParams, timestamp: "2025-02-12T13:00:00.000Z" }) as any
-    expect(result.location.timestamp).toBe("2025-02-12T13:00:00.000Z")
-  })
-
-  it("defaults timestamp to current time when not provided", () => {
-    const before = new Date().toISOString()
-    const result = buildTraccarJsonPayload(baseParams) as any
-    const after = new Date().toISOString()
-    expect(result.location.timestamp >= before).toBe(true)
-    expect(result.location.timestamp <= after).toBe(true)
-  })
-
-  it("uses provided device_id", () => {
-    const result = buildTraccarJsonPayload({ ...baseParams, deviceId: "colota" }) as any
-    expect(result.device_id).toBe("colota")
-  })
-})
+import { API_TEMPLATES, ApiTemplateName, CustomField, DEFAULT_FIELD_MAP } from "../../types/global"
+import { examplePayload, isOverlandFormat, isTraccarJsonFormat, supportsGeofenceReporting } from "../apiPayload"
 
 describe("isTraccarJsonFormat", () => {
   it("is true only for traccar template with POST method", () => {
@@ -95,63 +28,6 @@ describe("isOverlandFormat", () => {
   })
 })
 
-describe("buildOverlandBatchPayload", () => {
-  const baseParams = {
-    latitude: 51.5,
-    longitude: -0.04,
-    accuracy: 12,
-    altitude: 519,
-    speed: 0,
-    course: 180.5,
-    batteryLevel: 0.85,
-    batteryState: "charging" as const,
-    deviceId: "my-pixel"
-  }
-
-  it("wraps a single feature in locations array", () => {
-    const result = buildOverlandBatchPayload(baseParams) as any
-    expect(Array.isArray(result.locations)).toBe(true)
-    expect(result.locations).toHaveLength(1)
-    expect(result.locations[0].type).toBe("Feature")
-  })
-
-  it("uses GeoJSON [lon, lat] coordinate order", () => {
-    const result = buildOverlandBatchPayload(baseParams) as any
-    expect(result.locations[0].geometry.coordinates).toEqual([-0.04, 51.5])
-  })
-
-  it("places device_id at envelope level not per Feature", () => {
-    const result = buildOverlandBatchPayload(baseParams) as any
-    expect(result.device_id).toBe("my-pixel")
-    expect(result.locations[0].properties.device_id).toBeUndefined()
-  })
-
-  it("maps properties correctly", () => {
-    const result = buildOverlandBatchPayload(baseParams) as any
-    const props = result.locations[0].properties
-    expect(props.horizontal_accuracy).toBe(12)
-    expect(props.altitude).toBe(519)
-    expect(props.speed).toBe(0)
-    expect(props.course).toBe(180.5)
-    expect(props.battery_level).toBe(0.85)
-    expect(props.battery_state).toBe("charging")
-  })
-
-  it("uses provided timestamp", () => {
-    const result = buildOverlandBatchPayload({ ...baseParams, timestamp: "2026-05-09T12:34:56Z" }) as any
-    expect(result.locations[0].properties.timestamp).toBe("2026-05-09T12:34:56Z")
-  })
-
-  it("puts inregions on the feature like native, and leaves it out when there is none", () => {
-    const named = buildOverlandBatchPayload({ ...baseParams, inregions: ["Home"] }) as any
-    expect(named.locations[0].properties.inregions).toEqual(["Home"])
-    expect(named.inregions).toBeUndefined()
-
-    const none = buildOverlandBatchPayload({ ...baseParams, inregions: [] }) as any
-    expect(none.locations[0].properties).not.toHaveProperty("inregions")
-  })
-})
-
 describe("supportsGeofenceReporting", () => {
   it("matches the wire formats native reports geofences in", () => {
     expect(supportsGeofenceReporting("custom", "POST", "single")).toBe(true)
@@ -164,5 +40,143 @@ describe("supportsGeofenceReporting", () => {
     expect(supportsGeofenceReporting("custom", "GET", "single")).toBe(false)
     expect(supportsGeofenceReporting("traccar", "POST", "single")).toBe(false)
     expect(supportsGeofenceReporting("traccar", "GET", "single")).toBe(false)
+  })
+})
+
+describe("examplePayload", () => {
+  const fieldsOf = (custom: Record<string, string>): CustomField[] =>
+    Object.entries(custom).map(([key, value]) => ({ key, value }))
+
+  const settingsOf = (apiTemplate: ApiTemplateName, customFields: CustomField[] = []) => ({
+    apiTemplate,
+    customFields,
+    fieldMap: apiTemplate === "custom" ? DEFAULT_FIELD_MAP : API_TEMPLATES[apiTemplate].fieldMap,
+    httpMethod: "POST" as const,
+    dawarichMode: "single" as const,
+    sendInRegions: false
+  })
+
+  it("sends the custom fields first, then the point under the mapped names", () => {
+    const settings = {
+      ...settingsOf("custom", [
+        { key: "_type", value: "location" },
+        { key: "", value: "no name yet" }
+      ]),
+      fieldMap: { ...DEFAULT_FIELD_MAP, lat: "latitude" }
+    }
+
+    expect(Object.entries(JSON.parse(examplePayload(settings)))).toEqual([
+      ["_type", "location"],
+      ["latitude", 52.12345],
+      ["lon", -2.12345],
+      ["acc", 15],
+      ["alt", 380],
+      ["vel", 5],
+      ["batt", 85],
+      ["bs", 1],
+      ["tst", 1739365200],
+      ["bear", 180]
+    ])
+  })
+
+  it("keeps the value of a custom field a string, as the app sends it", () => {
+    const custom = { id: "1234", tid: "", note: 'a "b"' }
+
+    expect(JSON.parse(examplePayload(settingsOf("custom", fieldsOf(custom))))).toMatchObject(custom)
+  })
+
+  it("uses the default name for a value the field map has no name for, as the app does", () => {
+    const settings = { ...settingsOf("custom"), fieldMap: { lat: "latitude", lon: "lon", acc: "acc" } }
+
+    expect(JSON.parse(examplePayload(settings))).toMatchObject({ latitude: 52.12345, alt: 380, batt: 85 })
+  })
+
+  it("is an encoded query string under GET, without the geofences", () => {
+    const settings = {
+      ...settingsOf("custom", fieldsOf({ id: "my phone&x" })),
+      httpMethod: "GET" as const,
+      sendInRegions: true
+    }
+
+    expect(examplePayload(settings)).toBe(
+      "GET https://...?id=my%20phone%26x&lat=52.12345&lon=-2.12345&acc=15&alt=380&vel=5&batt=85&bs=1&tst=1739365200&bear=180"
+    )
+  })
+
+  it("names the geofence beside the point, and on the feature in an Overland batch", () => {
+    expect(JSON.parse(examplePayload({ ...settingsOf("custom"), sendInRegions: true })).inregions).toEqual(["Home"])
+
+    const batch = JSON.parse(examplePayload({ ...settingsOf("overland"), sendInRegions: true }))
+    expect(batch.locations[0].properties.inregions).toEqual(["Home"])
+    expect(batch).not.toHaveProperty("inregions")
+  })
+
+  it("is an Overland batch with the coordinates as [lon, lat] and the device on the envelope", () => {
+    const body = JSON.parse(examplePayload(settingsOf("overland", fieldsOf({ device_id: "phone" }))))
+
+    expect(body).toEqual({
+      locations: [
+        {
+          type: "Feature",
+          geometry: { type: "Point", coordinates: [-2.12345, 52.12345] },
+          properties: {
+            timestamp: "2025-02-12T13:00:00Z",
+            horizontal_accuracy: 15,
+            altitude: 380,
+            speed: 5,
+            course: 180,
+            battery_level: 0.85,
+            battery_state: "unplugged"
+          }
+        }
+      ],
+      device_id: "phone"
+    })
+  })
+
+  it("is Traccar's JSON for a POST to Traccar", () => {
+    const body = JSON.parse(examplePayload(settingsOf("traccar", fieldsOf({ id: "phone" }))))
+
+    expect(body).toEqual({
+      location: {
+        timestamp: "2025-02-12T13:00:00Z",
+        coords: { latitude: 52.12345, longitude: -2.12345, accuracy: 15, altitude: 380, speed: 5, heading: 180 },
+        battery: { level: 0.85, is_charging: false }
+      },
+      device_id: "phone"
+    })
+  })
+
+  it("is the same batch for Dawarich in batch mode", () => {
+    const customFields = fieldsOf({ device_id: "phone" })
+
+    expect(examplePayload({ ...settingsOf("dawarich", customFields), dawarichMode: "batch" })).toBe(
+      examplePayload(settingsOf("overland", customFields))
+    )
+  })
+
+  it("carries every custom field on the Overland envelope and none in Traccar's JSON", () => {
+    const customFields = fieldsOf({ tid: "ab", token: "x" })
+
+    expect(JSON.parse(examplePayload(settingsOf("overland", customFields)))).toMatchObject({ tid: "ab", token: "x" })
+    expect(Object.keys(JSON.parse(examplePayload(settingsOf("traccar", customFields))))).toEqual([
+      "location",
+      "device_id"
+    ])
+  })
+
+  it("takes the device from the same field as the app, whatever the order, and skips a blank one", () => {
+    const deviceOf = (template: ApiTemplateName, custom: Record<string, string>) =>
+      JSON.parse(examplePayload(settingsOf(template, fieldsOf(custom)))).device_id
+
+    expect(deviceOf("overland", { id: "c", tid: "b", device_id: "a" })).toBe("a")
+    expect(deviceOf("overland", { id: "c", tid: "b", device_id: " " })).toBe("b")
+    expect(deviceOf("traccar", { device_id: "a", id: "c" })).toBe("c")
+    expect(deviceOf("traccar", { device_id: "a", id: "" })).toBe("a")
+  })
+
+  it("calls the device colota while no custom field names it", () => {
+    expect(JSON.parse(examplePayload(settingsOf("overland"))).device_id).toBe("colota")
+    expect(JSON.parse(examplePayload(settingsOf("traccar"))).device_id).toBe("colota")
   })
 })

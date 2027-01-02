@@ -38,10 +38,10 @@ Enter the address with the port of the OsmAnd listener, 5055 by default, and the
 
 Traccar identifies devices by a unique identifier. Add a custom field with key `id` and set it to your Traccar device identifier - this is used for both GET and POST.
 
-| Method | Field sent to Traccar    | Source                                                        |
-| ------ | ------------------------ | ------------------------------------------------------------- |
-| GET    | `id` query parameter     | custom field `id`                                             |
-| POST   | `device_id` in JSON body | custom field `id` (or `device_id` if set, otherwise `colota`) |
+| Method | Field sent to Traccar    | Source                                             |
+| ------ | ------------------------ | -------------------------------------------------- |
+| GET    | `id` query parameter     | custom field `id`                                  |
+| POST   | `device_id` in JSON body | custom field `id`, else `device_id`, else `colota` |
 
 The current value is visible in the example payload on the Request format screen.
 
@@ -52,7 +52,7 @@ In Traccar, open **Settings › Devices**, create a new device, and set the **Id
 ### GET (OsmAnd)
 
 ```text {title="Request"}
-GET http://traccar.yourdomain.com:5055/?id=my-phone&lat=52.12345&lon=-2.12345&accuracy=15&altitude=380&speed=5&batt=85&charge=2&timestamp=1739362800&bearing=180.0
+GET http://traccar.yourdomain.com:5055/?id=my-phone&lat=52.12345&lon=-2.12345&accuracy=15&altitude=380&speed=5&batt=85&charge=1&timestamp=1739365200&bearing=180
 ```
 
 ### POST (Traccar JSON)

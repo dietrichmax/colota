@@ -19,3 +19,4 @@
 - With miles and feet a new geofence starts at 150 ft instead of 50 ft
 - Naming a stay in the history fills in the name, center and radius of the geofence it is in, up to 200 m
 - Fields you type in now have an outline instead of a gray fill, and units are shown inside the field
+- The example on Request format now matches what Colota sends. Custom fields and the device ID could differ

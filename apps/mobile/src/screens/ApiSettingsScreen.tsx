@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import { useState, useCallback, useEffect, useMemo, useRef } from "react"
+import { useState, useEffect, useMemo, useRef } from "react"
 import { Text, StyleSheet, View, ScrollView, Pressable } from "react-native"
 import { RotateCcw, X } from "lucide-react-native"
 import {
@@ -38,13 +38,7 @@ import {
   Toggle
 } from "../components"
 import { findDuplicates } from "../utils/settingsValidation"
-import {
-  buildTraccarJsonPayload,
-  buildOverlandBatchPayload,
-  isTraccarJsonFormat,
-  isOverlandFormat,
-  supportsGeofenceReporting
-} from "../utils/apiPayload"
+import { examplePayload, isTraccarJsonFormat, supportsGeofenceReporting } from "../utils/apiPayload"
 import { HIT_SLOP_LG, space, STATE_LAYER_ALPHA } from "../constants"
 import { radius } from "@colota/shared"
 import { useTranslation } from "../i18n/useTranslation"
@@ -139,80 +133,7 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
 
   const duplicateFieldNames = useMemo(() => duplicateNames(fieldMap, customFields), [fieldMap, customFields])
 
-  /** Example payload string showing all fields */
-  const examplePayload = useMemo(() => {
-    const isTraccarJson = isTraccarJsonFormat(apiTemplate, httpMethod)
-    const isOverland = isOverlandFormat(apiTemplate, dawarichMode)
-
-    if (isOverland) {
-      const deviceId =
-        customFields.find((f) => f.key === "device_id" || f.key === "tid" || f.key === "id")?.value ?? "colota"
-      return JSON.stringify(
-        buildOverlandBatchPayload({
-          latitude: 52.12345,
-          longitude: -2.12345,
-          accuracy: 15,
-          altitude: 380,
-          speed: 5,
-          course: 180,
-          batteryLevel: 0.85,
-          batteryState: "unplugged",
-          deviceId,
-          timestamp: "2025-02-12T13:00:00Z",
-          inregions: inRegionsOn ? ["Home"] : undefined
-        }),
-        null,
-        2
-      )
-    }
-
-    if (isTraccarJson) {
-      const deviceId = customFields.find((f) => f.key === "id" || f.key === "device_id")?.value ?? "colota"
-      return JSON.stringify(
-        buildTraccarJsonPayload({
-          latitude: 52.12345,
-          longitude: -2.12345,
-          accuracy: 15,
-          altitude: 380,
-          speed: 5,
-          heading: 180,
-          batteryLevel: 0.85,
-          isCharging: false,
-          deviceId,
-          timestamp: "2025-02-12T13:00:00Z"
-        }),
-        null,
-        2
-      )
-    }
-
-    const params: { key: string; value: string }[] = []
-
-    // Custom static fields first
-    customFields.forEach((f) => {
-      if (f.key) params.push({ key: f.key, value: f.value })
-    })
-
-    // All mapped fields with realistic example values
-    params.push({ key: fieldMap.lat, value: "52.12345" })
-    params.push({ key: fieldMap.lon, value: "-2.12345" })
-    params.push({ key: fieldMap.acc, value: "15" })
-    if (fieldMap.alt) params.push({ key: fieldMap.alt, value: "380" })
-    if (fieldMap.vel) params.push({ key: fieldMap.vel, value: "5" })
-    if (fieldMap.batt) params.push({ key: fieldMap.batt, value: "85" })
-    if (fieldMap.bs) params.push({ key: fieldMap.bs, value: "2" })
-    if (fieldMap.tst) params.push({ key: fieldMap.tst, value: "1739362800" })
-    if (fieldMap.bear) params.push({ key: fieldMap.bear, value: "180.0" })
-
-    if (httpMethod === "GET") {
-      const query = params.map((p) => `${p.key}=${p.value}`).join("&")
-      return `GET https://...?${query}`
-    }
-
-    const entries = params.map((p) => `  "${p.key}": ${isNaN(Number(p.value)) ? `"${p.value}"` : p.value}`)
-    if (inRegionsOn) entries.push(`  "inregions": ["Home"]`)
-    return "{\n" + entries.join(",\n") + "\n}"
-  }, [fieldMap, customFields, httpMethod, apiTemplate, dawarichMode, inRegionsOn])
+  const example = examplePayload(draft)
 
   /** Applies an edit and saves the draft: a typed one after a pause, any other at once. */
   const change = (edit: Partial<Draft>, typed = false) => {
@@ -289,15 +210,15 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
     change({ dawarichMode: mode, customFields: untouched ? withIds([newField]) : customFields })
   }
 
-  const handleCopyPayload = useCallback(async () => {
+  const handleCopyPayload = async () => {
     try {
-      await NativeLocationService.copyToClipboard(examplePayload, "API Payload")
+      await NativeLocationService.copyToClipboard(example, "API Payload")
       setCopied(true)
       copiedTimeout.set(() => setCopied(false), 2000)
     } catch {
       // Copy failed — no action needed
     }
-  }, [examplePayload, copiedTimeout])
+  }
 
   return (
     <Container>
@@ -556,7 +477,7 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
               }
             ]}
           >
-            <Text style={[styles.exampleCode, { color: colors.textSecondary }]}>{examplePayload}</Text>
+            <Text style={[styles.exampleCode, { color: colors.textSecondary }]}>{example}</Text>
             <Pressable
               onPress={handleCopyPayload}
               hitSlop={HIT_SLOP_LG}

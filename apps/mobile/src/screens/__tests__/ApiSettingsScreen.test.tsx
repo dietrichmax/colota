@@ -1,5 +1,5 @@
 import React from "react"
-import { act, render, fireEvent, within } from "@testing-library/react-native"
+import { act, render, fireEvent, waitFor, within } from "@testing-library/react-native"
 import { DEFAULT_SETTINGS, API_TEMPLATES, Settings } from "../../types/global"
 
 // --- Mocks ---
@@ -130,6 +130,7 @@ jest.mock("../../components", () => {
 })
 
 import { ApiSettingsScreen } from "../ApiSettingsScreen"
+import NativeLocationService from "../../services/NativeLocationService"
 
 const mockNavigation = { navigate: jest.fn(), setOptions: jest.fn(), goBack: jest.fn(), setParams: jest.fn() }
 
@@ -339,6 +340,17 @@ describe("ApiSettingsScreen", () => {
   })
 
   describe("copy payload", () => {
+    it("copies the example as it is shown", async () => {
+      const { getByRole, getByText } = renderScreen({ httpMethod: "GET" })
+
+      fireEvent.press(getByRole("button", { name: "Copy" }))
+      await waitFor(() => expect(getByText("Copied!")).toBeTruthy())
+
+      const [text] = jest.mocked(NativeLocationService.copyToClipboard).mock.calls[0]
+      expect(text).toMatch(/^GET https/)
+      expect(getByText(text)).toBeTruthy()
+    })
+
     it("offers the payload copy as a button, in sentence case", () => {
       // A bare Pressable with no role: TalkBack announced the word and nothing else. COPY was
       // also the last caps label left after the sentence-case sweep.
@@ -600,7 +612,7 @@ describe("ApiSettingsScreen", () => {
 
       fireEvent.press(getByTestId("inregions-toggle"))
 
-      expect(getByText(/"inregions": \["Home"\]/)).toBeTruthy()
+      expect(getByText(/"inregions": \[\s*"Home"\s*\]/)).toBeTruthy()
     })
 
     it("puts inregions on the Overland feature, where the batch carries per-point fields", () => {

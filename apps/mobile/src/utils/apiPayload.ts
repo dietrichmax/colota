@@ -1,3 +1,5 @@
+import type { FieldMap, Settings } from "../types/global"
+
 /** Returns true when the active settings require Traccar JSON POST format. */
 export function isTraccarJsonFormat(apiTemplate: string, httpMethod: string): boolean {
   return apiTemplate === "traccar" && httpMethod === "POST"
@@ -14,79 +16,73 @@ export function supportsGeofenceReporting(apiTemplate: string, httpMethod: strin
   return httpMethod === "POST" && !isTraccarJsonFormat(apiTemplate, httpMethod)
 }
 
-/**
- * Builds a Dawarich/Overland batch envelope for the example payload preview.
- * Custom fields land at envelope level (matches the Overland iOS client).
- */
-export function buildOverlandBatchPayload(params: {
-  latitude: number
-  longitude: number
-  accuracy: number
-  altitude: number
-  speed: number
-  course: number
-  batteryLevel: number
-  batteryState: "unknown" | "unplugged" | "charging" | "full"
-  deviceId: string
-  timestamp?: string
-  inregions?: string[]
-}): object {
-  return {
-    locations: [
-      {
-        type: "Feature",
-        geometry: {
-          type: "Point",
-          coordinates: [params.longitude, params.latitude]
-        },
-        properties: {
-          timestamp: params.timestamp ?? new Date().toISOString(),
-          horizontal_accuracy: params.accuracy,
-          altitude: params.altitude,
-          speed: params.speed,
-          course: params.course,
-          battery_level: params.batteryLevel,
-          battery_state: params.batteryState,
-          ...(params.inregions?.length ? { inregions: params.inregions } : {})
-        }
-      }
-    ],
-    device_id: params.deviceId
-  }
+const EXAMPLE_TIME = "2025-02-12T13:00:00Z"
+
+const EXAMPLE_POINT: Record<keyof FieldMap, number> = {
+  lat: 52.12345,
+  lon: -2.12345,
+  acc: 15,
+  alt: 380,
+  vel: 5,
+  batt: 85,
+  bs: 1,
+  tst: Date.parse(EXAMPLE_TIME) / 1000,
+  bear: 180
 }
 
-/**
- * Builds a Traccar JSON payload (Traccar 6.7.0+ OsmAnd POST format).
- * Used for both the example payload preview and the test connection request.
- */
-export function buildTraccarJsonPayload(params: {
-  latitude: number
-  longitude: number
-  accuracy: number
-  altitude: number
-  speed: number
-  heading: number
-  batteryLevel: number
-  isCharging: boolean
-  deviceId: string
-  timestamp?: string
-}): object {
-  return {
-    location: {
-      timestamp: params.timestamp ?? new Date().toISOString(),
-      coords: {
-        latitude: params.latitude,
-        longitude: params.longitude,
-        accuracy: params.accuracy,
-        altitude: params.altitude,
-        speed: params.speed,
-        heading: params.heading
-      },
-      battery: {
-        level: params.batteryLevel,
-        is_charging: params.isCharging
-      }
-    },
-    device_id: params.deviceId
+/** The request shown on Request format, for one example point. Mirrors PayloadBuilder. */
+export function examplePayload(
+  settings: Pick<
+    Settings,
+    "fieldMap" | "customFields" | "apiTemplate" | "httpMethod" | "dawarichMode" | "sendInRegions"
+  >
+): string {
+  const { fieldMap, customFields, apiTemplate, httpMethod, dawarichMode, sendInRegions } = settings
+  const custom = Object.fromEntries(customFields.filter((f) => f.key).map((f) => [f.key, f.value]))
+  const inRegions = sendInRegions ? { inregions: ["Home"] } : {}
+
+  if (isOverlandFormat(apiTemplate, dawarichMode)) return toJson(overlandBody(custom, inRegions))
+  if (isTraccarJsonFormat(apiTemplate, httpMethod)) return toJson(traccarBody(custom))
+
+  const mapped = Object.entries(EXAMPLE_POINT).map(([key, value]) => [fieldMap[key as keyof FieldMap] || key, value])
+  const body: Record<string, string | number> = { ...custom, ...Object.fromEntries(mapped) }
+  if (httpMethod === "GET") {
+    const query = Object.entries(body).map(
+      ([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(value)}`
+    )
+    return `GET https://...?${query.join("&")}`
   }
+  return toJson({ ...body, ...inRegions })
+}
+
+const toJson = (body: object) => JSON.stringify(body, null, 2)
+
+function overlandBody(custom: Record<string, string | undefined>, inRegions: object) {
+  const { lat, lon, acc, alt, vel, batt, bear } = EXAMPLE_POINT
+  const feature = {
+    type: "Feature",
+    geometry: { type: "Point", coordinates: [lon, lat] },
+    properties: {
+      timestamp: EXAMPLE_TIME,
+      horizontal_accuracy: acc,
+      altitude: alt,
+      speed: vel,
+      course: bear,
+      battery_level: batt / 100,
+      battery_state: "unplugged",
+      ...inRegions
+    }
+  }
+  const deviceId = [custom.device_id, custom.tid, custom.id].find((id) => id?.trim()) ?? "colota"
+  return { locations: [feature], ...custom, device_id: deviceId }
+}
+
+function traccarBody(custom: Record<string, string | undefined>) {
+  const { lat, lon, acc, alt, vel, batt, bear } = EXAMPLE_POINT
+  const location = {
+    timestamp: EXAMPLE_TIME,
+    coords: { latitude: lat, longitude: lon, accuracy: acc, altitude: alt, speed: vel, heading: bear },
+    battery: { level: batt / 100, is_charging: false }
+  }
+  return { location, device_id: custom.id?.trim() ? custom.id : (custom.device_id ?? "colota") }
 }
