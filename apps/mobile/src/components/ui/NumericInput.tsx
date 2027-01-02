@@ -28,8 +28,8 @@ interface NumericInputProps {
 }
 
 /**
- * A validated numeric field with its own label, an optional hint and a unit beside it. The
- * label stays here rather than on the TextField because the unit sits in the same row.
+ * A validated numeric field with its own label, an optional hint and its unit in the box. The
+ * label stays here rather than on the TextField because the hint goes between it and the box.
  */
 export function NumericInput({
   label,
@@ -50,21 +50,18 @@ export function NumericInput({
       <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>
       {hint && <Text style={[styles.hint, { color: colors.textSecondary }]}>{hint}</Text>}
 
-      <View style={styles.inputRow}>
-        <TextField
-          accessibilityLabel={label}
-          testID={testID}
-          figure
-          style={styles.field}
-          keyboardType="numeric"
-          value={value}
-          onChangeText={onChange}
-          onBlur={onBlur}
-          placeholder={placeholder}
-          error={error}
-        />
-        <Text style={[styles.unit, { color: colors.textSecondary }]}>{unit}</Text>
-      </View>
+      <TextField
+        accessibilityLabel={label}
+        testID={testID}
+        figure
+        unit={unit}
+        keyboardType="numeric"
+        value={value}
+        onChangeText={onChange}
+        onBlur={onBlur}
+        placeholder={placeholder}
+        error={error}
+      />
       {message ? <FieldMessage>{message}</FieldMessage> : null}
     </View>
   )
@@ -84,18 +81,5 @@ const styles = StyleSheet.create({
     ...fonts.regular,
     marginBottom: space.md,
     lineHeight: lineHeights.description
-  },
-  inputRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.md
-  },
-  field: {
-    flex: 1
-  },
-  unit: {
-    fontSize: fontSizes.input,
-    ...fonts.medium,
-    minWidth: 64
   }
 })

@@ -184,7 +184,7 @@ export function LogPreviewScreen({ navigation }: ScreenProps) {
   return (
     <Container>
       <View style={styles.head}>
-        <View style={[styles.searchBox, { backgroundColor: colors.well }]}>
+        <View style={[styles.searchBox, { borderColor: colors.border }]}>
           <Search size={size.icon.sm} color={colors.textLight} />
           <TextInput
             style={[styles.searchInput, { color: colors.text }]}
@@ -272,6 +272,7 @@ const styles = StyleSheet.create({
   searchBox: {
     flexDirection: "row",
     alignItems: "center",
+    borderWidth: 1,
     borderRadius: radius.sm,
     paddingHorizontal: space.md,
     minHeight: size.touch,

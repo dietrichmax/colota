@@ -15,9 +15,8 @@ import { radius } from "@colota/shared"
 import { FieldMessage } from "./FieldMessage"
 
 /**
- * Distance from the outer edge to the text. The resting field has no border, only a fill; the
- * ring appears on focus and on error, so the padding shrinks by the same amount it grows or
- * the text jumps sideways as you tap in.
+ * Distance from the outer edge to the text. The outline is thicker on focus and on error, so the
+ * padding shrinks by the same amount or the text jumps sideways as you tap in.
  */
 const FIELD_INSET = 15
 
@@ -29,7 +28,7 @@ type BaseProps = Omit<TextInputProps, "style" | "editable" | "secureTextEntry"> 
   disabled?: boolean
   secure?: boolean
   mono?: boolean
-  border?: boolean
+  /** For numbers: digits of one width, centered unless a unit follows. */
   figure?: boolean
   /** Shown after the value, inside the box. */
   unit?: string
@@ -47,7 +46,6 @@ export function TextField({
   disabled = false,
   secure = false,
   mono = false,
-  border = false,
   figure = false,
   unit,
   style,
@@ -64,8 +62,8 @@ export function TextField({
   const input = useRef<TextInputInstance>(null)
 
   const name = [label ?? accessibilityLabel, unit].filter(Boolean).join(", ")
-  const borderWidth = error || (focused && !disabled) ? 2 : border ? 1 : 0
-  const borderColor = error ? colors.error : focused && !disabled ? colors.primary : colors.border
+  const borderWidth = error || (focused && !disabled) ? 2 : 1
+  const borderColor = error ? colors.error : disabled ? colors.divider : focused ? colors.primary : colors.border
   const RevealIcon = revealed ? EyeOff : Eye
   const labelColor = disabled ? colors.textDisabled : focused ? colors.primary : colors.textSecondary
 
@@ -80,8 +78,7 @@ export function TextField({
           {
             borderWidth,
             borderColor,
-            paddingHorizontal: FIELD_INSET - borderWidth,
-            backgroundColor: colors.well
+            paddingHorizontal: FIELD_INSET - borderWidth
           }
         ]}
       >
@@ -106,6 +103,7 @@ export function TextField({
             styles.input,
             mono && styles.mono,
             figure && styles.figure,
+            figure && !unit && styles.centered,
             multiline && styles.multiline,
             { color: disabled ? colors.textDisabled : colors.text }
           ]}
@@ -156,7 +154,7 @@ type SelectFieldProps = {
   testID?: string
 }
 
-/** TextField's look for a value picked on another screen: the box opens the picker instead of a keyboard. */
+/** A field for a value picked on another screen: filled like a button, since a tap opens the picker. */
 export function SelectField({ label, value, placeholder, onPress, error, testID }: SelectFieldProps) {
   const { colors } = useTheme()
   const borderWidth = error ? 2 : 0
@@ -164,7 +162,10 @@ export function SelectField({ label, value, placeholder, onPress, error, testID 
   return (
     <View>
       <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>
-      <View style={[styles.selectBox, { borderWidth, borderColor: colors.error, backgroundColor: colors.well }]}>
+      <View
+        testID={testID ? `${testID}-box` : undefined}
+        style={[styles.selectBox, { borderWidth, borderColor: colors.error, backgroundColor: colors.well }]}
+      >
         <Pressable
           testID={testID}
           onPress={onPress}
@@ -209,9 +210,11 @@ const styles = StyleSheet.create({
     fontFamily: "monospace"
   },
   figure: {
-    textAlign: "center",
     ...fonts.medium,
     fontVariant: ["tabular-nums"]
+  },
+  centered: {
+    textAlign: "center"
   },
   unit: {
     fontSize: fontSizes.input,
