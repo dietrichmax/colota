@@ -4,7 +4,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from "react"
-import { ActivityIndicator, DeviceEventEmitter, ScrollView, StyleSheet, View } from "react-native"
+import { DeviceEventEmitter, ScrollView, StyleSheet, View } from "react-native"
 import { useFocusEffect } from "@react-navigation/native"
 import { CircleAlert, KeyRound, Server } from "lucide-react-native"
 import { useTheme } from "../hooks/useTheme"
@@ -13,6 +13,7 @@ import {
   Button,
   Card,
   Container,
+  ScreenLoading,
   Description,
   Divider,
   Intro,
@@ -38,6 +39,7 @@ import { space } from "../constants"
 import type { RootScreenProps } from "../types/navigation"
 import { useTranslation } from "../i18n/useTranslation"
 import { t as translate } from "../i18n/t"
+import { screenContent } from "../styles/screen"
 
 export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) {
   const { colors } = useTheme()
@@ -221,13 +223,7 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
   }
 
   if (server === undefined) {
-    return (
-      <Container>
-        <View style={styles.loading}>
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
-      </Container>
-    )
+    return <ScreenLoading />
   }
 
   const unpairButton = (
@@ -265,7 +261,7 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
 
   return (
     <Container>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={screenContent} keyboardShouldPersistTaps="handled">
         {server && pairing === "outdated" && !recovery && !askPassword && (
           <View style={styles.section}>{problemCard("outdated")}</View>
         )}
@@ -353,20 +349,10 @@ export function ColotaServerScreen({ route }: RootScreenProps<"Colota Server">) 
 }
 
 const styles = StyleSheet.create({
-  content: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: space.xxl
-  },
   section: {
     marginBottom: space.xl
   },
   detail: {
     paddingVertical: space.lg
-  },
-  loading: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center"
   }
 })

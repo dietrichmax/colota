@@ -41,6 +41,7 @@ import type { ScreenProps } from "../types/global"
 import { useTranslation } from "../i18n/useTranslation"
 // Handlers use the non-hook t, so no callback list carries it.
 import { t as translate } from "../i18n/t"
+import { screenContent } from "../styles/screen"
 
 type Busy = "save" | "delete" | null
 
@@ -175,7 +176,7 @@ export function LoggingScreen({ navigation }: ScreenProps) {
 
   return (
     <Container>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={screenContent}>
         {!loaded ? null : (
           <>
             <View style={styles.section}>
@@ -263,11 +264,6 @@ export function LoggingScreen({ navigation }: ScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: space.xxl
-  },
   section: {
     marginBottom: space.xl
   }

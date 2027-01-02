@@ -62,6 +62,7 @@ import {
 import { space } from "../constants"
 import type { RootScreenProps } from "../types/navigation"
 import { useTranslation } from "../i18n/useTranslation"
+import { screenContent } from "../styles/screen"
 
 type AutoExportStatus = Awaited<ReturnType<typeof NativeLocationService.getAutoExportStatus>>
 type Busy = "export" | "parse" | "commit" | null
@@ -232,7 +233,7 @@ export function ExportImportScreen({ navigation, route }: RootScreenProps<"Expor
 
   return (
     <Container>
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={screenContent} keyboardShouldPersistTaps="handled">
         <View style={styles.section}>
           <SectionTitle>{t("transfer.section.device")}</SectionTitle>
           <Card rows>
@@ -388,11 +389,6 @@ export function ExportImportScreen({ navigation, route }: RootScreenProps<"Expor
 }
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: space.xxl
-  },
   section: {
     marginBottom: space.xl
   }

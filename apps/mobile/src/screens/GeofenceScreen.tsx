@@ -32,6 +32,7 @@ import { logger } from "../utils/logger"
 import { newZoneRadius } from "../utils/geo"
 import { zoneRowSub } from "../utils/geofenceRow"
 import { buildGeofencesLink } from "../utils/setupLink"
+import { screenContent } from "../styles/screen"
 
 const WORLD_CENTER: [number, number] = [0, 20]
 
@@ -294,12 +295,7 @@ const styles = StyleSheet.create({
   disc: {
     position: "absolute"
   },
-  content: {
-    flexGrow: 1,
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: space.xxl
-  },
+  content: { ...screenContent, flexGrow: 1 },
   empty: {
     paddingHorizontal: 0
   }

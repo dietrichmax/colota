@@ -47,6 +47,7 @@ import { transferRowSub } from "../utils/locationTransfer"
 import { logger } from "../utils/logger"
 import { useTranslation } from "../i18n/useTranslation"
 import { space, RELEASES_URL, ISSUES_URL, SUPPORT_URL, PLAY_STORE_MARKET_URL, PLAY_STORE_WEB_URL } from "../constants"
+import { screenContent } from "../styles/screen"
 
 type Props = RootScreenProps<"Settings">
 
@@ -200,7 +201,7 @@ export function SettingsScreen({ navigation }: Props) {
 
   return (
     <Container>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={screenContent} showsVerticalScrollIndicator={false}>
         <View style={styles.section}>
           <SectionTitle>{t("settings.section.tracking")}</SectionTitle>
           <Card rows>
@@ -382,11 +383,6 @@ export function SettingsScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: space.xxl
-  },
   section: {
     marginBottom: space.xl
   }

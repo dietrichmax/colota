@@ -18,6 +18,7 @@ import { space } from "../constants"
 import { dateOfDayKey, daysInRange, periodRange, periodTotals, rangeBounds, type Period } from "../utils/summaryPeriod"
 import { useTranslation } from "../i18n/useTranslation"
 import type { TranslationKey } from "../i18n/options"
+import { screenContent } from "../styles/screen"
 
 // A year or all time would walk every row in the database; they return with a native daily rollup.
 const PERIODS: Array<{ value: Period; labelKey: TranslationKey }> = [
@@ -158,10 +159,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center"
   },
-  content: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: space.xxl,
-    gap: space.lg
-  }
+  content: { ...screenContent, gap: space.lg }
 })

@@ -4,7 +4,7 @@
  */
 
 import React, { useCallback } from "react"
-import { StyleSheet, ScrollView } from "react-native"
+import { ScrollView } from "react-native"
 import { ScreenProps, Settings } from "../types/global"
 import { useAutoSave } from "../hooks/useAutoSave"
 import { useActiveProfile } from "../hooks/useActiveProfile"
@@ -12,7 +12,7 @@ import { useTracking } from "../contexts/TrackingProvider"
 import { FloatingSaveIndicator } from "../components/ui/FloatingSaveIndicator"
 import { Container } from "../components"
 import { SyncStrategySettings } from "../components/features/settings/SyncStrategySettings"
-import { space } from "../constants"
+import { screenContent } from "../styles/screen"
 
 export function TrackingSyncScreen({}: ScreenProps) {
   const { settings, setSettings, updateSettingsLocal, restartTracking, activeProfileId } = useTracking()
@@ -48,7 +48,7 @@ export function TrackingSyncScreen({}: ScreenProps) {
   return (
     <Container>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={screenContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -65,11 +65,3 @@ export function TrackingSyncScreen({}: ScreenProps) {
     </Container>
   )
 }
-
-const styles = StyleSheet.create({
-  scrollContent: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: space.xxl
-  }
-})

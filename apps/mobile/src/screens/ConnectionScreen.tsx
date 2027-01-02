@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useCallback } from "react"
-import { StyleSheet, ScrollView, DeviceEventEmitter } from "react-native"
+import { ScrollView, DeviceEventEmitter } from "react-native"
 import { useFocusEffect } from "@react-navigation/native"
 import { API_TEMPLATES, AuthConfig, ClientCertInfoResult, DatabaseStats, ScreenProps, Settings } from "../types/global"
 import { useAutoSave } from "../hooks/useAutoSave"
@@ -17,9 +17,9 @@ import MtlsService from "../services/MtlsService"
 import { describeServer } from "../utils/serverState"
 import { describeCertificate } from "../utils/certificateState"
 import { logger } from "../utils/logger"
-import { space } from "../constants"
 import { t } from "../i18n/t"
 import { useTranslation } from "../i18n/useTranslation"
+import { screenContent } from "../styles/screen"
 
 const AUTH_KEYS = { none: "auth.none", basic: "auth.basic", bearer: "auth.bearer" } as const
 
@@ -99,7 +99,7 @@ export function ConnectionScreen({ navigation }: ScreenProps) {
   return (
     <Container>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={screenContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -120,11 +120,3 @@ export function ConnectionScreen({ navigation }: ScreenProps) {
     </Container>
   )
 }
-
-const styles = StyleSheet.create({
-  scrollContent: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: space.xxl
-  }
-})

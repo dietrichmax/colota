@@ -134,6 +134,7 @@ jest.mock("../../components", () => {
   const RN = require("react-native")
   const { EXPORT_FORMATS, EXPORT_FORMAT_KEYS } = require("../../utils/exportConverters")
   return {
+    ScreenLoading: () => null,
     TextField: require("../../testing/componentStubs").TextFieldStub,
     RadioRow: function (props: any) {
       return R.createElement(

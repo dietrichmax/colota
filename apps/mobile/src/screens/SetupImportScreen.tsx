@@ -39,6 +39,7 @@ import { space } from "../constants"
 import { useTranslation } from "../i18n/useTranslation"
 // Handlers and the parse memo use the non-hook t, so no dependency list carries it.
 import { t as translate } from "../i18n/t"
+import { screenContent } from "../styles/screen"
 
 export function SetupImportScreen({ route, navigation }: any) {
   const { colors } = useTheme()
@@ -201,7 +202,7 @@ export function SetupImportScreen({ route, navigation }: any) {
   if (!result.valid) {
     return (
       <Container>
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView contentContainerStyle={screenContent}>
           <EmptyState icon={CircleAlert} title={t("setup.invalid")} hint={result.error} />
           <Button title={t("setup.goBack")} onPress={handleCancel} variant="primary" />
         </ScrollView>
@@ -212,7 +213,7 @@ export function SetupImportScreen({ route, navigation }: any) {
   // --- Confirmation state ---
   return (
     <Container>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={screenContent}>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
           {t("setup.intro", { count: result.entries.length, n: result.entries.length })}
         </Text>
@@ -255,11 +256,6 @@ export function SetupImportScreen({ route, navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  content: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: space.xxl
-  },
   subtitle: {
     fontSize: fontSizes.body,
     ...fonts.regular,

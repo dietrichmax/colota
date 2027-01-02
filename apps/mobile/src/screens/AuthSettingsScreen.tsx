@@ -4,16 +4,16 @@
  */
 
 import React, { useState, useCallback, useEffect, useRef } from "react"
-import { StyleSheet, View, ScrollView, ActivityIndicator } from "react-native"
+import { StyleSheet, View, ScrollView } from "react-native"
 import { X } from "lucide-react-native"
 import { AuthConfig, AuthType, DEFAULT_AUTH_CONFIG, ScreenProps } from "../types/global"
-import { useTheme } from "../hooks/useTheme"
 import { useAutoSave } from "../hooks/useAutoSave"
 import { useTracking } from "../contexts/TrackingProvider"
 import {
   SectionTitle,
   FloatingSaveIndicator,
   Container,
+  ScreenLoading,
   Card,
   Divider,
   RadioRow,
@@ -29,6 +29,7 @@ import { size, space } from "../constants"
 import { useTranslation } from "../i18n/useTranslation"
 import { t as translate } from "../i18n/t"
 import type { TranslationKey } from "../i18n/options"
+import { screenContent } from "../styles/screen"
 
 const METHODS: { value: AuthType; labelKey: TranslationKey; subKey: TranslationKey }[] = [
   { value: "none", labelKey: "auth.none", subKey: "auth.none.sub" },
@@ -52,7 +53,6 @@ export function withMethod(config: AuthConfig, authType: AuthType): AuthConfig {
 }
 
 export function AuthSettingsScreen({}: ScreenProps) {
-  const { colors } = useTheme()
   const { t } = useTranslation()
   const { restartTracking, settings } = useTracking()
 
@@ -157,13 +157,7 @@ export function AuthSettingsScreen({}: ScreenProps) {
   }
 
   if (loading) {
-    return (
-      <Container>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
-      </Container>
-    )
+    return <ScreenLoading />
   }
 
   const secretHint = (stored: string) => (stored !== "" ? t("auth.secretSet") : t("auth.secretUnset"))
@@ -174,7 +168,7 @@ export function AuthSettingsScreen({}: ScreenProps) {
   return (
     <Container>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={screenContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -310,16 +304,6 @@ export function AuthSettingsScreen({}: ScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: space.xxl
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center"
-  },
   group: {
     marginTop: -space.sm
   },

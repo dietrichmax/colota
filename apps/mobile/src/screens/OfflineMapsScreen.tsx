@@ -77,6 +77,7 @@ import type { ScreenProps } from "../types/global"
 import { useTranslation } from "../i18n/useTranslation"
 // Handlers use the non-hook t, so no callback or effect list carries it.
 import { t as translate } from "../i18n/t"
+import { screenContent } from "../styles/screen"
 
 const MAP_VIEWPORT_SHARE = 0.5
 const WORLD_CENTER: [number, number] = [0, 20]
@@ -524,7 +525,7 @@ export function OfflineMapsScreen({}: ScreenProps) {
         <MapCenterButton visible={!isCentered && !!(coords ?? lastFix)} onPress={handleCenterMe} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={screenContent} keyboardShouldPersistTaps="handled">
         <View style={styles.section}>
           <SectionTitle>{t("offline.section.new")}</SectionTitle>
           <Card>
@@ -659,11 +660,6 @@ const styles = StyleSheet.create({
   // The border is always drawn and only changes colour: a width that comes and goes on a
   // view that clips leaves its children unpainted on Android.
   map: { overflow: "hidden", borderWidth: 2, borderColor: "transparent" },
-  content: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: space.xxl
-  },
   section: {
     marginBottom: space.xl
   },

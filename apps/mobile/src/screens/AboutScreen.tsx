@@ -19,6 +19,7 @@ import icon from "../assets/icons/icon.png"
 import type { ScreenProps } from "../types/global"
 import { useTranslation } from "../i18n/useTranslation"
 import { t as translate } from "../i18n/t"
+import { screenContent } from "../styles/screen"
 
 export function AboutScreen({}: ScreenProps) {
   const { colors } = useTheme()
@@ -34,7 +35,7 @@ export function AboutScreen({}: ScreenProps) {
 
   return (
     <Container>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={screenContent}>
         <View style={styles.identity}>
           <View style={styles.appIconContainer}>
             <Image source={icon} style={styles.appIcon} resizeMode="contain" />
@@ -86,11 +87,6 @@ export function AboutScreen({}: ScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: space.xxl
-  },
   identity: {
     alignItems: "center",
     marginTop: space.lg,

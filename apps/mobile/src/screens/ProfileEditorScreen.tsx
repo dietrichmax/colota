@@ -38,6 +38,7 @@ import { PROFILE_CONDITIONS, SAVE_SUCCESS_DISPLAY_MS, defaultProfileDelays, size
 import type { RootScreenProps } from "../types/navigation"
 import { t as translate } from "../i18n/t"
 import { useTranslation } from "../i18n/useTranslation"
+import { screenContent } from "../styles/screen"
 
 type Draft = Omit<TrackingProfile, "id" | "createdAt">
 type NumericKey = "interval" | "distance" | "accuracy" | "activationDelay" | "deactivationDelay" | "speed"
@@ -338,7 +339,7 @@ export function ProfileEditorScreen({ navigation, route }: RootScreenProps<"Prof
   return (
     <Container>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={screenContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -578,7 +579,6 @@ export function ProfileEditorScreen({ navigation, route }: RootScreenProps<"Prof
 }
 
 const styles = StyleSheet.create({
-  scrollContent: { paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.xxl },
   intro: { fontSize: fontSizes.body, ...fonts.regular, lineHeight: lineHeights.body, marginBottom: space.lg },
   group: { marginTop: -space.sm },
   groupTop: { marginTop: space.xl },

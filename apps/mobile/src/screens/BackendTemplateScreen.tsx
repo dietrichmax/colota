@@ -4,13 +4,13 @@
  */
 
 import React, { useCallback } from "react"
-import { View, ScrollView, StyleSheet } from "react-native"
+import { View, ScrollView } from "react-native"
 import { Card, Container, RadioRow } from "../components"
 import { API_TEMPLATES, ApiTemplateName } from "../types/global"
-import { space } from "../constants"
 import type { RootScreenProps } from "../types/navigation"
 import { useTranslation } from "../i18n/useTranslation"
 import type { TranslationKey } from "../i18n/options"
+import { screenContent } from "../styles/screen"
 
 type TemplateOption = { value: ApiTemplateName; label: string | null; descriptionKey: TranslationKey }
 
@@ -41,7 +41,7 @@ export function BackendTemplateScreen({ navigation, route }: RootScreenProps<"Ba
 
   return (
     <Container>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={screenContent}>
         <Card rows>
           <View accessibilityRole="radiogroup">
             {OPTIONS.map((option) => (
@@ -60,11 +60,3 @@ export function BackendTemplateScreen({ navigation, route }: RootScreenProps<"Ba
     </Container>
   )
 }
-
-const styles = StyleSheet.create({
-  scrollContent: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: space.xxl
-  }
-})
