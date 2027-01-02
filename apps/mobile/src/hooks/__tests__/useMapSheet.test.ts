@@ -14,8 +14,8 @@ const saveSetting = NativeLocationService.saveSetting as jest.Mock
 const heights = sheetHeights(600, 90)
 
 describe("sheetHeights", () => {
-  it("is the header when down, 60 % at half and all of it when up", () => {
-    expect(heights).toEqual({ down: 90, half: 360, up: 600 })
+  it("is the header when down, half the room at half and all of it when up", () => {
+    expect(heights).toEqual({ down: 90, half: 300, up: 600 })
   })
 
   it("keeps half at least as high as the header in a short window", () => {
@@ -28,15 +28,15 @@ describe("settle", () => {
   it.each([
     [100, "down"],
     [240, "half"],
-    [470, "half"],
+    [430, "half"],
     [500, "up"]
   ])("goes from %i to the nearest position without a flick", (height, expected) => {
     expect(settle(height, heights, 0)).toBe(expected)
   })
 
   it("goes to the next position in the direction of a flick", () => {
-    expect(settle(370, heights, 0.5)).toBe("up")
-    expect(settle(350, heights, -0.5)).toBe("down")
+    expect(settle(310, heights, 0.5)).toBe("up")
+    expect(settle(290, heights, -0.5)).toBe("down")
     expect(settle(100, heights, 0.5)).toBe("half")
     expect(settle(590, heights, -0.5)).toBe("half")
   })

@@ -55,6 +55,8 @@ const HAS_NOTE = ["!=", ["get", "note"], ""]
 // Points take taps from the line under them, so a day shows them only one level above a picked stay's zoom.
 const DAY_POINTS_ZOOM = DEFAULT_MAP_ZOOM + 1
 
+const NO_TRIPS: ReadonlySet<number> = new Set()
+
 type Bounds = NonNullable<ReturnType<typeof computeTrackBounds>>
 
 // A degree of longitude is equally wide on screen at every latitude, so this span caps a fit near z18 on a phone.
@@ -74,6 +76,8 @@ interface Props {
   /** A `Trip.index`, the number the trip rows and `getTripColor` use. */
   focusedTripIndex?: number | null
   onFocusTrip: (index: number | null) => void
+  /** Highlighted like a focused trip. */
+  selectedTrips?: ReadonlySet<number>
   stays?: Stay[]
   /** A `Stay.key`; a picked stay dims the rest like a focused trip. */
   pickedStayKey?: number | null
@@ -81,6 +85,12 @@ interface Props {
   cameraPadding: ViewPadding
   controlsBottom: number
   controlsEnd: number
+}
+
+/** Where trips share a road, an unselected one comes first, so a tap adds it. */
+function tappedTrip(hits: GeoJSON.Feature[], selected: ReadonlySet<number>): number | undefined {
+  const trips = hits.map((hit) => hit.properties?.tripIndex as number).filter((index) => index >= 0)
+  return trips.find((index) => !selected.has(index)) ?? trips[0]
 }
 
 export function TrackMap({
@@ -94,6 +104,7 @@ export function TrackMap({
   onSelectPoint,
   focusedTripIndex,
   onFocusTrip,
+  selectedTrips = NO_TRIPS,
   stays,
   pickedStayKey,
   onPickStay,
@@ -114,6 +125,11 @@ export function TrackMap({
   const pickedStay = useMemo(
     () => (pickedStayKey == null ? undefined : stays?.find((stay) => stay.key === pickedStayKey)),
     [stays, pickedStayKey]
+  )
+  const selecting = selectedTrips.size > 0
+  const litTrips = useMemo(
+    () => (focusedTripIndex == null ? selectedTrips : new Set([focusedTripIndex])),
+    [selectedTrips, focusedTripIndex]
   )
   const selectedIndex = selectedPointId == null ? -1 : locations.findIndex((l) => l.id === selectedPointId)
   const dayBounds = useMemo(() => computeTrackBounds(locations), [locations])
@@ -231,9 +247,9 @@ export function TrackMap({
         skipIndices,
         locationColors,
         locationTrips,
-        focusedTrip: focusedTripIndex
+        focusedTrips: litTrips
       }),
-    [locations, colors, skipIndices, locationColors, locationTrips, focusedTripIndex]
+    [locations, colors, skipIndices, locationColors, locationTrips, litTrips]
   )
   const pointsGeoJSON = useMemo(() => {
     const locs =
@@ -243,7 +259,7 @@ export function TrackMap({
     return buildTrackPointsGeoJSON(locs, colors, locationColors, locationTrips)
   }, [locations, colors, locationColors, locationTrips, noteOverrides])
 
-  const hasFocus = focusedTripIndex != null || pickedStay != null
+  const hasFocus = litTrips.size > 0 || pickedStay != null
   const lineStyles = useMemo(() => {
     const lineOpacity = ["case", ["any", !hasFocus, ["get", "focused"]], 1, 0.4]
     return {
@@ -257,11 +273,11 @@ export function TrackMap({
 
   const pointStyle = useMemo((): any => {
     const lit: unknown[] = ["any", !hasFocus]
-    if (focusedTripIndex != null) lit.push(["==", ["get", "tripIndex"], focusedTripIndex])
+    for (const index of litTrips) lit.push(["==", ["get", "tripIndex"], index])
     const dimmed = (opacity: number) => ["case", lit, opacity, opacity * 0.4]
     return {
-      // Set only with a focused trip, because equal sort keys reverse the draw order.
-      ...(focusedTripIndex != null && { circleSortKey: ["case", lit, 1, 0] }),
+      // Set only with a highlighted trip, because equal sort keys reverse the draw order.
+      ...(litTrips.size > 0 && { circleSortKey: ["case", lit, 1, 0] }),
       circleRadius: ["case", HAS_NOTE, 5, 4],
       circleColor: ["get", "color"],
       circleOpacity: ["case", HAS_NOTE, dimmed(1), dimmed(0.4)],
@@ -269,7 +285,7 @@ export function TrackMap({
       circleStrokeWidth: ["case", HAS_NOTE, 2, 1.5],
       circleStrokeOpacity: dimmed(1)
     }
-  }, [hasFocus, focusedTripIndex])
+  }, [hasFocus, litTrips])
 
   const terminalsGeoJSON = useMemo(() => {
     const terminalTrips = trips
@@ -286,8 +302,8 @@ export function TrackMap({
         )
       )
     )
-    return buildTripTerminalsGeoJSON(terminalTrips, focusedTripIndex, covered)
-  }, [trips, trackColor, locations, focusedTripIndex, stays])
+    return buildTripTerminalsGeoJSON(terminalTrips, litTrips, covered)
+  }, [trips, trackColor, locations, litTrips, stays])
   const terminalStyles = useMemo(() => {
     const opacity = ["case", ["any", !hasFocus, ["get", "focused"]], 1, 0.4] as any
     return {
@@ -309,6 +325,8 @@ export function TrackMap({
       }
     }
   }, [hasFocus, colors.card])
+
+  const focusedTrips = useMemo(() => trips?.filter((trip) => litTrips.has(trip.index)) ?? [], [trips, litTrips])
 
   const highlightGeoJSON = useMemo(() => {
     const selected = selectedIndex >= 0 ? locations[selectedIndex] : null
@@ -382,7 +400,9 @@ export function TrackMap({
   const handleLinePress = useCallback(
     (event: NativeSyntheticEvent<PressEventWithFeatures>) => {
       const hits = event.nativeEvent.features
-      const tripIndex = (hits.find((f) => f.properties?.focused) ?? hits[0])?.properties?.tripIndex
+      const tripIndex = selecting
+        ? tappedTrip(hits, selectedTrips)
+        : (hits.find((f) => f.properties?.focused) ?? hits[0])?.properties?.tripIndex
       if (typeof tripIndex !== "number" || tripIndex < 0) return
       lastFeaturePressRef.current = Date.now()
       if (Date.now() - lastPointPressRef.current < FEATURE_PRESS_WINDOW_MS) return
@@ -392,7 +412,7 @@ export function TrackMap({
         if (Date.now() - lastPointPressRef.current >= FEATURE_PRESS_WINDOW_MS) onFocusTrip(tripIndex)
       }, LINE_PRESS_DEFER_MS)
     },
-    [onFocusTrip]
+    [onFocusTrip, selecting, selectedTrips]
   )
 
   const handleIdle = useCallback(() => {
@@ -457,7 +477,13 @@ export function TrackMap({
             style={lineStyles.lineFocused}
           />
         </GeoJSONSource>
-        <GeoJSONSource id="track-points" data={pointsGeoJSON} onPress={handlePointPress} hitbox={POINT_HITBOX}>
+        {/* While trips are selected, a tap on a point goes to the line under it. */}
+        <GeoJSONSource
+          id="track-points"
+          data={pointsGeoJSON}
+          onPress={selecting ? undefined : handlePointPress}
+          hitbox={POINT_HITBOX}
+        >
           <Layer
             id="track-point-circles"
             type="circle"
@@ -480,7 +506,7 @@ export function TrackMap({
           <StayLayers
             stays={stays}
             pickedKey={pickedStay?.key ?? null}
-            focusedTrip={focusedTrip}
+            focusedTrips={focusedTrips}
             dimmed={hasFocus}
             colors={colors}
             drawnKeys={drawnStays}

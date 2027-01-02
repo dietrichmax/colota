@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect } from "react"
-import { View, StyleSheet, ScrollView, DeviceEventEmitter, Share, useWindowDimensions } from "react-native"
+import { View, StyleSheet, ScrollView, DeviceEventEmitter, Share } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useFocusEffect } from "@react-navigation/native"
 import { useTheme } from "../hooks/useTheme"
@@ -32,15 +32,12 @@ import { logger } from "../utils/logger"
 import { zoneRowSub } from "../utils/geofenceRow"
 import { buildGeofencesLink } from "../utils/setupLink"
 
-const MAP_VIEWPORT_SHARE = 0.5
 const WORLD_CENTER: [number, number] = [0, 20]
 
 type Fix = { latitude: number; longitude: number; accuracy: number }
 
 export function GeofenceScreen({ navigation }: ScreenProps) {
-  const { height: viewportHeight } = useWindowDimensions()
   const insets = useSafeAreaInsets()
-  const mapHeight = Math.round(viewportHeight * MAP_VIEWPORT_SHARE)
   const { tracking } = useTracking()
   const coords = useCoords()
   const { colors } = useTheme()
@@ -217,7 +214,7 @@ export function GeofenceScreen({ navigation }: ScreenProps) {
 
   return (
     <Container>
-      <View style={{ height: mapHeight }}>
+      <View style={styles.half}>
         {lastFix !== undefined && (
           <ColotaMapView
             ref={mapRef}
@@ -252,7 +249,7 @@ export function GeofenceScreen({ navigation }: ScreenProps) {
         )}
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView style={styles.half} contentContainerStyle={styles.content}>
         {geofences === null ? null : hasZones ? (
           <Card rows>
             {geofences.map((zone, i) => {
@@ -291,6 +288,10 @@ export function GeofenceScreen({ navigation }: ScreenProps) {
 const styles = StyleSheet.create({
   headerRow: {
     flexDirection: "row"
+  },
+  // The same split as Location History with its list half open.
+  half: {
+    flex: 1
   },
   disc: {
     position: "absolute"

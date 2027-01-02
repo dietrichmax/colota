@@ -14,8 +14,9 @@ import { ZONE_HITBOX } from "../map/mapUtils"
 type Props = {
   stays: Stay[]
   pickedKey: number | null
-  focusedTrip?: Trip
-  /** Fades every ring except the picked stay's, or the two at the ends of the picked trip. */
+  /** The picked or the selected trips. */
+  focusedTrips: Trip[]
+  /** Fades every ring except the picked stay's and those at the ends of `focusedTrips`. */
   dimmed: boolean
   colors: ThemeColors
   /** The stays whose ring MapLibre drew, so a hidden ring's name never stands under its neighbour's. */
@@ -38,7 +39,7 @@ function mapName(name: string): string {
 }
 
 /** Each stay as a ring with its place number and a named stay's name under its ring, hidden where it would cover another. */
-export function StayLayers({ stays, pickedKey, focusedTrip, dimmed, colors, drawnKeys, onPress, afterId }: Props) {
+export function StayLayers({ stays, pickedKey, focusedTrips, dimmed, colors, drawnKeys, onPress, afterId }: Props) {
   const data = useMemo<GeoJSON.FeatureCollection>(
     () => ({
       type: "FeatureCollection",
@@ -49,15 +50,15 @@ export function StayLayers({ stays, pickedKey, focusedTrip, dimmed, colors, draw
           keyText: String(stay.key),
           number: stay.number,
           picked: stay.key === pickedKey,
-          beside:
-            !!focusedTrip &&
-            (stay.to.timestamp === focusedTrip.startTime || stay.from.timestamp === focusedTrip.endTime),
+          beside: focusedTrips.some(
+            (trip) => stay.to.timestamp === trip.startTime || stay.from.timestamp === trip.endTime
+          ),
           ...(stay.place && { name: mapName(stay.place.name) })
         },
         geometry: { type: "Point", coordinates: [stay.longitude, stay.latitude] }
       }))
     }),
-    [stays, pickedKey, focusedTrip]
+    [stays, pickedKey, focusedTrips]
   )
 
   // Native adds an image under a name only once, so new colours need a new name.

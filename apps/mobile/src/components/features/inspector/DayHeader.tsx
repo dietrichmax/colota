@@ -4,7 +4,7 @@
  */
 
 import React from "react"
-import { Pressable, StyleSheet, Text, View } from "react-native"
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native"
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react-native"
 import { HeaderAction } from "../../ui/HeaderAction"
 import { useTheme } from "../../../hooks/useTheme"
@@ -20,6 +20,9 @@ type DayHeaderProps = {
   onOpenPicker: () => void
   nextDisabled: boolean
 }
+
+// Keeps the chevrons in place from day to day. A longer date shrinks.
+const DAY_WIDTH = 152
 
 function startOfDay(date: Date): number {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
@@ -57,6 +60,7 @@ export function dayLongDate(date: Date, now: Date = new Date()): string {
 
 export function DayHeader({ date, onPrevious, onNext, onOpenPicker, nextDisabled }: DayHeaderProps) {
   const { colors } = useTheme()
+  const { fontScale } = useWindowDimensions()
   useTranslation()
 
   return (
@@ -70,7 +74,7 @@ export function DayHeader({ date, onPrevious, onNext, onOpenPicker, nextDisabled
         accessibilityHint={t("day.opensCalendar")}
         android_ripple={{ color: colors.text + STATE_LAYER_ALPHA }}
         onPress={onOpenPicker}
-        style={styles.day}
+        style={[styles.day, { width: DAY_WIDTH * fontScale }]}
         testID="day-title"
       >
         <Text style={[styles.title, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>
@@ -107,6 +111,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: space.xs,
     minHeight: size.touch
   },

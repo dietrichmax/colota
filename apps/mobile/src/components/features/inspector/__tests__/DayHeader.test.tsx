@@ -93,6 +93,18 @@ describe("DayHeader", () => {
     expect(StyleSheet.flatten(getByTestId("day-title").props.style).minHeight).toBe(size.touch)
   })
 
+  it("keeps its width from day to day, so the chevrons stay in place", () => {
+    const width = (date: Date) => {
+      const screen = render(<DayHeader {...props} date={date} />)
+      const { width: set } = StyleSheet.flatten(screen.getByTestId("day-title").props.style)
+      screen.unmount()
+      return set
+    }
+
+    expect(width(new Date())).toBeGreaterThan(0)
+    expect(width(new Date())).toBe(width(props.date))
+  })
+
   it("shrinks a long date to fit", () => {
     const { getByText } = render(<DayHeader {...props} />)
 
