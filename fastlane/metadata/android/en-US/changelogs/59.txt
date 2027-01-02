@@ -17,3 +17,4 @@
 - The geofence editor shows the zone and your other geofences on a map. Minus and plus buttons change the radius and the minutes. What turns GPS off is under GPS while paused
 - Going back from a geofence with unsaved changes asks first
 - With miles and feet a new geofence starts at 150 ft instead of 50 ft
+- Naming a stay in the history fills in the name, center and radius of the geofence it is in, up to 200 m

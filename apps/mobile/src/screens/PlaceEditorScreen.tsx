@@ -26,16 +26,17 @@ const radiusLabel = (meters: number) => `${Math.round(metersToInput(meters))} ${
 
 /**
  * Names the place a stay is at, or renames or deletes a named place. A rename keeps the place's centre; a new place
- * sits at the stay.
+ * sits at the stay, or starts from the geofence the stay is in.
  */
 export function PlaceEditorScreen({ navigation, route }: RootScreenProps<"Place Editor">) {
   const { colors } = useTheme()
   const { t } = useTranslation()
   const placeId = "placeId" in route.params ? route.params.placeId : null
+  const start = "latitude" in route.params ? route.params : null
   // Undefined while a rename reads the place.
   const [place, setPlace] = useState<NamedPlace | null | undefined>(placeId ? undefined : null)
-  const [name, setName] = useState("")
-  const [radius, setRadius] = useState(DEFAULT_RADIUS)
+  const [name, setName] = useState(start?.name ?? "")
+  const [radius, setRadius] = useState(start?.radius ?? DEFAULT_RADIUS)
   const [saving, setSaving] = useState(false)
   const busy = useRef(false)
 
@@ -67,10 +68,14 @@ export function PlaceEditorScreen({ navigation, route }: RootScreenProps<"Place 
     if (place) navigation.setOptions({ headerTitle: place.name })
   }, [navigation, place])
 
-  const center = place ?? ("latitude" in route.params ? route.params : null)
+  const center = place ?? start
   const trimmed = name.trim()
   const unchanged = place != null && trimmed === place.name && radius === place.radius
-  const radii = place && !RADII.includes(place.radius) ? [...RADII, place.radius].sort((a, b) => a - b) : RADII
+  const ownRadius = center?.radius
+  const minRadius = start?.minRadius ?? 0
+  const radii = (ownRadius && !RADII.includes(ownRadius) ? [...RADII, ownRadius].sort((a, b) => a - b) : RADII).filter(
+    (value) => value >= minRadius
+  )
 
   const run = useCallback(
     async (store: () => Promise<unknown>, failure: "placeEditor.saveFailed" | "placeEditor.deleteFailed") => {
@@ -138,7 +143,7 @@ export function PlaceEditorScreen({ navigation, route }: RootScreenProps<"Place 
             value={name}
             onChangeText={setName}
             maxLength={MAX_NAME}
-            autoFocus={!placeId}
+            autoFocus={!placeId && !start?.name}
             testID="place-name-input"
           />
           <View style={styles.radius}>
