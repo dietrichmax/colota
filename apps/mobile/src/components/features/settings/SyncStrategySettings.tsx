@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import React, { useState, useCallback, useEffect } from "react"
+import React, { useState, useEffect } from "react"
 import { Text, StyleSheet, View, AppState } from "react-native"
 import { UserRoundPen } from "lucide-react-native"
 import {
@@ -46,11 +46,12 @@ interface SyncStrategySettingsProps {
   onSettingsChange: (newSettings: Settings) => void
   onDebouncedSave: (newSettings: Settings) => void
   onImmediateSave: (newSettings: Settings) => void
-  /** The profile in force, whose values the Recording and Sync interval groups then show as overridden. */
+  /** The profile in force, whose values the Recording, Sync interval and Accuracy filter groups then show as overridden. */
   activeProfile?: SavedTrackingProfile | null
 }
 
 type NumericKey = "interval" | "distance" | "accuracyThreshold"
+type InputKey = NumericKey | "overlandBatchSize"
 
 const NUMERIC_MIN: Record<NumericKey, number> = { interval: 1, distance: 0, accuracyThreshold: 1 }
 
@@ -66,6 +67,23 @@ const SYNC_CONDITION_OPTIONS: { value: SyncCondition; labelKey: TranslationKey; 
   { value: "vpn", labelKey: "trackingSync.condition.vpn", subKey: "trackingSync.condition.vpn.sub" }
 ]
 
+function ProfileOverride({ name, clause, testID }: { name: string; clause: string; testID: string }) {
+  const { colors } = useTheme()
+  const { t } = useTranslation()
+  return (
+    <>
+      <StateLine
+        icon={UserRoundPen}
+        iconColor={colors.success}
+        label={t("trackingSync.profileActive", { name })}
+        caption={t("trackingSync.inForce", { clause })}
+        testID={testID}
+      />
+      <Divider tight />
+    </>
+  )
+}
+
 export function SyncStrategySettings({
   settings,
   onSettingsChange,
@@ -76,13 +94,13 @@ export function SyncStrategySettings({
   const { colors } = useTheme()
   const { t } = useTranslation()
   const unit = shortDistanceUnit()
-  const [intervalInput, setIntervalInput] = useState(settings.interval.toString())
-  const [distanceInput, setDistanceInput] = useState(metersToInput(settings.distance ?? 0).toString())
-  const [accuracyThresholdInput, setAccuracyThresholdInput] = useState(
-    metersToInput(settings.accuracyThreshold).toString()
-  )
-  const [overlandBatchSizeInput, setOverlandBatchSizeInput] = useState(settings.overlandBatchSize.toString())
-  const [clampMessage, setClampMessage] = useState<{ key: string; text: string } | null>(null)
+  const [inputs, setInputs] = useState({
+    interval: settings.interval.toString(),
+    distance: metersToInput(settings.distance).toString(),
+    accuracyThreshold: metersToInput(settings.accuracyThreshold).toString(),
+    overlandBatchSize: settings.overlandBatchSize.toString()
+  })
+  const [clampMessage, setClampMessage] = useState<{ key: InputKey; text: string } | null>(null)
   const clampTimer = useTimeout()
   const showOverlandBatchSize = isOverlandFormat(settings.apiTemplate, settings.dawarichMode)
   const [currentSsid, setCurrentSsid] = useState("")
@@ -104,26 +122,29 @@ export function SyncStrategySettings({
 
   // A preset press rewrites the fields; a keystroke that already means the stored value keeps its text.
   useEffect(() => {
-    const keep = (shown: number) => (text: string) => (parseWholeNumber(text) === shown ? text : shown.toString())
-    setIntervalInput(keep(settings.interval))
-    setDistanceInput(keep(metersToInput(settings.distance ?? 0)))
-    setAccuracyThresholdInput(keep(metersToInput(settings.accuracyThreshold)))
-    setOverlandBatchSizeInput(keep(settings.overlandBatchSize))
+    const keep = (text: string, shown: number) => (parseWholeNumber(text) === shown ? text : shown.toString())
+    setInputs((texts) => ({
+      interval: keep(texts.interval, settings.interval),
+      distance: keep(texts.distance, metersToInput(settings.distance)),
+      accuracyThreshold: keep(texts.accuracyThreshold, metersToInput(settings.accuracyThreshold)),
+      overlandBatchSize: keep(texts.overlandBatchSize, settings.overlandBatchSize)
+    }))
   }, [settings.interval, settings.distance, settings.accuracyThreshold, settings.overlandBatchSize])
 
-  const noteClamp = (key: string, text: string) => {
+  const save = (patch: Partial<Settings>, write = onImmediateSave) => {
+    const next = { ...settings, ...patch }
+    onSettingsChange(next)
+    write(next)
+  }
+
+  const noteClamp = (key: InputKey, text: string) => {
     setClampMessage({ key, text })
     clampTimer.set(() => setClampMessage(null), SAVE_SUCCESS_DISPLAY_MS)
   }
-  const clampNote = (key: string) => (clampMessage?.key === key ? clampMessage.text : undefined)
+  const clampNote = (key: InputKey) => (clampMessage?.key === key ? clampMessage.text : undefined)
 
-  const setInput = (key: NumericKey, value: string) => {
-    if (key === "interval") setIntervalInput(value)
-    if (key === "distance") setDistanceInput(value)
-    if (key === "accuracyThreshold") setAccuracyThresholdInput(value)
-  }
-  const inputOf = (key: NumericKey) =>
-    key === "interval" ? intervalInput : key === "distance" ? distanceInput : accuracyThresholdInput
+  const setInput = (key: InputKey, text: string) => setInputs((texts) => ({ ...texts, [key]: text }))
+  const unitOf = (key: NumericKey) => (key === "interval" ? t("unit.s") : unit)
   const toStored = (key: NumericKey, value: number) => (key === "interval" ? value : inputToMeters(value))
 
   const handleNumericChange = (key: NumericKey, value: string) => {
@@ -131,81 +152,63 @@ export function SyncStrategySettings({
     setClampMessage(null)
     const num = parseWholeNumber(value)
     if (num === null || num < NUMERIC_MIN[key]) return
-    const next = { ...settings, [key]: toStored(key, num) }
-    onSettingsChange(next)
-    onDebouncedSave(next)
+    save({ [key]: toStored(key, num) }, onDebouncedSave)
   }
 
   const handleNumericBlur = (key: NumericKey) => {
     const min = NUMERIC_MIN[key]
-    const num = parseWholeNumber(inputOf(key))
+    const num = parseWholeNumber(inputs[key])
     if (num !== null && num >= min) return
     setInput(key, min.toString())
-    noteClamp(key, t("validation.setTo", { value: min, unit: key === "interval" ? t("unit.s") : unit }))
-    const next = { ...settings, [key]: toStored(key, min) }
-    onSettingsChange(next)
-    onImmediateSave(next)
+    noteClamp(key, t("validation.setTo", { value: min, unit: unitOf(key) }))
+    save({ [key]: toStored(key, min) })
   }
+
+  const numericProps = (key: NumericKey) => ({
+    value: inputs[key],
+    onChange: (text: string) => handleNumericChange(key, text),
+    onBlur: () => handleNumericBlur(key),
+    unit: unitOf(key),
+    error: wholeNumberError(inputs[key], NUMERIC_MIN[key], unitOf(key)),
+    message: clampNote(key)
+  })
 
   const isCustomPreset = settings.syncPreset === "custom"
 
-  const handleCustomSelect = useCallback(() => {
-    const next: Settings = { ...settings, syncPreset: "custom" }
-    onSettingsChange(next)
-    onImmediateSave(next)
-  }, [settings, onSettingsChange, onImmediateSave])
-
-  const handlePresetSelect = useCallback(
-    (preset: SelectablePreset) => {
-      const config = TRACKING_PRESETS[preset]
-      const next: Settings = {
-        ...settings,
-        syncPreset: preset,
-        interval: config.interval,
-        distance: config.distance,
-        ...(settings.isOfflineMode ? {} : { syncInterval: config.syncInterval, retryInterval: config.retryInterval })
-      }
-
-      onSettingsChange(next)
-      onImmediateSave(next)
-    },
-    [settings, onSettingsChange, onImmediateSave]
-  )
+  const handlePresetSelect = (preset: SelectablePreset) => {
+    const { interval, distance, syncInterval, retryInterval } = TRACKING_PRESETS[preset]
+    save({
+      syncPreset: preset,
+      interval,
+      distance,
+      ...(settings.isOfflineMode ? {} : { syncInterval, retryInterval })
+    })
+  }
 
   // A preset owns the sync interval, so changing it is Custom; nothing else on the screen flips the preset.
-  const handleSyncIntervalChange = useCallback(
-    (seconds: number, save: (next: Settings) => void) => {
-      const next: Settings = { ...settings, syncInterval: seconds, syncPreset: "custom" }
-      onSettingsChange(next)
-      save(next)
-    },
-    [settings, onSettingsChange]
-  )
+  const handleSyncIntervalChange = (seconds: number, write = onImmediateSave) =>
+    save({ syncInterval: seconds, syncPreset: "custom" }, write)
 
   const handleBatchChange = (value: string) => {
-    setOverlandBatchSizeInput(value)
+    setInput("overlandBatchSize", value)
     setClampMessage(null)
     const num = parseWholeNumber(value)
     if (num === null || num < OVERLAND_BATCH_MIN || num > OVERLAND_BATCH_MAX) return
-    const next = { ...settings, overlandBatchSize: num }
-    onSettingsChange(next)
-    onDebouncedSave(next)
+    save({ overlandBatchSize: num }, onDebouncedSave)
   }
 
   const handleBatchBlur = () => {
-    const num = parseWholeNumber(overlandBatchSizeInput)
-    if (num !== null && num >= OVERLAND_BATCH_MIN && num <= OVERLAND_BATCH_MAX) return
-    const clamped = num === null || num < OVERLAND_BATCH_MIN ? OVERLAND_BATCH_MIN : OVERLAND_BATCH_MAX
-    setOverlandBatchSizeInput(clamped.toString())
-    noteClamp("batch", t("trackingSync.batch.setTo", { count: clamped, n: clamped }))
-    const next = { ...settings, overlandBatchSize: clamped }
-    onSettingsChange(next)
-    onImmediateSave(next)
+    const num = parseWholeNumber(inputs.overlandBatchSize) ?? 0
+    const clamped = Math.min(Math.max(num, OVERLAND_BATCH_MIN), OVERLAND_BATCH_MAX)
+    if (clamped === num) return
+    setInput("overlandBatchSize", clamped.toString())
+    noteClamp("overlandBatchSize", t("trackingSync.batch.setTo", { count: clamped, n: clamped }))
+    save({ overlandBatchSize: clamped })
   }
 
   const batchError = (() => {
-    if (overlandBatchSizeInput === "") return undefined
-    const num = parseWholeNumber(overlandBatchSizeInput)
+    if (inputs.overlandBatchSize === "") return undefined
+    const num = parseWholeNumber(inputs.overlandBatchSize)
     if (num === null) return t("validation.wholeNumber")
     if (num < OVERLAND_BATCH_MIN || num > OVERLAND_BATCH_MAX)
       return t("trackingSync.batch.range", { min: OVERLAND_BATCH_MIN, max: OVERLAND_BATCH_MAX })
@@ -232,16 +235,11 @@ export function SyncStrategySettings({
       <SectionTitle>{t("trackingSync.section.recording")}</SectionTitle>
       <Card rows>
         {activeProfile && (
-          <>
-            <StateLine
-              icon={UserRoundPen}
-              iconColor={colors.success}
-              label={t("trackingSync.profileActive", { name: activeProfile.name })}
-              caption={t("trackingSync.inForce", { clause: recordingPhrase(activeProfile) })}
-              testID="profile-override-recording"
-            />
-            <Divider tight />
-          </>
+          <ProfileOverride
+            name={activeProfile.name}
+            clause={recordingPhrase(activeProfile)}
+            testID="profile-override-recording"
+          />
         )}
         <View accessibilityRole="radiogroup" style={!activeProfile && styles.group}>
           {(Object.keys(TRACKING_PRESETS) as SelectablePreset[]).map((preset) => (
@@ -263,33 +261,23 @@ export function SyncStrategySettings({
                 : t("trackingSync.custom.sub")
             }
             selected={isCustomPreset}
-            onPress={handleCustomSelect}
+            onPress={() => save({ syncPreset: "custom" })}
           />
 
           {isCustomPreset && (
             <View style={styles.reveal}>
               <NumericInput
                 label={t("trackingSync.interval")}
-                value={intervalInput}
-                onChange={(val) => handleNumericChange("interval", val)}
-                onBlur={() => handleNumericBlur("interval")}
-                unit={t("unit.s")}
                 placeholder="30"
                 hint={t("trackingSync.interval.hint")}
-                error={wholeNumberError(intervalInput, NUMERIC_MIN.interval, t("unit.s"))}
-                message={clampNote("interval")}
+                {...numericProps("interval")}
               />
 
               <NumericInput
                 label={t("trackingSync.distance")}
-                value={distanceInput}
-                onChange={(val) => handleNumericChange("distance", val)}
-                onBlur={() => handleNumericBlur("distance")}
-                unit={unit}
                 placeholder="2"
                 hint={t("trackingSync.distance.hint")}
-                error={wholeNumberError(distanceInput, NUMERIC_MIN.distance, unit)}
-                message={clampNote("distance")}
+                {...numericProps("distance")}
               />
             </View>
           )}
@@ -301,23 +289,18 @@ export function SyncStrategySettings({
           <SectionTitle style={styles.groupTop}>{t("trackingSync.section.syncInterval")}</SectionTitle>
           <Card rows>
             {activeProfile && (
-              <>
-                <StateLine
-                  icon={UserRoundPen}
-                  iconColor={colors.success}
-                  label={t("trackingSync.profileActive", { name: activeProfile.name })}
-                  caption={t("trackingSync.inForce", { clause: syncSummary(activeProfile.syncInterval) })}
-                  testID="profile-override-sync"
-                />
-                <Divider tight />
-              </>
+              <ProfileOverride
+                name={activeProfile.name}
+                clause={syncSummary(activeProfile.syncInterval)}
+                testID="profile-override-sync"
+              />
             )}
             <SyncIntervalPicker
               pullUp={!activeProfile}
               value={settings.syncInterval}
-              onSelect={(seconds) => handleSyncIntervalChange(seconds, onImmediateSave)}
+              onSelect={handleSyncIntervalChange}
               onChange={(seconds) => handleSyncIntervalChange(seconds, onDebouncedSave)}
-              onClamp={(seconds) => handleSyncIntervalChange(seconds, onImmediateSave)}
+              onClamp={handleSyncIntervalChange}
             />
 
             {showOverlandBatchSize && (
@@ -326,14 +309,14 @@ export function SyncStrategySettings({
                 <View style={styles.batch}>
                   <NumericInput
                     label={t("trackingSync.batch")}
-                    value={overlandBatchSizeInput}
+                    value={inputs.overlandBatchSize}
                     onChange={handleBatchChange}
                     onBlur={handleBatchBlur}
                     unit={t("unit.points")}
                     placeholder="50"
                     hint={t("trackingSync.batch.hint", { min: OVERLAND_BATCH_MIN, max: OVERLAND_BATCH_MAX })}
                     error={batchError}
-                    message={clampNote("batch")}
+                    message={clampNote("overlandBatchSize")}
                   />
                 </View>
               </>
@@ -350,11 +333,7 @@ export function SyncStrategySettings({
                     label={t(labelKey)}
                     sub={t(subKey)}
                     selected={settings.syncCondition === value}
-                    onPress={() => {
-                      const next = { ...settings, syncCondition: value }
-                      onSettingsChange(next)
-                      onImmediateSave(next)
-                    }}
+                    onPress={() => save({ syncCondition: value })}
                   />
                   {/* Belongs to its own row, not to the end of the group: VPN sits below it. */}
                   {value === "wifi_ssid" && settings.syncCondition === "wifi_ssid" && (
@@ -364,11 +343,7 @@ export function SyncStrategySettings({
                         testID="sync-ssid-input"
                         mono
                         value={ssidTyped}
-                        onChangeText={(text) => {
-                          const next = { ...settings, syncSsid: text }
-                          onSettingsChange(next)
-                          onDebouncedSave(next)
-                        }}
+                        onChangeText={(text) => save({ syncSsid: text }, onDebouncedSave)}
                         placeholder={t("trackingSync.ssid.placeholder")}
                         autoCapitalize="none"
                         autoCorrect={false}
@@ -379,11 +354,7 @@ export function SyncStrategySettings({
                           variant="secondary"
                           title={t("trackingSync.ssid.use", { ssid: currentSsid })}
                           testID="sync-ssid-use"
-                          onPress={() => {
-                            const next = { ...settings, syncSsid: currentSsid }
-                            onSettingsChange(next)
-                            onImmediateSave(next)
-                          }}
+                          onPress={() => save({ syncSsid: currentSsid })}
                         />
                       )}
                     </View>
@@ -405,11 +376,7 @@ export function SyncStrategySettings({
               label={t(labelKey)}
               sub={t(subKey)}
               selected={settings.accuracyMode === value}
-              onPress={() => {
-                const next = { ...settings, accuracyMode: value }
-                onSettingsChange(next)
-                onImmediateSave(next)
-              }}
+              onPress={() => save({ accuracyMode: value })}
             />
           ))}
         </View>
@@ -419,30 +386,19 @@ export function SyncStrategySettings({
       <SectionTitle style={styles.groupTop}>{t("trackingSync.section.accuracy")}</SectionTitle>
       <Card rows>
         {activeProfile && activeProfile.accuracyThreshold !== null && (
-          <>
-            <StateLine
-              icon={UserRoundPen}
-              iconColor={colors.success}
-              label={t("trackingSync.profileActive", { name: activeProfile.name })}
-              caption={t("trackingSync.inForce", {
-                clause: t("trackingSync.filter.clause", {
-                  threshold: `${metersToInput(activeProfile.accuracyThreshold)} ${unit}`
-                })
-              })}
-              testID="profile-override-accuracy"
-            />
-            <Divider tight />
-          </>
+          <ProfileOverride
+            name={activeProfile.name}
+            clause={t("trackingSync.filter.clause", {
+              threshold: `${metersToInput(activeProfile.accuracyThreshold)} ${unit}`
+            })}
+            testID="profile-override-accuracy"
+          />
         )}
         <SettingRow label={t("trackingSync.filter")} hint={filterHint}>
           <Toggle
             accessibilityLabel={t("trackingSync.filter")}
             value={settings.filterInaccurateLocations}
-            onValueChange={(value) => {
-              const next = { ...settings, filterInaccurateLocations: value }
-              onSettingsChange(next)
-              onImmediateSave(next)
-            }}
+            onValueChange={(value) => save({ filterInaccurateLocations: value })}
           />
         </SettingRow>
 
@@ -450,14 +406,9 @@ export function SyncStrategySettings({
           <View style={styles.filterField}>
             <NumericInput
               label={t("trackingSync.threshold")}
-              value={accuracyThresholdInput}
-              onChange={(val) => handleNumericChange("accuracyThreshold", val)}
-              onBlur={() => handleNumericBlur("accuracyThreshold")}
-              unit={unit}
               placeholder="50"
               hint={t("trackingSync.threshold.hint", { unit })}
-              error={wholeNumberError(accuracyThresholdInput, NUMERIC_MIN.accuracyThreshold, unit)}
-              message={clampNote("accuracyThreshold")}
+              {...numericProps("accuracyThreshold")}
             />
           </View>
         )}

@@ -49,6 +49,7 @@ import { HIT_SLOP_LG, space, STATE_LAYER_ALPHA } from "../constants"
 import { radius } from "@colota/shared"
 import { useTranslation } from "../i18n/useTranslation"
 import type { TranslationKey } from "../i18n/options"
+import { screenContent } from "../styles/screen"
 
 type LocalCustomField = CustomField & { id: number }
 
@@ -301,10 +302,8 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
 
   return (
     <Container>
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-        <View style={styles.header}>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{t("requestFormat.intro")}</Text>
-        </View>
+      <ScrollView contentContainerStyle={screenContent} keyboardShouldPersistTaps="handled">
+        <Text style={[styles.intro, { color: colors.textSecondary }]}>{t("requestFormat.intro")}</Text>
 
         {/* Template Selector */}
         <View style={styles.section}>
@@ -584,17 +583,10 @@ export function ApiSettingsScreen({ navigation, route }: RootScreenProps<"Reques
 }
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    paddingHorizontal: space.lg,
-    paddingBottom: space.xxl
-  },
-  header: {
-    marginTop: space.xl,
-    marginBottom: space.xl
-  },
-  subtitle: {
+  intro: {
     fontSize: fontSizes.body,
-    lineHeight: lineHeights.body
+    lineHeight: lineHeights.body,
+    marginBottom: space.xl
   },
   section: {
     marginBottom: space.xl

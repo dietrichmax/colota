@@ -1,4 +1,4 @@
-import React from "react"
+import React, { useState } from "react"
 import { render, fireEvent, act } from "@testing-library/react-native"
 import { DEFAULT_SETTINGS, TRACKING_PRESETS, Settings, SavedTrackingProfile } from "../../../../types/global"
 import { SAVE_SUCCESS_DISPLAY_MS } from "../../../../constants"
@@ -166,6 +166,22 @@ describe("SyncStrategySettings", () => {
     )
   }
 
+  /** Holds the settings the way TrackingSyncScreen does, so an edit reaches the next render. */
+  function renderStateful(settingsOverride: Partial<Settings>) {
+    function Screen() {
+      const [settings, setSettings] = useState({ ...baseSettings, ...settingsOverride })
+      return (
+        <SyncStrategySettings
+          settings={settings}
+          onSettingsChange={setSettings}
+          onDebouncedSave={mockOnDebouncedSave}
+          onImmediateSave={mockOnImmediateSave}
+        />
+      )
+    }
+    return render(<Screen />)
+  }
+
   describe("groups", () => {
     it("names each group by what it sets, with no heading inside a card", () => {
       const { getByText, queryByText } = renderComponent()
@@ -265,11 +281,28 @@ describe("SyncStrategySettings", () => {
 
   describe("typed fields", () => {
     it("lands a second edit within the debounce on top of the first, instead of dropping it", () => {
-      const { getByDisplayValue } = renderComponent({ syncPreset: "custom", interval: 5, distance: 0 })
+      const { getByDisplayValue } = renderStateful({ syncPreset: "custom", interval: 5, distance: 0 })
 
       fireEvent.changeText(getByDisplayValue("5"), "20")
-      expect(mockOnSettingsChange).toHaveBeenCalledWith(expect.objectContaining({ interval: 20 }))
-      expect(mockOnDebouncedSave).toHaveBeenLastCalledWith(expect.objectContaining({ interval: 20 }))
+      fireEvent.changeText(getByDisplayValue("0"), "15")
+
+      expect(mockOnDebouncedSave).toHaveBeenLastCalledWith(expect.objectContaining({ interval: 20, distance: 15 }))
+      expect(mockOnImmediateSave).not.toHaveBeenCalled()
+    })
+
+    it("shows the numbers of a chosen preset when Custom is opened again", () => {
+      const { getByTestId, getByDisplayValue, queryByDisplayValue } = renderStateful({
+        syncPreset: "custom",
+        interval: 77,
+        distance: 88
+      })
+
+      fireEvent.press(getByTestId("preset-powersaver"))
+      fireEvent.press(getByTestId("preset-custom"))
+
+      expect(queryByDisplayValue("77")).toBeNull()
+      expect(getByDisplayValue(String(TRACKING_PRESETS.powersaver.interval))).toBeTruthy()
+      expect(getByDisplayValue(String(TRACKING_PRESETS.powersaver.distance))).toBeTruthy()
     })
 
     it("stores nothing for a cleared field, a decimal or a sign, and says why under the field", () => {
@@ -489,6 +522,16 @@ describe("SyncStrategySettings", () => {
       expect(named.queryByTestId("sync-ssid-input")).toBeTruthy()
     })
 
+    it("saves a typed network name after the debounce, so a half-typed name doesn't restart tracking", () => {
+      const { getByTestId } = renderComponent({ syncCondition: "wifi_ssid", syncSsid: "" })
+
+      fireEvent.changeText(getByTestId("sync-ssid-input"), "Home")
+
+      expect(mockOnSettingsChange).toHaveBeenLastCalledWith(expect.objectContaining({ syncSsid: "Home" }))
+      expect(mockOnDebouncedSave).toHaveBeenLastCalledWith(expect.objectContaining({ syncSsid: "Home" }))
+      expect(mockOnImmediateSave).not.toHaveBeenCalled()
+    })
+
     it("marks a blank network name as an error, because nothing syncs until one is named", () => {
       const blank = renderComponent({ syncCondition: "wifi_ssid", syncSsid: "" })
       expect(blank.getByText("Nothing syncs until a network is named")).toBeTruthy()
@@ -582,6 +625,16 @@ describe("SyncStrategySettings", () => {
 
       expect(getByText("1 to 500")).toBeTruthy()
       expect(mockOnDebouncedSave).not.toHaveBeenCalled()
+    })
+
+    it("saves a typed size after the debounce and leaves it alone on blur", () => {
+      const { getByDisplayValue } = renderStateful({ ...overland, overlandBatchSize: 50 })
+
+      fireEvent.changeText(getByDisplayValue("50"), "500")
+      fireEvent(getByDisplayValue("500"), "blur")
+
+      expect(mockOnDebouncedSave).toHaveBeenLastCalledWith(expect.objectContaining({ overlandBatchSize: 500 }))
+      expect(mockOnImmediateSave).not.toHaveBeenCalled()
     })
 
     it("clamps to the nearer bound on blur without touching the preset", () => {
