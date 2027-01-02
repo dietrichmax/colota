@@ -211,7 +211,7 @@ describe("buildTrackSegmentsGeoJSON", () => {
     expect(result.features.map((f) => f.properties?.focused)).toEqual([false, false])
   })
 
-  it("flags only the focused trip's features", () => {
+  it("flags only the features of focused trips", () => {
     const locs = [
       { latitude: 52.52, longitude: 13.405 },
       { latitude: 52.53, longitude: 13.406 },
@@ -221,7 +221,7 @@ describe("buildTrackSegmentsGeoJSON", () => {
     const result = buildTrackSegmentsGeoJSON(locs, colors, {
       defaultColor: "#FF0000",
       locationTrips: [1, 1, 2, 2],
-      focusedTrip: 2
+      focusedTrips: new Set([2])
     })
     expect(result.features.map((f) => f.properties?.focused)).toEqual([false, true])
   })
@@ -409,7 +409,7 @@ describe("buildTripTerminalsGeoJSON", () => {
   })
 
   it("marks where each trip starts and ends in the trip's colour, so a day of trips can be read on the map", () => {
-    const fc = buildTripTerminalsGeoJSON([trip(1, "#111", 3), trip(2, "#222", 2)], null)
+    const fc = buildTripTerminalsGeoJSON([trip(1, "#111", 3), trip(2, "#222", 2)])
 
     expect(fc.features.map((f: any) => [f.properties.kind, f.properties.trip, f.properties.color])).toEqual([
       ["start", 1, "#111"],
@@ -421,7 +421,7 @@ describe("buildTripTerminalsGeoJSON", () => {
   })
 
   it("flags the focused trip's terminals and skips a trip of one point, which has no end to mark", () => {
-    const fc = buildTripTerminalsGeoJSON([trip(1, "#111", 1), trip(2, "#222", 2)], 2)
+    const fc = buildTripTerminalsGeoJSON([trip(1, "#111", 1), trip(2, "#222", 2)], new Set([2]))
 
     expect(fc.features.map((f: any) => [f.properties.trip, f.properties.focused])).toEqual([
       [2, true],
@@ -434,7 +434,7 @@ describe("buildTripTerminalsGeoJSON", () => {
     const second = trip(2, "#222", 2)
     const covered = new Set([first.locations[1], second.locations[0]])
 
-    for (const focused of [null, 2]) {
+    for (const focused of [undefined, new Set([2])]) {
       const fc = buildTripTerminalsGeoJSON([first, second], focused, covered)
       expect(fc.features.map((f: any) => [f.properties.kind, f.properties.trip])).toEqual([
         ["start", 1],

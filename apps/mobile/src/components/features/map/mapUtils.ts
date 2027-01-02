@@ -107,7 +107,7 @@ interface TrackSegmentOptions {
   defaultColor?: string
   /** Trip index per location, -1 outside any trip. */
   locationTrips?: ArrayLike<number>
-  focusedTrip?: number | null
+  focusedTrips?: ReadonlySet<number>
 }
 
 /** Build LineString features with a pre-computed `color` property.
@@ -121,7 +121,7 @@ export function buildTrackSegmentsGeoJSON(
   colors: ThemeColors,
   options?: TrackSegmentOptions
 ): GeoJSON.FeatureCollection {
-  const { skipIndices, locationColors, defaultColor, locationTrips, focusedTrip } = options ?? {}
+  const { skipIndices, locationColors, defaultColor, locationTrips, focusedTrips } = options ?? {}
   const features: GeoJSON.Feature[] = []
 
   let currentColor: string | null = null
@@ -135,7 +135,7 @@ export function buildTrackSegmentsGeoJSON(
         properties: {
           color: currentColor,
           tripIndex: currentTrip,
-          focused: focusedTrip != null && currentTrip === focusedTrip
+          focused: !!focusedTrips?.has(currentTrip)
         },
         geometry: { type: "LineString", coordinates: currentCoords }
       })
@@ -184,7 +184,7 @@ export type TerminalTrip = { index: number; color: string; locations: TrackLocat
  *  Skips the ends in `covered`, where another marker is drawn. */
 export function buildTripTerminalsGeoJSON(
   trips: TerminalTrip[],
-  focusedTrip?: number | null,
+  focusedTrips?: ReadonlySet<number>,
   covered?: ReadonlySet<TrackLocation>
 ): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature[] = []
@@ -192,7 +192,7 @@ export function buildTripTerminalsGeoJSON(
     const first = trip.locations[0]
     const last = trip.locations[trip.locations.length - 1]
     if (!first || !last || first === last) continue
-    const focused = focusedTrip != null && trip.index === focusedTrip
+    const focused = !!focusedTrips?.has(trip.index)
     for (const [kind, loc] of [
       ["start", first],
       ["end", last]

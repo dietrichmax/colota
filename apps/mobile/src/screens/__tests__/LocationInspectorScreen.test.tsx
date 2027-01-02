@@ -132,7 +132,7 @@ jest.mock("../../components", () => {
             })
           )
         : null,
-    InspectorDock: ({ content }: any) => {
+    InspectorDock: ({ content, onLayout }: any) => {
       const children = [
         R.createElement(View, { key: "read", testID: "day-read" }),
         R.createElement(Text, { key: "kind", testID: "dock-kind" }, content.kind)
@@ -165,7 +165,7 @@ jest.mock("../../components", () => {
             : null
         )
       }
-      return R.createElement(View, { testID: "InspectorDock" }, children)
+      return R.createElement(View, { testID: "InspectorDock", onLayout }, children)
     },
     TrackMap: (props: any) => {
       mockMapLocationsSeen.push(props.locations)
@@ -175,6 +175,7 @@ jest.mock("../../components", () => {
         R.createElement(Text, { key: "o", testID: "TrackMap-overrides" }, JSON.stringify(props.noteOverrides ?? {})),
         R.createElement(Text, { key: "s", testID: "TrackMap-selected" }, String(props.selectedPointId)),
         R.createElement(Text, { key: "f", testID: "TrackMap-focused" }, String(props.focusedTripIndex)),
+        R.createElement(Text, { key: "se", testID: "TrackMap-selection" }, [...props.selectedTrips]),
         R.createElement(Text, { key: "st", testID: "TrackMap-stay" }, String(props.pickedStayKey)),
         R.createElement(Text, { key: "fv", testID: "TrackMap-fit" }, String(props.fitVersion)),
         R.createElement(Text, { key: "cb", testID: "TrackMap-bottom" }, props.cameraPadding.bottom),
@@ -554,10 +555,10 @@ describe("the sheet over the map", () => {
     expect(fit(getByTestId)).toBe(before + 2)
   })
 
-  // The sheet covers 60 % of the height, which leaves 400 and 100 dp of map.
+  // The sheet covers half the height, which leaves 500 and 125 dp of map.
   it.each([
-    [1000, 600 + space.lg + space.xxl],
-    [250, 150 + space.lg + 100 / 8]
+    [1000, 500 + space.lg + space.xxl],
+    [250, 125 + space.lg + 125 / 8]
   ])("leaves room for a stay's name above the sheet at height %i", async (height, bottom) => {
     withDay()
     const { getByTestId } = render(<Screen {...createProps()} />)
@@ -682,7 +683,23 @@ describe("the points page", () => {
     })
   })
 
-  // The point's card is never taller than the half open sheet, so that padding keeps the point visible.
+  it("leaves room for a point's card that is taller than the sheet", async () => {
+    withDay()
+    const { getByTestId } = render(<Screen {...createProps()} />)
+    await settled(getByTestId)
+    const resize = (id: string, height: number) =>
+      fireEvent(getByTestId(id), "layout", { nativeEvent: { layout: { height } } })
+    resize("history-content", 600)
+    const halfOpen = getByTestId("TrackMap-bottom").props.children
+
+    fireEvent.press(getByTestId("map-select-point"))
+    resize("InspectorDock", 200)
+    expect(getByTestId("TrackMap-bottom").props.children).toBe(halfOpen)
+
+    resize("InspectorDock", 340)
+    expect(getByTestId("TrackMap-bottom").props.children).toBeGreaterThan(space.lg + 340)
+  })
+
   it.each(["sheet-pull-up", "sheet-pull-down"])(
     "returns the pressed point with the sheet at half, after %s",
     async (pull) => {
@@ -930,17 +947,24 @@ describe("selection", () => {
     expect(back()).toBe(false)
   })
 
-  it("a pick on the map exits selection, a tap on empty map doesn't", async () => {
+  it("a tap on a trip on the map adds or removes it, other taps on the map do nothing", async () => {
     withDay()
     const props = createProps()
-    const screen = await selectTrips(props, [1, 2])
-
-    fireEvent.press(screen.getByTestId("map-empty-spot"))
-    expect(lastOptions(props).headerTitle).toBe("2 selected")
+    const screen = await selectTrips(props, [1])
+    const selected = () => [...screen.getByTestId("TrackMap-selection").props.children]
 
     fireEvent.press(screen.getByTestId("map-focus-line"))
-    expectDayTitle(props)
-    expect(screen.getByTestId("trip-row-2").props.accessibilityState.expanded).toBe(true)
+    expect(lastOptions(props).headerTitle).toBe("2 selected")
+    expect(selected()).toEqual([1, 2])
+
+    fireEvent.press(screen.getByTestId("map-empty-spot"))
+    fireEvent.press(screen.getByTestId("map-pick-stay"))
+    expect(selected()).toEqual([1, 2])
+    expect(screen.getByTestId("TrackMap-stay").props.children).toBe("null")
+
+    fireEvent.press(screen.getByTestId("map-focus-line"))
+    expect(selected()).toEqual([1])
+    expect(screen.getByTestId("TrackMap-focused").props.children).toBe("null")
   })
 
   it("clears the picked trip when a selection starts", async () => {

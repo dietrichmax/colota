@@ -661,15 +661,26 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
       const at = kind === "trip" ? trips.find(({ index }) => index === id)?.startTime : id
       setPicked(at == null ? null : { kind, id: at })
       if (at == null) return
-      exitSelection()
       // Half open shows both the opened row and the map.
       if (kind !== "point") showOnMap()
     },
-    [trips, exitSelection, showOnMap]
+    [trips, showOnMap]
   )
   const selectPoint = useCallback((id: number | null) => pick("point", id), [pick])
-  const focusTrip = useCallback((index: number | null) => pick("trip", index), [pick])
-  const pickStay = useCallback((key: number | null) => pick("stay", key), [pick])
+  // While trips are selected, a tap on the map only adds or removes a trip.
+  const focusTrip = useCallback(
+    (index: number | null) => {
+      if (!selecting) pick("trip", index)
+      else if (index !== null) toggleTrip(index)
+    },
+    [selecting, toggleTrip, pick]
+  )
+  const pickStay = useCallback(
+    (key: number | null) => {
+      if (!selecting) pick("stay", key)
+    },
+    [selecting, pick]
+  )
 
   const pickInList = (kind: Picked["kind"], id: number | null) => {
     pick(kind, id)
@@ -710,9 +721,10 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
   const edgeEnd = space.lg + insets.right
   // While another day loads, the old one is still shown.
   const shownDate = new Date((trackLocations[0]?.timestamp ?? 0) * 1000)
-  const controlsBottom = showsSheet ? sheet.covered + space.sm : space.lg + dockHeight + space.sm
-  // The point's card replaces the sheet, but the padding stays so the map doesn't move.
-  const mapCovered = hasDay ? sheet.covered : space.lg + dockHeight
+  const dockCovered = space.lg + dockHeight
+  const controlsBottom = (showsSheet ? sheet.covered : dockCovered) + space.sm
+  // The point's card replaces the sheet, but the padding stays so the map doesn't move, unless the card is taller.
+  const mapCovered = hasDay ? Math.max(sheet.covered, selectedPoint ? dockCovered : 0) : dockCovered
   // Room for a stay's name under its ring, capped so a low window keeps enough map.
   const nameRoom = Math.min(space.xxl, (sheet.heights.up - mapCovered) / 8)
   const cameraPadding = useMemo(
@@ -789,6 +801,7 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
             onSelectPoint={selectPoint}
             focusedTripIndex={focusedTrip?.index ?? null}
             onFocusTrip={focusTrip}
+            selectedTrips={selected}
             stays={stays}
             pickedStayKey={pickedStay?.key ?? null}
             onPickStay={pickStay}

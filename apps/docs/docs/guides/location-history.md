@@ -46,7 +46,7 @@ Tap a trip, then **Trip detail** in its row, for:
 - Speed and elevation charts, the elevation chart when the fixes carry altitude. Where a point has no speed, as in many imported files, the speed chart works it out from time and distance and says so under its heading
 - **Export trip** and **Delete trip** in the app bar
 
-Long-press a trip to select it, then tap more trips to add them. The app bar then offers **Export selected trips**, **Merge trips** for two or more trips that follow each other, **Delete trips** and **More** for selecting all or clearing the selection. Deleting removes the points from this device only.
+Long-press a trip in the list to select it, then tap more trips in the list or on the map to add them. Tap a selected trip again to remove it. The app bar then offers **Export selected trips**, **Merge trips** for two or more trips that follow each other, **Delete trips** and **More** for selecting all or clearing the selection. Deleting removes the points from this device only.
 
 To fix where a trip starts or ends, see [Editing trips](./editing-trips).
 

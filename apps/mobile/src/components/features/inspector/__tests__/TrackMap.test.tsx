@@ -458,6 +458,60 @@ describe("TrackMap trip focus", () => {
     expect(onSelectPoint).toHaveBeenCalledWith(2)
   })
 
+  describe("while trips are selected", () => {
+    beforeEach(() => jest.useFakeTimers())
+    afterEach(() => jest.useRealTimers())
+    const settle = () => act(() => jest.advanceTimersByTime(300))
+    const press = (source: any, tripIndexes: number[]) => {
+      const features = tripIndexes.map((tripIndex) => ({ properties: { id: 7, tripIndex } }))
+      fireEvent(source, "press", { nativeEvent: { features } })
+    }
+
+    it("widens every selected trip, keeps the rings beside them bright and dims the rest", () => {
+      const ends = [1000, 2000, 3000].map((startTime) => ({ startTime, endTime: startTime + 500 }))
+      const trips = ends.map((times, i) => ({ ...trip(i + 1, i * 2, 2), ...times }))
+      const locations = trips.flatMap((_, i) => [loc(52 + i, 13), loc(52.1 + i, 13.1)])
+      const stays = [1, 2].map((number) => ({
+        key: number,
+        number,
+        latitude: 50,
+        longitude: 10,
+        from: { ...loc(50, 10), timestamp: trips[number - 1].endTime },
+        to: { ...loc(50, 10), timestamp: trips[number].startTime }
+      })) as unknown as Stay[]
+      const { getByTestId } = renderMap({ locations, trips, stays, selectedTrips: new Set([2, 3]) })
+
+      const flags = (id: string, flag: string) =>
+        getByTestId(id).props.data.features.map((f: any) => f.properties[flag])
+      expect(flags("track-segments", "focused")).toEqual([false, true, true])
+      expect(flags("trip-terminals", "focused")).toEqual([false, false, true, true, true, true])
+      expect(flags("stays", "beside")).toEqual([true, true])
+      expect(getByTestId("track-line").props.style.lineOpacity).toEqual([
+        "case",
+        ["any", false, ["get", "focused"]],
+        1,
+        0.4
+      ])
+    })
+
+    it("takes no taps on points, so they reach the trip's line", () => {
+      const { getByTestId } = renderMap({ ...twoTrips, selectedTrips: new Set([1]) })
+
+      expect(getByTestId("track-points").props.onPress).toBeUndefined()
+      expect(getByTestId("track-segments").props.onPress).toBeDefined()
+    })
+
+    it("prefers an unselected trip where trips share a road", () => {
+      const onFocusTrip = jest.fn()
+      const { getByTestId } = renderMap({ ...twoTrips, onFocusTrip, selectedTrips: new Set([1]) })
+
+      press(getByTestId("track-segments"), [1, 2])
+      settle()
+
+      expect(onFocusTrip).toHaveBeenCalledWith(2)
+    })
+  })
+
   it("clears focus and selection on an empty tap, but not for the tap that just landed on a feature", () => {
     const onFocusTrip = jest.fn()
     const onSelectPoint = jest.fn()

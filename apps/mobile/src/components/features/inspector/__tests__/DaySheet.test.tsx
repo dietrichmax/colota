@@ -42,7 +42,7 @@ const element = ({ position = "half", ...props }: Props = {}) => (
       setRoom: jest.fn(),
       heights: sheetHeights(600, 90),
       setHeader: jest.fn(),
-      covered: 360
+      covered: 300
     }}
     date={new Date()}
     trips={2}
@@ -123,7 +123,7 @@ describe("DaySheet", () => {
 
     it("scrolls until the opened row and its button are visible", () => {
       const { screen, lay, scrollTo } = show(900)
-      const view = 360 - 90
+      const view = 300 - 90
 
       screen.rerender(element({ entries, openKey: "trip-20" }))
       lay(20, ROW + 44)

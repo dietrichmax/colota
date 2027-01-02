@@ -12,7 +12,7 @@ export type SheetPosition = "down" | "half" | "up"
 
 export type SheetHeights = Record<SheetPosition, number>
 
-const HALF = 0.6
+const HALF = 0.5
 
 export function sheetHeights(room: number, header: number): SheetHeights {
   const down = Math.min(header, room)

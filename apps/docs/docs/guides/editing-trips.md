@@ -16,7 +16,7 @@ Two cases the gap threshold gets wrong:
 
 1. Open the **History** tab
 2. Long-press a trip in the list to enter selection mode
-3. Tap the other trips you want to join
+3. Tap the other trips you want to join, in the list or on the map
 4. Tap the merge icon in the selection header and confirm
 
 Merge is only available for trips next to each other in the list. Merging trips 1 and 3 would absorb trip 2, so select the whole run instead.
