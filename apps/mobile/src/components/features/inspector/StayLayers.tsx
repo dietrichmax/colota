@@ -75,16 +75,16 @@ export function StayLayers({ stays, pickedKey, focusedTrip, dimmed, colors, draw
   const styles = useMemo(() => {
     const opacity = ["case", ["any", !dimmed, BRIGHT], 1, 0.4] as any
     const brightFirst = ["case", BRIGHT, 0, ["get", "number"]] as any
+    const ring = { iconImage: ringName, iconOpacity: opacity, symbolSortKey: brightFirst }
     return {
-      ring: {
-        iconImage: ringName,
-        iconOpacity: opacity,
+      ring,
+      numberedRing: {
+        ...ring,
         textField: ["to-string", ["get", "number"]] as any,
         textFont: ["Noto Sans Bold"],
         textSize: 13,
         textColor: colors.text,
-        textOpacity: opacity,
-        symbolSortKey: brightFirst
+        textOpacity: opacity
       },
       name: {
         textField: ["get", "name"] as any,
@@ -104,10 +104,14 @@ export function StayLayers({ stays, pickedKey, focusedTrip, dimmed, colors, draw
   return (
     <>
       <Images images={images} />
+      {/* A source draws no symbol while a font is missing, so these show then. Else the numbered rings hide them. */}
+      <GeoJSONSource id="stays-plain" data={data} onPress={onPress} hitbox={ZONE_HITBOX}>
+        <Layer id="stay-ring-plain" type="symbol" afterId={afterId} style={styles.ring} />
+      </GeoJSONSource>
       <GeoJSONSource id="stays" data={data} onPress={onPress} hitbox={ZONE_HITBOX}>
         {/* Under the rings, so a ring is placed first and a name that would cover one hides. */}
-        <Layer id="stay-label" type="symbol" afterId={afterId} filter={nameFilter} style={styles.name} />
-        <Layer id={STAY_TOP_LAYER} type="symbol" afterId="stay-label" style={styles.ring} />
+        <Layer id="stay-label" type="symbol" afterId="stay-ring-plain" filter={nameFilter} style={styles.name} />
+        <Layer id={STAY_TOP_LAYER} type="symbol" afterId="stay-label" style={styles.numberedRing} />
       </GeoJSONSource>
     </>
   )

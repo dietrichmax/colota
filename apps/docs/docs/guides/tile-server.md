@@ -116,7 +116,7 @@ unzip noto-sans.zip -d fonts
 rm noto-sans.zip
 ```
 
-This creates the font directories tileserver-gl expects (e.g. `fonts/Noto Sans Regular/`, `fonts/Noto Sans Bold/`).
+This creates the font directories tileserver-gl expects (e.g. `fonts/Noto Sans Regular/`, `fonts/Noto Sans Bold/`). Without Noto Sans Bold, the app shows stays as rings without numbers or names and geofences without names.
 
 #### Download sprites
 

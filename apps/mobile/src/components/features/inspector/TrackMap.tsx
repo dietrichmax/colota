@@ -166,7 +166,7 @@ export function TrackMap({
     if (!fitTarget || !mapReady || !mapRef.current?.camera) return
     if (fitVersion === fittedVersionRef.current) return
     setShowsDay(fitTarget === dayBounds)
-    // Defer to next frame so the map's GL context is fully ready after onDidFinishLoadingMap
+    // Defer to next frame so the map's GL context is fully ready after the style loads
     requestAnimationFrame(() => {
       const camera = mapRef.current?.camera
       if (!camera) return
