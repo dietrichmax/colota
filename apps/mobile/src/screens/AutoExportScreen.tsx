@@ -12,6 +12,7 @@ import {
   Card,
   ChipGroup,
   Container,
+  ScreenLoading,
   Divider,
   FloatingSaveIndicator,
   ExportFormatDialog,
@@ -370,14 +371,7 @@ export function AutoExportScreen(_props: ScreenProps) {
     }
   }, [])
 
-  if (loading)
-    return (
-      <Container>
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
-      </Container>
-    )
+  if (loading) return <ScreenLoading />
 
   const templateText = filenameTemplateDraft ?? filenameTemplate
   const tokenValues = filenameTokenValues(deviceModel)
@@ -599,11 +593,6 @@ export function AutoExportScreen(_props: ScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  centered: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center"
-  },
   runningRow: {
     flexDirection: "row",
     alignItems: "center",

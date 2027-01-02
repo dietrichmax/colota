@@ -24,10 +24,6 @@ jest.mock("../../contexts/TrackingProvider", () => ({
   })
 }))
 
-jest.mock("../../hooks/useTheme", () => ({
-  useTheme: () => ({ colors: require("@colota/shared").lightColors })
-}))
-
 const mockDebouncedSaveAndRestart = jest.fn()
 const mockImmediateSaveAndRestart = jest.fn()
 
@@ -45,6 +41,7 @@ jest.mock("../../components", () => {
   const R = require("react")
   const { View, Text, Pressable } = require("react-native")
   return {
+    ScreenLoading: () => R.createElement(require("react-native").ActivityIndicator),
     IconButton: require("../../testing/componentStubs").IconButtonStub,
     TextField: require("../../testing/componentStubs").TextFieldStub,
     RadioRow: ({ testID, label, sub, selected, onPress }: any) =>

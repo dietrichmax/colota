@@ -29,6 +29,7 @@ import { loadDisplayPreferences, getUnitSystem, getTimeFormat } from "../utils/g
 import type { UnitSystem, TimeFormat } from "../utils/geo"
 import { clockSample, isStyleUrlValid, tileRowSub, unitNotation } from "../utils/appearance"
 import { space } from "../constants"
+import { screenContent } from "../styles/screen"
 
 type StyleKey = "mapStyleUrlLight" | "mapStyleUrlDark"
 
@@ -163,7 +164,7 @@ export function AppearanceScreen({ navigation }: ScreenProps) {
   return (
     <Container>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={screenContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -301,11 +302,6 @@ const styles = StyleSheet.create({
   // `rows` drops the card's vertical padding, and the panel's last child is not a row, so it comes back.
   cardTail: { paddingBottom: space.lg },
   cardTailButton: { paddingBottom: space.sm },
-  scrollContent: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: space.xxl
-  },
   // Pulled up against the owning row's bottom padding, so it groups with that row and not the next.
   panel: { marginTop: -space.xs },
   fields: {

@@ -4,7 +4,7 @@
  */
 
 import React, { useRef } from "react"
-import { ScrollView, StyleSheet, View } from "react-native"
+import { ScrollView, View } from "react-native"
 import { ScreenProps } from "../types/global"
 import { Card, Container, RadioRow } from "../components"
 import { useTranslation } from "../i18n/useTranslation"
@@ -14,7 +14,7 @@ import { setLanguageChoice, type LanguageChoice } from "../i18n/language"
 import { useLanguageChoice } from "../hooks/useLanguageChoice"
 import { showAlert } from "../services/modalService"
 import { logger } from "../utils/logger"
-import { space } from "../constants"
+import { screenContent } from "../styles/screen"
 
 export function LanguageScreen({}: ScreenProps) {
   const { t } = useTranslation()
@@ -44,7 +44,7 @@ export function LanguageScreen({}: ScreenProps) {
 
   return (
     <Container>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={screenContent} showsVerticalScrollIndicator={false}>
         <Card rows>
           <View accessibilityRole="radiogroup">
             {options.map(({ value, label }) => (
@@ -63,11 +63,3 @@ export function LanguageScreen({}: ScreenProps) {
     </Container>
   )
 }
-
-const styles = StyleSheet.create({
-  scrollContent: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: space.xxl
-  }
-})

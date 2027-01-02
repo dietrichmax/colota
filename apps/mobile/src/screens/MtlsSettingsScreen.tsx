@@ -4,17 +4,17 @@
  */
 
 import React from "react"
-import { StyleSheet, ScrollView } from "react-native"
+import { ScrollView } from "react-native"
 import { ScreenProps } from "../types/global"
 import { Container } from "../components"
 import { MtlsSection } from "../components/features/settings/MtlsSection"
-import { space } from "../constants"
+import { screenContent } from "../styles/screen"
 
 export function MtlsSettingsScreen({}: ScreenProps) {
   return (
     <Container>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={screenContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -23,11 +23,3 @@ export function MtlsSettingsScreen({}: ScreenProps) {
     </Container>
   )
 }
-
-const styles = StyleSheet.create({
-  scrollContent: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: space.xxl
-  }
-})

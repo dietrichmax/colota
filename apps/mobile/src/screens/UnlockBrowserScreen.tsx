@@ -4,10 +4,10 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, View } from "react-native"
+import { BackHandler, ScrollView, StyleSheet, View } from "react-native"
 import { CircleAlert, CircleCheckBig, Monitor } from "lucide-react-native"
 import { useTheme } from "../hooks/useTheme"
-import { Button, Card, Container, Description, Divider, FieldMessage, StateLine } from "../components"
+import { Button, Card, Container, Description, Divider, FieldMessage, ScreenLoading, StateLine } from "../components"
 import { accountError } from "../components/features/colotaServer/accountErrors"
 import ColotaServerService from "../services/ColotaServerService"
 import { logger } from "../utils/logger"
@@ -17,6 +17,7 @@ import type { RootScreenProps } from "../types/navigation"
 import type { TranslationKey } from "../i18n/options"
 import { useTranslation } from "../i18n/useTranslation"
 import { t as translate } from "../i18n/t"
+import { screenContent } from "../styles/screen"
 
 type State =
   | { kind: "loading" }
@@ -103,18 +104,12 @@ function UnlockRequest({ route, navigation }: RootScreenProps<"Unlock Browser">)
   }
 
   if (state.kind === "loading") {
-    return (
-      <Container>
-        <View style={styles.loading}>
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
-      </Container>
-    )
+    return <ScreenLoading />
   }
 
   return (
     <Container>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={screenContent}>
         {state.kind === "ready" ? (
           <>
             <Card rows>
@@ -170,16 +165,6 @@ function UnlockRequest({ route, navigation }: RootScreenProps<"Unlock Browser">)
 }
 
 const styles = StyleSheet.create({
-  content: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: space.xxl
-  },
-  loading: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center"
-  },
   caveat: {
     paddingBottom: space.lg
   },

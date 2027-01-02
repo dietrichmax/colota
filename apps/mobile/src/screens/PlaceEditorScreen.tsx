@@ -4,10 +4,10 @@
  */
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native"
+import { ScrollView, StyleSheet, Text, View } from "react-native"
 import { Check, Trash2 } from "lucide-react-native"
 import { DEFAULT_RADIUS, MAX_NAME, RADII, isName, withPlace, withoutPlace, type NamedPlace } from "@colota/shared"
-import { Button, Card, ChipGroup, Container, TextField } from "../components"
+import { Button, Card, ChipGroup, Container, ScreenLoading, TextField } from "../components"
 import { PlaceCircleMap } from "../components/features/places/PlaceCircleMap"
 import { useTheme } from "../hooks/useTheme"
 import NativeLocationService from "../services/NativeLocationService"
@@ -21,6 +21,7 @@ import { space } from "../constants"
 import { useTranslation } from "../i18n/useTranslation"
 import { t as translate } from "../i18n/t"
 import type { RootScreenProps } from "../types/navigation"
+import { screenContent } from "../styles/screen"
 
 const radiusLabel = (meters: number) => `${Math.round(metersToInput(meters))} ${shortDistanceUnit()}`
 
@@ -124,13 +125,7 @@ export function PlaceEditorScreen({ navigation, route }: RootScreenProps<"Place 
   }, [place, run, t])
 
   if (!center) {
-    return (
-      <Container>
-        <View style={styles.loading}>
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
-      </Container>
-    )
+    return <ScreenLoading />
   }
 
   return (
@@ -195,16 +190,7 @@ export function PlaceEditorScreen({ navigation, route }: RootScreenProps<"Place 
 }
 
 const styles = StyleSheet.create({
-  loading: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center"
-  },
-  content: {
-    padding: space.lg,
-    paddingBottom: space.xxl,
-    gap: space.lg
-  },
+  content: { ...screenContent, gap: space.lg },
   note: {
     fontSize: fontSizes.description,
     lineHeight: lineHeights.description,

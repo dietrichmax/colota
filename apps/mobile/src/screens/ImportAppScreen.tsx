@@ -15,6 +15,7 @@ import { space } from "../constants"
 import { fontSizes, fonts, lineHeights } from "../styles/typography"
 import type { RootScreenProps } from "../types/navigation"
 import { useTranslation } from "../i18n/useTranslation"
+import { screenContent } from "../styles/screen"
 
 export function ImportAppScreen({ navigation, route }: RootScreenProps<"Import App">) {
   const { colors } = useTheme()
@@ -32,7 +33,7 @@ export function ImportAppScreen({ navigation, route }: RootScreenProps<"Import A
 
   return (
     <Container>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={screenContent}>
         <Card>
           {app.stepKeys.map((key, index) => (
             <View key={key} accessible style={[styles.step, index > 0 && styles.stepGap]}>
@@ -55,7 +56,6 @@ export function ImportAppScreen({ navigation, route }: RootScreenProps<"Import A
 }
 
 const styles = StyleSheet.create({
-  scrollContent: { paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.xxl },
   step: { flexDirection: "row", gap: space.md },
   stepGap: { marginTop: space.md },
   number: { fontSize: fontSizes.body, ...fonts.semiBold, lineHeight: lineHeights.body },

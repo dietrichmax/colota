@@ -5,7 +5,6 @@
 
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react"
 import {
-  ActivityIndicator,
   FlatList,
   Pressable,
   StyleSheet,
@@ -17,7 +16,7 @@ import {
 } from "react-native"
 import { useFocusEffect } from "@react-navigation/native"
 import { ArrowDown, FileSearch, RefreshCw, Search, X } from "lucide-react-native"
-import { ChipGroup, Container, Divider, EmptyState, HeaderAction } from "../components"
+import { ChipGroup, Container, Divider, EmptyState, HeaderAction, ScreenLoading } from "../components"
 import { MapActionButton } from "../components/features/map/MapActionButton"
 import { useTheme } from "../hooks/useTheme"
 import { useTimeout } from "../hooks/useTimeout"
@@ -163,13 +162,7 @@ export function LogPreviewScreen({ navigation }: ScreenProps) {
   const options = useMemo(() => floorOptions(counts), [counts])
 
   if (loading) {
-    return (
-      <Container>
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
-      </Container>
-    )
+    return <ScreenLoading />
   }
 
   // A search box and four chips reading zero can do nothing, so the empty state owns the screen.
@@ -259,11 +252,6 @@ export function LogPreviewScreen({ navigation }: ScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  centered: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center"
-  },
   head: {
     paddingHorizontal: space.lg,
     paddingTop: space.sm,

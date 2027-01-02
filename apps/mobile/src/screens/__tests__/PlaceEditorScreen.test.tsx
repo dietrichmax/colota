@@ -47,6 +47,7 @@ jest.mock("../../components", () => {
   const R = require("react")
   const { View, Text, Pressable } = require("react-native")
   return {
+    ScreenLoading: () => null,
     TextField: require("../../testing/componentStubs").TextFieldStub,
     Container: ({ children }: any) => R.createElement(View, null, children),
     Card: ({ children }: any) => R.createElement(View, null, children),

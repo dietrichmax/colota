@@ -19,6 +19,7 @@ import { size, space } from "../constants"
 import { useTranslation } from "../i18n/useTranslation"
 // Handlers and memos use the non-hook t, so no dependency list carries it.
 import { t as translate } from "../i18n/t"
+import { screenContent } from "../styles/screen"
 
 type ShareCategory = keyof SetupShareSelection
 
@@ -132,7 +133,7 @@ export function ShareSetupScreen() {
 
   return (
     <Container>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={screenContent}>
         <Text style={[styles.intro, { color: colors.textSecondary }]}>{t("share.intro")}</Text>
 
         <View style={styles.section}>
@@ -178,10 +179,6 @@ export function ShareSetupScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: {
-    padding: space.lg,
-    paddingBottom: space.xxl
-  },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",

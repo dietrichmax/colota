@@ -20,6 +20,7 @@ import { BLUETOOTH_REREAD_MS, space } from "../constants"
 import { fontSizes, fonts, lineHeights } from "../styles/typography"
 import type { RootScreenProps } from "../types/navigation"
 import { useTranslation } from "../i18n/useTranslation"
+import { screenContent } from "../styles/screen"
 
 const openBluetoothSettings = () => Linking.sendIntent("android.settings.BLUETOOTH_SETTINGS")
 
@@ -90,7 +91,7 @@ export function BluetoothDeviceScreen({ navigation, route }: RootScreenProps<"Bl
 
   return (
     <Container>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={screenContent}>
         <Text style={[styles.intro, { color: colors.textSecondary }]}>{t("profileEditor.bluetooth.hint")}</Text>
         {btPermission !== null && btPermission !== "granted" && (
           <EmptyState
@@ -144,6 +145,5 @@ export function BluetoothDeviceScreen({ navigation, route }: RootScreenProps<"Bl
 }
 
 const styles = StyleSheet.create({
-  scrollContent: { paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.xxl },
   intro: { fontSize: fontSizes.body, ...fonts.regular, lineHeight: lineHeights.body, marginBottom: space.lg }
 })

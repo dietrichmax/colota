@@ -4,19 +4,19 @@
  */
 
 import React from "react"
-import { ScrollView, StyleSheet } from "react-native"
+import { ScrollView } from "react-native"
 import { Card, Container, Divider, ListItem } from "../components"
 import { IMPORT_APPS, IMPORT_APP_ORDER } from "../utils/importApps"
-import { space } from "../constants"
 import type { ScreenProps } from "../types/global"
 import { useTranslation } from "../i18n/useTranslation"
+import { screenContent } from "../styles/screen"
 
 export function ImportAppsScreen({ navigation }: ScreenProps) {
   const { t } = useTranslation()
 
   return (
     <Container>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={screenContent}>
         <Card rows>
           {IMPORT_APP_ORDER.map((id, index) => (
             <React.Fragment key={id}>
@@ -35,7 +35,3 @@ export function ImportAppsScreen({ navigation }: ScreenProps) {
     </Container>
   )
 }
-
-const styles = StyleSheet.create({
-  scrollContent: { paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.xxl }
-})

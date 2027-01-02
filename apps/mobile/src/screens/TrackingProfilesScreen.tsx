@@ -18,6 +18,7 @@ import { buildProfilesLink } from "../utils/setupLink"
 import { conditionOf, describeProfileState, profileRowSub } from "../utils/profileRow"
 import { space } from "../constants"
 import { useTranslation } from "../i18n/useTranslation"
+import { screenContent } from "../styles/screen"
 
 export function TrackingProfilesScreen({ navigation }: ScreenProps) {
   const { colors } = useTheme()
@@ -155,12 +156,7 @@ const styles = StyleSheet.create({
   headerRow: {
     flexDirection: "row"
   },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: space.xxl
-  },
+  scrollContent: { ...screenContent, flexGrow: 1 },
   intro: {
     fontSize: fontSizes.body,
     ...fonts.regular,

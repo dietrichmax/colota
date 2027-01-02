@@ -51,6 +51,7 @@ import type { ScreenProps } from "../types/global"
 import { useTranslation } from "../i18n/useTranslation"
 // Handlers use the non-hook t, so no callback list carries it.
 import { t as translate } from "../i18n/t"
+import { screenContent } from "../styles/screen"
 
 type Busy = "backup" | "open" | "restore" | null
 type Picked = { uri: string; displayName: string }
@@ -231,7 +232,7 @@ export function BackupRestoreScreen({}: ScreenProps) {
 
   return (
     <Container>
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={screenContent} keyboardShouldPersistTaps="handled">
         {loaded && (
           <Card rows style={styles.section}>
             <StateLine
@@ -420,11 +421,6 @@ export function BackupRestoreScreen({}: ScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: space.xxl
-  },
   section: {
     marginBottom: space.xl
   },

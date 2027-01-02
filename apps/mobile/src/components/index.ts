@@ -14,6 +14,7 @@
 // UI Components (Core)
 // ============================================================================
 export { Container } from "./ui/Container"
+export { ScreenLoading } from "./ui/ScreenLoading"
 export { Card } from "./ui/Card"
 export { Button } from "./ui/Button"
 export { IconButton } from "./ui/IconButton"

@@ -42,6 +42,7 @@ import { logger } from "../utils/logger"
 import { formatBytes } from "../utils/format"
 import { formatWait } from "../utils/dashboardState"
 import { useTranslation } from "../i18n/useTranslation"
+import { screenContent } from "../styles/screen"
 
 /** Only a placeholder in the custom field. Nothing is selected until the user selects it. */
 const PLACEHOLDER_DAYS = 90
@@ -385,7 +386,7 @@ export function DataManagementScreen({ navigation }: RootScreenProps<"Data Manag
 
   return (
     <Container>
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={screenContent} keyboardShouldPersistTaps="handled">
         <View style={styles.section}>
           <SectionTitle>{t("data.section.stored")}</SectionTitle>
           <Card rows>
@@ -554,11 +555,6 @@ export function DataManagementScreen({ navigation }: RootScreenProps<"Data Manag
 }
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: space.xxl
-  },
   section: {
     marginBottom: space.xl
   },
