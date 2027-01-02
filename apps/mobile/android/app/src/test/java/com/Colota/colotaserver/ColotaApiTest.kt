@@ -289,6 +289,18 @@ class ColotaApiTest {
     }
 
     @Test
+    fun `the map layers reach the app as the server sent them, and a server without them refuses`() = runBlocking {
+        val layers = """[{"id":"a","type":"raster","url":"https://tiles.example/{z}/{x}/{y}.png?key=secret"}]"""
+        reply = Reply(200, """{"layers":$layers}""")
+        val read = (api.mapLayers() as Answer.Ok).value
+        assertEquals("GET /v1/map/layers", requests.last().let { "${it.method} ${it.path}" })
+        assertEquals("https://tiles.example/{z}/{x}/{y}.png?key=secret", JSONArray(read).getJSONObject(0).getString("url"))
+
+        reply = Reply(401, "{}", mapOf("Content-Type" to "application/problem+json"))
+        assertEquals(Answer.Refused(401), api.mapLayers())
+    }
+
+    @Test
     fun `the trash is read as sealed entries, and named by its tag an unchanged one comes back as no list`() =
         runBlocking {
             val id = "6f1c2b8e-0d4a-4c43-9a51-2f7e8d3b1a90"

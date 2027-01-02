@@ -16,6 +16,8 @@ import com.Colota.colotaserver.takeover.ColotaRestore
 import com.Colota.util.SecureStorageHelper
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_DEVICE_TOKEN
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_LIVE_LINKS
+import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_MAP_LAYER
+import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_MAP_LAYERS
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_SERVER_URL
 import kotlinx.coroutines.sync.withLock
 
@@ -63,7 +65,12 @@ class ColotaUnpairing(
             sync.forget()
             keys.clear()
             synchronized(LiveLinks.lock) {
-                storage.commitRemove(listOf(KEY_COLOTA_LIVE_LINKS, KEY_COLOTA_DEVICE_TOKEN, KEY_COLOTA_SERVER_URL))
+                storage.commitRemove(
+                    listOf(
+                        KEY_COLOTA_LIVE_LINKS, KEY_COLOTA_MAP_LAYERS, KEY_COLOTA_MAP_LAYER, KEY_COLOTA_DEVICE_TOKEN,
+                        KEY_COLOTA_SERVER_URL
+                    )
+                )
             }
         }
         answer is Answer.Ok || answer == Answer.Refused(401)

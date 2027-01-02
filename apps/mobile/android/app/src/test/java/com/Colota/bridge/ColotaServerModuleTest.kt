@@ -25,6 +25,8 @@ import com.Colota.colotaserver.takeover.WrongSeed
 import com.Colota.service.LocationForegroundService
 import com.Colota.util.SecureStorageHelper
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_DEVICE_TOKEN
+import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_MAP_LAYER
+import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_MAP_LAYERS
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_SERVER_URL
 import android.security.keystore.UserNotAuthenticatedException
 import com.facebook.react.bridge.Arguments
@@ -61,6 +63,8 @@ class ColotaServerModuleTest {
     private val stored = mutableMapOf<String, String>()
     private val storage = mockk<SecureStorageHelper> {
         every { getString(any(), any()) } answers { stored[firstArg()] ?: secondArg() }
+        every { commitStrings(any()) } answers { stored.putAll(firstArg()) }
+        every { commitRemove(any()) } answers { stored.keys.removeAll(firstArg<Collection<String>>().toSet()) }
     }
     private val pairing = mockk<ColotaPairing>()
     private val restorer = mockk<ColotaRestore>()
@@ -200,6 +204,34 @@ class ColotaServerModuleTest {
         val limited = mockk<Promise>(relaxed = true)
         module.pullPlaces(limited)
         verify { limited.reject("E_RATE_LIMITED", "30") }
+    }
+
+    @Test
+    fun `the map layers come from the phone alone while the settings keep sync off, and none without a pairing`() {
+        fun call(read: (Promise) -> Unit): Pair<String?, String?>? {
+            val promise = mockk<Promise>(relaxed = true)
+            val resolved = mutableListOf<Any?>()
+            every { promise.resolve(captureNullable(resolved)) } returns Unit
+            read(promise)
+            return (resolved.single() as WritableMap?)?.let { it.getString("layers") to it.getString("picked") }
+        }
+        coEvery { placesApi.mapLayers() } returns Answer.Ok("[1]")
+        coEvery { gate.allows() } returns true
+        assertNull(call(module::refreshMapLayers))
+        assertNull(call(module::getMapLayers))
+
+        stored[KEY_COLOTA_SERVER_URL] = "https://colota.example"
+        stored[KEY_COLOTA_DEVICE_TOKEN] = "token"
+        coEvery { gate.allows() } returns false
+        assertEquals("Nothing was read yet", null to null, call(module::refreshMapLayers))
+        coVerify(exactly = 0) { placesApi.mapLayers() }
+
+        coEvery { gate.allows() } returns true
+        assertEquals("[1]" to null, call(module::refreshMapLayers))
+        assertEquals("[1]" to "a", call { module.pickMapLayer("a", it) })
+        assertEquals("[1]" to "a", call(module::getMapLayers))
+        assertEquals("[1]" to null, call { module.pickMapLayer(null, it) })
+        assertEquals(setOf(KEY_COLOTA_MAP_LAYERS), stored.keys.intersect(setOf(KEY_COLOTA_MAP_LAYERS, KEY_COLOTA_MAP_LAYER)))
     }
 
     @Test

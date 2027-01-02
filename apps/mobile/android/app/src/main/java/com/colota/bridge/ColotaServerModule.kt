@@ -21,6 +21,7 @@ import com.Colota.colotaserver.pairing.ColotaUnpairing
 import com.Colota.colotaserver.live.LiveSharing
 import com.Colota.colotaserver.browser.PhoneUnlock
 import com.Colota.colotaserver.live.SharedLink
+import com.Colota.colotaserver.maplayers.MapLayers
 import com.Colota.colotaserver.pairedClient
 import com.Colota.colotaserver.places.AccountPlaces
 import com.Colota.colotaserver.keys.RecoveryWords
@@ -48,7 +49,8 @@ import kotlinx.coroutines.withContext
  * Pairs this phone with a Colota Server, says which one it is paired with, creates the account, takes one over with
  * the password and, when the server holds no wrapped seed, the recovery words, shows the words, lets a browser read
  * with the password or unlocks it from its QR code, the last five only after [DeviceUnlock] confirmed the owner,
- * shares live links, moves deleted points to the trash, syncs the places list and unpairs.
+ * shares live links, moves deleted points to the trash, syncs the places list, reads the server's map layers and
+ * unpairs.
  */
 class ColotaServerModule internal constructor(
     reactContext: ReactApplicationContext,
@@ -131,6 +133,7 @@ class ColotaServerModule internal constructor(
     private val phoneUnlock by lazy(makePhoneUnlock)
     private val live by lazy(makeLive)
     private val places by lazy(makePlaces)
+    private val mapLayers = MapLayers(storage, api)
 
     override fun getName(): String = "ColotaServerModule"
 
@@ -506,6 +509,40 @@ class ColotaServerModule internal constructor(
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Syncing the places failed", e)
                 promise.reject("E_PLACES", e.message ?: "Could not sync the places", e)
+            }
+        }
+    }
+
+    /**
+     * The server's map layers as this phone read them last, as `{ layers, picked }`: a JSON array, null before the first
+     * read, and the ID of the layer picked here, null for the basemap. Null while this phone isn't paired. Rejects with
+     * `E_LAYERS`.
+     */
+    @ReactMethod
+    fun getMapLayers(promise: Promise) = layersCall(promise) { }
+
+    /** Reads the layers from the server while the settings allow a sync now, then resolves like [getMapLayers]. */
+    @ReactMethod
+    fun refreshMapLayers(promise: Promise) = layersCall(promise) { if (syncGate.allows()) mapLayers.refresh() }
+
+    /** Shows layer [id] on this phone, or the basemap without one. Resolves like [getMapLayers]. */
+    @ReactMethod
+    fun pickMapLayer(id: String?, promise: Promise) = layersCall(promise) { mapLayers.pick(id) }
+
+    private fun layersCall(promise: Promise, run: suspend () -> Unit) {
+        scope.launch {
+            try {
+                if (storage.getString(KEY_COLOTA_DEVICE_TOKEN) != null) run()
+                // Read again, since the phone can be unpaired meanwhile.
+                if (storage.getString(KEY_COLOTA_DEVICE_TOKEN) == null) return@launch promise.resolve(null)
+                val stored = mapLayers.stored()
+                promise.resolve(Arguments.createMap().apply {
+                    putString("layers", stored.layers)
+                    putString("picked", stored.picked)
+                })
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "Reading the map layers failed", e)
+                promise.reject("E_LAYERS", e.message ?: "Could not read the map layers", e)
             }
         }
     }

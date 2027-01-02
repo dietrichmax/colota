@@ -110,6 +110,8 @@ export { OVERLAND_BATCH_MIN, OVERLAND_BATCH_MAX } from "@colota/shared"
 
 // Map style
 export { MAP_CREDITS, MAP_STYLE_URL_DARK, MAP_STYLE_URL_LIGHT } from "@colota/shared"
+/** The fonts both default styles name. */
+export const MAP_GLYPHS_URL = "https://maps.mxd.codes/fonts/{fontstack}/{range}.pbf"
 
 // URLs
 export { REPO_URL, ISSUES_URL, PRIVACY_POLICY_URL, RELEASES_URL, SUPPORT_URL, PLAY_STORE_WEB_URL } from "@colota/shared"
