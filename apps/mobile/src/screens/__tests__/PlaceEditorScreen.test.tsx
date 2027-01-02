@@ -115,6 +115,37 @@ describe("naming a new place", () => {
     expect(navigation.goBack).toHaveBeenCalled()
   })
 
+  it("starts with the name, center and radius of a geofence, ready to save", async () => {
+    const { getByTestId } = renderEditor({ latitude: 48.2, longitude: 11.6, name: "Gym", radius: 150 })
+
+    expect(getByTestId("place-name-input").props.value).toBe("Gym")
+    expect(getByTestId("place-name-input").props.autoFocus).toBe(false)
+    expect(getByTestId("radius-150").props.accessibilityState.checked).toBe(true)
+    await act(async () => fireEvent.press(getByTestId("place-save-btn")))
+
+    expect(saved()[1]).toMatchObject({ name: "Gym", lat: 482_000_000, lon: 116_000_000, radius: 150 })
+  })
+
+  it("keeps the geofence's radius on offer after another one is picked", () => {
+    const { getByTestId } = renderEditor({ latitude: 48.2, longitude: 11.6, name: "Gym", radius: 150 })
+
+    fireEvent.press(getByTestId("radius-50"))
+    expect(getByTestId("radius-150")).toBeTruthy()
+  })
+
+  it("offers only radii that reach the stay from the geofence's center", () => {
+    const { getByTestId, queryByTestId } = renderEditor({
+      latitude: 48.2,
+      longitude: 11.6,
+      name: "Gym",
+      radius: 150,
+      minRadius: 80
+    })
+
+    for (const radius of [25, 50]) expect(queryByTestId(`radius-${radius}`)).toBeNull()
+    for (const radius of [100, 150, 200]) expect(getByTestId(`radius-${radius}`)).toBeTruthy()
+  })
+
   it("syncs the new place at once, past the wait between syncs, and goes back without waiting for the server", async () => {
     mockSyncPlaces.mockReturnValue(new Promise(() => {}))
     const { getByTestId } = renderEditor({ latitude: 48.2, longitude: 11.6 })

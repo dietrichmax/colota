@@ -63,6 +63,8 @@ To name a place:
 
 Every stay within that distance takes the name, on every day. Where two places reach a stay, the nearer one names it.
 
+If the stay is in a geofence of 10 to 200 m, its name and radius are already filled in and the place sits at its center. Change them if you like, then tap **Save**. Only distances that reach the stay from that center are offered. The place and the geofence stay separate: a later change to one leaves the other as it is.
+
 At a named place, **More** (⋮) in the open row holds **Edit Office**, to rename it, change the distance or delete it, and **This wasn't Office**, for a visit to the café next door that shows as the office. The café then gets a name of its own and the office keeps its other visits. Deleting a place leaves the history as it is, and its stays show as numbered places again.
 
 Places are stored on the phone and are part of a backup.

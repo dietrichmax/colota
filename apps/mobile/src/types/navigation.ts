@@ -22,7 +22,8 @@ export type RootStackParamList = {
   Geofences: undefined
   "Geofence Editor": { geofenceId?: number; lat?: number; lon?: number } | undefined
   "Place Zone": { geofenceId?: number; name: string; radius: number; lat?: number; lon?: number }
-  "Place Editor": { placeId: string } | { latitude: number; longitude: number }
+  "Place Editor":
+    { placeId: string } | { latitude: number; longitude: number; name?: string; radius?: number; minRadius?: number }
   "Location History": { initialDate?: number; pointId?: number } | undefined
   Points: { date: number; locations: LocationCoords[] }
   "Location Summary": undefined

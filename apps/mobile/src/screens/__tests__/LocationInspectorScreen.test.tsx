@@ -26,6 +26,7 @@ jest.mock("../../services/NativeLocationService", () => ({
     getDailyStats: jest.fn().mockResolvedValue([]),
     getLocationsByDateRange: jest.fn().mockResolvedValue([]),
     getBoundaryOverrides: jest.fn().mockResolvedValue([]),
+    getGeofences: jest.fn().mockResolvedValue([]),
     addBoundaryOverrides: jest.fn().mockResolvedValue(undefined),
     deleteLocationsInRanges: jest.fn().mockResolvedValue(0),
     deleteLocationsByIds: jest.fn().mockResolvedValue(0),
@@ -745,13 +746,38 @@ describe("stays", () => {
     expect(getByTestId("TrackMap-stay").props.children).toBe("1300")
     expect(getByTestId("TrackMap-focused").props.children).toBe("null")
     fireEvent.press(getByTestId("stay-name"))
-    expect(props.navigation.navigate).toHaveBeenCalledWith("Place Editor", { latitude: 52.55, longitude: 13.405 })
+    await waitFor(() =>
+      expect(props.navigation.navigate).toHaveBeenCalledWith("Place Editor", { latitude: 52.55, longitude: 13.405 })
+    )
 
     fireEvent.press(getByTestId("stay-row-1300"))
     expect(getByTestId("TrackMap-stay").props.children).toBe("null")
   })
 
-  it("a stay at a named place offers Edit place and a different place, which sits at the stay", async () => {
+  it("naming a stay inside a geofence starts with the geofence's name, center and radius", async () => {
+    withDay()
+    ;(NativeLocationService.getGeofences as jest.Mock).mockResolvedValueOnce([
+      { name: "Gym", lat: 52.5505, lon: 13.405, radius: 150 }
+    ])
+    const props = createProps()
+    const { getByTestId } = render(<Screen {...props} />)
+    await settled(getByTestId)
+
+    fireEvent.press(getByTestId("stay-row-1300"))
+    fireEvent.press(getByTestId("stay-name"))
+
+    await waitFor(() =>
+      expect(props.navigation.navigate).toHaveBeenCalledWith("Place Editor", {
+        name: "Gym",
+        latitude: 52.5505,
+        longitude: 13.405,
+        radius: 150,
+        minRadius: expect.closeTo(56, 0)
+      })
+    )
+  })
+
+  it("a stay at a named place offers Edit place and a different place, which sits at the stay and takes no geofence", async () => {
     withDay()
     mockPlaces = [office(52.5305)]
     const props = createProps()
@@ -768,6 +794,7 @@ describe("stays", () => {
       fireEvent.press(getByTestId("stay-more"))
       await waitFor(() => expect(props.navigation.navigate).toHaveBeenLastCalledWith("Place Editor", params))
     }
+    expect(NativeLocationService.getGeofences).not.toHaveBeenCalled()
   })
 
   it("leaves the different place out on the stay a place sits on, since the older place keeps a tie", async () => {

@@ -44,6 +44,7 @@ import { logger } from "../utils/logger"
 import { formatTime, startOfDaySec, endOfDaySec } from "../utils/geo"
 import { segmentTrips, getTripColor, buildBoundaryOverrideMap, gapsBetweenTrips } from "../utils/trips"
 import { timelineOf, type Stay } from "../utils/timeline"
+import { placeFromZone } from "../utils/zonePlace"
 import { newPlaceTakes } from "@colota/shared"
 import { EXPORT_FORMATS, type ExportFormat } from "../utils/exportConverters"
 import {
@@ -699,12 +700,19 @@ export function LocationHistoryScreen({ navigation, route }: RootScreenProps<"Lo
 
   const stayActions = (stay: Stay) => {
     if (!places) return {}
-    const nameHere = () => navigation.navigate("Place Editor", { latitude: stay.latitude, longitude: stay.longitude })
+    const atStay = { latitude: stay.latitude, longitude: stay.longitude }
     const { place } = stay
-    if (!place) return { onName: nameHere }
+    if (!place) {
+      return {
+        onName: async () => {
+          const zones = await NativeLocationService.getGeofences()
+          navigation.navigate("Place Editor", placeFromZone(stay, zones) ?? atStay)
+        }
+      }
+    }
     return {
       onEdit: () => navigation.navigate("Place Editor", { placeId: place.id }),
-      onNewPlace: newPlaceTakes(stay, place) ? nameHere : undefined
+      onNewPlace: newPlaceTakes(stay, place) ? () => navigation.navigate("Place Editor", atStay) : undefined
     }
   }
 
