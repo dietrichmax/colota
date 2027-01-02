@@ -105,6 +105,15 @@ describe("ColotaMapView style", () => {
 
     expect(getByTestId("mapview").props.mapStyle).toBe(MAP_STYLE_URL_LIGHT)
   })
+
+  it("is ready once the style is loaded, since a map with a missing font never finishes loading", async () => {
+    const onMapReady = jest.fn()
+    const { getByTestId } = await renderLoaded(<ColotaMapView initialCenter={center} onMapReady={onMapReady} />)
+
+    fireEvent(getByTestId("mapview"), "didFinishLoadingStyle")
+
+    expect(onMapReady).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe("ColotaMapView layers", () => {

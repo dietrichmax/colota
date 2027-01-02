@@ -217,7 +217,7 @@ export const ColotaMapView = forwardRef<ColotaMapRef, Props>(function ColotaMapV
           compass={false}
           touchRotate={!northUp}
           touchPitch={!northUp}
-          onDidFinishLoadingMap={onMapReady}
+          onDidFinishLoadingStyle={onMapReady}
           onDidFailLoadingMap={() => logger.error("[ColotaMapView] Map style failed to load")}
           onPress={onPress ? handlePress : undefined}
           onRegionDidChange={handleRegionDidChange}

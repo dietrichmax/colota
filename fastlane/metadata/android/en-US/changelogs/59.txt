@@ -10,3 +10,4 @@
 - Restoring a backup and reading an import file stop with a message before the storage is full
 - Test connection sends the battery, altitude and speed of your latest point instead of 0
 - Leaving a geofence over 1 km doesn't save a point at its center anymore. It made the trip longer than it was
+- If your map server doesn't have the font Noto Sans Bold, the map now still zooms to the day and shows stays as rings without numbers

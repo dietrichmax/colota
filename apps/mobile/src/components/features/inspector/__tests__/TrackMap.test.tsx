@@ -233,7 +233,7 @@ describe("TrackMap track drawing", () => {
     const { getByTestId, getAllByTestId } = renderMap({ ...twoTrips, stays: [] })
 
     const layers = getAllByTestId(
-      /^(track-(casing|line)(-focused)?|track-point-circles|stay-(label|ring)|trip-(start|end)(-focused)?|highlight-circle)$/
+      /^(track-(casing|line)(-focused)?|track-point-circles|stay-(ring-plain|label|ring)|trip-(start|end)(-focused)?|highlight-circle)$/
     ).map((layer) => layer.props.testID)
     expect(layers).toEqual([
       "track-casing",
@@ -243,6 +243,7 @@ describe("TrackMap track drawing", () => {
       "track-point-circles",
       "trip-start",
       "trip-end",
+      "stay-ring-plain",
       "stay-label",
       "stay-ring",
       "trip-start-focused",
@@ -266,12 +267,12 @@ describe("TrackMap track drawing", () => {
     const chain = (props: Partial<React.ComponentProps<typeof TrackMap>>) =>
       renderMap({ ...twoTrips, ...props })
         .getAllByTestId(
-          /^(track-(casing|line)(-focused)?|track-point-circles|stay-(label|ring)|trip-(start|end)(-focused)?|highlight-circle)$/
+          /^(track-(casing|line)(-focused)?|track-point-circles|stay-(ring-plain|label|ring)|trip-(start|end)(-focused)?|highlight-circle)$/
         )
         .map((layer) => [layer.props.testID, layer.props.afterId])
 
     const history = chain({ stays: [] })
-    expect(history).toHaveLength(12)
+    expect(history).toHaveLength(13)
     expect(history[0]).toEqual(["track-casing", undefined])
     history.slice(1).forEach(([, afterId], i) => expect(afterId).toBe(history[i][0]))
     // Trip Detail draws no stays, so its focused ends sit on the trip ends instead.
@@ -524,6 +525,19 @@ describe("TrackMap stays", () => {
       0,
       ["get", "number"]
     ])
+  })
+
+  it("draws the rings without text in their own source, so they show and take taps when the font is missing", () => {
+    const onPickStay = jest.fn()
+    const { getByTestId } = renderMap({ ...twoTrips, stays, pickedStayKey: 1300, onPickStay })
+
+    expect(getByTestId("stays-plain").props.data).toBe(getByTestId("stays").props.data)
+    const { iconImage, iconOpacity, symbolSortKey } = getByTestId("stay-ring").props.style
+    const plain = within(getByTestId("stays-plain")).getByTestId("stay-ring-plain")
+    expect(plain.props.style).toEqual({ iconImage, iconOpacity, symbolSortKey })
+
+    tapFeature(getByTestId("stays-plain"), { key: 1100, picked: false, beside: false })
+    expect(onPickStay).toHaveBeenCalledWith(1100)
   })
 
   // Native reads a number in a filter as a float, so a key of 1.77e9 seconds would match no stay.
