@@ -49,6 +49,7 @@ import { useTranslation } from "../i18n/useTranslation"
 // Alerts in handlers and effects use the non-hook t, so a language change never re-runs them.
 import { t as translate } from "../i18n/t"
 import type { TranslationKey } from "../i18n/options"
+import { screenContent } from "../styles/screen"
 
 type ExportInterval = "daily" | "weekly" | "monthly"
 type ExportMode = "all" | "incremental"
@@ -378,10 +379,8 @@ export function AutoExportScreen(_props: ScreenProps) {
 
   return (
     <Container>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{t("autoExport.intro")}</Text>
-        </View>
+      <ScrollView contentContainerStyle={screenContent} showsVerticalScrollIndicator={false}>
+        <Text style={[styles.intro, { color: colors.textSecondary }]}>{t("autoExport.intro")}</Text>
 
         {/* Enable Toggle */}
         <Card rows>
@@ -602,17 +601,10 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: fontSizes.caption
   },
-  scrollContent: {
-    paddingHorizontal: space.lg,
-    paddingBottom: space.xxl
-  },
-  header: {
-    marginTop: space.xl,
-    marginBottom: space.xl
-  },
-  subtitle: {
+  intro: {
     fontSize: fontSizes.body,
-    lineHeight: lineHeights.body
+    lineHeight: lineHeights.body,
+    marginBottom: space.xl
   },
   section: {
     marginTop: space.xl
