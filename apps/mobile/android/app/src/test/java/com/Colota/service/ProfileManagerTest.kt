@@ -1795,6 +1795,19 @@ class ProfileManagerTest {
     }
 
     @Test
+    fun `motion before the verdict does not restart the run`() = testScope.runTest {
+        every { profileHelper.getEnabledProfiles() } returns listOf(stationaryProfile())
+
+        val manager = createManager()
+        manager.onLocationUpdate(mockLocation(0.1f, timeMs = t0))
+        manager.onLocationUpdate(mockLocation(0.1f, timeMs = t0 + 30_000))
+        manager.onMotionDetected()
+        manager.onLocationUpdate(mockLocation(0.1f, timeMs = t0 + 60_000))
+
+        assertTrue(manager.isStationary)
+    }
+
+    @Test
     fun `a blackout after movement does not conclude stillness`() = testScope.runTest {
         val profile = stationaryProfile()
         every { profileHelper.getEnabledProfiles() } returns listOf(profile)

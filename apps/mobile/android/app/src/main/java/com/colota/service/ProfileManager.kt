@@ -29,7 +29,7 @@ class ProfileManager(
     private val profileHelper: ProfileHelper,
     private val scope: CoroutineScope,
     private val onConfigSwitch: (ProfileConfig) -> Unit,
-    private val onStationaryChanged: ((stationary: Boolean) -> Unit)? = null
+    onStationaryChanged: ((stationary: Boolean) -> Unit)? = null
 ) {
     companion object {
         private const val TAG = "ProfileManager"
@@ -43,17 +43,17 @@ class ProfileManager(
         val accuracyThreshold: Float?,
     )
 
+    private val speeds = ProfileSpeeds(profileHelper)
+    private val stationaryDetector = StationaryDetector(onStationaryChanged)
+
+    val isStationary: Boolean get() = stationaryDetector.isStationary
+
     // Default config, written by the service
     var defaultInterval: Long = 5000L
     var defaultDistance: Float = 0f
     var defaultSyncInterval: Int = 0
-
-    // Global positioning accuracy, written by the service on config load; read by
-    // evaluateStationaryState() so a non-High stream does not treat a speed-less fix as stillness.
     var defaultAccuracyMode: LocationAccuracy = LocationAccuracy.HIGH
-
-    // The Tracking & sync filter, null while off; a speed profile looser than it judges on looserSpeeds.
-    var defaultAccuracyThreshold: Float? = null
+    var defaultAccuracyThreshold: Float? by speeds::globalThreshold
 
     // The heartbeat log reads the name from another thread.
     @Volatile private var activeProfile: ProfileHelper.CachedProfile? = null
@@ -67,16 +67,6 @@ class ProfileManager(
     private var isWifiConnected = false
     private var currentSsid: String = ""
     private var connectedBluetoothAddresses: Set<String> = emptySet()
-    var isStationary = false
-        private set
-    // The current still run, timed by location.time.
-    private var runStartedAtMs = 0L
-    private var lastSampleAtMs = 0L
-    private var lastSampleGapMs = 0L
-
-    private val speedBuffer = ArrayDeque<Float>()
-    // By profile id, for the profiles looserThreshold names.
-    private val looserSpeeds = HashMap<Int, ArrayDeque<Float>>()
 
     fun onChargingStateChanged(charging: Boolean) {
         isCharging = charging
@@ -103,57 +93,19 @@ class ProfileManager(
 
     /** Called by the motion sensor when the device starts moving while stationary. */
     fun onMotionDetected() {
-        if (!isStationary) return
-        // Or the next still fix re-activates from the run this verdict already spent.
-        runStartedAtMs = 0L
-        isStationary = false
-        onStationaryChanged?.invoke(false)
-        AppLogger.d(TAG, "Motion detected - device no longer stationary")
+        if (!stationaryDetector.onMotion()) return
         evaluate()
     }
 
     fun onLocationUpdate(location: android.location.Location) {
-        if (location.hasSpeed()) {
-            val looser = looserProfilesTaking(location.accuracy)
-            pushLooser(looser, location.speed)
-            push(speedBuffer, location.speed)
-        }
-        evaluateStationaryState(location)
+        if (location.hasSpeed()) speeds.onFix(location.accuracy, location.speed)
+        stationaryWindowMs()?.let { stationaryDetector.onFix(location, defaultAccuracyMode, it) }
         evaluate()
     }
 
-    /** The chip speed of a fix the global filter drops, for the looser speed profiles whose own filter accepts it. */
     fun onLooserFix(accuracy: Float, chipSpeed: Float) {
-        val looser = looserProfilesTaking(accuracy)
-        if (looser.isEmpty()) return
-        pushLooser(looser, chipSpeed)
+        if (!speeds.onLooserFix(accuracy, chipSpeed)) return
         evaluate()
-    }
-
-    private fun looserProfilesTaking(accuracy: Float): List<ProfileHelper.CachedProfile> =
-        profileHelper.getEnabledProfiles().filter { profile -> looserThreshold(profile)?.let { accuracy <= it } == true }
-
-    /**
-     * A new buffer starts with the global speeds. Drops the speeds of profiles no longer looser, so they never come
-     * back after an edit.
-     */
-    private fun pushLooser(looser: List<ProfileHelper.CachedProfile>, speed: Float) {
-        val looserIds = profileHelper.getEnabledProfiles().filter { looserThreshold(it) != null }.mapTo(HashSet()) { it.id }
-        looserSpeeds.keys.retainAll(looserIds)
-        looser.forEach { push(looserSpeeds.getOrPut(it.id) { ArrayDeque(speedBuffer) }, speed) }
-    }
-
-    /** A speed profile's own filter where it is looser than the global one, else null. */
-    private fun looserThreshold(profile: ProfileHelper.CachedProfile): Float? {
-        if (profile.conditionType != ProfileConstants.CONDITION_SPEED_ABOVE &&
-            profile.conditionType != ProfileConstants.CONDITION_SPEED_BELOW) return null
-        val global = defaultAccuracyThreshold ?: return null
-        return profile.accuracyThreshold?.takeIf { it > global }
-    }
-
-    private fun push(speeds: ArrayDeque<Float>, speed: Float) {
-        if (speeds.size >= ProfileConstants.SPEED_BUFFER_SIZE) speeds.removeFirst()
-        speeds.addLast(speed)
     }
 
     fun invalidateProfiles() {
@@ -267,12 +219,12 @@ class ProfileManager(
             ProfileConstants.CONDITION_CHARGING -> isCharging
             ProfileConstants.CONDITION_ANDROID_AUTO -> isCarMode
             ProfileConstants.CONDITION_SPEED_ABOVE -> {
-                val avgSpeed = averageSpeedFor(profile)
+                val avgSpeed = speeds.averageFor(profile)
                 val threshold = profile.speedThreshold
                 avgSpeed != null && threshold != null && avgSpeed > threshold
             }
             ProfileConstants.CONDITION_SPEED_BELOW -> {
-                val avgSpeed = averageSpeedFor(profile)
+                val avgSpeed = speeds.averageFor(profile)
                 val threshold = profile.speedThreshold
                 avgSpeed != null && threshold != null && avgSpeed < threshold
             }
@@ -294,7 +246,7 @@ class ProfileManager(
         if (result) {
             val detail = when (profile.conditionType) {
                 ProfileConstants.CONDITION_SPEED_ABOVE,
-                ProfileConstants.CONDITION_SPEED_BELOW -> " (avg=${String.format("%.1f", averageSpeedFor(profile))}m/s, threshold=${profile.speedThreshold})"
+                ProfileConstants.CONDITION_SPEED_BELOW -> " (avg=${String.format("%.1f", speeds.averageFor(profile))}m/s, threshold=${profile.speedThreshold})"
                 else -> ""
             }
             AppLogger.d(TAG, "Profile '${profile.name}' matched: ${profile.conditionType}$detail")
@@ -305,18 +257,9 @@ class ProfileManager(
 
     /** Clears stale speed readings (e.g. when entering a geofence pause zone). */
     fun clearSpeedBuffer() {
-        speedBuffer.clear()
-        looserSpeeds.clear()
+        speeds.clear()
         AppLogger.d(TAG, "Speed buffer cleared")
         evaluate()
-    }
-
-    private fun averageSpeedFor(profile: ProfileHelper.CachedProfile): Float? {
-        val looser = looserThreshold(profile) != null
-        // An active profile that just became looser has no speeds of its own yet and must not drop out for it.
-        val speeds = looserSpeeds[profile.id].takeIf { looser } ?: speedBuffer
-        if (speeds.isEmpty()) return null
-        return speeds.average().toFloat()
     }
 
     private fun activateProfile(profile: ProfileHelper.CachedProfile) {
@@ -413,74 +356,11 @@ class ProfileManager(
         deferredActivationProfileId = null
     }
 
-    /** Only the fix that completes the window can conclude stillness; a stopped stream never does. */
-    private fun evaluateStationaryState(location: android.location.Location) {
-        if (ProfileConstants.CONDITION_STATIONARY !in getNeededConditionTypes()) return
-
-        val sampleAtMs = location.time
-        val gapMs = if (lastSampleAtMs == 0L) -1L else sampleAtMs - lastSampleAtMs
-        val previousGapMs = lastSampleGapMs
-        lastSampleAtMs = sampleAtMs
-        if (gapMs >= 0) lastSampleGapMs = gapMs
-
-        val speed = if (location.hasSpeed()) {
-            location.speed
-        } else if (defaultAccuracyMode == LocationAccuracy.HIGH) {
-            // Under High, GNSS fixes carry speed, so an absent one reads as stillness.
-            0f
-        } else {
-            // Balanced hands us speed-less network fixes, and a missing speed is not proof of stillness.
-            // A derived speed from `applySpeedFallback()` sets `hasSpeed()` first, so only a
-            // genuinely speed-less fix reaches this branch.
-            return
-        }
-
-        if (speed >= ProfileConstants.STATIONARY_SPEED_THRESHOLD) {
-            runStartedAtMs = 0L
-            if (isStationary) {
-                isStationary = false
-                onStationaryChanged?.invoke(false)
-                AppLogger.d(TAG, "Device no longer stationary (speed=${String.format("%.1f", speed)}m/s)")
-            }
-            return
-        }
-
-        if (isStationary) return
-
-        val timeoutMs = stationaryTimeoutMs()
-        if (runStartedAtMs == 0L || !runSurvivesGap(gapMs, previousGapMs)) {
-            if (runStartedAtMs != 0L) AppLogger.d(TAG, "Stationary run restarted: ${gapMs}ms without a fix")
-            runStartedAtMs = sampleAtMs
-        }
-
-        val stillForMs = sampleAtMs - runStartedAtMs
-        if (stillForMs < timeoutMs) return
-
-        isStationary = true
-        onStationaryChanged?.invoke(true)
-        AppLogger.d(TAG, "Device stationary (speed below threshold for ${stillForMs / 1000}s)")
-    }
-
-    /**
-     * A gap is unobserved time, not stillness. The tolerance scales with the run's own spacing, and
-     * deliberately not with the window: a long window must not make a long blackout count as stillness.
-     */
-    private fun runSurvivesGap(gapMs: Long, previousGapMs: Long): Boolean {
-        if (gapMs < 0) return false
-        val tolerance = maxOf(
-            ProfileConstants.STATIONARY_MIN_GAP_TOLERANCE_MS,
-            previousGapMs * ProfileConstants.STATIONARY_GAP_TOLERANCE_FACTOR
-        )
-        return gapMs <= minOf(tolerance, ProfileConstants.STATIONARY_MAX_GAP_TOLERANCE_MS)
-    }
-
-    // Stationary detection window = the profile's activation delay (the "still for this long" time).
-    private fun stationaryTimeoutMs(): Long {
-        val seconds = profileHelper.getEnabledProfiles()
+    // The activation delay of the stationary profile, null without one.
+    private fun stationaryWindowMs(): Long? =
+        profileHelper.getEnabledProfiles()
             .firstOrNull { it.conditionType == ProfileConstants.CONDITION_STATIONARY }
-            ?.activationDelaySeconds ?: 0
-        return seconds * 1000L
-    }
+            ?.let { it.activationDelaySeconds * 1000L }
 
     private fun deactivateToDefault() {
         val previousProfile = activeProfile ?: return
