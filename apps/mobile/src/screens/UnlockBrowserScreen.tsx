@@ -143,7 +143,7 @@ function UnlockRequest({ route, navigation }: RootScreenProps<"Unlock Browser">)
                 testID="unlock-result"
               />
             </Card>
-            <Button title={t("colotaServer.words.done")} onPress={close} testID="close-btn" />
+            <Button title={t("common.done")} onPress={close} testID="close-btn" />
           </>
         ) : (
           <>

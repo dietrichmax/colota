@@ -304,6 +304,9 @@ export function computeTrackBounds(locations: TrackLocation[]): { sw: [number, n
 
 const METERS_PER_DEGREE = 111_320
 
+/** MapLibre throws on a latitude beyond the poles, and a typed radius can reach past them. */
+const MAX_LATITUDE = 85
+
 /** The box around every zone's circle, for fitBounds. */
 export function geofenceBounds(
   geofences: Pick<Geofence, "lat" | "lon" | "radius">[]
@@ -320,7 +323,7 @@ export function geofenceBounds(
     south = Math.min(south, zone.lat - dLat)
     north = Math.max(north, zone.lat + dLat)
   }
-  return [west, south, east, north]
+  return [west, Math.max(south, -MAX_LATITUDE), east, Math.min(north, MAX_LATITUDE)]
 }
 
 /** A zone circle takes a 48 dp target like a point does. */

@@ -17,18 +17,20 @@ Create zones where location recording stops automatically. These "pause zones" s
 2. Tap **+** in the top bar
 3. Tap a point on the map. The locate button places the zone at your position, or at your last known one while tracking is off
 4. Tap **Use this location**
-5. Give the zone a radius and a name no other zone has
+5. Give the zone a name no other zone has and set its radius, with the buttons or by typing
 6. Set what happens in the zone, then tap **Save geofence**
 
 On the map the dot is your phone and the cross is the center of the zone. Your other zones are shown too.
 
-Tap any zone in the list, or its circle on the map, to reopen the editor. Every field can be changed there, **Location** included. Each row says whether the zone is recorded and when GPS turns off there. Zones that stop recording have a pause sign in the list. The zone you are paused in reads **Paused here** and is orange, on the map too. Where pause zones overlap, the one created first applies.
+Tap any zone in the list, or its circle on the map, to reopen the editor. Every field can be changed there. Each row says whether the zone is recorded and when GPS turns off there. Zones that stop recording have a pause sign in the list. The zone you are paused in reads **Paused here** and is orange, on the map too. Where pause zones overlap, the one created first applies.
+
+In the editor, tap the map or **Change location** to move the zone. Going back with unsaved changes asks first.
 
 {{< screenshots "Geofences|Geofences" "GeofenceEditor|Geofence editor" >}}
 
 ## Zone options
 
-Each geofence has its own settings, in three sections of the editor.
+Each geofence has its own settings.
 
 ### Recording
 
@@ -36,9 +38,9 @@ Each geofence has its own settings, in three sections of the editor.
 
 Syncing is not paused. Anything already queued keeps uploading under your normal sync rules, and entering a zone flushes the queue so your backend sees the arrival.
 
-The options under GPS and Reports only take effect while this is on.
+The options below only show while this is on. Their values are kept while it is off.
 
-### GPS
+### GPS while paused
 
 **Turn GPS off on WiFi** stops GPS entirely while the phone is connected to an unmetered network (home WiFi, Ethernet). GPS resumes automatically when the connection is lost.
 
@@ -46,7 +48,7 @@ The options under GPS and Reports only take effect while this is on.
 
 When both are on, GPS only resumes when **both** conditions clear - WiFi must be disconnected **and** motion must be detected. Either condition alone is not enough to resume.
 
-### Reports
+### Stationary heartbeat
 
 **Stationary heartbeat** records a point at the geofence center at a set interval while paused inside the zone, as a synthetic fix that does not wake GPS. Your backend sees that the device is still there.
 

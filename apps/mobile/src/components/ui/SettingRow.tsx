@@ -14,13 +14,15 @@ interface SettingRowProps {
   hint?: string
   children: React.ReactNode
   disabled?: boolean
+  /** Moves a wide control below the label when the two don't fit side by side. */
+  wrap?: boolean
 }
 
-export function SettingRow({ label, hint, children, disabled = false }: SettingRowProps) {
+export function SettingRow({ label, hint, children, disabled = false, wrap = false }: SettingRowProps) {
   const { colors } = useTheme()
   return (
-    <View style={styles.settingRow}>
-      <View style={styles.settingContent}>
+    <View style={[styles.settingRow, wrap && styles.wrap]}>
+      <View style={[styles.settingContent, wrap ? styles.ownWidth : styles.fill]}>
         <Text style={[styles.settingLabel, { color: disabled ? colors.textDisabled : colors.text }]}>{label}</Text>
         {hint && (
           <Text style={[styles.settingHint, { color: disabled ? colors.textDisabled : colors.textSecondary }]}>
@@ -45,8 +47,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg
   },
   settingContent: {
-    flex: 1,
     marginEnd: space.lg
+  },
+  wrap: {
+    flexWrap: "wrap",
+    rowGap: space.sm
+  },
+  ownWidth: {
+    flexGrow: 1
+  },
+  fill: {
+    flex: 1
   },
   settingLabel: {
     fontSize: fontSizes.label,

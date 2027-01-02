@@ -1,7 +1,7 @@
 import React from "react"
 import i18next from "i18next"
 import { render, fireEvent } from "@testing-library/react-native"
-import { StyleSheet } from "react-native"
+import { StyleSheet, TextInput } from "react-native"
 import { lightColors } from "@colota/shared"
 
 jest.mock("../../../hooks/useTheme", () => ({
@@ -67,6 +67,20 @@ describe("TextField", () => {
 
     expect(getByTestId("pw-input").props.accessibilityLabel).toBe("Password, At least 8 characters")
     expect(getByText("At least 8 characters")).toBeTruthy()
+  })
+
+  it("shows the unit in the box and reads it out with the name", () => {
+    const { getByTestId, getByText } = render(<TextField accessibilityLabel="Radius" unit="m" testID="radius" />)
+
+    expect(getByText("m")).toBeTruthy()
+    expect(getByTestId("radius").props.accessibilityLabel).toBe("Radius, m")
+  })
+
+  it("focuses the input on a tap on the unit, which covers part of the box", () => {
+    const { UNSAFE_getByType, getByText } = render(<TextField accessibilityLabel="Radius" unit="m" />)
+
+    fireEvent.press(getByText("m"))
+    expect(UNSAFE_getByType(TextInput).instance.focus).toHaveBeenCalled()
   })
 
   it("stops taking input and drops its ink when disabled", () => {

@@ -7,6 +7,7 @@ import {
   shortDistanceUnit,
   inputToMeters,
   metersToInput,
+  newZoneRadius,
   getSpeedUnit,
   spokenDistance,
   speedToInput,
@@ -234,6 +235,15 @@ describe("shortDistanceUnit", () => {
   it("returns ft for imperial", async () => {
     await setPreferences("imperial", "")
     expect(shortDistanceUnit()).toBe("ft")
+  })
+})
+
+describe("newZoneRadius", () => {
+  it("is 50 m, and 150 ft in imperial units so it stays about the same size", async () => {
+    await setPreferences("metric", "24h")
+    expect(newZoneRadius()).toBe(50)
+    await setPreferences("imperial", "24h")
+    expect(metersToInput(newZoneRadius())).toBe(150)
   })
 })
 

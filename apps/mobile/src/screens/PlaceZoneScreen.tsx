@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { View, Text, StyleSheet, type NativeSyntheticEvent } from "react-native"
 import type { MarkerEvent } from "@maplibre/maplibre-react-native"
 import { LocateFixed } from "lucide-react-native"
+import { useOtherGeofences } from "../hooks/useOtherGeofences"
 import { useTheme } from "../hooks/useTheme"
 import { useTracking, useCoords } from "../contexts/TrackingProvider"
 import NativeLocationService from "../services/NativeLocationService"
@@ -23,7 +24,7 @@ import { useTranslation } from "../i18n/useTranslation"
 import { formatShortDistance } from "../utils/geo"
 import { logger } from "../utils/logger"
 import { RootScreenProps } from "../types/navigation"
-import type { Geofence, LocationCoords } from "../types/global"
+import type { LocationCoords } from "../types/global"
 
 const WORLD_CENTER: [number, number] = [0, 0]
 
@@ -35,10 +36,10 @@ export function PlaceZoneScreen({ navigation, route }: RootScreenProps<"Place Zo
   const mapRef = useRef<ColotaMapRef>(null)
 
   const { geofenceId, name, radius, lat, lon } = route.params
+  const others = useOtherGeofences(geofenceId)
   const [picked, setPicked] = useState<{ lat: number; lon: number } | null>(
     lat != null && lon != null ? { lat, lon } : null
   )
-  const [others, setOthers] = useState<Geofence[]>([])
   // `undefined` until the database has answered, so the map never opens on [0, 0] at street zoom and jumps.
   const [savedFix, setSavedFix] = useState<LocationCoords | null | undefined>(undefined)
 
@@ -63,18 +64,6 @@ export function PlaceZoneScreen({ navigation, route }: RootScreenProps<"Place Zo
       active = false
     }
   }, [liveFix])
-
-  useEffect(() => {
-    let active = true
-    NativeLocationService.getGeofences()
-      .then((zones) => {
-        if (active) setOthers(zones.filter((zone) => zone.id !== geofenceId))
-      })
-      .catch((err) => logger.error("[PlaceZoneScreen] Failed to load the other geofences:", err))
-    return () => {
-      active = false
-    }
-  }, [geofenceId])
 
   const position = liveFix ?? savedFix ?? null
   const hasZoneCoord = lat != null && lon != null

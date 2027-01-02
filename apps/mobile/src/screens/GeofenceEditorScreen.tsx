@@ -3,29 +3,37 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import React, { useState, useEffect, useCallback, useRef, useMemo } from "react"
-import { View, Text, StyleSheet, ScrollView, DeviceEventEmitter } from "react-native"
+import React, { useState, useEffect, useCallback, useLayoutEffect, useRef, useMemo } from "react"
+import { View, StyleSheet, ScrollView, DeviceEventEmitter } from "react-native"
+import { usePreventRemove } from "@react-navigation/native"
 import { useTheme } from "../hooks/useTheme"
+import { useOtherGeofences } from "../hooks/useOtherGeofences"
 import NativeLocationService from "../services/NativeLocationService"
 import { showAlert, showConfirm } from "../services/modalService"
-import { fontSizes, fonts, lineHeights } from "../styles/typography"
 import {
   Button,
   Card,
   Container,
+  Divider,
   FieldMessage,
+  HeaderAction,
   ListItem,
-  SectionTitle,
   SettingRow,
   Toggle,
   TextField
 } from "../components"
+import { GpsWhilePausedSheet } from "../components/features/geofences/GpsWhilePausedSheet"
+import { StepperField } from "../components/features/geofences/StepperField"
+import { MapActionButton, mapActionStyles } from "../components/features/map/MapActionButton"
+import { PlaceCircleMap } from "../components/features/places/PlaceCircleMap"
 import { Check, Trash2 } from "lucide-react-native"
 import { logger } from "../utils/logger"
-import { shortDistanceUnit, inputToMeters, metersToInput, newZoneRadius } from "../utils/geo"
+import { formatShortDistance, inputToMeters, metersToInput, newZoneRadius, shortDistanceUnit } from "../utils/geo"
+import { gpsText } from "../utils/geofenceRow"
+import { MINUTE_STEPS, RADIUS_STEPS } from "../utils/zoneSteps"
 import { parsePositiveInt, isPositiveInt } from "../utils/settingsValidation"
 import type { RootScreenProps } from "../types/navigation"
-import { size, space } from "../constants"
+import { space } from "../constants"
 import { useTranslation } from "../i18n/useTranslation"
 import { t as translate } from "../i18n/t"
 
@@ -40,6 +48,7 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
   const { t } = useTranslation()
   const geofenceId = route?.params?.geofenceId as number | undefined
   const isEditing = !!geofenceId
+  const others = useOtherGeofences(geofenceId)
 
   const [name, setName] = useState("")
   const initialRadius = newZoneRadius()
@@ -51,6 +60,7 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
   const [motionlessTimeoutStr, setMotionlessTimeoutStr] = useState("1")
   const [heartbeatEnabled, setHeartbeatEnabled] = useState(false)
   const [heartbeatIntervalStr, setHeartbeatIntervalStr] = useState("15")
+  const [gpsOpen, setGpsOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const placedOnEntry = useRef(route?.params?.lat != null)
   const [coord, setCoord] = useState<{ lat: number; lon: number } | null>(
@@ -95,6 +105,30 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
     heartbeatIntervalStr
   ])
 
+  const leaving = useRef(false)
+  const asking = useRef(false)
+  const leave = useCallback(() => {
+    leaving.current = true
+    navigation.goBack()
+  }, [navigation])
+  usePreventRemove(!isEditing || hasChanges, async ({ data }) => {
+    if (!leaving.current) {
+      // A second answer, or one given after a save has left, would also close the list below.
+      if (saving || asking.current) return
+      asking.current = true
+      const discard = await showConfirm({
+        title: t("geofenceEditor.discard.title"),
+        message: t("geofenceEditor.discard.message"),
+        confirmText: t("common.discard"),
+        cancelText: t("geofenceEditor.discard.keep"),
+        destructive: true
+      })
+      asking.current = false
+      if (!discard) return
+    }
+    navigation.dispatch(data.action)
+  })
+
   useEffect(() => {
     if (!geofenceId) return
 
@@ -135,7 +169,7 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
           logger.error("[GeofenceEditor] Failed to load geofence:", err)
           // The non-hook t, so a language change never re-runs the load over unsaved edits.
           showAlert(translate("common.error"), translate("geofenceEditor.loadFailed"), "error")
-          navigation.goBack()
+          leave()
         })
     })
 
@@ -143,7 +177,7 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
       cancelled = true
       cancelIdleCallback(handle)
     }
-  }, [geofenceId, navigation])
+  }, [geofenceId, leave])
 
   useEffect(() => {
     const { lat, lon } = route?.params ?? {}
@@ -213,7 +247,7 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
         })
       }
       DeviceEventEmitter.emit("geofenceUpdated")
-      navigation.goBack()
+      leave()
     } catch (err) {
       logger.error("[GeofenceEditor] Save failed:", err)
       showAlert(t("common.error"), t("geofenceEditor.saveFailed"), "error")
@@ -233,7 +267,7 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
     heartbeatIntervalStr,
     isEditing,
     geofenceId,
-    navigation,
+    leave,
     t
   ])
 
@@ -249,172 +283,149 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
     try {
       await NativeLocationService.deleteGeofence(geofenceId)
       DeviceEventEmitter.emit("geofenceUpdated")
-      navigation.goBack()
+      leave()
     } catch (err) {
       logger.error("[GeofenceEditor] Delete failed:", err)
       showAlert(t("common.error"), t("geofenceEditor.deleteFailed"), "error")
     }
-  }, [geofenceId, name, navigation, t])
+  }, [geofenceId, name, leave, t])
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: isEditing
+        ? () => (
+            <HeaderAction
+              icon={Trash2}
+              label={t("geofenceEditor.delete.title")}
+              color={colors.error}
+              onPress={handleDelete}
+              testID="delete-geofence-btn"
+            />
+          )
+        : undefined
+    })
+  }, [navigation, isEditing, handleDelete, colors.error, t])
+
+  const mapName = name.trim() || t("geofenceEditor.newZone")
+  const changeLocation = useCallback(() => {
+    navigation.navigate("Place Zone", { geofenceId, name: mapName, radius, lat: coord?.lat, lon: coord?.lon })
+  }, [navigation, geofenceId, mapName, radius, coord])
+
+  const closeGps = useCallback(() => {
+    setGpsOpen(false)
+    // Save can't show an error that is inside the closed sheet.
+    setMotionlessTimeoutStr((typed) => (isPositiveInt(typed) ? typed : savedState.current.motionlessTimeoutStr))
+  }, [])
+
+  const pauseHint = !pauseTracking
+    ? "geofenceEditor.pause.hintOff"
+    : radius > MAX_CENTRE_RADIUS
+      ? "geofenceEditor.pause.hintLarge"
+      : "geofenceEditor.pause.hint"
 
   return (
     <Container>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <SectionTitle>{t("geofenceEditor.section.general")}</SectionTitle>
-        <Card rows style={styles.card}>
-          <SettingRow label={t("geofenceEditor.name")}>
-            <TextField
-              testID="geofence-name-input"
-              accessibilityLabel={t("geofenceEditor.name")}
-              style={styles.nameInput}
-              value={name}
-              onChangeText={setName}
-              placeholder={t("geofenceEditor.name.placeholder")}
+      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <View style={styles.map}>
+          {coord && (
+            <PlaceCircleMap
+              latitude={coord.lat}
+              longitude={coord.lon}
+              radius={radius}
+              name={mapName}
+              others={others}
+              onPress={changeLocation}
+              accessibilityLabel={t("geofenceEditor.map", { radius: formatShortDistance(radius) })}
+              style={styles.fullWidth}
             />
-          </SettingRow>
-          <SettingRow label={t("geofenceEditor.radius", { unit: shortDistanceUnit() })}>
-            <TextField
-              testID="geofence-radius-input"
-              accessibilityLabel={t("geofenceEditor.radius.a11y")}
-              figure
-              style={styles.numInput}
-              value={radiusStr}
-              onChangeText={handleRadiusChange}
-              placeholder="50"
-              keyboardType="numeric"
-            />
-          </SettingRow>
-          <ListItem
-            testID="place-zone-row"
-            label={t("geofenceEditor.location")}
-            sub={coord ? `${coord.lat.toFixed(5)}, ${coord.lon.toFixed(5)}` : undefined}
-            onPress={() =>
-              navigation.navigate("Place Zone", {
-                geofenceId,
-                name: name.trim() || t("geofenceEditor.newZone"),
-                radius,
-                lat: coord?.lat,
-                lon: coord?.lon
-              })
-            }
+          )}
+          <MapActionButton
+            label={t("geofenceEditor.changeLocation")}
+            accessibilityRole="button"
+            onPress={changeLocation}
+            style={mapActionStyles.left}
+            testID="change-location-btn"
           />
-        </Card>
+        </View>
 
-        <SectionTitle>{t("geofenceEditor.section.recording")}</SectionTitle>
-        <Card rows style={styles.card}>
-          <SettingRow
-            label={t("geofenceEditor.pause")}
-            hint={t(radius > MAX_CENTRE_RADIUS ? "geofenceEditor.pause.hintLarge" : "geofenceEditor.pause.hint")}
-          >
-            <Toggle
-              accessibilityLabel={t("geofenceEditor.pause")}
-              testID="pause-tracking-toggle"
-              value={pauseTracking}
-              onValueChange={setPauseTracking}
+        <View style={styles.content}>
+          <Card rows>
+            <SettingRow label={t("geofenceEditor.name")}>
+              <TextField
+                testID="geofence-name-input"
+                accessibilityLabel={t("geofenceEditor.name")}
+                style={styles.nameInput}
+                value={name}
+                onChangeText={setName}
+                placeholder={t("geofenceEditor.name.placeholder")}
+              />
+            </SettingRow>
+            <StepperField
+              label={t("geofenceEditor.radius")}
+              value={radiusStr}
+              onChange={handleRadiusChange}
+              unit={shortDistanceUnit()}
+              steps={RADIUS_STEPS}
+              keyboardType="numeric"
+              placeholder={String(metersToInput(initialRadius))}
+              testID="geofence-radius-input"
             />
-          </SettingRow>
-        </Card>
+          </Card>
 
-        <SectionTitle hint={pauseTracking ? t("geofenceEditor.section.gps.hint") : undefined}>
-          {t("geofenceEditor.section.gps")}
-        </SectionTitle>
-        <Card rows style={styles.card}>
-          <SettingRow label={t("geofenceEditor.wifi")} hint={t("geofenceEditor.wifi.hint")} disabled={!pauseTracking}>
-            <Toggle
-              accessibilityLabel={t("geofenceEditor.wifi")}
-              testID="pause-wifi-toggle"
-              value={pauseOnWifi}
-              onValueChange={setPauseOnWifi}
-              disabled={!pauseTracking}
-            />
-          </SettingRow>
-
-          <SettingRow
-            label={t("geofenceEditor.motionless")}
-            hint={t("geofenceEditor.motionless.hint")}
-            disabled={!pauseTracking}
-          >
-            <Toggle
-              accessibilityLabel={t("geofenceEditor.motionless")}
-              testID="pause-motionless-toggle"
-              value={pauseOnMotionless}
-              onValueChange={setPauseOnMotionless}
-              disabled={!pauseTracking}
-            />
-          </SettingRow>
-
-          {pauseTracking && pauseOnMotionless && (
-            <View style={styles.nestedSetting}>
-              <SettingRow label={t("geofenceEditor.timeout")} hint={t("geofenceEditor.timeout.hint")}>
-                <TextField
-                  testID="motionless-timeout-input"
-                  accessibilityLabel={t("geofenceEditor.timeout.a11y")}
-                  figure
-                  style={styles.numInput}
-                  value={motionlessTimeoutStr}
-                  onChangeText={setMotionlessTimeoutStr}
-                  placeholder="1"
-                  keyboardType="number-pad"
+          <Card rows>
+            <SettingRow label={t("geofenceEditor.pause")} hint={t(pauseHint)}>
+              <Toggle
+                accessibilityLabel={t("geofenceEditor.pause")}
+                testID="pause-tracking-toggle"
+                value={pauseTracking}
+                onValueChange={setPauseTracking}
+              />
+            </SettingRow>
+            {pauseTracking && (
+              <>
+                <Divider tight />
+                <ListItem
+                  label={t("geofenceEditor.gps")}
+                  sub={gpsText({ pauseOnWifi, pauseOnMotionless })}
+                  subLines={2}
+                  onPress={() => setGpsOpen(true)}
+                  testID="gps-while-paused-row"
                 />
-              </SettingRow>
-              {!isPositiveInt(motionlessTimeoutStr) && (
-                <FieldMessage variant="error" style={styles.nestedError}>
-                  {t("geofenceEditor.atLeastMinute")}
-                </FieldMessage>
-              )}
-            </View>
-          )}
+                <Divider tight />
+                <SettingRow label={t("geofenceEditor.heartbeat")} hint={t("geofenceEditor.heartbeat.hint")}>
+                  <Toggle
+                    accessibilityLabel={t("geofenceEditor.heartbeat")}
+                    testID="heartbeat-toggle"
+                    value={heartbeatEnabled}
+                    onValueChange={setHeartbeatEnabled}
+                  />
+                </SettingRow>
+                {heartbeatEnabled && (
+                  <>
+                    <StepperField
+                      label={t("geofenceEditor.heartbeatInterval")}
+                      value={heartbeatIntervalStr}
+                      onChange={setHeartbeatIntervalStr}
+                      unit={t("unit.min")}
+                      steps={MINUTE_STEPS}
+                      keyboardType="number-pad"
+                      placeholder="15"
+                      testID="heartbeat-interval-input"
+                    />
+                    {!isPositiveInt(heartbeatIntervalStr) && (
+                      <FieldMessage variant="error" style={styles.intervalError}>
+                        {t("geofenceEditor.atLeastMinute")}
+                      </FieldMessage>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </Card>
+        </View>
+      </ScrollView>
 
-          {pauseTracking && pauseOnWifi && pauseOnMotionless && (
-            <View style={[styles.combinedNote, { borderTopColor: colors.divider }]}>
-              <Text style={[styles.combinedNoteText, { color: colors.textSecondary }]}>
-                {t("geofenceEditor.combined")}
-              </Text>
-            </View>
-          )}
-        </Card>
-
-        <SectionTitle>{t("geofenceEditor.section.reports")}</SectionTitle>
-        <Card rows style={styles.card}>
-          <SettingRow
-            label={t("geofenceEditor.heartbeat")}
-            hint={t("geofenceEditor.heartbeat.hint")}
-            disabled={!pauseTracking}
-          >
-            <Toggle
-              accessibilityLabel={t("geofenceEditor.heartbeat")}
-              testID="heartbeat-toggle"
-              value={heartbeatEnabled}
-              onValueChange={setHeartbeatEnabled}
-              disabled={!pauseTracking}
-            />
-          </SettingRow>
-
-          {pauseTracking && heartbeatEnabled && (
-            <View style={styles.nestedSetting}>
-              <SettingRow
-                label={t("geofenceEditor.heartbeatInterval")}
-                hint={t("geofenceEditor.heartbeatInterval.hint")}
-              >
-                <TextField
-                  testID="heartbeat-interval-input"
-                  accessibilityLabel={t("geofenceEditor.heartbeatInterval.a11y")}
-                  figure
-                  style={styles.numInput}
-                  value={heartbeatIntervalStr}
-                  onChangeText={setHeartbeatIntervalStr}
-                  placeholder="15"
-                  keyboardType="number-pad"
-                />
-              </SettingRow>
-              {!isPositiveInt(heartbeatIntervalStr) && (
-                <FieldMessage variant="error" style={styles.nestedError}>
-                  {t("geofenceEditor.atLeastMinute")}
-                </FieldMessage>
-              )}
-            </View>
-          )}
-        </Card>
-
+      <View style={styles.footer}>
         <Button
           title={t("geofenceEditor.save")}
           loading={saving}
@@ -422,38 +433,31 @@ export function GeofenceEditorScreen({ navigation, route }: RootScreenProps<"Geo
           disabled={
             saving ||
             (isEditing && !hasChanges) ||
-            (pauseTracking && heartbeatEnabled && !isPositiveInt(heartbeatIntervalStr)) ||
-            (pauseTracking && pauseOnMotionless && !isPositiveInt(motionlessTimeoutStr))
+            (pauseTracking && heartbeatEnabled && !isPositiveInt(heartbeatIntervalStr))
           }
           icon={Check}
         />
-        {isEditing && (
-          <Button title={t("geofenceEditor.delete.title")} onPress={handleDelete} variant="danger" icon={Trash2} />
-        )}
-      </ScrollView>
+      </View>
+
+      <GpsWhilePausedSheet
+        visible={gpsOpen}
+        onClose={closeGps}
+        onWifi={pauseOnWifi}
+        onWifiChange={setPauseOnWifi}
+        onMotionless={pauseOnMotionless}
+        onMotionlessChange={setPauseOnMotionless}
+        timeout={motionlessTimeoutStr}
+        onTimeoutChange={setMotionlessTimeoutStr}
+      />
     </Container>
   )
 }
 
 const styles = StyleSheet.create({
-  content: { padding: space.lg, paddingBottom: space.xxl },
-  card: { marginBottom: space.lg },
+  map: { height: 240 },
+  fullWidth: { height: "100%", borderRadius: 0 },
+  content: { padding: space.lg, gap: space.lg },
   nameInput: { flex: 1 },
-  numInput: { width: size.numericField },
-  nestedSetting: {
-    marginTop: space.md,
-    marginStart: space.lg
-  },
-  nestedError: { marginBottom: space.lg },
-  combinedNote: {
-    marginTop: space.sm,
-    paddingVertical: space.md,
-    borderTopWidth: StyleSheet.hairlineWidth
-  },
-  combinedNoteText: {
-    fontSize: fontSizes.caption,
-    ...fonts.regular,
-    lineHeight: lineHeights.caption,
-    fontStyle: "italic"
-  }
+  intervalError: { marginBottom: space.lg },
+  footer: { paddingHorizontal: space.lg, paddingVertical: space.sm }
 })

@@ -69,6 +69,8 @@ interface Props {
   controlsTop?: number
   /** Keeps north up and the map flat, so it needs no compass. */
   northUp?: boolean
+  /** Ignores drags and pinches, so a swipe over it scrolls the page. It still takes taps. */
+  still?: boolean
   /** The server's layers this map can show in place of the basemap. While null, the map waits for them. */
   layers?: MapLayers | null
   style?: StyleProp<ViewStyle>
@@ -89,6 +91,7 @@ export const ColotaMapView = forwardRef<ColotaMapRef, Props>(function ColotaMapV
     controlsEnd,
     controlsTop = space.lg,
     northUp,
+    still,
     layers,
     style,
     children
@@ -215,6 +218,9 @@ export const ColotaMapView = forwardRef<ColotaMapRef, Props>(function ColotaMapV
           attribution={false}
           logo={false}
           compass={false}
+          // An explicit true would keep a page around the map from scrolling.
+          dragPan={still ? false : undefined}
+          touchZoom={still ? false : undefined}
           touchRotate={!northUp}
           touchPitch={!northUp}
           onDidFinishLoadingStyle={onMapReady}

@@ -3,7 +3,7 @@
  * Licensed under the GNU AGPLv3. See LICENSE in the project root for details.
  */
 
-import React, { forwardRef, useState } from "react"
+import React, { useRef, useState } from "react"
 import { View, Text, TextInput, Pressable, StyleSheet, StyleProp, ViewStyle } from "react-native"
 import type { TextInputProps, TextInputInstance } from "react-native"
 import { Eye, EyeOff, CircleAlert, ChevronRight } from "lucide-react-native"
@@ -31,6 +31,8 @@ type BaseProps = Omit<TextInputProps, "style" | "editable" | "secureTextEntry"> 
   mono?: boolean
   border?: boolean
   figure?: boolean
+  /** Shown after the value, inside the box. */
+  unit?: string
   style?: StyleProp<ViewStyle>
   testID?: string
 }
@@ -38,31 +40,30 @@ type BaseProps = Omit<TextInputProps, "style" | "editable" | "secureTextEntry"> 
 type TextFieldProps = BaseProps &
   ({ label: string; accessibilityLabel?: string } | { label?: undefined; accessibilityLabel: string })
 
-export const TextField = forwardRef<TextInputInstance, TextFieldProps>(function TextFieldInput(
-  {
-    label,
-    accessibilityLabel,
-    error,
-    disabled = false,
-    secure = false,
-    mono = false,
-    border = false,
-    figure = false,
-    style,
-    testID,
-    onFocus,
-    onBlur,
-    multiline = false,
-    ...inputProps
-  },
-  ref
-) {
+export function TextField({
+  label,
+  accessibilityLabel,
+  error,
+  disabled = false,
+  secure = false,
+  mono = false,
+  border = false,
+  figure = false,
+  unit,
+  style,
+  testID,
+  onFocus,
+  onBlur,
+  multiline = false,
+  ...inputProps
+}: TextFieldProps) {
   const { colors } = useTheme()
   const { t } = useTranslation()
   const [focused, setFocused] = useState(false)
   const [revealed, setRevealed] = useState(false)
+  const input = useRef<TextInputInstance>(null)
 
-  const name = label ?? accessibilityLabel ?? ""
+  const name = [label ?? accessibilityLabel, unit].filter(Boolean).join(", ")
   const borderWidth = error || (focused && !disabled) ? 2 : border ? 1 : 0
   const borderColor = error ? colors.error : focused && !disabled ? colors.primary : colors.border
   const RevealIcon = revealed ? EyeOff : Eye
@@ -85,7 +86,7 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(function 
         ]}
       >
         <TextInput
-          ref={ref}
+          ref={input}
           testID={testID}
           editable={!disabled}
           secureTextEntry={secure && !revealed}
@@ -110,6 +111,16 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(function 
           ]}
           {...inputProps}
         />
+        {unit ? (
+          <Text
+            onPress={() => input.current?.focus()}
+            accessible={false}
+            importantForAccessibility="no"
+            style={[styles.unit, { color: disabled ? colors.textDisabled : colors.textSecondary }]}
+          >
+            {unit}
+          </Text>
+        ) : null}
         {secure ? (
           <Pressable
             testID={testID ? `${testID}-reveal` : undefined}
@@ -134,7 +145,7 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(function 
       {typeof error === "string" ? <FieldMessage variant="error">{error}</FieldMessage> : null}
     </View>
   )
-})
+}
 
 type SelectFieldProps = {
   label: string
@@ -201,6 +212,10 @@ const styles = StyleSheet.create({
     textAlign: "center",
     ...fonts.medium,
     fontVariant: ["tabular-nums"]
+  },
+  unit: {
+    fontSize: fontSizes.input,
+    ...fonts.regular
   },
   selectBox: {
     borderRadius: radius.sm,

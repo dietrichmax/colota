@@ -128,4 +128,17 @@ describe("MapActionButton", () => {
     expect(onPress).toHaveBeenCalledTimes(1)
     expect(el.props.accessibilityState).toEqual({ selected: true })
   })
+
+  it("shows a label in full, with the height and touch target of the disc", () => {
+    const { getByRole, getByText } = render(
+      <MapActionButton onPress={jest.fn()} accessibilityRole="button" label="Change location" />
+    )
+
+    expect(getByText("Change location")).toBeTruthy()
+    const button = getByRole("button")
+    expect(flat(button).width).toBe("auto")
+    expect(flat(disc(button)).width).toBe("auto")
+    expect(flat(disc(button)).height).toBe(size.iconColumn)
+    expect(button.props.hitSlop).toEqual(HIT_SLOP_SM)
+  })
 })

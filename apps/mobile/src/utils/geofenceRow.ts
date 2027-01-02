@@ -18,7 +18,11 @@ export function zoneRowSub(zone: Geofence, pausedHere: boolean): string {
   return parts.join(" · ")
 }
 
-function gpsText({ pauseOnWifi, pauseOnMotionless }: Geofence): string {
+/** What GPS does while the zone isn't recorded. */
+export function gpsText({
+  pauseOnWifi,
+  pauseOnMotionless
+}: Pick<Geofence, "pauseOnWifi" | "pauseOnMotionless">): string {
   if (pauseOnWifi && pauseOnMotionless) return t("zone.gpsOffOnWifiOrWithoutMovement")
   if (pauseOnWifi) return t("zone.gpsOffOnWifi")
   return pauseOnMotionless ? t("zone.gpsOffWithoutMovement") : t("zone.gpsStaysOn")

@@ -100,7 +100,7 @@ export function RecoveryWordsView({ words, mustCheck, onDone }: Props) {
           testID="written-btn"
         />
       ) : (
-        <Button title={t("colotaServer.words.done")} onPress={onDone} testID="done-btn" />
+        <Button title={t("common.done")} onPress={onDone} testID="done-btn" />
       )}
     </>
   )

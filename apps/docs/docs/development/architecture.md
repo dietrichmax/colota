@@ -354,7 +354,7 @@ For backups, two `internal` methods support the export/import flow without expos
 | `AuthSettingsScreen` | Authentication method as a radio group (None, Basic auth, Bearer token) with never-echoed secrets, and custom HTTP headers |
 | `MtlsSettingsScreen` | Client certificate (device store pick or PKCS12 import into the Android Keystore) and the trusted server CA, each with a state line from `utils/certificateState` |
 | `GeofenceScreen` | Pause zones as rows over a map. Create geofence opens `PlaceZoneScreen`; deletion happens in the editor |
-| `GeofenceEditorScreen` | Every property of a zone: name, radius, location and the Recording, GPS and Reports settings |
+| `GeofenceEditorScreen` | Every property of a zone under a `PlaceCircleMap` that opens `PlaceZoneScreen`. `GpsWhilePausedSheet` holds what turns GPS off, and leaving with unsaved changes asks first |
 | `PlaceZoneScreen` | Picks a zone coordinate on a map that also shows the other zones, and passes it to the editor with `popTo` and `merge`. A new zone starts here, so the editor opens after it |
 | `PlaceEditorScreen` | Names a place from a stay, or renames or deletes one: name, radius chips and `PlaceCircleMap`, written to the `places` table through `utils/placeStore`, then synced with Colota Server through `utils/placeSync` |
 | `TrackingProfilesScreen` | One card: a state line naming the profile in force (or what applies instead), then a row per profile in evaluation order reading as a rule, each with its enabled switch |
@@ -406,9 +406,9 @@ The app uses [MapLibre GL Native](https://github.com/maplibre/maplibre-react-nat
 | `LocationTable` | The day's points newest first with a frozen time column beside a horizontally scrolling pane; a Sync column when an endpoint is set; a row tap opens the point on the map |
 | `TimelineList` | The day's stays and trips in time order in one card: `StayRow`s (ring with the place number, the place's name or Place N, time range, duration) and `TripRow`s (swatch, number, time range, distance, duration, speed), both on `TimelineRow`. A tap shows the trip or stay on the map and opens its row with its action: Trip detail, Name this place or a ⋮ with Edit and This wasn't. Trips have controlled selection: long-press enters, tap toggles; stays are off while selecting; the screen owns the action bar, export, merge and delete |
 | `GeofenceLayers` | Shared geofence rendering (fill polygons, stroke outlines, labels) used by DashboardMap, GeofenceScreen, PlaceZoneScreen and PlaceCircleMap |
-| `PlaceCircleMap` | The place editor's map: the place's circle in `primary`, fitted again on every radius change |
+| `PlaceCircleMap` | The map of the place editor and the geofence editor: the circle in `primary`, fitted again on every radius change. In the geofence editor it also shows the other zones, and a tap opens `PlaceZoneScreen` |
 | `UserLocationOverlay` | User position dot with accuracy circle, used by DashboardMap, GeofenceScreen and PlaceZoneScreen |
-| `ZoneCenter` | Cross at the center of the zone being edited, used by PlaceZoneScreen |
+| `ZoneCenter` | Cross at the center of the zone being edited, used by PlaceZoneScreen and PlaceCircleMap |
 | `MapCenterButton` | Reusable button overlay to re-center the map |
 
 `OfflinePackManager.ts` handles the offline maps feature:
