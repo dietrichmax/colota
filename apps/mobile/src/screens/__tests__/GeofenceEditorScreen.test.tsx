@@ -4,7 +4,7 @@
  */
 
 import React from "react"
-import { render, fireEvent, waitFor } from "@testing-library/react-native"
+import { render, fireEvent, waitFor, act } from "@testing-library/react-native"
 import { Geofence } from "../../types/global"
 
 // --- Mocks ---
@@ -34,6 +34,27 @@ jest.mock("../../services/modalService", () => ({
 
 jest.mock("react-native/Libraries/EventEmitter/NativeEventEmitter")
 
+let mockGuard: { on: boolean; onLeave: (event: any) => void }
+jest.mock("@react-navigation/native", () => ({
+  usePreventRemove: (on: boolean, onLeave: any) => {
+    mockGuard = { on, onLeave }
+  }
+}))
+
+jest.mock("../../components/features/places/PlaceCircleMap", () => {
+  const R = require("react")
+  const { Pressable } = require("react-native")
+  return { PlaceCircleMap: (props: any) => R.createElement(Pressable, { testID: "zone-map", ...props }) }
+})
+
+jest.mock("../../components/ui/BottomSheet", () => ({
+  BottomSheet: ({ visible, onRequestClose, children }: any) => {
+    const R = require("react")
+    const { Pressable } = require("react-native")
+    return visible ? R.createElement(Pressable, { testID: "sheet-scrim", onPress: onRequestClose }, children) : null
+  }
+}))
+
 jest.mock("../../hooks/useTheme", () => ({
   useTheme: () => ({
     colors: {
@@ -57,6 +78,7 @@ jest.mock("../../hooks/useTheme", () => ({
 
 jest.mock("../../utils/geo", () => ({
   shortDistanceUnit: () => "m",
+  formatShortDistance: (v: number) => `${v} m`,
   metersToInput: (v: number) => v,
   inputToMeters: (v: number) => v,
   newZoneRadius: () => 50
@@ -81,9 +103,11 @@ jest.mock("../../components", () => {
       })
     },
     Container: ({ children }: any) => R.createElement(View, null, children),
-    SectionTitle: ({ children, hint }: any) =>
-      R.createElement(View, null, R.createElement(Text, null, children), hint && R.createElement(Text, null, hint)),
+    Divider: () => null,
+    HeaderAction: ({ label, onPress, testID }: any) =>
+      R.createElement(Pressable, { testID, onPress, accessibilityLabel: label }),
     Card: ({ children }: any) => R.createElement(View, null, children),
+    Description: ({ children }: any) => R.createElement(Text, null, children),
     SettingRow: ({ label, hint, children }: any) =>
       R.createElement(
         View,
@@ -118,13 +142,22 @@ jest.mock("lucide-react-native", () => {
   const { Text } = require("react-native")
   return {
     Check: (props: any) => R.createElement(Text, props, "Check"),
+    Minus: () => null,
+    Plus: () => null,
     Trash2: (props: any) => R.createElement(Text, props, "Trash2")
   }
 })
 
 const mockGoBack = jest.fn()
 const mockNavigate = jest.fn()
-const mockNavigation = { goBack: mockGoBack, navigate: mockNavigate }
+const mockSetOptions = jest.fn()
+const mockDispatch = jest.fn()
+const mockNavigation = {
+  goBack: mockGoBack,
+  navigate: mockNavigate,
+  setOptions: mockSetOptions,
+  dispatch: mockDispatch
+}
 
 const mockExistingGeofence: Geofence = {
   id: 1,
@@ -172,6 +205,14 @@ describe("GeofenceEditorScreen", () => {
     return view
   }
 
+  async function openGps(getByTestId: any) {
+    await waitFor(() => expect(mockGetGeofences).toHaveBeenCalled())
+    fireEvent.press(getByTestId("gps-while-paused-row"))
+  }
+
+  const headerRight = () => mockSetOptions.mock.calls.at(-1)[0].headerRight
+  const pressDelete = () => act(() => headerRight()().props.onPress())
+
   it("promises the point at the center only up to 1 km, where leaving saves one", async () => {
     const { getByTestId, findByText, queryByText } = renderNew()
 
@@ -212,10 +253,7 @@ describe("GeofenceEditorScreen", () => {
   it("save button enables after toggling WiFi pause", async () => {
     const { getByTestId } = renderEdit()
 
-    await waitFor(() => {
-      expect(getByTestId("pause-wifi-toggle")).toBeTruthy()
-    })
-
+    await openGps(getByTestId)
     fireEvent(getByTestId("pause-wifi-toggle"), "onValueChange", true)
 
     await waitFor(() => {
@@ -233,61 +271,125 @@ describe("GeofenceEditorScreen", () => {
     expect(getByTestId("btn-save-geofence").props.accessibilityState.disabled).toBe(false)
   })
 
-  // --- Delete button ---
+  // --- Delete ---
 
-  it("delete button is shown when editing", async () => {
-    const { getByTestId } = renderEdit()
+  it("offers Delete in the header only for a stored geofence", () => {
+    renderNew()
+    expect(headerRight()).toBeUndefined()
 
-    await waitFor(() => {
-      expect(getByTestId("btn-delete-geofence")).toBeTruthy()
-    })
+    renderEdit()
+    expect(headerRight()().props.label).toBe("Delete geofence")
   })
 
-  it("delete button is not shown for new geofence", async () => {
-    const { queryByTestId } = renderNew()
-
-    await waitFor(() => {
-      expect(queryByTestId("btn-delete-geofence")).toBeNull()
-    })
-  })
-
-  it("delete shows confirmation dialog", async () => {
+  it("keeps the geofence when the delete question is declined", async () => {
     mockShowConfirm.mockResolvedValue(false)
-    const { getByTestId } = renderEdit()
+    const { getByDisplayValue } = renderEdit()
+    await waitFor(() => expect(getByDisplayValue("Home")).toBeTruthy())
 
-    await waitFor(() => {
-      expect(getByTestId("btn-delete-geofence")).toBeTruthy()
-    })
+    await pressDelete()
 
-    fireEvent.press(getByTestId("btn-delete-geofence"))
-
-    await waitFor(() => {
-      expect(mockShowConfirm).toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: "Delete geofence",
-          message: 'Delete "Home"?',
-          confirmText: "Delete",
-          destructive: true
-        })
-      )
-    })
-
+    expect(mockShowConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Delete geofence", message: 'Delete "Home"?', destructive: true })
+    )
     expect(mockDeleteGeofence).not.toHaveBeenCalled()
   })
 
-  it("calls deleteGeofence and navigates back after confirmation", async () => {
-    const { getByTestId } = renderEdit()
+  it("deletes the geofence and goes back after a yes", async () => {
+    const { getByDisplayValue } = renderEdit()
+    await waitFor(() => expect(getByDisplayValue("Home")).toBeTruthy())
 
-    await waitFor(() => {
-      expect(getByTestId("btn-delete-geofence")).toBeTruthy()
+    await pressDelete()
+
+    expect(mockDeleteGeofence).toHaveBeenCalledWith(1)
+    expect(mockGoBack).toHaveBeenCalled()
+  })
+
+  // --- Going back ---
+
+  const leaveEvent = { data: { action: { type: "GO_BACK" } } }
+  const goBack = () => act(async () => mockGuard.onLeave(leaveEvent))
+  const goBackTwice = () =>
+    act(async () => {
+      mockGuard.onLeave(leaveEvent)
+      mockGuard.onLeave(leaveEvent)
     })
 
-    fireEvent.press(getByTestId("btn-delete-geofence"))
+  it("asks before it drops changes, and lets an unchanged geofence go", async () => {
+    const { getByDisplayValue } = renderEdit()
+    await waitFor(() => expect(getByDisplayValue("Home")).toBeTruthy())
+    expect(mockGuard.on).toBe(false)
 
-    await waitFor(() => {
-      expect(mockDeleteGeofence).toHaveBeenCalledWith(1)
-      expect(mockGoBack).toHaveBeenCalled()
-    })
+    fireEvent.changeText(getByDisplayValue("Home"), "Flat")
+    expect(mockGuard.on).toBe(true)
+
+    mockShowConfirm.mockResolvedValue(false)
+    await goBack()
+    expect(mockShowConfirm).toHaveBeenCalledWith(expect.objectContaining({ title: "Discard changes?" }))
+    expect(mockDispatch).not.toHaveBeenCalled()
+
+    mockShowConfirm.mockResolvedValue(true)
+    await goBack()
+    expect(mockDispatch).toHaveBeenCalledWith({ type: "GO_BACK" })
+  })
+
+  it("asks once when Back is pressed twice, so the second answer can't close the list too", async () => {
+    let answer: (discard: boolean) => void = () => {}
+    mockShowConfirm.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    renderNew()
+
+    await goBackTwice()
+    expect(mockShowConfirm).toHaveBeenCalledTimes(1)
+
+    await act(async () => answer(true))
+    expect(mockDispatch).toHaveBeenCalledTimes(1)
+  })
+
+  it("ignores Back while the geofence is being saved", async () => {
+    mockGetGeofences.mockResolvedValue([])
+    let saved: () => void = () => {}
+    mockCreateGeofence.mockReturnValueOnce(new Promise<void>((resolve) => (saved = resolve)))
+    const { getByText } = renderNew()
+    fireEvent.press(getByText("Save geofence"))
+    await waitFor(() => expect(mockCreateGeofence).toHaveBeenCalled())
+
+    await goBack()
+    expect(mockShowConfirm).not.toHaveBeenCalled()
+    expect(mockDispatch).not.toHaveBeenCalled()
+
+    await act(async () => saved())
+    expect(mockGoBack).toHaveBeenCalledTimes(1)
+  })
+
+  it("leaves without the discard question after Delete, even with changes", async () => {
+    const { getByDisplayValue } = renderEdit()
+    await waitFor(() => expect(getByDisplayValue("Home")).toBeTruthy())
+    fireEvent.changeText(getByDisplayValue("Home"), "Flat")
+
+    await pressDelete()
+    await goBack()
+
+    expect(mockShowConfirm).toHaveBeenCalledTimes(1)
+    expect(mockShowConfirm).toHaveBeenCalledWith(expect.objectContaining({ title: "Delete geofence" }))
+    expect(mockDispatch).toHaveBeenCalled()
+  })
+
+  it("always asks for a new geofence, whose location is already picked", () => {
+    render(
+      <GeofenceEditorScreen navigation={mockNavigation as any} route={{ params: { lat: 48.1, lon: 11.5 } } as any} />
+    )
+    expect(mockGuard.on).toBe(true)
+  })
+
+  it("leaves without the question after a save", async () => {
+    mockGetGeofences.mockResolvedValue([])
+    const { getByText } = renderNew()
+    fireEvent.press(getByText("Save geofence"))
+    await waitFor(() => expect(mockGoBack).toHaveBeenCalled())
+
+    await goBack()
+
+    expect(mockShowConfirm).not.toHaveBeenCalled()
+    expect(mockDispatch).toHaveBeenCalled()
   })
 
   // --- Save flow ---
@@ -374,26 +476,61 @@ describe("GeofenceEditorScreen", () => {
     )
   })
 
-  it.each([
-    ["heartbeat-toggle", "heartbeat-interval-input"],
-    ["pause-motionless-toggle", "motionless-timeout-input"]
-  ])("an empty field behind %s blocks Save only while it shows", async (toggle, input) => {
-    const stored = { motionlessTimeoutMinutes: 5, heartbeatIntervalMinutes: 30 }
-    mockGetGeofences.mockResolvedValue([{ ...mockExistingGeofence, ...stored }])
+  it("an empty heartbeat interval blocks Save only while it shows", async () => {
+    mockGetGeofences.mockResolvedValue([{ ...mockExistingGeofence, heartbeatIntervalMinutes: 30 }])
     const { getByTestId, queryByTestId, getByText, getByDisplayValue } = renderEdit()
     await waitFor(() => expect(getByDisplayValue("Home")).toBeTruthy())
     const saveDisabled = () => getByTestId("btn-save-geofence").props.accessibilityState.disabled
 
-    fireEvent(getByTestId(toggle), "valueChange", true)
-    fireEvent.changeText(getByTestId(input), "")
+    fireEvent(getByTestId("heartbeat-toggle"), "valueChange", true)
+    // Minutes are stored whole, so the keyboard offers no decimal point.
+    expect(getByTestId("heartbeat-interval-input").props.keyboardType).toBe("number-pad")
+    fireEvent.changeText(getByTestId("heartbeat-interval-input"), "")
     expect(saveDisabled()).toBe(true)
 
     fireEvent(getByTestId("pause-tracking-toggle"), "valueChange", false)
-    expect(queryByTestId(input)).toBeNull()
+    expect(queryByTestId("heartbeat-interval-input")).toBeNull()
     expect(saveDisabled()).toBe(false)
 
     fireEvent.press(getByText("Save geofence"))
-    await waitFor(() => expect(mockUpdateGeofence).toHaveBeenCalledWith(expect.objectContaining(stored)))
+    await waitFor(() =>
+      expect(mockUpdateGeofence).toHaveBeenCalledWith(expect.objectContaining({ heartbeatIntervalMinutes: 30 }))
+    )
+  })
+
+  it("puts the stored timeout back when the GPS sheet closes on an empty one", async () => {
+    const { getByTestId, getByText, getByDisplayValue } = renderEdit()
+    await waitFor(() => expect(getByDisplayValue("Home")).toBeTruthy())
+    await openGps(getByTestId)
+    fireEvent(getByTestId("pause-motionless-toggle"), "valueChange", true)
+    expect(getByTestId("motionless-timeout-input").props.keyboardType).toBe("number-pad")
+    fireEvent.changeText(getByTestId("motionless-timeout-input"), "")
+    expect(getByText("Must be at least 1 minute")).toBeTruthy()
+
+    expect(getByTestId("btn-done").props.accessibilityState.disabled).toBe(true)
+
+    fireEvent.press(getByTestId("sheet-scrim"))
+    await openGps(getByTestId)
+
+    expect(getByTestId("motionless-timeout-input").props.value).toBe("10")
+  })
+
+  it("hides the GPS options and the heartbeat while the geofence is recorded, and keeps their values", async () => {
+    mockGetGeofences.mockResolvedValue([{ ...mockExistingGeofence, pauseOnWifi: true, heartbeatEnabled: true }])
+    const { getByTestId, queryByTestId, getByText } = renderEdit()
+    await waitFor(() => expect(getByText("GPS off on WiFi")).toBeTruthy())
+
+    fireEvent(getByTestId("pause-tracking-toggle"), "valueChange", false)
+    expect(queryByTestId("gps-while-paused-row")).toBeNull()
+    expect(queryByTestId("heartbeat-toggle")).toBeNull()
+    expect(getByText("Recorded as usual. Turn this on for the GPS options and the heartbeat.")).toBeTruthy()
+
+    fireEvent.press(getByText("Save geofence"))
+    await waitFor(() =>
+      expect(mockUpdateGeofence).toHaveBeenCalledWith(
+        expect.objectContaining({ pauseTracking: false, pauseOnWifi: true, heartbeatEnabled: true })
+      )
+    )
   })
 
   it.each(["", "0", "12a"])("refuses the radius %p instead of saving the last valid one", async (typed) => {
@@ -421,22 +558,21 @@ describe("GeofenceEditorScreen", () => {
     )
   })
 
-  it("says GPS keeps running in a zone until it is turned off, so nobody expects a zone alone to save battery", async () => {
-    const { getByText, queryByText, getByLabelText } = renderNew()
-    const hint = "Runs to notice when you leave. Turn it off to save battery."
+  it("says in the sheet that GPS keeps running until it is turned off", async () => {
+    const { getByText, getByTestId, getByLabelText } = renderNew()
+    expect(getByText("GPS stays on")).toBeTruthy()
 
-    expect(getByText(hint)).toBeTruthy()
+    await openGps(getByTestId)
+
+    expect(getByText("Runs to notice when you leave. Turn it off to save battery.")).toBeTruthy()
     expect(getByLabelText("Turn GPS off on WiFi").props.value).toBe(false)
     expect(getByLabelText("Turn GPS off without movement").props.value).toBe(false)
-
-    // With recording on, GPS runs to record and neither switch can turn it off.
-    fireEvent(getByLabelText("Don't record in zone"), "valueChange", false)
-    expect(queryByText(hint)).toBeNull()
   })
 
-  it("explains what brings GPS back only when both switches hold it off", async () => {
+  it("explains what brings GPS back only when both switches are on", async () => {
     const { queryByText, getByTestId } = renderNew()
     const note = "With both on, GPS comes back only when WiFi is gone and the phone moves."
+    await openGps(getByTestId)
 
     fireEvent(getByTestId("pause-wifi-toggle"), "valueChange", true)
     expect(queryByText(note)).toBeNull()
@@ -445,15 +581,38 @@ describe("GeofenceEditorScreen", () => {
     expect(queryByText(note)).toBeTruthy()
   })
 
-  it("opens Place Zone carrying the draft, so the radius is drawn as it will be", async () => {
+  it("moves the circle with the radius buttons, and starts at the smallest when the field is empty", async () => {
+    const { getByTestId } = renderNew()
+    const radius = () => getByTestId("zone-map").props.radius
+
+    fireEvent.press(getByTestId("geofence-radius-input-up"))
+    expect(radius()).toBe(60)
+
+    fireEvent.changeText(getByTestId("geofence-radius-input"), "")
+    fireEvent.press(getByTestId("geofence-radius-input-up"))
+    expect(radius()).toBe(10)
+    expect(getByTestId("geofence-radius-input").props.value).toBe("10")
+  })
+
+  it("draws the other geofences on the map", async () => {
+    mockGetGeofences.mockResolvedValue([mockExistingGeofence, { ...mockExistingGeofence, id: 2, name: "Work" }])
     const { getByTestId } = renderEdit()
 
-    await waitFor(() => expect(getByTestId("place-zone-row")).toBeTruthy())
-    fireEvent.press(getByTestId("place-zone-row"))
+    await waitFor(() => expect(getByTestId("zone-map").props.others).toEqual([expect.objectContaining({ id: 2 })]))
+  })
 
-    expect(mockNavigate).toHaveBeenCalledWith(
-      "Place Zone",
-      expect.objectContaining({ geofenceId: 1, name: "Home", lat: 48.1, lon: 11.5 })
-    )
+  it.each(["zone-map", "change-location-btn"])("opens Place Zone with the draft from %s", async (testID) => {
+    const { getByTestId } = renderEdit()
+    await waitFor(() => expect(getByTestId("zone-map")).toBeTruthy())
+
+    fireEvent.press(getByTestId(testID))
+
+    expect(mockNavigate).toHaveBeenCalledWith("Place Zone", {
+      geofenceId: 1,
+      name: "Home",
+      radius: 100,
+      lat: 48.1,
+      lon: 11.5
+    })
   })
 })

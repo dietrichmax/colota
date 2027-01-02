@@ -335,7 +335,7 @@ export function ExportImportScreen({ navigation, route }: RootScreenProps<"Expor
                 disabled={busy !== null}
                 onPress={handleCommit}
               />
-              <Button variant="ghost" title={t("transfer.discard")} testID="import-discard-btn" onPress={discard} />
+              <Button variant="ghost" title={t("common.discard")} testID="import-discard-btn" onPress={discard} />
             </>
           ) : (
             <Card rows>

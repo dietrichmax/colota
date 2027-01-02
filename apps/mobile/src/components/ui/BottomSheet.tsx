@@ -4,7 +4,17 @@
  */
 
 import React, { useMemo, useState } from "react"
-import { Animated, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native"
+import {
+  Animated,
+  KeyboardAvoidingView,
+  Modal,
+  PanResponder,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View
+} from "react-native"
 import { radius } from "@colota/shared"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTheme } from "../../hooks/useTheme"
@@ -52,33 +62,38 @@ export function BottomSheet({ visible, title, onRequestClose, children }: Bottom
         style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]}
         onPress={onRequestClose}
       />
-      <Animated.View
-        style={[
-          styles.sheet,
-          {
-            backgroundColor: colors.surfaceRaised,
-            paddingBottom: insets.bottom,
-            paddingLeft: insets.left,
-            paddingRight: insets.right,
-            transform: [{ translateY: lowered }]
-          }
-        ]}
-      >
-        <View {...pan}>
-          <View style={[styles.bar, { backgroundColor: colors.border }]} />
-          <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
-            {title}
-          </Text>
-        </View>
-        <ScrollView contentContainerStyle={styles.content} persistentScrollbar>
-          {children}
-        </ScrollView>
-      </Animated.View>
+      <KeyboardAvoidingView behavior="padding" pointerEvents="box-none" style={styles.room}>
+        <Animated.View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: colors.surfaceRaised,
+              paddingBottom: insets.bottom,
+              paddingLeft: insets.left,
+              paddingRight: insets.right,
+              transform: [{ translateY: lowered }]
+            }
+          ]}
+        >
+          <View {...pan}>
+            <View style={[styles.bar, { backgroundColor: colors.border }]} />
+            <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+              {title}
+            </Text>
+          </View>
+          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" persistentScrollbar>
+            {children}
+          </ScrollView>
+        </Animated.View>
+      </KeyboardAvoidingView>
     </Modal>
   )
 }
 
 const styles = StyleSheet.create({
+  room: {
+    flex: 1
+  },
   sheet: {
     marginTop: "auto",
     maxHeight: "80%",

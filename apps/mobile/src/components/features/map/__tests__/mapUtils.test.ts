@@ -470,6 +470,11 @@ describe("geofenceBounds and pickSmallestZone", () => {
     expect(two[2]).toBeGreaterThan(12)
   })
 
+  it("stays within the latitudes the map accepts, however large a radius is typed", () => {
+    const [, south, , north] = utils.geofenceBounds([zone(1, 48, 11, 99_999_999)])
+    expect([south, north]).toEqual([-85, 85])
+  })
+
   it("picks the smallest circle under a tap, since the larger ones cover it, and ignores features with no id", () => {
     const hits = [
       { type: "Feature", properties: { id: 1, radius: 500 }, geometry: { type: "Point", coordinates: [0, 0] } },

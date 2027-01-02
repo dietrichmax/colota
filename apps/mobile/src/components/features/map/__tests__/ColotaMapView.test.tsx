@@ -324,4 +324,14 @@ describe("ColotaMapView control slots", () => {
     const fixed = await renderLoaded(<ColotaMapView initialCenter={center} northUp />)
     expect(fixed.getByTestId("mapview").props).toMatchObject({ touchRotate: false, touchPitch: false })
   })
+
+  it("lets a swipe over a still map scroll the page and keeps its taps", async () => {
+    const onPress = jest.fn()
+    const view = await renderLoaded(<ColotaMapView initialCenter={center} northUp still onPress={onPress} />)
+    const map = view.getByTestId("mapview")
+    expect(map.props).toMatchObject({ dragPan: false, touchZoom: false, touchRotate: false, touchPitch: false })
+
+    fireEvent(map, "press", { nativeEvent: { lngLat: center } })
+    expect(onPress).toHaveBeenCalledTimes(1)
+  })
 })
