@@ -22,6 +22,7 @@ import com.Colota.colotaserver.browser.PhoneUnlock
 import com.Colota.colotaserver.keys.RecoveryWords
 import com.Colota.colotaserver.live.SharedLink
 import com.Colota.colotaserver.takeover.WrongSeed
+import com.Colota.data.DatabaseHelper
 import com.Colota.service.LocationForegroundService
 import com.Colota.util.SecureStorageHelper
 import com.Colota.util.SecureStorageHelper.Companion.KEY_COLOTA_DEVICE_TOKEN
@@ -130,6 +131,21 @@ class ColotaServerModuleTest {
         val app = shadowOf(ApplicationProvider.getApplicationContext<Application>())
         assertEquals(LocationForegroundService.ACTION_SYNC_COLOTA, app.nextStartedService.action)
         assertNull(app.nextStartedService)
+    }
+
+    /** The restore refuses the sync's writes, so the screen must not say that the sync started. */
+    @Test
+    fun `sync now during a restore starts no service`() {
+        val promise = mockk<Promise>(relaxed = true)
+        DatabaseHelper.setRestoreInProgress(true)
+        try {
+            module.syncNow(promise)
+        } finally {
+            DatabaseHelper.setRestoreInProgress(false)
+        }
+
+        verify { promise.reject("E_SYNC", any<String>(), any<Throwable>()) }
+        assertNull(shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedService)
     }
 
     @Test

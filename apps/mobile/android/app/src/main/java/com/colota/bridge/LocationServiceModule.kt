@@ -432,6 +432,7 @@ class LocationServiceModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun manualFlush(promise: Promise) {
         try {
+            check(!DatabaseHelper.isRestoring) { "A backup is being restored" }
             startServiceWithAction(LocationForegroundService.ACTION_MANUAL_FLUSH)
             promise.resolve(true)
         } catch (e: Exception) {

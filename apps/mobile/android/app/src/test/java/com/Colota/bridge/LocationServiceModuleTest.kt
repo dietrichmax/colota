@@ -839,6 +839,22 @@ class LocationServiceModuleTest {
         }
     }
 
+    /** The sync deletes what it sent from the queue, and a write refused by the restore crashes the app. */
+    @Test
+    fun `sync now during a restore starts no service`() {
+        val (module, _) = createModuleWithDeps()
+        val promise = mockk<Promise>(relaxed = true)
+        DatabaseHelper.setRestoreInProgress(true)
+        try {
+            module.manualFlush(promise)
+        } finally {
+            DatabaseHelper.setRestoreInProgress(false)
+        }
+
+        verify { promise.reject("FLUSH_ERROR", any<String>(), any<Throwable>()) }
+        verify(exactly = 0) { module["startServiceWithAction"](any<String>()) }
+    }
+
     @Test
     fun `startService records that it is reviving a service which was created but never started`() {
         val (module, dbHelper) = createModuleWithDeps()
