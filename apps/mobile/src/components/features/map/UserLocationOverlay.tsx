@@ -5,8 +5,8 @@
 
 import { elevation } from "../../../constants"
 import React, { useMemo } from "react"
-import { View, StyleSheet } from "react-native"
-import { GeoJSONSource, Layer, Marker } from "@maplibre/maplibre-react-native"
+import { View, StyleSheet, type NativeSyntheticEvent } from "react-native"
+import { GeoJSONSource, Layer, Marker, type MarkerEvent } from "@maplibre/maplibre-react-native"
 import type { LocationCoords, ThemeColors } from "../../../types/global"
 import { radius } from "@colota/shared"
 
@@ -17,6 +17,8 @@ interface Props {
   coords: LocationCoords
   isPaused: boolean
   colors: ThemeColors
+  /** A tap on the dot, which never reaches the map. */
+  onPress?: (event: NativeSyntheticEvent<MarkerEvent>) => void
 }
 
 /**
@@ -24,7 +26,7 @@ interface Props {
  *  - accuracy circle (Layer type="circle" with zoom-based radius)
  *  - user position dot (Marker)
  */
-export function UserLocationOverlay({ coords, isPaused, colors }: Props) {
+export function UserLocationOverlay({ coords, isPaused, colors, onPress }: Props) {
   const markerColor = isPaused ? colors.textDisabled : colors.primary
 
   const radiusFactor = useMemo(() => {
@@ -74,7 +76,7 @@ export function UserLocationOverlay({ coords, isPaused, colors }: Props) {
         </GeoJSONSource>
       )}
 
-      <Marker lngLat={markerCoordinate} anchor="center">
+      <Marker lngLat={markerCoordinate} anchor="center" onPress={onPress}>
         <View style={[styles.markerDot, { backgroundColor: markerColor }]} />
       </Marker>
     </>

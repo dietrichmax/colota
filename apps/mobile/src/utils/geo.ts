@@ -180,6 +180,9 @@ export function inputToMeters(value: number): number {
   return usesMiles() ? value / FEET_PER_METER : value
 }
 
+/** The radius a new geofence starts with, in meters: 50 in the user's short distance unit. */
+export const newZoneRadius = () => inputToMeters(50)
+
 /** Convert meters to the user's short distance unit for pre-filling inputs. */
 export function metersToInput(meters: number): number {
   return usesMiles() ? Math.round(meters * FEET_PER_METER) : meters

@@ -29,6 +29,7 @@ import { buildGeofencesGeoJSON, geofenceBounds } from "../components/features/ma
 import { GeofenceLayers } from "../components/features/map/GeofenceLayers"
 import { UserLocationOverlay } from "../components/features/map/UserLocationOverlay"
 import { logger } from "../utils/logger"
+import { newZoneRadius } from "../utils/geo"
 import { zoneRowSub } from "../utils/geofenceRow"
 import { buildGeofencesLink } from "../utils/setupLink"
 
@@ -154,10 +155,12 @@ export function GeofenceScreen({ navigation }: ScreenProps) {
   }, [geofences, t])
 
   const openEditor = useCallback(
-    (geofenceId?: number) => {
-      navigation.navigate("Geofence Editor", geofenceId === undefined ? {} : { geofenceId })
-    },
+    (geofenceId: number) => navigation.navigate("Geofence Editor", { geofenceId }),
     [navigation]
+  )
+  const createGeofence = useCallback(
+    () => navigation.navigate("Place Zone", { name: t("geofenceEditor.newZone"), radius: newZoneRadius() }),
+    [navigation, t]
   )
 
   const hasZones = (geofences?.length ?? 0) > 0
@@ -172,15 +175,10 @@ export function GeofenceScreen({ navigation }: ScreenProps) {
             testID="share-geofences-btn"
           />
         )}
-        <HeaderAction
-          icon={Plus}
-          label={t("geofences.create")}
-          onPress={() => openEditor()}
-          testID="add-geofence-btn"
-        />
+        <HeaderAction icon={Plus} label={t("geofences.create")} onPress={createGeofence} testID="add-geofence-btn" />
       </View>
     ),
-    [hasZones, handleShareGeofences, openEditor, t]
+    [hasZones, handleShareGeofences, createGeofence, t]
   )
   useLayoutEffect(() => {
     navigation.setOptions({ headerRight: renderHeaderActions })
@@ -265,7 +263,7 @@ export function GeofenceScreen({ navigation }: ScreenProps) {
                     sub={zoneRowSub(zone, pausedHere)}
                     subColor={pausedHere ? colors.warning : undefined}
                     subLines={2}
-                    onPress={() => openEditor(zone.id)}
+                    onPress={() => openEditor(zone.id!)}
                   />
                 </React.Fragment>
               )
@@ -276,7 +274,7 @@ export function GeofenceScreen({ navigation }: ScreenProps) {
             icon={MapPinHouse}
             title={t("geofences.empty.title")}
             hint={t("geofences.empty.hint")}
-            action={{ label: t("geofences.create"), onPress: () => openEditor() }}
+            action={{ label: t("geofences.create"), onPress: createGeofence }}
             style={styles.empty}
           />
         )}

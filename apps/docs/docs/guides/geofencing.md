@@ -15,8 +15,12 @@ Create zones where location recording stops automatically. These "pause zones" s
 
 1. Go to the **Geofences** tab
 2. Tap **+** in the top bar
-3. Give the zone a radius and a name no other zone has, then tap **Location** and pick a point on the map. The dot marks where you are; while tracking, the locate button places the zone at your position
-4. Set what happens in the zone, then tap **Save geofence**
+3. Tap a point on the map. The locate button places the zone at your position, or at your last known one while tracking is off
+4. Tap **Use this location**
+5. Give the zone a radius and a name no other zone has
+6. Set what happens in the zone, then tap **Save geofence**
+
+On the map the dot is your phone and the cross is the center of the zone. Your other zones are shown too.
 
 Tap any zone in the list, or its circle on the map, to reopen the editor. Every field can be changed there, **Location** included. Each row says whether the zone is recorded and when GPS turns off there. Zones that stop recording have a pause sign in the list. The zone you are paused in reads **Paused here** and is orange, on the map too. Where pause zones overlap, the one created first applies.
 

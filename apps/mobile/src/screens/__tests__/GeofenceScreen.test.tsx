@@ -156,7 +156,8 @@ jest.mock("../../utils/logger", () => ({
 
 jest.mock("../../utils/geo", () => ({
   ...jest.requireActual("../../utils/geo"),
-  formatShortDistance: (m: number) => `${m}m`
+  formatShortDistance: (m: number) => `${m}m`,
+  newZoneRadius: () => 50
 }))
 
 import { GeofenceScreen } from "../GeofenceScreen"
@@ -221,7 +222,7 @@ describe("GeofenceScreen", () => {
     expect(queryByText("Create geofence")).toBeNull()
   })
 
-  it("opens the editor from a row, from a circle on the map and from the header Create", async () => {
+  it("opens the editor from a row or a circle and the map for a new geofence", async () => {
     const { getByTestId, props } = await renderReady()
 
     fireEvent.press(getByTestId("edit-geofence-1"))
@@ -231,7 +232,7 @@ describe("GeofenceScreen", () => {
     expect(props.navigation.navigate).toHaveBeenLastCalledWith("Geofence Editor", { geofenceId: 2 })
 
     fireEvent.press(headerRight(props).getByLabelText("Create geofence"))
-    expect(props.navigation.navigate).toHaveBeenLastCalledWith("Geofence Editor", {})
+    expect(props.navigation.navigate).toHaveBeenLastCalledWith("Place Zone", { name: "New zone", radius: 50 })
   })
 
   it("shares every geofence from the header, only once there is one to share", async () => {
@@ -359,7 +360,7 @@ describe("GeofenceScreen", () => {
     expect(getByText("No geofences yet")).toBeTruthy()
     expect(mockMapProps.mock.calls[0][0].initialCenter).toEqual([11.5, 48.1])
     fireEvent.press(getByTestId("empty-action"))
-    expect(props.navigation.navigate).toHaveBeenCalledWith("Geofence Editor", {})
+    expect(props.navigation.navigate).toHaveBeenCalledWith("Place Zone", { name: "New zone", radius: 50 })
 
     fireEvent.press(getByTestId("map-pan"))
     fireEvent.press(getByLabelText("Centre map on my position"))

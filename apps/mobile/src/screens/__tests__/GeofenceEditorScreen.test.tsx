@@ -58,7 +58,8 @@ jest.mock("../../hooks/useTheme", () => ({
 jest.mock("../../utils/geo", () => ({
   shortDistanceUnit: () => "m",
   metersToInput: (v: number) => v,
-  inputToMeters: (v: number) => v
+  inputToMeters: (v: number) => v,
+  newZoneRadius: () => 50
 }))
 
 jest.mock("../../utils/logger", () => ({
@@ -164,12 +165,11 @@ describe("GeofenceEditorScreen", () => {
   }
 
   function renderNew() {
-    return render(
-      <GeofenceEditorScreen
-        navigation={mockNavigation as any}
-        route={{ params: { lat: 48.1, lon: 11.5, name: "New Zone", radius: 50 } } as any}
-      />
+    const view = render(
+      <GeofenceEditorScreen navigation={mockNavigation as any} route={{ params: { lat: 48.1, lon: 11.5 } } as any} />
     )
+    fireEvent.changeText(view.getByTestId("geofence-name-input"), "New Zone")
+    return view
   }
 
   it("promises the point at the center only up to 1 km, where leaving saves one", async () => {
@@ -308,6 +308,19 @@ describe("GeofenceEditorScreen", () => {
     })
   })
 
+  it("saves a new zone at the picked location with the default radius", async () => {
+    mockGetGeofences.mockResolvedValue([])
+    const { getByText } = renderNew()
+
+    fireEvent.press(getByText("Save geofence"))
+
+    await waitFor(() =>
+      expect(mockCreateGeofence).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "New Zone", lat: 48.1, lon: 11.5, radius: 50 })
+      )
+    )
+  })
+
   it("refuses to save a zone with no name and says why", async () => {
     const { getByText, getByDisplayValue } = renderNew()
 
@@ -440,7 +453,7 @@ describe("GeofenceEditorScreen", () => {
 
     expect(mockNavigate).toHaveBeenCalledWith(
       "Place Zone",
-      expect.objectContaining({ name: "Home", lat: 48.1, lon: 11.5 })
+      expect.objectContaining({ geofenceId: 1, name: "Home", lat: 48.1, lon: 11.5 })
     )
   })
 })
